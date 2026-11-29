@@ -1,0 +1,64 @@
+{
+  "lane": "prompt-error-cancel-surface",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "generated_at": "2026-11-29T14:31:31.498205Z",
+  "overall": "fail",
+  "checks": [
+    {
+      "id": "binary-identity",
+      "result": "pass",
+      "evidence": "binary-verification.json",
+      "notes": "Manifest candidate_commit matches exactly; sha256 and size match for dsh and dsh-gpui. Actual executable mtimes are compile/link times a few seconds before manifest copy-completion mtimes; no runtime launch was needed."
+    },
+    {
+      "id": "controller-stop-failure-publication",
+      "result": "pass",
+      "oracle": "packages/api/session-controller/src/client/sessions/session.ts:378-388",
+      "candidate": "rust/crates/api/session-controller/src/units/u003/session.rs:608-633",
+      "notes": "cancel() records PromptError { op: Stop, error } and marks dirty on Err, matching oracle publication."
+    },
+    {
+      "id": "app-consumes-prompt-error",
+      "result": "fail",
+      "candidate": "grep-evidence.txt",
+      "notes": "Zero prompt_error/PromptError/promptError/prompt_error_toast_text matches under rust/apps at exact candidate."
+    },
+    {
+      "id": "composer-projection-carries-prompt-error",
+      "result": "fail",
+      "candidate": "rust/apps/dsh-gpui/src/main.rs:935-957",
+      "notes": "ComposerProjectionValues carries only session_stats, token_usage, context_pressure, context_breakdown."
+    },
+    {
+      "id": "composer-toast-populated",
+      "result": "fail",
+      "candidate": "rust/apps/dsh-gpui/src/main.rs:19083-19132",
+      "notes": "Production per-frame InputBarFacts hardcode notice: None and toast: None at lines 19123-19124."
+    },
+    {
+      "id": "toast-renderer-exists",
+      "result": "pass",
+      "candidate": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:81-82,787-800",
+      "notes": "Renderer can display facts.toast, but production owner never supplies Some for prompt errors."
+    },
+    {
+      "id": "cancel-failure-kept-out-of-transcript",
+      "result": "fail",
+      "oracle": "packages/client/ui-conversation/src/client/apply.ts:262-266",
+      "candidate": "rust/apps/dsh-gpui/src/main.rs:13584-13598,20136-20142",
+      "notes": "stop_composer writes cancel Err to runtime.error; runtime_error is appended as transcript Row::Error."
+    },
+    {
+      "id": "cancel-failure-copy-order",
+      "result": "fail",
+      "oracle": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:131-141",
+      "candidate": "rust/crates/api/session-controller/src/units/u003/wire.rs:126-130",
+      "notes": "Oracle toast uses `<message> (<code>)`; candidate transcript string uses RemoteFailure Display `<code>: <message>`."
+    },
+    {
+      "id": "runtime-gui",
+      "result": "not-run",
+      "notes": "Not needed to establish the defect: the production wiring absence makes a promptError composer toast impossible and the transcript misroute unconditional. No dsh/dsh-gpui process was launched and /tmp/dsh58-runtime-lock was not acquired."
+    }
+  ]
+}

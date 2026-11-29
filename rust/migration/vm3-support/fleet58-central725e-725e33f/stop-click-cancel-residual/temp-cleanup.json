@@ -1,0 +1,7 @@
+{
+  "checked_at": "2026-11-29T14:41:51.446094Z",
+  "tmp": "/tmp/dsh58-stop-click-cancel-residual",
+  "exists": false,
+  "lock_owner_at_check": "lane=commands-goal-plan-permission-residual\npid=55923\nacquired=2026-11-29T14:41:19Z\n",
+  "note": "Measurement driver removed its own tmp tree after process-tree kill. The lock directory visible at check time belongs to another lane and was not touched."
+}

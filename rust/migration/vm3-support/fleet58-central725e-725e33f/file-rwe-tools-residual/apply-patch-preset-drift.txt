@@ -1,0 +1,24 @@
+candidate rust mirror:
+    24	          - id: tool-pwsh
+    25	            name: '@deepseek-ai/dsh-tool-pwsh'
+    26	            disabled: !!js process.platform !== 'win32'
+    27	          - id: tool-fs
+    28	            name: '@deepseek-ai/dsh-tool-fs'
+    29	            config:
+    30	              applyPatch: true
+    31	          - id: tool-fs-search
+    32	            name: '@deepseek-ai/dsh-tool-fs-search'
+    33	            config:
+    34	              sampleOverCapGlobResults: false
+oracle/candidate packages source:
+    24	          - id: tool-pwsh
+    25	            name: '@deepseek-ai/dsh-tool-pwsh'
+    26	            disabled: !!js process.platform !== 'win32'
+    27	          - id: tool-fs
+    28	            name: '@deepseek-ai/dsh-tool-fs'
+    29	            config:
+    30	              # Set false to drop the apply_patch tool beside edit.
+    31	              applyPatch: false
+    32	          - id: tool-fs-search
+    33	            name: '@deepseek-ai/dsh-tool-fs-search'
+    34	            config:

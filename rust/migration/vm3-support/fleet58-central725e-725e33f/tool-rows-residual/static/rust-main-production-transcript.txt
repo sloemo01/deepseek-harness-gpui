@@ -1,0 +1,180 @@
+ 19755	                .w_full()
+ 19756	                .mt(px(10.0))
+ 19757	                .pl(px(8.0))
+ 19758	                .gap(px(20.0))
+ 19759	                .child(
+ 19760	                    div()
+ 19761	                        .flex()
+ 19762	                        .gap(px(32.0))
+ 19763	                        .min_h(px(25.0))
+ 19764	                        .child(make_tab(
+ 19765	                            "conversation-view-chat",
+ 19766	                            "Chat",
+ 19767	                            self.session_view == NativeSessionView::Chat,
+ 19768	                            NativeSessionView::Chat,
+ 19769	                            cx,
+ 19770	                        ))
+ 19771	                        .child(make_tab(
+ 19772	                            "conversation-view-trajectory",
+ 19773	                            "Trajectory",
+ 19774	                            self.session_view == NativeSessionView::Trajectory,
+ 19775	                            NativeSessionView::Trajectory,
+ 19776	                            cx,
+ 19777	                        )),
+ 19778	                )
+ 19779	                .child(views_menu_button)
+ 19780	        });
+ 19781	        let header = div()
+ 19782	            .flex()
+ 19783	            .flex_col()
+ 19784	            .flex_none()
+ 19785	            .w_full()
+ 19786	            .min_h(px(if blank { 40.0 } else { conv::HEADER_MIN_HEIGHT }))
+ 19787	            .pt(px(conv::HEADER_PADDING_TOP))
+ 19788	            .pl(px(conv::HEADER_PADDING_LEFT + clearance))
+ 19789	            .pr(px(conv::HEADER_PADDING_RIGHT))
+ 19790	            .border_b(px(0.5))
+ 19791	            .border_color(p.alias_border_l3)
+ 19792	            .window_drag_region()
+ 19793	            .child(
+ 19794	                div()
+ 19795	                    .flex()
+ 19796	                    .items_center()
+ 19797	                    .min_h(px(conv::TITLE_ROW_MIN_HEIGHT))
+ 19798	                    .child(title_row)
+ 19799	                    .when(!blank && session_present, |h| {
+ 19800	                        h.child(
+ 19801	                            div()
+ 19802	                                .flex()
+ 19803	                                .flex_none()
+ 19804	                                .items_center()
+ 19805	                                .gap(px(8.0))
+ 19806	                                .ml(px(20.0))
+ 19807	                                .when(self.session_open_path_cell.borrow().is_some(), |h| {
+ 19808	                                    h.child(self.session_open_target.clone())
+ 19809	                                })
+ 19810	                                .child(panel_toggle)
+ 19811	                                .child(actions_menu_button),
+ 19812	                        )
+ 19813	                    })
+ 19814	                    .child(
+ 19815	                        div()
+
+ 19987	            if live_open_state == Some(api::OpenState::Loading)
+ 19988	                || (shell_phase == ConversationShellPhase::Settling && live_open_state.is_none())
+ 19989	            {
+ 19990	                transcript_rows.insert(
+ 19991	                    0,
+ 19992	                    Row::Notice {
+ 19993	                        seq: 0,
+ 19994	                        text: chat_t(chat_locale, "chat.loadingHistory"),
+ 19995	                    },
+ 19996	                );
+ 19997	            }
+ 19998	            if session_running || running_turn_start_ms.is_some() {
+ 19999	                transcript_rows.push(Row::RunningStatus {
+ 20000	                    start_time_ms: running_turn_start_ms,
+ 20001	                    now_ms: chrono::Utc::now().timestamp_millis(),
+ 20002	                    holding: !session_running && running_turn_start_ms.is_some(),
+ 20003	                });
+ 20004	            }
+ 20005	            retain_rows_tail_within(
+ 20006	                &mut transcript_rows,
+ 20007	                self.transcript_limits.max_items,
+ 20008	                self.transcript_limits.max_bytes,
+ 20009	            );
+ 20010	            let transcript_session_key_for_skills = compaction_session
+ 20011	                .as_ref()
+ 20012	                .map(|session| session.as_str().to_owned())
+ 20013	                .unwrap_or_else(|| "offline".to_owned());
+ 20014	            let mut active_skill_keys = BTreeSet::new();
+ 20015	            let mut skill_row_entities = Vec::with_capacity(transcript_rows.len());
+ 20016	            for row in &transcript_rows {
+ 20017	                let mut item = None;
+ 20018	                if let Row::Tool {
+ 20019	                    call_id,
+ 20020	                    name,
+ 20021	                    depth,
+ 20022	                    ..
+ 20023	                } = row
+ 20024	                {
+ 20025	                    if name == "skill" {
+ 20026	                        if let Some(call) = skill_call_from_tool_row(row) {
+ 20027	                            let key = format!("{transcript_session_key_for_skills}:{call_id}");
+ 20028	                            active_skill_keys.insert(key.clone());
+ 20029	                            let entity = if let Some(existing) = self.skill_rows.get(&key).cloned()
+ 20030	                            {
+ 20031	                                let _ = existing.update(cx, |skill_row, cx| {
+ 20032	                                    skill_row.update(&call, None, cx);
+ 20033	                                });
+ 20034	                                existing
+ 20035	                            } else {
+ 20036	                                let entity = cx.new(|cx| SkillRow::new(&call, None, cx));
+ 20037	                                self.skill_rows.insert(key, entity.clone());
+ 20038	                                entity
+ 20039	                            };
+ 20040	                            item = Some((entity, *depth));
+ 20041	                        }
+ 20042	                    }
+ 20043	                }
+ 20044	                skill_row_entities.push(item);
+ 20045	            }
+ 20046	            self.skill_rows
+ 20047	                .retain(|key, _| active_skill_keys.contains(key));
+ 20048	            let compaction_available = session_connected && compaction_session.is_some();
+ 20049	            if let Some(session) = compaction_session.as_ref() {
+ 20050	                let prefix = format!("{}:", session.as_str());
+ 20051	                let mut retired = Vec::new();
+ 20052	                {
+ 20053	                    let mut states = self.compaction_interactions.borrow_mut();
+ 20054	                    for (row_seq, state) in states.iter_mut() {
+ 20055	                        if !state.identity.starts_with(&prefix)
+ 20056	                            && let Some(epoch) = state.cancel()
+ 20057	                        {
+ 20058	                            retired.push((*row_seq, epoch));
+ 20059	                        }
+ 20060	                    }
+ 20061	                    states.retain(|_, state| state.identity.starts_with(&prefix));
+ 20062	                }
+ 20063	                if !retired.is_empty() {
+ 20064	                    let mut cancellations = self.compaction_cancellations.borrow_mut();
+ 20065	                    for key in retired {
+ 20066	                        if let Some(cancellation) = cancellations.remove(&key) {
+ 20067	                            cancellation.cancel();
+ 20068	                        }
+ 20069	                    }
+ 20070	                }
+
+ 20171	                .iter()
+ 20172	                .filter_map(|row| match row {
+ 20173	                    Row::TurnTail { data, .. } => Some(data.turn),
+ 20174	                    _ => None,
+ 20175	                })
+ 20176	                .max();
+ 20177	            let transcript_scroll_entity = cx.entity();
+ 20178	            self.transcript_list
+ 20179	                .set_scroll_handler(move |event, _, cx| {
+ 20180	                    let scrolled_up = event.is_scrolled && event.visible_range.end < event.count;
+ 20181	                    let _ = transcript_scroll_entity.update(cx, |this, cx| {
+ 20182	                        if this.transcript_scrolled_up != scrolled_up {
+ 20183	                            this.transcript_scrolled_up = scrolled_up;
+ 20184	                            cx.notify();
+ 20185	                        }
+ 20186	                    });
+ 20187	                });
+ 20188	            let transcript_list = gpui::list(self.transcript_list.clone(), move |index, _, cx| {
+ 20189	                let turn_tail_interaction;
+ 20190	                let system_prompt_interaction;
+ 20191	                let process_interaction;
+ 20192	                let row = if index < chat_row_count {
+ 20193	                    if let Row::SystemPrompt { seq, .. } = &transcript_rows[index] {
+ 20194	                        let key = format!("{transcript_session_key}:{seq}");
+ 20195	                        let open = shell_entity
+ 20196	                            .read(cx)
+ 20197	                            .system_prompt_open_rows
+ 20198	                            .borrow()
+ 20199	                            .contains(&key);
+ 20200	                        let entity = shell_entity.clone();
+ 20201	                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+ 20202	                            let _ = entity.update(cx, |this, cx| {
+ 20203	                                let mut rows = this.system_prompt_open_rows.borrow_mut();

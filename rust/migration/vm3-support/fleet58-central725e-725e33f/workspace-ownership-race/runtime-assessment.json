@@ -1,0 +1,110 @@
+{
+  "binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+  "binary_verified_at": "2026-11-29T14:42:57Z",
+  "checks": {
+    "binary_freshness": "pass",
+    "cross_process_create_mints_replacement_while_writer_held": "pass",
+    "cross_process_rename_error_shape": "fail",
+    "foreign_rename_not_committed_owner_rename_committed_once": "pass",
+    "owner_rename_commits": "pass",
+    "recovery_after_abrupt_relaunch_reuses_prior_blank": "pass",
+    "relaunch_list_has_single_held_row": "pass",
+    "replacement_title_is_oracle_null": "pass",
+    "replacement_title_not_contaminated": "pass",
+    "same_process_concurrent_duplicate_prevention": "pass"
+  },
+  "failed_checks": [
+    "cross_process_rename_error_shape"
+  ],
+  "generated_at": "2026-11-29T14:46:18Z",
+  "launch_times": {
+    "launch_a": {
+      "launched_at": "2026-11-29T14:40:58Z",
+      "ready_at": "2026-11-29T14:41:12Z",
+      "url": "http://127.0.0.1:64033"
+    },
+    "launch_b": {
+      "launched_at": "2026-11-29T14:41:12Z",
+      "ready_at": "2026-11-29T14:41:14Z",
+      "url": "http://127.0.0.1:64043"
+    },
+    "launch_c": {
+      "launched_at": "2026-11-29T14:41:14Z",
+      "ready_at": "2026-11-29T14:41:16Z",
+      "url": "http://127.0.0.1:64066"
+    }
+  },
+  "lock": {
+    "acquired": true,
+    "checked_at": "2026-11-29T14:40:58Z",
+    "owner_observed_or_written": "lane=workspace-ownership-race\npid=53731\nacquired=2026-11-29T14:40:58Z\n",
+    "path": "/tmp/dsh58-runtime-lock",
+    "waited_seconds": 89.4356529712677
+  },
+  "observed": {
+    "cross_process_create_assessment": {
+      "error_code": null,
+      "is_error": false,
+      "minted_replacement_expected": true,
+      "returned_session_id": "session-e3159596-11ff-40b4-a728-ce639c8edb0c",
+      "reused_held_session": false
+    },
+    "cross_process_rename": {
+      "__remote_error__": {
+        "code": "session/unavailable",
+        "details": {},
+        "message": "session \"wo-held-1795963258\" is already owned by an active write handle"
+      }
+    },
+    "events_assessment": {
+      "cross_process_rename_occurrences": 0,
+      "owner_rename_occurrences": 1,
+      "turn_start_occurrences": 0
+    },
+    "initial_create": {
+      "agentPreset": "standard",
+      "sessionId": "wo-held-1795963258"
+    },
+    "owner_rename": {
+      "seq": 3,
+      "title": "owner rename"
+    },
+    "relaunch_reclaim_assessment": {
+      "error_code": null,
+      "is_error": false,
+      "returned_session_id": "wo-held-1795963258",
+      "reused_prior_blank": true
+    },
+    "same_process_concurrent_create": {
+      "all_initial_id": true,
+      "distinct_ids": [
+        "wo-held-1795963258"
+      ],
+      "errors": [],
+      "ids": [
+        "wo-held-1795963258",
+        "wo-held-1795963258",
+        "wo-held-1795963258",
+        "wo-held-1795963258",
+        "wo-held-1795963258",
+        "wo-held-1795963258",
+        "wo-held-1795963258",
+        "wo-held-1795963258"
+      ],
+      "response_count": 8
+    },
+    "session_list_assessment": {
+      "held_occurrences": 1,
+      "ids_containing_suffix": [
+        "wo-held-1795963258"
+      ]
+    }
+  },
+  "raw_result_file": "runtime-result.json",
+  "runtime_finished_at": "2026-11-29T14:41:16Z",
+  "runtime_started_at": "2026-11-29T14:39:28Z",
+  "runtime_status": "completed",
+  "screenshot_note": "not applicable: serialized loopback API/ownership probe, no GUI surface driven",
+  "screenshot_time": null,
+  "valid_for_behavior": true
+}

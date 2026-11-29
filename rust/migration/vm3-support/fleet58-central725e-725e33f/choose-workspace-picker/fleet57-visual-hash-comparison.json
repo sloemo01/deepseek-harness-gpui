@@ -1,0 +1,96 @@
+{
+  "generated_at": "2026-11-29T14:55:16.564182Z",
+  "note": "Visual byte comparisons with fleet57 baseline crops are supporting evidence only; current candidate proof is the fleet58 runtime/actions/static extraction itself. Full screenshots are excluded because menu-bar timestamps differ.",
+  "pairs": [
+    {
+      "byte_identical": true,
+      "fleet57_bytes": 32291,
+      "fleet57_file": "01z-initial-center.png",
+      "fleet57_sha256": "37a06031b85ba244e31b3c63f4b66cabcdf7e47d8527127af3f02f90b87b1b74",
+      "fleet58_bytes": 32291,
+      "fleet58_file": "01z-initial-center.png",
+      "fleet58_sha256": "37a06031b85ba244e31b3c63f4b66cabcdf7e47d8527127af3f02f90b87b1b74"
+    },
+    {
+      "byte_identical": true,
+      "fleet57_bytes": 12397,
+      "fleet57_file": "02-chip-hover.png",
+      "fleet57_sha256": "9355a6c206354e5029ea3ee4667fed43c6cc3d7e05a1b8b6d6560523ed265049",
+      "fleet58_bytes": 12397,
+      "fleet58_file": "02-chip-hover.png",
+      "fleet58_sha256": "9355a6c206354e5029ea3ee4667fed43c6cc3d7e05a1b8b6d6560523ed265049"
+    },
+    {
+      "byte_identical": true,
+      "fleet57_bytes": 37979,
+      "fleet57_file": "03z-picker-open.png",
+      "fleet57_sha256": "fce150dbc8b43cba243c35b160858eafe942b48cf99bc21f09ddad0d88ac0c47",
+      "fleet58_bytes": 37979,
+      "fleet58_file": "03z-picker-open.png",
+      "fleet58_sha256": "fce150dbc8b43cba243c35b160858eafe942b48cf99bc21f09ddad0d88ac0c47"
+    },
+    {
+      "byte_identical": true,
+      "fleet57_bytes": 37979,
+      "fleet57_file": "04-after-outside-click.png",
+      "fleet57_sha256": "fce150dbc8b43cba243c35b160858eafe942b48cf99bc21f09ddad0d88ac0c47",
+      "fleet58_bytes": 37979,
+      "fleet58_file": "04-after-outside-click.png",
+      "fleet58_sha256": "fce150dbc8b43cba243c35b160858eafe942b48cf99bc21f09ddad0d88ac0c47"
+    },
+    {
+      "byte_identical": true,
+      "fleet57_bytes": 29911,
+      "fleet57_file": "05-after-chip-toggle-close.png",
+      "fleet57_sha256": "86e25dfcbc352336bf8f81c9c8fea78bfb8b62e2e43f79351e450c7d9b776325",
+      "fleet58_bytes": 29911,
+      "fleet58_file": "05-after-chip-toggle-close.png",
+      "fleet58_sha256": "86e25dfcbc352336bf8f81c9c8fea78bfb8b62e2e43f79351e450c7d9b776325"
+    },
+    {
+      "byte_identical": true,
+      "fleet57_bytes": 29947,
+      "fleet57_file": "06-after-composer-open.png",
+      "fleet57_sha256": "a22d66d6c0ccf1c85aff15797f5bebf92a047bdba4f13d43a70998f0a1566dd2",
+      "fleet58_bytes": 29947,
+      "fleet58_file": "06-after-composer-open.png",
+      "fleet58_sha256": "a22d66d6c0ccf1c85aff15797f5bebf92a047bdba4f13d43a70998f0a1566dd2"
+    },
+    {
+      "byte_identical": true,
+      "fleet57_bytes": 29947,
+      "fleet57_file": "07-after-composer-repeat.png",
+      "fleet57_sha256": "a22d66d6c0ccf1c85aff15797f5bebf92a047bdba4f13d43a70998f0a1566dd2",
+      "fleet58_bytes": 29947,
+      "fleet58_file": "07-after-composer-repeat.png",
+      "fleet58_sha256": "a22d66d6c0ccf1c85aff15797f5bebf92a047bdba4f13d43a70998f0a1566dd2"
+    },
+    {
+      "byte_identical": true,
+      "fleet57_bytes": 37979,
+      "fleet57_file": "08-after-four-arrow-downs.png",
+      "fleet57_sha256": "fce150dbc8b43cba243c35b160858eafe942b48cf99bc21f09ddad0d88ac0c47",
+      "fleet58_bytes": 37979,
+      "fleet58_file": "08-after-four-arrow-downs.png",
+      "fleet58_sha256": "fce150dbc8b43cba243c35b160858eafe942b48cf99bc21f09ddad0d88ac0c47"
+    },
+    {
+      "byte_identical": true,
+      "fleet57_bytes": 37979,
+      "fleet57_file": "09-after-row-escape.png",
+      "fleet57_sha256": "fce150dbc8b43cba243c35b160858eafe942b48cf99bc21f09ddad0d88ac0c47",
+      "fleet58_bytes": 37979,
+      "fleet58_file": "09-after-row-escape.png",
+      "fleet58_sha256": "fce150dbc8b43cba243c35b160858eafe942b48cf99bc21f09ddad0d88ac0c47"
+    },
+    {
+      "byte_identical": true,
+      "fleet57_bytes": 42611,
+      "fleet57_file": "14z-after-filtered-row-click-center.png",
+      "fleet57_sha256": "18bbf6f17f0f603c8656f8e3b59b0fe47b4e07091da21d45256c6732946af64c",
+      "fleet58_bytes": 42611,
+      "fleet58_file": "16z-after-filtered-row-click-center.png",
+      "fleet58_sha256": "18bbf6f17f0f603c8656f8e3b59b0fe47b4e07091da21d45256c6732946af64c"
+    }
+  ]
+}

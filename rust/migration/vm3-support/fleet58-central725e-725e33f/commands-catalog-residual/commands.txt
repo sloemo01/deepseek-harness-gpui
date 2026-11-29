@@ -1,0 +1,9 @@
+# Exact validation commands (run from artifact directory unless noted)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/commands-catalog-residual
+python3 static_validate.py > static_validate.stdout.json 2> static_validate.stderr.log
+python3 compare_fleet57_to_fleet58.py | tee compare.stdout.json
+python3 compare_command_snippets.py > compare-snippets.stdout.json
+nohup python3 run_when_locked.py > run_when_locked.nohup.log 2>&1 &
+# run_when_locked.py acquires mkdir lock /tmp/dsh58-runtime-lock, then executes:
+python3 validate_runtime.py
+python3 finalize.py > finalize.stdout.json 2> finalize.stderr.log

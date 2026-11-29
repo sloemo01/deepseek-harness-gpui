@@ -1,0 +1,15 @@
+# Principal exact commands used by this lane (repository paths abbreviated only in comments; no product source was modified)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/bash-foreground-env-cwd
+cat /Users/devin/dsh-fleet58-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui
+stat -f '%N size=%z mtime=%Sm' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify 725e33f29b3c3e336fa9aade145c7de68d95701b^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=25 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh/src/runtime_boot.rs rust/crates/boot/app-boot/src/units/u093a/mod.rs
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/bash-foreground-env-cwd/extract_static.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/bash-foreground-env-cwd/compare_oracle.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/bash-foreground-env-cwd/runtime_host_probe.py  # with NVIDIA_NIM_API_KEY supplied by secret reference; never written to artifacts
+# The extract script internally uses read-only forms of:
+# git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:<path>
+# git -C /Users/devin/repos/deepseek-harness-gpui rev-parse <commit>:<path>

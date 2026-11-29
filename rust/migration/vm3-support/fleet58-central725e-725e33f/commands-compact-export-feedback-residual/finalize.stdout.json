@@ -1,0 +1,9 @@
+{
+  "status": "fail",
+  "defect_count": 8,
+  "passes": 8,
+  "failures": 9,
+  "compact_ok": false,
+  "feedback_ok": false,
+  "fixed_since_fleet57": 0
+}

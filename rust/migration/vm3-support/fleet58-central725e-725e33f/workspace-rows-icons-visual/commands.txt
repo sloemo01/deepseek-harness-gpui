@@ -1,0 +1,12 @@
+exact commands run (fleet58 workspace-rows-icons-visual)
+1. mkdir artifact dir
+2. cat /Users/devin/dsh-fleet58-runtime/build-manifest.json
+3. shasum -a256 /tmp/dshcentralrel-target/release/dsh-gpui
+4. git diff --stat 4265dcae... 725e33f2... -- rust/crates/client/ui-workspace rust/crates/ui-prelude
+5. git show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-workspace/src/units/u165c/view.rs > rust-u165c-view.rs
+6. git show 725e33f2...:rust/crates/client/ui-workspace/src/units/u163b/styles.rs > rust-u163b-styles.rs
+7. git show 725e33f2...:rust/crates/ui-prelude/src/generated/icons.rs > rust-generated-icons.rs
+8. (oracle repo) git show 4b399c39...:packages/client/ui-workspace/src/client/rows/{Rows.tsx,Rows.module.css,WorkspaceBrowser.tsx,WorkspaceBrowser.module.css} > oracle/...
+9. python3 static_compare.py  (fresh exact-source predicates)
+10. python3 binary verification snippet -> binary-verification.json
+11. python3 runtime_validate.py (isolated seed host + dsh-gpui under /tmp/dsh58-runtime-lock)

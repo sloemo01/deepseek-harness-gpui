@@ -1,0 +1,11 @@
+{
+  "after_scroll_primary_button_detected": true,
+  "enter_changed_underlay_sidebar": true,
+  "implicit_backdrop_blocked": true,
+  "implicit_escape_blocked": true,
+  "initial_content_incomplete_inferred": true,
+  "initial_primary_button_detected": false,
+  "modal_gone_after_continue_click": true,
+  "modal_present_initial": true,
+  "modal_still_present_after_enter": true
+}

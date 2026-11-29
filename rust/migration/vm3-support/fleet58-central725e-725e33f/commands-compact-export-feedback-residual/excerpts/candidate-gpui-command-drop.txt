@@ -1,0 +1,26 @@
+12188:     fn execute_command_line(&mut self, line: String, clear_draft: bool, cx: &mut Context<Self>) {
+12189:         let Some(session) = self.runtime.read(cx).session.clone() else {
+12190:             return;
+12191:         };
+12192:         if clear_draft {
+12193:             self.composer.update(cx, |bar, cx| {
+12194:                 bar.editor().update(cx, |input, cx| {
+12195:                     input.set_draft(Draft::new(""), cx);
+12196:                 });
+12197:             });
+12198:         }
+12199:         let runtime_entity = self.runtime.clone();
+12200:         cx.spawn(async move |_, cx| {
+12201:             if let Err(error) = session.command(line).await {
+12202:                 let _ = runtime_entity.update(cx, |runtime, cx| {
+12203:                     runtime.error = Some(error.to_string());
+12204:                     cx.notify();
+12205:                 });
+12206:             }
+12207:         })
+12208:         .detach();
+12209:     }
+12210: 
+12211:     fn handle_command_menu_key(&mut self, key: &str, cx: &mut Context<Self>) {
+12212:         let reference_menu = self.reference_menu.borrow().clone();
+12213:         if let Some(menu) = reference_menu {

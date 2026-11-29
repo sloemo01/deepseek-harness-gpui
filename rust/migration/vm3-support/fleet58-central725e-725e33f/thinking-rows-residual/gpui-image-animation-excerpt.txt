@@ -1,0 +1,186 @@
+===== gpui-0.2.2 img animation state/conditions
+   249	/// The image state between frames
+   250	struct ImgState {
+   251	    frame_index: usize,
+   252	    last_frame_time: Option<Instant>,
+   253	    started_loading: Option<(Instant, Task<()>)>,
+   254	}
+   255	
+   256	/// The image layout state between frames
+   257	pub struct ImgLayoutState {
+   258	    frame_index: usize,
+   259	    replacement: Option<AnyElement>,
+   260	}
+   261	
+   262	impl Element for Img {
+   263	    type RequestLayoutState = ImgLayoutState;
+   264	    type PrepaintState = Option<Hitbox>;
+   265	
+   266	    fn id(&self) -> Option<ElementId> {
+   267	        self.interactivity.element_id.clone()
+   268	    }
+   269	
+   270	    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+   271	        self.interactivity.source_location()
+   272	    }
+   273	
+   274	    fn request_layout(
+   275	        &mut self,
+   276	        global_id: Option<&GlobalElementId>,
+   277	        inspector_id: Option<&InspectorElementId>,
+   278	        window: &mut Window,
+   279	        cx: &mut App,
+   280	    ) -> (LayoutId, Self::RequestLayoutState) {
+   281	        let mut layout_state = ImgLayoutState {
+   282	            frame_index: 0,
+   283	            replacement: None,
+   284	        };
+   285	
+   286	        window.with_optional_element_state(global_id, |state, window| {
+   287	            let mut state = state.map(|state| {
+   288	                state.unwrap_or(ImgState {
+   289	                    frame_index: 0,
+   290	                    last_frame_time: None,
+   291	                    started_loading: None,
+   292	                })
+   293	            });
+   294	
+   295	            let frame_index = state.as_ref().map(|state| state.frame_index).unwrap_or(0);
+   296	
+   297	            let layout_id = self.interactivity.request_layout(
+   298	                global_id,
+   299	                inspector_id,
+   300	                window,
+   301	                cx,
+   302	                |mut style, window, cx| {
+   303	                    let mut replacement_id = None;
+   304	
+   305	                    match self.source.use_data(
+   306	                        self.image_cache
+   307	                            .clone()
+   308	                            .or_else(|| window.image_cache_stack.last().cloned()),
+   309	                        window,
+   310	                        cx,
+   311	                    ) {
+   312	                        Some(Ok(data)) => {
+   313	                            if let Some(state) = &mut state {
+   314	                                let frame_count = data.frame_count();
+   315	                                if frame_count > 1 {
+   316	                                    let current_time = Instant::now();
+   317	                                    if let Some(last_frame_time) = state.last_frame_time {
+   318	                                        let elapsed = current_time - last_frame_time;
+   319	                                        let frame_duration =
+   320	                                            Duration::from(data.delay(state.frame_index));
+   321	
+   322	                                        if elapsed >= frame_duration {
+   323	                                            state.frame_index =
+   324	                                                (state.frame_index + 1) % frame_count;
+   325	                                            state.last_frame_time =
+   326	                                                Some(current_time - (elapsed - frame_duration));
+   327	                                        }
+   328	                                    } else {
+   329	                                        state.last_frame_time = Some(current_time);
+   330	                                    }
+   331	                                }
+   332	                                state.started_loading = None;
+   333	                            }
+   334	
+   335	                            let image_size = data.render_size(frame_index);
+   336	                            style.aspect_ratio = Some(image_size.width / image_size.height);
+   337	
+   338	                            if let Length::Auto = style.size.width {
+   339	                                style.size.width = match style.size.height {
+   340	                                    Length::Definite(DefiniteLength::Absolute(abs_length)) => {
+   341	                                        let height_px = abs_length.to_pixels(window.rem_size());
+   342	                                        Length::Definite(
+   343	                                            px(image_size.width.0 * height_px.0
+   344	                                                / image_size.height.0)
+   345	                                            .into(),
+   346	                                        )
+   347	                                    }
+   348	                                    _ => Length::Definite(image_size.width.into()),
+   349	                                };
+   350	                            }
+   351	
+   352	                            if let Length::Auto = style.size.height {
+   353	                                style.size.height = match style.size.width {
+   354	                                    Length::Definite(DefiniteLength::Absolute(abs_length)) => {
+   355	                                        let width_px = abs_length.to_pixels(window.rem_size());
+   356	                                        Length::Definite(
+   357	                                            px(image_size.height.0 * width_px.0
+   358	                                                / image_size.width.0)
+   359	                                            .into(),
+   360	                                        )
+   361	                                    }
+   362	                                    _ => Length::Definite(image_size.height.into()),
+   363	                                };
+   364	                            }
+   365	
+   366	                            if global_id.is_some() && data.frame_count() > 1 {
+   367	                                window.request_animation_frame();
+   368	                            }
+===== gpui-0.2.2 image decoding frames
+   632	            };
+   633	
+   634	            let data = if let Ok(format) = image::guess_format(&bytes) {
+   635	                let data = match format {
+   636	                    ImageFormat::Gif => {
+   637	                        let decoder = GifDecoder::new(Cursor::new(&bytes))?;
+   638	                        let mut frames = SmallVec::new();
+   639	
+   640	                        for frame in decoder.into_frames() {
+   641	                            let mut frame = frame?;
+   642	                            // Convert from RGBA to BGRA.
+   643	                            for pixel in frame.buffer_mut().chunks_exact_mut(4) {
+   644	                                pixel.swap(0, 2);
+   645	                            }
+   646	                            frames.push(frame);
+   647	                        }
+   648	
+   649	                        frames
+   650	                    }
+   651	                    ImageFormat::WebP => {
+   652	                        let mut decoder = WebPDecoder::new(Cursor::new(&bytes))?;
+   653	
+   654	                        if decoder.has_animation() {
+   655	                            let _ = decoder.set_background_color(Rgba([0, 0, 0, 0]));
+   656	                            let mut frames = SmallVec::new();
+   657	
+   658	                            for frame in decoder.into_frames() {
+   659	                                let mut frame = frame?;
+   660	                                // Convert from RGBA to BGRA.
+   661	                                for pixel in frame.buffer_mut().chunks_exact_mut(4) {
+   662	                                    pixel.swap(0, 2);
+   663	                                }
+   664	                                frames.push(frame);
+   665	                            }
+   666	
+   667	                            frames
+   668	                        } else {
+   669	                            let mut data = DynamicImage::from_decoder(decoder)?.into_rgba8();
+   670	
+   671	                            // Convert from RGBA to BGRA.
+   672	                            for pixel in data.chunks_exact_mut(4) {
+   673	                                pixel.swap(0, 2);
+   674	                            }
+   675	
+   676	                            SmallVec::from_elem(Frame::new(data), 1)
+   677	                        }
+   678	                    }
+   679	                    _ => {
+   680	                        let mut data =
+   681	                            image::load_from_memory_with_format(&bytes, format)?.into_rgba8();
+   682	
+   683	                        // Convert from RGBA to BGRA.
+   684	                        for pixel in data.chunks_exact_mut(4) {
+   685	                            pixel.swap(0, 2);
+   686	                        }
+   687	
+   688	                        SmallVec::from_elem(Frame::new(data), 1)
+   689	                    }
+   690	                };
+===== Cargo.lock gpui version
+6617:name = "gpui"
+6618-version = "0.2.2"
+6619-source = "registry+https://github.com/rust-lang/crates.io-index"
+6620-checksum = "979b45cfa6ec723b6f42330915a1b3769b930d02b2d505f9697f8ca602bee707"

@@ -1,0 +1,7 @@
+{"action": "runtime_lock_observed", "owner": "lane=tool-rows-residual\npid=42986\nacquired_at=2026-11-29T14:27:46.177973Z\n", "utc": "2026-11-29T14:27:55.259708Z"}
+{"action": "runtime_lock_observed", "owner": "lane=memory-base-light\npid=44126\nacquired=2026-11-29T14:28:15Z\n", "utc": "2026-11-29T14:28:16.006539Z"}
+{"action": "runtime_lock_observed", "owner": "lane=hero-session-list-visual pid=48650 token=1795962550346315000\nacquired=2026-11-29T14:29:55.336983Z\n", "utc": "2026-11-29T14:29:55.543486Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stop-click-cancel-residual\npid=49445\nacquired_at=2026-11-29T14:30:19.009340Z\n", "utc": "2026-11-29T14:30:19.201250Z"}
+{"action": "runtime_lock_observed", "owner": "lane=runtime-smoke-version-preview\npid=54053\nacquired_at=2026-11-29T14:30:53Z\n", "utc": "2026-11-29T14:30:53.476223Z"}
+{"action": "runtime_lock_observed", "owner": "lane=terminal-basic-lifecycle-residual\npid=57383\nacquired=2026-11-29T14:31:32Z\n", "utc": "2026-11-29T14:31:32.814775Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet58\npid=58543\nacquired_at=2026-11-29T14:31:56.929396Z\n", "utc": "2026-11-29T14:31:56.940870Z"}

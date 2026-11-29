@@ -1,0 +1,27 @@
+{
+  "generated_at": "2026-11-29T14:31:59.160217Z",
+  "old_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "files": {
+    "rust/crates/api/gateway/src/units/u001/stream_server.rs": {
+      "fleet57_blob": "4673ce343c9decaf3b39adb62e7814cc7d2a0a38",
+      "candidate_blob": "4673ce343c9decaf3b39adb62e7814cc7d2a0a38",
+      "byte_identical": true
+    },
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "fleet57_blob": "bd5a11265314dd28a65e25232b4d83d58767f31b",
+      "candidate_blob": "fd8296071068865400081060cf29e35ec0fa032a",
+      "byte_identical": false
+    },
+    "rust/apps/web/src/backend.rs": {
+      "fleet57_blob": "d1c21a5aa7031d64e836b0ea13483a69a13a39e3",
+      "candidate_blob": "21e9b05582f8b8e4b77e5e42d69227e4dcc36384",
+      "byte_identical": false
+    },
+    "rust/apps/web/src/webhost/remote_mux.rs": {
+      "fleet57_blob": "4fd69fd7fbc624ff69856e91de47b709de6b1104",
+      "candidate_blob": "4fd69fd7fbc624ff69856e91de47b709de6b1104",
+      "byte_identical": true
+    }
+  }
+}

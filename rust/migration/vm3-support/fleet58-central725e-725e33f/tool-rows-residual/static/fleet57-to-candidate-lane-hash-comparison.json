@@ -1,0 +1,26 @@
+{
+  "all_native_tool_row_lane_files_same": false,
+  "candidate": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "generated_at": "2026-11-29T14:27:08.115640Z",
+  "native_tool_row_lane_files_changed": [
+    "rust/apps/dsh-gpui/src/main.rs",
+    "rust/crates/client/ui-chat/src/browser.rs",
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+    "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs"
+  ],
+  "note": "u127a render/cards/assembly/row/ask, u126a turn_process_view, u123b view, u115a view, ui-core process are byte-identical to fleet57; changed files are main.rs, ui-chat browser.rs, u115a transcript.rs, u116b reasoning.rs \u2014 diffs confined to streaming updates and Think shimmer, not tool-row mechanics.",
+  "prior": "fleet57 4265dcaee0524760e053106a80a1dab890e3831f",
+  "unchanged": [
+    "rust/apps/dsh-gpui/Cargo.toml",
+    "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+    "rust/crates/client/ui-chat/src/units/u116b/process_group.rs",
+    "rust/crates/client/ui-chat/src/units/u126a/turn_process_view.rs",
+    "rust/crates/client/ui-core/src/chat/process.rs",
+    "rust/crates/client/ui-tool/src/units/u127a/ask.rs",
+    "rust/crates/client/ui-tool/src/units/u127a/assembly.rs",
+    "rust/crates/client/ui-tool/src/units/u127a/cards.rs",
+    "rust/crates/client/ui-tool/src/units/u127a/render.rs",
+    "rust/crates/client/ui-tool/src/units/u127a/row.rs",
+    "rust/crates/client/ui-user-questions/src/units/u123b/view.rs"
+  ]
+}

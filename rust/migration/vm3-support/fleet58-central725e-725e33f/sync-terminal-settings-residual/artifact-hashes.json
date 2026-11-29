@@ -1,0 +1,385 @@
+{
+  "generated_at": "2026-11-29T14:38:50.850768Z",
+  "rows": [
+    {
+      "path": "binary-verification.json",
+      "bytes": 1136,
+      "sha256": "bf6a4d49b4ecdc162efce4ae8d66e95d3eb1151252cd9e3db226058b3ed00e9b"
+    },
+    {
+      "path": "blob-comparison-fleet57-to-candidate.txt",
+      "bytes": 2309,
+      "sha256": "560b3692b36605c2f56773d5d8c1f9d6d46920418cb7aad98fc2bb451e8dee9b"
+    },
+    {
+      "path": "build-manifest-copy.json",
+      "bytes": 764,
+      "sha256": "e3e4be4ca62678db613d3ff9ab020cde507054efddfed88604c0975dee4340ab"
+    },
+    {
+      "path": "build-models-store-usage.txt",
+      "bytes": 409,
+      "sha256": "bd2f14662165b108e847213cd20016d9f38f23cd3fd1ef35b9f945a1d6a16d78"
+    },
+    {
+      "path": "candidate-commit.txt",
+      "bytes": 41,
+      "sha256": "95cc97260ff0cdeef1c6863822f4ca51a6d951fbb59f549a704656795b5ea169"
+    },
+    {
+      "path": "commands.txt",
+      "bytes": 1451,
+      "sha256": "8af07ea02402d63b4327a86f24529b8bc90769d1ee4d9c86757d8061ebb549e1"
+    },
+    {
+      "path": "defects.json",
+      "bytes": 24383,
+      "sha256": "353aa1750309041de16309b035d000d1954545096ad2c55540f4039ccfe66f2c"
+    },
+    {
+      "path": "diff-fleet57-to-candidate-adjacent-features.txt",
+      "bytes": 77412,
+      "sha256": "72613c50464652854259e418af80218a02af7e66ad18998ecf97cea8a4c20508"
+    },
+    {
+      "path": "diff-fleet57-to-candidate-event-window.txt",
+      "bytes": 9465,
+      "sha256": "67c493667401d2a7dbe8d0ed0035bce3f3ec3e58ee340624869c5de68b548618"
+    },
+    {
+      "path": "diff-fleet57-to-candidate-main.txt",
+      "bytes": 35048,
+      "sha256": "ff1a8e3de646ed4be7881c063fd610de82bc34a0c6e90659d8416f034acacaac"
+    },
+    {
+      "path": "diff-names-fleet57-to-candidate-full.txt",
+      "bytes": 2059,
+      "sha256": "d704a610a2661484e8ed122244055ef9b303f5359982367e282ebc1768f2f49b"
+    },
+    {
+      "path": "diffstat-fleet57-to-candidate-full.txt",
+      "bytes": 2601,
+      "sha256": "5945b4d54f7be9e3b1afb142a685b9b8eab669efdfc4907f3cbd5d0c9dda7d12"
+    },
+    {
+      "path": "evidence.md",
+      "bytes": 29882,
+      "sha256": "a151ff360886fde4a72630030babbc5322775f63252077183bae47a41d23b3fb"
+    },
+    {
+      "path": "exact-candidate-tree-grep.txt",
+      "bytes": 1750,
+      "sha256": "0bad18f334728c642401c8e89ee0aa7570df7136f07df256bd70a1dd7e322756"
+    },
+    {
+      "path": "excerpts/oracle-gateway-waterfall-delivery-settlement.txt",
+      "bytes": 3476,
+      "sha256": "9f122a2e63cd69bc25322c73d3a74058a9d7b846f1faa04b9c68c1baea001277"
+    },
+    {
+      "path": "excerpts/oracle-journal-stream-restart-dispose-repair.txt",
+      "bytes": 11112,
+      "sha256": "45decd30f19300bb7f4b28b7055a85703c18b28783135a2f537adad19cfed5c2"
+    },
+    {
+      "path": "excerpts/oracle-llm-reasoning-null-validation.txt",
+      "bytes": 1847,
+      "sha256": "75c63f1f53d2cada00fb928d35eab1a00ebb7f0d3c7b84272a674cc0194fb4d6"
+    },
+    {
+      "path": "excerpts/oracle-model-catalog-generation.txt",
+      "bytes": 3016,
+      "sha256": "001ab549aeb964a6b10ebb3d432dbfdd955deb9a7aa24937fed596dd43bad8f0"
+    },
+    {
+      "path": "excerpts/oracle-model-directory-select-reset.txt",
+      "bytes": 3488,
+      "sha256": "a1a44cd7ffe1651c4f62daf872167e3df6332a75cd101e4d781e14204eb66c04"
+    },
+    {
+      "path": "excerpts/oracle-model-select-effort-omit.txt",
+      "bytes": 851,
+      "sha256": "9ae28b1f64b564eba50b3d09b8eb8c7c6c8065a1e129e2ad8ed2217c467a20fb"
+    },
+    {
+      "path": "excerpts/oracle-model-service-invalidation-reset.txt",
+      "bytes": 2088,
+      "sha256": "6e3c50a7b9adeb6ca74f52955150fbe11a8521b6a1dd1b21e14ac5cb89b3f401"
+    },
+    {
+      "path": "excerpts/oracle-remote-events-waterfall-result.txt",
+      "bytes": 8098,
+      "sha256": "78d1698651714338c14d3b70e5724fc86ec2cd82cc1f2cccd616f61b111d86cb"
+    },
+    {
+      "path": "excerpts/oracle-remote-stream-reconnect.txt",
+      "bytes": 7980,
+      "sha256": "87336f6f4bc144fd38e67176af8653b0cf9ff8a2234336f0bfd66527ba380775"
+    },
+    {
+      "path": "excerpts/oracle-session-transport-revision-buffer.txt",
+      "bytes": 4605,
+      "sha256": "2e1dc3746dce9a75ba62397ef644af86a913f357ebadd58d135921c355acd416"
+    },
+    {
+      "path": "excerpts/oracle-settings-models-invalidation.txt",
+      "bytes": 1640,
+      "sha256": "5405d7004ea818be894e2e1a6b819386801ed6852e285cf6170496d642014246"
+    },
+    {
+      "path": "excerpts/oracle-terminal-attachment-finally.txt",
+      "bytes": 2042,
+      "sha256": "48b355fdb45483c0853b607ccd75af67728adacc548e24ef55bb5047b33c7564"
+    },
+    {
+      "path": "excerpts/oracle-terminal-close-dispose.txt",
+      "bytes": 1975,
+      "sha256": "9c007d50c6b2f1da2fe647032a65743990e41545daa7496f6e8d8efcb129af8b"
+    },
+    {
+      "path": "excerpts/oracle-user-questions-wait-claim.txt",
+      "bytes": 3613,
+      "sha256": "79f27554d64fdffe7e9a8557322b62b8bbf0f7b3771f68811a01f8e172aae664"
+    },
+    {
+      "path": "excerpts/oracle-user-questions-wait-contract.txt",
+      "bytes": 1173,
+      "sha256": "77063be449e6587e83eb0b1652edb9edc37d2a21d33289bcba99eb6a32b62f2a"
+    },
+    {
+      "path": "excerpts/rust-assistant-stream-fold.txt",
+      "bytes": 6115,
+      "sha256": "11080135f6d3d9837ced0b2dc52abbf9f9bac871897dcdcc2398dbc199849076"
+    },
+    {
+      "path": "excerpts/rust-assistant-wire-revisions.txt",
+      "bytes": 3973,
+      "sha256": "9595ab215c7b30598399b3ce93cfb80212e57a97b17ee9ed006752ebd998ce1d"
+    },
+    {
+      "path": "excerpts/rust-event-window-incremental-update.txt",
+      "bytes": 8590,
+      "sha256": "905e8d39fe33bc4b7daf788686f27abe37e874df115a46d93760ed341f57a70e"
+    },
+    {
+      "path": "excerpts/rust-main-host-event-listener.txt",
+      "bytes": 26574,
+      "sha256": "a7e3fc9a700ca7aed9e5017daa11523f54cf657669bc2aaf48b11f887f2eb74c"
+    },
+    {
+      "path": "excerpts/rust-main-incremental-transcript-update.txt",
+      "bytes": 14018,
+      "sha256": "2b91a6b70a296fbe3a51ed3ae013f73ac7037a09686128853e47fa82355c99a6"
+    },
+    {
+      "path": "excerpts/rust-main-models-loading.txt",
+      "bytes": 2591,
+      "sha256": "9a2bffee1fa1d22b8b419552cbdae8ed5d69a561ffdce8f84b26e14dec630c9a"
+    },
+    {
+      "path": "excerpts/rust-models-host-invalidation-bridge.txt",
+      "bytes": 6192,
+      "sha256": "f2e39362b3314029ef720148769719fc111f80ecc77527aeb7efbbe6d9188882"
+    },
+    {
+      "path": "excerpts/rust-models-settings-loading.txt",
+      "bytes": 5393,
+      "sha256": "a946eed6c9b4bc9fe340cb8678a6bbd616e5a6bcd2068fda179edafe54670f8a"
+    },
+    {
+      "path": "excerpts/rust-question-waterfall-contract.txt",
+      "bytes": 5560,
+      "sha256": "f5363c34f0e06c81c6930f45e4d1e956095d24734adbeccb02d2e3f03b9709d8"
+    },
+    {
+      "path": "excerpts/rust-questions-waterfall.txt",
+      "bytes": 4651,
+      "sha256": "9b0ec8390d7a411bbf7941ff9b8543a4f62f313f2eaf42ba73394e532f4ebbe9"
+    },
+    {
+      "path": "excerpts/rust-remote-connection-addition.txt",
+      "bytes": 4939,
+      "sha256": "2abf1d1fa77d73a0eb5b1c017c02b9e70fcea7e34b8313f80730bcd6c9b6e306"
+    },
+    {
+      "path": "excerpts/rust-remote-event-downlink-parser.txt",
+      "bytes": 4395,
+      "sha256": "575ffffd3460485a4530c13d31b79e9b752117b50ac231a2d418c7d2aa634656"
+    },
+    {
+      "path": "excerpts/rust-remote-session-event-stream.txt",
+      "bytes": 10795,
+      "sha256": "bfdebaf5e80a33b5d27dda311ce329d722b0cea71fe99d5ae6a3c503b64e1724"
+    },
+    {
+      "path": "excerpts/rust-select-model-wire-contract.txt",
+      "bytes": 4924,
+      "sha256": "7c686981459dbc412549207bf038a5197cfcd09a5edc879a2efa7b7cd91e32ed"
+    },
+    {
+      "path": "excerpts/rust-session-control-rebaseline.txt",
+      "bytes": 6119,
+      "sha256": "f8a5404be67c75614c9c93d21bcf202668ba41577ac96fe844044c786564ec24"
+    },
+    {
+      "path": "excerpts/rust-session-manager-connected.txt",
+      "bytes": 1576,
+      "sha256": "2a04027ce85259aeb0d049b6659da8a696a57e5fc4cc609e5af6449f14bac877"
+    },
+    {
+      "path": "excerpts/rust-terminal-attachment-detach-drop.txt",
+      "bytes": 5269,
+      "sha256": "d2b117ffbf126aad033bb1af235b2f1c1043eae45cd3a61f4d0a4c89e1889cdc"
+    },
+    {
+      "path": "excerpts/rust-terminal-create-close-dispose.txt",
+      "bytes": 3202,
+      "sha256": "2323168a2cac829c55c04489e99e0383f95c26e966f9ca8d65f89e16b81049c4"
+    },
+    {
+      "path": "excerpts/rust-web-client-approval-question-comparison.txt",
+      "bytes": 9296,
+      "sha256": "6d5da9375a72a7c7cddf5ebe45145f4eb3daf16f22801afbde1493c5056ef1c1"
+    },
+    {
+      "path": "fleet57-baseline-commit.txt",
+      "bytes": 41,
+      "sha256": "f75ce5f0e337ec657a25d8c1e756e1a1c35b346841887e2be4264ceef85dc6b6"
+    },
+    {
+      "path": "freshness.json",
+      "bytes": 2079,
+      "sha256": "b189a556877d82457b10be39b3431022e6aa206d187b936e39bf7b0af438ba84"
+    },
+    {
+      "path": "generate_static.py",
+      "bytes": 17639,
+      "sha256": "341f1891584d854208f41a56dbc16d5fbd3b3196b0d1f5df6a7013f2397d5f9d"
+    },
+    {
+      "path": "grep-evidence.json",
+      "bytes": 15725,
+      "sha256": "e309a53d8387067ba3b912eaa76282964c16ad899a05d2f4adb188d0177172a0"
+    },
+    {
+      "path": "host_mitm.py",
+      "bytes": 12494,
+      "sha256": "6087b211b0abab184f6cd1a460ee583083ccb37c0429e1ba46eb5e417ffd34c1"
+    },
+    {
+      "path": "logs/runtime-actions.jsonl",
+      "bytes": 39557,
+      "sha256": "2e7f001a93d3a5fa3ba1164dee3aa5b65ea6d74c85d508f2bab0e3d36ad5f859"
+    },
+    {
+      "path": "negative-positive-grep-evidence.txt",
+      "bytes": 7974,
+      "sha256": "397d455f4f34b56f6948acf57c851a5464cfe2c7d899f738e772ece7f4dbe791"
+    },
+    {
+      "path": "oracle-revision.txt",
+      "bytes": 75,
+      "sha256": "c130f8896b0c0a3ce23588353d87c8d958e6e58356451731b68c17058a1f705f"
+    },
+    {
+      "path": "pass-fail-matrix.json",
+      "bytes": 9795,
+      "sha256": "220c86d3e317318e64edab9a6139a95125ecec03f93d46e74da11dad0a2be291"
+    },
+    {
+      "path": "post-fleet57-diff-line-overlap.json",
+      "bytes": 2955,
+      "sha256": "4ba9d924be39957671dfb2677e84b69dd0accde0fa4787b7d1904c35da109515"
+    },
+    {
+      "path": "post-fleet57-feature-overlap.json",
+      "bytes": 10693,
+      "sha256": "7cb74700b4fd5b103929e073c569a5977aea57cf2de1662faab99e15f297f7ca"
+    },
+    {
+      "path": "probe_events.js",
+      "bytes": 3474,
+      "sha256": "2da3241b21c86c79d4d2a09e394a1cef7b1dcc76e8ed8590387bea54b2cf4777"
+    },
+    {
+      "path": "relevant-region-diff-overlap.json",
+      "bytes": 2741,
+      "sha256": "1ccc0a06831245d0e752352006e4dd700403dd028e648e5891d7bb4eea032a2f"
+    },
+    {
+      "path": "result.json",
+      "bytes": 30503,
+      "sha256": "1078acb3d12b87c9286c1f8055367c8c125533dbd66e74376f0e2418d2e1c446"
+    },
+    {
+      "path": "run-validation.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "run-validation.stdout.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "run_runtime_validation.py",
+      "bytes": 14056,
+      "sha256": "4991d75b3f095de392790e476163e54b928c65a5a684f6813c39d373cd4862f3"
+    },
+    {
+      "path": "runtime-analysis.json",
+      "bytes": 439,
+      "sha256": "7a10f7a775dde7a50f77e7b7ccd3fe28b83c29b021838bb5ca14df0228a76f0a"
+    },
+    {
+      "path": "runtime-driver.pid",
+      "bytes": 6,
+      "sha256": "d4fc4c1d7800c356a356b11eeead2b0e2500652548e70e298f4d419a472e8898"
+    },
+    {
+      "path": "runtime-summary.json",
+      "bytes": 203,
+      "sha256": "9df513bda1103ebfbc3fe3fea37fb3078648bf73bc0288dc0c8b8e485528887c"
+    },
+    {
+      "path": "source-object-hashes.json",
+      "bytes": 6424,
+      "sha256": "bbecf6b4a2b103f316b4d06ce831e541a2a5f5243f8dc4bc0582bb39fa60e9a4"
+    },
+    {
+      "path": "static-analysis.json",
+      "bytes": 14565,
+      "sha256": "0fde1aeda3f0db5354eca81a66024fcd28b765bf499e80daf3947c7c70dc2871"
+    },
+    {
+      "path": "static-generation.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "static-generation.stdout.json",
+      "bytes": 6694,
+      "sha256": "767522e529103975a6a7da44f77b13fe5ece485fed0bb736774454fa918ba00d"
+    },
+    {
+      "path": "write-results.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "write-results.stdout.json",
+      "bytes": 206,
+      "sha256": "53f4cbea62c8a65db8007e897fc61846bfda53a3a3003f447611b455518837e9"
+    },
+    {
+      "path": "write_evidence.py",
+      "bytes": 5022,
+      "sha256": "123552508407476c013cda5fa14eab5d5b4af931698f3e21aa03189b71071c12"
+    },
+    {
+      "path": "write_results.py",
+      "bytes": 11234,
+      "sha256": "f9c7183c856a8cc0c95b99e1aa5f4c9b059137226eaee69ae6875c49b8de0d4e"
+    }
+  ]
+}

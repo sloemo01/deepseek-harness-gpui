@@ -1,0 +1,52 @@
+{
+  "files": {
+    "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx": {
+      "bytes": 10485,
+      "sha256": "fb4ea024dddbec7c1f11becddfff70bbbda5f403bbb7270bd9e2f586ae8fb911"
+    },
+    "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css": {
+      "bytes": 25548,
+      "sha256": "63a89d404927f9fcb3f8126019e4621f47d4e0f517b276ab803f809aeedb7998"
+    },
+    "packages/client/ui-conversation/src/client/skeleton/InputBar.module.css": {
+      "bytes": 13719,
+      "sha256": "1723c376dbf666295c52ecf144bc2b8abb1642435d60b865b167cf468f7c6eba"
+    },
+    "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx": {
+      "bytes": 31808,
+      "sha256": "15c941869aa1cf9cf0a98033174514f6de0d05b3c8835c0ad91975e7afd09e4a"
+    },
+    "packages/client/ui-conversation/src/client/skeleton/control-row-layout.ts": {
+      "bytes": 1724,
+      "sha256": "4d8e50b98ed790259f0c33e44fcc3406676369544a2fe75f1efb44401a4b87ed"
+    },
+    "packages/client/ui-model-selection/src/client/ModelSelect.module.css": {
+      "bytes": 8707,
+      "sha256": "611b816581066beec079535a4d33aa2250d52f09e3644cbd5c1942b813f86493"
+    },
+    "packages/client/ui-model-selection/src/client/ModelSelect.tsx": {
+      "bytes": 31953,
+      "sha256": "49391284e6efe39023438874c17d2a5eaeea65aa5510b4049274939a4201449f"
+    },
+    "packages/client/ui-permission-presets/src/client/PermissionSelect.module.css": {
+      "bytes": 2268,
+      "sha256": "c67c08346d5ba1589744624d23dbbd2cb455e4c2995048478ce7e27b2f56a7ae"
+    },
+    "packages/client/ui-primitives/src/icons/artwork.ts": {
+      "bytes": 84405,
+      "sha256": "b4295b75a2e82f675009decfacb0908cc5eee7718fa036c5b4617f288646f9fc"
+    }
+  },
+  "generated_at": "2026-11-29T14:36:08.170114Z",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "screenshots": {
+    "oracle-hero-composer-4b399c39.png": {
+      "bytes": 91304,
+      "sha256": "0e08ca6feeda2990586e10bbcbbd698565edd0ca0c3d39512c770b6bb28bb909"
+    },
+    "oracle-hero-composer-crop.png": {
+      "bytes": 32421,
+      "sha256": "ad375c77dcdd1e21e9f8a4b5db2e3527527809092637adf55bd2361fe07c30fc"
+    }
+  }
+}

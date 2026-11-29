@@ -1,0 +1,61 @@
+1108:     pub fn authorize(
+1109:         &self,
+1110:         request: &WebAuthRequest,
+1111:         auth: &WebAuthenticationRule,
+1112:     ) -> WebAdmission {
+1113:         let policy = Self::auth_policy(auth, request);
+1114:         if policy == WebAuthPolicy::Deny {
+1115:             return WebAdmission::deny(403);
+1116:         }
+1117:         let hooks = self
+1118:             .tables
+1119:             .lock()
+1120:             .expect("webserver route mutex poisoned")
+1121:             .authorize_hooks
+1122:             .clone();
+1123:         let mut admission = hooks
+1124:             .iter()
+1125:             .find_map(|(_, hook)| hook(request, policy))
+1126:             .unwrap_or_else(|| match policy {
+1127:                 WebAuthPolicy::Anonymous => WebAdmission::allow(None),
+1128:                 WebAuthPolicy::Required | WebAuthPolicy::Deny => WebAdmission::deny(503),
+1129:             });
+1130:         if let WebAdmission::Allow { peer } = &admission {
+1131:             if policy == WebAuthPolicy::Required && peer.is_none() {
+1132:                 admission = WebAdmission::deny(503);
+1133:             } else if peer.as_ref().is_some_and(|peer| peer.signal.is_cancelled()) {
+1134:                 admission = WebAdmission::deny(401);
+1135:             }
+1136:         }
+1137:         admission
+1138:     }
+1139: 
+1140:     fn responder_for(&self, pathname: &str) -> Option<WebResourceRoute> {
+1141:         let tables = self.tables.lock().expect("webserver route mutex poisoned");
+1142:         if let Some(route) = tables.exact.get(pathname) {
+1143:             return Some(route.clone());
+1144:         }
+1145:         let mut best: Option<&WebResourceRoute> = None;
+1146:         for (prefix, route) in &tables.prefixes {
+1147:             if (pathname == prefix || pathname.starts_with(&format!("{prefix}/")))
+1148:                 && best.is_none_or(|current| prefix.len() > current.path.len())
+1149:             {
+1150:                 best = Some(route);
+1151:             }
+1152:         }
+1153:         best.cloned().or_else(|| tables.fallback.clone())
+1154:     }
+1155: 
+1156:     /// Whether an exact or prefix registration explicitly names this path.
+1157:     /// The fallback seat is deliberately excluded: host-native `/api` dispatch
+1158:     /// must be able to distinguish a real plugin/connection route from the
+1159:     /// fallback owner without reimplementing the oracle's longest-prefix match.
+1160:     pub fn has_named_route(&self, pathname: &str) -> bool {
+1161:         let tables = self.tables.lock().expect("webserver route mutex poisoned");
+1162:         tables.exact.contains_key(pathname)
+1163:             || tables
+1164:                 .prefixes
+1165:                 .keys()
+1166:                 .any(|prefix| pathname == prefix || pathname.starts_with(&format!("{prefix}/")))
+1167:     }
+1168: 

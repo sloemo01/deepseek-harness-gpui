@@ -1,0 +1,145 @@
+   521	    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+   522	    async fn captured_js_tool_invokes_through_native_registry() {
+   523	        let dir = temp_dir("invoke");
+   524	        std::fs::write(
+   525	            dir.join("oracle-tool.mjs"),
+   526	            r#"
+   527	export const name = 'oracle-tool';
+   528	export const inject = ['tools'];
+   529	export function apply(ctx) {
+   530	  ctx.tools.register({
+   531	    name: 'oracle_echo',
+   532	    description: 'Echo the input value back through the oracle closure.',
+   533	    parameters: {
+   534	      type: 'object',
+   535	      properties: { text: { type: 'string' } },
+   536	      required: ['text'],
+   537	    },
+   538	    output: {
+   539	      schema: { type: 'object', additionalProperties: true },
+   540	      render(args, value) {
+   541	        return [{ type: 'text', text: `rendered:${value.echo}` }];
+   542	      },
+   543	      presentationMeta(args, value) {
+   544	        return { input: args.text, output: value.echo };
+   545	      },
+   546	    },
+   547	    async execute(args, exec) {
+   548	      if (args.text === 'boom') throw new Error('oracle failure');
+   549	      if (args.text === 'reject') {
+   550	        throw Object.assign(new Error('Sandbox escalation declined.'), {
+   551	          name: 'SandboxEscalationError', code: 'SANDBOX_ESCALATION_REJECTED',
+   552	        });
+   553	      }
+   554	      return { echo: args.text, callId: exec.callId ?? null };
+   555	    },
+   556	  });
+   557	}
+   558	"#,
+   559	        )
+   560	        .unwrap();
+   561	
+   562	        let registry = ToolRegistry::new();
+   563	        let mirror = ToolRegistryMirror::new(registry.clone());
+   564	
+   565	        let mut runtime = Runtime::new();
+   566	        let bridge = Arc::new(NodeJsBridge::default());
+   567	        runtime
+   568	            .mount(&JsBridgeProvider::new(bridge.clone()))
+   569	            .await
+   570	            .unwrap();
+   571	        runtime.mount(&NativeToolsPresence).await.unwrap();
+   572	        runtime
+   573	            .mount(&MirrorProvider {
+   574	                mirror: mirror.clone(),
+   575	            })
+   576	            .await
+   577	            .unwrap();
+   578	
+   579	        let spec = JsPluginSpec::new("oracle-tool", "./oracle-tool.mjs")
+   580	            .with_base_url(dir.to_string_lossy().into_owned());
+   581	        runtime.mount(&JsBridgePlugin::new(spec)).await.unwrap();
+   582	
+   583	        assert_eq!(mirror.mirrored_count(), 1);
+   584	        let definition = registry
+   585	            .get("oracle_echo", None)
+   586	            .expect("mirrored tool visible natively");
+   587	        assert_eq!(
+   588	            definition.description,
+   589	            "Echo the input value back through the oracle closure."
+   590	        );
+   591	
+   592	        // Execute through the canonical definition surface: the oracle JS
+   593	        // closure runs in the worker and its value crosses back losslessly.
+   594	        let input = crate::units::u022b::ToolExecutionInput::root(
+   595	            "test-call",
+   596	            "oracle_echo",
+   597	            json!({ "text": "hello-interop" }),
+   598	            crate::units::u022b::ToolSignal::new(),
+   599	        );
+   600	        let token = crate::units::u022b::contracts::create_execution_token();
+   601	        let exec = crate::units::u022b::ToolRunContext::from_input(&input, token);
+   602	        let value = (definition.execute)(json!({ "text": "hello-interop" }), exec)
+   603	            .await
+   604	            .expect("execution succeeds");
+   605	        assert_eq!(value["echo"], json!("hello-interop"));
+   606	        assert_eq!(value["callId"], json!("test-call"));
+   607	
+   608	        // Rendering dispatches into the worker as well.
+   609	        let content = (definition.output.render)(&json!({ "text": "x" }), &json!({ "echo": "rv" }))
+   610	            .expect("render succeeds");
+   611	        let text = match &content[0] {
+   612	            dsh_llm_llm::units::u085b::ContentBlock::Text { text, .. } => text.clone(),
+   613	            _ => panic!("expected text content"),
+   614	        };
+   615	        assert_eq!(text, "rendered:rv");
+   616	        let meta = (definition.output.presentation_meta.as_ref().expect("metadata projection"))(
+   617	            &json!({ "text": "hello-interop" }),
+   618	            &value,
+   619	        )
+   620	        .expect("metadata projects");
+   621	        assert_eq!(meta, json!({ "input": "hello-interop", "output": "hello-interop" }));
+   622	
+   623	        for (input_text, code, message) in [
+   624	            ("reject", "SANDBOX_ESCALATION_REJECTED", "Sandbox escalation declined."),
+   625	            ("boom", "JS_TOOL_INVOCATION_FAILED", "JS bridge transport error: tool invocation failed: oracle failure"),
+   626	        ] {
+   627	            let args = json!({ "text": input_text });
+   628	            let input = crate::units::u022b::ToolExecutionInput::root(
+   629	                "test-failure",
+   630	                "oracle_echo",
+   631	                args.clone(),
+   632	                crate::units::u022b::ToolSignal::new(),
+   633	            );
+   634	            let exec = crate::units::u022b::ToolRunContext::from_input(
+   635	                &input,
+   636	                crate::units::u022b::contracts::create_execution_token(),
+   637	            );
+   638	            let error = (definition.execute)(args, exec).await.expect_err("tool fails");
+   639	            assert_eq!(error.code.as_deref(), Some(code));
+   640	            assert_eq!(error.message, message);
+   641	        }
+   642	
+   643	        runtime.shutdown().await;
+   644	        // After disposal the callback is gone; the registry entry fails loud
+   645	        // rather than serving stale behavior. (Verified through the bridge
+   646	        // error surface, not a panic.)
+   647	        let _ = fs_cleanup(&dir);
+   648	    }
+   649	
+   650	    fn live_agent(cwd: &std::path::Path, id: &str) -> Arc<dsh_core_agent::Agent> {
+   651	        let mut header =
+   652	            dsh_core::session_header::SessionHeader::new(dsh_core::ids::SessionId::from(id), 0);
+   653	        header.cwd = Some(cwd.to_string_lossy().into_owned());
+   654	        let session = dsh_core_session::units::u023a::LiveSession::new(header, Vec::new())
+   655	            .expect("live session");
+   656	        dsh_core_agent::Agent::compose(
+   657	            session,
+   658	            dsh_core_agent::units::u031b::AgentOptions::default(),
+   659	        )
+   660	        .expect("live agent")
+   661	    }
+   662	
+   663	    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+   664	    async fn mirrored_tool_receives_oracle_exec_and_working_directory_surface() {
+   665	        let dir = temp_dir("exec-surface");

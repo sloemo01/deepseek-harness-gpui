@@ -1,0 +1,10 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/attachment-paste-drop-residual",
+  "binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+  "central_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "defect_count": 10,
+  "lane": "attachment-paste-drop-residual",
+  "status": "fail",
+  "runtime": "blocked (serialization lock continuously owned by other lanes; never stolen; no process launched)",
+  "summary": "All 10 fleet57 residual defects revalidated as residual at exact candidate 725e33f2 by byte-identical mechanical comparison: 8 of 9 lane-bearing files byte-identical; main.rs differs only in WebKit sidebar hunks with zero attachment-logic diff lines (intake functions extraction-hash-identical). Paste still text-only (composer_view.rs:204), no document paste routing, only composer-seat drops, directories silently skipped, no can_accept_drop gate (0 occurrences), typed failure reasons discarded, echo uses receipt id, weak object publication, no refusal pinning, horizontal wheel consumed. Runtime GUI blocked by lock; static evidence conclusive."
+}

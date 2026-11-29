@@ -1,0 +1,61 @@
+--- exact candidate rust/crates/core/tools/src/units/u022a/js_mirror.rs lines 251-286
+  251	                        "callback_id": callback_id.clone(),
+  252	                        "invocation_id": invocation_id.clone(),
+  253	                        "call_id": exec.call_id.clone(),
+  254	                        "args": args.clone(),
+  255	                    }),
+  256	                );
+  257	                let signal = exec.signal();
+  258	                let invoke =
+  259	                    bridge.invoke_tool(&callback_id, &invocation_id, args, facts, invocation_host);
+  260	                tokio::select! {
+  261	                    outcome = invoke => {
+  262	                        let outcome = outcome.map_err(|error| execute_error(error.to_string()));
+  263	                        crate::trace::tool_chain_trace(
+  264	                            "mirror_invoke_outcome",
+  265	                            dsh_prelude::serde_json::json!({
+  266	                                "callback_id": callback_id.clone(),
+  267	                                "invocation_id": invocation_id.clone(),
+  268	                                "ok": outcome.is_ok(),
+  269	                                "value": outcome.as_ref().ok().map(|outcome| outcome.value.clone()),
+  270	                                "error": outcome.as_ref().err().map(|error| error.message.clone()),
+  271	                            }),
+  272	                        );
+  273	                        let outcome = outcome?;
+  274	                        if let Some(message) = outcome.sandbox_rejection {
+  275	                            Err(HarnessError::named("SandboxEscalationError", message, "SANDBOX_ESCALATION_REJECTED"))
+  276	                        } else {
+  277	                            Ok(outcome.value)
+  278	                        }
+  279	                    }
+  280	                    _ = signal.wait() => {
+  281	                        let abort_bridge = bridge.clone();
+  282	                        let abort_id = invocation_id.clone();
+  283	                        tokio::spawn(async move {
+  284	                            let _ = abort_bridge.abort_invocation(&abort_id, None).await;
+  285	                        });
+  286	                        Err(HarnessError::abort("tool call aborted", TOOL_ABORTED))
+--- exact candidate rust/crates/core/tools/src/units/u022a/js_mirror.rs lines 319-341
+  319	        let definition = ToolDefinition {
+  320	            name: capture.name.clone(),
+  321	            description: capture.description.clone(),
+  322	            parameters: capture.parameters.clone(),
+  323	            defer_loading: capture.defer_loading,
+  324	            timeout_ms: capture.timeout_ms,
+  325	            output: ToolOutputDefinition {
+  326	                schema: capture.output_schema.clone(),
+  327	                render: Arc::new(render),
+  328	                presentation_meta,
+  329	            },
+  330	            execute: Arc::new(execute),
+  331	            project_content: None,
+  332	            finalize_content: None,
+  333	            is_concurrency_safe: None,
+  334	            present_call: None,
+  335	            present_result: None,
+  336	        };
+  337	        let definition = Arc::new(definition);
+  338	        let registration = match capture.routing_key {
+  339	            Some(id) => self.registry.register_scoped(ScopeKey::from_routing_id(id), definition),
+  340	            None => self.registry.register(definition),
+  341	        }

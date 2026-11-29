@@ -1,0 +1,43 @@
+{
+  "assistant_interrupted": false,
+  "collected_at": "2026-11-29T14:34:46.431831Z",
+  "collected_files": [
+    {
+      "chars": 45473,
+      "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-d397a73d-8d30-4b5c-a1a9-a42e0e8bffe2/session.v4.jsonl.zstd"
+    }
+  ],
+  "files": [
+    {
+      "bytes": 45473,
+      "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-d397a73d-8d30-4b5c-a1a9-a42e0e8bffe2/session.v4.jsonl.zstd"
+    }
+  ],
+  "first_turn_end_seq": 16,
+  "primary_inserted": true,
+  "queue_insert_seq": 17,
+  "queue_insert_time": 1795962875212,
+  "queue_remove_seq": null,
+  "queued_inserted": true,
+  "queued_removed": true,
+  "queued_user_message": true,
+  "turn1_end_before_queue_insert": true,
+  "turn2_start": true,
+  "turn_end_reasons": [
+    {
+      "error": {
+        "code": "INVALID_RETRY_POLICY",
+        "message": "retryPolicy: unknown key \"initialDelayMs\""
+      },
+      "kind": "error"
+    },
+    {
+      "error": {
+        "code": "INVALID_RETRY_POLICY",
+        "message": "retryPolicy: unknown key \"initialDelayMs\""
+      },
+      "kind": "error"
+    }
+  ],
+  "turn_start": 2
+}

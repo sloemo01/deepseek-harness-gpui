@@ -1,0 +1,9 @@
+{
+  "lane": "stop-render-oracle-residual",
+  "status": "fail",
+  "summary": "Exact-candidate static oracle validation found 6 residual defects: both stop seats use inexact stop-fill rather than the oracle x3/y3 10x10 rx3 rect; prompt/cancel access denials are hardwired false and cannot hide Send/Stop; stop tooltips lack Esc Esc stopKeys keycaps/joined accessible naming; composer stop/primary controls lack button focus, Enter/Space activation, aria-label, and aria-busy semantics; Esc Esc response.stop remains disconnected; mouse-down focus preservation remains regressed. Pure primaryStops/interruptible/primaryDisabled/show_primary expressions still mechanically match after owner-fact projection. Lane-decisive files except main.rs are byte-identical to fleet57; main.rs changes do not touch lane-decisive stop/access/Escape logic. Fresh exact binaries were hash/size verified but not launched because the defects are source-decisive and the shared runtime lock was occupied by another lane.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/stop-render-oracle-residual",
+  "defect_count": 6,
+  "central_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "binary_built_at": "2026-11-29T14:26:27.184922+00:00"
+}

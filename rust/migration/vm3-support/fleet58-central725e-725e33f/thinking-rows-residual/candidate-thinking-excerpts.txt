@@ -1,0 +1,855 @@
+===== transcript rows/reasoning/render
+   250	    merged.extend(tails);
+   251	    merged
+   252	}
+   253	
+   254	#[derive(Default)]
+   255	struct Group<'a> {
+   256	    seq: Option<u64>,
+   257	    calls: Vec<&'a ToolCallBlock>,
+   258	    contexts: usize,
+   259	}
+   260	
+   261	impl<'a> Group<'a> {
+   262	    fn flush(&mut self, rows: &mut Vec<Row>, lang: &str) {
+   263	        let Some(seq) = self.seq.take() else { return };
+   264	        let summary = summarize(&self.calls, self.contexts);
+   265	        rows.push(Row::Process {
+   266	            seq,
+   267	            title: process_title(&summary, lang),
+   268	            running: running_title(&summary, lang),
+   269	            calls: self.calls.len(),
+   270	            activity: summary
+   271	                .running
+   272	                .or_else(|| summary.counts.first().map(|count| count.kind))
+   273	                .unwrap_or(ProcessActivity::Tools),
+   274	        });
+   275	        self.calls.clear();
+   276	        self.contexts = 0;
+   277	    }
+   278	}
+   279	
+   280	fn push_blocks(
+   281	    rows: &mut Vec<Row>,
+   282	    seq: u64,
+   283	    blocks: &[AssistantBlock],
+   284	    streaming: bool,
+   285	    lang: &str,
+   286	) {
+   287	    for (index, b) in blocks.iter().enumerate() {
+   288	        match b {
+   289	            AssistantBlock::Reasoning(r) if !r.trim().is_empty() => rows.push(Row::Reasoning {
+   290	                seq,
+   291	                text: r.clone(),
+   292	                language: lang.to_owned(),
+   293	                running: streaming && index + 1 == blocks.len(),
+   294	            }),
+   295	            AssistantBlock::Text(s) if !s.trim().is_empty() => rows.push(Row::Assistant {
+   296	                seq,
+   297	                text: s.clone(),
+   298	                streaming,
+   299	            }),
+   300	            _ => {}
+   301	        }
+   302	    }
+   303	}
+   304	
+   305	/// Project a snapshot into display rows in durable event order.
+   306	pub fn rows(snapshot: &ConversationSnapshot, lang: &str) -> Vec<Row> {
+   307	    let mut out = Vec::new();
+   308	    let mut group = Group::default();
+   309	    for node in &snapshot.nodes {
+   310	        let seq = node.seq();
+   311	        match node {
+   312	            ConversationNode::Tool { block, .. } => {
+   313	                group.seq.get_or_insert(seq);
+   314	                group.calls.push(block);
+   315	            }
+   316	            ConversationNode::Context { .. } => {
+   317	                group.seq.get_or_insert(seq);
+   318	                group.contexts += 1;
+   319	            }
+   320	            ConversationNode::Assistant { blocks, .. } => {
+   321	                let has_prose = blocks
+   322	                    .iter()
+   323	                    .any(|b| matches!(b, AssistantBlock::Text(s) if !s.trim().is_empty()));
+   324	                if has_prose {
+   325	                    group.flush(&mut out, lang);
+   326	                }
+   327	                push_blocks(&mut out, seq, blocks, false, lang);
+   328	            }
+   329	            other => {
+   330	                group.flush(&mut out, lang);
+   580	}
+   581	
+   582	/// Project the lossless browser transcript into native display rows. Unlike
+   583	/// [`rows`], this path does not collapse tool calls into process summaries.
+   584	/// Assistant request/provider/usage/timing facts stay in typed statistics,
+   585	/// turn-tail, and running-status surfaces rather than transcript text.
+   586	fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang: &str) {
+   587	    match row {
+   588	        BrowserTranscriptRow::Assistant(row) => {
+   589	            for (index, block) in row.blocks.iter().enumerate() {
+   590	                match block {
+   591	                    BrowserAssistantBlock::Text { text } if !text.trim().is_empty() => {
+   592	                        out(Row::Assistant {
+   593	                            seq: browser_seq(row.anchor_seq),
+   594	                            text: text.clone(),
+   595	                            streaming: row.status == "running",
+   596	                        });
+   597	                    }
+   598	                    BrowserAssistantBlock::Reasoning { text } if !text.trim().is_empty() => {
+   599	                        out(Row::Reasoning {
+   600	                            seq: browser_seq(row.anchor_seq),
+   601	                            text: text.clone(),
+   602	                            language: lang.to_owned(),
+   603	                            running: row.status == "running" && index + 1 == row.blocks.len(),
+   604	                        });
+   605	                    }
+   606	                    _ => {}
+   607	                }
+   608	            }
+   609	        }
+   610	        BrowserTranscriptRow::Tool(row) => push_browser_tool(out, &row.call, 0),
+   611	        // Turn chrome is composed by the shell from exact turn evidence so it
+   612	        // can coalesce open/holding/closed states without emitting a second
+   613	        // footer from the lossless row mirror. Browser SSR renders this row
+   614	        // directly through `leptos::turn_component_locale`.
+   615	        BrowserTranscriptRow::Turn(_) => {}
+   616	        BrowserTranscriptRow::Surface(row) => {
+   617	            let seq = browser_seq(row.seq);
+   618	            match row.kind.as_str() {
+   619	                "user" | "steering" => out(Row::User {
+   620	                    seq,
+  1690	}
+  1691	
+  1692	fn translate_conversation<'a>(cx: &'a App) -> impl Fn(&str, &[(&str, String)]) -> String + 'a {
+  1693	    let locale = render_locale(cx);
+  1694	    move |key, args| {
+  1695	        let pairs = args
+  1696	            .iter()
+  1697	            .map(|(name, value)| (*name, value.as_str()))
+  1698	            .collect::<Vec<_>>();
+  1699	        MessageCatalog::new(locale).text_with("conversation", key, &pairs)
+  1700	    }
+  1701	}
+  1702	
+  1703	fn translate_skill(cx: &App, key: &str) -> String {
+  1704	    MessageCatalog::new(render_locale(cx)).text("skill", key)
+  1705	}
+  1706	
+  1707	fn reasoning_row(
+  1708	    seq: u64,
+  1709	    text: &str,
+  1710	    language: &str,
+  1711	    running: bool,
+  1712	    interaction: Option<&ProcessRowInteraction>,
+  1713	    cx: &App,
+  1714	) -> gpui::AnyElement {
+  1715	    let open = interaction.is_some_and(|state| state.open);
+  1716	    let noop: RowCallback = Rc::new(|_, _| {});
+  1717	    let toggle = interaction.map_or(noop.clone(), |state| state.toggle.clone());
+  1718	    let model = reasoning_row_model(text, running, open, true);
+  1719	    let locale = Locale::from_tag(language).unwrap_or_default();
+  1720	    render_reasoning_row(
+  1721	        &format!("flat-{seq}"),
+  1722	        &model,
+  1723	        None,
+  1724	        toggle,
+  1725	        locale,
+  1726	        cx,
+  1727	    )
+  1728	}
+  1729	
+  1730	fn skill_row(
+  1731	    seq: u64,
+  1732	    name: &str,
+  1733	    args_raw: &str,
+  1734	    result_text: &str,
+  1735	    is_error: bool,
+  1736	    interaction: Option<&ProcessRowInteraction>,
+  1737	    cx: &App,
+  1738	) -> gpui::AnyElement {
+  1739	    let delta = cx.theme().typography.delta();
+  1740	    let skill_name = serde_json::from_str::<serde_json::Value>(args_raw)
+  1741	        .ok()
+  1742	        .and_then(|args| {
+  1743	            args.get("name")
+  1744	                .and_then(serde_json::Value::as_str)
+  1745	                .map(str::to_owned)
+  2140	                },
+  2141	                interaction.open,
+  2142	                Some(interaction.toggle.clone()),
+  2143	                render_locale(cx),
+  2144	                cx,
+  2145	            )
+  2146	        }
+  2147	        Row::Notice { text, .. } => div()
+  2148	            .py(px(2.0))
+  2149	            .text_size(px(13.0))
+  2150	            .line_height(px(20.0))
+  2151	            .text_color(c.alias_label_tertiary)
+  2152	            .child(text.clone())
+  2153	            .into_any_element(),
+  2154	        Row::RunningStatus {
+  2155	            start_time_ms,
+  2156	            now_ms,
+  2157	            holding,
+  2158	        } => render_running_status(*start_time_ms, *now_ms, *holding, render_locale(cx), cx),
+  2159	        Row::TurnStatus {
+  2160	            seq,
+  2161	            label,
+  2162	            duration,
+  2163	            message_count,
+  2164	            tool_call_count,
+  2165	            subagent_count,
+  2166	            ..
+  2167	        } => {
+  2168	            let delta = cx.theme().typography.delta();
+  2169	            let locale = render_locale(cx);
+  2170	            let replacement_status = label == &locale_t(locale, "message.stopped")
+  2275	    use crate::browser::{BrowserEvent, BrowserTranscriptAssembler};
+  2276	    use dsh_client_ui_conversation::units::u117a::assembler::{ConversationAssembler, Event};
+  2277	    use dsh_ui_prelude::serde_json::json;
+  2278	
+  2279	    #[test]
+  2280	    fn only_the_trailing_reasoning_block_shimmers_while_streaming() {
+  2281	        let mut rows = Vec::new();
+  2282	        let blocks = [
+  2283	            AssistantBlock::Reasoning("first".into()),
+  2284	            AssistantBlock::Reasoning("second".into()),
+  2285	        ];
+  2286	        push_blocks(&mut rows, 1, &blocks, true, "en");
+  2287	        assert!(matches!(
+  2288	            rows.as_slice(),
+  2289	            [
+  2290	                Row::Reasoning { running: false, .. },
+  2291	                Row::Reasoning { running: true, .. }
+  2292	            ]
+  2293	        ));
+  2294	        rows.clear();
+  2295	        push_blocks(&mut rows, 1, &blocks, false, "en");
+  2296	        assert!(matches!(
+  2297	            rows.as_slice(),
+  2298	            [
+  2299	                Row::Reasoning { running: false, .. },
+  2300	                Row::Reasoning { running: false, .. }
+  2301	            ]
+  2302	        ));
+  2303	    }
+  2304	    #[test]
+  2305	    fn answered_ask_has_a_separate_reply_at_the_result() {
+  2306	        let mut assembler = BrowserTranscriptAssembler::new();
+  2307	        let arguments = serde_json::json!({
+  2308	            "questions": [{"id":"label","header":"Label selection","question":"Which label?"}]
+  2309	        });
+  2310	        let append = |kind, seq, data| BrowserEvent {
+===== reasoning
+     1	//! Assistant reasoning disclosure from `ReasoningRow.tsx`.
+     2	
+     3	use std::time::Duration;
+     4	
+     5	use dsh_client_ui_primitives::units::u130c::{
+     6	    MarkdownCodeLabels, MarkdownLabels, MarkdownRenderOptions, MarkdownVariant, markdown_document,
+     7	};
+     8	use dsh_client_ui_primitives::units::u131a::CodeToolbarLabels;
+     9	use dsh_ui_prelude::gpui::prelude::*;
+    10	use dsh_ui_prelude::gpui::{
+    11	    Animation, AnimationExt, AnyElement, App, AvailableSpace, Bounds, Element, ElementId,
+    12	    GlobalElementId, InspectorElementId, LayoutId, Pixels, Rgba, Window, div, linear_color_stop,
+    13	    linear_gradient, point, px, relative, size,
+    14	};
+    15	use dsh_ui_prelude::{ActiveTheme, FluentBuilder, Locale, icon};
+    16	
+    17	use crate::units::u115a::format::reasoning_text;
+    18	use crate::units::u115a::locale::t;
+    19	use crate::units::u116b::controls::{RowCallback, action_control};
+    20	use crate::units::u126a::markdown::markdown_labels;
+    21	
+    22	/// First physical line, without trimming.
+    23	pub fn first_line(text: &str) -> &str {
+    24	    match text.find('\n') {
+    25	        Some(newline) => &text[..newline],
+    26	        None => text,
+    27	    }
+    28	}
+    29	
+    30	fn blank_paragraph_separator(text: &str, from: usize) -> Option<(usize, usize)> {
+    31	    let bytes = text.as_bytes();
+    32	    let mut start = from;
+    33	    while start < bytes.len() {
+    34	        let first_end = if bytes[start] == b'\n' {
+    35	            start + 1
+    36	        } else if bytes[start] == b'\r' && bytes.get(start + 1) == Some(&b'\n') {
+    37	            start + 2
+    38	        } else {
+    39	            start += 1;
+    40	            continue;
+    41	        };
+    42	        let mut cursor = first_end;
+    43	        let mut repeats = 0usize;
+    44	        loop {
+    45	            let mut end = cursor;
+    46	            while matches!(bytes.get(end), Some(&byte) if byte == b'\t' || byte == b' ') {
+    47	                end += 1;
+    48	            }
+    49	            if bytes.get(end) == Some(&b'\n') {
+    50	                cursor = end + 1;
+    51	                repeats += 1;
+    52	            } else if bytes.get(end) == Some(&b'\r') && bytes.get(end + 1) == Some(&b'\n') {
+    53	                cursor = end + 2;
+    54	                repeats += 1;
+    55	            } else {
+    56	                break;
+    57	            }
+    58	        }
+    59	        if repeats > 0 {
+    60	            return Some((start, cursor));
+    61	        }
+    62	        start += 1;
+    63	    }
+    64	    None
+    65	}
+    66	
+    67	/// First line of the latest paragraph whose first line has completed.
+    68	///
+    69	/// This is the streaming preview rule in the TypeScript row. Paragraph
+    70	/// separators are two or more line breaks and may carry horizontal whitespace
+    71	/// on their blank lines. Only non-empty trimmed first lines advance the summary.
+    72	pub fn latest_completed_paragraph_first_line(text: &str) -> String {
+    73	    let mut summary = String::new();
+    74	    let mut paragraph_start = 0usize;
+    75	    let mut search_from = 0usize;
+    76	    loop {
+    77	        let next = blank_paragraph_separator(text, search_from);
+    78	        let paragraph_end = match next {
+    79	            Some((start, _end)) => {
+    80	                // The source regex asks for the first `\n` inside the matched
+    81	                // separator; for CRLF that index is one after the `\r`.
+    82	                start + usize::from(text.as_bytes().get(start) == Some(&b'\r'))
+    83	            }
+    84	            None => text.len(),
+    85	        };
+    86	        if let Some(relative_newline) = text[paragraph_start..].find('\n') {
+    87	            let newline = paragraph_start + relative_newline;
+    88	            if newline <= paragraph_end {
+    89	                let candidate = text[paragraph_start..newline].trim();
+    90	                if !candidate.is_empty() {
+    91	                    summary.clear();
+    92	                    summary.push_str(candidate);
+    93	                }
+    94	            }
+    95	        }
+    96	        let Some((_start, end)) = next else {
+    97	            return summary;
+    98	        };
+    99	        paragraph_start = end;
+   100	        search_from = end;
+   101	    }
+   102	}
+   103	
+   104	/// Prepared reasoning-row state independent of the widget toolkit.
+   105	#[derive(Clone, Debug, PartialEq, Eq)]
+   106	pub struct ReasoningRowModel {
+   107	    pub raw_text: String,
+   108	    pub text: String,
+   109	    pub running: bool,
+   110	    pub expanded: bool,
+   111	    pub hidden: bool,
+   112	    pub summary: String,
+   113	    pub preview: bool,
+   114	}
+   115	
+   116	fn leading_glyph(expanded: bool) -> &'static str {
+   117	    if expanded {
+   118	        "chevron-up-outline"
+   119	    } else {
+   120	        "think-outline"
+   121	    }
+   122	}
+   123	
+   124	/// Apply the exact preparation, hidden-signature, summary, and preview rules.
+   125	pub fn reasoning_row_model(
+   126	    raw_text: impl Into<String>,
+   127	    running: bool,
+   128	    expanded: bool,
+   129	    settled_reasoning_preview: bool,
+   130	) -> ReasoningRowModel {
+   131	    let raw_text = raw_text.into();
+   132	    let text = reasoning_text(&raw_text).to_owned();
+   133	    let hidden = text != raw_text && text.trim().is_empty();
+   134	    let summary_text = if running {
+   135	        latest_completed_paragraph_first_line(&text)
+   136	    } else {
+   137	        first_line(&text).to_owned()
+   138	    };
+   139	    let summary = summary_text.replace("**", "");
+   140	    let preview = !expanded && !summary.is_empty() && (running || settled_reasoning_preview);
+   141	    ReasoningRowModel {
+   142	        raw_text,
+   143	        text,
+   144	        running,
+   145	        expanded,
+   146	        hidden,
+   147	        summary,
+   148	        preview,
+   149	    }
+   150	}
+   151	
+   152	/// Render the reasoning disclosure. `expanded_body` is the already-composed
+   153	/// reasoning body slot; when absent and the row is expanded, the unit falls
+   154	/// back to the package's native Markdown projection of the prepared text.
+   155	pub fn render_reasoning_row(
+   156	    key: &str,
+   157	    model: &ReasoningRowModel,
+   158	    expanded_body: Option<AnyElement>,
+   159	    toggle: RowCallback,
+   160	    locale: Locale,
+   161	    cx: &App,
+   162	) -> AnyElement {
+   163	    if model.hidden {
+   164	        return div().into_any_element();
+   165	    }
+   166	    let palette = cx.theme().palette;
+   167	    // `DisclosureRow.module.css` keeps one tertiary row color in every state;
+   168	    // the running state reads through the shimmer rather than a hue change.
+   169	    let header_color = palette.alias_label_tertiary;
+   170	    // DisclosureRow chrome: 24px+delta row, secondary-tier title at 24px+delta
+   171	    // line height (`DisclosureRow.module.css` `.row`/`.title`).
+   172	    let delta = cx.theme().typography.delta();
+   173	    let group = format!("reasoning-row-{key}");
+   174	    let icon_size = 14.0 + delta;
+   175	    let mut leading = div()
+   176	        .relative()
+   177	        .flex()
+   178	        .flex_none()
+   179	        .items_center()
+   180	        .justify_center()
+   181	        .size(px(16.0 + delta))
+   182	        .child(
+   183	            div()
+   184	                .when(!model.expanded, |element| {
+   185	                    element.group_hover(group.clone(), |style| style.opacity(0.0))
+   186	                })
+   187	                .child(icon(leading_glyph(model.expanded)).size(icon_size)),
+   188	        );
+   189	    if !model.expanded {
+   190	        leading = leading.child(
+   191	            div()
+   192	                .absolute()
+   193	                .inset_0()
+   194	                .flex()
+   195	                .items_center()
+   196	                .justify_center()
+   197	                .opacity(0.0)
+   198	                .group_hover(group.clone(), |style| style.opacity(1.0))
+   199	                .child(icon("chevron-down-outline").size(icon_size)),
+   200	        );
+   201	    }
+   202	    let mut header = div()
+   203	        .group(group.clone())
+   204	        .flex()
+   205	        .flex_row()
+   206	        .items_center()
+   207	        .min_w_0()
+   208	        .h(px(24.0 + delta))
+   209	        .overflow_hidden()
+   210	        .text_size(px(cx.theme().typography.secondary_size()))
+   211	        .line_height(px(24.0 + delta))
+   212	        .text_color(header_color)
+   213	        .hover(|style| style.text_color(palette.alias_label_secondary))
+   214	        .child(leading)
+   215	        .child(
+   216	            div()
+   217	                .flex_none()
+   218	                .ml(px(6.0))
+   219	                .child(t(locale, "message.think")),
+   220	        );
+   221	    if model.preview {
+   222	        header = header
+   223	            .child(
+   224	                div()
+   225	                    .flex_none()
+   226	                    .size(px(2.0))
+   227	                    .mx(px(8.0))
+   228	                    .rounded(px(1.0))
+   229	                    .bg(palette.alias_label_caption),
+   230	            )
+   231	            .child({
+   232	                let line_height = px(7.0 + cx.theme().typography.secondary_size());
+   233	                let mut summary = div()
+   234	                    .relative()
+   235	                    .flex_1()
+   236	                    .min_w_0()
+   237	                    .h(line_height)
+   238	                    .line_height(line_height)
+   239	                    .overflow_hidden()
+   240	                    .text_color(header_color)
+   241	                    .child(
+   242	                        div()
+   243	                            .absolute()
+   244	                            .inset_0()
+   245	                            .whitespace_nowrap()
+   246	                            .when(!model.running, |line| line.text_ellipsis())
+   247	                            .child(model.summary.clone()),
+   248	                    );
+   249	                if model.running {
+   250	                    let text = model.summary.clone();
+   251	                    summary = summary.child(div().absolute().inset_0().with_animation(
+   252	                        ElementId::Name(format!("{group}-shimmer").into()),
+   253	                        Animation::new(Duration::from_millis(1500)).repeat(),
+   254	                        move |mut overlay, progress| {
+   255	                            if progress < 2.0 / 3.0 {
+   256	                                let sweep = (progress * 48.0).floor() / 32.0 * 1.3 - 0.3;
+   257	                                for (band, opacity) in
+   258	                                    [0.25, 0.55, 1.0, 0.55, 0.25].into_iter().enumerate()
+   259	                                {
+   260	                                    const BAND_WIDTH: f32 = 0.06;
+   261	                                    let left = sweep + band as f32 * BAND_WIDTH;
+   262	                                    overlay = overlay.child(
+   263	                                        div()
+   264	                                            .absolute()
+   265	                                            .top_0()
+   266	                                            .h_full()
+   267	                                            .left(relative(left))
+   268	                                            .w(relative(BAND_WIDTH))
+   269	                                            .overflow_hidden()
+   270	                                            .child(
+   271	                                                div()
+   272	                                                    .absolute()
+   273	                                                    .top_0()
+   274	                                                    .left(relative(-left / BAND_WIDTH))
+   275	                                                    .whitespace_nowrap()
+   276	                                                    .text_color(Rgba {
+   277	                                                        a: palette.alias_label_shimmer.a * opacity,
+   278	                                                        ..palette.alias_label_shimmer
+   279	                                                    })
+   280	                                                    .child(text.clone()),
+   281	                                            ),
+   282	                                    );
+   283	                                }
+   284	                            }
+   285	                            overlay
+   286	                        },
+   287	                    ));
+   288	                    summary = summary.child(
+   289	                        div()
+   290	                            .absolute()
+   291	                            .top_0()
+   292	                            .right_0()
+   293	                            .bottom_0()
+   294	                            .w(px(48.0))
+   295	                            .bg(linear_gradient(
+   296	                                90.0,
+   297	                                linear_color_stop(
+   298	                                    Rgba {
+   299	                                        a: 0.0,
+   300	                                        ..palette.alias_bg_base
+   301	                                    },
+   302	                                    0.0,
+   303	                                ),
+   304	                                linear_color_stop(palette.alias_bg_base, 1.0),
+   305	                            )),
+   306	                    );
+   307	                }
+   308	                summary
+   309	            });
+   310	    }
+   311	    if model.expanded {
+   312	        header = header.bg(palette.alias_bg_base);
+   313	    }
+   314	    let header = action_control(ElementId::Name(group.into()), header, toggle, cx);
+   315	    let header_height = px(24.0 + delta);
+   316	    let root = div().flex().flex_col().min_w_0();
+   317	    if !model.expanded {
+   318	        return root.h(header_height).child(header).into_any_element();
+   319	    }
+   320	    let body = expanded_body.unwrap_or_else(|| {
+   321	        let labels = markdown_labels(locale);
+   322	        markdown_document(
+   323	            &model.text,
+   324	            &MarkdownRenderOptions {
+   325	                variant: MarkdownVariant::Compact,
+   326	                labels: Some(MarkdownLabels {
+   327	                    code: MarkdownCodeLabels {
+   328	                        copy_label: labels.code.copy_label,
+   329	                        copied_label: labels.code.copied_label,
+   330	                        toolbar_labels: Some(CodeToolbarLabels {
+   331	                            code_label: labels.code.toolbar_labels.code_label,
+   332	                            wrap_label: labels.code.toolbar_labels.wrap_label,
+   333	                            unwrap_label: labels.code.toolbar_labels.unwrap_label,
+   334	                        }),
+   335	                    },
+   336	                    footnotes: labels.footnotes,
+   337	                }),
+   338	                ..Default::default()
+   339	            },
+   340	            cx,
+   341	        )
+   342	    });
+   343	    PinnedReasoning {
+   344	        body: root
+   345	            .child(div().flex_none().h(header_height))
+   346	            .child(div().min_w_0().pl(px(22.0 + delta)).child(body))
+   347	            .into_any_element(),
+   348	        header: header.w_full().into_any_element(),
+   349	    }
+   350	    .into_any_element()
+   351	}
+   352	
+   353	struct PinnedReasoning {
+   354	    body: AnyElement,
+   355	    header: AnyElement,
+   356	}
+   357	
+   358	impl IntoElement for PinnedReasoning {
+   359	    type Element = Self;
+   360	
+===== running
+     1	//! Running Turn clock and whale-tail indicator.
+     2	
+     3	use dsh_ui_prelude::gpui::{AnyElement, App, IntoElement, ParentElement, Styled, div, img, px};
+     4	use dsh_ui_prelude::{ActiveTheme, Locale};
+     5	
+     6	use crate::units::u115a::format::format_run_duration;
+     7	use crate::units::u115a::locale::{t, t_with};
+     8	
+     9	pub const LIVE_RUN_CLOCK_INTERVAL_MS: u64 = 1000;
+    10	pub const RUNNING_WHALE_ASSET: &str = "assets/ui-chat/running-whale@2x.png";
+    11	pub const RUNNING_WHALE_REST_PATH: &str = "M8.844 13.742C8.967 12.328 8.45 10.4 8.45 9.65C8.45 8.94 8.88 8.43 9.6 8.43C11.285 8.43 12.106 8.281 12.685 8.104C13.71 7.791 14.585 6.768 15.055 5.945C15.137 5.803 14.99 5.641 14.829 5.671C13.829 5.86 12.828 5.376 11.827 4.978C10.659 4.514 9.491 4.707 8.935 4.876C8.805 4.915 8.658 4.819 8.636 4.686C8.468 3.643 7.405 2.615 5.498 2.238C4.54 2.048 3.748 1.574 3.347 1.202C3.252 1.113 3.088 1.125 3.03 1.242C2.628 2.059 2.168 3.82 5.248 6.115C5.82 6.494 6.31 6.785 6.574 7.637C6.72 8.104 6.157 9.168 6.061 9.368C5.157 11.27 5.089 12.19 4.926 13.742";
+    12	
+    13	/// Exact label decision in `RunningStatus`: no start uses the bare status; a
+    14	/// start clamps negative elapsed time through duration formatting and its minimum
+    15	/// visible duration is one second.
+    16	pub fn running_status_label(start_time_ms: Option<i64>, now_ms: i64, locale: Locale) -> String {
+    17	    let Some(start) = start_time_ms else {
+    18	        return t(locale, "chat.deepDiving");
+    19	    };
+    20	    let duration: String = format_run_duration((now_ms - start).max(1000), locale)
+    21	        .into_iter()
+    22	        .map(|part| part.text)
+    23	        .collect();
+    24	    t_with(locale, "chat.deepDivingFor", &[("duration", duration)])
+    25	}
+    26	
+    27	/// Decorative running icon. GPUI renders the original APNG asset directly; the
+    28	/// vector rest path is exported for reduced-motion integrations that install an
+    29	/// SVG-capable static renderer.
+    30	pub fn render_running_whale_tail(cx: &App) -> AnyElement {
+    31	    let size = 14.0 + cx.theme().typography.delta();
+    32	    div()
+    33	        .relative()
+    34	        .flex_none()
+    35	        .size(px(size))
+    36	        .overflow_hidden()
+    37	        .child(img(RUNNING_WHALE_ASSET).size(px(size)))
+    38	        .into_any_element()
+    39	}
+    40	
+    41	/// Show live elapsed time after the current Turn's content without announcing ticks.
+    42	pub fn render_running_status(
+    43	    start_time_ms: Option<i64>,
+    44	    now_ms: i64,
+    45	    holding: bool,
+    46	    locale: Locale,
+    47	    cx: &App,
+    48	) -> AnyElement {
+    49	    let delta = cx.theme().typography.delta();
+    50	    if holding {
+    51	        // The web keeps the slot invisible so the tail does not shrink before the
+    52	        // actions row arrives. Native layout retains the same 4px + 28px slot.
+    53	        return div().h(px(32.0 + delta)).opacity(0.0).into_any_element();
+    54	    }
+    55	    let label = running_status_label(start_time_ms, now_ms, locale);
+    56	    let p = cx.theme().palette;
+    57	    div()
+    58	        .relative()
+    59	        .flex()
+    60	        .flex_col()
+    61	        .items_start()
+    62	        .text_size(px(cx.theme().typography.content_font_size - 2.0))
+    63	        .line_height(px(22.0 + delta))
+    64	        .text_color(p.alias_label_deep_diving)
+    65	        .child(
+    66	            div()
+    67	                .absolute()
+    68	                .top(px(-4.0))
+    69	                .left_0()
+    70	                .right_0()
+    71	                .h(px(0.5))
+    72	                .bg(p.alias_border_l1),
+    73	        )
+    74	        .child(
+    75	            div()
+    76	                .flex()
+    77	                .flex_row()
+    78	                .items_center()
+    79	                .gap(px(6.0))
+    80	                .mt(px(4.0))
+    81	                .h(px(28.0 + delta))
+    82	                .child(render_running_whale_tail(cx))
+    83	                .child(div().min_w_0().child(label)),
+    84	        )
+    85	        .into_any_element()
+    86	}
+    87	
+    88	#[cfg(test)]
+    89	mod tests {
+    90	    use super::*;
+    91	
+    92	    #[test]
+    93	    fn running_label_waits_for_start_and_clamps_duration() {
+    94	        assert_eq!(running_status_label(None, 0, Locale::En), "Deep diving");
+    95	        assert!(!running_status_label(Some(6_000), 5_000, Locale::En).contains('-'));
+    96	    }
+    97	}
+===== controls shimmer/footer
+   430	        }
+   431	        element.into_any_element()
+   432	    } else {
+   433	        // A 10px layout slot paints a centered 6px core (`inset: 20%`).
+   434	        div()
+   435	            .flex()
+   436	            .flex_none()
+   437	            .items_center()
+   438	            .justify_center()
+   439	            .size(px(edge))
+   440	            .child(div().size(px(edge * 0.6)).rounded_full().bg(color))
+   441	            .into_any_element()
+   442	    }
+   443	}
+   444	
+   445	/// Fully controlled native switch with the oracle's 36×20 capsule and 16px thumb.
+   446	pub fn switch_control(
+   447	    id: impl Into<ElementId>,
+   448	    checked: bool,
+   449	    disabled: bool,
+   450	    on_change: impl Fn(bool, &mut Window, &mut App) + 'static,
+   451	    cx: &App,
+   452	) -> gpui::Stateful<gpui::Div> {
+   453	    let control = switch_visual(checked, cx).id(id);
+   454	    if disabled {
+   455	        control.opacity(0.5)
+   456	    } else {
+   457	        control
+   458	            .tab_index(0)
+   459	            .cursor_pointer()
+   460	            .focus_ring(cx)
+   461	            .on_click(move |_, window, cx| on_change(!checked, window, cx))
+   462	    }
+   463	}
+   464	
+   465	/// Tag tones and capsule geometry from `Tag.module.css`.
+   466	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+   467	pub enum TagTone {
+   468	    Outline,
+   469	    Solid,
+   470	    Neutral,
+   471	    Quiet,
+   472	    Success,
+   473	    Info,
+   474	    Warning,
+   475	    Danger,
+   476	}
+   477	
+   478	fn tint(color: gpui::Rgba, amount: f32) -> gpui::Rgba {
+   479	    gpui::Rgba { a: amount, ..color }
+   480	}
+   481	
+   482	pub fn tag(tone: TagTone, label: impl IntoElement, cx: &App) -> gpui::Div {
+   483	    let p = cx.theme().palette;
+   484	    let mut element = div()
+   485	        .flex()
+   486	        .flex_none()
+   487	        .items_center()
+   488	        .rounded_full()
+   489	        .px(px(8.0))
+   490	        .py(px(1.0))
+   491	        .text_size(px(11.0))
+   492	        .line_height(px(17.0))
+   493	        .font_weight(gpui::FontWeight::MEDIUM)
+   494	        .whitespace_nowrap()
+   495	        .child(label);
+   496	    element = match tone {
+   497	        TagTone::Outline => element
+   498	            .border(px(0.5))
+   499	            .border_color(p.alias_border_l4)
+   500	            .text_color(p.alias_label_tertiary),
+   501	        TagTone::Solid => element
+   502	            .bg(p.alias_label_primary)
+   503	            .text_color(p.alias_bg_layer_3),
+   504	        TagTone::Neutral => element
+   505	            .bg(p.alias_bg_module_platform)
+   506	            .text_color(p.alias_label_secondary),
+   507	        TagTone::Quiet => element.text_color(p.alias_label_tertiary),
+   508	        TagTone::Success => element
+   509	            .bg(tint(p.alias_state_success_primary, 0.10))
+   510	            .text_color(p.alias_state_success_primary),
+   511	        TagTone::Info => element
+   512	            .bg(tint(p.alias_state_business_primary, 0.10))
+   513	            .text_color(p.alias_state_business_primary),
+   514	        TagTone::Warning => element
+   515	            .bg(tint(p.alias_state_warn_primary, 0.12))
+   516	            .text_color(p.alias_state_warn_primary),
+   517	        TagTone::Danger => element
+   518	            .bg(tint(p.alias_state_error_primary, 0.10))
+   519	            .text_color(p.alias_state_error_primary),
+   520	    };
+   521	    element
+   522	}
+   523	
+   524	/// Text shimmer presentation. The base text remains selectable/presented; the
+   525	/// overlay is decorative, clipped, and uses the theme shimmer tint. GPUI does not
+   526	/// expose CSS masks, so the 105° linear mask is represented by the tint's alpha.
+   527	pub fn text_shimmer(
+   528	    text: impl Into<SharedString>,
+   529	    active: bool,
+   530	    reduced_motion: bool,
+   531	    cx: &App,
+   532	) -> gpui::Div {
+   533	    let text = text.into();
+   534	    let base = div()
+   535	        .min_w_0()
+   536	        .overflow_hidden()
+   537	        .whitespace_nowrap()
+   538	        .text_ellipsis()
+   539	        .child(text.clone());
+   540	    if !active || reduced_motion {
+   541	        return div().relative().flex().min_w_0().child(base);
+   542	    }
+   543	    let shimmer: Hsla = cx.theme().palette.alias_label_shimmer.into();
+   544	    div().relative().flex().min_w_0().child(base).child(
+   545	        div()
+   546	            .absolute()
+   547	            .inset_0()
+   548	            .overflow_hidden()
+   549	            .text_color(shimmer)
+   550	            .child(text)
+   551	            .with_animation(
+   552	                ElementId::Name("dsh-text-shimmer".into()),
+   553	                Animation::new(Duration::from_millis(1500)).repeat(),
+   554	                |element, delta| element.opacity(delta),
+   555	            ),
+   556	    )
+   557	}
+   558	
+   559	#[cfg(test)]
+   560	mod tests {
+   561	    use super::*;
+   562	
+   563	    #[test]
+   564	    fn segmented_keyboard_navigation_wraps_and_hits_edges() {
+   565	        assert_eq!(segmented_index_after_key("ArrowLeft", 0, 3), Some(2));
+   566	        assert_eq!(segmented_index_after_key("ArrowRight", 2, 3), Some(0));
+   567	        assert_eq!(segmented_index_after_key("Home", 2, 3), Some(0));
+   568	        assert_eq!(segmented_index_after_key("End", 0, 3), Some(2));
+   569	        assert_eq!(segmented_index_after_key("x", 0, 3), None);
+   570	    }
+   571	
+   572	    #[test]
+   573	    fn state_sizes_match_the_oracle_defaults() {
+   574	        assert_eq!(state_dot_edge(StateDotState::Ongoing, None), 14.0);
+   575	        assert_eq!(state_dot_edge(StateDotState::Done, None), 10.0);
+   576	        assert_eq!(state_dot_edge(StateDotState::Idle, Some(12.0)), 12.0);
+   577	    }
+   578	}

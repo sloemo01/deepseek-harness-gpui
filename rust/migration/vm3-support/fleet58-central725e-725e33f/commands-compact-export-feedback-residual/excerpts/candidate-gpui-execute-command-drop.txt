@@ -1,0 +1,22 @@
+12134:         let (client, session_id) = {
+12135:             let runtime = self.runtime.read(cx);
+12136:             match (&runtime.session_client, &runtime.active_session_id) {
+12137:                 (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+12138:                 _ => return,
+12139:             }
+12140:         };
+12141:         let key = session_id.as_str().to_owned();
+12142:         if self.skill_catalog.contains_key(&key) || self.skill_catalog_loading.contains(&key) {
+12143:             return;
+12144:         }
+12145:         self.skill_catalog_loading.insert(key.clone());
+12146:         cx.spawn(async move |this, cx| {
+12147:             let result = client
+12148:                 .unary_args::<NativeSkillCatalog>("skills/list", json!({ "sessionId": session_id }))
+12149:                 .await;
+12150:             let _ = this.update(cx, |this, cx| {
+12151:                 this.skill_catalog_loading.remove(&key);
+12152:                 this.skill_catalog.insert(
+12153:                     key,
+12154:                     result.map(|catalog| catalog.skills).unwrap_or_default(),
+12155:                 );

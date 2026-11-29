@@ -1,0 +1,31 @@
+# grep evidence at exact candidate 725e33f29b3c3e336fa9aade145c7de68d95701b
+
+## rust/apps promptError surface search
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E "prompt_error|PromptError|promptError|prompt_error_toast_text" 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps
+(no matches; grep exit 1)
+
+## prompt error implementation search outside apps
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E "prompt_error_toast_text|prompt_error_text|PromptErrorSurface" 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps rust/crates/client
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u119c/mod.rs:22:pub use prompt_error::{PromptErrorSurface, PromptOperation, prompt_error_text};
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:20:pub struct PromptErrorSurface {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:28:impl PromptErrorSurface {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:55:pub fn prompt_error_text(
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:57:    error: &PromptErrorSurface,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:82:        let error = PromptErrorSurface::send("session/writer-held", "held", None);
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:84:            prompt_error_text("en", &error, None),
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:91:        let error = PromptErrorSurface::send(
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:97:            prompt_error_text("en", &error, None),
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:104:        let error = PromptErrorSurface::send("session/internal", "boom", None);
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:106:            prompt_error_text("en", &error, None),
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:109:        let stop = PromptErrorSurface::stop("session/not-running", "nothing running");
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:111:            prompt_error_text("en", &stop, None),
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-core/src/states.rs:439:pub fn prompt_error_toast_text(
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-core/src/states.rs:1015:            prompt_error_toast_text(&catalog, "session/writer-held", "held", None, None),
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-core/src/states.rs:1019:            prompt_error_toast_text(&catalog, "provider/failure", "boom", None, None),
+
+## post-fleet57 relevant-file diff stat
+ rust/apps/dsh-gpui/src/main.rs | 274 +++++++++++++++++++++++++++++++++++++++--
+ 1 file changed, 261 insertions(+), 13 deletions(-)
+
+## post-fleet57 diff lines matching routing terms
+(no matching diff lines)

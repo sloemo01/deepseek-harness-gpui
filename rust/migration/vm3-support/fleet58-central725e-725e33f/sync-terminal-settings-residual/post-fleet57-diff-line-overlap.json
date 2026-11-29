@@ -1,0 +1,100 @@
+{
+  "baseline": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "candidate": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "terms": [
+    "session/follow",
+    "buffer_older",
+    "resetGeneration",
+    "resetConnected",
+    "attachWait",
+    "userQuestions/attachWait",
+    "terminal/attach",
+    "terminal/watch",
+    "approval/request",
+    "settings/document-updated",
+    "connection/reset",
+    "remote.mux",
+    "update_since",
+    "TransientTail"
+  ],
+  "added_line_hits": [
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "line": "+            api::SessionEventWindowUpdate::TransientTail { entries, .. } => {",
+      "terms": [
+        "TransientTail"
+      ]
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "line": "+                    let update = source.update_since(revision);",
+      "terms": [
+        "update_since"
+      ]
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "line": "+                        api::SessionEventWindowUpdate::TransientTail { revision, .. } => *revision,",
+      "terms": [
+        "TransientTail"
+      ]
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "line": "+        runtime.apply_window_update(source.update_since(1), ComposerProjectionValues::default());",
+      "terms": [
+        "update_since"
+      ]
+    },
+    {
+      "path": "rust/crates/api/session-controller/src/units/u003/events.rs",
+      "line": "+    TransientTail {",
+      "terms": [
+        "TransientTail"
+      ]
+    },
+    {
+      "path": "rust/crates/api/session-controller/src/units/u003/events.rs",
+      "line": "+    pub fn update_since(&self, revision: u64) -> SessionEventWindowUpdate {",
+      "terms": [
+        "update_since"
+      ]
+    },
+    {
+      "path": "rust/crates/api/session-controller/src/units/u003/events.rs",
+      "line": "+            return SessionEventWindowUpdate::TransientTail {",
+      "terms": [
+        "TransientTail"
+      ]
+    },
+    {
+      "path": "rust/crates/api/session-controller/src/units/u003/events.rs",
+      "line": "+            source.update_since(2),",
+      "terms": [
+        "update_since"
+      ]
+    },
+    {
+      "path": "rust/crates/api/session-controller/src/units/u003/events.rs",
+      "line": "+            SessionEventWindowUpdate::TransientTail {",
+      "terms": [
+        "TransientTail"
+      ]
+    },
+    {
+      "path": "rust/crates/api/session-controller/src/units/u003/events.rs",
+      "line": "+        assert_eq!(source.update_since(4), SessionEventWindowUpdate::Unchanged);",
+      "terms": [
+        "update_since"
+      ]
+    },
+    {
+      "path": "rust/crates/api/session-controller/src/units/u003/events.rs",
+      "line": "+        let SessionEventWindowUpdate::Snapshot(window) = source.update_since(4) else {",
+      "terms": [
+        "update_since"
+      ]
+    }
+  ],
+  "interpretation": "Only added diff lines are scanned; context and pre-existing occurrences are excluded."
+}

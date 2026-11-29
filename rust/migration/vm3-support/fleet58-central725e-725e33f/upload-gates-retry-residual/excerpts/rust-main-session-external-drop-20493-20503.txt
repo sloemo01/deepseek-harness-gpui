@@ -1,0 +1,11 @@
+20493:                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+20494:                                    style.bg(gpui::blue().opacity(0.08))
+20495:                                })
+20496:                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+20497:                                    let paths = paths.paths().to_vec();
+20498:                                    let _ = shell.update(cx, |this, cx| {
+20499:                                        this.intake_composer_paths(&paths, cx);
+20500:                                    });
+20501:                                })
+20502:                                .child(self.composer(false, column, &snapshot, window, cx))
+20503:                        }),

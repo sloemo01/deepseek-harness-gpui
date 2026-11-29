@@ -1,0 +1,75 @@
+{
+  "fleet57_byte_comparison": {
+    "01-full-initial-hero.png": {
+      "byte_identical_to_fleet57": false,
+      "bytes": 1504334,
+      "candidate_sha256": "36248df2e136c4c8ecf7d94d75410e059f46588e2a7f2ba0b567dc9b7649eeee",
+      "fleet57_sha256": "d442484de7f098b00339af4a25b8f25c449de3e6146a6f0ff65d83cbea84cd4f"
+    },
+    "01z-hero-center.png": {
+      "byte_identical_to_fleet57": true,
+      "bytes": 35926,
+      "candidate_sha256": "3bfc057883d3e422309e60ed0147d82d9183833f673c068aeabc78cffcef9fce",
+      "fleet57_sha256": "3bfc057883d3e422309e60ed0147d82d9183833f673c068aeabc78cffcef9fce"
+    },
+    "01z-sidebar-resting.png": {
+      "byte_identical_to_fleet57": true,
+      "bytes": 75622,
+      "candidate_sha256": "e54423acc9d1c20f420a6f8ad3047cb234ecf3fb10bfaf13ac5dc07f015f23f9",
+      "fleet57_sha256": "e54423acc9d1c20f420a6f8ad3047cb234ecf3fb10bfaf13ac5dc07f015f23f9"
+    },
+    "02-sidebar-hover-workspace-row.png": {
+      "byte_identical_to_fleet57": true,
+      "bytes": 76903,
+      "candidate_sha256": "b8fad23ec610ceb20bd110a485dcadd609cc2c529013dec17f664402b56e9372",
+      "fleet57_sha256": "b8fad23ec610ceb20bd110a485dcadd609cc2c529013dec17f664402b56e9372"
+    },
+    "03-full-hover-pinned-row.png": {
+      "byte_identical_to_fleet57": false,
+      "bytes": 1504149,
+      "candidate_sha256": "353242699ac6b1b2d779bd07cb82c768c35147cfed3b09e03915ec5a67df1913",
+      "fleet57_sha256": "ae1ad21b15d133f01895785be88da23ded9c68cb980654b08ce09ae70bd35894"
+    },
+    "03-sidebar-hover-pinned-row.png": {
+      "byte_identical_to_fleet57": true,
+      "bytes": 76960,
+      "candidate_sha256": "8afdf3e9c98e430621780f314b4a15a976cf4a314a46d410184d3df517ce03f7",
+      "fleet57_sha256": "8afdf3e9c98e430621780f314b4a15a976cf4a314a46d410184d3df517ce03f7"
+    },
+    "04-sidebar-selected-row.png": {
+      "byte_identical_to_fleet57": true,
+      "bytes": 75239,
+      "candidate_sha256": "bb070567c5c6b57cb1f1f290a6d21097a60b93771fee9dacde7b0e148bad8cd1",
+      "fleet57_sha256": "bb070567c5c6b57cb1f1f290a6d21097a60b93771fee9dacde7b0e148bad8cd1"
+    },
+    "05-sidebar-resting-after-selection.png": {
+      "byte_identical_to_fleet57": true,
+      "bytes": 75239,
+      "candidate_sha256": "bb070567c5c6b57cb1f1f290a6d21097a60b93771fee9dacde7b0e148bad8cd1",
+      "fleet57_sha256": "bb070567c5c6b57cb1f1f290a6d21097a60b93771fee9dacde7b0e148bad8cd1"
+    },
+    "06-sidebar-session-context-menu.png": {
+      "byte_identical_to_fleet57": true,
+      "bytes": 86963,
+      "candidate_sha256": "3aad7ad861c5bc09fd97974e3d4a163eeb07cac89707c5d1ceae34e2bfda1de4",
+      "fleet57_sha256": "3aad7ad861c5bc09fd97974e3d4a163eeb07cac89707c5d1ceae34e2bfda1de4"
+    },
+    "07-sidebar-workspace-context-menu.png": {
+      "byte_identical_to_fleet57": true,
+      "bytes": 88679,
+      "candidate_sha256": "fa397101223251fef16ec8b1693675fab3b12c05ae7ea0ad99082fe9c7234786",
+      "fleet57_sha256": "fa397101223251fef16ec8b1693675fab3b12c05ae7ea0ad99082fe9c7234786"
+    }
+  },
+  "note": "Observations are from fresh fleet58 central 725e33f2 captures; byte comparison to fleet57 is supporting evidence only, not substitute proof.",
+  "recorded_at": "2026-11-29T14:31:32.836361Z",
+  "visual_observations": {
+    "01z-hero-center.png": "Candidate fresh capture: workspace-target chip is left-aligned on one line; Standard mode preset seat appears on a separate following vertical line rather than adjacent in the same horizontal hero row. Compare screenshots/oracle-hero-workspace-row-crop.png where Default workspace and Standard mode are adjacent.",
+    "02-sidebar-hover-workspace-row.png": "Candidate fresh capture: hovering workspace-target hides the folder glyph but no triangle replacement, ellipsis, or new-chat action appears. Compare oracle-reference-workspace-row.png.",
+    "03-sidebar-hover-pinned-row.png": "Candidate fresh capture: hovering Geometry validation row hides trailing timestamp/pin but reveals no More/archive/pin strip.",
+    "04-sidebar-selected-row.png": "Fresh capture after clearing hover-card dwell: Geometry validation row is selected and the transient blank row is gone. This is valid selection/resting geometry evidence.",
+    "05-sidebar-resting-after-selection.png": "Candidate fresh capture: resting row returns to compact now plus trailing pin state; no additional resting timestamp/pin regression beyond trailing strip geometry/pin visibility covered by the matrix.",
+    "06-sidebar-session-context-menu.png": "Candidate fresh capture: session context menu opens with Unpin session, Rename, Fork session, Copy Session ID, Archive session, so menu data model/pin entry is present.",
+    "07-sidebar-workspace-context-menu.png": "Candidate fresh capture after Escape then workspace secondary click: a separate workspace menu card overlaps the still-visible session menu. This confirms both no-Escape dismissal and no replacement lifecycle; zoom-07 makes the two overlapping menu cards easier to inspect."
+  }
+}

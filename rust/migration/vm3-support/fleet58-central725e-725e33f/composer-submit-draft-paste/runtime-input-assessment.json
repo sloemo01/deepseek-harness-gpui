@@ -1,0 +1,12 @@
+{
+  "generated_utc": "2026-11-29T14:34:02.282650Z",
+  "lock_never_stolen": true,
+  "runtime_note": "Runtime GUI interaction was blocked by the shared /tmp/dsh58-runtime-lock. Two independent mkdir acquisition attempts started at 2026-11-29T14:30:21Z and 2026-11-29T14:31:47Z and each timed out after 45 seconds; see runtime-results.json and logs/runtime-actions.jsonl. Static/final owner evidence is recorded in runtime-lock-state-static-phase.json and runtime-lock-state-final-phase.json (latest observed owner lane=bash-jobs-lifecycle-residual fleet58). This lane never acquired, launched, removed, or stole the lock. Exact candidate static source evidence remains conclusive for the listed defects.",
+  "runtime_status": "blocked-shared-runtime-lock-active",
+  "runtime_would_add": [
+    "visual line-ending paste",
+    "freeze/mutation timing screenshots",
+    "durable session user-text hex"
+  ],
+  "static_source_sufficient_for_defects": true
+}

@@ -1,0 +1,34 @@
+# Commands and timestamps — fleet58 plugin-install-activate-residual
+All timestamps UTC. Commands were run from the validation lane shell unless a script is named. No product source was edited; artifact scripts were written only inside this lane directory. For static shell excerpts, the timestamp is the exact artifact birth time recorded by the filesystem; script/runtime steps have their own machine-recorded timestamps.
+
+## Setup and freshness
+- 2026-11-29T14:26:37Z: artifact directory birth: `/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/plugin-install-activate-residual`.
+- 2026-11-29T14:30:12.244280Z: inside `python3 static_validate58.py`, recomputed sha256/size for `/Users/devin/dsh-fleet58-runtime/dsh` and `/Users/devin/dsh-fleet58-runtime/dsh-gpui`; both match `/Users/devin/dsh-fleet58-runtime/build-manifest.json` candidate 725e33f29b3c3e336fa9aade145c7de68d95701b, built_at 2026-11-29T14:26:27.184922+00:00, build_exit 0. Independent shell check command: `shasum -a 256 /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui` plus `stat -f '%Sm %N' -t '%Y-%m-%dT%H:%M:%S%z' ...`.
+- Runtime source freshness command: `git -C /Users/devin/dsh-central-baea rev-parse HEAD` => 725e33f29b3c3e336fa9aade145c7de68d95701b; `git -C /Users/devin/dsh-central-baea status --porcelain=v1` => empty. Oracle command: `git -C /Users/devin/repos/deepseek-harness rev-parse HEAD` => 4b399c39a6d1479cd84ca591b4d7c88e24d38a96.
+
+## Exact static validation
+- 2026-11-29T14:30:10.642992Z: `python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/plugin-install-activate-residual/static_validate58.py`
+  - Internally used exact-object reads equivalent to `git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:<path>` and oracle reads equivalent to `git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:<path>`.
+  - Exact git grep commands are preserved in `static-evidence.json` under `greps.*.command`.
+  - Outputs: `static-evidence.json`, `file-drift.json`, `optional-bundle-eligibility.json`, `binary-verification.json`, exact source excerpts.
+- 2026-11-29T14:31:15Z artifact birth: `git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src/plugin_manager.rs rust/apps/dsh-gpui/Cargo.toml rust/crates/boot/plugin-manager rust/crates/boot/app-boot/src/units/u093a rust/apps/dsh/src/runtime_boot.rs rust/crates/client/ui-plugin-manager rust/crates/util/official-bundles` => `defect-surface-diff-name-status.txt`; same timestamp for `git diff ... -- rust/crates/boot/app-boot/src/units/u093a/mod.rs rust/apps/dsh/src/runtime_boot.rs` => `relevant-candidate-diff.txt`.
+- 2026-11-29T14:31:20Z artifact birth: `git -C /Users/devin/repos/deepseek-harness-gpui diff 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs rust/crates/boot/app-boot/src/units/u093a/deepseek_auth_bridge.rs` => `appboot-drift-diff.txt`.
+- 2026-11-29T14:31:59Z: `python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/plugin-install-activate-residual/build_matrix58.py` => `defects.json`, `pass-fail-matrix.json`, `static-matrix-summary.json`.
+- 2026-11-29T14:33:05Z artifact birth: exact `git grep` commands in `hmr-registration-grep.txt`.
+- 2026-11-29T14:33:57Z/14:34:03Z/14:34:20Z artifact births: exact-object excerpt commands `git show 725e33f29b3c3e336fa9aade145c7de68d95701b:<path> | nl -ba | sed ...` / oracle equivalent generated `gpui-cargo-excerpt.txt`, `official-bundles-excerpt.txt`, and `oracle-official-bundles-excerpt.txt`.
+- 2026-11-29T14:36:28Z artifact birth: `operations-excerpt.txt` exact-object excerpt.
+- 2026-11-29T14:38:17Z artifact birth: `oracle-plugin-manager-focused-excerpts.txt` generated from exact oracle object `4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/boot/plugin-manager/src/index.ts`.
+- 2026-11-29T14:38:43Z/14:39:01Z artifact births: mechanical exact-object oracle comparison generated `oracle-mechanical-facts.json` and `mechanical-oracle-comparison.json`.
+- 2026-11-29T14:40:18Z artifact birth: `git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust` => `fleet57-to-candidate-rust-diff-name-status.txt`.
+
+## Serialized runtime validation
+- 2026-11-29T14:30:47.296310Z: waiter started: `python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/plugin-install-activate-residual/acquire_and_run.py` (atomic mkdir `/tmp/dsh58-runtime-lock`; never removes a foreign lock).
+- 2026-11-29T14:34:46.434018Z: lock acquired by lane pid 54591; owner/pid/token files written inside lock directory.
+- 2026-11-29T14:34:46Z: `run_runtime_validation.py` executed `runtime_validate58.py`. Binary exactness inside probe: sha256 2aa1f7631932042c4711bfa7c48a591510971c5f549df3a08cf832cda88dafcd, size 62089632, source HEAD 725e33f29b3c3e336fa9aade145c7de68d95701b, clean=true.
+- host A launch: 2026-11-29T14:34:46.837630Z; argv recorded in `runtime-evidence.jsonl` as `/Users/devin/dsh-fleet58-runtime/dsh desktop-host /Users/devin/dsh-central-baea <private-temp-project>`; ready 2026-11-29T14:35:02.823915Z.
+- host B launch: 2026-11-29T14:35:03.239439Z; ready 2026-11-29T14:35:04.916492Z.
+- probe finished: 2026-11-29T14:35:05.055007Z; validation_exit=2 means the probe completed and its oracle-expectation verdicts failed (not a harness error). Lock released at 2026-11-29T14:35:10.906733Z after process-tree shutdown.
+- screenshot time: none/empty; validation was a desktop-host JSON-RPC persistence probe, not GUI screenshot automation.
+
+## Finalization
+- 2026-11-29T14:43:19Z final artifact write: `python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/plugin-install-activate-residual/finalize58.py` => `result.json`, `structured-output.json`, `evidence.md`.

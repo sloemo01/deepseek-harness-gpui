@@ -1,0 +1,15 @@
+110:        let cancellation = signal.clone();
+111:        let cancellation_task = tokio::spawn(async move {
+112:            invocation.cancelled().await;
+113:            cancellation.cancel("Host RPC invocation was cancelled");
+114:        });
+115:        let peer = PeerScope::with_id(
+116:            peer_id,
+117:            Principal {
+118:                kind: PrincipalKind::Owner,
+119:                id: None,
+120:            },
+121:            Interactions::Answer,
+122:            CancelToken::new(),
+123:        );
+124:        let result = self

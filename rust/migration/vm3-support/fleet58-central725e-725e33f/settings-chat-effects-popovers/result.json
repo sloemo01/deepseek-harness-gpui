@@ -1,0 +1,46 @@
+{
+ "lane": "settings-chat-effects-popovers",
+ "status": "fail",
+ "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+ "central_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+ "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+ "generated_at": "2026-11-29T14:38:05Z",
+ "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/settings-chat-effects-popovers",
+ "binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+ "binary": {
+  "manifest_built_at": "2026-11-29T14:26:27.184922+00:00",
+  "dsh_sha256_matches": true,
+  "dsh_gpui_sha256_matches": true,
+  "dsh_size_matches": true,
+  "dsh_gpui_size_matches": true,
+  "launch_at": null,
+  "screenshot_time": null,
+  "backend_ready": null,
+  "runtime_limitation": "GUI probe blocked before launch by repeatedly occupied /tmp/dsh58-runtime-lock; mkdir-only acquisition used, no lock stolen, no dsh/dsh-gpui process launched by this lane. Final probe 2026-11-29T14:37:02Z owner lane=double-escape-cancel-residual / pid=68223 / acquired_at=2026-11-29T14:36:50.309977Z / "
+ },
+ "defect_count": 19,
+ "defects_file": "defects.json",
+ "matrix_file": "pass-fail-matrix.json",
+ "evidence_file": "evidence.md",
+ "runtime": "exact binaries verified against fleet58 manifest; runtime GUI interaction blocked before launch by serialization-lock contention. Static exact-candidate evidence is authoritative for all 19 defects.",
+ "fleet_overlap": {
+  "fleet57_candidate": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "classification": "all 19 scoped fleet57/fleet45-line defects remain open at 725e33f2; D1-D3/D6/D8-D10/D12-D19 residual, D4/D5/D7/D11 changed-but-residual; no fixed, stale, or new scoped static defect found"
+ },
+ "passing_or_clean_checks": [
+  "exact manifest candidate and binary sha256/size verification",
+  "0 direct copy diffs for chat settings, theme, shortcuts, action cards, session log, permission settings, permission access popup, and Enter behavior across 8 locales",
+  "appearance/theme/font persistence helper is revisioned and applies theme snapshot locally",
+  "permission picker glyph/menu-row structural parity and menu outside-dismissal implementation remain present statically",
+  "verbose mode omits folded-replies selector as in oracle",
+  "Ask/question-reply and turn copy feedback still match the oracle active-copy guard/per-item success model in static comparison",
+  "fleet57\u2192fleet58 scoped streaming/reasoning diff introduces no additional static settings/copy/popover regression"
+ ],
+ "summary": "FAIL: exact-candidate static validation at 725e33f2 reconfirms all 19 open parity defects. Mechanical oracle comparison still shows 40 rust-only Settings General group-copy diffs and wrong grouped row order. The policy-aware u115a/view.rs renderer remains unwired in production; transcript/collapse/folded-replies are row-only settings, font/link effects remain incomplete, transcript/Enter writes bypass revision fencing and dependent settings lack oracle-optimistic publication, /permission popupSelect is absent, permission modal/compact/error gaps remain, settings popovers lack oracle semantics, and font families are read-only. The fleet57\u2192fleet58 scoped diff is streaming/reasoning/trajectory/browser-shell work and does not repair these defects. Runtime GUI probing was blocked before launch by lock contention after exact binary verification.",
+ "temp_cleanup": [
+  "/tmp/dsh58-settings-chat-effects-runtime absent (never created because lock was not acquired)",
+  "/tmp/dsh58-settings-chat-effects-static removed by static generator",
+  "no lock ownership or process tree left by this lane",
+  "no product source or checkout mutation"
+ ]
+}

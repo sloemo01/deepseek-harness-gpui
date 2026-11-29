@@ -1,0 +1,53 @@
+{
+  "generated_at": "2026-11-29T14:34:48.281223Z",
+  "old_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "method": "symbol-located exact block comparison, not fixed line ranges",
+  "snippets": [
+    {
+      "snippet": "close_stats_popover_on_escape",
+      "candidate_lines": [
+        7677,
+        7684
+      ],
+      "fleet57_lines": [
+        7638,
+        7645
+      ],
+      "fleet57_sha256": "f2e015b0cb2a8af76a38d5c1e4d6fe3ab8a461535f93e2b40109e6a994137261",
+      "candidate_sha256": "f2e015b0cb2a8af76a38d5c1e4d6fe3ab8a461535f93e2b40109e6a994137261",
+      "byte_identical": true,
+      "candidate_excerpt": "7677:     fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {\n7678:         if event.keystroke.key == \"escape\"\n7679:             && self.composer_stats_open != ComposerStatsOpen::default()\n7680:         {\n7681:             self.composer_stats_open = ComposerStatsOpen::default();\n7682:             cx.notify();\n7683:         }\n7684:     }"
+    },
+    {
+      "snippet": "escape_key_down",
+      "candidate_lines": [
+        9603,
+        9613
+      ],
+      "fleet57_lines": [
+        9564,
+        9574
+      ],
+      "fleet57_sha256": "f3dd4b3d718b25b1d285ea51986cfba6d8c42807269d365fee8e82f42bdd168a",
+      "candidate_sha256": "f3dd4b3d718b25b1d285ea51986cfba6d8c42807269d365fee8e82f42bdd168a",
+      "byte_identical": true,
+      "candidate_excerpt": "9603:     fn escape_key_down(\n9604:         &mut self,\n9605:         event: &KeyDownEvent,\n9606:         window: &mut Window,\n9607:         cx: &mut Context<Self>,\n9608:     ) {\n9609:         if gpui_key_identity(&event.keystroke).code == \"Escape\" {\n9610:             self.close_drawer_surface(window, cx);\n9611:             cx.stop_propagation();\n9612:         }\n9613:     }"
+    },
+    {
+      "snippet": "browser_rows_stats_fallback",
+      "candidate_lines": [
+        19042,
+        19042
+      ],
+      "fleet57_lines": [
+        18844,
+        18844
+      ],
+      "fleet57_sha256": "37d85fcd8b953204d45490cdd355466af44c7f17458a54e8c8426952dd88432a",
+      "candidate_sha256": "37d85fcd8b953204d45490cdd355466af44c7f17458a54e8c8426952dd88432a",
+      "byte_identical": true,
+      "candidate_excerpt": "19042:             .unwrap_or_else(|| derive_stats_from_browser_rows(&transcript.rows));"
+    }
+  ]
+}

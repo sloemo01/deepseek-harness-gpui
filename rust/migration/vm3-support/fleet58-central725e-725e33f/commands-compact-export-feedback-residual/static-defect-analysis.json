@@ -1,0 +1,18 @@
+{
+  "generated_at": "2026-11-29T14:36:00Z",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "facts": {
+    "js_mirror_agent_projection_has_only_ids": true,
+    "worker_handle_invoke_command_uses_projected_agent_verbatim": true,
+    "gpui_command_result_reduced_to_bool_and_dropper_ignores_false": true,
+    "browser_unmatched_copy_non_oracle": true,
+    "gpui_menu_writes_fixed_json_file": true,
+    "native_client_has_no_download_method": true,
+    "worker_fetch_response_whole_arraybuffer_base64": true,
+    "native_zip_in_memory_uncompressed_and_v2_hardcoded": true,
+    "desktop_auth_provider_not_composed_into_webserver": true
+  },
+  "region_comparison_file": "relevant-region-comparison-fleet57-candidate.json",
+  "object_comparison_file": "relevant-file-object-comparison-fleet57-candidate.json",
+  "exact_excerpt_index": "exact-excerpt-index.json"
+}

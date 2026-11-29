@@ -1,0 +1,51 @@
+ 19900	                                                .rounded(px(radius::PILL))
+ 19901	                                                .bg(p.alias_state_business_tertiary)
+ 19902	                                                .text_color(p.alias_label_primary_bluish)
+ 19903	                                                .font_family(typography.code_family.clone())
+ 19904	                                                .text_size(px(12.0))
+ 19905	                                                .line_height(px(18.0))
+ 19906	                                                .font_weight(FontWeight::MEDIUM)
+ 19907	                                                .whitespace_nowrap()
+ 19908	                                                .child(cx.t(ns::CONVERSATION, "hero.preview")),
+ 19909	                                        ),
+ 19910	                                ),
+ 19911	                        )
+ 19912	                        .child(
+ 19913	                            div()
+ 19914	                                .relative()
+ 19915	                                .flex()
+ 19916	                                .items_center()
+ 19917	                                .gap(px(2.0))
+ 19918	                                .w_full()
+ 19919	                                .mt(px(4.0))
+ 19920	                                .pl(px(20.0))
+ 19921	                                .pr(px(16.0))
+ 19922	                                .child(workspace_chip)
+ 19923	                                .when_some(self.workspace_picker.clone(), |row, picker| {
+ 19924	                                    row.child(
+ 19925	                                        div().absolute().top(px(30.0)).left(px(20.0)).child(picker),
+ 19926	                                    )
+ 19927	                                }),
+ 19928	                        )
+ 19929	                        .child(self.agent_preset_seat.clone())
+ 19930	                        .child({
+ 19931	                            let shell = cx.weak_entity();
+ 19932	                            div()
+ 19933	                                .size_full()
+ 19934	                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+ 19935	                                    style.bg(gpui::blue().opacity(0.08))
+ 19936	                                })
+ 19937	                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+ 19938	                                    let paths = paths.paths().to_vec();
+ 19939	                                    let _ = shell.update(cx, |this, cx| {
+ 19940	                                        this.intake_composer_paths(&paths, cx);
+ 19941	                                    });
+ 19942	                                })
+ 19943	                                .child(self.composer(true, column, &snapshot, window, cx))
+ 19944	                        }),
+ 19945	                )
+ 19946	                .into_any_element()
+ 19947	        } else if self.session_view == NativeSessionView::Trajectory {
+ 19948	            div()
+ 19949	                .flex()
+ 19950	                .flex_1()

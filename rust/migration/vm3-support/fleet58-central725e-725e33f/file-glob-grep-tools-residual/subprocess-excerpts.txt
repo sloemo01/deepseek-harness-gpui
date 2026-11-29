@@ -1,0 +1,486 @@
+### node_worker 560-680 protocol
+   560	    #[serde(default)]
+   561	    provided_services: BTreeMap<String, Value>,
+   562	    #[serde(default)]
+   563	    effect_count: usize,
+   564	    #[serde(default)]
+   565	    logs: Vec<WireLogRecord>,
+   566	    #[serde(default)]
+   567	    tool_captures: Vec<crate::js_bridge::JsToolCapture>,
+   568	    #[serde(default)]
+   569	    command_captures: Vec<crate::js_bridge::JsCommandCapture>,
+   570	    #[serde(default)]
+   571	    prompt_section_captures: Vec<crate::js_bridge::JsPromptSectionCapture>,
+   572	    #[serde(default)]
+   573	    web_route_captures: Vec<crate::js_bridge::JsWebRouteCapture>,
+   574	    #[serde(default)]
+   575	    web_index_tap_captures: Vec<JsWebIndexTapCapture>,
+   576	    #[serde(default)]
+   577	    llm_adapter_captures: Vec<crate::js_bridge::JsLlmAdapterCapture>,
+   578	    #[serde(default)]
+   579	    llm_directory_captures: Vec<crate::js_bridge::JsLlmDirectoryCapture>,
+   580	    #[serde(default)]
+   581	    web_upgrade_captures: Vec<crate::js_bridge::JsWebUpgradeCapture>,
+   582	}
+   583	
+   584	#[derive(Debug, Deserialize)]
+   585	#[serde(rename_all = "camelCase")]
+   586	struct DisposeWireResult {
+   587	    #[serde(default)]
+   588	    disposed_effects: usize,
+   589	    #[serde(default)]
+   590	    errors: Vec<String>,
+   591	    #[serde(default)]
+   592	    logs: Vec<WireLogRecord>,
+   593	}
+   594	
+   595	#[derive(Debug, Deserialize)]
+   596	#[serde(rename_all = "camelCase")]
+   597	struct WireLogRecord {
+   598	    level: String,
+   599	    message: String,
+   600	}
+   601	
+   602	fn convert_logs(logs: Vec<WireLogRecord>) -> Vec<JsLogRecord> {
+   603	    logs.into_iter()
+   604	        .map(|entry| JsLogRecord {
+   605	            level: match entry.level.as_str() {
+   606	                "debug" => JsLogLevel::Debug,
+   607	                "warn" => JsLogLevel::Warn,
+   608	                "error" => JsLogLevel::Error,
+   609	                _ => JsLogLevel::Info,
+   610	            },
+   611	            message: entry.message,
+   612	        })
+   613	        .collect()
+   614	}
+   615	
+   616	#[async_trait]
+   617	impl JsBridge for NodeJsBridge {
+   618	    fn backend_name(&self) -> &'static str {
+   619	        "node-subprocess-v1"
+   620	    }
+   621	
+   622	    fn set_llm_topology_handler(&self, handler: Option<Arc<dyn JsLlmTopologyHandler>>) {
+   623	        *self
+   624	            .llm_topology_handler
+   625	            .lock()
+   626	            .expect("js llm topology handler poisoned") = handler;
+   627	    }
+   628	
+   629	    fn set_web_route_mirror(&self, mirror: Arc<dyn JsWebRouteMirror>, bridge: Arc<dyn JsBridge>) {
+   630	        let pending_routes = {
+   631	            let mut pending = self
+   632	                .pending_web_routes
+   633	                .lock()
+   634	                .expect("pending web route topology poisoned");
+   635	            std::mem::take(&mut *pending)
+   636	        };
+   637	        let pending_disposals = {
+   638	            let mut pending = self
+   639	                .pending_web_disposals
+   640	                .lock()
+   641	                .expect("pending web route topology poisoned");
+   642	            std::mem::take(&mut *pending)
+   643	        };
+   644	        for capture in pending_routes {
+   645	            if pending_disposals
+   646	                .iter()
+   647	                .any(|id| id == &capture.callback_id)
+   648	            {
+   649	                continue;
+   650	            }
+   651	            if let Err(error) = mirror.mirror_route(&capture, bridge.clone()) {
+   652	                tracing::error!(%error, callback_id = %capture.callback_id, "failed to replay pending web route topology");
+   653	            }
+   654	        }
+   655	        for callback_id in pending_disposals {
+   656	            if let Err(error) = mirror.dispose_capture(&callback_id) {
+   657	                tracing::debug!(%error, %callback_id, "pending web route disposal had no live registration");
+   658	            }
+   659	        }
+   660	        *self
+   661	            .web_route_mirror
+   662	            .lock()
+   663	            .expect("js web route mirror poisoned") = Some((mirror, bridge));
+   664	    }
+   665	
+   666	    fn attach_web_upgrade_socket(
+   667	        &self,
+   668	        socket_id: &str,
+   669	        socket: Arc<dyn JsWebUpgradeSocketSink>,
+   670	    ) -> Result<(), String> {
+   671	        let mut sockets = self
+   672	            .upgrade_sockets
+   673	            .lock()
+   674	            .expect("js upgrade sockets poisoned");
+   675	        if sockets.contains_key(socket_id) {
+   676	            return Err(format!("duplicate web upgrade socket tunnel {socket_id}"));
+   677	        }
+   678	        sockets.insert(socket_id.to_owned(), socket);
+   679	        Ok(())
+   680	    }
+### node_worker 5200-5455 subprocess
+  5200	}
+  5201	
+  5202	function isolateCordisContext(ctx, name, label) {
+  5203	  if (typeof name !== 'string' || name.length === 0) throw new TypeError('isolate expects a service name');
+  5204	  const shadow = Object.create(contextIsolateTable(ctx));
+  5205	  shadow[name] = label ?? Symbol(name);
+  5206	  return extendCordisContext(ctx, { [CORDIS_ISOLATE_SYMBOL]: shadow });
+  5207	}
+  5208	
+  5209	function interceptCordisContext(ctx, name, config) {
+  5210	  if (typeof name !== 'string' || name.length === 0) throw new TypeError('intercept expects a service name');
+  5211	  const intercept = Object.create(ctx?.[CORDIS_INTERCEPT_SYMBOL] ?? null);
+  5212	  intercept[name] = config;
+  5213	  return extendCordisContext(ctx, { [CORDIS_INTERCEPT_SYMBOL]: intercept });
+  5214	}
+  5215	
+  5216	let workerRootContext = null;
+  5217	function getWorkerRootContext() {
+  5218	  if (workerRootContext) return workerRootContext;
+  5219	  const root = Object.create(null);
+  5220	  const rootLogger = createLoggerService({
+  5221	    fallbackName: () => resolveFiberDisplayName(root.fiber),
+  5222	    fiberRef: () => root.fiber,
+  5223	    interceptRef: () => root[CORDIS_INTERCEPT_SYMBOL],
+  5224	    isActive: () => true,
+  5225	    registerEffect: () => {},
+  5226	    capture: (entry) => writeErr(entry.message),
+  5227	  });
+  5228	  Object.assign(root, {
+  5229	    fiber: { uid: 0, state: FIBER_STATE.ACTIVE, parent: root, ctx: root, assertActive: assertBridgeFiberActive },
+  5230	    loader: makeBridgeLoaderProjection(),
+  5231	    logger: rootLogger,
+  5232	    events: workerEvents,
+  5233	    registry: undefined,
+  5234	    baseUrl: '',
+  5235	    get(name) {
+  5236	      return lookupScopedService(root, name);
+  5237	    },
+  5238	    extend(meta) { return extendCordisContext(this, meta); },
+  5239	    isolate(name, label) { return isolateCordisContext(this, name, label); },
+  5240	    intercept(name, config) { return interceptCordisContext(this, name, config); },
+  5241	    emit(event, ...args) {
+  5242	      workerEvents.emit(event, ...args);
+  5243	      notifyHost(event, args);
+  5244	    },
+  5245	  });
+  5246	  root.registry = makeRegistryService(() => root);
+  5247	  root[CORDIS_ROOT_SYMBOL] = root;
+  5248	  root[CORDIS_ISOLATE_SYMBOL] = Object.create(null);
+  5249	  root[CORDIS_INTERCEPT_SYMBOL] = Object.create(null);
+  5250	  workerRootContext = root;
+  5251	  return root;
+  5252	}
+  5253	
+  5254	function installBridgeProjections(scope, scopeServices) {
+  5255	  const startupHost = scope?.services?.webStartup?.host;
+  5256	  if (typeof startupHost === 'string' && startupHost.length > 0) {
+  5257	    bridgeBindHost = startupHost;
+  5258	  }
+  5259	  const names = scope?.serviceNames ?? [];
+  5260	  if (names.includes('sandboxPolicy') && scope?.services?.sandboxPolicyDefaults !== undefined) {
+  5261	    const defaults = scope.services.sandboxPolicyDefaults;
+  5262	    serviceRegistry.sandboxPolicy = {
+  5263	      __bridgeProjection: 'sandboxPolicy',
+  5264	      defaultMode: defaults.mode,
+  5265	      workspaceRoot: defaults.workspaceRoot,
+  5266	      additionalWritableRoots: defaults.additionalWritableRoots,
+  5267	      resolve({ session, mode } = {}) {
+  5268	        const policy = session === undefined ? defaults : invocationContext.getStore()?.sandboxPolicy;
+  5269	        if (policy == null || (session !== undefined && policy.sessionId !== session.id)) {
+  5270	          throw new Error('native sandbox policy snapshot unavailable for the calling session');
+  5271	        }
+  5272	        return {
+  5273	          mode: mode ?? policy.mode,
+  5274	          workspaceRoot: policy.workspaceRoot,
+  5275	          additionalWritableRoots: [...policy.additionalWritableRoots],
+  5276	          ...(session === undefined ? {} : { sessionId: policy.sessionId }),
+  5277	        };
+  5278	      },
+  5279	    };
+  5280	    serviceOwners.set('sandboxPolicy', 'bridge-projection');
+  5281	  }
+  5282	  if (names.includes('tools') && serviceRegistry.tools === undefined) {
+  5283	    serviceRegistry.tools = makeToolsProjection();
+  5284	    serviceOwners.set('tools', 'bridge-projection');
+  5285	  }
+  5286	  if (names.includes('systemPrompt') && serviceRegistry.systemPrompt === undefined) {
+  5287	    serviceRegistry.systemPrompt = makeSystemPromptProjection();
+  5288	    serviceOwners.set('systemPrompt', 'bridge-projection');
+  5289	  }
+  5290	  if (names.includes('commands') && serviceRegistry.commands === undefined) {
+  5291	    serviceRegistry.commands = makeCommandsProjection();
+  5292	    serviceOwners.set('commands', 'bridge-projection');
+  5293	  }
+  5294	  if (names.includes('sessionProjections') && serviceRegistry.sessionProjections === undefined) {
+  5295	    serviceRegistry.sessionProjections = makeSessionProjectionsProjection();
+  5296	    serviceOwners.set('sessionProjections', 'bridge-projection');
+  5297	  }
+  5298	  if (names.includes('workingDirectory') && serviceRegistry.workingDirectory === undefined) {
+  5299	    serviceRegistry.workingDirectory = makeWorkingDirectoryProjection(scope);
+  5300	    serviceOwners.set('workingDirectory', 'bridge-projection');
+  5301	  }
+  5302	  if ((names.includes('connection') || names.includes('connection.authentication')) && serviceRegistry.connection === undefined) {
+  5303	    serviceRegistry.connection = makeConnectionProjection();
+  5304	    serviceOwners.set('connection', 'bridge-projection');
+  5305	  }
+  5306	  if (names.includes('connection.authentication') && serviceRegistry['connection.authentication'] === undefined) {
+  5307	    serviceRegistry['connection.authentication'] = {};
+  5308	    serviceOwners.set('connection.authentication', 'bridge-projection');
+  5309	  }
+  5310	  if (names.includes('webServer') && serviceRegistry.webServer === undefined) {
+  5311	    serviceRegistry.webServer = makeWebServerProjection(scope);
+  5312	    serviceOwners.set('webServer', 'bridge-projection');
+  5313	  }
+  5314	  if (names.includes('webApp') && serviceRegistry.webApp === undefined) {
+  5315	    serviceRegistry.webApp = {
+  5316	      getAdvertisedUrl() {
+  5317	        if (webAppUrl === undefined) throw new Error('Web App listener is not ready');
+  5318	        return webAppUrl;
+  5319	      },
+  5320	    };
+  5321	    serviceOwners.set('webApp', 'bridge-projection');
+  5322	  }
+  5323	  if (names.includes('connection') && serviceRegistry.connection === undefined) {
+  5324	    serviceRegistry.connection = makeConnectionProjection();
+  5325	    serviceOwners.set('connection', 'bridge-projection');
+  5326	  }
+  5327	  if (names.includes('llm') && serviceRegistry.llm === undefined) {
+  5328	    serviceRegistry.llm = makeLlmProjection();
+  5329	    serviceOwners.set('llm', 'bridge-projection');
+  5330	  }
+  5331	  if (names.includes('approval') && serviceRegistry.approval === undefined) {
+  5332	    serviceRegistry.approval = makeApprovalProjection();
+  5333	    serviceOwners.set('approval', 'bridge-projection');
+  5334	  }
+  5335	  if (names.includes('credentials') && serviceRegistry.credentials === undefined) {
+  5336	    serviceRegistry.credentials = makeCredentialsProjection();
+  5337	    serviceOwners.set('credentials', 'bridge-projection');
+  5338	  }
+  5339	  if (names.includes('deepseekAuth') && serviceRegistry.deepseekAuth === undefined) {
+  5340	    serviceRegistry.deepseekAuth = makeDeepSeekAuthProjection();
+  5341	    serviceOwners.set('deepseekAuth', 'bridge-projection');
+  5342	  }
+  5343	  if (names.includes('loader') && serviceRegistry.loader === undefined) {
+  5344	    serviceRegistry.loader = getWorkerRootContext().loader;
+  5345	    serviceOwners.set('loader', 'bridge-projection');
+  5346	  }
+  5347	  if (names.includes('agents') && serviceRegistry.agents === undefined) {
+  5348	    serviceRegistry.agents = makeAgentsProjection();
+  5349	    serviceOwners.set('agents', 'bridge-projection');
+  5350	  }
+  5351	  if (names.includes('subagents') && serviceRegistry.subagents === undefined) {
+  5352	    serviceRegistry.subagents = makeSubagentsProjection();
+  5353	    serviceOwners.set('subagents', 'bridge-projection');
+  5354	  }
+  5355	  if (scope?.services?.subagentSnapshot !== undefined) {
+  5356	    applySubagentSnapshot(scope.services.subagentSnapshot);
+  5357	  }
+  5358	  // Hydrate the agent/subagent mirror once per worker. Mutations arrive as
+  5359	  // host pushes afterwards; this pull covers everything admitted before the
+  5360	  // worker spawned.
+  5361	  if ((serviceRegistry.agents !== undefined || serviceRegistry.subagents !== undefined) && !mirrorHydrationRequested) {
+  5362	    mirrorHydrationRequested = true;
+  5363	    void hostServiceCall('mirror/snapshot', {}).then((snapshot) => {
+  5364	      if (snapshot && typeof snapshot === 'object') {
+  5365	        applyAgentSnapshot(snapshot.agents);
+  5366	        applySubagentSnapshot(snapshot.subagents);
+  5367	      }
+  5368	    }).catch(() => undefined);
+  5369	  }
+  5370	}
+  5371	
+  5372	let mirrorHydrationRequested = false;
+  5373	
+  5374	function makeContextView(scope, effectiveEnv) {
+  5375	  const { dshHomePath, dshPath } = makePathHelpers(scope, effectiveEnv);
+  5376	  const services = Object.assign(Object.create(null), scope?.services ?? {});
+  5377	  const serviceNames = new Set(scope?.serviceNames ?? []);
+  5378	  const ctxObj = Object.create(null);
+  5379	  ctxObj.dshHomePath = dshHomePath;
+  5380	  ctxObj.dshPath = dshPath;
+  5381	  ctxObj.baseUrl = bridgeLoaderBaseUrl;
+  5382	  const lookup = (name) => {
+  5383	    if (Object.hasOwn(scope?.isolationRealms ?? {}, name)) {
+  5384	      const label = scope.isolationRealms[name];
+  5385	      return scopedServiceRegistry.get(label)?.get(name)?.value;
+  5386	    }
+  5387	    // Every projected service is method-based in the oracle; a sanitized
+  5388	    // scope copy is methodless transport data (loader entry hydration, child
+  5389	    // scope snapshots) and can never be the oracle service value. Live worker
+  5390	    // provisions and bridge projections therefore always win over it; the
+  5391	    // scope copy remains the fallback for data-only services, which have no
+  5392	    // bridge projection. Deliberate shadows still win through own properties
+  5393	    // on injected child contexts, never through this lookup.
+  5394	    if (serviceRegistry[name] !== undefined) return serviceRegistry[name];
+  5395	    if (Object.prototype.hasOwnProperty.call(services, name)) return services[name];
+  5396	    if (serviceNames.has(name)) return {};
+  5397	    return undefined;
+  5398	  };
+  5399	  ctxObj.get = (name) => lookup(name);
+  5400	  // Oracle service reads are proxy-resolved context properties, never own
+  5401	  // data/accessor properties on the context target. Keeping them own here
+  5402	  // would both shadow live worker provisions and break scoped service-boundary
+  5403	  // code that legitimately inspects and temporarily shadows a service on its
+  5404	  // injected child context (the oracle permits exactly that ownership rule).
+  5405	  ctxObj.ctx = ctxObj;
+  5406	  return { ctxObj, dshHomePath, dshPath, services, serviceNames, lookup };
+  5407	}
+  5408	
+  5409	const rawEval = new Function('__scope', '__expr', 'with (__scope) { return eval(__expr); }');
+  5410	
+  5411	function handleEval(params) {
+  5412	  const { expr, scope } = params;
+  5413	  const effectiveEnv = Object.assign({}, process.env, scope?.env ?? {});
+  5414	  const scopedProcess = makeScopedProcess(scope, effectiveEnv);
+  5415	  installBridgeProjections(scope);
+  5416	  hydrateBridgeLoaderEntries(scope);
+  5417	  configureBridgeLoaderBaseUrl(scope);
+  5418	  const { ctxObj } = makeContextView(scope, effectiveEnv);
+  5419	  if (configEvalAnchor !== null) ctxObj.baseUrl = pathToFileURL(configEvalAnchor).href;
+  5420	  const evalCtx = new Proxy(ctxObj, {
+  5421	    get(target, prop) {
+  5422	      if (typeof prop === 'string' && !(prop in target)) {
+  5423	        const resolved = target.get(prop);
+  5424	        if (resolved !== undefined) return resolved;
+  5425	      }
+  5426	      return target[prop];
+  5427	    },
+  5428	    has(target, prop) {
+  5429	      if (prop in target) return true;
+  5430	      return typeof prop === 'string' && target.get(prop) !== undefined;
+  5431	    },
+  5432	  });
+  5433	  const evalScope = new Proxy(ctxObj, {
+  5434	    has(target, prop) {
+  5435	      if (prop === 'process' || prop === 'ctx') return true;
+  5436	      if (prop in target) return true;
+  5437	      return ctxObj.get(prop) !== undefined;
+  5438	    },
+  5439	    get(target, prop) {
+  5440	      if (prop === 'process') return scopedProcess;
+  5441	      if (prop === 'ctx') return evalCtx;
+  5442	      if (prop in target) return target[prop];
+  5443	      return ctxObj.get(prop);
+  5444	    },
+  5445	  });
+  5446	  const value = rawEval(evalScope, expr);
+  5447	  if (value === undefined) {
+  5448	    return { value: null, isUndefined: true };
+  5449	  }
+  5450	  return { value: sanitizeJson(value), isUndefined: false };
+  5451	}
+  5452	
+  5453	// Upper bound on object/array expansions inside one sanitizeJson call. Cycle
+  5454	// detection alone cannot contain acyclic object meshes: service instances are
+  5455	// densely cross-referenced graphs, and expanding every shared reference per
+### desktop_remote subprocess bridge grep context
+   940	
+   941	    Ok(gateway)
+   942	}
+   943	
+   944	struct ToolEventLifetime(CancelToken);
+   945	
+   946	impl Drop for ToolEventLifetime {
+   947	    fn drop(&mut self) {
+   948	        self.0.cancel("tool is no longer waiting for the Client");
+   949	    }
+   950	}
+   951	
+   952	pub(crate) fn install_desktop_tool_events(
+   953	    tools: &ToolRegistry,
+   954	    agents: LiveAgentRegistry,
+   955	    plane: Arc<dsh_cordis::EventPlane>,
+   956	) {
+   957	    const QUESTION_EVENT: &str = "user-questions/request";
+   958	    let waterfall = plane
+   959	        .shared_waterfall::<WaterfallCall, Result<Option<Value>, HostWaterfallError>>(QUESTION_EVENT);
+   960	    tools.install_mirrored_event_handler(Arc::new(move |agent, signal, event, request| {
+   961	        let waterfall = waterfall.clone();
+   962	        let agents = agents.clone();
+   963	        Box::pin(async move {
+   964	            if event != QUESTION_EVENT {
+   965	                return Ok(Value::Null);
+   966	            }
+   967	            if agent.is_subagent()
+   968	                || agent.is_disposed()
+   969	                || !agents.get(&agent.id()).is_some_and(|live| Arc::ptr_eq(&live, &agent))
+   970	            {
+   971	                return Err("user questions require the exact live root agent".into());
+   972	            }
+   973	            let Value::Object(fields) = request else {
+   974	                return Err("invalid user question request".into());
+   975	            };
+   976	            let lifetime = ToolEventLifetime(CancelToken::new());
+   977	            let subject = AgentHandle::new(agent.id().to_string(), lifetime.0.clone());
+   978	            let call = WaterfallCall {
+   979	                carrier_agent: Some(subject.clone()),
+   980	                request: ForwardedWaterfallRequest {
+   981	                    fields,
+   982	                    agent: Some(subject),
+   983	                    signal: None,
+   984	                },
+   985	            };
+   986	            let dispatch = waterfall.dispatch(call, |_| Box::pin(async { Ok(None) }));
+   987	            tokio::select! {
+   988	                _ = signal.wait() => Err("question was cancelled".into()),
+   989	                result = dispatch => Ok(match result {
+   990	                    Ok(Some(value)) => json!({ "value": value }),
+   991	                    Ok(None) => Value::Null,
+   992	                    Err(error) => json!({ "error": error.to_rejection() }),
+   993	                }),
+   994	            }
+   995	        })
+   996	    }));
+   997	}
+   998	
+   999	#[cfg(test)]
+  1000	mod tests {
+  1001	    use super::*;
+  1002	    use axum::body::{Body, to_bytes};
+  1003	    use axum::http::{Method, Request, StatusCode, header};
+  1004	    use dsh_core::PeerId;
+  1005	    use dsh_host::HostState;
+  1006	    use dsh_host::rpc::{Admission, Rejection};
+  1007	    use dsh_prelude::serde_json::{from_slice, json};
+  1008	    use tower::Service;
+  1009	
+  1010	    struct Admit;
+  1011	
+  1012	    impl Admission for Admit {
+  1013	        fn admit(
+  1014	            &self,
+  1015	            _: &axum::http::HeaderMap,
+  1016	            _: &Method,
+  1017	            _: &axum::http::Uri,
+  1018	        ) -> std::result::Result<PeerId, Rejection> {
+  1019	            Ok(PeerId::from("desktop-owner"))
+  1020	        }
+  1021	    }
+  1022	
+  1023	    #[tokio::test]
+  1024	    async fn plugin_manager_remote_serves_the_oracle_namespace() {
+  1025	        use dsh_boot_plugin_manager::units::u094b::manager::{PluginManager, PluginManagerConfig};
+  1026	        let root = tempfile::tempdir().unwrap();
+  1027	        let profile = root.path().join("profile");
+  1028	        std::fs::create_dir_all(&profile).unwrap();
+  1029	        let manager = Arc::new(PluginManager::new(PluginManagerConfig::new(
+  1030	            "desktop",
+  1031	            profile,
+  1032	            root.path().join("install"),
+  1033	        )));
+  1034	        let mut router = RpcRouter::new(Arc::new(Admit));
+  1035	        install_plugin_manager_remote(
+  1036	            &mut router,
+  1037	            Arc::new(PluginManagerRemoteNamespace::new(manager)),
+  1038	        )
+  1039	        .expect("pluginManager endpoints register");
+  1040	        let state = Arc::new(HostState::new(router));
+  1041	
+  1042	        let exemptions = unary(
+  1043	            state.clone(),
+  1044	            "pluginManager/listVersionExemptions",
+  1045	            json!({}),

@@ -1,0 +1,6 @@
+binary freshness check at 2026-11-29T14:28:52Z
+manifest candidate exact: True
+manifest built_at: 2026-11-29T14:26:27.184922+00:00
+dsh: sha256_match=True size_match=True mtime=2026-11-29T14:26:26Z sha256=2aa1f7631932042c4711bfa7c48a591510971c5f549df3a08cf832cda88dafcd
+dsh-gpui: sha256_match=True size_match=True mtime=2026-11-29T14:26:27Z sha256=fb7cb4cc59fa7c844358fdfc349efc51b2ca603557947d4196e1d37af945eeda
+all_match=True

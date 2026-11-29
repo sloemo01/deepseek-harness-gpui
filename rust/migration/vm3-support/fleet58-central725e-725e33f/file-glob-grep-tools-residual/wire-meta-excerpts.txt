@@ -1,0 +1,609 @@
+### node_worker 3160-3225
+  3160	      }));
+  3161	      if (currentChecks.get(agent) === readiness) readyTools.set(agent, readiness);
+  3162	      return decisions.filter((name) => name !== undefined);
+  3163	    },
+  3164	    register(definition, options) {
+  3165	      if (!definition || typeof definition !== 'object') {
+  3166	        throw new TypeError('tools.register expects a tool definition object');
+  3167	      }
+  3168	      if (typeof definition.name !== 'string' || definition.name.length === 0) {
+  3169	        throw new TypeError('tools.register definition requires a name');
+  3170	      }
+  3171	      const activation = activationContext.getStore();
+  3172	      const key = activation?.commandScope;
+  3173	      const registrations = key === undefined ? global : (scoped.get(key) ?? new Map());
+  3174	      if (registrations.has(definition.name)) {
+  3175	        throw new Error(`tool "${definition.name}" is already registered (for a per-agent variant, register through that agent's \`agent.ctx\` instead)`);
+  3176	      }
+  3177	      const callbackId = `tool-cb-${nextCallbackId++}`;
+  3178	      toolCallbacks.set(callbackId, definition);
+  3179	      registrations.set(definition.name, { definition, callbackId, when: options?.when });
+  3180	      if (key !== undefined) scoped.set(key, registrations);
+  3181	      const dispose = () => {
+  3182	        if (registrations.get(definition.name)?.callbackId !== callbackId) return;
+  3183	        toolCallbacks.delete(callbackId);
+  3184	        registrations.delete(definition.name);
+  3185	        if (key !== undefined && !registrations.size) scoped.delete(key);
+  3186	      };
+  3187	      if (activation) {
+  3188	        activation.toolCaptures.push({
+  3189	          callbackId,
+  3190	          routingKey: key,
+  3191	          name: definition.name,
+  3192	          description: typeof definition.description === 'string' ? definition.description : '',
+  3193	          parameters: sanitizeJson(definition.parameters ?? {}),
+  3194	          outputSchema: sanitizeJson(definition.output?.schema ?? {}),
+  3195	          timeoutMs: typeof definition.timeoutMs === 'number' ? definition.timeoutMs : undefined,
+  3196	          deferLoading: definition.deferLoading === true ? true : undefined,
+  3197	          hasRender: typeof definition.output?.render === 'function',
+  3198	          hasPresentationMeta: typeof definition.output?.presentationMeta === 'function',
+  3199	        });
+  3200	        activation.disposers.push(dispose);
+  3201	      }
+  3202	      return dispose;
+  3203	    },
+  3204	    get(name, scope) {
+  3205	      return definitions(scope).get(name)?.definition;
+  3206	    },
+  3207	    has(name, scope) {
+  3208	      return definitions(scope).has(name);
+  3209	    },
+  3210	    getAll(scope) {
+  3211	      return [...definitions(scope).values()].map(record => record.definition);
+  3212	    },
+  3213	    *entries(scope) {
+  3214	      for (const [name, record] of definitions(scope)) {
+  3215	        yield [name, record.definition];
+  3216	      }
+  3217	    },
+  3218	    setExecutor(executor) {
+  3219	      const activation = activationContext.getStore();
+  3220	      const key = activation?.commandScope;
+  3221	      if (executors.get(key)?.executor) throw new Error('Only one tool executor may be registered in each scope');
+  3222	      const disposers = [];
+  3223	      try {
+  3224	        for (const section of executor.sections ?? []) {
+  3225	          disposers.push(serviceRegistry.systemPrompt.section({
+### node_worker 6500-6555
+  6500	  if (!inspect) throw new Error('Cordis inspection is unavailable');
+  6501	  if (request.kind === 'list') return { data: sanitizeJson(inspect.list()) };
+  6502	  if (request.kind !== 'query') throw new Error('unknown Cordis inspection operation');
+  6503	  const controller = new AbortController();
+  6504	  activeInvocations.set(invocationId, controller);
+  6505	  try {
+  6506	    const { platform, provider, method, input, agent } = request;
+  6507	    const result = await inspect.query(platform, provider, method, input, agent, controller.signal);
+  6508	    return { data: sanitizeJson(result) };
+  6509	  } catch (error) {
+  6510	    return { error: { message: error?.message ?? String(error), code: error?.code, name: error?.name } };
+  6511	  } finally {
+  6512	    activeInvocations.delete(invocationId);
+  6513	  }
+  6514	}
+  6515	async function handleInvoke(params) {
+  6516	  const { callbackId, invocationId, kind, args, exec, value } = params;
+  6517	  const definition = toolCallbacks.get(callbackId);
+  6518	  if (!definition) {
+  6519	    throw new Error(`unknown tool callback ${callbackId}: the registering plugin has been disposed or never mirrored`);
+  6520	  }
+  6521	  if (kind === 'render') {
+  6522	    if (typeof definition.output?.render !== 'function') {
+  6523	      return { content: null };
+  6524	    }
+  6525	    const content = definition.output.render(args, value);
+  6526	    return { content: sanitizeJson(content) };
+  6527	  }
+  6528	  if (kind === 'presentationMeta') {
+  6529	    return sanitizeJson(definition.output?.presentationMeta?.(args, value)) ?? null;
+  6530	  }
+  6531	  if (typeof definition.execute !== 'function') {
+  6532	    throw new Error(`tool callback ${callbackId} has no execute body`);
+  6533	  }
+  6534	  const controller = new AbortController();
+  6535	  if (invocationId) {
+  6536	    activeInvocations.set(invocationId, controller);
+  6537	  }
+  6538	  const deferredContexts = [];
+  6539	  let concludesTurn = false;
+  6540	  const facts = exec ?? {};
+  6541	  const token = typeof facts.token === 'number' ? Symbol(`tool-exec-${facts.token}`) : Symbol('tool-exec');
+  6542	  const parent = typeof facts.parent === 'number' ? Symbol(`tool-exec-${facts.parent}`) : undefined;
+  6543	  const execShim = Object.assign({}, facts, {
+  6544	    rootCallId: facts.rootCallId ?? facts.callId,
+  6545	    arguments: args,
+  6546	    token,
+  6547	    parent,
+  6548	    signal: controller.signal,
+  6549	    deferContext(context) {
+  6550	      deferredContexts.push(sanitizeJson(context));
+  6551	    },
+  6552	    concludeTurn() {
+  6553	      concludesTurn = true;
+  6554	    },
+  6555	  });
+### js_mirror 1-180
+     1	//! Mirror of captured legacy-JS tool registrations into the canonical native
+     2	//! [`ToolRegistry`].
+     3	//!
+     4	//! In the TypeScript oracle, tool plugins call `ctx.tools.register` against
+     5	//! the live registry service during `apply`. In the hybrid runtime those
+     6	//! plugins execute inside the isolated Node compatibility worker, so the
+     7	//! worker projects the registration surface, captures each oracle
+     8	//! `defineTool` projection verbatim, and keeps the execute/render closures
+     9	//! live in-process. This module is the native half of that seam: every capture
+    10	//! becomes one canonical [`ToolDefinition`] whose execute body dispatches
+    11	//! back into the worker through the bridge, preserving the oracle's
+    12	//! validation, execution, and rendering behavior byte-for-byte because the
+    13	//! same JavaScript closures perform them.
+    14	
+    15	use std::future::Future;
+    16	use std::sync::{
+    17	    Arc,
+    18	    atomic::{AtomicUsize, Ordering},
+    19	};
+    20	
+    21	use dsh_cordis::js_bridge::{
+    22	    JsBridge, JsBridgeError, JsToolCapture, JsToolExecFacts, JsToolInvocationHost, JsToolMirror,
+    23	};
+    24	use dsh_core_agent::Agent;
+    25	use dsh_prelude::{
+    26	    serde_json::{self, Value},
+    27	    tokio,
+    28	};
+    29	
+    30	use dsh_prelude::async_trait;
+    31	use dsh_session_working_directory::units::u030c::{
+    32	    AgentFacade, HostFsFacade, LiveWorkingDirectoryAgent, WorkingDirectoryConfig,
+    33	    WorkingDirectoryService,
+    34	};
+    35	
+    36	use super::ToolRegistry;
+    37	use dsh_core_scope::units::u041a::ScopeKey;
+    38	use crate::units::u022b::{
+    39	    BoxFuture, HarnessError, PresentationMetaFn, TOOL_ABORTED, ToolDefinition, ToolOutputDefinition, ToolSignal,
+    40	};
+    41	
+    42	pub type ToolEventHandler = Arc<
+    43	    dyn Fn(Arc<Agent>, ToolSignal, String, Value) -> BoxFuture<'static, Result<Value, String>>
+    44	        + Send
+    45	        + Sync,
+    46	>;
+    47	
+    48	pub type FileIntentHandler = Arc<dyn Fn(Arc<Agent>, String) -> BoxFuture<'static, ()> + Send + Sync>;
+    49	
+    50	/// Native mirror sink bound to one [`ToolRegistry`].
+    51	pub struct ToolRegistryMirror {
+    52	    registry: ToolRegistry,
+    53	    registrations: Arc<AtomicUsize>,
+    54	    working_directory: Arc<WorkingDirectoryService>,
+    55	}
+    56	
+    57	impl ToolRegistryMirror {
+    58	    pub fn new(registry: ToolRegistry) -> Arc<Self> {
+    59	        let launch_directory = std::env::current_dir()
+    60	            .expect("launch directory must resolve for the working-directory service")
+    61	            .to_string_lossy()
+    62	            .into_owned();
+    63	        let service_directory = launch_directory.clone();
+    64	        let working_directory = WorkingDirectoryService::new(
+    65	            Arc::new(HostFsFacade),
+    66	            WorkingDirectoryConfig {
+    67	                default_directory: Some(service_directory),
+    68	            },
+    69	            move || launch_directory,
+    70	            None,
+    71	        )
+    72	        .expect("absolute launch directory constructs the working-directory service");
+    73	        Arc::new(Self {
+    74	            registry,
+    75	            registrations: Arc::new(AtomicUsize::new(0)),
+    76	            working_directory,
+    77	        })
+    78	    }
+    79	
+    80	    /// Number of live mirrored registrations, exposed for interop diagnostics.
+    81	    pub fn mirrored_count(&self) -> usize {
+    82	        self.registrations.load(Ordering::Relaxed)
+    83	    }
+    84	}
+    85	
+    86	struct MirrorToolInvocationHost {
+    87	    working_directory: Arc<WorkingDirectoryService>,
+    88	    agent: Arc<dyn AgentFacade>,
+    89	    live_agent: Arc<Agent>,
+    90	    signal: ToolSignal,
+    91	    events: Option<ToolEventHandler>,
+    92	    file_intent: Option<FileIntentHandler>,
+    93	}
+    94	
+    95	#[async_trait]
+    96	impl JsToolInvocationHost for MirrorToolInvocationHost {
+    97	    async fn invoke_service(
+    98	        &self,
+    99	        service: &str,
+   100	        method: &str,
+   101	        args: Value,
+   102	    ) -> Result<Value, String> {
+   103	        if service == "filesystem" && method == "captureIntent" {
+   104	            if let (Some(handler), Some(path)) = (&self.file_intent, args.as_str()) {
+   105	                handler(self.live_agent.clone(), path.to_owned()).await;
+   106	            }
+   107	            return Ok(Value::Null);
+   108	        }
+   109	        if service == "waterfall" {
+   110	            return match &self.events {
+   111	                Some(handler) => {
+   112	                    handler(self.live_agent.clone(), self.signal.clone(), method.to_owned(), args)
+   113	                        .await
+   114	                }
+   115	                None => Ok(Value::Null),
+   116	            };
+   117	        }
+   118	        if service != "workingDirectory" {
+   119	            return Err(format!("unsupported native service projection {service}"));
+   120	        }
+   121	        match method {
+   122	            "ensure" => self
+   123	                .working_directory
+   124	                .ensure(self.agent.clone(), None)
+   125	                .await
+   126	                .map(Value::String)
+   127	                .map_err(|error| error.message),
+   128	            "set" => {
+   129	                let Some(path) = args.get("path").and_then(Value::as_str) else {
+   130	                    return Err("workingDirectory.set requires a string path".to_owned());
+   131	                };
+   132	                self.working_directory
+   133	                    .set(self.agent.clone(), path, None)
+   134	                    .await
+   135	                    .map(Value::String)
+   136	                    .map_err(|error| error.message)
+   137	            }
+   138	            _ => Err(format!(
+   139	                "unsupported workingDirectory method projection {method}"
+   140	            )),
+   141	        }
+   142	    }
+   143	}
+   144	
+   145	fn execute_error(message: String) -> HarnessError {
+   146	    HarnessError::named("HarnessError", message, "JS_TOOL_INVOCATION_FAILED")
+   147	}
+   148	
+   149	fn dispatch_projection(
+   150	    invoke: impl Future<Output = Result<Value, JsBridgeError>> + Send + 'static,
+   151	) -> Result<Value, HarnessError> {
+   152	    let invoke = async move { invoke.await.map_err(|error| execute_error(error.to_string())) };
+   153	    match tokio::runtime::Handle::try_current() {
+   154	        Ok(handle) if matches!(handle.runtime_flavor(), tokio::runtime::RuntimeFlavor::MultiThread) => {
+   155	            tokio::task::block_in_place(|| handle.block_on(invoke))
+   156	        }
+   157	        _ => std::thread::spawn(move || {
+   158	            let runtime = tokio::runtime::Builder::new_current_thread()
+   159	                .enable_all()
+   160	                .build()
+   161	                .map_err(|error| execute_error(format!("render runtime failed: {error}")))?;
+   162	            runtime.block_on(invoke)
+   163	        })
+   164	        .join()
+   165	        .map_err(|_| execute_error("render dispatch thread panicked".to_owned()))?,
+   166	    }
+   167	}
+   168	
+   169	impl JsToolMirror for ToolRegistryMirror {
+   170	    fn mirror_tool(
+   171	        &self,
+   172	        capture: &JsToolCapture,
+   173	        bridge: Arc<dyn JsBridge>,
+   174	    ) -> Result<Box<dyn FnOnce() + Send>, String> {
+   175	        let callback_id = capture.callback_id.clone();
+   176	        let execute_bridge = bridge.clone();
+   177	        let execute_callback = callback_id.clone();
+   178	        let mirror_working_directory = self.working_directory.clone();
+   179	        let event_handler = self.registry.mirrored_event_handler.clone();
+   180	        let intent_handler = self.registry.mirrored_file_intent.clone();
+### js_mirror 250-360
+   250	                    dsh_prelude::serde_json::json!({
+   251	                        "callback_id": callback_id.clone(),
+   252	                        "invocation_id": invocation_id.clone(),
+   253	                        "call_id": exec.call_id.clone(),
+   254	                        "args": args.clone(),
+   255	                    }),
+   256	                );
+   257	                let signal = exec.signal();
+   258	                let invoke =
+   259	                    bridge.invoke_tool(&callback_id, &invocation_id, args, facts, invocation_host);
+   260	                tokio::select! {
+   261	                    outcome = invoke => {
+   262	                        let outcome = outcome.map_err(|error| execute_error(error.to_string()));
+   263	                        crate::trace::tool_chain_trace(
+   264	                            "mirror_invoke_outcome",
+   265	                            dsh_prelude::serde_json::json!({
+   266	                                "callback_id": callback_id.clone(),
+   267	                                "invocation_id": invocation_id.clone(),
+   268	                                "ok": outcome.is_ok(),
+   269	                                "value": outcome.as_ref().ok().map(|outcome| outcome.value.clone()),
+   270	                                "error": outcome.as_ref().err().map(|error| error.message.clone()),
+   271	                            }),
+   272	                        );
+   273	                        let outcome = outcome?;
+   274	                        if let Some(message) = outcome.sandbox_rejection {
+   275	                            Err(HarnessError::named("SandboxEscalationError", message, "SANDBOX_ESCALATION_REJECTED"))
+   276	                        } else {
+   277	                            Ok(outcome.value)
+   278	                        }
+   279	                    }
+   280	                    _ = signal.wait() => {
+   281	                        let abort_bridge = bridge.clone();
+   282	                        let abort_id = invocation_id.clone();
+   283	                        tokio::spawn(async move {
+   284	                            let _ = abort_bridge.abort_invocation(&abort_id, None).await;
+   285	                        });
+   286	                        Err(HarnessError::abort("tool call aborted", TOOL_ABORTED))
+   287	                    }
+   288	                }
+   289	            }) as crate::units::u022b::BoxFuture<'static, Result<Value, HarnessError>>
+   290	        };
+   291	
+   292	        let render_bridge = bridge.clone();
+   293	        let render_callback = callback_id.clone();
+   294	        let render = move |args: &Value, value: &Value| {
+   295	            // The oracle render surface is synchronous, while the bridge transport is
+   296	            // async. Render can execute on a Tokio worker inside the tool batcher, so
+   297	            // use block_in_place and the owning runtime when available: the worker's
+   298	            // stdout reader must remain scheduled while this thread waits. The thread
+   299	            // fallback only serves render calls made outside a runtime.
+   300	            let (args, value) = (args.clone(), value.clone());
+   301	            let bridge = render_bridge.clone();
+   302	            let callback_id = render_callback.clone();
+   303	            let content =
+   304	                dispatch_projection(async move { bridge.render_tool(&callback_id, args, value).await })?;
+   305	            serde_json::from_value(content)
+   306	                .map_err(|error| execute_error(format!("malformed render content: {error}")))
+   307	        };
+   308	        let presentation_meta = capture.has_presentation_meta.then(|| {
+   309	            let bridge = bridge.clone();
+   310	            let callback_id = callback_id.clone();
+   311	            Arc::new(move |args: &Value, value: &Value| {
+   312	                let (args, value) = (args.clone(), value.clone());
+   313	                let bridge = bridge.clone();
+   314	                let callback_id = callback_id.clone();
+   315	                dispatch_projection(async move { bridge.project_tool_meta(&callback_id, args, value).await })
+   316	            }) as Arc<PresentationMetaFn>
+   317	        });
+   318	
+   319	        let definition = ToolDefinition {
+   320	            name: capture.name.clone(),
+   321	            description: capture.description.clone(),
+   322	            parameters: capture.parameters.clone(),
+   323	            defer_loading: capture.defer_loading,
+   324	            timeout_ms: capture.timeout_ms,
+   325	            output: ToolOutputDefinition {
+   326	                schema: capture.output_schema.clone(),
+   327	                render: Arc::new(render),
+   328	                presentation_meta,
+   329	            },
+   330	            execute: Arc::new(execute),
+   331	            project_content: None,
+   332	            finalize_content: None,
+   333	            is_concurrency_safe: None,
+   334	            present_call: None,
+   335	            present_result: None,
+   336	        };
+   337	        let definition = Arc::new(definition);
+   338	        let registration = match capture.routing_key {
+   339	            Some(id) => self.registry.register_scoped(ScopeKey::from_routing_id(id), definition),
+   340	            None => self.registry.register(definition),
+   341	        }
+   342	        .map_err(|error| error.message)?;
+   343	        let count = self.registrations.clone();
+   344	        count.fetch_add(1, Ordering::Relaxed);
+   345	        Ok(Box::new(move || {
+   346	            drop(registration);
+   347	            count.fetch_sub(1, Ordering::Relaxed);
+   348	        }))
+   349	    }
+   350	}
+   351	
+   352	#[cfg(test)]
+   353	mod tests {
+   354	    use super::*;
+   355	    use crate::units::u022a::ToolRegistry;
+   356	    use dsh_cordis::js_bridge::{JsBridgePlugin, JsBridgeProvider, JsPluginSpec, NodeJsBridge};
+   357	    use dsh_cordis::{Context, Plugin, Runtime};
+   358	    use dsh_prelude::async_trait;
+   359	    use dsh_prelude::serde_json::json;
+   360	    use std::path::PathBuf;
+### js_mirror 380-570
+   380	    impl Plugin for MirrorProvider {
+   381	        fn name(&self) -> &'static str {
+   382	            "mirror-provider"
+   383	        }
+   384	
+   385	        async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
+   386	            let mirror: Arc<dyn dsh_cordis::js_bridge::JsToolMirror> = self.mirror.clone();
+   387	            ctx.provide(
+   388	                dsh_cordis::js_bridge::JS_TOOL_MIRROR_SERVICE_KEY,
+   389	                Arc::new(dsh_cordis::js_bridge::JsToolMirrorService(mirror)),
+   390	            )?;
+   391	            Ok(())
+   392	        }
+   393	    }
+   394	
+   395	    struct NativeToolsPresence;
+   396	
+   397	    #[async_trait]
+   398	    impl Plugin for NativeToolsPresence {
+   399	        fn name(&self) -> &'static str {
+   400	            "native-tools-presence"
+   401	        }
+   402	
+   403	        async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
+   404	            // The worker installs its capture projection when the scope
+   405	            // service names include `tools`/`systemPrompt`; presence on the
+   406	            // native context is what the inject gate consumes.
+   407	            ctx.provide("loader", Arc::new(0_u8))?;
+   408	            ctx.provide("tools", Arc::new(0_u8))?;
+   409	            ctx.provide("systemPrompt", Arc::new(0_u8))?;
+   410	            // Composition fixture: the oracle composition mounts
+   411	            // `@deepseek-ai/dsh-working-directory` as a legacy plugin whose
+   412	            // Composition presence marker; the execution-time behavior is
+   413	            // projected by the bridge and backed by the native mirror host.
+   414	            ctx.provide("workingDirectory", Arc::new(0_u8))?;
+   415	            Ok(())
+   416	        }
+   417	    }
+   418	
+   419	    struct NativeWebServerPresence;
+   420	
+   421	    #[async_trait]
+   422	    impl Plugin for NativeWebServerPresence {
+   423	        fn name(&self) -> &'static str {
+   424	            "native-webserver-presence"
+   425	        }
+   426	
+   427	        async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
+   428	            ctx.provide("webServer", Arc::new(0_u8))?;
+   429	            Ok(())
+   430	        }
+   431	    }
+   432	
+   433	    struct NativeProfileContext(Value);
+   434	
+   435	    #[async_trait]
+   436	    impl Plugin for NativeProfileContext {
+   437	        fn name(&self) -> &'static str {
+   438	            "native-profile-context"
+   439	        }
+   440	
+   441	        async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
+   442	            ctx.provide_dynamic(
+   443	                "profileContext",
+   444	                Arc::new(dsh_cordis::js_bridge::JsServiceValue(self.0.clone())),
+   445	            )?;
+   446	            Ok(())
+   447	        }
+   448	    }
+   449	
+   450	    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+   451	    async fn preset_tool_registrations_and_executor_selections_are_isolated() {
+   452	        use dsh_cordis::js_bridge::EvalScope;
+   453	
+   454	        let dir = temp_dir("preset-tool");
+   455	        std::fs::write(
+   456	            dir.join("preset-tool.mjs"),
+   457	            r#"
+   458	export const inject = ['tools'];
+   459	export async function apply(ctx, config) {
+   460	  const dispose = ctx.tools.setExecutor({ execute: async () => config.label });
+   461	  ctx.tools.register({
+   462	    name: 'echo',
+   463	    description: config.label,
+   464	    parameters: { type: 'object' },
+   465	    output: { schema: {} },
+   466	    execute: () => config.label,
+   467	  });
+   468	  if (await ctx.tools.execute({}) !== config.label) throw new Error('wrong executor');
+   469	  try {
+   470	    ctx.tools.setExecutor({ execute: async () => 'duplicate' });
+   471	    throw new Error('accepted duplicate executor');
+   472	  } catch (error) {
+   473	    if (!error.message.startsWith('Only one tool executor')) throw error;
+   474	  }
+   475	  if (config.retire) {
+   476	    dispose();
+   477	    try {
+   478	      await ctx.tools.execute({});
+   479	      throw new Error('retired executor fell back to root');
+   480	    } catch (error) {
+   481	      if (error.message !== 'Tool executor is unavailable') throw error;
+   482	    }
+   483	  }
+   484	}
+   485	"#,
+   486	        )
+   487	        .unwrap();
+   488	        let registry = ToolRegistry::new();
+   489	        let mirror = ToolRegistryMirror::new(registry.clone());
+   490	        let mut runtime = Runtime::new();
+   491	        runtime
+   492	            .mount(&JsBridgeProvider::new(Arc::new(NodeJsBridge::default())))
+   493	            .await
+   494	            .unwrap();
+   495	        runtime.mount(&NativeToolsPresence).await.unwrap();
+   496	        runtime.mount(&MirrorProvider { mirror: mirror.clone() }).await.unwrap();
+   497	        let first = ScopeKey::new();
+   498	        let second = ScopeKey::new();
+   499	        for (name, scope, retire) in [
+   500	            ("root", None, false),
+   501	            ("first", Some(first), false),
+   502	            ("second", Some(second), true),
+   503	        ] {
+   504	            let mut eval = EvalScope::default();
+   505	            if let Some(scope) = scope {
+   506	                eval = eval.with_service("agentPresetRoutingScope", json!(scope.id()));
+   507	            }
+   508	            let spec = JsPluginSpec::new(name, "./preset-tool.mjs")
+   509	                .with_base_url(dir.to_string_lossy().into_owned())
+   510	                .with_config(json!({"label": name, "retire": retire}));
+   511	            runtime.mount(&JsBridgePlugin::new(spec).with_scope(eval)).await.unwrap();
+   512	            assert_eq!(registry.get("echo", scope).unwrap().description, name);
+   513	        }
+   514	        assert_eq!(mirror.mirrored_count(), 3);
+   515	        runtime.shutdown().await;
+   516	        assert_eq!(mirror.mirrored_count(), 0);
+   517	        assert!(registry.get("echo", Some(first)).is_none());
+   518	        std::fs::remove_dir_all(dir).unwrap();
+   519	    }
+   520	
+   521	    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+   522	    async fn captured_js_tool_invokes_through_native_registry() {
+   523	        let dir = temp_dir("invoke");
+   524	        std::fs::write(
+   525	            dir.join("oracle-tool.mjs"),
+   526	            r#"
+   527	export const name = 'oracle-tool';
+   528	export const inject = ['tools'];
+   529	export function apply(ctx) {
+   530	  ctx.tools.register({
+   531	    name: 'oracle_echo',
+   532	    description: 'Echo the input value back through the oracle closure.',
+   533	    parameters: {
+   534	      type: 'object',
+   535	      properties: { text: { type: 'string' } },
+   536	      required: ['text'],
+   537	    },
+   538	    output: {
+   539	      schema: { type: 'object', additionalProperties: true },
+   540	      render(args, value) {
+   541	        return [{ type: 'text', text: `rendered:${value.echo}` }];
+   542	      },
+   543	      presentationMeta(args, value) {
+   544	        return { input: args.text, output: value.echo };
+   545	      },
+   546	    },
+   547	    async execute(args, exec) {
+   548	      if (args.text === 'boom') throw new Error('oracle failure');
+   549	      if (args.text === 'reject') {
+   550	        throw Object.assign(new Error('Sandbox escalation declined.'), {
+   551	          name: 'SandboxEscalationError', code: 'SANDBOX_ESCALATION_REJECTED',
+   552	        });
+   553	      }
+   554	      return { echo: args.text, callId: exec.callId ?? null };
+   555	    },
+   556	  });
+   557	}
+   558	"#,
+   559	        )
+   560	        .unwrap();
+   561	
+   562	        let registry = ToolRegistry::new();
+   563	        let mirror = ToolRegistryMirror::new(registry.clone());
+   564	
+   565	        let mut runtime = Runtime::new();
+   566	        let bridge = Arc::new(NodeJsBridge::default());
+   567	        runtime
+   568	            .mount(&JsBridgeProvider::new(bridge.clone()))
+   569	            .await
+   570	            .unwrap();

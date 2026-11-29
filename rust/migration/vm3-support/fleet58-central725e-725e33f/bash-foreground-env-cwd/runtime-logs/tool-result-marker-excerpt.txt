@@ -1,0 +1,8 @@
+MARKERS
+PWD=/private/tmp/dsh58-bashprobe-ewe1ee73/workspace
+
+DSH_ENV_BEGIN
+DSH_HOME=/tmp/dsh58-bashprobe-ewe1ee73/home
+DSH_SESSION_ID=session-a477ca69-51f3-4b14-974f-c1978e933b06
+DSH_SHELL=1
+DSH_ENV_END

@@ -1,0 +1,10 @@
+{"action": "ui_lock_wait_begin", "utc": "2026-11-29T14:38:29Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 30.0, "owner": "lane=memory-payload-node-attribution; pid=68603; acquired=2026-11-29T14:38:38Z; ", "utc": "2026-11-29T14:38:59Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 60.0, "owner": "lane=memory-payload-node-attribution; pid=68603; acquired=2026-11-29T14:38:38Z; ", "utc": "2026-11-29T14:39:29Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 90.1, "owner": "lane=memory-payload-node-attribution; pid=68603; acquired=2026-11-29T14:38:38Z; ", "utc": "2026-11-29T14:39:59Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 120.1, "owner": "lane=memory-payload-node-attribution; pid=68603; acquired=2026-11-29T14:38:38Z; ", "utc": "2026-11-29T14:40:29Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 150.2, "owner": "lane=workspace-ownership-race; pid=53731; acquired=2026-11-29T14:40:58Z; ", "utc": "2026-11-29T14:40:59Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 180.2, "owner": "lane=commands-goal-plan-permission-residual; pid=55923; acquired=2026-11-29T14:41:19Z; ", "utc": "2026-11-29T14:41:29Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 210.2, "owner": "lane=commands-goal-plan-permission-residual; pid=55923; acquired=2026-11-29T14:41:19Z; ", "utc": "2026-11-29T14:41:59Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 240.3, "owner": "lane=commands-goal-plan-permission-residual; pid=55923; acquired=2026-11-29T14:41:19Z; ", "utc": "2026-11-29T14:42:29Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 270.3, "owner": "lane=double-escape-cancel-residual; pid=55738; acquired_at=2026-11-29T14:42:39.376171Z; ", "utc": "2026-11-29T14:42:59Z"}

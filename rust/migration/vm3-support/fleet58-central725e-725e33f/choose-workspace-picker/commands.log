@@ -1,0 +1,21 @@
+# exact commands / command classes used by choose-workspace-picker lane
+# All artifact-producing scripts are stored in this directory.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/choose-workspace-picker
+cat /Users/devin/dsh-fleet58-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui
+stat -f '%N %m %Sm' /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e 725e33f29b3c3e336fa9aade145c7de68d95701b^{commit}
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/choose-workspace-picker/extract_static.py
+# extract_static.py internally uses read-only git show/git grep/git diff at exact commits:
+#   candidate 725e33f29b3c3e336fa9aade145c7de68d95701b
+#   fleet57 baseline 4265dcaee0524760e053106a80a1dab890e3831f
+#   oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only 4265dcaee0524760e053106a80a1dab890e3831f..725e33f29b3c3e336fa9aade145c7de68d95701b -- rust
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=0 4265dcaee0524760e053106a80a1dab890e3831f..725e33f29b3c3e336fa9aade145c7de68d95701b -- rust
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/choose-workspace-picker/runtime_validate.py
+# runtime_validate.py internally verifies manifest hashes, mkdir-locks /tmp/dsh58-runtime-lock,
+# launches /Users/devin/dsh-fleet58-runtime/dsh desktop-host for seeding, then
+# launches /Users/devin/dsh-fleet58-runtime/dsh-gpui with isolated HOME/DSH_HOME/runtime dirs.
+# GUI input/screenshot helper invocations are recorded one-by-one in runtime-actions.jsonl.

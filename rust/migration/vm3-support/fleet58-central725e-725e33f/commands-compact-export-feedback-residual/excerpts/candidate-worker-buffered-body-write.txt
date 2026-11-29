@@ -1,0 +1,31 @@
+7118:     },
+7119:     addEventListener() {},
+7120:     removeEventListener() {},
+7121:     dispatchEvent() { return false; },
+7122:   };
+7123:   return {
+7124:     id: typeof facts.id === 'string' ? facts.id : '',
+7125:     signal,
+7126:   };
+7127: }
+7128: 
+7129: async function handleInvokeWebRoute(params) {
+7130:   const { callbackId, request: facts } = params;
+7131:   const route = webRouteCallbacks.get(callbackId);
+7132:   if (!route) {
+7133:     throw new Error(`unknown web route callback ${callbackId}: the registering plugin has been disposed or never mirrored`);
+7134:   }
+7135:   const method = typeof facts?.method === 'string' && facts.method.length > 0 ? facts.method : 'GET';
+7136:   const url = typeof facts?.url === 'string' ? facts.url : '/';
+7137:   const headerList = Array.isArray(facts?.headers) ? facts.headers : [];
+7138:   const bodyBytes = typeof facts?.bodyBase64 === 'string' ? Buffer.from(facts.bodyBase64, 'base64') : undefined;
+7139:   const peer = makeBridgePeer(facts?.peer);
+7140:   if (typeof route.resource === 'function') {
+7141:     const headers = new Headers();
+7142:     for (const [name, value] of headerList) {
+7143:       try {
+7144:         headers.append(name, value);
+7145:       } catch {
+7146:         // Headers rejects malformed names the socket layer already admitted.
+7147:       }
+7148:     }

@@ -1,0 +1,8 @@
+M	rust/apps/dsh-gpui/src/main.rs
+M	rust/apps/web/src/backend.rs
+M	rust/crates/api/session-controller/Cargo.toml
+M	rust/crates/api/session-controller/src/units/u002/composer.rs
+A	rust/crates/api/session-controller/src/units/u002/composer/profile_model.rs
+M	rust/crates/api/session-controller/src/units/u003/events.rs
+M	rust/crates/api/session-controller/src/units/u003/mod.rs
+M	rust/crates/api/session-controller/tests/composer_smoke.rs

@@ -1,0 +1,10 @@
+$ git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/crates/api/terminal-controller rust/apps/dsh-gpui/src/terminal.rs rust/apps/dsh-gpui/src/main.rs rust/apps/web/src/backend.rs rust/crates/client/ui-sidebar-terminal rust/crates/api/gateway/src/units/u001/stream_server.rs
+M	rust/apps/dsh-gpui/src/main.rs
+M	rust/apps/web/src/backend.rs
+
+$ git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/crates/api/terminal-controller rust/apps/dsh-gpui/src/terminal.rs rust/apps/dsh-gpui/src/main.rs rust/apps/web/src/backend.rs rust/crates/client/ui-sidebar-terminal rust/crates/api/gateway/src/units/u001/stream_server.rs
+ rust/apps/dsh-gpui/src/main.rs | 274 ++++++++++++++++++++++++++++++++++--
+ rust/apps/web/src/backend.rs   | 312 ++++++++++++++++++++++++++++++++++-------
+ 2 files changed, 519 insertions(+), 67 deletions(-)
+
+Interpretation: terminal-controller crate, terminal.rs, ui-sidebar-terminal, and stream_server.rs are unchanged. main.rs/backend.rs changed outside terminal behavior; function-level and terminal-render block stability files show terminal-specific implementations byte-identical after line shifts.

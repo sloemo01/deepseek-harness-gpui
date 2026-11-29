@@ -1,0 +1,41 @@
+140:    pub prompt_attempted: bool,
+141:    pub awaiting_first_turn: bool,
+142:}
+143:
+144:pub type AcceptCallback = Arc<dyn Fn() + Send + Sync + 'static>;
+145:pub type RetireCallback = Arc<dyn Fn(PendingSubmissionRetirement) + Send + Sync + 'static>;
+146:
+147:#[derive(Clone)]
+148:pub struct BeginSubmissionInput {
+149:    pub mode: PromptMode,
+150:    pub text: String,
+151:    pub attachments: Vec<PendingSubmissionAttachment>,
+152:    pub on_accept: Option<AcceptCallback>,
+153:    pub on_retire: Option<RetireCallback>,
+154:}
+155:
+156:pub struct SubmissionHandle {
+157:    pub request_id: SessionRequestId,
+158:    abandon: Box<dyn FnOnce() + Send + 'static>,
+159:}
+160:
+161:impl SubmissionHandle {
+162:    pub fn abandon(self) {
+163:        (self.abandon)();
+164:    }
+165:}
+166:
+167:struct SubmissionSettlement {
+168:    placement: PendingSubmissionPlacement,
+169:    receipt: Option<SubmissionReceipt>,
+170:    admitted: Option<Vec<ObservedAttachmentRef>>,
+171:    accepted: bool,
+172:    on_accept: Option<AcceptCallback>,
+173:    on_retire: Option<RetireCallback>,
+174:    retiring: bool,
+175:}
+176:
+177:#[derive(Clone)]
+178:struct SubmissionReceipt {
+179:    target: String,
+180:    seq: i64,

@@ -1,0 +1,236 @@
+{
+  "count": 10,
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "defects": [
+    {
+      "id": "folder-active-color-rule",
+      "classification": "residual",
+      "fleet45_overlap": "residual",
+      "oracle_refs": [
+        "packages/client/ui-workspace/src/client/rows/Rows.tsx:204"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1975 (artifact copy rust/crates/client/ui-workspace/src/units/u165c/view.rs same numbered lines)"
+      ],
+      "reproduction": "Select a session directly owned by a workspace, collapse that workspace, and inspect folder color: oracle gates direct containment on expanded; Rust does not.",
+      "note": "Rust ignores expanded state for direct current containment, so a collapsed directly-containing workspace can remain active-blue.",
+      "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+      "fleet58_classification": "residual",
+      "revalidated_at": "static exact-source rerun 2026-11-29T14:28:54.628554+00:00",
+      "fresh_mechanical_evidence": {
+        "oracle": "descendant || (expanded && direct)",
+        "rust": "direct || descendant",
+        "rust_line": 1975
+      }
+    },
+    {
+      "id": "workspace-action-glyph-geometry",
+      "classification": "residual",
+      "fleet45_overlap": "residual",
+      "oracle_refs": [
+        "packages/client/ui-workspace/src/client/rows/Rows.module.css:438-458"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1435,2083 (artifact copy rust/crates/client/ui-workspace/src/units/u165c/view.rs same numbered lines)"
+      ],
+      "reproduction": "Make either row action strip visible and measure the ellipsis glyph: oracle direct SVG is 14x14 inside the 24px button; Rust uses 16px.",
+      "note": "Ellipsis is rendered at 16px in both session and workspace strips versus oracle direct SVG 14px inside the 24px button.",
+      "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+      "fleet58_classification": "residual",
+      "revalidated_at": "static exact-source rerun 2026-11-29T14:28:54.628554+00:00",
+      "fresh_mechanical_evidence": {
+        "oracle": "iconButton direct svg 14x14",
+        "rust_count_ellipsis_size16": 2,
+        "rust_lines": [
+          1435,
+          2083
+        ]
+      }
+    },
+    {
+      "id": "expanded-chevron-size-color-rotation-motion",
+      "classification": "residual",
+      "fleet45_overlap": "residual",
+      "oracle_refs": [
+        "packages/client/ui-workspace/src/client/rows/Rows.module.css:132-140,164-171"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:2001-2013 (artifact copy rust/crates/client/ui-workspace/src/units/u165c/view.rs same numbered lines)"
+      ],
+      "reproduction": "Hover/expand a workspace row and inspect chevron: oracle 14px tertiary 90deg with 150ms transition; Rust 16px caption raw radians(90.0) with no transition.",
+      "note": "Rust uses size 16/caption/raw radians(90.0)/no transition versus oracle 14px/tertiary/90deg/150ms. GPUI radians() takes radians, so 90 is not 90 degrees.",
+      "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+      "fleet58_classification": "residual",
+      "revalidated_at": "static exact-source rerun 2026-11-29T14:28:54.628554+00:00",
+      "fresh_mechanical_evidence": {
+        "oracle": "14px artwork, tertiary, rotate(90deg), 150ms",
+        "rust": "16px, caption, radians(90.0), no transition token",
+        "rust_lines": [
+          2002,
+          2010,
+          2012
+        ]
+      }
+    },
+    {
+      "id": "tree-indentation-first-section-spacing",
+      "classification": "residual",
+      "fleet45_overlap": "residual",
+      "oracle_refs": [
+        "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx:520",
+        "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css:463-469"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1763,1818,1838 (artifact copy rust/crates/client/ui-workspace/src/units/u165c/view.rs same numbered lines)"
+      ],
+      "reproduction": "Inspect first depth-0 workspace top spacing and child-session x positions: oracle indents whole sections depth*12px and margins only sibling sections; Rust always mt4 at depth 0 and depth+1 for own sessions.",
+      "note": "The first depth-0 section gets a 4px top margin and own sessions are indented one extra depth level.",
+      "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+      "fleet58_classification": "residual",
+      "revalidated_at": "static exact-source rerun 2026-11-29T14:28:54.628554+00:00",
+      "fresh_mechanical_evidence": {
+        "oracle": "depth*12 on whole section; 4px only sibling sections",
+        "rust": "session depth+1; depth0 section always mt4",
+        "rust_lines": [
+          1763,
+          1818
+        ]
+      }
+    },
+    {
+      "id": "session-row-base-paint-padding-geometry",
+      "classification": "residual",
+      "fleet45_overlap": "residual",
+      "oracle_refs": [
+        "packages/client/ui-workspace/src/client/rows/Rows.module.css:1-16"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1309-1312,3122-3126 (artifact copy rust/crates/client/ui-workspace/src/units/u165c/view.rs same numbered lines)"
+      ],
+      "reproduction": "Measure session row fill/content x geometry: oracle has 3px transparent inline paint inset with background-clip; Rust has no paint inset and subtracts focus-ring width instead.",
+      "note": "Rust has no 3px transparent paint-inset border/background-clip equivalent and subtracts the 2px focus-ring width instead.",
+      "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+      "fleet58_classification": "residual",
+      "revalidated_at": "static exact-source rerun 2026-11-29T14:28:54.628554+00:00",
+      "fresh_mechanical_evidence": {
+        "oracle": "3px transparent border + background-clip + padding subtraction",
+        "rust": "view_ring_inset=focus ring width, no PAINT_INSET usage",
+        "rust_lines": [
+          1310,
+          3124
+        ]
+      }
+    },
+    {
+      "id": "oracle-row-slot-composition",
+      "classification": "residual",
+      "fleet45_overlap": "residual",
+      "oracle_refs": [
+        "packages/client/ui-workspace/src/client/rows/Rows.tsx:628,660,675"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1324-1540 (artifact copy rust/crates/client/ui-workspace/src/units/u165c/view.rs same numbered lines)"
+      ],
+      "reproduction": "Contribute to sidebar.session.row.leading/trailing or sidebar.workspaces.session.row.action in a plugin: oracle projects slots; Rust has no slot seats.",
+      "note": "Extensible leading/trailing/action slot seats are absent, so plugin contributions cannot project into rows.",
+      "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+      "fleet58_classification": "residual",
+      "revalidated_at": "static exact-source rerun 2026-11-29T14:28:54.628554+00:00",
+      "fresh_mechanical_evidence": {
+        "oracle": "leading/trailing/action slots",
+        "rust": "slot ids absent; hardcoded activity/archive/pin"
+      }
+    },
+    {
+      "id": "session-hover-action-strip-display",
+      "classification": "residual",
+      "fleet45_overlap": "residual-critical",
+      "oracle_refs": [
+        "packages/client/ui-workspace/src/client/rows/Rows.module.css:254-264,303-318"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1386-1398 (artifact copy rust/crates/client/ui-workspace/src/units/u165c/view.rs same numbered lines)"
+      ],
+      "reproduction": "Hover a nonblank session row: oracle replaces resting content with action strip; Rust actions remain display:none because hover changes only visibility.",
+      "note": "GPUI hidden() is display:none while the hover refinement only changes visibility; the session action strip can never be restored on hover.",
+      "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+      "fleet58_classification": "residual",
+      "revalidated_at": "static exact-source rerun 2026-11-29T14:28:54.628554+00:00",
+      "fresh_mechanical_evidence": {
+        "rust": "display:none base plus visibility-only hover refinement",
+        "oracle": ".sessionRow:hover .rowActions display:inline-flex",
+        "rust_line": 1394
+      }
+    },
+    {
+      "id": "workspace-hover-folder-chevron-action-reveal",
+      "classification": "residual",
+      "fleet45_overlap": "new-regression-changed",
+      "oracle_refs": [
+        "packages/client/ui-workspace/src/client/rows/Rows.module.css:156-162,254-270"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:2001-2006,2038-2044 (artifact copy rust/crates/client/ui-workspace/src/units/u165c/view.rs same numbered lines)"
+      ],
+      "reproduction": "Hover a workspace row: oracle hides folder and displays chevron/actions; Rust folder can hide but chevron/actions remain display:none because hover changes only visibility.",
+      "note": "Relative to fleet45 this remains a changed regression first observed in direct central c9ff5b75 and still residual at exact candidate 4265dcaee0524760e053106a80a1dab890e3831f: chevron and action strip are mounted with display:none and hover only sets visibility, so neither can appear. The folder hide half can disappear, worsening the row.",
+      "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+      "fleet58_classification": "residual",
+      "revalidated_at": "static exact-source rerun 2026-11-29T14:28:54.628554+00:00",
+      "fresh_mechanical_evidence": {
+        "oracle": "projectRow hover sets chevron and rowActions display:inline-flex",
+        "rust": "chevron and workspace actions use hidden()/display:none base with visibility-only group_hover refinement",
+        "rust_lines": [
+          2001,
+          2040
+        ]
+      }
+    },
+    {
+      "id": "search-result-row-geometry",
+      "classification": "residual",
+      "fleet45_overlap": "residual",
+      "oracle_refs": [
+        "packages/client/ui-workspace/src/client/rows/Rows.module.css:32-48,60-109",
+        "packages/client/ui-workspace/src/client/rows/Rows.tsx:430-483"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:2865-2929 (artifact copy rust/crates/client/ui-workspace/src/units/u165c/view.rs same numbered lines)"
+      ],
+      "reproduction": "Search for a session with workspace+snippet metadata and inspect row layout: oracle two-line radius-lg metadata row; Rust one-line-centered radius-sm layout.",
+      "note": "Search rows use center row/radius-sm/workspace beside title rather than oracle column/two-line radius-lg geometry and metadata styling.",
+      "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+      "fleet58_classification": "residual",
+      "revalidated_at": "static exact-source rerun 2026-11-29T14:28:54.628554+00:00",
+      "fresh_mechanical_evidence": {
+        "oracle": "column row, radius-lg, metadata line",
+        "rust": "outer row, radius-sm, workspace on title line",
+        "rust_lines": [
+          2870,
+          2874,
+          2914
+        ]
+      }
+    },
+    {
+      "id": "drag-insert-marker-chevrons",
+      "classification": "residual",
+      "fleet45_overlap": "residual",
+      "oracle_refs": [
+        "packages/client/ui-workspace/src/client/rows/Rows.module.css:354-394"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1705-1720 (artifact copy rust/crates/client/ui-workspace/src/units/u165c/view.rs same numbered lines)"
+      ],
+      "reproduction": "Drag a compatible session/workspace over a drop half: oracle draws 55deg/125deg chevrons plus rule; Rust draws only the 2px bar.",
+      "note": "Rust paints only the 2px rule; oracle requires the two diagonal chevron strokes joined to the rule.",
+      "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+      "fleet58_classification": "residual",
+      "revalidated_at": "static exact-source rerun 2026-11-29T14:28:54.628554+00:00",
+      "fresh_mechanical_evidence": {
+        "oracle": "55deg+125deg chevron strokes plus rule",
+        "rust": "2px bar only"
+      }
+    }
+  ]
+}

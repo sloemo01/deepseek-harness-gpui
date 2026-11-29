@@ -1,0 +1,46 @@
+# oracle /Users/devin/repos/deepseek-harness/packages/api/terminal-controller/src/client/model.ts
+# oracle worktree HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 dirty=False
+
+# lines 304-345
+   304	  /**
+   305	   * Explicitly terminate this view's process independently of its DOM lifetime.
+   306	   * @returns after Host process cleanup succeeds; failures remain retryable by the owner.
+   307	   */
+   308	  close(): Promise<void> {
+   309	    if (this.closing !== undefined) return this.closing
+   310	    this.patch({ phase: 'closing', writable: false, error: undefined, issue: undefined })
+   311	    this.detach()
+   312	    this.closing = (async () => {
+   313	      // Even a refused or lost creation response may leave an allocation to close.
+   314	      await this.creation
+   315	      valueOf(await this.remote.close(this.sessionId, this.id))
+   316	      this.inventory.remove(this.id)
+   317	      this.detach()
+   318	      this.patch({ phase: 'closed', writable: false })
+   319	    })().catch((error: unknown) => { this.closing = undefined; this.fail(error); throw error })
+   320	    return this.closing
+   321	  }
+   322	
+   323	  /**
+   324	   * Stop Client work on plugin unload without closing Host terminals.
+   325	   * @returns after active and previously detached stream iterators have closed.
+   326	   */
+   327	  async dispose(): Promise<void> {
+   328	    this.mounted = false
+   329	    this.lifetime.abort()
+   330	    this.detach()
+   331	    await Promise.all(this.detaching)
+   332	  }
+   333	
+   334	  private detach(): void {
+   335	    const previous = this.stream
+   336	    this.stream = undefined
+   337	    this.attachment = undefined
+   338	    this.pendingRender?.resolve()
+   339	    this.pendingRender = undefined
+   340	    if (previous !== undefined) {
+   341	      const cleanup = previous.dispose().finally(() => { this.detaching.delete(cleanup) })
+   342	      this.detaching.add(cleanup)
+   343	    }
+   344	  }
+   345	

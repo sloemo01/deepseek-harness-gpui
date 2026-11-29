@@ -1,0 +1,28 @@
+20343:                                 as dsh_client_ui_chat::units::u116b::controls::RowCallback
+20344:                         };
+20345:                         turn_tail_interaction = Some(TurnTailInteraction {
+20346:                             view: dsh_client_ui_chat::units::u116b::turn_tail::TurnTailViewModel {
+20347:                                 detailed_usage,
+20348:                                 fork_allowed: session_connected,
+20349:                                 has_later_chat_node: *has_later_chat_node,
+20350:                                 ends_with_response: latest_tail_turn == Some(turn)
+20351:                                     && data.closing.is_some(),
+20352:                                 usage_open: usage_open_turns.contains(&turn),
+20353:                                 copied: copied_turn == Some(turn),
+20354:                                 now_ms,
+20355:                             },
+20356:                             copy_action,
+20357:                             branch_action,
+20358:                             usage_toggle,
+20359:                             locale: chat_locale,
+20360:                         });
+20361:                     } else {
+20362:                         turn_tail_interaction = None;
+20363:                     }
+20364:                     if let Some((skill_entity, depth)) =
+20365:                         skill_row_entities.get(index).cloned().flatten()
+20366:                     {
+20367:                         div()
+20368:                             .pl(px((depth as f32) * 16.0))
+20369:                             .child(skill_entity)
+20370:                             .into_any_element()

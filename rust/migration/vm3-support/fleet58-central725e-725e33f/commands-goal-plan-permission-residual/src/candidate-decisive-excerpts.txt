@@ -1,0 +1,927 @@
+--- rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:57-120
+    57	struct MirroredCommandHandler {
+    58	    callback_id: String,
+    59	    bridge: Arc<dyn JsBridge>,
+    60	}
+    61	
+    62	#[async_trait]
+    63	impl CommandHandler for MirroredCommandHandler {
+    64	    async fn invoke(
+    65	        &self,
+    66	        invocation: CommandInvocation,
+    67	    ) -> Result<CommandResult, Box<dyn Error + Send + Sync>> {
+    68	        if let Some(message) = invocation.signal.cancellation() {
+    69	            return Err(command_error(message));
+    70	        }
+    71	        let scope_identity = invocation.agent.scope_key().as_str().to_owned();
+    72	        // `CommandAgent` deliberately exposes only scoped identity and the log
+    73	        // sink across migration lanes. The identity string is the session-scoped
+    74	        // identity used by production adapters, so project it in every oracle
+    75	        // position legacy plugins read (`agent.sessionId` and `agent.session.id`).
+    76	        let agent = Value::Object(serde_json::Map::from_iter([
+    77	            ("id".to_owned(), Value::String(scope_identity.clone())),
+    78	            (
+    79	                "sessionId".to_owned(),
+    80	                Value::String(scope_identity.clone()),
+    81	            ),
+    82	            (
+    83	                "session".to_owned(),
+    84	                Value::Object(serde_json::Map::from_iter([(
+    85	                    "id".to_owned(),
+    86	                    Value::String(scope_identity),
+    87	                )])),
+    88	            ),
+    89	        ]));
+    90	        let attachments = serde_json::to_value(&invocation.attachments).map_err(|error| {
+    91	            command_error(format!("command attachments cannot serialize: {error}"))
+    92	        })?;
+    93	        let facts = JsCommandInvocationFacts {
+    94	            command_id: invocation.command_id.as_str().to_owned(),
+    95	            raw_input: invocation.raw_input.clone(),
+    96	            attachments,
+    97	            agent,
+    98	        };
+    99	        let invocation_id = dsh_prelude::uuid::Uuid::new_v4().to_string();
+   100	        let invoke = self
+   101	            .bridge
+   102	            .invoke_command(&self.callback_id, &invocation_id, facts);
+   103	        let outcome = tokio::select! {
+   104	            outcome = invoke => outcome.map_err(|error| command_error(error.to_string()))?,
+   105	            _ = invocation.signal.wait() => {
+   106	                let bridge = self.bridge.clone();
+   107	                let invocation_id = invocation_id.clone();
+   108	                tokio::spawn(async move {
+   109	                    let _ = bridge.abort_invocation(&invocation_id, None).await;
+   110	                });
+   111	                return Err(command_error(
+   112	                    invocation.signal.cancellation().unwrap_or_else(|| "command aborted".to_owned()),
+   113	                ));
+   114	            }
+   115	        };
+   116	        serde_json::from_value::<CommandResult>(outcome)
+   117	            .map_err(|error| command_error(format!("malformed command result: {error}")))
+   118	    }
+   119	}
+   120	
+--- rust/crates/cordis/src/js_bridge/node_worker.rs:6600-6655
+  6600	      }
+  6601	      throw error;
+  6602	    } finally {
+  6603	      if (invocationId) {
+  6604	        activeInvocations.delete(invocationId);
+  6605	      }
+  6606	    }
+  6607	  };
+  6608	  return await invokeBody();
+  6609	}
+  6610	
+  6611	async function handleInvokeCommand(params) {
+  6612	  const { callbackId, invocationId, facts } = params;
+  6613	  const record = commandCallbacks.get(callbackId);
+  6614	  if (!record || record.activation?.active === false) {
+  6615	    throw new Error(`unknown command callback ${callbackId}: the registering plugin has been disposed or never mirrored`);
+  6616	  }
+  6617	  const { definition } = record;
+  6618	  if (typeof definition.handler !== 'function') {
+  6619	    throw new Error(`command callback ${callbackId} has no handler`);
+  6620	  }
+  6621	  const controller = new AbortController();
+  6622	  if (invocationId) activeInvocations.set(invocationId, controller);
+  6623	  try {
+  6624	    const commandFacts = facts ?? {};
+  6625	    const invocation = {
+  6626	      commandId: commandFacts.commandId,
+  6627	      agent: commandFacts.agent,
+  6628	      rawInput: commandFacts.rawInput ?? '',
+  6629	      attachments: Object.freeze(Array.isArray(commandFacts.attachments) ? commandFacts.attachments : []),
+  6630	      signal: controller.signal,
+  6631	    };
+  6632	    const result = await activationContext.run(record.activation, () => definition.handler(invocation));
+  6633	    return sanitizeJson(result);
+  6634	  } finally {
+  6635	    if (invocationId) activeInvocations.delete(invocationId);
+  6636	  }
+  6637	}
+  6638	
+  6639	// ---------------------------------------------------------------------------
+  6640	// Web route invocation (Rust -> JS direction).
+  6641	//
+  6642	// Mirrors the oracle's serveResource exchange: the request becomes a Fetch
+  6643	// `Request` whose URL is the request target resolved against a placeholder
+  6644	// origin, and the resource's Fetch `Response` is serialized back. Raw handler
+  6645	// routes run against a synthetic node request/response pair whose buffered
+  6646	// completion is the exchange outcome; streaming responses never finish and
+  6647	// therefore cannot cross the bridge, exactly the migration host facade's
+  6648	// buffered-response shape.
+  6649	// ---------------------------------------------------------------------------
+  6650	
+  6651	async function serializeWebRouteResponse(response) {
+  6652	  const headers = [];
+  6653	  if (response.headers && typeof response.headers.forEach === 'function') {
+  6654	    response.headers.forEach((value, name) => {
+  6655	      // Fetch Headers join set-cookie; the oracle keeps each line separate.
+--- rust/apps/web/src/backend.rs:1960-2035
+  1960	}
+  1961	
+  1962	fn bridged_browse_cancellation(
+  1963	    signal: &dsh_api_gateway::units::u001::types::CancelToken,
+  1964	) -> (BrowseAbortSignal, tokio::task::JoinHandle<()>) {
+  1965	    let local = BrowseAbortSignal::new();
+  1966	    if signal.is_cancelled() {
+  1967	        local.abort(
+  1968	            signal
+  1969	                .reason()
+  1970	                .unwrap_or_else(|| "This operation was aborted".into()),
+  1971	        );
+  1972	    }
+  1973	    let forwarded = local.clone();
+  1974	    let signal = signal.clone();
+  1975	    let bridge = tokio::spawn(async move {
+  1976	        signal.wait().await;
+  1977	        forwarded.abort(
+  1978	            signal
+  1979	                .reason()
+  1980	                .unwrap_or_else(|| "This operation was aborted".into()),
+  1981	        );
+  1982	    });
+  1983	    (local, bridge)
+  1984	}
+  1985	
+  1986	/// Oracle-faithful foreground `bash` tool surface used by the native browser
+  1987	/// command plane while the legacy JavaScript compatibility lane is migrated.
+  1988	/// It executes through the real shell and preserves the oracle's model-visible
+  1989	/// output markers for foreground completion and timeout.
+  1990	fn bash_result_text(value: &Value) -> String {
+  1991	    let stream = |key: &str| {
+  1992	        value
+  1993	            .get(key)
+  1994	            .and_then(|stream| stream.get("text"))
+  1995	            .and_then(Value::as_str)
+  1996	            .unwrap_or_default()
+  1997	            .to_owned()
+  1998	    };
+  1999	    let mut body = stream("stdout");
+  2000	    let stderr = stream("stderr");
+  2001	    if !stderr.is_empty() {
+  2002	        if !body.is_empty() && !body.ends_with('\n') {
+  2003	            body.push('\n');
+  2004	        }
+  2005	        body.push_str("[stderr]\n");
+  2006	        body.push_str(&stderr);
+  2007	    }
+  2008	    if body.is_empty() {
+  2009	        body.push_str("(no output)");
+  2010	    }
+  2011	    let mut markers = Vec::new();
+  2012	    if value.get("timedOut").and_then(Value::as_bool) == Some(true) {
+  2013	        markers.push(format!(
+  2014	            "[timed out after {}ms]",
+  2015	            value
+  2016	                .get("timeoutMs")
+  2017	                .and_then(Value::as_f64)
+  2018	                .unwrap_or_default()
+  2019	        ));
+  2020	    }
+  2021	    if let Some(signal) = value.get("signal").and_then(Value::as_str) {
+  2022	        markers.push(format!("[killed by signal: {signal}]"));
+  2023	    } else if value.get("exitCode").and_then(Value::as_i64) != Some(0) {
+  2024	        markers.push(format!(
+  2025	            "[exit code: {}]",
+  2026	            value
+  2027	                .get("exitCode")
+  2028	                .and_then(Value::as_i64)
+  2029	                .unwrap_or_default()
+  2030	        ));
+  2031	    }
+  2032	    if markers.is_empty() {
+  2033	        return body;
+  2034	    }
+  2035	    if !body.ends_with('\n') {
+--- rust/apps/web/src/backend.rs:2945-3010
+  2945	    fn command_preset_scope(&self, agent: &dsh_core_agent::Agent) -> Option<ScopeKey> {
+  2946	        self.agent_presets
+  2947	            .as_ref()?
+  2948	            .generation_key_for_scope(agent.scope_key().id())
+  2949	            .map(ScopeKey::preset)
+  2950	    }
+  2951	
+  2952	    async fn execute_slash_command(
+  2953	        &self,
+  2954	        agent_id: &str,
+  2955	        line: &str,
+  2956	        attachments: &[CommandSubmitAttachment],
+  2957	        invocation: &GatewayInvocation,
+  2958	    ) -> Result<Value, RemoteFailure> {
+  2959	        self.agent_host.resolve_agent(agent_id).await.map_err(|error| {
+  2960	            failure_with_details(&error.code, error.message, error.details)
+  2961	        })?;
+  2962	        let agent = self
+  2963	            .agent_host
+  2964	            .live_registry()
+  2965	            .get(&CoreSessionId::from(agent_id))
+  2966	            .ok_or_else(|| failure("session/not-found", "command target is no longer live"))?;
+  2967	        self.forward_live_session_events(agent_id);
+  2968	        let preset = self.command_preset_scope(&agent);
+  2969	        let (controller, signal) = AbortController::new();
+  2970	        let cancellation = invocation.signal.clone();
+  2971	        if cancellation.is_cancelled() {
+  2972	            controller.abort(cancellation.reason());
+  2973	        }
+  2974	        let forward = async {
+  2975	            cancellation.wait().await;
+  2976	            controller.abort(cancellation.reason());
+  2977	        };
+  2978	        let execution = self.command_runtime.execute(
+  2979	            Arc::new(LiveSlashCommandAgent { agent, preset }),
+  2980	            line,
+  2981	            attachments,
+  2982	            &signal,
+  2983	        );
+  2984	        tokio::pin!(execution);
+  2985	        let result = tokio::select! {
+  2986	            result = &mut execution => result,
+  2987	            _ = forward => execution.await,
+  2988	        };
+  2989	        encode(result.map_err(|error| {
+  2990	            failure(
+  2991	                if error.is_abort() { "gateway/cancelled" } else { "commands/execute-failed" },
+  2992	                error.message,
+  2993	            )
+  2994	        })?)
+  2995	    }
+  2996	
+  2997	    /// Stable runtime token for one session id. Tokens are never reused across
+  2998	    /// distinct sessions, so watermark cells of different sessions cannot
+  2999	    /// alias; the maps grow only with the number of distinct sessions served,
+  3000	    /// which the durable session set already bounds.
+  3001	    fn projection_token(&self, session_id: &str) -> u64 {
+  3002	        let mut tokens = self.projection_tokens.lock().expect("poisoned");
+  3003	        if let Some(token) = tokens.get(session_id) {
+  3004	            return *token;
+  3005	        }
+  3006	        let token = self.projections.allocate_facade_token();
+  3007	        tokens.insert(session_id.to_owned(), token);
+  3008	        self.projection_session_ids
+  3009	            .lock()
+  3010	            .expect("poisoned")
+--- rust/apps/web/src/backend.rs:5795-5865
+  5795	            let backend = backend.clone();
+  5796	            Box::pin(async move { backend.session_list().await })
+  5797	        })
+  5798	    });
+  5799	    register_unary(&mut dispatcher, "session", "search", vec!["request"], {
+  5800	        let backend = backend.clone();
+  5801	        Arc::new(move |args, _invocation| {
+  5802	            let backend = backend.clone();
+  5803	            Box::pin(async move {
+  5804	                let request = decode(&args, 0, "session/search request")?;
+  5805	                backend.session_search(request).await
+  5806	            })
+  5807	        })
+  5808	    });
+  5809	    // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` —
+  5810	    // name-sorted effective descriptors of the receiving agent's scope after
+  5811	    // scoped shadowing, read live from the one backend-owned registry.
+  5812	    register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+  5813	        let backend = backend.clone();
+  5814	        Arc::new(move |args, _invocation| {
+  5815	            let backend = backend.clone();
+  5816	            Box::pin(async move {
+  5817	                let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+  5818	                let scope = ScopeKey::new(agent_id.as_str());
+  5819	                let preset = backend
+  5820	                    .agent_host
+  5821	                    .live_registry()
+  5822	                    .get(&CoreSessionId::from(agent_id.as_str()))
+  5823	                    .and_then(|agent| backend.command_preset_scope(&agent));
+  5824	                encode(backend.command_runtime().list_with_preset(Some(&scope), preset.as_ref()))
+  5825	            })
+  5826	        })
+  5827	    });
+  5828	    register_unary_cancellable(
+  5829	        &mut dispatcher,
+  5830	        "commands",
+  5831	        "execute",
+  5832	        vec!["agentId", "line", "submittedAttachments"],
+  5833	        {
+  5834	            let backend = backend.clone();
+  5835	            Arc::new(move |args, invocation| {
+  5836	                let backend = backend.clone();
+  5837	                Box::pin(async move {
+  5838	                    if invocation.peer.principal.kind
+  5839	                        != dsh_api_gateway::units::u001::types::PrincipalKind::Owner
+  5840	                    {
+  5841	                        return Err(failure("remote-access/denied", "Command execution requires owner access"));
+  5842	                    }
+  5843	                    let id: String = decode(&args, 0, "commands/execute agentId")?;
+  5844	                    let line: String = decode(&args, 1, "commands/execute line")?;
+  5845	                    let attachments: Vec<CommandSubmitAttachment> =
+  5846	                        decode(&args, 2, "commands/execute submittedAttachments")?;
+  5847	                    backend.execute_slash_command(&id, &line, &attachments, &invocation).await
+  5848	                })
+  5849	            })
+  5850	        },
+  5851	    );
+  5852	    register_unary(&mut dispatcher, "session", "create", vec!["request"], {
+  5853	        let backend = backend.clone();
+  5854	        Arc::new(move |args, _invocation| {
+  5855	            let backend = backend.clone();
+  5856	            Box::pin(async move {
+  5857	                let request = decode(&args, 0, "session/create request")?;
+  5858	                backend.session_create(request).await
+  5859	            })
+  5860	        })
+  5861	    });
+  5862	    register_unary(
+  5863	        &mut dispatcher,
+  5864	        "session",
+  5865	        "selectModel",
+--- rust/apps/web/src/permission_plane.rs:1-210
+     1	use std::sync::Arc;
+     2	
+     3	use dsh_core::ids::SessionId;
+     4	use dsh_core_agent::LiveAgentRegistry;
+     5	use dsh_core_session::units::u023a::{LiveSession, SessionEventInput};
+     6	use dsh_interaction_commands::units::u007c::{
+     7	    CommandDefinition, CommandDefinitionId, CommandHandler, CommandInputDescriptor,
+     8	    CommandInvocation, CommandRegistration, CommandResult, CommandRuntime,
+     9	};
+    10	use dsh_interaction_permission_presets::units::u006b::types::{
+    11	    PERMISSION_COMMAND_DEFINITION_ID, PERMISSION_COMMAND_NAME, PERMISSIONS_PROJECTION_KEY,
+    12	    PERMISSIONS_STATE_VERSION,
+    13	};
+    14	use dsh_interaction_permission_presets::units::u006b::{
+    15	    ApprovalPolicy, CommandOutcome, LiveSessions, MemorySession, PermissionPresetService,
+    16	    PermissionProjectionState, PermissionSession, SessionEventView, apply_permission_event,
+    17	    wire_view,
+    18	};
+    19	use dsh_interaction_user_approval::units::u009c::{
+    20	    ApprovalAgent, ApprovalPolicy as LiveApprovalPolicy, ApprovalService,
+    21	};
+    22	use dsh_prelude::async_trait;
+    23	use dsh_prelude::serde_json::{self, Value};
+    24	use dsh_session_session_projection::integration::SessionProjectionRuntime;
+    25	use dsh_session_session_projection::units::u038a::{ProjectionEvent, SessionProjection};
+    26	
+    27	pub(crate) struct BackendLiveSessions(pub std::sync::Weak<crate::backend::BrowserBackend>);
+    28	
+    29	impl LiveSessions for BackendLiveSessions {
+    30	    fn get(&self, id: &SessionId) -> Option<Arc<dyn PermissionSession>> {
+    31	        self.0.upgrade()?.live_permission_session(id)
+    32	    }
+    33	}
+    34	
+    35	pub(crate) struct LivePermissionSession {
+    36	    session: LiveSession,
+    37	    projections: Arc<SessionProjectionRuntime>,
+    38	}
+    39	
+    40	impl LivePermissionSession {
+    41	    pub(crate) fn new(session: LiveSession, projections: Arc<SessionProjectionRuntime>) -> Self {
+    42	        Self {
+    43	            session,
+    44	            projections,
+    45	        }
+    46	    }
+    47	}
+    48	
+    49	impl PermissionSession for LivePermissionSession {
+    50	    fn id(&self) -> SessionId {
+    51	        self.session.id()
+    52	    }
+    53	
+    54	    fn append(&self, kind: &str, data: Value) {
+    55	        self.session
+    56	            .append(SessionEventInput {
+    57	                kind: kind.to_owned(),
+    58	                data,
+    59	                time: None,
+    60	                surface_op: None,
+    61	                ignorable: None,
+    62	                source_event_seqs: None,
+    63	            })
+    64	            .expect("live permission session is writable");
+    65	    }
+    66	
+    67	    fn events(&self) -> Vec<SessionEventView> {
+    68	        self.session
+    69	            .events()
+    70	            .into_iter()
+    71	            .map(|event| SessionEventView {
+    72	                kind: event.kind,
+    73	                data: event.data,
+    74	            })
+    75	            .collect()
+    76	    }
+    77	
+    78	    fn permission_state(&self) -> PermissionProjectionState {
+    79	        let facade = self
+    80	            .projections
+    81	            .facade_of(&self.session.id())
+    82	            .expect("live permission session is attached");
+    83	        let value = self
+    84	            .projections
+    85	            .registry()
+    86	            .state_of(PERMISSIONS_PROJECTION_KEY, facade.as_ref())
+    87	            .expect("permissions projection is registered");
+    88	        serde_json::from_value(value).expect("validated permissions state")
+    89	    }
+    90	}
+    91	
+    92	struct PermissionProjection(Arc<PermissionPresetService>);
+    93	
+    94	impl SessionProjection for PermissionProjection {
+    95	    fn id(&self) -> &str {
+    96	        PERMISSIONS_PROJECTION_KEY
+    97	    }
+    98	
+    99	    fn version(&self) -> u32 {
+   100	        PERMISSIONS_STATE_VERSION
+   101	    }
+   102	
+   103	    fn initial_state(&self) -> Value {
+   104	        serde_json::to_value(PermissionProjectionState::init())
+   105	            .expect("serializable permission state")
+   106	    }
+   107	
+   108	    fn validate_state(&self, state: &Value) -> bool {
+   109	        serde_json::from_value::<PermissionProjectionState>(state.clone()).is_ok()
+   110	    }
+   111	
+   112	    fn apply(&self, state: &Value, event: &ProjectionEvent) -> Value {
+   113	        let state = serde_json::from_value(state.clone()).expect("validated permissions state");
+   114	        serde_json::to_value(apply_permission_event(&state, &event.kind, &event.data))
+   115	            .expect("serializable permission state")
+   116	    }
+   117	
+   118	    fn has_wire_view(&self) -> bool {
+   119	        true
+   120	    }
+   121	
+   122	    fn wire_view(&self, state: &Value) -> Option<Value> {
+   123	        let state: PermissionProjectionState =
+   124	            serde_json::from_value(state.clone()).expect("validated permissions state");
+   125	        Some(
+   126	            serde_json::to_value(wire_view(self.0.derive(&state.knobs())))
+   127	                .expect("serializable permission view"),
+   128	        )
+   129	    }
+   130	}
+   131	
+   132	struct PermissionCommand {
+   133	    service: Arc<PermissionPresetService>,
+   134	    approval: Arc<ApprovalService>,
+   135	    projections: Arc<SessionProjectionRuntime>,
+   136	    agents: LiveAgentRegistry,
+   137	}
+   138	
+   139	#[async_trait]
+   140	impl CommandHandler for PermissionCommand {
+   141	    async fn invoke(
+   142	        &self,
+   143	        invocation: CommandInvocation,
+   144	    ) -> Result<CommandResult, Box<dyn std::error::Error + Send + Sync>> {
+   145	        let id = SessionId::from(invocation.agent.scope_key().as_str());
+   146	        let agent = self
+   147	            .agents
+   148	            .get(&id)
+   149	            .ok_or_else(|| std::io::Error::other("permission command target is not live"))?;
+   150	        let session = LivePermissionSession::new(agent.session(), self.projections.clone());
+   151	        let agent: Arc<dyn ApprovalAgent> = agent;
+   152	        let mut approval_result = Ok(());
+   153	        let outcome =
+   154	            self.service
+   155	                .handle_permission_command(&session, &invocation.raw_input, |policy| {
+   156	                    let policy = match policy {
+   157	                        ApprovalPolicy::Ask => LiveApprovalPolicy::Ask,
+   158	                        ApprovalPolicy::Never => LiveApprovalPolicy::Never,
+   159	                    };
+   160	                    approval_result = self.approval.set_policy(&agent, policy);
+   161	                })?;
+   162	        approval_result.map_err(|error| std::io::Error::other(error.to_string()))?;
+   163	        Ok(match outcome {
+   164	            CommandOutcome::Success(text) => CommandResult::Success {
+   165	                text: Some(text),
+   166	                source_event_seq: None,
+   167	            },
+   168	            CommandOutcome::Error(text) => CommandResult::Error { text },
+   169	        })
+   170	    }
+   171	}
+   172	
+   173	pub(crate) struct PermissionPlane {
+   174	    service: Arc<PermissionPresetService>,
+   175	    _command: CommandRegistration,
+   176	}
+   177	
+   178	impl PermissionPlane {
+   179	    pub(crate) fn install(
+   180	        service: Arc<PermissionPresetService>,
+   181	        approval: Arc<ApprovalService>,
+   182	        projections: &Arc<SessionProjectionRuntime>,
+   183	        commands: &Arc<CommandRuntime>,
+   184	        agents: LiveAgentRegistry,
+   185	    ) -> Result<Self, String> {
+   186	        projections.register_projection(Arc::new(PermissionProjection(service.clone())))?;
+   187	        let existing = agents
+   188	            .list()
+   189	            .into_iter()
+   190	            .map(|agent| {
+   191	                Arc::new(LivePermissionSession::new(
+   192	                    agent.session(),
+   193	                    projections.clone(),
+   194	                )) as Arc<dyn PermissionSession>
+   195	            })
+   196	            .collect::<Vec<_>>();
+   197	        service
+   198	            .activate(&existing)
+   199	            .map_err(|error| error.to_string())?;
+   200	        let command = commands
+   201	            .register(
+   202	                CommandDefinition {
+   203	                    definition_id: Some(CommandDefinitionId::new(PERMISSION_COMMAND_DEFINITION_ID)),
+   204	                    name: PERMISSION_COMMAND_NAME.to_owned(),
+   205	                    description: "Switch the permission preset (sandbox mode + approval policy)"
+   206	                        .to_owned(),
+   207	                    input: Some(CommandInputDescriptor {
+   208	                        hint: "<preset>".to_owned(),
+   209	                        attachments: None,
+   210	                    }),
+--- rust/apps/dsh/src/desktop_remote.rs:890-950
+   890	            router,
+   891	            "agentPresets/read",
+   892	            Arc::new(AgentPresetReadEndpoint { registry }),
+   893	        )?;
+   894	    }
+   895	    if let Some(composition) = permission_presets {
+   896	        let service = permission_service(composition.clone(), &backend)?;
+   897	        let approval = match profile {
+   898	            Some(profile) => profile.approval.ok_or_else(|| anyhow::anyhow!(
+   899	                "booted desktop permission presets require the approval service"
+   900	            ))?,
+   901	            None => Arc::new(ApprovalService::new(
+   902	                dsh_interaction_user_approval::units::u009c::ApprovalConfig {
+   903	                    policy: match composition.approval_default_policy.as_deref() {
+   904	                        Some("never") => Some(dsh_interaction_user_approval::units::u009c::ApprovalPolicy::Never),
+   905	                        _ => Some(dsh_interaction_user_approval::units::u009c::ApprovalPolicy::Ask),
+   906	                    },
+   907	                },
+   908	            )),
+   909	        };
+   910	        backend.install_session_permissions(service.clone(), approval)
+   911	            .map_err(anyhow::Error::msg)?;
+   912	        register(
+   913	            router,
+   914	            "permissionPresets/catalog",
+   915	            Arc::new(PermissionCatalogEndpoint {
+   916	                service,
+   917	            }),
+   918	        )?;
+   919	    }
+   920	
+   921	    // The desktop owner client may name every unary endpoint the composed
+   922	    // dispatcher implements, exactly as the oracle desktop Host exposes its
+   923	    // full gateway surface to the owner. Deriving the route set from the
+   924	    // dispatcher inventory — instead of a second handwritten copy — is the
+   925	    // durable fix for the missing-route defect class (`commands/list`,
+   926	    // `terminal/create` 404s): an implemented endpoint can never again be
+   927	    // left unregistered. The inventory is bounded by the dispatcher's
+   928	    // registered method set, and each registration is an Arc-owned endpoint
+   929	    // dropped with the router.
+   930	    for endpoint in dispatcher_unary_endpoints
+   931	        .into_iter()
+   932	        .chain(std::iter::once(REMOTE_EVENT_RESULT_ENDPOINT.to_owned()))
+   933	    {
+   934	        let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
+   935	            endpoint: endpoint.clone(),
+   936	            gateway: gateway.clone(),
+   937	        });
+   938	        register(router, &endpoint, target)?;
+   939	    }
+   940	
+   941	    Ok(gateway)
+   942	}
+   943	
+   944	struct ToolEventLifetime(CancelToken);
+   945	
+   946	impl Drop for ToolEventLifetime {
+   947	    fn drop(&mut self) {
+   948	        self.0.cancel("tool is no longer waiting for the Client");
+   949	    }
+   950	}
+--- rust/crates/interaction/permission-presets/src/units/u006b/service.rs:620-735
+   620	    /// setter — the oracle's `set`. Selecting the effective preset again
+   621	    /// appends nothing. The approval write is the direct log write, exactly
+   622	    /// like the `set` Remote.
+   623	    pub fn set(&self, session: &dyn PermissionSession, name: &str) -> Result<(), PermissionError> {
+   624	        self.apply(session, name, move |policy| {
+   625	            set_approval_policy(session, policy);
+   626	        })
+   627	    }
+   628	
+   629	    /// The `/permission` command handler. `raw_input` is everything after the
+   630	    /// command name; the approval writer is caller-owned because the command
+   631	    /// path routes the knob through the approval service so its model-visible
+   632	    /// policy notice survives (a Remote parameter cannot carry an Agent).
+   633	    pub fn handle_permission_command(
+   634	        &self,
+   635	        session: &dyn PermissionSession,
+   636	        raw_input: &str,
+   637	        set_approval: impl FnMut(ApprovalPolicy),
+   638	    ) -> Result<CommandOutcome, PermissionError> {
+   639	        let name = raw_input.trim();
+   640	        let names = self.names();
+   641	        if name.is_empty() {
+   642	            return Ok(CommandOutcome::Success(format!(
+   643	                "current preset {} (available: {})",
+   644	                self.current(session)?,
+   645	                names.join(", ")
+   646	            )));
+   647	        }
+   648	        if !names.iter().any(|candidate| candidate == name) {
+   649	            return Ok(CommandOutcome::Error(format!(
+   650	                "unknown preset \"{name}\" (available: {})",
+   651	                names.join(", ")
+   652	            )));
+   653	        }
+   654	        self.apply(session, name, set_approval)?;
+   655	        Ok(CommandOutcome::Success(format!("preset {name}")))
+   656	    }
+   657	
+   658	    /// Apply one preset switch, letting the caller own the approval write.
+   659	    fn apply(
+   660	        &self,
+   661	        session: &dyn PermissionSession,
+   662	        name: &str,
+   663	        mut set_approval: impl FnMut(ApprovalPolicy),
+   664	    ) -> Result<(), PermissionError> {
+   665	        let spec = self.resolve(name)?;
+   666	        if name == AUTO_PRESET {
+   667	            let admit = self.auto_admit.read().expect("auto admit poisoned").clone();
+   668	            if let Some(admit) = admit {
+   669	                // The oracle's admission gate is synchronous and its throw
+   670	                // refuses the selection before any write; the Result-returning
+   671	                // facade closure is the exact Rust analog.
+   672	                admit().map_err(permission_error)?;
+   673	            }
+   674	        }
+   675	        let current = self.current(session)?;
+   676	        let knobs = self.permission_state(session)?.knobs();
+   677	        if current != name {
+   678	            session.append(PERMISSION_PRESET_EVENT, json!({ "preset": name }));
+   679	        }
+   680	        if spec.sandbox != knobs.sandbox.unwrap_or(self.shell_sandbox_mode) {
+   681	            set_sandbox_mode(session, spec.sandbox);
+   682	        }
+   683	        let effective_approval = knobs
+   684	            .approval
+   685	            .or(self.approval_default_policy)
+   686	            .unwrap_or(ApprovalPolicy::Ask);
+   687	        if spec.approval != effective_approval {
+   688	            set_approval(spec.approval);
+   689	        }
+   690	        Ok(())
+   691	    }
+   692	
+   693	    /// Switch one live Session to another preset — the `set` Remote. The
+   694	    /// call's `session` resource is the Session named by `request.sessionId`;
+   695	    /// access is decided before any preset is resolved or any knob written.
+   696	    /// Persisted-only Sessions are refused: they have no live log to append to.
+   697	    pub fn set_preset(
+   698	        &self,
+   699	        request: &PermissionPresetSetRequest,
+   700	    ) -> Result<PermissionSelection, RemoteError> {
+   701	        let session = self.sessions.get(&request.session_id).ok_or_else(|| {
+   702	            remote_error(format!(
+   703	                "permission: no live session \"{}\"",
+   704	                request.session_id
+   705	            ))
+   706	        })?;
+   707	        let writer_target = session.clone();
+   708	        self.apply(session.as_ref(), &request.preset, move |policy| {
+   709	            set_approval_policy(writer_target.as_ref(), policy);
+   710	        })
+   711	        .map_err(|error| remote_error(error.0))?;
+   712	        let current = self
+   713	            .current(session.as_ref())
+   714	            .map_err(|error| remote_error(error.0))?;
+   715	        Ok(PermissionSelection {
+   716	            current_value: current,
+   717	        })
+   718	    }
+   719	
+   720	    /// Fill every missing permission fact during Agent creation. A genuinely
+   721	    /// fresh session uses the current user default; seeded or partially
+   722	    /// initialized sessions preserve their effective knob values and only gain
+   723	    /// the missing durable facts. A stored Auto identity requires its live
+   724	    /// integration and passes its admission check before creation completes.
+   725	    /// Creation while the permission reader is still registering fails so the
+   726	    /// publishing caller can roll back.
+   727	    ///
+   728	    /// Cross-lane integration note: the oracle subscribes this to the
+   729	    /// `agent/created` lifecycle with `prepend` semantics; the host integration
+   730	    /// must invoke it before Agent creation completes.
+   731	    pub fn pin_initial_permission(
+   732	        &self,
+   733	        session: &dyn PermissionSession,
+   734	    ) -> Result<(), PermissionError> {
+   735	        let state = self.permission_state(session)?;
+--- rust/crates/boot/app-boot/src/units/u093a/inventory.rs:330-490
+   330	    LegacyAdmission {
+   331	        name: "@deepseek-ai/dsh-client-ui-workflow-run",
+   332	        reason: "web client module compatibility admission pending native frontend composition",
+   333	    },
+   334	    LegacyAdmission {
+   335	        name: "@deepseek-ai/dsh-client-ui-workspace",
+   336	        reason: "web client module compatibility admission pending native frontend composition",
+   337	    },
+   338	    LegacyAdmission {
+   339	        name: "@deepseek-ai/dsh-command-compact",
+   340	        reason: "first-party product compatibility admission pending native factory implementation",
+   341	    },
+   342	    LegacyAdmission {
+   343	        name: "@deepseek-ai/dsh-command-feedback",
+   344	        reason: "first-party product compatibility admission pending native factory implementation",
+   345	    },
+   346	    LegacyAdmission {
+   347	        name: "@deepseek-ai/dsh-command-goal",
+   348	        reason: "first-party product compatibility admission pending native factory implementation",
+   349	    },
+   350	    LegacyAdmission {
+   351	        name: "@deepseek-ai/dsh-commands",
+   352	        reason: "first-party product compatibility admission pending native factory implementation",
+   353	    },
+   354	    LegacyAdmission {
+   355	        name: "@deepseek-ai/dsh-compaction-basic",
+   356	        reason: "first-party product compatibility admission pending native factory implementation",
+   357	    },
+   358	    LegacyAdmission {
+   359	        name: "@deepseek-ai/dsh-compaction-image-offload",
+   360	        reason: "first-party product compatibility admission pending native factory implementation",
+   361	    },
+   362	    LegacyAdmission {
+   363	        name: "@deepseek-ai/dsh-compaction-tool-result-pruner",
+   364	        reason: "first-party product compatibility admission pending native factory implementation",
+   365	    },
+   366	    LegacyAdmission {
+   367	        name: "@deepseek-ai/dsh-config-editor",
+   368	        reason: "first-party product compatibility admission pending native factory implementation",
+   369	    },
+   370	    LegacyAdmission {
+   371	        name: "@deepseek-ai/dsh-cordis-client-runner",
+   372	        reason: "first-party product compatibility admission pending native factory implementation",
+   373	    },
+   374	    LegacyAdmission {
+   375	        name: "@deepseek-ai/dsh-cordis-host-runner",
+   376	        reason: "first-party product compatibility admission pending native factory implementation",
+   377	    },
+   378	    LegacyAdmission {
+   379	        name: "@deepseek-ai/dsh-creation-recommendations",
+   380	        reason: "first-party product compatibility admission pending native factory implementation",
+   381	    },
+   382	    LegacyAdmission {
+   383	        name: "@deepseek-ai/dsh-deepseek-account",
+   384	        reason: "first-party product compatibility admission pending native factory implementation",
+   385	    },
+   386	    LegacyAdmission {
+   387	        name: "@deepseek-ai/dsh-deepseek-llm-api-extensions",
+   388	        reason: "first-party product compatibility admission pending native factory implementation",
+   389	    },
+   390	    LegacyAdmission {
+   391	        name: "@deepseek-ai/dsh-deliverable-file-references",
+   392	        reason: "first-party product compatibility admission pending native factory implementation",
+   393	    },
+   394	    LegacyAdmission {
+   395	        name: "@deepseek-ai/dsh-file-reference-local",
+   396	        reason: "first-party product compatibility admission pending native factory implementation",
+   397	    },
+   398	    LegacyAdmission {
+   399	        name: "@deepseek-ai/dsh-fs-local",
+   400	        reason: "first-party product compatibility admission pending native factory implementation",
+   401	    },
+   402	    LegacyAdmission {
+   403	        name: "@deepseek-ai/dsh-fs-observation-policy",
+   404	        reason: "first-party product compatibility admission pending native factory implementation",
+   405	    },
+   406	    LegacyAdmission {
+   407	        name: "@deepseek-ai/dsh-fs-sandbox",
+   408	        reason: "first-party product compatibility admission pending native factory implementation",
+   409	    },
+   410	    LegacyAdmission {
+   411	        name: "@deepseek-ai/dsh-goal",
+   412	        reason: "first-party product compatibility admission pending native factory implementation",
+   413	    },
+   414	    LegacyAdmission {
+   415	        name: "@deepseek-ai/dsh-goal-round-driver",
+   416	        reason: "first-party product compatibility admission pending native factory implementation",
+   417	    },
+   418	    LegacyAdmission {
+   419	        name: "@deepseek-ai/dsh-harness-dev-context",
+   420	        reason: "first-party product compatibility admission pending native factory implementation",
+   421	    },
+   422	    LegacyAdmission {
+   423	        name: "@deepseek-ai/dsh-headless",
+   424	        reason: "first-party product compatibility admission pending native factory implementation",
+   425	    },
+   426	    LegacyAdmission {
+   427	        name: "@deepseek-ai/dsh-headless/startup",
+   428	        reason: "first-party product compatibility admission pending native factory implementation",
+   429	    },
+   430	    LegacyAdmission {
+   431	        name: "@deepseek-ai/dsh-hmr",
+   432	        reason: "first-party product compatibility admission pending native factory implementation",
+   433	    },
+   434	    LegacyAdmission {
+   435	        name: "@deepseek-ai/dsh-host-directory-picker-auto",
+   436	        reason: "host integration compatibility admission pending its owning migration unit",
+   437	    },
+   438	    LegacyAdmission {
+   439	        name: "@deepseek-ai/dsh-host-open-in-app",
+   440	        reason: "host integration compatibility admission pending its owning migration unit",
+   441	    },
+   442	    LegacyAdmission {
+   443	        name: "@deepseek-ai/dsh-host-plugin-inventory",
+   444	        reason: "host integration compatibility admission pending its owning migration unit",
+   445	    },
+   446	    LegacyAdmission {
+   447	        name: "@deepseek-ai/dsh-llm-retry",
+   448	        reason: "first-party product compatibility admission pending native factory implementation",
+   449	    },
+   450	    LegacyAdmission {
+   451	        name: "@deepseek-ai/dsh-mcp-account",
+   452	        reason: "first-party product compatibility admission pending native factory implementation",
+   453	    },
+   454	    LegacyAdmission {
+   455	        name: "@deepseek-ai/dsh-mcp-manager",
+   456	        reason: "first-party product compatibility admission pending native factory implementation",
+   457	    },
+   458	    LegacyAdmission {
+   459	        name: "@deepseek-ai/dsh-mcp-resources",
+   460	        reason: "first-party product compatibility admission pending native factory implementation",
+   461	    },
+   462	    LegacyAdmission {
+   463	        name: "@deepseek-ai/dsh-message-feedback",
+   464	        reason: "first-party product compatibility admission pending native factory implementation",
+   465	    },
+   466	    LegacyAdmission {
+   467	        name: "@deepseek-ai/dsh-message-quotes",
+   468	        reason: "first-party product compatibility admission pending native factory implementation",
+   469	    },
+   470	    LegacyAdmission {
+   471	        name: "@deepseek-ai/dsh-office-kit",
+   472	        reason: "first-party product compatibility admission pending native factory implementation",
+   473	    },
+   474	    LegacyAdmission {
+   475	        name: "@deepseek-ai/dsh-permission-presets",
+   476	        reason: "first-party product compatibility admission pending native factory implementation",
+   477	    },
+   478	    LegacyAdmission {
+   479	        name: "@deepseek-ai/dsh-plan-mode",
+   480	        reason: "first-party product compatibility admission pending native factory implementation",
+   481	    },
+   482	    LegacyAdmission {
+   483	        name: "@deepseek-ai/dsh-plugin-market/tools",
+   484	        reason: "first-party product compatibility admission pending native factory implementation",
+   485	    },
+   486	    LegacyAdmission {
+   487	        name: "@deepseek-ai/dsh-plugin-package-inventory-deepseek",
+   488	        reason: "first-party product compatibility admission pending native factory implementation",
+   489	    },
+   490	    LegacyAdmission {
+--- rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:35-70
+    35	          - id: tool-jobs
+    36	            name: '@deepseek-ai/dsh-tool-jobs'
+    37	          - id: tool-schedule
+    38	            name: '@deepseek-ai/dsh-tool-schedule'
+    39	          - id: skill-filesystem
+    40	            name: '@deepseek-ai/dsh-skill-filesystem'
+    41	            config:
+    42	              customSkillDirs:
+    43	                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
+    44	          - id: tool-skill
+    45	            name: '@deepseek-ai/dsh-tool-skill'
+    46	          - id: command-goal
+    47	            name: '@deepseek-ai/dsh-command-goal'
+    48	          - id: tool-goal
+    49	            name: '@deepseek-ai/dsh-tool-goal'
+    50	          - id: planning
+    51	            name: cordis:group
+    52	            group: true
+    53	            isolate:
+    54	              planMode: true
+    55	            config:
+    56	              - id: plan-mode
+    57	                name: '@deepseek-ai/dsh-plan-mode'
+    58	                config:
+    59	                  section: |
+    60	                    You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.
+    61	
+    62	                    Explore first. Use non-mutating reads, searches, static analysis, and checks to ground the plan in the actual repository. Do not edit or write files, change configuration, run formatters or code generation that rewrites tracked files, commit, or otherwise carry out the plan. Prefer existing functions and patterns over new machinery.
+    63	
+    64	                    The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.
+    65	
+    66	                    Resolve discoverable facts by inspection. Use ask_user_question only for user-owned choices or material ambiguity that inspection cannot answer. Do not ask the user where code lives or how current behavior works when you can find out.
+    67	
+    68	                    Make the plan decision-complete: state the goal and success criteria; group implementation changes by subsystem; identify public API, schema, and data-flow changes; cover edge cases, failure modes, tests, acceptance criteria, and explicit assumptions. Keep it concise enough to review but detailed enough that another engineer can implement it without making design decisions.
+    69	
+    70	                    When ready, call exit_plan_mode with the complete plan markdown, starting with a # title. Make exit_plan_mode the only and final tool call in that assistant response: it presents the plan for approval, and implementation begins only in a later step after approval. Do not paste the final plan as a plain reply or ask "should I proceed?" through prose or ask_user_question. If review rejects it, incorporate the feedback and present again. If the review channel is unavailable or aborted, stay in plan mode and ask the user to switch modes manually; do not proceed with implementation.

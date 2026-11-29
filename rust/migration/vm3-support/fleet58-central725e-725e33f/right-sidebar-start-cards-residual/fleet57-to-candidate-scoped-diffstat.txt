@@ -1,0 +1,7 @@
+ rust/apps/dsh-gpui/src/main.rs                     | 274 ++++++++++++-
+ rust/crates/client/ui-sidebar-browser/Cargo.toml   |   7 +
+ .../src/units/u169b/controller.rs                  |   6 +
+ .../ui-sidebar-browser/src/units/u169b/mod.rs      |   2 +
+ .../ui-sidebar-browser/src/units/u169b/view.rs     | 275 +++++++++++--
+ .../ui-sidebar-browser/src/units/u169b/webkit.rs   | 456 +++++++++++++++++++++
+ 6 files changed, 982 insertions(+), 38 deletions(-)

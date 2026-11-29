@@ -1,0 +1,61 @@
+{
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "generated_at": "2026-11-29T14:44:03Z",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "rows": [
+    {
+      "candidate": "present directly on macOS guide; browser.new command absent",
+      "feature": "Browser guide entry",
+      "oracle": "present through browser.new",
+      "status": "partial"
+    },
+    {
+      "candidate": "WKWebView loads real example.com content",
+      "feature": "Browser native carrier",
+      "oracle": "live viewport/loading/restore",
+      "status": "pass"
+    },
+    {
+      "candidate": "Cmd-T creates bash terminal",
+      "feature": "Browser desktop shortcut",
+      "oracle": "primary+T",
+      "status": "fail"
+    },
+    {
+      "candidate": "UUID/popup structure supports multiples but no direct repeatable user command",
+      "feature": "multiple Browser pages",
+      "oracle": "multiple=true repeatable command",
+      "status": "partial/fail"
+    },
+    {
+      "candidate": "zero entries; only browse/create",
+      "feature": "More tools entries/pins",
+      "oracle": "registered entries plus pin rows",
+      "status": "fail"
+    },
+    {
+      "candidate": "implementation exists but unintegrated",
+      "feature": "terminal missing state",
+      "oracle": "centered artwork/copy/New terminal",
+      "status": "fail"
+    },
+    {
+      "candidate": "blank at 1.5s and after 5s in probes",
+      "feature": "terminal startup status",
+      "oracle": "loading/creating/connecting status",
+      "status": "fail regression"
+    },
+    {
+      "candidate": "exact 576px at 1280 and matching constants/algorithm",
+      "feature": "right sidebar geometry",
+      "oracle": "default 45%, min clamped solver",
+      "status": "pass"
+    },
+    {
+      "candidate": "plain justify_center",
+      "feature": "guide safe center",
+      "oracle": "justify-content: safe center",
+      "status": "fail"
+    }
+  ]
+}

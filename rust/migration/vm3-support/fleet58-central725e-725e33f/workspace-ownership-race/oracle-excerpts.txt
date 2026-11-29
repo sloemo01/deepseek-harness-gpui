@@ -1,0 +1,269 @@
+--- packages/api/session-controller/src/commands.ts:120-158
+120:   async create(request: SessionCreateRequest): Promise<SessionCreateValue> {
+121:     if (request.workspaceId !== undefined && request.cwd !== undefined) {
+122:       throw new RemoteError('gateway/bad-request', 'session.create accepts workspaceId or cwd, not both', {})
+123:     }
+124:     let workspace: Workspace | undefined
+125:     if (request.workspaceId !== undefined) {
+126:       workspace = this.ctx.workspaceRegistry.get(request.workspaceId)
+127:       if (workspace === undefined) {
+128:         throw new RemoteError('workspace/not-found', `workspace "${request.workspaceId}" not found`, {
+129:           workspaceId: request.workspaceId,
+130:         })
+131:       }
+132:     }
+133:     const cwd = workspace?.path ?? request.cwd ?? this.defaultCwd
+134:     let created: ApiSessionCreated
+135:     try {
+136:       created = await this.agents.createSession({
+137:         ...(request.sessionId === undefined ? {} : { sessionId: request.sessionId }),
+138:         cwd,
+139:         ...(request.agentPreset === undefined ? {} : { agentPreset: request.agentPreset }),
+140:         reusable: sessionId => !this.ctx.workspaceRegistry.archivedSessionIds.includes(sessionId)
+141:           && (workspace === undefined || workspace.sessionIds.includes(sessionId)),
+142:       })
+143:     } catch (error) {
+144:       this.rejectCreation(error)
+145:     }
+146:     const sessionId = created.agent.id
+147:     if (workspace !== undefined) {
+148:       try {
+149:         await workspace.attachSession(sessionId)
+150:       } catch (error) {
+151:         throw new RemoteError(
+152:           'session/workspace-attach-failed',
+153:           `session "${sessionId}" was created but could not attach to workspace "${workspace.id}": ${String(error)}`,
+154:           { sessionId, workspaceId: workspace.id },
+155:         )
+156:       }
+157:     }
+158:     return { sessionId, ...(created.agentPreset === undefined ? {} : { agentPreset: created.agentPreset }) }
+--- packages/api/session-controller/src/commands.ts:202-210
+202:   async rename(request: SessionRenameRequest): Promise<SessionRenameValue> {
+203:     const agent = await this.resolveAgent(request.sessionId)
+204:     const titles = this.ctx.get('sessionTitle')
+205:     if (titles === undefined) {
+206:       throw new RemoteError('gateway/internal', 'renaming is unavailable: this deployment mounts no session-title service', {})
+207:     }
+208:     try {
+209:       const accepted = titles.rename(agent.session, request.title)
+210:       return { title: accepted.title, seq: accepted.eventSeq }
+
+--- packages/api/session-controller/src/agent.ts:181-233
+181:     try {
+182:       const agent = await resume
+183:       // A shared resume can publish an identity that subagent routing adopts
+184:       // before every waiter observes it; apply the live ownership policy again.
+185:       const published = this.liveAgent(sessionId)
+186:       return published ?? { agent }
+187:     } catch (error: unknown) {
+188:       if (error instanceof ApiSessionNotFound) {
+189:         return { error: new RemoteError('session/not-found', error.message, { sessionId }) }
+190:       }
+191:       if (error instanceof ApiSessionSubagentOwnership) {
+192:         return { error: apiSessionSubagentOwnershipError(error.sessionId) }
+193:       }
+194:       const raced = this.liveAgent(sessionId)
+195:       if (raced !== undefined) return raced
+196:       const racedSession = this.ctx.sessions.get(sessionId)
+197:       if (racedSession !== undefined && hasApiSessionSubagentOwner(racedSession)) {
+198:         return { error: apiSessionSubagentOwnershipError(sessionId) }
+199:       }
+200:       if (error instanceof Error && error.name === 'SessionAlreadyOwnedError') {
+201:         return { error: new RemoteError('session/writer-held', error.message, { sessionId }) }
+202:       }
+203:       return {
+204:         error: new RemoteError(
+205:           'gateway/internal',
+206:           `resume failed for session "${sessionId}": ${String(error)}`,
+207:           {},
+208:         ),
+209:       }
+210:     }
+211:   }
+212: 
+213:   /**
+214:    * Create a Session for a new conversation, reusing the named blank Session
+215:    * while it is still reusable. A reused Session runs the requested preset, or
+216:    * the configured default when the request names none; the preset it recorded
+217:    * is not resolved, and a change is logged as `agent-preset/selected` before
+218:    * the Agent is published. A named Session that has started a turn, fails the
+219:    * caller's placement rule, or is written by another owner stays unchanged,
+220:    * and a new Session is created instead. Requests naming one identity run in
+221:    * arrival order, including their preset resolution, and check the named
+222:    * Session's directory and ownership before resolving the preset.
+223:    * @param request - optional Session to reuse, directory, preset, and placement rule.
+224:    * @returns the reused or created Session and the preset it ran when this request finished.
+225:    * @throws ApiSessionCwdConflict when the named Session belongs to another directory.
+226:    * @throws ApiSessionSubagentOwnership when subagent routing owns the named Session.
+227:    * @throws RemoteError `agent-preset/not-found` or `agent-preset/invalid` for the requested or default preset.
+228:    * @throws ApiSessionPresetConflict when no roster is composed and the request names a preset for a reused Session.
+229:    */
+230:   async createSession(request: ApiSessionCreateRequest): Promise<ApiSessionCreated> {
+231:     const named = request.sessionId
+232:     if (named === undefined) return this.created(await this.createMinted(request.cwd, await this.composeAgent(request.agentPreset)))
+233:     return this.inOrder(named, async () => this.created(await this.claim(named, request)))
+--- packages/api/session-controller/src/agent.ts:332-380
+332:   /** @returns the reused Session, a new Session under `sessionId` when none is stored, or a new Session under a minted identity. */
+333:   private async claim(sessionId: SessionId, request: ApiSessionCreateRequest): Promise<Agent> {
+334:     const attached = this.ctx.sessions.get(sessionId)
+335:     const live = this.ctx.agents.get(sessionId)
+336:     if (attached !== undefined && hasApiSessionSubagentOwner(attached)) {
+337:       throw new ApiSessionSubagentOwnership(sessionId)
+338:     }
+339:     if (live !== undefined) {
+340:       if (!await this.namesDirectory(live.session.header.cwd, request.cwd)) {
+341:         throw new ApiSessionCwdConflict(live.id, request.cwd, live.session.header.cwd)
+342:       }
+343:       const composition = await this.composeAgent(request.agentPreset)
+344:       return await this.reuseLive(live, request, composition) ?? this.createMinted(request.cwd, composition)
+345:     }
+346:     let observation: SessionObservation
+347:     try {
+348:       observation = await this.ctx.sessionQuery.observeSession(sessionId)
+349:     } catch (error: unknown) {
+350:       if (!(error instanceof SessionQueryError) || error.code !== 'SESSION_QUERY_SESSION_NOT_FOUND') throw error
+351:       return this.createAgent(sessionId, request.cwd, await this.composeAgent(request.agentPreset))
+352:     }
+353:     let reusable: boolean
+354:     {
+355:       using observed = observation
+356:       if (hasApiSessionSubagentOwner({ header: observed.header })) {
+357:         throw new ApiSessionSubagentOwnership(sessionId)
+358:       }
+359:       if (!await this.namesDirectory(observed.header.cwd, request.cwd)) {
+360:         throw new ApiSessionCwdConflict(sessionId, request.cwd, observed.header.cwd)
+361:       }
+362:       reusable = request.reusable(sessionId) && !observed.events.some(event => event.type === 'turn/start')
+363:     }
+364:     const composition = await this.composeAgent(request.agentPreset)
+365:     if (!reusable) return this.createMinted(request.cwd, composition)
+366:     this.assertPresetApplicable(sessionId, request.agentPreset)
+367:     try {
+368:       return (await this.ctx.agents.resume({
+369:         resumeSessionId: sessionId,
+370:         agentOptions: this.agentOptions(),
+371:         setup: this.reuseSetup(composition),
+372:       })).agent
+373:     } catch (error: unknown) {
+374:       if (error instanceof ApiSessionStartedSinceObserved) return this.createMinted(request.cwd, composition)
+375:       if (!(error instanceof Error) || error.name !== 'SessionAlreadyOwnedError') throw error
+376:       // Another resume in this process may hold the writer for the Agent it published.
+377:       return this.ctx.agents.get(sessionId) === undefined
+378:         ? this.createMinted(request.cwd, composition)
+379:         : this.claim(sessionId, request)
+380:     }
+--- packages/api/session-controller/src/agent.ts:404-412
+404:   /** Setup that re-checks blankness under the acquired writer, then records a preset change before publication. */
+405:   private reuseSetup(composition: ApiSessionComposition): AgentSetup {
+406:     return async (agentCtx, agent) => {
+407:       if (!this.isBlank(agent.session)) throw new ApiSessionStartedSinceObserved()
+408:       const commit = await composition.setup(agentCtx, agent)
+409:       const target = composition.agentPreset
+410:       if (target !== undefined && this.presetForSession(agent.session) !== target) {
+411:         agent.session.append('agent-preset/selected', { agentPreset: target })
+412:       }
+
+--- packages/core/agent/src/index.ts:182-195
+182: export interface AgentFactory {
+183:   /**
+184:    * Create a new agent on a caller-supplied session id. Async because creation
+185:    * enters and announces the Session, awaits setup and its optional synchronous commit,
+186:    * inserts the Agent, and awaits serial
+187:    * `agent/created` listeners before releasing queued work. The sequence is
+188:    * rollback-covered, but notifications delivered before a later listener
+189:    * failure remain observable; every agent or session creation announcement
+190:    * that began is paired by `agent/disposed` or `session/disposed` during
+191:    * rollback. Once Agent initialization begins, failures reject after its
+192:    * scope and acquired write handle finish cleanup. Cancellation during
+193:    * persistence acquisition may reject before a late handle is available to close.
+194:    * The owner disposes the resolved handle to stop/drain,
+195:    * unregister, remove the session, and unwind the scope.
+
+--- packages/session/session-persistence-jsonl/src/index.ts:514-557
+514:     // A pending entry always belongs to an ACTIVE creator handle (close erases
+515:     // it), so the claim below rejects that case as already owned.
+516:     this.tracker.claimWrite(id)
+517:     let lease: SessionWriteLease | undefined
+518:     try {
+519:       const resolved = await this.findLog(id, options?.signal)
+520:       if (resolved === undefined) throw new SessionPersistenceNotFoundError(id)
+521:       lease = await this.acquireLease(id, undefined, dirname(resolved.currentPath))
+522:       const prepared = await this.requireStoredLog(id, options?.signal)
+523:       options?.signal?.throwIfAborted()
+524:       let stored: CurrentStoredLog
+525:       if (prepared.status === 'prepared') {
+526:         stored = await this.publishStoredMigration(id, prepared)
+527:       } else {
+528:         stored = prepared
+529:       }
+530:       options?.signal?.throwIfAborted()
+531:       return this.tracker.adopt(new JsonlSessionHandle(this, id, stored.meta, 'write', {
+532:         cursor: stored.events.length,
+533:         materialized: true,
+534:         tornTruncateTo: stored.tornTruncateTo,
+535:         recoveredTail: stored.recoveredTail,
+536:         inheritedEventCount: stored.inheritedEventCount,
+537:         primed: stored,
+538:       }, lease))
+539:     } catch (error) {
+540:       // Free the in-process claim no matter how the kernel-lock release
+541:       // fares, and keep the original diagnostic: a release failure joins it
+542:       // instead of replacing it.
+543:       /* v8 ignore next -- typed backends and fs reject with Error */
+544:       const failure = error instanceof Error ? error : new Error(String(error))
+545:       let releaseFailure: Error | undefined
+546:       try {
+547:         await lease?.release()
+548:       } catch (raw: unknown) {
+549:         /* v8 ignore next -- lock releases reject with Error */
+550:         releaseFailure = raw instanceof Error ? raw : new Error(String(raw))
+551:       }
+552:       this.tracker.releaseClaim(id)
+553:       if (releaseFailure !== undefined) {
+554:         throw new AggregateError([failure, releaseFailure], `session "${id}": write open failed and its lock release failed`)
+555:       }
+556:       throw failure
+557:     }
+
+--- packages/session/session-persistence-jsonl/src/lease.ts:118-134
+118:   /**
+119:    * Release the kernel lock by closing its descriptor or handle. The POSIX
+120:    * lock file is never removed: every acquired lock belongs to a
+121:    * materialized or materializing session, and keeping the file preserves
+122:    * the stable inode later lockers verify against. Idempotent.
+123:    */
+124:   async release(): Promise<void> {
+125:     if (this.released) return
+126:     this.released = true
+127:     /* v8 ignore start -- native Windows coverage exercises this platform branch; Linux covers the POSIX peer */
+128:     if (this.held.kind === 'win32') {
+129:       await releaseLockHandleWin32(this.held.handle)
+130:       return
+131:     }
+132:     /* v8 ignore stop */
+133:     await this.held.handle.close()
+134:   }
+
+--- packages/session/session-title/src/index.ts:267-279
+267: export const titleProjectionDefinition = {
+268:   key: 'title',
+269:   stateVersion: 1,
+270:   stateSchema: titleViewSchema,
+271:   init: () => null,
+272:   apply: (state, event) => (event.type === 'session/title'
+273:     ? event.data.title
+274:     : state),
+275:   wire: {
+276:     viewSchema: titleViewSchema,
+277:     view: state => state,
+278:   },
+279: } satisfies ProjectionDefinition<'title', string | null>
+
+--- packages/session/session-title/tests/projection.spec.ts:35-39
+35:   it('serves null before the first title event', async () => {
+36:     const { ctx, session } = await harness(true)
+37:     const snapshot = ctx.sessionProjections.snapshot(session)
+38:     expect(snapshot.values.title).toBeNull()
+39:     expect(ctx.sessionProjections.checkpoint(session).title).toEqual({ ver: 1, seq: -1, val: null })
+

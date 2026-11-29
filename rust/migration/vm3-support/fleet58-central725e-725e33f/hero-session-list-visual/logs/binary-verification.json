@@ -1,0 +1,30 @@
+{
+  "all_mtime_match": true,
+  "all_sha256_match": true,
+  "all_size_match": true,
+  "dsh": {
+    "manifest_mtime": "2026-11-29T14:26:26.971022+00:00",
+    "mtime_epoch": 1795962386.971022,
+    "mtime_matches_manifest": true,
+    "mtime_utc_from_preflight_epoch": "2026-11-29T14:26:26.971022+00:00",
+    "path": "/Users/devin/dsh-fleet58-runtime/dsh",
+    "sha256": "2aa1f7631932042c4711bfa7c48a591510971c5f549df3a08cf832cda88dafcd",
+    "sha256_matches": true,
+    "size": 62089632,
+    "size_matches_manifest": true
+  },
+  "dsh-gpui": {
+    "manifest_mtime": "2026-11-29T14:26:27.045220+00:00",
+    "mtime_epoch": 1795962387.04522,
+    "mtime_matches_manifest": true,
+    "mtime_utc_from_preflight_epoch": "2026-11-29T14:26:27.045220+00:00",
+    "path": "/Users/devin/dsh-fleet58-runtime/dsh-gpui",
+    "sha256": "fb7cb4cc59fa7c844358fdfc349efc51b2ca603557947d4196e1d37af945eeda",
+    "sha256_matches": true,
+    "size": 60798768,
+    "size_matches_manifest": true
+  },
+  "generated_at": "2026-11-29T14:39:08.446895Z",
+  "note": "mtime_epoch/sha256/size were captured by runtime_validate.py before lock acquisition and GUI launch; conversion here only formats the already captured epoch.",
+  "preflight_started_utc": "2026-11-29T14:29:10.346519Z"
+}

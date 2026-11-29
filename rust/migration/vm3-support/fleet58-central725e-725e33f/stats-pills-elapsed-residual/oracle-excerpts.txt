@@ -1,0 +1,331 @@
+TypeScript oracle checkout 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 at 2026-11-29T14:29:49.588809Z
+
+### packages/client/ui-chat/src/client/contract/turn-metrics.ts:30-44 — assistant timing decode requires firstTokenTime only
+30:  * Read one assistant node's TTFT, decode wall time, and output tokens.
+31:  * @param node - A settled assistant node.
+32:  * @returns Per-part readings with `null` for unrecorded values.
+33:  */
+34: export function assistantStepReading(node: AssistantNode): StepReading {
+35:   const timing = node.timing
+36:   const ttftMs = timing !== undefined && timing.stepStartTime !== null && timing.firstTokenTime !== null
+37:     ? Math.max(0, timing.firstTokenTime - timing.stepStartTime)
+38:     : null
+39:   const decodeMs = timing !== undefined && timing.firstTokenTime !== null
+40:     ? Math.max(0, timing.completedTime - timing.firstTokenTime)
+41:     : null
+42:   return { ttftMs, decodeMs, outputTokens: usageOutputTokens(node.usage) }
+43: }
+
+### packages/client/ui-chat/src/client/chat/StatsPills.tsx:55-84 — legacy window fold direct tool-result only
+55:   let steps = 0
+56:   let llmMs = 0
+57:   let toolMs = 0
+58:   let ttftMs = 0
+59:   let ttftSteps = 0
+60:   let decodeMs = 0
+61:   let decodeTokens = 0
+62:   for (const node of nodes) {
+63:     if (node.kind === 'tool-result') {
+64:       if (node.callTime !== null) toolMs += Math.max(0, node.time - node.callTime)
+65:       continue
+66:     }
+67:     if (node.kind !== 'assistant') continue
+68:     turns.add(node.turn)
+69:     steps += 1
+70:     if (node.timing !== undefined && node.timing.stepStartTime !== null) {
+71:       llmMs += Math.max(0, node.timing.completedTime - node.timing.stepStartTime)
+72:     }
+73:     const reading = assistantStepReading(node)
+74:     if (reading.ttftMs !== null) {
+75:       ttftMs += reading.ttftMs
+76:       ttftSteps += 1
+77:     }
+78:     if (reading.decodeMs !== null && reading.outputTokens !== null) {
+79:       decodeMs += reading.decodeMs
+80:       decodeTokens += reading.outputTokens
+81:     }
+82:   }
+83:   return { turns: turns.size, steps, llmMs, toolMs, ttftMs, ttftSteps, decodeMs, decodeTokens }
+84: }
+
+### packages/client/ui-chat/src/client/chat/StatsPills.tsx:201-218 — dialog trigger inside root toggles open state
+201: function DialogPill({ stat, icon, label, text, title, titleValue, children }: PillContent & {
+202:   title: string
+203:   titleValue?: string
+204:   children: ReactNode
+205: }) {
+206:   const { open, setOpen, rootRef, panelRef, anchorName } = useStatDialog()
+207:   return (
+208:     <span ref={rootRef} style={{ anchorName }} className={css.anchor} data-composer-stat={stat}>
+209:       {/* The open dialog already shows every figure; a tooltip would cover it. */}
+210:       <Tooltip label={text} {...FULL_READING_TOOLTIP} disabled={open}>
+211:         <button
+212:           type="button"
+213:           className={css.pill}
+214:           aria-haspopup="dialog"
+215:           aria-expanded={open}
+216:           aria-label={text}
+217:           onClick={() => { setOpen(!open) }}
+218:         >
+
+### packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:16-33 — outside pointer excludes trigger root
+16: export function useDismissOnOutsidePointer(
+17:   root: RefObject<HTMLElement | null>,
+18:   open: boolean,
+19:   setOpen: (open: boolean) => void,
+20:   portal?: RefObject<HTMLElement | null>,
+21: ): void {
+22:   useEffect(() => {
+23:     if (!open) return
+24:     const closeOutside = (event: PointerEvent): void => {
+25:       if (event.target instanceof Node
+26:         && root.current?.contains(event.target) !== true
+27:         && portal?.current?.contains(event.target) !== true) {
+28:         setOpen(false)
+29:       }
+30:     }
+31:     document.addEventListener('pointerdown', closeOutside)
+32:     return () => { document.removeEventListener('pointerdown', closeOutside) }
+33:   }, [root, open, setOpen, portal])
+
+### packages/client/ui-chat/src/client/chat/stat-dialog.ts:28-51 — document-level Escape close
+28:   // Outside pointerdown closes through the shared primitive; the portaled
+29:   // panel counts as inside. An outside click also closes, because keyboard
+30:   // activation of a sibling trigger fires click without pointerdown; the
+31:   // capture phase lets that click close this dialog before the sibling opens.
+32:   // Escape closes.
+33:   useDismissOnOutsidePointer(rootRef, open, setOpen, panelRef)
+34:   useEffect(() => {
+35:     if (!open) return
+36:     const onKeyDown = (e: KeyboardEvent): void => {
+37:       if (e.key === 'Escape') setOpen(false)
+38:     }
+39:     const onClick = (e: MouseEvent): void => {
+40:       if (e.target instanceof Node
+41:         && rootRef.current?.contains(e.target) !== true
+42:         && panelRef.current?.contains(e.target) !== true) {
+43:         setOpen(false)
+44:       }
+45:     }
+46:     document.addEventListener('keydown', onKeyDown)
+47:     document.addEventListener('click', onClick, true)
+48:     return () => {
+49:       document.removeEventListener('keydown', onKeyDown)
+50:       document.removeEventListener('click', onClick, true)
+51:     }
+
+### packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx:60-80 — context root dismissal and document Escape
+60:   const rootRef = useRef<HTMLSpanElement | null>(null)
+61:   const panelRef = useRef<HTMLDivElement | null>(null)
+62:   const context = contextOccupancy(pressure)
+63:   const available = context !== null
+64:   const anchorName = `--dsh-context-${useId().replaceAll(':', '')}`
+65:   useDismissOnOutsidePointer(rootRef, open && available, setOpen, panelRef)
+66: 
+67:   // A model switch can temporarily remove capacity while this component stays
+68:   // mounted. Close the now-unavailable panel instead of preserving stale UI.
+69:   useEffect(() => {
+70:     if (!available && open) setOpen(false)
+71:   }, [available, open])
+72: 
+73:   useEffect(() => {
+74:     if (!open || !available) return
+75:     const onKeyDown = (e: KeyboardEvent): void => {
+76:       if (e.key === 'Escape') setOpen(false)
+77:     }
+78:     document.addEventListener('keydown', onKeyDown)
+79:     return () => { document.removeEventListener('keydown', onKeyDown) }
+80:   }, [available, open])
+
+### packages/client/ui-conversation/tests/context-meter.client.spec.tsx:60-70 — oracle own-trigger toggle test
+60:     expect(panel.textContent).toContain('系统提示词~120')
+61:     expect(panel.textContent).toContain('工具定义~21.5K')
+62:     expect(panel.textContent).toContain('对话消息~477K')
+63:     // The occupancy bar splits into one colored segment per composition row.
+64:     expect(panel.getElementsByClassName(segmentClass)).toHaveLength(3)
+65:     // Clicking the trigger again toggles the panel shut.
+66:     fireEvent.click(trigger)
+67:     expect(view.queryByRole('dialog')).toBeNull()
+68:   })
+69: 
+70:   it('renders its reading tooltip outside the composer subtree', () => {
+
+### packages/client/ui-conversation/src/client/context-occupancy.ts:15-25 — context occupancy algorithm
+15: export function contextOccupancy(
+16:   pressure: ContextPressureProjection | undefined,
+17: ): ContextOccupancy | null {
+18:   const usedTokens = pressure?.projectedTokens ?? pressure?.pressureTokens
+19:   if (usedTokens === undefined || pressure?.contextWindow === undefined) return null
+20:   return {
+21:     percent: Math.min(100, Math.round(usedTokens / pressure.contextWindow * 100)),
+22:     usedTokens,
+23:     contextWindow: pressure.contextWindow,
+24:   }
+25: }
+
+### packages/client/ui-chat/src/client/chat/token-format.ts:1-105 — token/cache formatting algorithms
+1: import type { ChatViewSlotProps } from '../contract/slots.ts'
+2: 
+3: /**
+4:  * Compact token count: 517 / 12.2K / 517K / 1.2M.
+5:  * @param value - non-negative token count.
+6:  * @param t - Chat locale seat.
+7:  * @returns locale-owned compact display string.
+8:  */
+9: export function formatTokens(value: number, t: ChatViewSlotProps['t']): string {
+10:   const scaled = (candidate: number): string =>
+11:     candidate >= 100 ? String(Math.round(candidate)) : String(Math.round(candidate * 10) / 10)
+12:   if (value < 1_000) return String(value)
+13:   if (value < 1_000_000) return t('number.thousand', { value: scaled(value / 1_000) })
+14:   return t('number.million', { value: scaled(value / 1_000_000) })
+15: }
+16: 
+17: /**
+18:  * Exact integer token count with locale-owned digit grouping.
+19:  * @param value - non-negative safe integer token count.
+20:  * @param t - Chat locale seat.
+21:  * @returns an unrounded display string.
+22:  */
+23: export function formatExactTokens(value: number, t: ChatViewSlotProps['t']): string {
+24:   const digits = String(value)
+25:   const groups: string[] = []
+26:   for (let end = digits.length; end > 0; end -= 3) {
+27:     groups.unshift(digits.slice(Math.max(0, end - 3), end))
+28:   }
+29:   return groups.join(t('number.groupSeparator'))
+30: }
+31: 
+32: /** Round a cache-read ratio to exact percentage units, with positive ties rounded up. */
+33: function roundedPercentUnits(cacheReadTokens: number, denominator: number, decimalPlaces: 0 | 1): number {
+34:   const unitsPerPercent = decimalPlaces === 0 ? 1 : 10
+35:   const scale = unitsPerPercent * 100
+36:   const doubledScale = scale * 2
+37:   const denominatorQuotient = Math.floor(denominator / doubledScale)
+38:   const denominatorRemainder = denominator % doubledScale
+39:   let lower = 0
+40:   let upper = scale
+41:   while (lower < upper) {
+42:     const candidate = Math.floor((lower + upper + 1) / 2)
+43:     const factor = candidate * 2 - 1
+44:     const threshold = factor * denominatorQuotient
+45:       + Math.ceil(factor * denominatorRemainder / doubledScale)
+46:     if (cacheReadTokens >= threshold) lower = candidate
+47:     else upper = candidate - 1
+48:   }
+49:   return lower
+50: }
+51: 
+52: function displayPercentUnits(units: number, decimalPlaces: 0 | 1): string {
+53:   if (decimalPlaces === 0) return String(units)
+54:   const whole = Math.floor(units / 10)
+55:   const tenths = units % 10
+56:   return tenths === 0 ? String(whole) : `${whole}.${tenths}`
+57: }
+58: 
+59: /**
+60:  * Display-ready cache-hit share without rounding a partial hit to 100%.
+61:  * @param cacheReadTokens - exact prompt tokens served from cache.
+62:  * @param promptTokens - exact aggregate prompt tokens.
+63:  * @param decimalPlaces - ordinary-ratio precision; partial hits that would
+64:  * round to 100 automatically use enough additional precision to stay honest.
+65:  * @returns percentage text, or null when there was no prompt input.
+66:  */
+67: export function formatCacheHitPercent(
+68:   cacheReadTokens: number,
+69:   promptTokens: number,
+70:   decimalPlaces: 0 | 1 = 0,
+71: ): string | null {
+72:   if (promptTokens === 0) return null
+73:   const missedInputTokens = promptTokens - cacheReadTokens
+74:   if (missedInputTokens === 0) return '100'
+75: 
+76:   const roundedUnits = roundedPercentUnits(cacheReadTokens, promptTokens, decimalPlaces)
+77:   const fullHitUnits = decimalPlaces === 0 ? 100 : 1_000
+78:   if (roundedUnits < fullHitUnits) return displayPercentUnits(roundedUnits, decimalPlaces)
+79: 
+80:   let distinguishingPlaces = 1
+81:   let scaledDoubleGap = missedInputTokens * 200
+82:   const denominatorTens = Math.floor(promptTokens / 10)
+83:   while (scaledDoubleGap <= denominatorTens) {
+84:     scaledDoubleGap *= 10
+85:     distinguishingPlaces += 1
+86:   }
+87:   const denominatorOnes = promptTokens % 10
+88:   let roundedLoss = 5
+89:   for (let loss = 1; loss < 5; loss += 1) {
+90:     const factor = loss * 2 + 1
+91:     const threshold = factor * denominatorTens + Math.floor(factor * denominatorOnes / 10)
+92:     if (scaledDoubleGap <= threshold) {
+93:       roundedLoss = loss
+94:       break
+95:     }
+96:   }
+97:   return `99.${'9'.repeat(distinguishingPlaces - 1)}${10 - roundedLoss}`
+98: }
+
+### packages/llm/llm/src/types.ts:174-196 — disjoint token usage contract
+174: /**
+175:  * Token accounting for one model call (cache fields are optional).
+176:  *
+177:  * Counts are DISJOINT: `inputTokens` is uncached input only; cached input is
+178:  * reported separately as `cacheReadTokens`/`cacheWriteTokens` (billed input =
+179:  * sum of the three). Adapters whose providers fold cache hits into a total
+180:  * prompt count (DeepSeek's `prompt_tokens`) subtract them out.
+181:  */
+182: export interface TokenUsage {
+183:   inputTokens: number
+184:   outputTokens: number
+185:   /**
+186:    * Exact full-call total including aggregate prompt and output tokens.
+187:    *
+188:    * Adapters preserve a provider total or derive it from authoritative
+189:    * aggregate prompt/output counters; they omit it when unavailable or
+190:    * inconsistent.
+191:    */
+192:   totalTokens?: number
+193:   cacheReadTokens?: number
+194:   cacheWriteTokens?: number
+195:   reasoningTokens?: number
+196: }
+
+### packages/llm/llm-pi-ai/src/stream.ts:20-31 — oracle pi-ai cache field mapping
+20:  * @param usage - cumulative usage from the terminal pi-ai event.
+21:  * @returns harness counts with pi-ai's exact total; cache fields appear only
+22:  *   when non-zero (pi-ai reports zeros, not absence).
+23:  */
+24: export function mapUsage(usage: PiUsage): TokenUsage {
+25:   return {
+26:     inputTokens: usage.input,
+27:     outputTokens: usage.output,
+28:     totalTokens: usage.totalTokens,
+29:     ...usage.cacheRead > 0 ? { cacheReadTokens: usage.cacheRead } : {},
+30:     ...usage.cacheWrite > 0 ? { cacheWriteTokens: usage.cacheWrite } : {},
+31:   }
+
+### packages/core/agent-loop/src/agent.ts:699-713 — oracle request context write
+699:     const contextWindow = preparedCall?.context?.contextWindow
+700:     const systemPromptUpdate = preparedCall?.systemPromptUpdate
+701:     const requestContext: RequestContext = {
+702:       provider: config.provider,
+703:       model: config.model,
+704:       ...contextWindow === undefined ? {} : { contextWindow },
+705:       ...systemPromptUpdate === undefined ? {} : { systemPromptUpdate },
+706:     }
+707:     const previousContext = session.requestContext()
+708:     if (previousContext?.provider !== requestContext.provider
+709:       || previousContext.model !== requestContext.model
+710:       || previousContext.contextWindow !== requestContext.contextWindow
+711:       || previousContext.systemPromptUpdate !== requestContext.systemPromptUpdate) {
+712:       session.append('request/context', requestContext)
+713:     }
+
+### packages/llm/token-meter/src/usage-projection.ts:175-183 — oracle contextWindow projection update
+175:     if (event.type === 'request/context') {
+176:       const contextWindow = event.data.contextWindow
+177:       if (contextWindow !== state.contextWindow) {
+178:         if (contextWindow !== undefined) {
+179:           next = { ...next, contextWindow }
+180:         } else {
+181:           const { contextWindow: _removed, ...withoutContextWindow } = next
+182:           next = withoutContextWindow
+183:         }

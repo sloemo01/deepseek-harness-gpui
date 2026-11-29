@@ -1,0 +1,118 @@
+[
+  {
+    "classification": "residual unchanged from fleet57 in every relevant implementation block; reintroduced regression relative to the fleet45 fixed state",
+    "fleet45_overlap": "fleet45 D1 outside pointer dismissal was fixed there, but exact 725e33f2 has no outside-close path; the relevant implementation is byte-identical to fleet57",
+    "id": "UP58-D1",
+    "mechanical_evidence": {
+      "candidate_root_mouse_clears_usage": false,
+      "candidate_usage_module_has_outside_handler": false,
+      "oracle_capture_click_sibling_close": true,
+      "oracle_outside_pointerdown": true,
+      "usage_open_turns_lines": [
+        4630,
+        6265,
+        10821,
+        11998,
+        20162,
+        20322,
+        20323,
+        20325,
+        20327,
+        20329,
+        20352,
+        20764
+      ]
+    },
+    "oracle_refs": [
+      "packages/client/ui-chat/src/client/chat/stat-dialog.ts:28-47",
+      "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-32"
+    ],
+    "reproduction": [
+      "Open a completed detailed-mode turn usage panel.",
+      "Press or click outside both the pill and panel (blank transcript space, composer, or another control).",
+      "Oracle closes on outside pointerdown and outside capture-phase click. Exact candidate has neither a panel/root outside handler nor any usage_open_turns mutation in shell mouse handling, so the panel remains open."
+    ],
+    "rust_refs": [
+      "rust/crates/client/ui-chat/src/units/u116b/usage.rs:195-252",
+      "rust/apps/dsh-gpui/src/main.rs:20900-20920",
+      "rust/apps/dsh-gpui/src/main.rs:4630,10821,11998,20162,20322-20329,20352,20764"
+    ],
+    "severity": "moderate",
+    "title": "Outside pointer/click dismissal is absent"
+  },
+  {
+    "classification": "residual unchanged from fleet57 in the exact Escape/drawer/stats blocks; reintroduced regression relative to fleet45 basic Escape behavior",
+    "fleet45_overlap": "fleet45 D2 basic Escape dismissal was fixed there; exact 725e33f2 Escape handling never clears usage state, so fleet45 D7 edge filtering is stale/superseded",
+    "id": "UP58-D2",
+    "mechanical_evidence": {
+      "close_drawer_surface_mentions_usage": false,
+      "close_stats_popover_mentions_usage": false,
+      "escape_key_down_mentions_usage": false,
+      "oracle_escape_any_keydown": true
+    },
+    "oracle_refs": [
+      "packages/client/ui-chat/src/client/chat/stat-dialog.ts:34-47"
+    ],
+    "reproduction": [
+      "Open a completed detailed-mode turn usage panel.",
+      "Press plain unmodified Escape while the shell has focus.",
+      "Oracle document keydown closes the dialog. Candidate escape_key_down delegates only to close_drawer_surface; neither that path nor close_stats_popover_on_escape clears usage_open_turns, so the panel remains open."
+    ],
+    "rust_refs": [
+      "rust/apps/dsh-gpui/src/main.rs:9603-9613",
+      "rust/apps/dsh-gpui/src/main.rs:10719-10743",
+      "rust/apps/dsh-gpui/src/main.rs:7677-7684",
+      "rust/crates/client/ui-chat/src/units/u116b/usage.rs:195-198"
+    ],
+    "severity": "moderate",
+    "title": "Escape never dismisses TurnUsagePanel"
+  },
+  {
+    "classification": "residual from fleet45/fleet57 and still broadened because outside dismissal is absent",
+    "fleet45_overlap": "fleet45 D3 sibling exclusion was a keyboard-only residual there; absence of outside dismissal broadens it at exact 725e33f2",
+    "id": "UP58-D3",
+    "mechanical_evidence": {
+      "oracle_capture_click_sibling_close": true,
+      "toggle_capacity_eviction_only": true,
+      "toggle_clears_siblings_before_insert": false,
+      "toggle_is_multi_member_btree_set": true
+    },
+    "oracle_refs": [
+      "packages/client/ui-chat/src/client/chat/stat-dialog.ts:28-47"
+    ],
+    "reproduction": [
+      "Open usage for turn 1.",
+      "Activate usage for turn 2 with a mouse click, or focus it and press Enter/Space.",
+      "Oracle capture-click closure closes the first dialog before the sibling opens. Candidate stores open IDs in a multi-member BTreeSet and toggles only the activated turn; both panels can remain open. Capacity eviction is not sibling exclusion."
+    ],
+    "rust_refs": [
+      "rust/apps/dsh-gpui/src/main.rs:4630",
+      "rust/apps/dsh-gpui/src/main.rs:20318-20335"
+    ],
+    "severity": "minor",
+    "title": "Sibling trigger activation leaves multiple usage panels open"
+  },
+  {
+    "classification": "residual unchanged from fleet45/fleet57",
+    "fleet45_overlap": "fleet45 D4 placement/clamping/flip/scroll remains residual unchanged",
+    "id": "UP58-D4",
+    "mechanical_evidence": {
+      "candidate_fixed_position_line": 247,
+      "candidate_panel_has_viewport_clamp_or_scroll": false,
+      "oracle_clamp_flip_scroll": true
+    },
+    "oracle_refs": [
+      "packages/client/ui-chat/src/client/chat/stat-dialog.module.css:24-34,106-149"
+    ],
+    "reproduction": [
+      "Open the usage panel for a turn near the top, bottom, or side of a small viewport, or use enough rows/content to exceed viewport height.",
+      "Oracle clamps within viewport insets, falls back to opposite/wide/tall/viewport positions, and scrolls overflow.",
+      "Candidate is always absolute bottom 36px/left 0 relative to the trigger with no max height, overflow scrolling, clamping, or flip fallback."
+    ],
+    "rust_refs": [
+      "rust/crates/client/ui-chat/src/units/u116b/usage.rs:243-252"
+    ],
+    "severity": "moderate",
+    "title": "Panel placement lacks viewport clamping, flip fallbacks, and scrolling"
+  }
+]

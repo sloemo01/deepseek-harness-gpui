@@ -1,0 +1,22 @@
+Commands and exact-source reads used by this lane (all read-only for product repos; artifact writes only under the assigned artifact directory):
+
+1. mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/sync-session-multiclient-residual
+2. cat /Users/devin/dsh-fleet58-runtime/build-manifest.json
+3. python3 inline sha256/size verifier for /Users/devin/dsh-fleet58-runtime/dsh and /Users/devin/dsh-fleet58-runtime/dsh-gpui, writing binary-verification.json
+4. git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%cI%n%s' 725e33f29b3c3e336fa9aade145c7de68d95701b
+5. cp fleet57 sync-session-multiclient-residual/static_validate.py and runtime_validate.py into this lane artifact directory; edited only artifact copies for fleet58 commit/paths/prior baseline
+6. python3 static_validate.py > static-validate.stdout 2> static-validate.stderr
+   (the script reads Rust source only via git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:<path>)
+7. git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b
+8. git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=80 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/web/src/backend.rs rust/apps/dsh-gpui/src/main.rs rust/crates/api/session-controller/src/units/u003/events.rs rust/crates/api/session-controller/src/units/u003/mod.rs rust/crates/api/session-controller/src/units/u002/composer.rs rust/crates/api/session-controller/src/units/u002/composer/profile_model.rs
+9. python3 inline exact git-show function-body extractor comparing fleet57/candidate bodies for forward_live_session_events, observe_live_session, session_rename, session_projections, session_prompt, session_events, session_follow, session_control_stream, projection_facade, projection_hints_for_session, title rename, and event-window methods
+10. git -C /Users/devin/repos/deepseek-harness-gpui grep -n update_since/TransientTail/NativeSessionEventStreamFactory/runtime.session_control 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust
+11. python3 inline exact git-show excerpt generators writing supplementary-exact-excerpts.txt and oracle-excerpts.txt additions
+12. git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+13. git -C /Users/devin/repos/deepseek-harness show HEAD:<oracle-path> for oracle file hashes and excerpts (read-only)
+14. python3 inline atomic mkdir probes of /tmp/dsh58-runtime-lock at 14:37:03Z, 14:38:48Z, 14:40:17Z, 14:41:44Z, 14:42:48Z, and 14:43:56Z; every probe returned busy
+15. mkdir /tmp/dsh58-runtime-lock && printf owner/pid into owner/pid && python3 runtime_validate.py, with trap removing only the acquired lock; executed at 14:47:32Z, exit 0 at 14:48:09Z. Environment contained DEEPSEEK_API_KEY and NVIDIA_NIM_API_KEY secret references supplied by the execution tool; values were never written to artifacts
+16. ps aux | grep /Users/devin/dsh-fleet58-runtime/dsh | grep -v grep (post-run process observation; remaining processes belonged to another lane after it acquired the lock)
+17. python3 inline writers for result.json, structured-output.json, pass/fail data, binary-verification.txt, fleet57-diff-analysis.txt, runtime-lock-status.txt, runtime-analysis.json, evidence.md, and this command index
+
+No cargo build, broad test suite, dependency install, product-source edit, commit, push, branch switch, PR, or extra worktree was performed. No large runtime state, binary, node_modules tree, payload cache, target directory, or extraction tree was copied into artifacts.

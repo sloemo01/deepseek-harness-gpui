@@ -1,0 +1,83 @@
+{
+  "lane": "stop-render-oracle-residual",
+  "status": "fail",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "central_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "validated_at": "2026-11-29T14:34:44.352152Z",
+  "static_only": true,
+  "defect_count": 6,
+  "binary": {
+    "checked_at": "2026-11-29T14:30:47.633497Z",
+    "manifest_path": "/Users/devin/dsh-fleet58-runtime/build-manifest.json",
+    "manifest_candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+    "manifest_candidate_exact": true,
+    "manifest_built_at": "2026-11-29T14:26:27.184922+00:00",
+    "binaries": {
+      "dsh": {
+        "path": "/Users/devin/dsh-fleet58-runtime/dsh",
+        "exists": true,
+        "size": 62089632,
+        "mtime_utc": "2026-11-29T14:26:26.971022Z",
+        "actual_sha256": "2aa1f7631932042c4711bfa7c48a591510971c5f549df3a08cf832cda88dafcd",
+        "manifest_sha256": "2aa1f7631932042c4711bfa7c48a591510971c5f549df3a08cf832cda88dafcd",
+        "sha256_matches_manifest": true,
+        "manifest_size": 62089632,
+        "size_matches_manifest": true,
+        "manifest_mtime": "2026-11-29T14:26:26.971022+00:00"
+      },
+      "dsh-gpui": {
+        "path": "/Users/devin/dsh-fleet58-runtime/dsh-gpui",
+        "exists": true,
+        "size": 60798768,
+        "mtime_utc": "2026-11-29T14:26:27.045220Z",
+        "actual_sha256": "fb7cb4cc59fa7c844358fdfc349efc51b2ca603557947d4196e1d37af945eeda",
+        "manifest_sha256": "fb7cb4cc59fa7c844358fdfc349efc51b2ca603557947d4196e1d37af945eeda",
+        "sha256_matches_manifest": true,
+        "manifest_size": 60798768,
+        "size_matches_manifest": true,
+        "manifest_mtime": "2026-11-29T14:26:27.045220+00:00"
+      }
+    },
+    "launched": false,
+    "launch_time": null,
+    "screenshot_time": null,
+    "runtime_lock_acquired": false,
+    "runtime_lock_observed_owner": "lane=stop-click-cancel-residual\npid=49445\nacquired_at=2026-11-29T14:30:19.009340Z",
+    "reason_not_launched": "Static-only validation: every lane question is mechanically decidable from exact embedded SVG assets, pure branch construction, hardwired owner facts, exported modules, and grep-negative integration evidence. Runtime cannot transform stop-fill into composer-stop-exact, add keycaps to a one-field ComposerTooltip, synthesize focus/ARIA handlers, project access facts hardcoded false, or connect unreferenced EscapeShortcut/fixed_stop_shortcut code. No dsh/dsh-gpui process was launched, so the runtime lock was not acquired; /tmp/dsh58-runtime-lock was observed occupied by another fleet58 lane, and this lane did not steal it."
+  },
+  "defects": [
+    {
+      "id": "DEFECT-1-stop-glyph-geometry-inexact",
+      "classification": "residual",
+      "summary": "Both stop seats use inexact stop-fill rather than oracle x3/y3/w10/h10/rx3 rect; exact composer-stop-exact asset is unused."
+    },
+    {
+      "id": "DEFECT-2-session-access-denial-not-projected-to-composer",
+      "classification": "residual",
+      "summary": "prompt_denied/cancel_denied remain hardcoded false and no session/prompt or session/cancel projection reaches composer facts."
+    },
+    {
+      "id": "DEFECT-3-stop-tooltip-missing-stopkeys",
+      "classification": "residual",
+      "summary": "Stop tooltips lack Esc Esc keycaps and joined accessible tooltip naming."
+    },
+    {
+      "id": "DEFECT-4-no-button-keyboard-or-aria-semantics",
+      "classification": "residual",
+      "summary": "Stop/primary controls are click-only Stateful Divs without focus, Enter/Space activation, aria-label, or aria-busy semantics."
+    },
+    {
+      "id": "DEFECT-5-escape-stop-shortcut-disconnected-central-regression",
+      "classification": "residual central regression",
+      "summary": "Esc Esc response.stop fixed shortcut and EscapeShortcut implementation remain unreferenced/unrouted; Escape only closes drawer surfaces."
+    },
+    {
+      "id": "DEFECT-6-stop-mousedown-focus-preservation-regressed",
+      "classification": "residual central regression",
+      "summary": "Stop/primary lack oracle mouse-down focus preservation and composer card still focuses editor without control exclusion."
+    }
+  ],
+  "pass_fail_matrix": "pass-fail-matrix.json",
+  "evidence": "evidence.md"
+}

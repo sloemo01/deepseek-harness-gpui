@@ -1,0 +1,180 @@
+{
+  "binary_verification": {
+    "binaries": {
+      "dsh": {
+        "exists": true,
+        "expected_sha256": "2aa1f7631932042c4711bfa7c48a591510971c5f549df3a08cf832cda88dafcd",
+        "expected_size": 62089632,
+        "manifest_mtime": "2026-11-29T14:26:26.971022+00:00",
+        "mtime_utc": "2026-11-29T14:26:26.971022Z",
+        "path": "/Users/devin/dsh-fleet58-runtime/dsh",
+        "sha256": "2aa1f7631932042c4711bfa7c48a591510971c5f549df3a08cf832cda88dafcd",
+        "sha256_match": true,
+        "size": 62089632,
+        "size_match": true
+      },
+      "dsh-gpui": {
+        "exists": true,
+        "expected_sha256": "fb7cb4cc59fa7c844358fdfc349efc51b2ca603557947d4196e1d37af945eeda",
+        "expected_size": 60798768,
+        "manifest_mtime": "2026-11-29T14:26:27.045220+00:00",
+        "mtime_utc": "2026-11-29T14:26:27.045220Z",
+        "path": "/Users/devin/dsh-fleet58-runtime/dsh-gpui",
+        "sha256": "fb7cb4cc59fa7c844358fdfc349efc51b2ca603557947d4196e1d37af945eeda",
+        "sha256_match": true,
+        "size": 60798768,
+        "size_match": true
+      }
+    },
+    "candidate_commit_match": true,
+    "fresh_exact_candidate": true,
+    "manifest": {
+      "build_exit": 0,
+      "build_log": "/Users/devin/dsh-central725e-release.log",
+      "built_at": "2026-11-29T14:26:27.184922+00:00",
+      "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+      "central_branch": "gpui-rust-rewrite",
+      "files": {
+        "dsh": {
+          "mtime": "2026-11-29T14:26:26.971022+00:00",
+          "sha256": "2aa1f7631932042c4711bfa7c48a591510971c5f549df3a08cf832cda88dafcd",
+          "size": 62089632
+        },
+        "dsh-gpui": {
+          "mtime": "2026-11-29T14:26:27.045220+00:00",
+          "sha256": "fb7cb4cc59fa7c844358fdfc349efc51b2ca603557947d4196e1d37af945eeda",
+          "size": 60798768
+        }
+      },
+      "post_candidate_central_at_copy": "e5a7c9015",
+      "source_worktree": "/Users/devin/dsh-central-baea",
+      "target_dir": "/tmp/dshcentralrel-target"
+    },
+    "manifest_exists": true,
+    "manifest_path": "/Users/devin/dsh-fleet58-runtime/build-manifest.json",
+    "verified_at": "2026-11-29T14:28:56.782629Z"
+  },
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "chat_command_visibility": {
+    "correct_u126a_renderer_exists": true,
+    "gpui_live_uses_u115a_render_row_with_interactions": true,
+    "render_command_node_view_reference_count": 1,
+    "state_mapping_present": true,
+    "u115a_body_always_rendered_without_disclosure": true
+  },
+  "command_mirror": {
+    "command_agent_trait_deliberately_limited": true,
+    "implementation_present": true,
+    "mounted_by_profile_commands_plugin": true,
+    "no_resolve_command_agent_bridge": true,
+    "plain_identity_agent_object": true,
+    "worker_passes_command_facts_agent_directly": true
+  },
+  "generated_at": "2026-11-29T14:28:56.096735Z",
+  "line_refs": {
+    "backend_command_runtime_injection": 2787,
+    "backend_commands_execute": 5831,
+    "backend_commands_list": 5812,
+    "backend_execute_slash_command": 2952,
+    "backend_profile_commands": 2704,
+    "bundle_include_standard_patch": 35,
+    "command_agent_trait": 320,
+    "command_mirror_plain_agent_start": 76,
+    "desktop_commands_extraction": 203,
+    "gpui_execute_endpoint": 350,
+    "gpui_live_row": 20395,
+    "pm_auth_absent_error": 445,
+    "runtime_boot_plugin_tool": 460,
+    "standard_patch_apply_patch": 30,
+    "tool_mirror_presentation_meta_none": null,
+    "tool_mirror_presentation_meta_projection": 308,
+    "tool_mirror_reads_only_value": 277,
+    "tool_mirror_remaining_facets_none_start": 331,
+    "u115a_render_command": 1235,
+    "u126a_render_node": 372,
+    "worker_command_direct_agent": 6627,
+    "worker_deferred_contexts": 6538,
+    "worker_tool_capture": 3188
+  },
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "plugin_manager_model_tool": {
+    "authorization_grep_files": [
+      "rust/crates/boot/plugin-manager/src/units/u094c/tools.rs"
+    ],
+    "authorization_provider_implementation_found": false,
+    "authorization_trait_present": true,
+    "factory_registered_in_desktop_boot": true,
+    "factory_registered_in_web_boot": true,
+    "missing_authorization_returns_approval_unavailable": true,
+    "oracle_methods": [
+      "readBundleDetail",
+      "listVersionExemptions",
+      "setVersionExemption",
+      "listPlugins",
+      "listBundles",
+      "registries",
+      "inspect",
+      "listVersions",
+      "updateBundle",
+      "setPluginEnabled",
+      "setBundleEnabled",
+      "installBundle",
+      "waitForInstall",
+      "cancelInstall",
+      "removeBundle"
+    ],
+    "remote_methods_exact_order_equal": true,
+    "rust_methods": [
+      "readBundleDetail",
+      "listVersionExemptions",
+      "setVersionExemption",
+      "listPlugins",
+      "listBundles",
+      "registries",
+      "inspect",
+      "listVersions",
+      "updateBundle",
+      "setPluginEnabled",
+      "setBundleEnabled",
+      "installBundle",
+      "waitForInstall",
+      "cancelInstall",
+      "removeBundle"
+    ]
+  },
+  "production_command_plane": {
+    "backend_command_runtime_options_or_profile": true,
+    "backend_execute_resolves_live_agent_and_uses_command_runtime": true,
+    "backend_extracts_profile_commands": true,
+    "commands_execute_backend_registration_present": true,
+    "commands_execute_grep_lines": 5,
+    "commands_list_reads_backend_command_runtime": true,
+    "desktop_extracts_booted_commands": true
+  },
+  "standard_patch": {
+    "candidate_apply_patch_true": true,
+    "candidate_sha256": "318fea8d8dd607efdd1d742d5b398885257b8579c3f35864b8a9c4b76719743f",
+    "embedded_in_executable": true,
+    "embedded_patch_selection": true,
+    "exact_hash_equal": false,
+    "oracle_apply_patch_false": true,
+    "oracle_sha256": "57c14c305f18f2882cf2ca3f5de70a167c9733fcd88c9137b5b8011a27bc13a0",
+    "oracle_tool_fs_registers_apply_patch_only_when_true": true
+  },
+  "tool_mirror": {
+    "backend_uses_profile_tool_registry": true,
+    "capture_has_presentation_meta": true,
+    "capture_missing_registration_when": true,
+    "desktop_extracts_booted_tools": true,
+    "detector_note": "Fleet58 manual exact-source correction: the copied fleet57 boolean probed the obsolete textual shape Ok(outcome?.value)/presentation_meta None. Exact candidate lines 273-278 return only outcome.value; lines 308-328 now project presentationMeta; lines 331-335 keep project_content/finalize_content/is_concurrency_safe/present_call/present_result None.",
+    "mirror_hard_codes_facets_none": false,
+    "mirror_hard_codes_remaining_facets_none": true,
+    "mounted_by_profile_tools_plugin": true,
+    "native_mirror_discards_effect_fields": true,
+    "native_mirror_never_reads_outcome_concludes_turn": true,
+    "native_mirror_never_reads_outcome_deferred_contexts": true,
+    "native_mirror_returns_only_outcome_value": true,
+    "presentation_meta_projection_present": true,
+    "worker_returns_deferred_contexts_and_concludes_turn": true
+  }
+}

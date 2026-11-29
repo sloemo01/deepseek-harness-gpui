@@ -1,0 +1,23 @@
+{
+  "endpoint": "session/selectModel",
+  "rpcId": "rwe58-select-model",
+  "started_at": "2026-11-29T14:50:38.207151Z",
+  "finished_at": "2026-11-29T14:50:38.207562Z",
+  "http_status": 200,
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"rwe58-select-model\",\"result\":{\"ok\":false,\"error\":{\"code\":\"session/model-unavailable\",\"message\":\"Select an available model before sending a message.\",\"details\":{\"provider\":\"nvidia\",\"model\":\"nvidia/nemotron-3.5-lightning-30b-a3b\"}}}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "rwe58-select-model",
+    "result": {
+      "ok": false,
+      "error": {
+        "code": "session/model-unavailable",
+        "message": "Select an available model before sending a message.",
+        "details": {
+          "provider": "nvidia",
+          "model": "nvidia/nemotron-3.5-lightning-30b-a3b"
+        }
+      }
+    }
+  }
+}

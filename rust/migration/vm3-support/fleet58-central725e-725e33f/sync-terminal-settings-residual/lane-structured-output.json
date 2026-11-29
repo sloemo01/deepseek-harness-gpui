@@ -1,0 +1,9 @@
+{
+  "lane": "sync-terminal-settings-residual",
+  "status": "fail",
+  "summary": "Exact-candidate static oracle comparison confirms 11 residual synchronization defects (session/follow reconnect and restart, journal/assistant-stream repair, forwarded waterfall/approval behavior, terminal cleanup/control broadcast, model picker/settings invalidation, reasoningEffort null wire shape, and timed user-question claims); terminal close/create ordering remains fixed. Fleet57\u2192725e feature changes were mechanically reviewed and do not repair these seams. Fresh manifest-matched binaries were sha256-verified, but runtime launch was blocked because /tmp/dsh58-runtime-lock remained occupied for the full serialized wait.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/sync-terminal-settings-residual",
+  "defect_count": 11,
+  "central_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "binary_built_at": "2026-11-29T14:26:27.184922+00:00"
+}

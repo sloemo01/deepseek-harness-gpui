@@ -1,0 +1,53 @@
+{
+  "generated_at": "2026-11-29T14:36:12.312802Z",
+  "files": {
+    "binary-verification.json": {
+      "sha256": "4991ac57bddf9f8abbd02ffa3e0005ba6e4c24a22d067b1155cad0c4ec88bdff",
+      "size": 2250
+    },
+    "build-manifest-copy.json": {
+      "sha256": "e3e4be4ca62678db613d3ff9ab020cde507054efddfed88604c0975dee4340ab",
+      "size": 764
+    },
+    "candidate-static-excerpts.txt": {
+      "sha256": "34091c050e0fddea878b3de174e53c5b56fca00737a778036db4e685ac4551ed",
+      "size": 16122
+    },
+    "commands.txt": {
+      "sha256": "2c2b5373738afec58b35f6b06a021c879f6ca37e2ea4feb3a3398f5e5a213737",
+      "size": 3436
+    },
+    "evidence.md": {
+      "sha256": "f92ab92a2ce14a123b4122d6f923d5c980423906d469bf177a20a8ea2487a74c",
+      "size": 9734
+    },
+    "oracle-static-excerpts.txt": {
+      "sha256": "5ce70ad6541651bae2a2bc7d7d5d813446a7b2872c631abd42f5e5c76486ad55",
+      "size": 10243
+    },
+    "pass-fail-matrix.json": {
+      "sha256": "dbf1e4183efdf4af57a55ab22184b573cbaf3d150034ae78f78871bf25bf1fad",
+      "size": 3719
+    },
+    "primary-expression-comparison.json": {
+      "sha256": "0b84b37c95af770e27d36a2fe92f6117fb251dd353f81b231bc6f29e126e3ca4",
+      "size": 3577
+    },
+    "relevant-diff-fleet57-to-candidate.txt": {
+      "sha256": "35da9bb5d56b0d90e0bc335d416109187b27561517c106aff480532e4a7acaf8",
+      "size": 46310
+    },
+    "result.json": {
+      "sha256": "8801ca4273c895a794fe9f37636d4320ae19d570f7f7443c9b8d335117af6f5e",
+      "size": 4321
+    },
+    "static-analysis.json": {
+      "sha256": "cfd167b745efe039b73db34864de3f8b8b5db3d3d9f67fa6d68d1c45bc9cda72",
+      "size": 4167
+    },
+    "structured-output.json": {
+      "sha256": "35dc0db295f31ba590993bc0ebb8eec35c08ff2ffa00c3ec5792a0ea25f245ef",
+      "size": 1284
+    }
+  }
+}

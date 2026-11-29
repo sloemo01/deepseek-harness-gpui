@@ -1,0 +1,29 @@
+6651: async function serializeWebRouteResponse(response) {
+6652:   const headers = [];
+6653:   if (response.headers && typeof response.headers.forEach === 'function') {
+6654:     response.headers.forEach((value, name) => {
+6655:       // Fetch Headers join set-cookie; the oracle keeps each line separate.
+6656:       if (name === 'set-cookie' && typeof response.headers.getSetCookie === 'function') return;
+6657:       headers.push([name, value]);
+6658:     });
+6659:     if (typeof response.headers.getSetCookie === 'function') {
+6660:       for (const cookie of response.headers.getSetCookie()) {
+6661:         headers.push(['set-cookie', cookie]);
+6662:       }
+6663:     }
+6664:   }
+6665:   let bodyBase64;
+6666:   if (response.body !== null && response.body !== undefined) {
+6667:     const buffer = Buffer.from(await response.arrayBuffer());
+6668:     if (buffer.length > 0) bodyBase64 = buffer.toString('base64');
+6669:   }
+6670:   return {
+6671:     status: response.status ?? 200,
+6672:     statusText: typeof response.statusText === 'string' && response.statusText.length > 0 ? response.statusText : undefined,
+6673:     headers,
+6674:     bodyBase64,
+6675:   };
+6676: }
+6677: 
+6678: // The oracle default bind is loopback and the host rejects wildcard binds;
+6679: // an explicit --host always arrives in the webStartup scope and overrides

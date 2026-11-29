@@ -1,0 +1,54 @@
+# exact candidate 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs
+
+# lines 5628-5650
+  5628	            cx.notify();
+  5629	        });
+  5630	        let launcher_notices = notice_stack.clone();
+  5631	        account_ui.update(cx, |ui, cx| {
+  5632	            ui.set_notifications(
+  5633	                Box::new(move |_| launcher_notices.clone().into_any_element()),
+  5634	                cx,
+  5635	            );
+  5636	        });
+  5637	        let models_store = ModelsSettingsStore::new(
+  5638	            NativeModelsHost::new(host_bridge.clone()),
+  5639	            NativeSettingsSchema::new(),
+  5640	        );
+  5641	        let settings_sections = SettingsSectionRegistry::new();
+  5642	        let settings_section_registrations = register_product_settings_sections(&settings_sections);
+  5643	
+  5644	        let models_section = cx.new(|cx| NativeModelsSection::new(host_bridge.clone(), window, cx));
+  5645	        let browser_settings_report = activate_static_settings_manifest();
+  5646	        let manual_workspace = WorkspaceBackend::current();
+  5647	        let (workspace, workspace_error) = match &manual_workspace {
+  5648	            Ok(workspace) => (Some(workspace.clone()), None),
+  5649	            Err(error) => (None, Some(error.clone())),
+  5650	        };
+
+# lines 8902-8927
+  8902	    fn ensure_models_loaded(&mut self, cx: &mut Context<Self>) {
+  8903	        if self.models_store.snapshot().status != ModelsStatus::Idle {
+  8904	            return;
+  8905	        }
+  8906	        let load = self.models_store.load();
+  8907	        cx.spawn(async move |this, cx| {
+  8908	            load.refresh.await;
+  8909	            let _ = load.completion.await;
+  8910	            let _ = this.update(cx, |_, cx| cx.notify());
+  8911	        })
+  8912	        .detach();
+  8913	    }
+  8914	
+  8915	    fn request_section_data(&mut self, section: &str, cx: &mut Context<Self>) {
+  8916	        match section {
+  8917	            "account" => self.refresh_account_data(cx),
+  8918	            "models" => {
+  8919	                self.ensure_models_loaded(cx);
+  8920	                self.models_section.update(cx, |section, cx| section.ensure_loaded(cx));
+  8921	            }
+  8922	            "agent-presets" if self.agent_presets.is_none() => self.host_bridge.spawn_rpc_named(
+  8923	                "agentPresets/list",
+  8924	                json!({}),
+  8925	                self.host_events.clone(),
+  8926	            ),
+  8927	            "plugins" if self.plugin_bundles.is_none() => self.host_bridge.spawn_rpc_named(

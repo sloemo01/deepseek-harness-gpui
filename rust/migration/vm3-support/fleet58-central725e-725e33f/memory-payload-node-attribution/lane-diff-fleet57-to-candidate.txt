@@ -1,0 +1,349 @@
+ rust/apps/dsh/src/runtime_boot.rs               |   1 +
+ rust/crates/cordis/src/js_bridge/node_worker.rs | 163 +++++++++++++++++++++++-
+ 2 files changed, 160 insertions(+), 4 deletions(-)
+
+diff --git a/rust/apps/dsh/src/runtime_boot.rs b/rust/apps/dsh/src/runtime_boot.rs
+index 0bfba3b6b..7dc09724c 100644
+--- a/rust/apps/dsh/src/runtime_boot.rs
++++ b/rust/apps/dsh/src/runtime_boot.rs
+@@ -607,8 +607,9 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
+             &node_bridge,
+             (*agents).clone(),
+             subagents,
+             Some(credentials),
++            booted.runtime.get("deepseekAuth"),
+             booted.runtime.get("sandboxPolicy"),
+         );
+     }
+     warnings.extend(
+diff --git a/rust/crates/cordis/src/js_bridge/node_worker.rs b/rust/crates/cordis/src/js_bridge/node_worker.rs
+index b65bc63a4..d6f423a26 100644
+--- a/rust/crates/cordis/src/js_bridge/node_worker.rs
++++ b/rust/crates/cordis/src/js_bridge/node_worker.rs
+@@ -122,8 +122,18 @@ impl Default for NodeJsBridge {
+     }
+ }
+ 
+ impl NodeJsBridge {
++    async fn deepseek_auth_snapshot(&self, route: Option<&Value>) -> Result<Option<Value>, JsBridgeError> {
++        let owner = self.host_service_handler.lock()
++            .expect("host service handler poisoned").clone();
++        match owner {
++            Some(owner) => owner.call("deepseekAuth/snapshot", json!({ "route": route }))
++                .await.map_err(|message| JsBridgeError::RuntimeTransport { message }),
++            None => Ok(None),
++        }
++    }
++
+     pub fn new(config: NodeJsBridgeConfig) -> Self {
+         Self {
+             config,
+             worker: Mutex::new(None),
+@@ -887,15 +897,17 @@ impl JsBridge for NodeJsBridge {
+         agent_id: &str,
+         routing_key: Option<u64>,
+         model_selection: Value,
+     ) -> Result<Vec<String>, JsBridgeError> {
++        let deepseek_auth = self.deepseek_auth_snapshot(model_selection.get("provider")).await?;
+         let response = self
+             .call_worker(
+                 "resolveAgentTools",
+                 json!({
+                     "agentId": agent_id,
+                     "routingKey": routing_key,
+                     "modelSelection": model_selection,
++                    "deepseekAuth": deepseek_auth,
+                 }),
+             )
+             .await?;
+         if !response.ok {
+@@ -982,8 +994,10 @@ impl JsBridge for NodeJsBridge {
+         // Tool bodies legitimately outrun the control-plane timeout; size the
+         // budget from the captured timeoutMs facet where available, bounded
+         // well above the oracle default tool budget.
+         let timeout = Duration::from_secs(300);
++        let deepseek_auth = self.deepseek_auth_snapshot(facts.agent.as_ref()
++            .and_then(|agent| agent.pointer("/session/requestContext/provider"))).await?;
+         let policy_owner = self.host_service_handler.lock()
+             .expect("host service handler poisoned").clone();
+         let sandbox_policy = if let Some(owner) = policy_owner {
+             let agent = facts.agent.as_ref();
+@@ -1009,8 +1023,9 @@ impl JsBridge for NodeJsBridge {
+                     "kind": "execute",
+                     "args": args,
+                     "exec": facts,
+                     "sandboxPolicy": sandbox_policy,
++                    "deepseekAuth": deepseek_auth,
+                 }),
+                 timeout,
+             )
+             .await;
+@@ -1252,8 +1267,30 @@ impl JsBridge for NodeJsBridge {
+             .cloned()
+             .unwrap_or(Value::Null))
+     }
+ 
++    async fn project_tool_meta(
++        &self,
++        callback_id: &str,
++        args: Value,
++        value: Value,
++    ) -> Result<Value, JsBridgeError> {
++        let response = self.call_worker("invoke", json!({
++            "callbackId": callback_id,
++            "kind": "presentationMeta",
++            "args": args,
++            "value": value,
++        })).await?;
++        if response.ok {
++            Ok(response.result)
++        } else {
++            Err(JsBridgeError::RuntimeTransport {
++                message: response.error.map(|error| error.message)
++                    .unwrap_or_else(|| "unknown tool metadata projection failure".to_owned()),
++            })
++        }
++    }
++
+     async fn invoke_llm_adapter(
+         &self,
+         callback_id: &str,
+         operation: &str,
+@@ -2405,8 +2442,15 @@ const workerEvents = {
+         return dispatch();
+       };
+       return Reflect.apply(callback, thisArg, [...args, next]);
+     };
++    if (invocation?.captureFileIntents && args[1] === invocation.exec
++        && (name === 'fs/write-intent' || name === 'fs/edit-intent' || name === 'fs/delete-intent')) {
++      return Promise.resolve(dispatch()).then(async intent => {
++        await hostInvoke('filesystem', 'captureIntent', serviceRegistry.fs.processPath(request));
++        return intent;
++      });
++    }
+     return dispatch();
+   },
+   on(name, listener, options) {
+     const dispose = registerEventListener(name, listener, options, activationContext.getStore()?.ctx ?? null);
+@@ -3096,17 +3140,17 @@ function makeToolsProjection() {
+     return record.executor;
+   };
+   return {
+     __bridgeProjection: 'tools',
+-    async resolveRoute(agent, modelSelection) {
++    async resolveRoute(agent, modelSelection, deepseekAuth) {
+       const readiness = new Map();
+       currentChecks.set(agent, readiness);
+       const conditional = [...registered(agent)].filter(([, record]) => record.when !== undefined);
+       const decisions = await Promise.all(conditional.map(async ([name, record]) => {
+         let available = false;
+         try {
+           available = await invocationContext.run(
+-            { agentId: agent.id, requestContext: modelSelection },
++            { agentId: agent.id, requestContext: modelSelection, deepseekAuth },
+             () => record.when({ agent, modelSelection }),
+           ) === true;
+         } catch (error) {
+           console.error(`cannot resolve availability of ${name} on ${modelSelection.provider}`, error);
+@@ -3150,8 +3194,9 @@ function makeToolsProjection() {
+           outputSchema: sanitizeJson(definition.output?.schema ?? {}),
+           timeoutMs: typeof definition.timeoutMs === 'number' ? definition.timeoutMs : undefined,
+           deferLoading: definition.deferLoading === true ? true : undefined,
+           hasRender: typeof definition.output?.render === 'function',
++          hasPresentationMeta: typeof definition.output?.presentationMeta === 'function',
+         });
+         activation.disposers.push(dispose);
+       }
+       return dispose;
+@@ -4782,8 +4827,75 @@ function makeWebServerProjection(scope) {
+     },
+   };
+ }
+ 
++function makeDeepSeekAuthProjection() {
++  const snapshot = () => {
++    const facts = invocationContext.getStore()?.deepseekAuth;
++    if (!facts) throw new Error('native DeepSeek auth snapshot is unavailable for this operation');
++    return facts;
++  };
++  const routeKind = route => {
++    const facts = snapshot();
++    return route !== undefined && route === facts.route ? (facts.kind ?? undefined) : undefined;
++  };
++  const kinds = request => {
++    if (request.billing && request.billing !== 'auto') return [request.billing];
++    const route = routeKind(request.route);
++    if (route === 'account') return ['account', 'api-key'];
++    if (route === 'api-key') return ['api-key'];
++    return ['api-key', 'account'];
++  };
++  const authCall = async (method, params, signal) => {
++    signal?.throwIfAborted();
++    const result = await hostServiceCall('deepseekAuth/' + method, params);
++    signal?.throwIfAborted();
++    if (result == null) return undefined;
++    if (method !== 'configured' && result.reference === null) delete result.reference;
++    return result;
++  };
++  return {
++    __bridgeProjection: 'deepseekAuth',
++    routeKind,
++    candidates(request) {
++      const { bindings } = snapshot();
++      return kinds(request).filter(kind => request.accepts.includes(kind)).flatMap(kind => {
++        const override = request.connections?.[kind];
++        const binding = bindings[kind];
++        if (!override && binding?.unresolved) {
++          return [{ kind, unresolved: binding.unresolved, error: new Error(binding.error) }];
++        }
++        try {
++          const origin = override ? new URL(override.baseURL).origin : binding?.origin;
++          if (origin === undefined) return [];
++          let endpoint;
++          if ('path' in request.destination) {
++            endpoint = origin + request.destination.path;
++          } else {
++            const destination = new URL(request.destination.url);
++            if (origin !== destination.origin || destination.username || destination.password) return [];
++            endpoint = request.destination.url;
++          }
++          const reference = kind === 'api-key'
++            ? (override ? override.reference ?? 'DEEPSEEK_API_KEY' : binding.reference ?? undefined)
++            : undefined;
++          const params = { request, kind, endpoint, reference };
++          return [{
++            kind, endpoint, reference,
++            configured: () => authCall('configured', params),
++            resolve: signal => authCall('resolve', params, signal),
++          }];
++        } catch (error) {
++          return [{ kind, unresolved: 'connection', error }];
++        }
++      });
++    },
++    authorize(request, signal) {
++      return authCall('authorize', { request }, signal);
++    },
++  };
++}
++
+ function makeCredentialsProjection() {
+   const optional = (promise) => promise.then((value) => value === null ? undefined : value);
+   return {
+     __bridgeProjection: 'credentials',
+@@ -5223,8 +5335,12 @@ function installBridgeProjections(scope, scopeServices) {
+   if (names.includes('credentials') && serviceRegistry.credentials === undefined) {
+     serviceRegistry.credentials = makeCredentialsProjection();
+     serviceOwners.set('credentials', 'bridge-projection');
+   }
++  if (names.includes('deepseekAuth') && serviceRegistry.deepseekAuth === undefined) {
++    serviceRegistry.deepseekAuth = makeDeepSeekAuthProjection();
++    serviceOwners.set('deepseekAuth', 'bridge-projection');
++  }
+   if (names.includes('loader') && serviceRegistry.loader === undefined) {
+     serviceRegistry.loader = getWorkerRootContext().loader;
+     serviceOwners.set('loader', 'bridge-projection');
+   }
+@@ -6408,8 +6524,11 @@ async function handleInvoke(params) {
+     }
+     const content = definition.output.render(args, value);
+     return { content: sanitizeJson(content) };
+   }
++  if (kind === 'presentationMeta') {
++    return sanitizeJson(definition.output?.presentationMeta?.(args, value)) ?? null;
++  }
+   if (typeof definition.execute !== 'function') {
+     throw new Error(`tool callback ${callbackId} has no execute body`);
+   }
+   const controller = new AbortController();
+@@ -6435,8 +6554,9 @@ async function handleInvoke(params) {
+     },
+   });
+   delete execShim.sessionId;
+   delete execShim.cwd;
++  delete execShim.captureFileIntents;
+   const invokeBody = async () => {
+     try {
+       const agentFacts = facts.agent ?? undefined;
+       let agent;
+@@ -6454,24 +6574,32 @@ async function handleInvoke(params) {
+           agent.session.workingDirectory = sessionFacts.workingDirectory;
+           agent.session.header.id = sessionFacts.header?.id;
+         } else {
+           const session = Object.assign({}, sessionFacts);
++          session.requestContext = () => sessionFacts.requestContext ?? undefined;
+           agent = Object.assign({}, agentFacts, { session });
+         }
+         agent.session.requestHeader = () => sessionFacts.requestHeader ?? null;
+       }
+       controller.signal.throwIfAborted();
+       execShim.agent = agent;
+       const workingDirectory = invocationId && agent ? makeWorkingDirectoryProjection({ cwd: facts.cwd }) : undefined;
+       const result = await invocationContext.run(
+-        { invocationId, exec: execShim, workingDirectory, sandboxPolicy: params.sandboxPolicy },
++        { invocationId, exec: execShim, agentId: agent?.id, requestContext: facts.agent?.session?.requestContext ?? undefined,
++          workingDirectory, sandboxPolicy: params.sandboxPolicy, deepseekAuth: params.deepseekAuth,
++          captureFileIntents: facts.captureFileIntents },
+         () => definition.execute(args, execShim),
+       );
+       return {
+         value: sanitizeJson(result),
+         deferredContexts,
+         concludesTurn,
+       };
++    } catch (error) {
++      if (error?.name === 'SandboxEscalationError' && error.code === 'SANDBOX_ESCALATION_REJECTED') {
++        return { sandboxRejection: error.message };
++      }
++      throw error;
+     } finally {
+       if (invocationId) {
+         activeInvocations.delete(invocationId);
+       }
+@@ -7323,9 +7451,9 @@ rl.on('line', async (line) => {
+       result = await handleDispose(params);
+     } else if (method === 'resolveAgentTools') {
+       const agent = mirrorAgent(params.agentId);
+       agent.routingKey = params.routingKey ?? undefined;
+-      result = await serviceRegistry.tools?.resolveRoute(agent, params.modelSelection) ?? [];
++      result = await serviceRegistry.tools?.resolveRoute(agent, params.modelSelection, params.deepseekAuth) ?? [];
+     } else if (method === 'invokePreStep') {
+       result = await handleInvokePreStep(params);
+     } else if (method === 'setWebAppUrl') {
+       webAppUrl = params.url;
+@@ -7845,8 +7973,35 @@ try {
+       || agents.currentInitiator() !== undefined) {
+     throw new Error('conditional tools must follow each agent’s selected route');
+   }
+   removeSearch();
++  installBridgeProjections({ serviceNames: ['deepseekAuth'], services: {} });
++  const auth = serviceRegistry.deepseekAuth;
++  const removeDeepSeekProbe = tools.register({ name: 'deepseek-probe' }, {
++    when: ({ modelSelection }) => {
++      const request = { consumer: 'test', route: modelSelection.provider,
++        billing: 'auto', accepts: ['api-key', 'account'], destination: { path: '/search' } };
++      const candidates = auth.candidates(request);
++      if (candidates[0]?.endpoint !== 'https://official.example/search'
++          || candidates[0]?.reference !== 'TEST_KEY'
++          || auth.candidates({ ...request, destination: { url: 'https://other.example/search' } }).length !== 0
++          || auth.candidates({ ...request, destination: { url: 'https://other.example/search' },
++            connections: { 'api-key': { baseURL: 'https://other.example' } } })[0]?.reference !== 'DEEPSEEK_API_KEY') {
++        throw new Error('DeepSeek request lost its snapshot binding or override');
++      }
++      return candidates.length === 1;
++    },
++  });
++  const bindings = { 'api-key': { origin: 'https://official.example', reference: 'TEST_KEY' },
++    account: { origin: 'https://account.example' } };
++  const [official, otherRoute] = await Promise.all([
++    tools.resolveRoute(announced, { provider: 'official' }, { route: 'official', kind: 'api-key', bindings }),
++    tools.resolveRoute(other, { provider: 'nim' }, { route: 'nim', kind: null, bindings }),
++  ]);
++  if (official.length !== 0 || !sameJson(otherRoute, ['deepseek-probe'])) {
++    throw new Error('DeepSeek projection must isolate concurrent route snapshots');
++  }
++  removeDeepSeekProbe();
+   const agentFiber = mirrorAgent('agent-fiber-test').ctx.fiber;
+   agentFiber.assertActive();
+   const session = applySessionEventsToMirror('agent-fiber-test', { sessionCwd: '/session/workspace' });
+   if (session.header.cwd !== '/session/workspace') throw new Error('native session cwd was not mirrored');

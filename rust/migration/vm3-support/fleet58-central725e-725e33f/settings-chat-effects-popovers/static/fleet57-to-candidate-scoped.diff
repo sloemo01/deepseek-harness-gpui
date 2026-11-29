@@ -1,0 +1,1124 @@
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+index bd5a11265..fd8296071 100644
+--- a/rust/apps/dsh-gpui/src/main.rs
++++ b/rust/apps/dsh-gpui/src/main.rs
+@@ -249,6 +249,7 @@ use dsh_client_ui_sidebar::units::u168a::{
+     self as sidebar_shell, SidebarAction, SidebarPanelMetadata, SidebarState,
+ };
+ use dsh_client_ui_sidebar::units::u168b::official_entry;
++use dsh_client_ui_sidebar_browser::units::u169b::locales as browser_locales;
+ use dsh_client_ui_sidebar_browser::units::u169b::{
+     BrowserController, BrowserState, BrowserTabView, SharedBrowserStore,
+ };
+@@ -1518,6 +1519,7 @@ struct ChatRuntime {
+     /// Latest central-event window awaiting one observer-time engine replacement.
+     /// Superseded windows are dropped unread instead of retaining every raw event.
+     pending_central_events: Option<Vec<CentralEvent>>,
++    pending_trajectory_tail: bool,
+     composer_projections: ComposerProjectionValues,
+     /// Scalar completed-turn evidence refolded with the transcript window.
+     /// Payloads are dropped after assembly; each row keeps only ordering,
+@@ -1648,6 +1650,7 @@ impl ChatRuntime {
+         let central_events = entries.iter().map(runtime_central_event).collect();
+         self.assembler.replace(entries.iter().map(runtime_event));
+         self.pending_central_events = Some(central_events);
++        self.pending_trajectory_tail = false;
+         self.composer_projections = composer_projections;
+         self.revision = self.revision.saturating_add(1);
+     }
+@@ -1656,6 +1659,28 @@ impl ChatRuntime {
+         self.pending_central_events.take()
+     }
+ 
++    fn apply_window_update(
++        &mut self,
++        update: api::SessionEventWindowUpdate,
++        projections: ComposerProjectionValues,
++    ) {
++        match update {
++            api::SessionEventWindowUpdate::Snapshot(window) => {
++                self.replace_window(window.entries, projections);
++                return;
++            }
++            api::SessionEventWindowUpdate::TransientTail { entries, .. } => {
++                for entry in &entries {
++                    self.assembler.apply(runtime_event(entry));
++                }
++                self.pending_trajectory_tail = true;
++                self.revision = self.revision.saturating_add(1);
++            }
++            api::SessionEventWindowUpdate::Unchanged => {}
++        }
++        self.composer_projections = projections;
++    }
++
+     fn begin_text_submission(
+         &mut self,
+         text: String,
+@@ -1883,7 +1908,6 @@ fn install_session_runtime(
+             drop(entity);
+ 
+             let session = binding.session.clone();
+-            let watched_session_id = session_id.clone();
+             cx.spawn(async move |cx| {
+                 // Coalesce synchronous event/projection publication into one
+                 // bounded notification. The latest window is reread once per
+@@ -1908,6 +1932,7 @@ fn install_session_runtime(
+                             if notice.is_none() {
+                                 break;
+                             }
++                            gpui::Timer::after(Duration::from_millis(16)).await;
+                         }
+                         _ = gpui::Timer::after(std::time::Duration::from_secs(1)) => {}
+                     }
+@@ -1921,22 +1946,26 @@ fn install_session_runtime(
+                     if !session_still_active {
+                         break;
+                     }
+-                    let window = source.snapshot();
++                    let update = source.update_since(revision);
+                     let projections = composer_projection_values(&session);
+-                    let events_changed = window.revision != revision;
+                     let projections_changed = last_projections.as_ref() != Some(&projections);
+-                    if !events_changed && !projections_changed {
++                    if matches!(update, api::SessionEventWindowUpdate::Unchanged)
++                        && !projections_changed
++                    {
+                         continue;
+                     }
+-                    revision = window.revision;
++                    revision = match &update {
++                        api::SessionEventWindowUpdate::Unchanged => revision,
++                        api::SessionEventWindowUpdate::TransientTail { revision, .. } => *revision,
++                        api::SessionEventWindowUpdate::Snapshot(window) => window.revision,
++                    };
+                     last_projections = Some(projections.clone());
+-                    let entries = window.entries;
+                     let keep_watching = entity
+                         .update(cx, |runtime, cx| {
+                             if !runtime.owns_session_generation(generation) {
+                                 return false;
+                             }
+-                            runtime.replace_window(entries, projections);
++                            runtime.apply_window_update(update, projections);
+                             cx.notify();
+                             true
+                         })
+@@ -4585,6 +4614,8 @@ struct HarnessShell {
+     terminal_pump_started: bool,
+     browser_store: SharedBrowserStore,
+     browser_views: HashMap<String, Entity<BrowserTabView>>,
++    #[cfg(target_os = "macos")]
++    browser_host: Option<reqwest::Url>,
+     right_tab_menu: Option<String>,
+     right_more_menu_open: bool,
+     right_unpinned_guide_entries: BTreeSet<String>,
+@@ -5136,21 +5167,27 @@ impl HarnessShell {
+         let initial_backend_revision = runtime.read(cx).backend_revision;
+         let launch_backend_error = host_bridge.backend_error.clone();
+         let runtime_subscription = cx.observe(&runtime, |this, runtime, cx| {
+-            let (projections, central_events, revision, state) =
++            let (projections, central_events, trajectory_tail, revision, state) =
+                 runtime.update(cx, |runtime, _| {
+                     (
+                         runtime.composer_projections.clone(),
+                         runtime.take_central_events(),
++                        std::mem::take(&mut runtime.pending_trajectory_tail),
+                         runtime.backend_revision,
+                         runtime.backend_state.clone(),
+                     )
+                 });
+             if let Some(events) = central_events {
+-                let trajectory_events = events.clone();
+-                if let Err(error) = this.central_engine.replace_window(events) {
++                this.sync_trajectory_events(&events, cx);
++                if let Err(error) = this
++                    .central_engine
++                    .replace_window(events.into_iter().filter(|event| !event.transient))
++                {
+                     eprintln!("dsh-gpui: conversation engine rejected window: {error}");
+                 }
+-                this.sync_trajectory_events(&trajectory_events, cx);
++            }
++            if trajectory_tail && this.session_view == NativeSessionView::Trajectory {
++                this.sync_live_trajectory(cx);
+             }
+             if revision != this.backend_revision {
+                 this.backend_revision = revision;
+@@ -6212,6 +6249,8 @@ impl HarnessShell {
+             terminal_pump_started: false,
+             browser_store: Rc::new(RefCell::new(BrowserState::default())),
+             browser_views: HashMap::new(),
++            #[cfg(target_os = "macos")]
++            browser_host: None,
+             right_tab_menu: None,
+             right_more_menu_open: false,
+             right_unpinned_guide_entries: BTreeSet::new(),
+@@ -9646,6 +9685,7 @@ impl HarnessShell {
+     fn open_trajectory_inspect(&mut self, call_id: impl Into<String>, cx: &mut Context<Self>) {
+         self.pending_trajectory_inspect_call_id = Some(call_id.into());
+         self.session_view = NativeSessionView::Trajectory;
++        self.sync_live_trajectory(cx);
+         self.trajectory_table.update(cx, |table, cx| {
+             let mut snapshot = table.snapshot().clone();
+             snapshot.inspect_call_id = self.pending_trajectory_inspect_call_id.clone();
+@@ -9672,6 +9712,20 @@ impl HarnessShell {
+         });
+     }
+ 
++    fn sync_live_trajectory(&mut self, cx: &mut Context<Self>) {
++        let Some(session) = self.runtime.read(cx).session.clone() else {
++            return;
++        };
++        let events: Vec<_> = session
++            .event_source
++            .snapshot()
++            .entries
++            .iter()
++            .map(runtime_central_event)
++            .collect();
++        self.sync_trajectory_events(&events, cx);
++    }
++
+     fn sync_workflow_panels(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+         let nodes = self.central_engine.view_nodes("chat");
+         let mut live = std::collections::HashSet::new();
+@@ -13933,7 +13987,22 @@ impl HarnessShell {
+     }
+ 
+     fn open_browser_page(&mut self) -> String {
+-        self.open_dock_page("browser", "Browser".into())
++        let guide_key = self
++            .active_right_tab()
++            .filter(|tab| tab.guide)
++            .map(|tab| occurrence_key(&tab));
++        let id = uuid::Uuid::new_v4().to_string();
++        let key = self.terminal_sidebar.open_content(
++            "browser",
++            Some(format!("sidebar://browser/{id}")),
++            Some(id),
++            None,
++        );
++        if let Some(guide_key) = guide_key {
++            self.terminal_sidebar.close(&guide_key);
++            self.terminal_sidebar.layout.primary.active = Some(key.clone());
++        }
++        key
+     }
+ 
+     fn ensure_browser_view(&mut self, key: &str, cx: &mut Context<Self>) -> Entity<BrowserTabView> {
+@@ -13948,10 +14017,69 @@ impl HarnessShell {
+             self.browser_store.clone(),
+         );
+         let view = cx.new(|cx| BrowserTabView::new(controller, cx));
++        #[cfg(target_os = "macos")]
++        if let Some(host) = self.browser_host.clone() {
++            let shell = cx.weak_entity();
++            let source_key = key.to_owned();
++            cx.observe(&view, |_, _, cx| cx.notify()).detach();
++            view.update(cx, |view, cx| {
++                view.attach_webkit(
++                    host,
++                    move |url, cx| {
++                        let _ = shell.update(cx, |this, cx| {
++                            if this.right_tab(&source_key).is_none() {
++                                return;
++                            }
++                            let key = this.open_browser_page();
++                            this.ensure_browser_view(&key, cx)
++                                .update(cx, |view, cx| view.load_webkit_url(&url, cx));
++                            cx.notify();
++                        });
++                    },
++                    cx,
++                );
++            });
++        }
+         self.browser_views.insert(key.to_owned(), view.clone());
+         view
+     }
+ 
++    #[cfg(target_os = "macos")]
++    fn sync_browser_host(&mut self) {
++        let host = self.host_bridge.backend.as_ref().and_then(|backend| {
++            let (_, host) = backend.host()?;
++            let ready = host.process()?.ready_receiver();
++            let ready = ready.borrow();
++            reqwest::Url::parse(&ready.as_ref()?.as_ref().ok()?.url).ok()
++        });
++        if host != self.browser_host {
++            self.browser_views.clear();
++            self.browser_host = host;
++        }
++    }
++
++    #[cfg(target_os = "macos")]
++    fn sync_browser_visibility(&mut self, dock_visible: bool, cx: &mut Context<Self>) {
++        let visible = if dock_visible && !self.settings_state.open && self.right_tab_menu.is_none()
++        {
++            let layout = &self.terminal_sidebar.layout;
++            std::iter::once(&layout.primary)
++                .chain(layout.secondary.iter())
++                .chain(layout.floating.values())
++                .filter_map(|pane| self.right_tab_in_pane(pane))
++                .filter(|tab| tab.id == "browser")
++                .map(|tab| occurrence_key(&tab))
++                .collect::<BTreeSet<_>>()
++        } else {
++            BTreeSet::new()
++        };
++        for (key, view) in &self.browser_views {
++            view.update(cx, |view, cx| {
++                view.set_webkit_visible(visible.contains(key), cx)
++            });
++        }
++    }
++
+     /// Begin the oracle's inline terminal-title editor. Dockkit owns the drag
+     /// gesture, so the double-click itself neither starts a drag nor selects the tab twice.
+     fn begin_terminal_rename(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
+@@ -15497,6 +15625,18 @@ impl HarnessShell {
+                 .and_then(|view| view.state.get_snapshot().info);
+             let terminal_title = if tab.guide {
+                 sidebar_copy(cx, "tab.guide.title", &[]).to_string()
++            } else if tab.id == "browser" {
++                self.browser_store
++                    .borrow()
++                    .by_tab
++                    .get(&key)
++                    .and_then(|state| {
++                        dsh_client_ui_sidebar_browser::units::u169b::current_browser_target(Some(state))
++                    })
++                    .map_or_else(
++                        || browser_locales::copy(cx.global::<Catalog>().locale(), "type.label", &[]),
++                        |target| target.title.clone(),
++                    )
+             } else {
+                 host_info
+                     .as_ref()
+@@ -16157,7 +16297,11 @@ impl HarnessShell {
+                 );
+             }
+         } else if active_tab_kind.as_deref() == Some("browser") {
+-            if let Some(key) = active_tab_key.clone() {
++            #[cfg(target_os = "macos")]
++            let ready = self.browser_host.is_some();
++            #[cfg(not(target_os = "macos"))]
++            let ready = false;
++            if let Some(key) = active_tab_key.clone().filter(|_| ready) {
+                 let browser = self.ensure_browser_view(&key, cx);
+                 body = body.child(browser);
+             } else {
+@@ -16479,6 +16623,60 @@ impl HarnessShell {
+                     .child(card_text)
+                     .child(render_shortcut_keys(&[shortcut_modifier, "`"], false, cx)),
+             );
++            #[cfg(target_os = "macos")]
++            {
++                let locale = cx.global::<Catalog>().locale();
++                guide = guide.child(
++                    div()
++                        .id("guide-entry-browser")
++                        .flex()
++                        .items_center()
++                        .gap(px(14.0))
++                        .w(px(380.0))
++                        .max_w_full()
++                        .min_h(px(56.0))
++                        .px(px(20.0))
++                        .py(px(14.0))
++                        .overflow_hidden()
++                        .rounded(px(radius::XL))
++                        .border(px(0.5))
++                        .border_color(p.alias_border_l3)
++                        .bg(p.alias_bg_layer_1)
++                        .cursor_pointer()
++                        .hover(|style| style.bg(p.alias_interactive_bg_hover))
++                        .on_click(cx.listener(|this, _, _, cx| {
++                            this.open_browser_page();
++                            cx.notify();
++                        }))
++                        .child(guide_artwork("guide-browser", 26.0))
++                        .child(
++                            div()
++                                .flex()
++                                .flex_col()
++                                .min_w_0()
++                                .gap(px(3.0))
++                                .child(
++                                    div()
++                                        .text_size(px(14.0))
++                                        .line_height(px(19.6))
++                                        .truncate()
++                                        .child(browser_locales::copy(locale, "guide.title", &[])),
++                                )
++                                .child(
++                                    div()
++                                        .text_size(px(11.0))
++                                        .line_height(px(15.4))
++                                        .text_color(p.alias_label_tertiary)
++                                        .truncate()
++                                        .child(browser_locales::copy(
++                                            locale,
++                                            "guide.description",
++                                            &[],
++                                        )),
++                                ),
++                        ),
++                );
++            }
+             let mut more_card = div()
+                 .id("guide-entry-more-tools")
+                 .relative()
+@@ -19531,6 +19729,9 @@ impl HarnessShell {
+                 })
+                 .on_click(cx.listener(move |this, _, _, cx| {
+                     this.session_view = view;
++                    if view == NativeSessionView::Trajectory {
++                        this.sync_live_trajectory(cx);
++                    }
+                     cx.notify();
+                 }))
+                 .child(label)
+@@ -20572,6 +20773,8 @@ impl Render for HarnessShell {
+             }
+         }
+         self.sync_terminal_session();
++        #[cfg(target_os = "macos")]
++        self.sync_browser_host();
+         let _ = self.ensure_terminal_service(cx);
+         self.ensure_terminal_watch();
+         self.sync_workspace_sessions(cx);
+@@ -20636,6 +20839,8 @@ impl Render for HarnessShell {
+         } else {
+             terminal_width
+         };
++        #[cfg(target_os = "macos")]
++        self.sync_browser_visibility(terminal_draw_width > 0.0, cx);
+         self.right_sidebar.update(cx, |view, _| {
+             view.set_rendered_width((right_sidebar_requested > 0.0).then_some(right_sidebar_width));
+         });
+@@ -21807,6 +22012,49 @@ mod tests {
+         });
+     }
+ 
++    #[test]
++    fn streaming_tail_matches_replay_without_republishing_the_central_window() {
++        let source = api::MutableSessionEventSource::new();
++        let event = |kind: &str, seq, data| {
++            api::SessionEventLikeEntry::Event(api::SessionWireEvent {
++                event_type: kind.into(),
++                seq,
++                time: seq,
++                data,
++                ignorable: None,
++                source_event_seqs: None,
++                surface_op: None,
++            })
++        };
++        let mut entries = vec![
++            event("turn/start", 1, json!({"turn": 1})),
++            event("step/start", 2, json!({"turn": 1, "step": 1})),
++        ];
++        source.replace(entries.clone(), false);
++        let mut runtime = ChatRuntime::default();
++        runtime.replace_window(entries.clone(), ComposerProjectionValues::default());
++        assert!(runtime.take_central_events().is_some());
++
++        for (seq, text) in [(2.1, "thinking"), (2.2, " through it")] {
++            let entry = api::SessionEventLikeEntry::Transient(api::AssistantLiveChunkEvent::new(
++                seq,
++                3,
++                "attempt".into(),
++                1,
++                1,
++                json!({"type": "reasoning-delta", "index": 0, "text": text}),
++            ));
++            source.append(entry.clone());
++            entries.push(entry);
++        }
++        runtime.apply_window_update(source.update_since(1), ComposerProjectionValues::default());
++        assert!(runtime.take_central_events().is_none());
++        assert_eq!(
++            runtime.snapshot(),
++            BrowserTranscriptAssembler::load(entries.iter().map(runtime_event)).snapshot(),
++        );
++    }
++
+     #[gpui::test]
+     async fn session_transcript_has_room_above_the_composer(cx: &mut gpui::TestAppContext) {
+         let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
+diff --git a/rust/crates/client/ui-chat/src/browser.rs b/rust/crates/client/ui-chat/src/browser.rs
+index 06e195906..0568f3c40 100644
+--- a/rust/crates/client/ui-chat/src/browser.rs
++++ b/rust/crates/client/ui-chat/src/browser.rs
+@@ -980,11 +980,17 @@ impl BrowserTranscriptAssembler {
+             push_context_match(&mut context.context.matches, conversation_match);
+             return;
+         }
+-        let state = context.context.state.clone();
+-        if let Some(state) = state {
+-            let mut update_context = context.context.clone();
+-            update_context.state = Some(state);
+-            context.context.state = Some(assistant::update(&update_context, &conversation_match));
++        if exact.event_type == "assistant/live-chunk" {
++            if let Some(chunk) = exact.stream_chunk() {
++                assistant::apply_chunk(
++                    context.context.state.as_mut().expect("state checked above"),
++                    &chunk,
++                    exact.seq,
++                    exact.time,
++                );
++            }
++        } else {
++            context.context.state = Some(assistant::update(&context.context, &conversation_match));
+         }
+         push_context_match(&mut context.context.matches, conversation_match);
+     }
+@@ -1021,10 +1027,7 @@ impl BrowserTranscriptAssembler {
+             push_context_match(&mut context.context.matches, conversation_match);
+             return;
+         }
+-        let state = context.context.state.clone().unwrap_or_default();
+-        let mut update_context = context.context.clone();
+-        update_context.state = Some(state);
+-        context.context.state = Some(tool::update(&update_context, &conversation_match));
++        context.context.state = Some(tool::update(&context.context, &conversation_match));
+         push_context_match(&mut context.context.matches, conversation_match);
+     }
+ 
+@@ -1058,14 +1061,10 @@ impl BrowserTranscriptAssembler {
+             push_context_match(&mut context.context.matches, conversation_match);
+             return;
+         }
+-        let state = context
+-            .context
+-            .state
+-            .clone()
+-            .unwrap_or_else(|| turn_process::initial_turn_process_state(0));
+-        let mut update_context = context.context.clone();
+-        update_context.state = Some(state);
+-        context.context.state = Some(turn_process::update(&update_context, &conversation_match));
++        turn_process::apply_process_event(
++            context.context.state.as_mut().expect("state checked above"),
++            &conversation_match.event,
++        );
+         push_context_match(&mut context.context.matches, conversation_match);
+     }
+ 
+diff --git a/rust/crates/client/ui-chat/src/units/u115a/transcript.rs b/rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+index fcd7ac2e0..28ddb5e8d 100644
+--- a/rust/crates/client/ui-chat/src/units/u115a/transcript.rs
++++ b/rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+@@ -106,6 +106,7 @@ pub enum Row {
+         seq: u64,
+         text: String,
+         language: String,
++        running: bool,
+     },
+     Process {
+         seq: u64,
+@@ -283,12 +284,13 @@ fn push_blocks(
+     streaming: bool,
+     lang: &str,
+ ) {
+-    for b in blocks {
++    for (index, b) in blocks.iter().enumerate() {
+         match b {
+             AssistantBlock::Reasoning(r) if !r.trim().is_empty() => rows.push(Row::Reasoning {
+                 seq,
+                 text: r.clone(),
+                 language: lang.to_owned(),
++                running: streaming && index + 1 == blocks.len(),
+             }),
+             AssistantBlock::Text(s) if !s.trim().is_empty() => rows.push(Row::Assistant {
+                 seq,
+@@ -584,7 +586,7 @@ fn compaction_progress(value: Option<&serde_json::Value>) -> Option<CompactionPr
+ fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang: &str) {
+     match row {
+         BrowserTranscriptRow::Assistant(row) => {
+-            for block in &row.blocks {
++            for (index, block) in row.blocks.iter().enumerate() {
+                 match block {
+                     BrowserAssistantBlock::Text { text } if !text.trim().is_empty() => {
+                         out(Row::Assistant {
+@@ -598,6 +600,7 @@ fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang:
+                             seq: browser_seq(row.anchor_seq),
+                             text: text.clone(),
+                             language: lang.to_owned(),
++                            running: row.status == "running" && index + 1 == row.blocks.len(),
+                         });
+                     }
+                     _ => {}
+@@ -1705,18 +1708,18 @@ fn reasoning_row(
+     seq: u64,
+     text: &str,
+     language: &str,
++    running: bool,
+     interaction: Option<&ProcessRowInteraction>,
+     cx: &App,
+ ) -> gpui::AnyElement {
+     let open = interaction.is_some_and(|state| state.open);
+     let noop: RowCallback = Rc::new(|_, _| {});
+     let toggle = interaction.map_or(noop.clone(), |state| state.toggle.clone());
+-    let model = reasoning_row_model(text, false, open, true);
++    let model = reasoning_row_model(text, running, open, true);
+     let locale = Locale::from_tag(language).unwrap_or_default();
+     render_reasoning_row(
+         &format!("flat-{seq}"),
+         &model,
+-        false,
+         None,
+         toggle,
+         locale,
+@@ -2033,8 +2036,8 @@ fn render_row_impl(
+             seq,
+             text,
+             language,
+-            ..
+-        } => reasoning_row(*seq, text, language, process, cx),
++            running,
++        } => reasoning_row(*seq, text, language, *running, process, cx),
+         Row::Process {
+             seq,
+             title,
+@@ -2273,6 +2276,31 @@ mod tests {
+     use dsh_client_ui_conversation::units::u117a::assembler::{ConversationAssembler, Event};
+     use dsh_ui_prelude::serde_json::json;
+ 
++    #[test]
++    fn only_the_trailing_reasoning_block_shimmers_while_streaming() {
++        let mut rows = Vec::new();
++        let blocks = [
++            AssistantBlock::Reasoning("first".into()),
++            AssistantBlock::Reasoning("second".into()),
++        ];
++        push_blocks(&mut rows, 1, &blocks, true, "en");
++        assert!(matches!(
++            rows.as_slice(),
++            [
++                Row::Reasoning { running: false, .. },
++                Row::Reasoning { running: true, .. }
++            ]
++        ));
++        rows.clear();
++        push_blocks(&mut rows, 1, &blocks, false, "en");
++        assert!(matches!(
++            rows.as_slice(),
++            [
++                Row::Reasoning { running: false, .. },
++                Row::Reasoning { running: false, .. }
++            ]
++        ));
++    }
+     #[test]
+     fn answered_ask_has_a_separate_reply_at_the_result() {
+         let mut assembler = BrowserTranscriptAssembler::new();
+diff --git a/rust/crates/client/ui-chat/src/units/u116b/reasoning.rs b/rust/crates/client/ui-chat/src/units/u116b/reasoning.rs
+index ede3480e2..07210198b 100644
+--- a/rust/crates/client/ui-chat/src/units/u116b/reasoning.rs
++++ b/rust/crates/client/ui-chat/src/units/u116b/reasoning.rs
+@@ -1,11 +1,17 @@
+ //! Assistant reasoning disclosure from `ReasoningRow.tsx`.
+ 
++use std::time::Duration;
++
+ use dsh_client_ui_primitives::units::u130c::{
+     MarkdownCodeLabels, MarkdownLabels, MarkdownRenderOptions, MarkdownVariant, markdown_document,
+ };
+ use dsh_client_ui_primitives::units::u131a::CodeToolbarLabels;
+ use dsh_ui_prelude::gpui::prelude::*;
+-use dsh_ui_prelude::gpui::{AnyElement, App, ElementId, div, px};
++use dsh_ui_prelude::gpui::{
++    Animation, AnimationExt, AnyElement, App, AvailableSpace, Bounds, Element, ElementId,
++    GlobalElementId, InspectorElementId, LayoutId, Pixels, Rgba, Window, div, linear_color_stop,
++    linear_gradient, point, px, relative, size,
++};
+ use dsh_ui_prelude::{ActiveTheme, FluentBuilder, Locale, icon};
+ 
+ use crate::units::u115a::format::reasoning_text;
+@@ -149,7 +155,6 @@ pub fn reasoning_row_model(
+ pub fn render_reasoning_row(
+     key: &str,
+     model: &ReasoningRowModel,
+-    _text_interaction_source: bool,
+     expanded_body: Option<AnyElement>,
+     toggle: RowCallback,
+     locale: Locale,
+@@ -223,57 +228,221 @@ pub fn render_reasoning_row(
+                     .rounded(px(1.0))
+                     .bg(palette.alias_label_caption),
+             )
+-            .child(
+-                div()
++            .child({
++                let line_height = px(7.0 + cx.theme().typography.secondary_size());
++                let mut summary = div()
++                    .relative()
+                     .flex_1()
+                     .min_w_0()
+-                    .truncate()
+-                    .line_height(px(7.0 + cx.theme().typography.secondary_size()))
+-                    .text_color(palette.alias_label_tertiary)
+-                    .when(model.running, |element| {
+-                        element.text_color(palette.alias_label_shimmer)
+-                    })
+-                    .child(model.summary.clone()),
+-            );
++                    .h(line_height)
++                    .line_height(line_height)
++                    .overflow_hidden()
++                    .text_color(header_color)
++                    .child(
++                        div()
++                            .absolute()
++                            .inset_0()
++                            .whitespace_nowrap()
++                            .when(!model.running, |line| line.text_ellipsis())
++                            .child(model.summary.clone()),
++                    );
++                if model.running {
++                    let text = model.summary.clone();
++                    summary = summary.child(div().absolute().inset_0().with_animation(
++                        ElementId::Name(format!("{group}-shimmer").into()),
++                        Animation::new(Duration::from_millis(1500)).repeat(),
++                        move |mut overlay, progress| {
++                            if progress < 2.0 / 3.0 {
++                                let sweep = (progress * 48.0).floor() / 32.0 * 1.3 - 0.3;
++                                for (band, opacity) in
++                                    [0.25, 0.55, 1.0, 0.55, 0.25].into_iter().enumerate()
++                                {
++                                    const BAND_WIDTH: f32 = 0.06;
++                                    let left = sweep + band as f32 * BAND_WIDTH;
++                                    overlay = overlay.child(
++                                        div()
++                                            .absolute()
++                                            .top_0()
++                                            .h_full()
++                                            .left(relative(left))
++                                            .w(relative(BAND_WIDTH))
++                                            .overflow_hidden()
++                                            .child(
++                                                div()
++                                                    .absolute()
++                                                    .top_0()
++                                                    .left(relative(-left / BAND_WIDTH))
++                                                    .whitespace_nowrap()
++                                                    .text_color(Rgba {
++                                                        a: palette.alias_label_shimmer.a * opacity,
++                                                        ..palette.alias_label_shimmer
++                                                    })
++                                                    .child(text.clone()),
++                                            ),
++                                    );
++                                }
++                            }
++                            overlay
++                        },
++                    ));
++                    summary = summary.child(
++                        div()
++                            .absolute()
++                            .top_0()
++                            .right_0()
++                            .bottom_0()
++                            .w(px(48.0))
++                            .bg(linear_gradient(
++                                90.0,
++                                linear_color_stop(
++                                    Rgba {
++                                        a: 0.0,
++                                        ..palette.alias_bg_base
++                                    },
++                                    0.0,
++                                ),
++                                linear_color_stop(palette.alias_bg_base, 1.0),
++                            )),
++                    );
++                }
++                summary
++            });
++    }
++    if model.expanded {
++        header = header.bg(palette.alias_bg_base);
+     }
+     let header = action_control(ElementId::Name(group.into()), header, toggle, cx);
+-    let mut root = div().flex().flex_col().min_w_0().child(header);
++    let header_height = px(24.0 + delta);
++    let root = div().flex().flex_col().min_w_0();
+     if !model.expanded {
+-        root = root.h(px(24.0 + delta));
++        return root.h(header_height).child(header).into_any_element();
+     }
+-    if model.expanded {
+-        let body = expanded_body.unwrap_or_else(|| {
+-            let labels = markdown_labels(locale);
+-            markdown_document(
+-                &model.text,
+-                &MarkdownRenderOptions {
+-                    variant: MarkdownVariant::Compact,
+-                    labels: Some(MarkdownLabels {
+-                        code: MarkdownCodeLabels {
+-                            copy_label: labels.code.copy_label,
+-                            copied_label: labels.code.copied_label,
+-                            toolbar_labels: Some(CodeToolbarLabels {
+-                                code_label: labels.code.toolbar_labels.code_label,
+-                                wrap_label: labels.code.toolbar_labels.wrap_label,
+-                                unwrap_label: labels.code.toolbar_labels.unwrap_label,
+-                            }),
+-                        },
+-                        footnotes: labels.footnotes,
+-                    }),
+-                    ..Default::default()
+-                },
+-                cx,
+-            )
+-        });
+-        root = root.child(div().min_w_0().pl(px(22.0 + delta)).child(body));
++    let body = expanded_body.unwrap_or_else(|| {
++        let labels = markdown_labels(locale);
++        markdown_document(
++            &model.text,
++            &MarkdownRenderOptions {
++                variant: MarkdownVariant::Compact,
++                labels: Some(MarkdownLabels {
++                    code: MarkdownCodeLabels {
++                        copy_label: labels.code.copy_label,
++                        copied_label: labels.code.copied_label,
++                        toolbar_labels: Some(CodeToolbarLabels {
++                            code_label: labels.code.toolbar_labels.code_label,
++                            wrap_label: labels.code.toolbar_labels.wrap_label,
++                            unwrap_label: labels.code.toolbar_labels.unwrap_label,
++                        }),
++                    },
++                    footnotes: labels.footnotes,
++                }),
++                ..Default::default()
++            },
++            cx,
++        )
++    });
++    PinnedReasoning {
++        body: root
++            .child(div().flex_none().h(header_height))
++            .child(div().min_w_0().pl(px(22.0 + delta)).child(body))
++            .into_any_element(),
++        header: header.w_full().into_any_element(),
++    }
++    .into_any_element()
++}
++
++struct PinnedReasoning {
++    body: AnyElement,
++    header: AnyElement,
++}
++
++impl IntoElement for PinnedReasoning {
++    type Element = Self;
++
++    fn into_element(self) -> Self {
++        self
++    }
++}
++
++fn pinned_header_top(bounds: Bounds<Pixels>, clip_top: Pixels, height: Pixels) -> Pixels {
++    clip_top.clamp(bounds.top(), (bounds.bottom() - height).max(bounds.top()))
++}
++
++impl Element for PinnedReasoning {
++    type RequestLayoutState = ();
++    type PrepaintState = ();
++
++    fn id(&self) -> Option<ElementId> {
++        None
++    }
++
++    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
++        None
++    }
++
++    fn request_layout(
++        &mut self,
++        _: Option<&GlobalElementId>,
++        _: Option<&InspectorElementId>,
++        window: &mut Window,
++        cx: &mut App,
++    ) -> (LayoutId, ()) {
++        (self.body.request_layout(window, cx), ())
++    }
++
++    fn prepaint(
++        &mut self,
++        _: Option<&GlobalElementId>,
++        _: Option<&InspectorElementId>,
++        bounds: Bounds<Pixels>,
++        _: &mut (),
++        window: &mut Window,
++        cx: &mut App,
++    ) {
++        self.body.prepaint(window, cx);
++        let header_size = self.header.layout_as_root(
++            size(
++                AvailableSpace::Definite(bounds.size.width),
++                AvailableSpace::MinContent,
++            ),
++            window,
++            cx,
++        );
++        let top = pinned_header_top(
++            bounds,
++            window.content_mask().bounds.top(),
++            header_size.height,
++        );
++        self.header
++            .prepaint_at(point(bounds.left(), top), window, cx);
++    }
++
++    fn paint(
++        &mut self,
++        _: Option<&GlobalElementId>,
++        _: Option<&InspectorElementId>,
++        _: Bounds<Pixels>,
++        _: &mut (),
++        _: &mut (),
++        window: &mut Window,
++        cx: &mut App,
++    ) {
++        self.body.paint(window, cx);
++        self.header.paint(window, cx);
+     }
+-    root.into_any_element()
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+ 
++    #[test]
++    fn expanded_header_sticks_to_the_clip_until_the_reasoning_ends() {
++        let bounds = Bounds::from_corners(point(px(0.0), px(10.0)), point(px(100.0), px(200.0)));
++        assert_eq!(pinned_header_top(bounds, px(0.0), px(24.0)), px(10.0));
++        assert_eq!(pinned_header_top(bounds, px(60.0), px(24.0)), px(60.0));
++        assert_eq!(pinned_header_top(bounds, px(190.0), px(24.0)), px(176.0));
++    }
++
+     #[test]
+     fn first_line_is_physical() {
+         assert_eq!(first_line("abc\ndef"), "abc");
+diff --git a/rust/crates/client/ui-chat/src/units/u120d/assistant.rs b/rust/crates/client/ui-chat/src/units/u120d/assistant.rs
+index 8c9f67557..263ae89d4 100644
+--- a/rust/crates/client/ui-chat/src/units/u120d/assistant.rs
++++ b/rust/crates/client/ui-chat/src/units/u120d/assistant.rs
+@@ -146,6 +146,12 @@ pub fn update_chunk(
+     seq: f64,
+     time: f64,
+ ) -> AssistantState {
++    let mut state = state.clone();
++    apply_chunk(&mut state, chunk, seq, time);
++    state
++}
++
++pub(crate) fn apply_chunk(state: &mut AssistantState, chunk: &StreamChunk, seq: f64, time: f64) {
+     if let StreamChunk::ToolCallDelta { index, name, .. } = chunk {
+         let previous = state.blocks.get(*index).and_then(Option::as_ref);
+         if let Some(AssistantBlock::ToolCall {
+@@ -157,11 +163,11 @@ pub fn update_chunk(
+             && (name.is_none() || name.as_ref() == Some(previous_name))
+             && (state.first_token_time.is_some() || !is_token_delta(chunk))
+         {
+-            return state.clone();
++            return;
+         }
+     }
+ 
+-    let mut blocks = state.blocks.clone();
++    let blocks = &mut state.blocks;
+     let mut changed_index = usize::MAX;
+     let mut previous_visible = false;
+     let mut next_visible = false;
+@@ -169,47 +175,46 @@ pub fn update_chunk(
+     match chunk {
+         StreamChunk::BlockStart { index, block_type } => {
+             changed_index = *index;
+-            ensure_block_slot(&mut blocks, *index);
++            ensure_block_slot(blocks, *index);
+             previous_visible = state.visible_by_index.get(*index).copied().unwrap_or(false);
+             blocks[*index] = Some(empty_assistant_block(block_type));
+             next_visible = block_is_visible(blocks[*index].as_ref());
+         }
+         StreamChunk::TextDelta { index, text } => {
+             changed_index = *index;
+-            ensure_block_slot(&mut blocks, *index);
++            ensure_block_slot(blocks, *index);
+             previous_visible = state.visible_by_index.get(*index).copied().unwrap_or(false);
+-            let previous_block = blocks.get(*index).and_then(Option::as_ref);
+-            let previous_is_text = matches!(previous_block, Some(AssistantBlock::Text { .. }));
+-            let prior = match previous_block {
+-                Some(AssistantBlock::Text { text }) => text.clone(),
+-                _ => String::new(),
+-            };
+-            blocks[*index] = Some(AssistantBlock::Text {
+-                text: format!("{prior}{text}"),
+-            });
+-            next_visible = (previous_is_text && previous_visible) || !text.trim().is_empty();
++            next_visible = match &mut blocks[*index] {
++                Some(AssistantBlock::Text { text: accumulated }) => {
++                    accumulated.push_str(text);
++                    previous_visible
++                }
++                slot => {
++                    *slot = Some(AssistantBlock::Text { text: text.clone() });
++                    false
++                }
++            } || !text.trim().is_empty();
+         }
+         StreamChunk::ReasoningDelta { index, text } => {
+             changed_index = *index;
+-            ensure_block_slot(&mut blocks, *index);
++            ensure_block_slot(blocks, *index);
+             previous_visible = state.visible_by_index.get(*index).copied().unwrap_or(false);
+-            let previous_block = blocks.get(*index).and_then(Option::as_ref);
+-            let previous_is_reasoning =
+-                matches!(previous_block, Some(AssistantBlock::Reasoning { .. }));
+-            let prior = match previous_block {
+-                Some(AssistantBlock::Reasoning { text }) => text.clone(),
+-                _ => String::new(),
+-            };
+-            blocks[*index] = Some(AssistantBlock::Reasoning {
+-                text: format!("{prior}{text}"),
+-            });
+-            next_visible = (previous_is_reasoning && previous_visible) || !text.trim().is_empty();
++            next_visible = match &mut blocks[*index] {
++                Some(AssistantBlock::Reasoning { text: accumulated }) => {
++                    accumulated.push_str(text);
++                    previous_visible
++                }
++                slot => {
++                    *slot = Some(AssistantBlock::Reasoning { text: text.clone() });
++                    false
++                }
++            } || !text.trim().is_empty();
+         }
+         StreamChunk::ToolCallDelta {
+             index, id, name, ..
+         } => {
+             changed_index = *index;
+-            ensure_block_slot(&mut blocks, *index);
++            ensure_block_slot(blocks, *index);
+             previous_visible = state.visible_by_index.get(*index).copied().unwrap_or(false);
+             let previous = blocks.get(*index).and_then(Option::as_ref);
+             let (previous_call, previous_name, previous_args) = match previous {
+@@ -234,42 +239,33 @@ pub fn update_chunk(
+         }
+         StreamChunk::BlockEnd { index, block } => {
+             changed_index = *index;
+-            ensure_block_slot(&mut blocks, *index);
++            ensure_block_slot(blocks, *index);
+             previous_visible = state.visible_by_index.get(*index).copied().unwrap_or(false);
+             let projected = super::events::to_assistant_block(block);
+             next_visible = block_is_visible(Some(&projected));
+             blocks[*index] = Some(projected);
+         }
+         StreamChunk::Usage { usage } => {
+-            let mut next = state.clone();
+-            next.usage = Some(usage.clone());
+-            return next;
++            state.usage = Some(usage.clone());
++            return;
+         }
+-        _ => return state.clone(),
++        _ => return,
+     }
+ 
+-    let visible_blocks =
++    state.visible_blocks =
+         state.visible_blocks - u32::from(previous_visible) + u32::from(next_visible);
+-    let mut visible_by_index = state.visible_by_index.clone();
+     if previous_visible != next_visible && changed_index != usize::MAX {
+-        ensure_visibility_slot(&mut visible_by_index, changed_index);
+-        visible_by_index[changed_index] = next_visible;
++        ensure_visibility_slot(&mut state.visible_by_index, changed_index);
++        state.visible_by_index[changed_index] = next_visible;
+     }
+     let first_token = is_token_delta(chunk);
+-    let mut next = AssistantState {
+-        blocks,
+-        visible_by_index,
+-        visible_blocks,
+-        ..state.clone()
+-    };
+-    if visible_blocks > 0 && state.first_visible_seq.is_none() {
+-        next.first_visible_seq = Some(seq);
+-        next.first_visible_time = Some(time);
++    if state.visible_blocks > 0 && state.first_visible_seq.is_none() {
++        state.first_visible_seq = Some(seq);
++        state.first_visible_time = Some(time);
+     }
+     if first_token && state.first_token_time.is_none() {
+-        next.first_token_time = Some(time);
++        state.first_token_time = Some(time);
+     }
+-    next
+ }
+ 
+ fn event_content_blocks(event: &ConversationEvent) -> Vec<AssistantBlock> {
+diff --git a/rust/crates/client/ui-chat/src/units/u120d/turn_process.rs b/rust/crates/client/ui-chat/src/units/u120d/turn_process.rs
+index 59d6fde2c..d63d7ae78 100644
+--- a/rust/crates/client/ui-chat/src/units/u120d/turn_process.rs
++++ b/rust/crates/client/ui-chat/src/units/u120d/turn_process.rs
+@@ -326,6 +326,11 @@ pub fn update_process_state(
+     event: &ConversationEvent,
+ ) -> TurnProcessState {
+     let mut current = state.clone();
++    apply_process_event(&mut current, event);
++    current
++}
++
++pub(crate) fn apply_process_event(current: &mut TurnProcessState, event: &ConversationEvent) {
+     if event.event_type == "assistant/message" && event.surface_op.as_deref() == Some("append") {
+         let content = event
+             .data
+@@ -354,26 +359,24 @@ pub fn update_process_state(
+         }
+     }
+     let Some(evidence) = process_evidence(event) else {
+-        return current;
++        return;
+     };
+     match evidence {
+         ProcessEvidence::Other { seq } => {
+             if current.other_start_seq.is_some() {
+-                return current;
++                return;
+             }
+             current.other_start_seq = Some(seq);
+             current.control_anchor_seq =
+                 Some(current.control_anchor_seq.unwrap_or(f64::INFINITY).min(seq));
+-            current
+         }
+         ProcessEvidence::Assistant { seq, step } => {
+             if current.assistant_start_by_step.contains_key(&step) {
+-                return current;
++                return;
+             }
+             current.assistant_start_by_step.insert(step, seq);
+             current.control_anchor_seq =
+                 Some(current.control_anchor_seq.unwrap_or(f64::INFINITY).min(seq));
+-            current
+         }
+     }
+ }
+@@ -417,10 +420,11 @@ pub fn update(
+     context: &ConversationNodeContext<TurnProcessState>,
+     conversation_match: &ConversationMatch,
+ ) -> TurnProcessState {
+-    let state = context.state.clone().unwrap_or_else(|| {
++    let mut state = context.state.clone().unwrap_or_else(|| {
+         initial_turn_process_state(conversation_match.event.turn().unwrap_or(0))
+     });
+-    update_process_state(&state, &conversation_match.event)
++    apply_process_event(&mut state, &conversation_match.event);
++    state
+ }
+ 
+ pub fn publication(conversation_match: &ConversationMatch) -> ConversationPublication {

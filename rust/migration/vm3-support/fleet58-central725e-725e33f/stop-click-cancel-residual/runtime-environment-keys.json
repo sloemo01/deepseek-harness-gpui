@@ -1,0 +1,9 @@
+{
+  "recorded_at": "2026-11-29T14:41:51.446094Z",
+  "valid_measurement_env_keys_present": {
+    "NVIDIA_NIM_API_KEY": true,
+    "DEEPSEEK_API_KEY": true
+  },
+  "secret_values_written": false,
+  "note": "Keys were injected only into the exec environment. The valid measurement used NVIDIA_NIM_API_KEY; DEEPSEEK_API_KEY was present only because the earlier auth probe used the deepseek-official route. No secret value was written to artifacts."
+}

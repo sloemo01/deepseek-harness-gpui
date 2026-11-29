@@ -1,0 +1,9 @@
+426:     LegacyAdmission {
+427:         name: "@deepseek-ai/dsh-headless/startup",
+428:         reason: "first-party product compatibility admission pending native factory implementation",
+429:     },
+430:     LegacyAdmission {
+431:         name: "@deepseek-ai/dsh-hmr",
+432:         reason: "first-party product compatibility admission pending native factory implementation",
+433:     },
+434:     LegacyAdmission {

@@ -1,0 +1,91 @@
+{
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "generated_at": "2026-11-29T14:43:27.918012Z",
+  "rows": [
+    {
+      "evidence": "binary-verification.json: dsh and dsh-gpui sha256/size/mtime match build-manifest-copy.json for exact candidate 725e33f29b3c3e336fa9aade145c7de68d95701b; built_at 2026-11-29T14:26:27.184922+00:00",
+      "id": "B1",
+      "status": "pass",
+      "surface": "binary freshness"
+    },
+    {
+      "evidence": "runtime-summary.json lock_acquired_at=2026-11-29T14:42:39.376391Z, lock_release_utc=2026-11-29T14:43:10.666608Z, driver_exit_code=0; /tmp/dsh58-double-escape-cancel-residual removed after the run",
+      "id": "B2",
+      "status": "pass",
+      "surface": "runtime serialization and cleanup"
+    },
+    {
+      "evidence": "session-analysis.json/runtime-actions.jsonl: turn_start=1, request/header events=1, primary_inserted=True, streaming_visible=True, streaming_visible_pixels={\"count\": 1102, \"region\": [435, 65, 576, 623]}",
+      "id": "R1",
+      "status": "pass",
+      "surface": "active live-streaming probe precondition"
+    },
+    {
+      "classification": "residual",
+      "defect": "D1",
+      "evidence": "presses 234.632 ms apart before-to-before (241.301 ms after-to-after); quick_escape_turn_end_reasons=[] and assistant_interrupted=false",
+      "id": "R2",
+      "oracle_expected": "second same-target independent Escape inside the inclusive interval calls the same cancellation path as the stop button",
+      "status": "fail",
+      "surface": "quick double-Escape within 500 ms cancels the active turn"
+    },
+    {
+      "classification": "residual",
+      "defect": "D1/D2",
+      "evidence": "expiry probe timestamps={\"first_before\": \"2026-11-29T14:43:03.031803Z\", \"second_before\": \"2026-11-29T14:43:03.843373Z\", \"third_before\": \"2026-11-29T14:43:04.086435Z\"}; expiry_probe_turn_end_reasons=[]",
+      "id": "R3",
+      "oracle_expected": "after the first interval expires, the next press is a fresh first press; a further press inside its newly read interval cancels",
+      "status": "fail",
+      "surface": "expiry/rearm generation timing: third press pairs with expired second press"
+    },
+    {
+      "classification": "stale-subsumed-by-regression",
+      "defect": "D1/D2",
+      "evidence": "no cancellation occurred, but this is uninformative because no native cancellation path exists at all; static inspection also finds no production reset wiring",
+      "id": "R4",
+      "oracle_expected": "pointer input between presses invalidates the armed first Escape, so the pair does not cancel",
+      "status": "inconclusive",
+      "surface": "pointer/non-Escape reset semantics"
+    },
+    {
+      "classification": "residual",
+      "defect": "D1",
+      "evidence": "static-checks.json check 1; main.rs:9603-9613,10719-10743,20900-20907; no StopSequence/EscapeShortcut/observe_fixed_input production references",
+      "id": "S1",
+      "status": "fail",
+      "surface": "production GPUI shell installs a double-Escape cancellation path"
+    },
+    {
+      "classification": "residual",
+      "defect": "D2",
+      "evidence": "u121c/mod.rs:1-5 exports only contracts; stop.rs and shortcut.rs exist but have no production caller",
+      "id": "S2",
+      "status": "fail",
+      "surface": "u121c stop/shortcut implementation is compiled and wired"
+    },
+    {
+      "classification": "residual-incomplete-even-if-wired",
+      "defect": "D2",
+      "evidence": "shortcut.rs:81-85 fixed interval plus empty release; shortcut.rs:116-121 generation: 0; oracle stop-shortcut.ts:25-30,56-62 uses volatile stopSequenceMs, binding object identity, and watcher release/establishment",
+      "id": "S3",
+      "status": "fail",
+      "surface": "timing/reset/generation oracle parity"
+    },
+    {
+      "classification": "residual-fleet45-R4-native",
+      "defect": "D3",
+      "evidence": "apply.rs:395-406 dead definition; shortcuts.rs:249-267 registers only ui::fixed_commands; fixed.rs:28-52 only move/select/dismiss; native binary lacks response.stop. Adjacent standalone Web catalog row exists at browser_app.rs:8864 but does not fix native GPUI.",
+      "id": "S4",
+      "status": "fail",
+      "surface": "native response.stop fixed shortcut metadata"
+    },
+    {
+      "classification": "residual-fleet45-R5",
+      "defect": "D4",
+      "evidence": "session.rs:609-632 records prompt_error; main.rs has no prompt_error reference, stop_composer writes runtime.error at 13584-13598, InputBarFacts toast None at 19124",
+      "id": "S5",
+      "status": "fail",
+      "surface": "stop failure composer promptError toast"
+    }
+  ]
+}

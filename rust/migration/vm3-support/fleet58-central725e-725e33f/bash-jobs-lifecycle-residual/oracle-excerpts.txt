@@ -1,0 +1,1106 @@
+## packages/shell/tool-bash/src/index.ts:36-60 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+   36	export const inject = ['tools', 'shell', 'systemPrompt', 'shellEnv', 'workingDirectory']
+   37	
+   38	/** Configuration for the bash tool. */
+   39	export interface Config {
+   40	  /**
+   41	   * Expose `run_in_background` while a job registry is composed (default
+   42	   * true); disabled calls are also rejected. Without a registry the tool is
+   43	   * foreground-only regardless.
+   44	   */
+   45	  enableRunInBackground?: boolean
+   46	  /**
+   47	   * Keep a foreground command that reaches its timeout running as a
+   48	   * background job instead of killing it (default true). Applies only while
+   49	   * background execution is available: with `enableRunInBackground` false or
+   50	   * no job registry, the executor's deadline kills the command. A foreground
+   51	   * command the registry refuses at its start (admission or a missing
+   52	   * controller) also runs under the deadline kill.
+   53	   */
+   54	  promoteOnTimeout?: boolean
+   55	}
+   56	
+   57	/** Runtime configuration schema for the bash tool plugin. */
+   58	export const Config: z<Config> = z.object({
+   59	  enableRunInBackground: z.boolean().default(true),
+   60	  promoteOnTimeout: z.boolean().default(true),
+
+## packages/shell/tool-bash/src/index.ts:91-119 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+   91	function rejectUnadvertisedArgs(
+   92	  args: { sandbox_permissions?: string; justification?: string; run_in_background?: boolean },
+   93	  advertised: AdvertisedArgs,
+   94	): void {
+   95	  if (!advertised.escalation && (args.sandbox_permissions !== undefined || (args.justification ?? '').trim() !== '')) {
+   96	    throw new ToolArgsError(['sandbox_permissions and justification are not available in this composition (no sandboxing executor to escalate)'])
+   97	  }
+   98	  if (!advertised.background && args.run_in_background === true) {
+   99	    throw new ToolArgsError(['run_in_background is disabled for this deployment (enableRunInBackground: false)'])
+  100	  }
+  101	}
+  102	
+  103	function validateBashArgs(args: BashToolArgs, effectiveMode: SandboxMode | undefined, advertised: AdvertisedArgs): void {
+  104	  if (args.command.trim().length === 0) {
+  105	    throw new ToolArgsError(['invalid command: expected a non-empty string'])
+  106	  }
+  107	  if (args.description.trim().length === 0) {
+  108	    throw new ToolArgsError(['invalid description: expected a non-empty string'])
+  109	  }
+  110	  if (args.timeoutMs !== undefined && (!Number.isFinite(args.timeoutMs) || args.timeoutMs <= 0)) {
+  111	    throw new ToolArgsError([`invalid timeoutMs: expected a positive number, got ${JSON.stringify(args.timeoutMs)}`])
+  112	  }
+  113	  rejectUnadvertisedArgs(args, advertised)
+  114	  if (args.sandbox_permissions !== undefined && args.sandbox_permissions === effectiveMode) return
+  115	  const justification = args.sandbox_permissions === undefined && args.justification?.trim() === ''
+  116	    ? undefined
+  117	    : args.justification
+  118	  validateEscalationArgs(args.sandbox_permissions, justification)
+  119	}
+
+## packages/shell/tool-bash/src/index.ts:176-183 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+  176	/** Resolve a relative per-call override against the Session's current directory. */
+  177	function resolveWorkdir(modelWorkdir: string | undefined, sessionCwd: string | undefined): string | undefined {
+  178	  if (modelWorkdir === undefined) return sessionCwd
+  179	  if (sessionCwd !== undefined && !isAbsolute(modelWorkdir)) {
+  180	    return `${sessionCwd}${sep}${modelWorkdir}`
+  181	  }
+  182	  return modelWorkdir
+  183	}
+
+## packages/shell/tool-bash/src/index.ts:186-210 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+  186	function canonicalBashResult(result: ShellRunResult, cwd: string) {
+  187	  const output = (stream: ShellRunResult['stdout']) => ({
+  188	    text: stream.text,
+  189	    truncated: stream.truncated,
+  190	    ...stream.spillPath !== undefined ? { spillPath: stream.spillPath } : {},
+  191	  })
+  192	  return {
+  193	    cwd,
+  194	    exitCode: result.exitCode,
+  195	    signal: result.signal,
+  196	    timedOut: result.timedOut,
+  197	    aborted: result.aborted,
+  198	    timeoutMs: result.timeoutMs,
+  199	    stdout: output(result.stdout),
+  200	    stderr: output(result.stderr),
+  201	    ...result.sandbox !== undefined ? {
+  202	      sandbox: {
+  203	        mode: result.sandbox.mode,
+  204	        denied: result.sandbox.denied,
+  205	        ...result.sandbox.enforcement !== undefined ? { enforcement: result.sandbox.enforcement } : {},
+  206	        ...result.sandbox.runnerFailed !== undefined ? { runnerFailed: result.sandbox.runnerFailed } : {},
+  207	      },
+  208	    } : {},
+  209	  }
+  210	}
+
+## packages/shell/tool-bash/src/index.ts:303-412 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+  303	  const bashTool = (jobs: JobRegistry | undefined): ToolDefinition => {
+  304	    const background = jobs !== undefined
+  305	    const promote = background && promoteOnTimeout
+  306	    /** Register the command as a job; the process spawns inside the starter, after admission. */
+  307	    const startJob = (registry: JobRegistry, args: BashToolArgs, exec: ToolExecution, spec: ShellExecSpec): StartedJob => {
+  308	      let proc: ShellExecution | undefined
+  309	      let stopped: string | undefined
+  310	      let hooks: ProcessJobHooks | undefined
+  311	      const id = registry.start({
+  312	        kind: 'bash',
+  313	        label: args.command,
+  314	        toolCall: { callId: exec.callId, rootCallId: exec.rootCallId },
+  315	        ...exec.agent ? { owner: exec.agent.id } : {},
+  316	        output: processSources(() => proc),
+  317	        run: () => {
+  318	          const job = processJob(
+  319	            async (signal) => {
+  320	              proc = await ctx.shell.execute({ ...spec, signal })
+  321	              return proc
+  322	            },
+  323	            started => processOutcome(started, escalationModes),
+  324	          )
+  325	          hooks = job
+  326	          return {
+  327	            done: job.done,
+  328	            // A kill from outside this call (the human's, a parallel job_kill)
+  329	            // reaches the process here; its reason is what the model reads.
+  330	            cancel: (reason) => {
+  331	              stopped = reason
+  332	              job.cancel(reason)
+  333	            },
+  334	          }
+  335	        },
+  336	      })
+  337	      return { id, process: () => proc, stopped: () => stopped, failure: () => hooks?.failure() }
+  338	    }
+  339	    /** Wait on a registered foreground command until it settles or the timeout passes. */
+  340	    const waitOnJob = async (registry: JobRegistry, attached: StartedJob, exec: ToolExecution, spec: ShellExecSpec) => {
+  341	      const owner = exec.agent?.id
+  342	      const timeoutMs = spec.timeoutMs
+  343	      /**
+  344	       * Stop the job on this call's own account and stay on it until it
+  345	       * settles, so the settlement is `awaited` and no completion notice
+  346	       * follows a result this call already carries; the record then leaves
+  347	       * with the call, as the model never saw the id.
+  348	       */
+  349	      const stop = async (reason: string): Promise<JobView> => {
+  350	        registry.kill(attached.id, owner, reason)
+  351	        const settled = await registry.wait(attached.id, timeoutMs, owner)
+  352	        if (settled.status !== 'running' && settled.status !== 'stopping') registry.remove(attached.id, owner)
+  353	        return settled
+  354	      }
+  355	      let view: JobView
+  356	      try {
+  357	        view = await registry.wait(attached.id, timeoutMs, owner, exec.signal)
+  358	      } catch {
+  359	        // A wait on the caller's own live job rejects only for the caller's
+  360	        // abort: the model's call is over, so the command goes with it, as
+  361	        // under the deadline kill.
+  362	        await stop('tool call aborted')
+  363	        throw toolAborted()
+  364	      }
+  365	      if ((view.status === 'running' || view.status === 'stopping') && attached.process() === undefined) {
+  366	        // The wait expired while preparation still ran: nothing is running
+  367	        // to keep, so this is the deadline's preparation timeout, with the
+  368	        // settled empty result the executor's own deadline would have given.
+  369	        await stop('timed out during preparation')
+  370	        return {
+  371	          kind: 'foreground' as const,
+  372	          cwd: spec.workdir,
+  373	          exitCode: null,
+  374	          signal: null,
+  375	          timedOut: true,
+  376	          aborted: false,
+  377	          timeoutMs,
+  378	          stdout: { text: '', truncated: false },
+  379	          stderr: { text: '', truncated: false },
+  380	          ...spec.sandboxPolicy !== undefined ? { sandbox: { mode: spec.sandboxPolicy.mode, denied: false } } : {},
+  381	        }
+  382	      }
+  383	      if (view.status === 'running' || view.status === 'stopping') {
+  384	        // The wait timed out: the job keeps running. One consuming read seeds
+  385	        // the result with the output so far, so `job_output` continues exactly
+  386	        // where this result stops.
+  387	        const read = registry.read(attached.id, owner)
+  388	        return {
+  389	          kind: 'promoted' as const,
+  390	          cwd: spec.workdir,
+  391	          jobId: attached.id,
+  392	          timeoutMs,
+  393	          output: renderJobRead(
+  394	            ringDelta(read.chunks), read.lossy, read.job.output.spillPaths ?? [], attached.process()?.sandbox, escalationModes,
+  395	          ),
+  396	        }
+  397	      }
+  398	      // Settled while the call waited: the model never saw the id, so the
+  399	      // record leaves the registry with this result. The process handle keeps
+  400	      // the split streams and classification the foreground result needs.
+  401	      registry.remove(attached.id, owner)
+  402	      const process = attached.process()
+  403	      // No process was published: the starter failed before the spawn. The
+  404	      // original error keeps its class and code, exactly as the foreground
+  405	      // projection would have rejected; a kill before the spawn has only its detail.
+  406	      if (process === undefined) {
+  407	        const failure = attached.failure()
+  408	        throw failure === undefined ? new Error(view.detail) : launchFailure(failure.error, exec.signal)
+  409	      }
+  410	      const result = await process.result().catch((error: unknown) => { throw launchFailure(error, exec.signal) })
+  411	      const stopped = attached.stopped()
+  412	      return { kind: 'foreground' as const, ...canonicalBashResult(result, spec.workdir), ...stopped !== undefined ? { stopped } : {} }
+
+## packages/shell/tool-bash/src/index.ts:414-435 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+  414	    return defineTool({
+  415	      name: 'bash',
+  416	      description: bashDescription(),
+  417	      parameters: {
+  418	        description: {
+  419	          type: 'string',
+  420	          required: true,
+  421	          description: 'Clear, concise description of what this command does in active voice, '
+  422	            + '5-10 words (shown in the UI). Examples: "ls" → "List files in current directory"; '
+  423	            + '"git status" → "Show working tree status"; "npm install" → "Install package dependencies".',
+  424	        },
+  425	        command: { type: 'string', required: true, description: 'The bash command to execute.' },
+  426	        timeoutMs: {
+  427	          type: 'number',
+  428	          description: promote
+  429	            ? 'Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed.'
+  430	            : 'Timeout in milliseconds. The executor applies its configured default and cap, and kills the command on expiry.',
+  431	        },
+  432	        workdir: { type: 'string', description: 'Working directory for this command. Defaults to the session workspace; a relative path is resolved against it.' },
+  433	        ...background ? {
+  434	          run_in_background: { type: 'boolean' as const, description: 'Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies.' },
+  435	        } : {},
+
+## packages/shell/tool-bash/src/index.ts:449-552 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+  449	      output: {
+  450	        schema: {
+  451	          oneOf: [
+  452	            {
+  453	              type: 'object',
+  454	              additionalProperties: false,
+  455	              properties: BACKGROUND_OUTPUT_PROPERTIES,
+  456	            },
+  457	            {
+  458	              type: 'object',
+  459	              additionalProperties: false,
+  460	              properties: {
+  461	                kind: { type: 'string', required: true, const: 'promoted' },
+  462	                cwd: { type: 'string', required: true },
+  463	                jobId: { type: 'string', required: true },
+  464	                timeoutMs: { type: 'number', required: true },
+  465	                output: { type: 'string', required: true },
+  466	              },
+  467	            },
+  468	            {
+  469	              type: 'object',
+  470	              additionalProperties: false,
+  471	              properties: {
+  472	                kind: { type: 'string', required: true, const: 'foreground' },
+  473	                cwd: { type: 'string', required: true },
+  474	                exitCode: { required: true, oneOf: [{ type: 'integer' }, { type: 'null' }] },
+  475	                signal: { required: true, oneOf: [{ type: 'string' }, { type: 'null' }] },
+  476	                timedOut: { type: 'boolean', required: true },
+  477	                aborted: { type: 'boolean', required: true },
+  478	                stopped: { type: 'string' },
+  479	                timeoutMs: { type: 'number', required: true },
+  480	                stdout: {
+  481	                  type: 'object',
+  482	                  additionalProperties: false,
+  483	                  required: true,
+  484	                  properties: {
+  485	                    text: { type: 'string', required: true },
+  486	                    truncated: { type: 'boolean', required: true },
+  487	                    spillPath: { type: 'string' },
+  488	                  },
+  489	                },
+  490	                stderr: {
+  491	                  type: 'object',
+  492	                  additionalProperties: false,
+  493	                  required: true,
+  494	                  properties: {
+  495	                    text: { type: 'string', required: true },
+  496	                    truncated: { type: 'boolean', required: true },
+  497	                    spillPath: { type: 'string' },
+  498	                  },
+  499	                },
+  500	                sandbox: {
+  501	                  type: 'object',
+  502	                  additionalProperties: false,
+  503	                  properties: {
+  504	                    mode: { type: 'string', required: true },
+  505	                    denied: { type: 'boolean', required: true },
+  506	                    enforcement: { type: 'string' },
+  507	                    runnerFailed: { type: 'boolean' },
+  508	                  },
+  509	                },
+  510	              },
+  511	            },
+  512	          ],
+  513	        },
+  514	        render: (_args, value) => [{
+  515	          type: 'text',
+  516	          text: value.kind === 'background'
+  517	            ? `started background job ${value.jobId}`
+  518	            : value.kind === 'promoted'
+  519	              ? renderPromoted(value)
+  520	              : renderResult(value as { kind: 'foreground' } & ShellRunResult, escalationModes),
+  521	        }],
+  522	        presentationMeta: (_args, value) => ({ cwd: value.cwd }),
+  523	      },
+  524	      async execute(args: BashToolArgs, exec) {
+  525	        // Description is display metadata; workdir defaults to the caller's session.
+  526	        const standingPolicy = resolveSandboxPolicy(exec)
+  527	        validateBashArgs(args, standingPolicy?.mode, { escalation: escalationModes.length > 0, background: backgroundEnabled })
+  528	        const approvedMode = args.sandbox_permissions !== undefined && args.justification !== undefined
+  529	          ? await approveBashEscalation(args.sandbox_permissions, args.justification, exec, standingPolicy)
+  530	          : undefined
+  531	        const policy = approvedMode === undefined
+  532	          ? standingPolicy
+  533	          : { ...(standingPolicy as SandboxExecutionPolicy), mode: approvedMode }
+  534	        const cwd = exec.agent === undefined ? undefined : await ctx.workingDirectory.ensure(exec.agent, exec.signal)
+  535	        const workdir = resolveWorkdir(args.workdir, cwd)
+  536	        const dshEnv = ctx.shellEnv.collect(exec)
+  537	        const request: ShellExecRequest = {
+  538	          command: args.command,
+  539	          ...workdir !== undefined ? { workdir } : {},
+  540	          ...args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {},
+  541	          dshEnv,
+  542	          ...policy !== undefined ? { sandboxPolicy: policy } : {},
+  543	        }
+  544	        if (args.run_in_background === true) {
+  545	          if (jobs === undefined) {
+  546	            throw new ToolContextUnavailableError('background jobs unavailable: load @deepseek-ai/dsh-jobs and @deepseek-ai/dsh-tool-jobs')
+  547	          }
+  548	          // The caller owns cancellation until ctx.jobs commits detached ownership.
+  549	          if (exec.signal.aborted) throw toolAborted()
+  550	          const spec = ctx.shell.resolve({ ...request, onExpiry: 'none' })
+  551	          return { kind: 'background' as const, jobId: startJob(jobs, args, exec, spec).id, cwd: spec.workdir }
+  552	        }
+
+## packages/shell/tool-bash/src/index.ts:514-577 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+  514	        render: (_args, value) => [{
+  515	          type: 'text',
+  516	          text: value.kind === 'background'
+  517	            ? `started background job ${value.jobId}`
+  518	            : value.kind === 'promoted'
+  519	              ? renderPromoted(value)
+  520	              : renderResult(value as { kind: 'foreground' } & ShellRunResult, escalationModes),
+  521	        }],
+  522	        presentationMeta: (_args, value) => ({ cwd: value.cwd }),
+  523	      },
+  524	      async execute(args: BashToolArgs, exec) {
+  525	        // Description is display metadata; workdir defaults to the caller's session.
+  526	        const standingPolicy = resolveSandboxPolicy(exec)
+  527	        validateBashArgs(args, standingPolicy?.mode, { escalation: escalationModes.length > 0, background: backgroundEnabled })
+  528	        const approvedMode = args.sandbox_permissions !== undefined && args.justification !== undefined
+  529	          ? await approveBashEscalation(args.sandbox_permissions, args.justification, exec, standingPolicy)
+  530	          : undefined
+  531	        const policy = approvedMode === undefined
+  532	          ? standingPolicy
+  533	          : { ...(standingPolicy as SandboxExecutionPolicy), mode: approvedMode }
+  534	        const cwd = exec.agent === undefined ? undefined : await ctx.workingDirectory.ensure(exec.agent, exec.signal)
+  535	        const workdir = resolveWorkdir(args.workdir, cwd)
+  536	        const dshEnv = ctx.shellEnv.collect(exec)
+  537	        const request: ShellExecRequest = {
+  538	          command: args.command,
+  539	          ...workdir !== undefined ? { workdir } : {},
+  540	          ...args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {},
+  541	          dshEnv,
+  542	          ...policy !== undefined ? { sandboxPolicy: policy } : {},
+  543	        }
+  544	        if (args.run_in_background === true) {
+  545	          if (jobs === undefined) {
+  546	            throw new ToolContextUnavailableError('background jobs unavailable: load @deepseek-ai/dsh-jobs and @deepseek-ai/dsh-tool-jobs')
+  547	          }
+  548	          // The caller owns cancellation until ctx.jobs commits detached ownership.
+  549	          if (exec.signal.aborted) throw toolAborted()
+  550	          const spec = ctx.shell.resolve({ ...request, onExpiry: 'none' })
+  551	          return { kind: 'background' as const, jobId: startJob(jobs, args, exec, spec).id, cwd: spec.workdir }
+  552	        }
+  553	        // A foreground call is a job the tool waits on, so the command is
+  554	        // visible and killable from the moment it starts and outlives the wait
+  555	        // when the timeout passes. Admission refused at the start (the owner's
+  556	        // job limit, no controller) runs the command under the deadline kill
+  557	        // instead, exactly as a composition without a registry does.
+  558	        if (jobs !== undefined && promote) {
+  559	          const spec = ctx.shell.resolve({ ...request, onExpiry: 'none' })
+  560	          let attached: StartedJob | undefined
+  561	          try {
+  562	            attached = startJob(jobs, args, exec, spec)
+  563	          } catch (error) {
+  564	            ctx.logger.warn(`bash: job registration refused, running in the foreground with the timeout kill instead: ${String(error)}`)
+  565	          }
+  566	          if (attached !== undefined) return waitOnJob(jobs, attached, exec, spec)
+  567	        }
+  568	        const spec = ctx.shell.resolve({ ...request, signal: exec.signal })
+  569	        let result: ShellRunResult
+  570	        try {
+  571	          result = await (await ctx.shell.execute(spec)).result()
+  572	        } catch (error) {
+  573	          throw launchFailure(error, exec.signal)
+  574	        }
+  575	        if (result.aborted) throw toolAborted()
+  576	        return { kind: 'foreground' as const, ...canonicalBashResult(result, spec.workdir) }
+  577	      },
+
+## packages/jobs/tool-jobs/src/index.ts:313-322 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+  313	  // Producers may start work only while a controller is attached.
+  314	  ctx.jobs.attachController('tool-jobs')
+  315	
+  316	  // Cross-call guidance follows the filesystem sections and precedes product sections.
+  317	  ctx.systemPrompt.section({
+  318	    name: 'tool:jobs',
+  319	    order: ctx.systemPrompt.getSectionOrder('TOOL_JOBS'),
+  320	    text: 'Track every background job id you start. You are notified in-session when a job finishes — do not busy-poll or sleep on one; keep working on independent steps and do not duplicate a running job\'s work. Before giving a final answer, collect every still-relevant job with job_output (set wait: true only when you are genuinely blocked on it), and job_kill jobs that stopped mattering.',
+  321	    retirement: 'The background-job tools are no longer available. Their guidance no longer applies.',
+  322	  })
+
+## packages/jobs/tool-jobs/src/index.ts:357-413 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+  357	  // A busy owner is injected: the notice waits in its next-step inbox, which
+  358	  // the turn cannot close over, so jobs settling together cost one step. An
+  359	  // idle owner is woken instead, because an undelivered notice is a completion
+  360	  // the model never learns about. Either way, disposal before delivery
+  361	  // discards it with the owner, and a teardown settlement has no reader left.
+  362	  // A settlement this plugin's own released wait is about to collect is
+  363	  // skipped too, so the model receives it once, in that tool result.
+  364	  //
+  365	  // The registry routes each settlement to the scope this plugin was mounted
+  366	  // under, so a mount under one preset never sees another preset's agents;
+  367	  // this listener owns delivery, not the choice of whom to deliver to.
+  368	  /**
+  369	   * Deliver one settlement that no caller already collected.
+  370	   * @param event - the settlement to announce.
+  371	   */
+  372	  const deliverSettlement = (event: SettledEvent): void => {
+  373	    if (event.cause === 'teardown' || event.job.owner === undefined) return
+  374	    // The destination is the agent registered for the owner session now. An
+  375	    // owned job needed the agent registry to start, so the registry is only
+  376	    // absent here when it left before settlement — and then no inbox is left.
+  377	    const owner = ctx.get('agents')?.get(event.job.owner)
+  378	    if (owner === undefined) return
+  379	    // A stream longer than the bound cannot fit, so the read stays in the
+  380	    // registry. A read whose result makes the notice too long is held for
+  381	    // `job_output`, whose result the tool pipeline bounds and spills.
+  382	    const held = inlineBytes > 0 && event.job.output.total <= inlineBytes
+  383	      ? readBody(ctx.jobs.read(event.job.id, event.job.owner)).text
+  384	      : undefined
+  385	    const inline = held === undefined ? undefined : inlineCompletionNotice(event.job, held, inlineBytes)
+  386	    const message = createUserMessage({
+  387	      content: [{
+  388	        type: 'text',
+  389	        text: inline ?? fitCompletionNotice(event.job),
+  390	      }],
+  391	      source: {
+  392	        kind: 'tool-jobs',
+  393	        form: 'notice',
+  394	        summary: completionSummary(event.job),
+  395	      },
+  396	    })
+  397	    pending.set(event.job.id, {
+  398	      owner: event.job.owner, messageId: message.id, inline: inline !== undefined, ...held === undefined ? {} : { held },
+  399	    })
+  400	    if (delivery === 'wakeup' && owner.status === 'idle') {
+  401	      if (wakeBudget === undefined) {
+  402	        owner.followup(message)
+  403	        return
+  404	      }
+  405	      const spent = spentWakes.get(owner) ?? 0
+  406	      if (spent < wakeBudget) {
+  407	        spentWakes.set(owner, spent + 1)
+  408	        owner.followup(message)
+  409	        return
+  410	      }
+  411	    }
+  412	    owner.inject(message)
+  413	  }
+
+## packages/jobs/tool-jobs/src/index.ts:434-547 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+  434	  ctx.tools.register(defineTool({
+  435	    name: 'job_output',
+  436	    description: 'Read a background job: output since the previous read for stream jobs, or the result of a finished final-output job.',
+  437	    // A timed-out wait returns job state rather than a TOOL_TIMEOUT error, so
+  438	    // this tool owns its deadline instead of using ToolDefinition.timeoutMs.
+  439	    parameters: {
+  440	      job_id: { type: 'string', required: true, description: 'Job id returned by the tool that started the background work.' },
+  441	      wait: { type: 'boolean', description: 'Block until the job finishes or the timeout expires; a timed-out wait leaves the job running. Defaults to false.' },
+  442	      timeout_ms: { type: 'number', description: 'Max wait in milliseconds with wait: true. Defaults to and is capped by configuration.' },
+  443	    },
+  444	    finalizeContent: finalizeJobContent,
+  445	    output: {
+  446	      schema: {
+  447	        type: 'object',
+  448	        additionalProperties: false,
+  449	        properties: {
+  450	          text: { type: 'string', required: true },
+  451	          job: { ...PUBLIC_JOB_SCHEMA, required: true },
+  452	        },
+  453	      },
+  454	      render: (_args, value) => {
+  455	        const body = value.text.length > 0 ? value.text : '(no new output)'
+  456	        const separator = body.endsWith('\n') ? '' : '\n'
+  457	        return [{ type: 'text', text: `${body}${separator}${statusLine(value.job)}` }]
+  458	      },
+  459	    },
+  460	    async execute(args, exec) {
+  461	      const id = validateJobId(args.job_id)
+  462	      if (args.timeout_ms !== undefined && (!Number.isFinite(args.timeout_ms) || args.timeout_ms <= 0)) {
+  463	        throw new ToolArgsError([`invalid timeout_ms: expected a positive number of milliseconds, got ${JSON.stringify(args.timeout_ms)}`])
+  464	      }
+  465	      const jobs = ctx.jobs
+  466	      const agent = exec.agent
+  467	      // A wait this execution ends on next-step input claims the read that
+  468	      // follows it: the claim stays open until that read commits, so a
+  469	      // settlement landing first is delivered by the result, not a notice.
+  470	      // The registry keeps its own abort semantics; this tool's input
+  471	      // controller only ends the wait early, and the catch below reads the
+  472	      // reason from the caller's signals.
+  473	      let endReleasedRead: (() => void) | undefined
+  474	      let releasedBy: string | undefined
+  475	      try {
+  476	        if (args.wait === true) {
+  477	          const input = new AbortController()
+  478	          // FIXME: this treats an inbox insertion whose source is `user` as a
+  479	          // user steer, but the source only says who authored the message: hooks,
+  480	          // subagents, and future hosts also deliver current-step input, and a
+  481	          // plugin may label its own context as `user`. The decision to stop
+  482	          // waiting belongs to the operation that delivered the input, not to
+  483	          // this consumer; a shared steer signal (a broadcast or AbortSignal
+  484	          // raised by the user-input entry points) should let waiters subscribe
+  485	          // and decide locally instead. Tracked in #5965.
+  486	          const checkInput = (): void => {
+  487	            // Only a user-authored message releases the wait. Other current-step
+  488	            // inputs — completion notices and injected context — stay queued for
+  489	            // the next step instead of interrupting a wait the user did not.
+  490	            if (agent === undefined || !agent.inbox.nextStep.some(message => message.source.kind === 'user')) return
+  491	            if (endReleasedRead === undefined) {
+  492	              endReleasedRead = beginReleasedRead(id)
+  493	              releasedBy = 'user steered'
+  494	            }
+  495	            input.abort()
+  496	          }
+  497	          // Subscribe before reading pending input; each parallel wait owns its
+  498	          // listener. The notification follows the durable insertion commit.
+  499	          // FIXME: only this wait stops on the signal. Other blocking waits
+  500	          // (`wait_agent`, future subagent waits) keep waiting for the same
+  501	          // input and need the shared steer signal rather than their own copy of
+  502	          // this release logic. Tracked in #5965.
+  503	          const unsubscribe = agent === undefined ? () => {} : ctx.on('agent/inbox/inserted', ({ agent: subject }) => {
+  504	            if (subject === agent) checkInput()
+  505	          })
+  506	          try {
+  507	            checkInput()
+  508	            await jobs.wait(id, Math.min(args.timeout_ms ?? waitDefault, waitCap), agent?.id, AbortSignal.any([exec.signal, input.signal]))
+  509	          } catch (error) {
+  510	            // The registry reports every abort as a cancellation. A wait this
+  511	            // tool released with its own input controller ends the same way,
+  512	            // so the abort reason is read from the caller's own signal here.
+  513	            if (!input.signal.aborted) throw error
+  514	            // An input released this wait, so the read below carries the
+  515	            // current state; a cancellation leaves no consumer for that read,
+  516	            // and the claim's release delivers the settlement it withheld.
+  517	            if (exec.signal.aborted) {
+  518	              const aborted = new Error('wait aborted')
+  519	              aborted.name = 'AbortError'
+  520	              throw aborted
+  521	            }
+  522	          } finally {
+  523	            unsubscribe()
+  524	          }
+  525	        }
+  526	        const body = readBody(jobs.read(id, exec.agent?.id))
+  527	        // This result carries any settlement the released wait suppressed.
+  528	        if (releasedBy !== undefined) suppressedSettlements.delete(id)
+  529	        const notice = pending.get(id)
+  530	        if (notice !== undefined) {
+  531	          pending.delete(id)
+  532	          // This result covers everything the pending notice reports.
+  533	          ctx.get('agents')?.get(notice.owner)?.inbox.remove(notice.messageId)
+  534	          body.text = `${notice.held ?? ''}${body.text}`
+  535	        }
+  536	        // The result, not the schema, explains an interruption: the model sees
+  537	        // why a running job came back early beside its unchanged progress line.
+  538	        if (releasedBy !== undefined && (body.job.status === 'running' || body.job.status === 'stopping')) {
+  539	          body.job.detail = body.job.detail === undefined ? releasedBy : `${body.job.detail}; ${releasedBy}`
+  540	        }
+  541	        return body
+  542	      } finally {
+  543	        endReleasedRead?.()
+  544	      }
+  545	    },
+  546	    presentCall: args => presentJobCall(`Read output from background job ${args.job_id}`, 'read', args.job_id),
+  547	  }))
+
+## packages/jobs/tool-jobs/src/index.ts:549-615 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+  549	  ctx.tools.register(defineTool({
+  550	    name: 'job_list',
+  551	    description: 'List your background jobs (running and finished) with their ids, kinds, and statuses.',
+  552	    parameters: {},
+  553	    // Listing reads a status snapshot and consumes no output cursor or completion notice.
+  554	    isConcurrencySafe: () => true,
+  555	    output: {
+  556	      schema: { type: 'array', items: PUBLIC_JOB_SCHEMA },
+  557	      render: (_args, jobs) => [{
+  558	        type: 'text',
+  559	        text: jobs.length === 0
+  560	          ? '(no background jobs)'
+  561	          : jobs.map(t => `${t.id} [${t.kind}] ${t.status} — ${t.label}`).join('\n'),
+  562	      }],
+  563	    },
+  564	    execute(_args, exec) {
+  565	      const jobs = ctx.jobs.list(exec.agent?.id)
+  566	      return Promise.resolve(jobs.map(publicJob))
+  567	    },
+  568	    presentCall: () => presentJobCall('List background jobs', 'read'),
+  569	  }))
+  570	
+  571	  ctx.tools.register(defineTool({
+  572	    name: 'job_kill',
+  573	    description: 'Request cancellation of a running background job.',
+  574	    parameters: {
+  575	      job_id: { type: 'string', required: true, description: 'Job id returned by the tool that started the background work.' },
+  576	      reason: { type: 'string', description: 'Optional short reason, recorded in the log and forwarded to the job.' },
+  577	    },
+  578	    finalizeContent: finalizeJobContent,
+  579	    output: {
+  580	      schema: {
+  581	        type: 'object',
+  582	        additionalProperties: false,
+  583	        properties: {
+  584	          outcome: {
+  585	            type: 'string',
+  586	            required: true,
+  587	            enum: ['cancellation-requested', 'already-finished'],
+  588	          },
+  589	          job: { ...PUBLIC_JOB_SCHEMA, required: true },
+  590	        },
+  591	      },
+  592	      render: (_args, value) => [{
+  593	        type: 'text',
+  594	        text: value.outcome === 'already-finished'
+  595	          ? `job ${value.job.id} had already finished ${statusLine(value.job)}`
+  596	          : `requested cancellation of job ${value.job.id}`,
+  597	      }],
+  598	    },
+  599	    execute(args, exec) {
+  600	      const id = validateJobId(args.job_id)
+  601	      const jobs = ctx.jobs
+  602	      const result = jobs.kill(id, exec.agent?.id, args.reason)
+  603	      // The model's own kill is its delivery: the settlement notice would only
+  604	      // repeat what this tool result already said.
+  605	      if (result === 'requested') killedByModel.add(id)
+  606	      // A projection describes current state without consuming pending output.
+  607	      const job = publicJob(jobs.get(id, exec.agent?.id))
+  608	      return Promise.resolve({
+  609	        outcome: result === 'already-finished' ? 'already-finished' as const : 'cancellation-requested' as const,
+  610	        job,
+  611	      })
+  612	    },
+  613	    presentCall: args => presentJobCall(`Kill background job ${args.job_id}`, 'execute', args.job_id),
+  614	  }))
+  615	}
+
+## packages/jobs/jobs-local/src/index.ts:351-386 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+  351	  async wait(id: JobId, timeoutMs: number, caller?: SessionId, signal?: AbortSignal): Promise<JobView> {
+  352	    return this.waitJob(this.expect(id, caller), timeoutMs, signal)
+  353	  }
+  354	
+  355	  remove(id: JobId, caller?: SessionId): void {
+  356	    const job = this.expect(id, caller)
+  357	    if (!isTerminal(job.status)) throw new Error(`job ${id} is still ${job.status}; kill it and wait for settlement before removing it`)
+  358	    this.drop([job])
+  359	  }
+  360	
+  361	  attachController(name: string): () => void {
+  362	    // One token per call keeps duplicate labels independently disposable.
+  363	    const token = Symbol(name)
+  364	    return this.layers.effect(
+  365	      this.ctx,
+  366	      layer => layer.controllers.append(token),
+  367	      { label: 'jobs.attachController()' },
+  368	    )
+  369	  }
+  370	
+  371	  /**
+  372	   * Resolve a spec's owner session to its live Agent. An owned registration
+  373	   * needs the agent registry, and the session must currently have a live
+  374	   * instance: that instance's disposal is what cancels and drops the job.
+  375	   */
+  376	  private resolveOwner(session: SessionId | undefined): Agent | undefined {
+  377	    if (session === undefined) return undefined
+  378	    const agents = this.selfCtx.get('agents')
+  379	    if (agents === undefined) {
+  380	      throw new JobError('background job ownership requires the agent registry (load @deepseek-ai/dsh-agent)', 'JOB_OWNER_REGISTRY_UNAVAILABLE')
+  381	    }
+  382	    const owner = agents.get(session)
+  383	    if (owner === undefined) {
+  384	      throw new JobError(`session "${session}" has no live agent (background job owner must be live)`, 'JOB_OWNER_NOT_LIVE')
+  385	    }
+  386	    return owner
+
+## packages/jobs/jobs-local/src/index.ts:412-429 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+  412	  /** Look up a job and enforce caller access. */
+  413	  private expect(id: JobId, caller?: SessionId): TrackedJob {
+  414	    const job = this.store.get(id)
+  415	    if (job === undefined) throw new JobError(`unknown job ${id}`, 'JOB_NOT_FOUND')
+  416	    this.assertAccess(job, caller)
+  417	    return job
+  418	  }
+  419	
+  420	  /**
+  421	   * The isolation fence: a job with an owner is reachable only by callers
+  422	   * whose session id matches (`!== undefined` semantics — an unowned job is
+  423	   * open, and a caller-less view can never match an owned one).
+  424	   */
+  425	  private assertAccess(job: TrackedJob, caller: SessionId | undefined): void {
+  426	    if (job.owner !== undefined && job.owner.id !== caller) {
+  427	      throw new JobError(`job ${job.id} belongs to another session`, 'JOB_FOREIGN_SESSION')
+  428	    }
+  429	  }
+
+## packages/jobs/jobs-local/src/index.ts:500-544 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+  500	  private killJob(job: TrackedJob, reason?: string): 'requested' | 'already-finished' {
+  501	    if (isTerminal(job.status)) return 'already-finished'
+  502	    // Cancel first so a throw leaves lifecycle state unchanged.
+  503	    job.cancel(reason)
+  504	    job.status = 'stopping'
+  505	    // Last writer wins on purpose: the detail reports the latest kill intent.
+  506	    if (reason !== undefined) job.killReason = reason
+  507	    job.settleCause = 'kill'
+  508	    this.emit({ type: 'stopping', job: this.view(job) }, job.owner)
+  509	    return 'requested'
+  510	  }
+  511	
+  512	  private async waitJob(job: TrackedJob, timeoutMs: number, signal?: AbortSignal): Promise<JobView> {
+  513	    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+  514	      throw new Error(`invalid wait timeout: expected a positive number of milliseconds, got ${JSON.stringify(timeoutMs)}`)
+  515	    }
+  516	    if (!isTerminal(job.status)) {
+  517	      if (signal?.aborted) throw waitAborted()
+  518	      // The scoped deadline distinguishes a successful wait timeout from
+  519	      // caller cancellation and clears its timer on every exit.
+  520	      using d = deadline(signal, timeoutMs, TASK_WAIT_TIMEOUT)
+  521	      await new Promise<void>((resolve, reject) => {
+  522	        const onSettled = (): void => {
+  523	          job.waitResolvers.delete(onSettled)
+  524	          d.signal.removeEventListener('abort', onAbort)
+  525	          resolve()
+  526	        }
+  527	        const onAbort = (): void => {
+  528	          job.waitResolvers.delete(onSettled)
+  529	          // A settled job cannot reach here: settlement releases every waiter
+  530	          // before it announces, and each released waiter detaches this
+  531	          // listener in the same synchronous span, so nothing that reacts to a
+  532	          // settlement can abort a wait the settlement already owed.
+  533	          if (timeoutOf(d.signal, TASK_WAIT_TIMEOUT) !== undefined) {
+  534	            resolve()
+  535	          } else {
+  536	            reject(waitAborted())
+  537	          }
+  538	        }
+  539	        job.waitResolvers.add(onSettled)
+  540	        d.signal.addEventListener('abort', onAbort, { once: true })
+  541	      })
+  542	    }
+  543	    return this.view(job)
+  544	  }
+
+## packages/jobs/jobs-local/src/index.ts:619-650 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+  619	  private settle(job: TrackedJob, outcome: JobOutcome, cause: JobSettleCause, producerReported: boolean): void {
+  620	    if (isTerminal(job.status)) return
+  621	    job.status = outcome.status
+  622	    // A killed settlement carries the recorded kill reason in its detail:
+  623	    // producer facts first (`signal: SIGTERM; cancelled by the user`). A job
+  624	    // that outran its kill request (settled `completed`/`failed`) keeps the
+  625	    // producer detail alone — the reason describes a kill that never landed.
+  626	    if (outcome.status === 'killed' && job.killReason !== undefined) {
+  627	      job.detail = outcome.detail !== undefined
+  628	        ? `${outcome.detail}; ${job.killReason}`
+  629	        : job.killReason
+  630	    } else if (outcome.detail !== undefined) {
+  631	      job.detail = outcome.detail
+  632	    }
+  633	    job.state.progress = undefined
+  634	    job.exitCode = outcome.exitCode
+  635	    job.result = outcome.result
+  636	    job.finishedAt = Date.now()
+  637	    this.recordSessionEvent(job, {
+  638	      finishedAt: job.finishedAt, status: outcome.status, cause, producerReported,
+  639	      ...job.detail !== undefined ? { detail: job.detail } : {},
+  640	    })
+  641	    // Settlement ends the stream: trim to the settled cap before any observer
+  642	    // reads the terminal projection, but never below the bytes the model
+  643	    // cursor has not consumed. A job that finishes before its first model
+  644	    // read keeps everything the live cap retained until that read.
+  645	    job.ring.trim(Math.max(this.settledRetainBytes, job.ring.total - job.modelCursor))
+  646	    const waitResolvers = [...job.waitResolvers]
+  647	    job.waitResolvers.clear()
+  648	    for (const resolveWait of waitResolvers) resolveWait()
+  649	    job.markSettled()
+  650	    this.emit({ type: 'settled', job: this.view(job), cause, awaited: waitResolvers.length > 0 }, job.owner)
+
+## packages/subprocess/subprocess-local/src/spawn.ts:92-157 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+   92	/**
+   93	 * Send `sig` to a detached POSIX process group. Never throws: delivery races
+   94	 * process exit and may run in a timer callback, so failures are contained and
+   95	 * a missing pid is a no-op.
+   96	 * @param pid - the group leader's pid, when the spawn published one.
+   97	 * @param sig - the signal to deliver to the whole group.
+   98	 */
+   99	export function killGroup(pid: number | undefined, sig: NodeJS.Signals): void {
+  100	  if (pid === undefined) return
+  101	  try {
+  102	    process.kill(-pid, sig)
+  103	  } catch (_groupSignalFailed) {
+  104	    // The group may already have exited before delivery (ESRCH); see the contract above.
+  105	  }
+  106	}
+  107	
+  108	/**
+  109	 * Terminate one Windows process tree with `taskkill /T /F`. Contained like
+  110	 * POSIX group signalling — delivery races tree exit, so an absent tree, a
+  111	 * nonzero status, or a missing taskkill binary must not break idempotent
+  112	 * teardown.
+  113	 * @param pid - root process id, when the spawn published one.
+  114	 */
+  115	export function taskkillProcessTree(pid: number | undefined): void {
+  116	  if (pid === undefined || pid <= 0) return
+  117	  // Outcome deliberately unchecked: an already-absent tree (status 128), exit
+  118	  // races, and a missing taskkill binary (spawnSync reports, never throws) are
+  119	  // as tolerable here as ESRCH is for a POSIX group signal.
+  120	  spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], {
+  121	    stdio: 'ignore',
+  122	    windowsHide: true,
+  123	  })
+  124	}
+  125	
+  126	/**
+  127	 * Signal a detached process tree with platform-correct semantics: POSIX
+  128	 * signals the negative process-group id and falls back to the direct child
+  129	 * when the group is gone; Windows terminates the tree via taskkill (any
+  130	 * signal value force-terminates — Node maps signals to TerminateProcess).
+  131	 */
+  132	function signalTree(
+  133	  platform: NodeJS.Platform,
+  134	  pid: number | undefined,
+  135	  sig: NodeJS.Signals,
+  136	  child: ChildProcess,
+  137	  taskkill: (pid: number) => void,
+  138	): void {
+  139	  /* v8 ignore next -- kill/terminate gate on treeAlive(), which is false without a pid; this guard protects direct callers only. */
+  140	  if (pid === undefined) return
+  141	  if (platform === 'win32') {
+  142	    taskkill(pid)
+  143	    return
+  144	  }
+  145	  try {
+  146	    process.kill(-pid, sig)
+  147	  } catch {
+  148	    /* v8 ignore start -- the fallback needs a live child whose group signal fails
+  149	       (EPERM-style), which POSIX CI cannot stage; the swallow keeps teardown idempotent. */
+  150	    try {
+  151	      child.kill(sig)
+  152	    } catch (_childAlreadyExited) {
+  153	      // The direct child already exited; teardown remains idempotent.
+  154	    }
+  155	    /* v8 ignore stop */
+  156	  }
+  157	}
+
+## packages/subprocess/subprocess-local/src/spawn.ts:360-375 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+  360	  const kill = (sig: 'SIGTERM' | 'SIGKILL', cancellationReason?: unknown): void => {
+  361	    if (rangeExitObserved) return
+  362	    launch.owner.signal(sig, cancellationReason)
+  363	  }
+  364	
+  365	  const terminateWithReason = (cancellationReason: unknown): void => {
+  366	    if (rangeExitObserved || terminationStarted) return
+  367	    terminationStarted = true
+  368	    // Keep the shared observation rejection available to waitForExit() without
+  369	    // leaking an unhandled rejection when a caller only invokes terminate().
+  370	    void observeRangeExit().catch(() => {})
+  371	    kill('SIGTERM', cancellationReason)
+  372	    graceTimer = setTimeout(() => {
+  373	      graceTimer = undefined
+  374	      kill('SIGKILL')
+  375	    }, spec.graceMs)
+
+## packages/subprocess/subprocess/src/types.ts:80-102 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+   80	  /** Working directory for the child. */
+   81	  cwd: string
+   82	  /** Per-stream stdio dispositions. */
+   83	  stdio: SubprocessStdio
+   84	  /**
+   85	   * Positive finite grace period in milliseconds, no greater than
+   86	   * `MAX_TIMER_DELAY_MS`, available to the provider's termination procedure
+   87	   * and used for draining still-open collected pipes after the process exits
+   88	   * (an inherited descriptor held by a survivor cannot hold the outcome open
+   89	   * indefinitely). Providers document whether range termination is staged or
+   90	   * immediate.
+   91	   */
+   92	  graceMs: number
+   93	  /**
+   94	   * Abort signal — starts the terminate escalation on the managed range when
+   95	   * it fires. The caller owns deadlines and cause classification; this seam
+   96	   * only reacts to the abort.
+   97	   */
+   98	  signal?: AbortSignal | undefined
+   99	  /**
+  100	   * Explicit environment entries merged onto the implementation's scrubbed
+  101	   * parent base (see `scrubbedParentEnv`), with no namespace validation. A
+  102	   * string is a deliberate caller opt-in, so a forwarded credential-shaped
+
+## packages/shell/shell-env/src/index.ts:155-205 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+  155	    }.bind(this), 'bashEnv.register()')
+  156	    return () => void dispose()
+  157	  }
+  158	
+  159	  /**
+  160	   * Build the trusted `DSH_*` snapshot for one shell tool execution.
+  161	   * @param execution - the current tool execution.
+  162	   * @returns an immutable environment overlay containing built-ins and current contributions.
+  163	   */
+  164	  collect(execution: ToolExecution): DshEnvironment {
+  165	    const values: Record<DshEnvironmentKey, string> = {
+  166	      [DSH_HOME_ENV]: this.dshHome,
+  167	      [DSH_SHELL_KEY]: '1',
+  168	    }
+  169	    // A single-executable application runs its embedded entry instead of a script argument. The
+  170	    // browser worker image answers no `node:sea`, so the module is looked up at run time.
+  171	    const sea = process.getBuiltinModule('node:sea') as typeof import('node:sea') | undefined
+  172	    if (sea === undefined || !sea.isSea()) values[DSH_NODE_EXECUTABLE_KEY] = process.execPath
+  173	    if (execution.agent !== undefined) {
+  174	      values[DSH_SESSION_ID_KEY] = execution.agent.session.header.id
+  175	    }
+  176	    const profile = this.ctx.get('profileContext')
+  177	    if (profile !== undefined) {
+  178	      values[DSH_PROFILE_KEY] = profile.name
+  179	      values[DSH_PROFILE_DIR_KEY] = profile.dir
+  180	      values[DSH_INSTALL_DIR_KEY] = dirname(profile.installAnchor)
+  181	    }
+  182	
+  183	    for (const contributor of [...this.contributors.values()].sort((left, right) => left.name.localeCompare(right.name))) {
+  184	      const resolved = contributor.resolve(execution)
+  185	      for (const [rawKey, value] of Object.entries(resolved)) {
+  186	        const key = rawKey as DshEnvironmentKey
+  187	        if (!Object.hasOwn(contributor.variables, key)) {
+  188	          throw new ShellEnvError(`bash env contributor "${contributor.name}" returned undeclared key "${key}"`, 'SHELL_ENV_CONTRIBUTION_INVALID')
+  189	        }
+  190	        if (typeof value !== 'string') {
+  191	          throw new ShellEnvError(
+  192	            `bash env contributor "${contributor.name}" returned a non-string value for "${key}"`,
+  193	            'SHELL_ENV_CONTRIBUTION_INVALID',
+  194	          )
+  195	        }
+  196	        values[key] = value
+  197	      }
+  198	    }
+  199	
+  200	    return Object.freeze(Object.fromEntries(Object.entries(values).sort(([left], [right]) => left.localeCompare(right))))
+  201	  }
+  202	
+  203	  // TODO(bash-env-list-builtins): Include registry-owned built-ins before diagnostics,
+  204	  // prompt, or UI code treats list() as an exhaustive environment catalog.
+  205	  /**
+
+## packages/session/working-directory/src/index.ts:145-195 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+  145	    })
+  146	  }
+  147	
+  148	  /**
+  149	   * Read the committed directory without filesystem I/O: where relative paths resolve, and the workspace
+  150	   * root of everything that follows the Session's checkout.
+  151	   * @param session - Session whose directory is requested.
+  152	   * @returns the directory of the last Host move, the original project before any, or the deployment
+  153	   * default when none is recorded.
+  154	   */
+  155	  get(session: Session): string {
+  156	    return this.workingDirectoryProjectionHandle.stateOf(session) ?? this.defaultDirectory
+  157	  }
+  158	
+  159	  /**
+  160	   * Validate the current directory and restore the original project when it disappeared.
+  161	   * @param agent - live or unpublished Agent owning the Session.
+  162	   * @param signal - cancellation for filesystem inspection.
+  163	   * @returns the existing directory; recovery is committed before fulfillment. A notice failure is
+  164	   * warned without reverting the committed state.
+  165	   * @throws {@link WorkingDirectoryError} `WORKING_DIRECTORY_UNAVAILABLE` when the original project is also
+  166	   *   unavailable or the service is disposed, or the rejection of a `working-directory/access` listener.
+  167	   */
+  168	  ensure(agent: Agent, signal?: AbortSignal): Promise<string> {
+  169	    return this.serialize(agent, signal, control => this.ctx.waterfall('working-directory/access', { agent, path: null, signal: control }, async () => {
+  170	      const current = this.get(agent.session)
+  171	      const target = await this.ctx.fs.resolve(current, { signal: control })
+  172	      const info = await this.ctx.fs.stat(target, control)
+  173	      control.throwIfAborted()
+  174	      agent.ctx.fiber.assertActive()
+  175	      if (info?.type === 'directory') {
+  176	        if (this.workingDirectoryProjectionHandle.stateOf(agent.session) === null) {
+  177	          agent.session.append('workspace-root/change', { cwd: current })
+  178	        }
+  179	        return current
+  180	      }
+  181	      const original = agent.session.header.cwd ?? this.defaultDirectory
+  182	      const restored = await this.directory(original, original, control, () => new WorkingDirectoryError(
+  183	        `working-directory: directory does not exist: ${JSON.stringify(original)}; the current working directory ${JSON.stringify(current)} is also unavailable`,
+  184	        'WORKING_DIRECTORY_UNAVAILABLE',
+  185	      ))
+  186	      this.commit(agent, restored, true, control)
+  187	      return restored
+  188	    }))
+  189	  }
+  190	
+  191	  /**
+  192	   * Move one Session's directory to `path`. Existing processes keep their directories. Callers are
+  193	   * Host operations that chose the directory; a model-supplied path would move the workspace-write
+  194	   * boundary with it.
+  195	   * @param agent - live or unpublished Agent owning the Session.
+
+## packages/shell/bash-local/src/index.ts:80-110 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+   80	  assertPositiveFinite('timeoutMs', config.timeoutMs.get())
+   81	  assertPositiveFinite('maxTimeoutMs', config.maxTimeoutMs.get())
+   82	  assertPositiveFinite('maxOutputBytes', config.maxOutputBytes.get())
+   83	  assertPositiveFinite('maxSpillBytes', config.maxSpillBytes.get())
+   84	  assertPositiveFinite('graceMs', config.graceMs.get())
+   85	  if (config.graceMs.get() > MAX_TIMER_DELAY_MS) {
+   86	    throw new Error(`bash-local: graceMs must be no greater than ${MAX_TIMER_DELAY_MS}`)
+   87	  }
+   88	}
+   89	
+   90	/**
+   91	 * Local bash executor over `ctx.subprocess`. Bounded output, spill files,
+   92	 * managed-range SIGTERM→SIGKILL escalation, and quiescence are the subprocess
+   93	 * service's mechanics; this executor supplies their configured budgets per spawn, so a
+   94	 * still-running background process stays managed (killed and joined at
+   95	 * composition teardown) even across an executor reload.
+   96	 */
+   97	export class LocalBashExecutor extends ShellExecutor {
+   98	  static inject = ['subprocess']
+   99	
+  100	  static Config = z.object({
+  101	    cwd: z.string().volatile(),
+  102	    timeoutMs: z.number().default(120_000).volatile(),
+  103	    maxTimeoutMs: z.number().default(600_000).volatile(),
+  104	    maxOutputBytes: z.number().default(64_000).volatile(),
+  105	    maxSpillBytes: z.number().default(DEFAULT_MAX_SPILL_BYTES).volatile(),
+  106	    graceMs: z.number().default(DEFAULT_GRACE_MS).volatile(),
+  107	  })
+  108	
+  109	  constructor(ctx: Context, readonly config: Config) {
+  110	    super(ctx)
+
+## packages/shell/bash-local/src/index.ts:145-172 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+  145	      sandboxPolicy: request.sandboxPolicy,
+  146	    }
+  147	  }
+  148	
+  149	  /** Map one resolved bash spec and explicit argv onto a fully-specified subprocess spawn. */
+  150	  // XXX(stateful-shell): evaluate persistent cwd or PTY sessions when workflows require shell state.
+  151	  private spawnSpec(
+  152	    spec: ShellExecSpec,
+  153	    argv: readonly string[],
+  154	    stdoutMaxBytes: number,
+  155	    signal: AbortSignal | undefined,
+  156	  ): SubprocessSpawnSpec {
+  157	    const collect = (maxBytes: number): SubprocessCollect =>
+  158	      ({ maxBytes, spill: { maxBytes: this.config.maxSpillBytes.get() } })
+  159	    return {
+  160	      argv,
+  161	      cwd: spec.workdir,
+  162	      stdio: {
+  163	        stdin: spec.stdin !== undefined ? { data: spec.stdin } : 'ignore',
+  164	        stdout: collect(stdoutMaxBytes),
+  165	        stderr: collect(this.config.maxOutputBytes.get()),
+  166	      },
+  167	      graceMs: this.config.graceMs.get(),
+  168	      signal,
+  169	      // One explicit env map for the seam, layered so the trusted dshEnv
+  170	      // snapshot beats both the caller's env and the terminal overrides; the
+  171	      // subprocess service merges the whole map after its ambient scrub.
+  172	      env: { ...ENV_OVERRIDES, ...spec.env, ...spec.dshEnv },
+
+## packages/core/tools/src/schema.ts:445-459 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+  445	/**
+  446	 * Compile the implicit open parameter object into raw JSON Schema.
+  447	 * @param spec - per-property parameter definitions.
+  448	 * @returns An object-rooted raw schema with no implicit-root openness override.
+  449	 */
+  450	export function parameterSchemaSpecToJsonSchema(spec: ParameterSchemaSpec): ParameterJsonSchema {
+  451	  const compiled = compilePropertyMap(spec, 'parameters')
+  452	  const schema: ParameterJsonSchema = {
+  453	    type: 'object',
+  454	    properties: compiled.properties,
+  455	    ...(compiled.required === undefined ? {} : { required: compiled.required }),
+  456	  }
+  457	  assertSupportedJsonSchema(schema)
+  458	  return schema
+  459	}
+
+## packages/core/tools/tests/tools.spec.ts:2841-2850 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+ 2841	  it('flags a missing required key and a required key present as undefined', () => {
+ 2842	    const spec = { path: { type: 'string', required: true } } satisfies ParameterSchemaSpec
+ 2843	    expect(validateArgs(spec, {})).toEqual(['missing required property "path"'])
+ 2844	    expect(validateArgs(spec, { path: undefined })).toEqual(['missing required property "path"'])
+ 2845	  })
+ 2846	
+ 2847	  it('allows extra keys (no additionalProperties:false) and omitted optionals', () => {
+ 2848	    const spec = { path: { type: 'string', required: true } } satisfies ParameterSchemaSpec
+ 2849	    expect(validateArgs(spec, { path: '/tmp', extra: 1 })).toEqual([])
+ 2850	  })

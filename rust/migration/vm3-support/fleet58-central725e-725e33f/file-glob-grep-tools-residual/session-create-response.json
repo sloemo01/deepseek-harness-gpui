@@ -1,0 +1,36 @@
+{
+  "endpoint": "session/create",
+  "request_body": {
+    "type": "client-request",
+    "rpcId": "globgrep-create-1",
+    "method": "session/create",
+    "payload": {
+      "args": {
+        "request": {
+          "cwd": "/tmp/dsh58-globgrep-eev6h6xa/workspace"
+        }
+      }
+    }
+  },
+  "started_at": "2026-11-29T15:00:48.386257Z",
+  "finished_at": "2026-11-29T15:00:48.392868Z",
+  "http_status": 200,
+  "http_reason": "OK",
+  "headers": {
+    "content-type": "application/json",
+    "content-length": "169",
+    "date": "Sun, 29 Nov 2026 15:00:48 GMT"
+  },
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"globgrep-create-1\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"session-659664d9-0096-4065-952c-5cb91c7f8af9\",\"agentPreset\":\"standard\"}}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "globgrep-create-1",
+    "result": {
+      "ok": true,
+      "value": {
+        "sessionId": "session-659664d9-0096-4065-952c-5cb91c7f8af9",
+        "agentPreset": "standard"
+      }
+    }
+  }
+}

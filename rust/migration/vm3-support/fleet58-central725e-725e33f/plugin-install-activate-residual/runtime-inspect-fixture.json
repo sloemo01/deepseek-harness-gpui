@@ -1,0 +1,40 @@
+{
+  "endpoint": "pluginManager/inspect",
+  "request_body": {
+    "type": "client-request",
+    "rpcId": "a-inspect-fixture",
+    "method": "pluginManager/inspect",
+    "payload": {
+      "args": {
+        "spec": "/tmp/dsh58-plugin-runtime-hzdek1pe/fixture-bundle",
+        "options": {}
+      }
+    }
+  },
+  "started_at": "2026-11-29T14:35:02.937019Z",
+  "finished_at": "2026-11-29T14:35:02.937810Z",
+  "http_status": 200,
+  "http_reason": "OK",
+  "headers": {
+    "content-type": "application/json",
+    "content-length": "280",
+    "date": "Sun, 29 Nov 2026 14:35:02 GMT"
+  },
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"a-inspect-fixture\",\"result\":{\"ok\":true,\"value\":{\"status\":\"accepted\",\"kind\":\"path\",\"name\":\"@fleet58-validation/empty-bundle\",\"version\":\"0.0.1\",\"description\":\"fleet58 zero-row plugin activation persistence fixture\",\"bundle\":true,\"registry\":null}}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "a-inspect-fixture",
+    "result": {
+      "ok": true,
+      "value": {
+        "status": "accepted",
+        "kind": "path",
+        "name": "@fleet58-validation/empty-bundle",
+        "version": "0.0.1",
+        "description": "fleet58 zero-row plugin activation persistence fixture",
+        "bundle": true,
+        "registry": null
+      }
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "behavior_facts": {
+    "candidate_escape_clears_usage": false,
+    "candidate_keyboard_nonheld_enter_space": true,
+    "candidate_panel_has_viewport_clamp_or_scroll": false,
+    "candidate_root_mouse_clears_usage": false,
+    "candidate_stats_escape_clears_usage": false,
+    "candidate_trigger_click_only": true,
+    "candidate_usage_after_closing_gate": true,
+    "candidate_usage_module_has_outside_handler": false,
+    "oracle_capture_click_sibling_close": true,
+    "oracle_clamp_flip_scroll": true,
+    "oracle_escape_any_keydown": true,
+    "oracle_outside_pointerdown": true
+  },
+  "changed_files": [
+    "main"
+  ],
+  "main_function_blocks_unchanged": {
+    "close_drawer_surface": true,
+    "close_stats_popover_on_escape": true,
+    "escape_key_down": true
+  },
+  "ok": true,
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "root_mouse_key_block_unchanged": true,
+  "unchanged_files": [
+    "usage",
+    "turn_tail",
+    "controls",
+    "format",
+    "view115a"
+  ],
+  "usage_toggle_unchanged": true
+}

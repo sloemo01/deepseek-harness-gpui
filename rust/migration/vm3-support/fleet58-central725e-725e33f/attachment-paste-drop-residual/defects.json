@@ -1,0 +1,133 @@
+{
+  "generated_at": "2026-11-29T14:31:27.361199+00:00",
+  "candidate": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "baseline": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "defect_count": 10,
+  "defects": [
+    {
+      "id": "AP-1",
+      "severity": "critical",
+      "classification": "fleet45 residual; residual at 4265dcae; residual at 725e33f2 (composer_view.rs byte-identical)",
+      "title": "Composer clipboard paste ignores every attachment payload, including images",
+      "evidence": [
+        "rust/crates/ui-prelude/src/composer_view.rs:204 reads only cx.read_from_clipboard().and_then(|item| item.text()) (excerpts/candidate-composer-paste.txt)",
+        "candidate-line-scan.txt: no ComposerFileIntake/PasteEvent matches in rust/apps/dsh-gpui/src",
+        "oracle packages/client/ui-conversation/src/client/input/editor/keymap.ts:342-358 handles PASTE_COMMAND clipboard files before text (verified at oracle HEAD 4b399c39)",
+        "oracle packages/client/ui-conversation/src/client/input/file-intake.ts:21-34 extracts clipboard file items"
+      ],
+      "reproduction": "See fleet57 baseline evidence.md and oracle refs; reproduction unchanged because candidate code is byte-identical in all lane-bearing files."
+    },
+    {
+      "id": "AP-2",
+      "severity": "major",
+      "classification": "fleet45 residual; residual at 725e33f2 (file_intake.rs byte-identical, zero production wiring)",
+      "title": "No document-level paste routing to the main/most-recent composer",
+      "evidence": [
+        "rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs byte-identical to fleet57 candidate; still unwired",
+        "candidate-line-scan.txt: no dsh-gpui production construction/listener for ComposerFileIntake or PasteEvent",
+        "oracle packages/client/ui-conversation/src/client/input/file-intake.ts:41-99 installs document focusin/paste routing"
+      ],
+      "reproduction": "See fleet57 baseline evidence.md and oracle refs; reproduction unchanged because candidate code is byte-identical in all lane-bearing files."
+    },
+    {
+      "id": "AP-3",
+      "severity": "major",
+      "classification": "fleet45 residual; residual at 725e33f2 (same two composer-seat-only handlers at main.rs:19934-19941/20493-20500)",
+      "title": "Document-wide drop recognition, full overlay, and blocked feedback remain unwired in the native shell",
+      "evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:19934-19941 and 20493-20500 register only composer-seat ExternalPaths handlers that tint the seat",
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs drag_enter/drop_items state machine has no GPUI production call sites (byte-identical)",
+        "oracle packages/client/ui-attachment/src/client/drop-events.ts:32-94 installs document dragenter/dragover/dragleave/drop listeners",
+        "oracle packages/client/ui-attachment/src/client/ComposerAttachments.tsx:45-61 renders DropOverlay while dragActive"
+      ],
+      "reproduction": "See fleet57 baseline evidence.md and oracle refs; reproduction unchanged because candidate code is byte-identical in all lane-bearing files."
+    },
+    {
+      "id": "AP-4",
+      "severity": "major",
+      "classification": "fleet45 residual; residual at 725e33f2 (intake_composer_paths byte-identical, hash f91db1f8c51bef3f)",
+      "title": "Desktop path-reference classification is bypassed; directories silently vanish",
+      "evidence": [
+        "rust/crates/client/ui-conversation/src/units/u121a/apply.rs classify_file_intake byte-identical; still no production GPUI intake call site (candidate-line-scan.txt)",
+        "rust/apps/dsh-gpui/src/main.rs:13192-13194 production intake does if path.is_dir() { continue; } and byte-uploads every regular file",
+        "oracle packages/client/ui-conversation/src/client/apply.ts:498-538 classifies desktop paths into uploads and file/folder references"
+      ],
+      "reproduction": "See fleet57 baseline evidence.md and oracle refs; reproduction unchanged because candidate code is byte-identical in all lane-bearing files."
+    },
+    {
+      "id": "AP-5",
+      "severity": "minor",
+      "classification": "fleet45 residual; residual at 725e33f2 (u146a/view.rs byte-identical)",
+      "title": "Host-refusal explanation cannot be click/tap pinned",
+      "evidence": [
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:1235-1242 attaches only .tooltip (hover-based); no owner click handler or pinned state",
+        "oracle packages/client/ui-attachment/src/client/ComposerAttachments.tsx:87-109 uses Tooltip openOnClick and explains pinning"
+      ],
+      "reproduction": "See fleet57 baseline evidence.md and oracle refs; reproduction unchanged because candidate code is byte-identical in all lane-bearing files."
+    },
+    {
+      "id": "AP-6",
+      "severity": "major",
+      "classification": "fleet45 residual; residual at 725e33f2 (canonical_store.rs byte-identical; publish_object excerpt md5 1c80b63ef9a3aca95031112eef8fa15d matches fleet57 exactly)",
+      "title": "Attachment object publication lacks oracle-grade integrity/immutability/durability for image/general object paths",
+      "evidence": [
+        "rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:111-148 publish_object returns success on metadata existence without rehashing, writes through rename without fsynced immutable hard-link publication, does not make objects read-only",
+        "canonical_store.rs:184-198 sync_ancestors_below_root stops before syncing the root/home boundary",
+        "oracle packages/attachment/attachment-local/src/file-store.ts:93-140 uses publishImmutableObject/publishImmutableAlias",
+        "oracle packages/attachment/attachment-local/src/store.ts:155-227 documents durable-home and immutable-object publication"
+      ],
+      "reproduction": "See fleet57 baseline evidence.md and oracle refs; reproduction unchanged because candidate code is byte-identical in all lane-bearing files."
+    },
+    {
+      "id": "AP-7",
+      "severity": "minor",
+      "classification": "fleet45 residual; residual at 725e33f2 (u146a/view.rs byte-identical)",
+      "title": "Pure-horizontal wheel pans over the chip rail are consumed",
+      "evidence": [
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:1299 special-cases delta_y == 0. && delta_x != 0. and stops propagation",
+        "rust/crates/client/ui-attachment/src/units/u146a/mod.rs correct helper returns None for delta_y == 0 (byte-identical)",
+        "oracle packages/client/ui-attachment/src/AttachmentRail.tsx:100-122 returns when event.deltaY === 0 so pure horizontal pans stay native"
+      ],
+      "reproduction": "See fleet57 baseline evidence.md and oracle refs; reproduction unchanged because candidate code is byte-identical in all lane-bearing files."
+    },
+    {
+      "id": "AP-8",
+      "severity": "major",
+      "classification": "fleet50/fleet52 regression versus fleet45; residual at 725e33f2 (main.rs has zero can_accept_drop occurrences; intake byte-identical)",
+      "title": "Composer drop does not honor the can_accept_drop/machine-busy gate",
+      "evidence": [
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs computes can_accept_drop including upload denial, file-intake availability, lock, and machine_busy (byte-identical)",
+        "rust/apps/dsh-gpui/src/main.rs:19934-19941/20493-20500 unconditionally advertises/accepts ExternalPaths; candidate-line-scan.txt: 0 occurrences of can_accept_drop in main.rs",
+        "rust/apps/dsh-gpui/src/main.rs intake_composer_paths (13106+) has no input phase/can_accept_drop check",
+        "oracle packages/client/ui-conversation/src/client/apply.ts:498-503 rejects drops while adjudicating/submitting/sending (verified at oracle HEAD)"
+      ],
+      "reproduction": "See fleet57 baseline evidence.md and oracle refs; reproduction unchanged because candidate code is byte-identical in all lane-bearing files."
+    },
+    {
+      "id": "AP-9",
+      "severity": "major",
+      "classification": "fleet50/fleet52 regression versus fleet45; residual at 725e33f2 (failure/echo lines verbatim at main.rs:1372,1481-1482,13060,13457)",
+      "title": "Upload failure reasons/host refusals are discarded and failure copy is wrong",
+      "evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:1481-1482 maps typed upload failure to error.message/error.to_string",
+        "main.rs:1372 NativeComposerAttachment stores failure: Option<String>; every failure retryable",
+        "main.rs:13060 sets projection.refusal = None; main.rs:13457 uses file.stillUploading for held uploads",
+        "oracle packages/client/ui-conversation/src/client/service.ts:423-428 preserves refusal reason/details",
+        "oracle packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:118-122 selects file.uploadFailed or localized refusal copy"
+      ],
+      "reproduction": "See fleet57 baseline evidence.md and oracle refs; reproduction unchanged because candidate code is byte-identical in all lane-bearing files."
+    },
+    {
+      "id": "AP-10",
+      "severity": "major",
+      "classification": "fleet50/fleet52 regression versus fleet45; residual at 725e33f2 (echo construction verbatim at main.rs:13486)",
+      "title": "Submitted file echo uses the transient receipt id as attachmentId and drops the durable returned file reference",
+      "evidence": [
+        "rust/crates/client/file-upload/src/units/u167a/types.rs receipt carries receipt_id plus durable file FileAttachmentRef (byte-identical)",
+        "rust/apps/dsh-gpui/src/main.rs:13486 constructs echo FileAttachmentRef with id=attachment.receipt_id.clone().unwrap_or_default() and local pre-upload metadata",
+        "oracle packages/client/ui-conversation/src/client/service.ts:259-275 uses storedFileOf(attachment) for echo and receiptId only for transport"
+      ],
+      "reproduction": "See fleet57 baseline evidence.md and oracle refs; reproduction unchanged because candidate code is byte-identical in all lane-bearing files."
+    }
+  ]
+}

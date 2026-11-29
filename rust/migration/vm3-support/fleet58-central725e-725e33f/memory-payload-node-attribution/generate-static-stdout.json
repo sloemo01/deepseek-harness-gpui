@@ -1,0 +1,12 @@
+{
+  "wrote": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/memory-payload-node-attribution",
+  "candidate": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "admission_counts": {
+    "fleet45": 134,
+    "fleet53": 177,
+    "fleet57": 176,
+    "candidate": 176
+  },
+  "candidate_equals_fleet57": true
+}

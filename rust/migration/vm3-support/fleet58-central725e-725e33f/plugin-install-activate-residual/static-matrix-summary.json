@@ -1,0 +1,17 @@
+{
+  "generated_at": "2026-11-29T14:31:59.644712Z",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "previous_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "defect_count": 19,
+  "byte_identical_core_surfaces": {
+    "manager": true,
+    "gpui": true,
+    "operations": true,
+    "catalog": true
+  },
+  "notes": [
+    "All defect entries were re-measured against exact git objects at the candidate; fleet57 artifacts were used only as the baseline defect inventory.",
+    "app-boot/runtime drift was inspected at exact candidate: relevant drift is DeepSeek auth bridging in agent_plane_bridge/deepseek_auth_bridge/runtime_boot; no hmr/Hmr factory or plugin-manager behavior changed."
+  ]
+}

@@ -1,0 +1,41 @@
+9378:         }
+9379:         cx.notify();
+9380:     }
+9381: 
+9382:     fn shortcut_modal(&self, cx: &App) -> Option<String> {
+9383:         if self.account_ui.read(cx).overlay_blocks_shell() {
+9384:             return Some("other".to_owned());
+9385:         }
+9386:         self.settings_state.open.then(|| "settings".to_owned())
+9387:     }
+9388: 
+9389:     fn shortcut_region(&self, window: &Window, cx: &App) -> ShortcutRegion {
+9390:         if self.terminal_focus.contains_focused(window, cx) {
+9391:             return ShortcutRegion::Terminal;
+9392:         }
+9393:         let composer_focus = self.composer.read(cx).editor().read(cx).focus_handle(cx);
+9394:         if composer_focus.contains_focused(window, cx)
+9395:             || self.operation_focus.contains_focused(window, cx)
+9396:         {
+9397:             return ShortcutRegion::Editable;
+9398:         }
+9399:         ShortcutRegion::Page
+9400:     }
+9401: 
+9402:     fn shortcut_context(
+9403:         &self,
+9404:         source: ShortcutSource,
+9405:         window: &Window,
+9406:         cx: &App,
+9407:     ) -> ShortcutContext {
+9408:         ShortcutContext {
+9409:             source: Some(source),
+9410:             region: self.shortcut_region(window, cx),
+9411:             modal: self.shortcut_modal(cx),
+9412:             target: None,
+9413:         }
+9414:     }
+9415: 
+9416:     fn shortcut_key_down(
+9417:         &mut self,
+9418:         event: &KeyDownEvent,

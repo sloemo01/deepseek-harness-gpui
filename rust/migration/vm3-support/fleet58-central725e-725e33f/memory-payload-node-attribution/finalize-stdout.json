@@ -1,0 +1,7 @@
+{
+  "wrote": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/memory-payload-node-attribution/result.json",
+  "status": "fail",
+  "defect_count": 3,
+  "tree_peak_mib": 975.0,
+  "worker_mib": 202.9
+}

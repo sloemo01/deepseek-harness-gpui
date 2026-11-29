@@ -1,0 +1,13 @@
+{
+  "old_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "file": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+  "block": "makeAgentsProjection",
+  "old_sha256": "cb2028882f595623685049318bc80782a3ad6acbf664ed56816c563a3acb4832",
+  "candidate_sha256": "cb2028882f595623685049318bc80782a3ad6acbf664ed56816c563a3acb4832",
+  "byte_identical": true,
+  "old_line_start": 2844,
+  "candidate_line_start": 2888,
+  "oracle_required_method": "turnBoundaryOf",
+  "method_present_in_block": false
+}

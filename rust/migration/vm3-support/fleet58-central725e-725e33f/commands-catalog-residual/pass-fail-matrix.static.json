@@ -1,0 +1,44 @@
+[
+  {
+    "surface": "oracle catalog metadata",
+    "expected": "exact six registrations with oracle input normalization",
+    "actual": "all six oracle literals present and ordered compact/export/feedback/goal/permission/plan",
+    "status": "pass"
+  },
+  {
+    "surface": "embedded oracle payloads",
+    "expected": "candidate embedded TS payload sources byte-identical to oracle for six plugins, registry, and bundle patches",
+    "actual": "9/9 byte-identical",
+    "status": "pass"
+  },
+  {
+    "surface": "candidate descriptor sort/wire shape",
+    "expected": "name-sorting and camelCase optional-field omission mirror oracle",
+    "actual": "CommandRuntime.list_with_preset sorts by name; descriptor/input optional fields skip absent values",
+    "status": "pass"
+  },
+  {
+    "surface": "commands/list no-404 control flow",
+    "expected": "dispatcher implements commands/list and desktop router derives routes from dispatcher inventory",
+    "actual": "endpoint implemented and inventory-derived route registration present; 404 remains only for unregistered endpoint",
+    "status": "pass"
+  },
+  {
+    "surface": "profile command registration seam",
+    "expected": "legacy command plugin captures register into the profile commands service runtime",
+    "actual": "CommandsPlugin provides one runtime and CommandRuntimeMirror registers captures into that same runtime",
+    "status": "pass"
+  },
+  {
+    "surface": "fleet54 disconnected registry seam",
+    "expected": "desktop extracts the booted profile commands service and injects it into BrowserBackend; endpoint reads that live registry",
+    "actual": "exact candidate has extraction, DesktopProfileRuntime.commands, BrowserBackendOptions.command_runtime injection, and endpoint live read",
+    "status": "pass"
+  },
+  {
+    "surface": "commands/list exact six-command catalog",
+    "expected": "fresh runtime result.value exactly equals oracle-catalog.expected.json",
+    "actual": "deferred to runtime comparison; static reachability alone cannot prove membership/scoping",
+    "status": "runtime-owned"
+  }
+]

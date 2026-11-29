@@ -1,0 +1,315 @@
+{
+  "checks": [
+    {
+      "check": "exact candidate/oracle source readable through git show",
+      "result": "pass",
+      "evidence": "candidate 725e33f29b3c3e336fa9aade145c7de68d95701b; oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+    },
+    {
+      "check": "base tool-fs composition matches oracle byte-for-byte",
+      "result": "pass",
+      "evidence": {
+        "candidate_sha256": "cae6aef58a73612e27761348d1a2d4e2e32250951790c521ff7333469e7eaabf",
+        "oracle_sha256": "cae6aef58a73612e27761348d1a2d4e2e32250951790c521ff7333469e7eaabf"
+      }
+    },
+    {
+      "check": "JS capture now records presentationMeta presence but still omits presenters/concurrency",
+      "result": "fail-static-mechanical",
+      "evidence": {
+        "capture_line": 3188,
+        "has_presentation_meta_line": 3198,
+        "omitted_in_capture_block": [
+          "presentCall",
+          "presentResult",
+          "isConcurrencySafe"
+        ],
+        "candidate_ref": "rust/crates/cordis/src/js_bridge/node_worker.rs:3188-3206",
+        "oracle_ref": "packages/core/tools/src/schema.ts:568-630"
+      },
+      "defect": "RWE-NEW-02/RWE-03-presenters"
+    },
+    {
+      "check": "Rust JsToolCapture carries has_presentation_meta but no presenter/concurrency fields",
+      "result": "fail-static-mechanical",
+      "evidence": {
+        "struct_line": 428,
+        "has_presentation_meta_line": 443,
+        "omitted": [
+          "present_call",
+          "present_result",
+          "is_concurrency_safe"
+        ],
+        "candidate_ref": "rust/crates/cordis/src/js_bridge/mod.rs:428-445"
+      },
+      "defect": "RWE-NEW-02/RWE-03-presenters"
+    },
+    {
+      "check": "native mirror projects presentationMeta through worker callback",
+      "result": "pass-changed",
+      "evidence": {
+        "mirror_line": 308,
+        "rust_projection_line": 1271,
+        "worker_kind_line": 6528,
+        "candidate_refs": [
+          "rust/crates/core/tools/src/units/u022a/js_mirror.rs:308-317",
+          "rust/crates/cordis/src/js_bridge/node_worker.rs:6528-6530"
+        ]
+      },
+      "defect": "RWE-03-meta"
+    },
+    {
+      "check": "native mirror still hardcodes presenters and concurrency absent",
+      "result": "fail-static-mechanical",
+      "evidence": {
+        "candidate_ref": "rust/crates/core/tools/src/units/u022a/js_mirror.rs:333-335",
+        "oracle_ref": "packages/fs/tool-fs/src/read.ts:137"
+      },
+      "defect": "RWE-NEW-02/RWE-03-presenters"
+    },
+    {
+      "check": "durable pipeline writes result.meta whenever presentation_meta projector exists",
+      "result": "pass",
+      "evidence": {
+        "candidate_ref": "rust/crates/core/tools/src/units/u022b/pipeline.rs:911-919"
+      }
+    },
+    {
+      "check": "worker stdout drops serde_json-unparsable frames silently",
+      "result": "fail-static-mechanical",
+      "evidence": {
+        "candidate_ref": "rust/crates/cordis/src/js_bridge/node_worker.rs:313-325"
+      },
+      "defect": "RWE-NEW-03"
+    },
+    {
+      "check": "worker serializes bridge responses with JavaScript JSON.stringify and no surrogate-safe framing",
+      "result": "fail-static-mechanical",
+      "evidence": {
+        "candidate_ref": "rust/crates/cordis/src/js_bridge/node_worker.rs:7479-7480",
+        "serde_json_version": "1.0.154 at rust/Cargo.lock:12006"
+      },
+      "defect": "RWE-NEW-03"
+    },
+    {
+      "check": "oracle read truncation intentionally UTF-16 substring preserving lone surrogates",
+      "result": "pass",
+      "evidence": {
+        "oracle_refs": [
+          "packages/fs/tool-fs/src/read-render.ts:70",
+          "packages/fs/tool-fs/src/read-render.ts:144"
+        ]
+      },
+      "defect": "RWE-NEW-03"
+    },
+    {
+      "check": "worker error wire omits oracle HarnessError name/code and host wraps execution failure as transport",
+      "result": "fail-static-mechanical",
+      "evidence": {
+        "invoke_wrap_line": 1043,
+        "error_wire_line": 7490,
+        "candidate_refs": [
+          "rust/crates/cordis/src/js_bridge/node_worker.rs:1036-1044",
+          "rust/crates/cordis/src/js_bridge/node_worker.rs:7487-7498"
+        ],
+        "oracle_refs": [
+          "packages/sandbox/sandbox/src/escalation.ts:26",
+          "packages/core/tools/src/pipeline.ts:705"
+        ]
+      },
+      "defect": "RWE-NEW-05"
+    },
+    {
+      "check": "desktop host composition supplies profile_tooling but no full profile systemPrompt/js_bridge",
+      "result": "fail-static-mechanical",
+      "evidence": {
+        "open_with_options_none_line": 2471,
+        "profile_attach_lines": [
+          2710,
+          2713
+        ],
+        "desktop_open_line": 844,
+        "desktop_profile_tooling_line": 848,
+        "candidate_refs": [
+          "rust/apps/dsh/src/desktop_remote.rs:829-862",
+          "rust/apps/web/src/backend.rs:2467-2474",
+          "rust/apps/web/src/backend.rs:2707-2715",
+          "rust/crates/api/session-controller/src/units/u002/composer.rs:2475-2482",
+          "rust/apps/dsh/src/desktop.rs:191-227"
+        ]
+      },
+      "defect": "RWE-04"
+    },
+    {
+      "check": "new worker pre-step prompt merge exists but is unreachable without composition js_bridge",
+      "result": "pass-context",
+      "evidence": {
+        "candidate_ref": "rust/crates/api/session-controller/src/units/u002/composer.rs:947-958",
+        "note": "post-fleet57 mechanism; does not alter open_with_options composition by itself"
+      },
+      "defect": "RWE-04"
+    },
+    {
+      "check": "oracle read/write/edit prompt guidance and metadata exist",
+      "result": "pass",
+      "evidence": {
+        "oracle_refs": [
+          "packages/fs/tool-fs/src/read.ts:74,125,137",
+          "packages/fs/tool-fs/src/write.ts:68,104",
+          "packages/fs/tool-fs/src/edit.ts:82,114"
+        ]
+      }
+    },
+    {
+      "check": "standard preset apply_patch exposure matches oracle",
+      "result": "fail-adjacent-not-counted",
+      "evidence": {
+        "candidate_sha256": "318fea8d8dd607efdd1d742d5b398885257b8579c3f35864b8a9c4b76719743f",
+        "oracle_sha256": "57c14c305f18f2882cf2ca3f5de70a167c9733fcd88c9137b5b8011a27bc13a0",
+        "candidate_line": 30,
+        "oracle_line": 31
+      },
+      "defect": "RWE-ADJ-01"
+    }
+  ],
+  "hash_rows": [
+    {
+      "path": "rust/crates/bundle/base/oracle/cordis.patch.yml",
+      "fleet57_sha256": "cae6aef58a73612e27761348d1a2d4e2e32250951790c521ff7333469e7eaabf",
+      "candidate_sha256": "cae6aef58a73612e27761348d1a2d4e2e32250951790c521ff7333469e7eaabf",
+      "same_as_fleet57": true
+    },
+    {
+      "path": "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml",
+      "fleet57_sha256": "318fea8d8dd607efdd1d742d5b398885257b8579c3f35864b8a9c4b76719743f",
+      "candidate_sha256": "318fea8d8dd607efdd1d742d5b398885257b8579c3f35864b8a9c4b76719743f",
+      "same_as_fleet57": true
+    },
+    {
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "fleet57_sha256": "612dbe4d80dc352a50a4fbcd6a81906e409beb9f0d72d682253d1ced32d57bc9",
+      "candidate_sha256": "7fb29504cf606e02859b5d9711ebb6b2b8c5086b047ae01d3e3db3d3331e45dd",
+      "same_as_fleet57": false
+    },
+    {
+      "path": "rust/crates/cordis/src/js_bridge/mod.rs",
+      "fleet57_sha256": "6431f8ef4ab85609886efdfeceaaf6676776bf471b9c9e44bb8f0049b7c62ef2",
+      "candidate_sha256": "2f11e909495eb15b4178ca84449de850d51e96c9770d5c3ad534dbaf7a3b31ca",
+      "same_as_fleet57": false
+    },
+    {
+      "path": "rust/crates/core/tools/src/units/u022a/js_mirror.rs",
+      "fleet57_sha256": "18b88c4ebf0052e4602ca36c3a16511192b4db495ae2883b3f1ee847ac2ce4da",
+      "candidate_sha256": "5300a3713643adbb5d127563d13f4e1157cb30e27598ccd9a1996156d524f92c",
+      "same_as_fleet57": false
+    },
+    {
+      "path": "rust/crates/core/tools/src/units/u022b/pipeline.rs",
+      "fleet57_sha256": "699b5c58de97af99864de96fc2de502c55375d97a99cd25fa57e4352de6d60ad",
+      "candidate_sha256": "699b5c58de97af99864de96fc2de502c55375d97a99cd25fa57e4352de6d60ad",
+      "same_as_fleet57": true
+    },
+    {
+      "path": "rust/crates/api/session-controller/src/units/u002/composer.rs",
+      "fleet57_sha256": "94fd1f28c46f2624bfc764d6ffdff09f03e40667acaf5369ce93fc1da46a5173",
+      "candidate_sha256": "4f9167a8e8d6d95f8223e419e5853898370f36f8c8a905a41e1bcc58a80adeba",
+      "same_as_fleet57": false
+    },
+    {
+      "path": "rust/crates/client/ui-tool/src/units/u127a/cards.rs",
+      "fleet57_sha256": "f409840fb613068b5479e7662b700ef739ccce48e939b9179b97260c6c840ded",
+      "candidate_sha256": "f409840fb613068b5479e7662b700ef739ccce48e939b9179b97260c6c840ded",
+      "same_as_fleet57": true
+    },
+    {
+      "path": "rust/crates/client/ui-tool/src/units/u127b/cards.rs",
+      "fleet57_sha256": "044a45f293c591fb7dd58e56abcfbc57eab0985a8562032afa47b05f5983f25c",
+      "candidate_sha256": "044a45f293c591fb7dd58e56abcfbc57eab0985a8562032afa47b05f5983f25c",
+      "same_as_fleet57": true
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs",
+      "fleet57_sha256": "374b931a44d65049e5dc8f22ed9d23b78952cbf99df521eb32790ff533b71af1",
+      "candidate_sha256": "374b931a44d65049e5dc8f22ed9d23b78952cbf99df521eb32790ff533b71af1",
+      "same_as_fleet57": true
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "fleet57_sha256": "effd6d0409215da72e59d391ac9914ad1eae0f107cc7ff042392b0f6f6548862",
+      "candidate_sha256": "083735442f74e67449aef904f24935e568923c1b5ff5a1693c34c0c03654e334",
+      "same_as_fleet57": false
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop.rs",
+      "fleet57_sha256": "025dd1a0a7f36ab53c9169174a016bc4214869e276c44ca2e7d959cbcffc7c2e",
+      "candidate_sha256": "025dd1a0a7f36ab53c9169174a016bc4214869e276c44ca2e7d959cbcffc7c2e",
+      "same_as_fleet57": true
+    },
+    {
+      "path": "rust/apps/web/src/backend.rs",
+      "fleet57_sha256": "146225dff4f4593e6dd896b0b3d1228fec26f96e8c65a2c0723dd4f966285d64",
+      "candidate_sha256": "adc50840fe2091b3dcdd28112a77fd66032ab7ad1b91a2f848b61f3907887cfc",
+      "same_as_fleet57": false
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs",
+      "fleet57_sha256": "6cd94b97bc11a6960f8ce6da75ee038f13345ceab4699f32d596796585772d4e",
+      "candidate_sha256": "6cd94b97bc11a6960f8ce6da75ee038f13345ceab4699f32d596796585772d4e",
+      "same_as_fleet57": true
+    },
+    {
+      "path": "rust/Cargo.lock",
+      "fleet57_sha256": "c8081278cb36e02f05ca3c88b397f42ae0fa4228ce2634902ed4c020e7a6ae5e",
+      "candidate_sha256": "0eeb728c898e55ca1a198a69e8dfc3e7d1e5c2d67fcb80e7eda27e03a55f61b4",
+      "same_as_fleet57": false
+    }
+  ],
+  "line_refs": {
+    "capture": 3188,
+    "capture_has_meta": 3198,
+    "project_meta_rust": 1271,
+    "project_meta_js": 6528,
+    "json_stringify_response": 7479,
+    "error_wire": 7490,
+    "invoke_error_wrap": 1043,
+    "serde_parse": 319,
+    "capture_struct": 428,
+    "struct_has_meta": 443,
+    "mirror_meta": 308,
+    "mirror_none": 333,
+    "pipeline_meta": 911,
+    "open_none": 2471,
+    "profile_attaches": 2710,
+    "profile_bridge": 2713,
+    "desktop_open": 844,
+    "desktop_compose_profile": 219,
+    "desktop_profile_tooling": 848,
+    "composer_empty": 2478,
+    "composer_worker_merge": 955,
+    "cargo_serde": 12005
+  },
+  "oracle_line_refs": {
+    "read_prompt": 74,
+    "write_prompt": 68,
+    "edit_prompt": 82,
+    "read_meta": 125,
+    "write_meta": 104,
+    "edit_meta": 114,
+    "read_concurrency": 137,
+    "read_present_result": 174,
+    "read_present_call": 198,
+    "write_present_result": 147,
+    "write_present_call": 136,
+    "edit_present_result": 163,
+    "edit_present_call": 153,
+    "schema_define": 555,
+    "schema_meta": 498,
+    "schema_concurrency": 509,
+    "read_substring": 70,
+    "read_utf16": 144,
+    "escalation_invalid": 26,
+    "oracle_pipeline_error": 705,
+    "oracle_standard_applypatch": 31,
+    "candidate_standard_applypatch": 30
+  }
+}

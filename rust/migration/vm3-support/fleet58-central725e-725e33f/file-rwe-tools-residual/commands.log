@@ -1,0 +1,40 @@
+# Exact command/timestamp log — fleet58 file-rwe-tools-residual
+# Secrets were supplied only as exec env references NVIDIA_NIM_API_KEY=secret:org:NVIDIA_NIM_API_KEY and DEEPSEEK_API_KEY=secret:org:DEEPSEEK_API_KEY; no plaintext secret was written.
+
+2026-11-29T14:30:58Z — static validation exact-source command:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/file-rwe-tools-residual/static_validate.py
+(exit 0; stdout static_validate.stdout.json; output static-analysis.json)
+
+2026-11-29T14:31-14:37Z — exact source/oracle evidence commands (read-only):
+git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:<path>
+git -C /Users/devin/repos/deepseek-harness show <oracle-path>
+shasum -a 256 /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui
+stat -f '%N size=%z mtime=%Sm' /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui
+cat /Users/devin/dsh-fleet58-runtime/build-manifest.json
+Outputs: binary-verification.json, runtime-source-worktree-verification.txt, candidate-oracle-typescript-hashes.json, candidate-vs-fleet57-file-hashes.json, candidate-rwe-excerpts.txt, oracle-rwe-excerpts.txt, gpui-card-meta-excerpts.txt.
+
+2026-11-29T14:40:14Z, 14:41:34Z, 14:44:36Z — runtime probe commands were started while correcting the probe; each waited for /tmp/dsh58-runtime-lock and was terminated before lock ownership (rc=143). No other lane lock/process was touched.
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/file-rwe-tools-residual/runtime_probe.py
+
+2026-11-29T14:44:36Z — successful first runtime contact attempt (this lane acquired the lock at 2026-11-29T14:46:26.764348Z, launched at 2026-11-29T14:46:26.787504Z, backend ready at 2026-11-29T14:46:41.224137Z, collection finished at 2026-11-29T14:46:45.375103Z, then shut down/released cleanly). Exact command:
+NVIDIA_NIM_API_KEY=<secret-ref> DEEPSEEK_API_KEY=<secret-ref> python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/file-rwe-tools-residual/runtime_probe.py
+The probe itself verified manifest/binary hashes then launched:
+/Users/devin/dsh-fleet58-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh58-rwe-<run>/home/profiles/desktop
+Result: rc=0 at 2026-11-29T14:46:47Z; no tool calls because every turn ended INVALID_RETRY_POLICY. Original artifacts copied to runtime-deepseek-failure-summary.json and runtime-deepseek-failure-durable-events.json.
+
+2026-11-29T14:48:28Z — select-model probe attempt had a local script variable error before session traffic (rc=1 at 14:48:37Z); lock was acquired/released by the probe and no other lane lock was touched.
+
+2026-11-29T14:49:17Z — select-model probe attempt rc=0 at 14:49:54Z; session/selectModel for provider nvidia-nim / model nvidia/nemotron-3.5-bolt-e4b was rejected session/model-unavailable, then both prompts hit INVALID_RETRY_POLICY.
+
+2026-11-29T14:50:26Z — final runtime contact attempt rc=0 at 14:50:44Z. Exact command:
+NVIDIA_NIM_API_KEY=<secret-ref> DEEPSEEK_API_KEY=<secret-ref> python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/file-rwe-tools-residual/runtime_probe.py
+Probe launch argv (inside script): /Users/devin/dsh-fleet58-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh58-rwe-<run>/home/profiles/desktop
+Lock owner written in /tmp/dsh58-runtime-lock/owner while owned; lock acquired 2026-11-29T14:50:26.090416Z; backend launched 2026-11-29T14:50:26.114850Z; ready 2026-11-29T14:50:38.200956Z; event collection finished 2026-11-29T14:50:42.366019Z; process tree shut down and lock released before exit. session/selectModel provider nvidia / model nvidia/nemotron-3.5-lightning-30b-a3b also returned session/model-unavailable, so the profile default deepseek-official/deepseek-flash remained and both turns ended INVALID_RETRY_POLICY before any read/write/edit call.
+
+2026-11-29T14:51:58Z — runtime postprocess command:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/file-rwe-tools-residual/postprocess_runtime.py
+(exit 0; output runtime-postprocess.json and runtime-wire-schemas.json)
+
+2026-11-29T14:51Z — host log redaction command:
+sed -E 's/\?token=[^[:space:]"'"'"']+/?token=REDACTED/g; s/(auth token: )[A-Za-z0-9._-]+/\1REDACTED/g; s/("token"[[:space:]]*:[[:space:]]*")[^"]+/\1REDACTED/g' host.stderr.log
+No plaintext auth token remains in the retained host stderr log.

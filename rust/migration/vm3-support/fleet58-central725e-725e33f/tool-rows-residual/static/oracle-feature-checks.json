@@ -1,0 +1,21 @@
+{
+  "ask_reopen_review_actions_present": true,
+  "disclosure_hover_chevron_basis": "DisclosureRow.tsx uses IconChevronDownOutlineRegular with css.iconIdle/css.chevronHover; CSS hover fades iconIdle out and chevronHover in",
+  "disclosure_hover_chevron_present": true,
+  "generated_at": "2026-11-29T14:27:08.248607Z",
+  "generic_auto_review_fallback_present": true,
+  "generic_single_file_suppression_present": true,
+  "generic_terminal_failure_promotion_present": true,
+  "nested_subcalls_container_basis": "ToolCallTree.tsx uses css.subCalls/data-subcalls and recursive ToolCallBranch; module CSS .subCalls uses margin-left 22px, padding-left 8px, border-left",
+  "nested_subcalls_container_present": true,
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "process_group_activity_projections_present": true,
+  "running_text_shimmer_present": true,
+  "terminal_explicit_null_failure_basis": "terminalFailed treats exitCode !== undefined && exitCode !== 0 as failure; null satisfies both, and terminalExitLabel maps exitCode == null to terminal.noExitCode",
+  "terminal_explicit_null_failure_present": true,
+  "tool_row_error_summary_segment_basis": "ToolRow.tsx applies css.errorSummary/css.stoppedSummary only to the collapsed summary span, not DisclosureRow row/icon/title chrome",
+  "tool_row_error_summary_segment_present": true,
+  "turn_inner_disclosure_reset_basis": "ChatNodeSeat.tsx creates disclosureReset snapshot store and increments it when a hidden process member collapses",
+  "turn_inner_disclosure_reset_present": true,
+  "turn_process_has_content_gate_present": true
+}

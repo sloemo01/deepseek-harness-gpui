@@ -1,0 +1,26 @@
+    88	/**
+    89	 * True when a settled terminal card reports a failing exit — a non-zero code,
+    90	 * an explicitly missing exit code, or a terminating signal. The bash tool settles
+    91	 * a failing command as a completed call (`isError` stays false: the exit status is result data), so
+    92	 * the row retains that failure state alongside its exit capsule.
+    93	 * @param model - a derived terminal card.
+    94	 * @returns whether the card's exit status is a failure.
+    95	 */
+    96	export function terminalFailed(model: TerminalCardModel): boolean {
+    97	  const { exitCode, signal, running } = model.card
+    98	  return running !== true && ((exitCode !== undefined && exitCode !== 0) || signal !== undefined)
+    99	}
+   100	
+   101	/**
+   102	 * Localize a settled foreground command's exit status without inventing a code.
+   103	 * @param model - terminal card, absent for generic execution errors.
+   104	 * @param t - conversation locale.
+   105	 * @returns the capsule label, or null for running, background, or successful calls.
+   106	 */
+   107	export function terminalExitLabel(model: TerminalCardModel | null | undefined, t: TranslateNS<'conversation'>): string | null {
+   108	  if (model == null || model.card.background || !terminalFailed(model)) return null
+   109	  const { exitCode, signal } = model.card
+   110	  if (signal !== undefined) return t('terminal.signal', { signal })
+   111	  if (exitCode == null) return t('terminal.noExitCode')
+   112	  return t('terminal.exitCode', { code: exitCode })
+   113	}

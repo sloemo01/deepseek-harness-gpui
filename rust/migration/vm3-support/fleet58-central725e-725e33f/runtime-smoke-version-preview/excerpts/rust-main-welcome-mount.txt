@@ -1,0 +1,31 @@
+8675:                 let controller = WelcomeNoticeStore::new(NativeWelcomeSettingsScope::new(
+8676:                     self.host_bridge.clone(),
+8677:                     self.host_events.clone(),
+8678:                 ));
+8679:                 let platform = Platform::current();
+8680:                 let fullscreen = window.is_fullscreen();
+8681:                 let shell = cx.weak_entity();
+8682:                 let entity = cx.new(|cx| {
+8683:                     WelcomeNotice::new(
+8684:                         controller,
+8685:                         WelcomeOverlay {
+8686:                             frame_overlay_top: px(desktop_shell::views::frame_overlay_top(
+8687:                                 platform, fullscreen,
+8688:                             )),
+8689:                             frame_chrome_top: px(desktop_shell::views::frame_chrome_top(
+8690:                                 platform, fullscreen,
+8691:                             )),
+8692:                             reduce_motion: false,
+8693:                         },
+8694:                         move |_, cx| {
+8695:                             let _ = shell.update(cx, |this, cx| {
+8696:                                 this.complete_settings_onboarding("welcome-notice", cx);
+8697:                             });
+8698:                         },
+8699:                         |error| {
+8700:                             eprintln!("dsh-gpui: preview notice acknowledgement failed: {error}")
+8701:                         },
+8702:                         window,
+8703:                         cx,
+8704:                     )
+8705:                 });

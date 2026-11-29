@@ -1,0 +1,1120 @@
+===== main completed_process_rows
+  1240	                .start_time_ms
+  1241	                .map(|start| (turn.end_time_ms - start).max(1000));
+  1242	            let duration = match (elapsed, stopped, turn.reason) {
+  1243	                (Some(ms), false, reason) if reason != Some(NativeTurnEndReason::Error) => {
+  1244	                    format_run_duration(ms, locale)
+  1245	                }
+  1246	                _ => Vec::new(),
+  1247	            };
+  1248	            let label = if stopped {
+  1249	                chat_t(locale, "message.stopped")
+  1250	            } else if turn.reason == Some(NativeTurnEndReason::Error) {
+  1251	                chat_t(locale, "message.turnProcess.failed")
+  1252	            } else if duration.is_empty() {
+  1253	                chat_t(locale, "message.turnProcess.worked")
+  1254	            } else {
+  1255	                chat_t(locale, "message.turnProcess.took")
+  1256	            };
+  1257	            let facts = facts.iter().find(|facts| facts.turn as u64 == turn.turn);
+  1258	            Some(Row::TurnStatus {
+  1259	                seq: turn.process_seq.unwrap_or(turn.seq),
+  1260	                label,
+  1261	                duration,
+  1262	                message_count: facts.map(|facts| facts.message_count),
+  1263	                tool_call_count: facts.map(|facts| facts.tool_call_count),
+  1264	                subagent_count: facts.map(|facts| facts.subagent_count),
+  1265	            })
+  1266	        })
+  1267	        .collect()
+  1268	}
+  1269	
+  1270	fn completed_process_rows(
+  1271	    rows: Vec<Row>,
+  1272	    turns: &[CompletedTurnEvidence],
+  1273	    session: &str,
+  1274	    open: &VecDeque<String>,
+  1275	    locale: Locale,
+  1276	) -> Vec<Row> {
+  1277	    let mut visible = Vec::new();
+  1278	    let mut bash_group: Option<(u64, u64, usize)> = None;
+  1279	    for row in rows {
+  1280	        let seq = row.seq();
+  1281	        let turn = turns.iter().find(|turn| {
+  1282	            turn.start_seq.is_some_and(|start| seq >= start.saturating_mul(1024))
+  1283	                && seq < turn.seq.saturating_mul(1024)
+  1284	        });
+  1285	        let Some(turn) = turn else {
+  1286	            bash_group = None;
+  1287	            visible.push(row);
+  1288	            continue;
+  1289	        };
+  1290	        let control = turn.process_seq.unwrap_or(turn.seq).saturating_mul(1024).saturating_sub(1);
+  1291	        let always_open = matches!(
+  1292	            turn.reason,
+  1293	            Some(NativeTurnEndReason::Error | NativeTurnEndReason::Aborted | NativeTurnEndReason::Interrupted)
+  1294	        );
+  1295	        let turn_open = always_open || open.contains(&format!("{session}:turn:{control}"));
+  1296	        if matches!(&row, Row::Tool { name, .. } if name == "bash") {
+  1297	            if !turn_open {
+  1298	                continue;
+  1299	            }
+  1300	            let group = if let Some((turn_id, group, index)) = bash_group
+  1301	                && turn_id == turn.turn
+  1302	            {
+  1303	                if let Row::Process { calls, .. } = &mut visible[index] {
+  1304	                    *calls += 1;
+  1305	                }
+  1306	                group
+  1307	            } else {
+  1308	                bash_group = Some((turn.turn, seq, visible.len()));
+  1309	                visible.push(Row::Process {
+  1310	                    seq,
+  1311	                    title: chat_t(locale, "message.stepProcess.done.commands"),
+  1312	                    running: None,
+  1313	                    calls: 1,
+  1314	                    activity: ProcessActivity::Commands,
+  1315	                });
+  1316	                seq
+  1317	            };
+  1318	            if open.contains(&format!("{session}:group:{group}")) {
+  1319	                visible.push(row);
+  1320	            }
+  1321	        } else {
+  1322	            bash_group = None;
+  1323	            if turn_open || !matches!(row, Row::Reasoning { .. } | Row::Tool { .. } | Row::Process { .. }) {
+  1324	                visible.push(row);
+  1325	            }
+  1326	        }
+  1327	    }
+  1328	    visible
+  1329	}
+  1330	
+  1331	#[derive(Clone, Debug, serde::Deserialize)]
+  1332	struct NativeCommandInputDescriptor {
+  1333	    hint: String,
+  1334	    #[serde(default)]
+  1335	    attachments: bool,
+  1336	}
+  1337	
+  1338	#[derive(Clone, Debug, serde::Deserialize)]
+  1339	struct NativeCommandDescriptor {
+  1340	    name: String,
+  1341	    description: String,
+  1342	    input: Option<NativeCommandInputDescriptor>,
+  1343	}
+  1344	
+  1345	#[derive(Clone, Debug, serde::Deserialize)]
+  1346	#[serde(rename_all = "camelCase")]
+  1347	struct NativeSkillEntry {
+  1348	    name: String,
+  1349	    description: String,
+  1350	    model_invocable: bool,
+  1351	}
+  1352	
+  1353	#[derive(Clone, Debug, serde::Deserialize)]
+  1354	struct NativeSkillCatalog {
+  1355	    skills: Vec<NativeSkillEntry>,
+===== main transcript state/init
+  4425	    onboarding_write_failed: Option<OnboardingWrite>,
+  4426	    settings_sections: settings_composition::SettingsSectionRegistry,
+  4427	    _settings_section_registrations: Vec<settings_composition::SettingsSectionRegistration>,
+  4428	    settings_panel_focus: SettingsPanelFocus,
+  4429	    settings_trigger_focus: FocusHandle,
+  4430	    settings_previous_focus: Option<FocusHandle>,
+  4431	    settings_focus_pending: bool,
+  4432	    host_bridge: HostBridge,
+  4433	    host_events: mpsc::Sender<HostEvent>,
+  4434	    host_release_tracker: HostReleaseTracker,
+  4435	    settings_values: BTreeMap<String, Value>,
+  4436	    welcome_settings_revision: Arc<AtomicU64>,
+  4437	    settings_served: BTreeSet<String>,
+  4438	    settings_loading: bool,
+  4439	    settings_describe_rerun: bool,
+  4440	    settings_describe_generation: u64,
+  4441	    settings_writable: bool,
+  4442	    settings_error: Option<String>,
+  4443	    language_menu_open: bool,
+  4444	    theme_runtime: Arc<ThemeRuntime>,
+  4445	    appearance_row: Entity<ThemeAppearanceRow>,
+  4446	    font_settings_group: Entity<FontSettingsGroup>,
+  4447	    transcript_settings: Entity<TranscriptViewRowView>,
+  4448	    enter_behavior_row: Entity<EnterBehaviorRow>,
+  4449	    theme_snapshot: ThemeSnapshot,
+  4450	    default_text_family: String,
+  4451	    default_code_family: String,
+  4452	    settings_descriptor_ready: bool,
+  4453	    permission_directory: PermissionDirectory<String>,
+  4454	    permission_connection_generation: u64,
+  4455	    permission_picker: Entity<PermissionPicker>,
+  4456	    permission_session_picker: Entity<PermissionPicker>,
+  4457	    model_picker: Entity<ModelPicker>,
+  4458	    model_catalog: Option<ModelCatalog>,
+  4459	    model_catalog_status: ModelDirectoryStatus,
+  4460	    model_catalog_error: Option<String>,
+  4461	    model_catalog_generation: u64,
+  4462	    model_selection_generation: u64,
+  4463	    model_selection_pending: Option<ModelSelection>,
+  4464	    permission_error: Option<String>,
+  4465	    permission_descriptor_error: Option<String>,
+  4466	    permission_refresh_after_pending: bool,
+  4467	    permission_invalidation_pending: Arc<AtomicBool>,
+  4468	    settings_invalidation_pending: Arc<AtomicBool>,
+  4469	    questions: questions::Questions,
+  4470	    models_store: Arc<ModelsSettingsStore>,
+  4471	    settings_account_section: Option<SettingsSectionRegistration>,
+  4472	    _browser_settings_report: BrowserActivationReport,
+  4473	    account_watch: Option<remote::NativeAccountWatch>,
+  4474	    notification_client: NotificationClient,
+  4475	    notice_stack: Entity<NoticeStack>,
+  4476	    _notice_store_subscription: NoticeSubscription,
+  4477	    account_state: Option<Value>,
+  4478	    account_profile: Option<AccountQuery<AccountProfileUi>>,
+  4479	    account_balance: Option<AccountQuery<AccountBalanceUi>>,
+  4480	    account_stream_failed: bool,
+  4481	    account_generation: u64,
+  4482	    account_detail_generations: HashMap<&'static str, u64>,
+  4483	    account_opened_attempt: Option<String>,
+  4484	    account_returned_attempt: Option<String>,
+  4485	    account_requests: HashMap<&'static str, u64>,
+  4486	    agent_preset_section_controller: AgentPresetSectionController,
+  4487	    agent_preset_section: Entity<AgentPresetSectionView>,
+  4488	    agent_preset_seat_controller: AgentPresetSeatController,
+  4489	    agent_preset_seat: Entity<AgentPresetSeatView>,
+  4490	    agent_preset_roster_controller: AgentPresetSettingsController,
+  4491	    agent_preset_stage: SharedStage,
+  4492	    agent_preset_current_session: Rc<RefCell<Option<SeatSession>>>,
+  4493	    agent_preset_developer_tools: AgentPresetSnapshotStore<bool>,
+  4494	    agent_preset_form: AgentPresetSnapshotStore<PresetFormSnapshot>,
+  4495	    agent_preset_reconcile_requested: Rc<Cell<u64>>,
+  4496	    agent_preset_reconcile_running: Rc<Cell<bool>>,
+  4497	    _agent_preset_section_observation:
+  4498	        dsh_client_ui_agent_preset::units::u154b::gpui_bind::StoreObservation,
+  4499	    _agent_preset_seat_observation:
+  4500	        dsh_client_ui_agent_preset::units::u154b::gpui_bind::StoreObservation,
+  4501	    _agent_preset_roster_observation:
+  4502	        dsh_client_ui_agent_preset::units::u154b::gpui_bind::StoreObservation,
+  4503	    models_section: Entity<NativeModelsSection>,
+  4504	    account_ui: Entity<AccountUi>,
+  4505	    agent_presets: Option<Value>,
+  4506	    plugin_manager_surface: Entity<plugin_manager::PluginManagerSurface>,
+  4507	    plugin_bundles: Option<Value>,
+  4508	    remote_connection_probe_started: bool,
+  4509	    remote_connection_available: bool,
+  4510	    remote_connection: Option<Arc<RemoteConnectionComposition>>,
+  4511	    remote_connection_pairing: Arc<std::sync::Mutex<Option<RemoteOutcome<PairingRequestsValue>>>>,
+  4512	    remote_connection_pairing_task: Option<tokio::task::JoinHandle<()>>,
+  4513	    remote_connection_clipboard_sender: ClipboardWriteSender,
+  4514	    remote_connection_clipboard_receiver: ClipboardWriteReceiver,
+  4515	    _remote_connection_unsubscribers: Vec<Box<dyn Fn() + Send + Sync>>,
+  4516	    connection_indicator: Option<ConnectionIndicatorState>,
+  4517	    developer_tools: bool,
+  4518	    session_log_upload: bool,
+  4519	    action_cards_enabled: bool,
+  4520	    sidebar_width: f32,
+  4521	    sidebar_drag: Option<(f32, f32)>,
+  4522	    right_split_drag: Option<(f32, f32)>,
+  4523	    right_float_drag: Option<RightFloatDrag>,
+  4524	    right_tab_drag: Option<RightTabDrag>,
+  4525	    right_strip_scrolls: HashMap<String, ScrollHandle>,
+  4526	    last_viewport: f32,
+  4527	    composer: Entity<InputBar>,
+  4528	    goal_strip: Entity<GoalStrip>,
+  4529	    goal_projection: Rc<RefCell<Option<GoalProjection>>>,
+  4530	    goal_projection_slot: Rc<RefCell<SlotSnapshot<GoalProjection>>>,
+  4531	    goal_current_ref: Rc<RefCell<Option<GoalRef>>>,
+  4532	    goal_running: Rc<Cell<bool>>,
+  4533	    goal_session_id: Rc<RefCell<String>>,
+  4534	    goal_activation_bus: Rc<GoalActivationBus>,
+  4535	    goal_activation_source: goal_ui::GoalActivationSource,
+  4536	    _goal_activation_subscription: Box<dyn FnOnce()>,
+  4537	    composer_placeholder_mode: ComposerPlaceholderMode,
+  4538	    composer_submitting: bool,
+  4539	    composer_submit_gate: Rc<Cell<bool>>,
+  4540	    composer_stats_open: ComposerStatsOpen,
+  4541	    composer_stats_mode: PerformanceUsageMode,
+  4542	    composer_stats_dispatch: StatsPillDispatch,
+  4543	    composer_attachments: Vec<NativeComposerAttachment>,
+  4544	    composer_attachment_view: Entity<AttachmentView>,
+  4545	    composer_attachment_session: Option<String>,
+  4546	    command_catalog: BTreeMap<String, Vec<NativeCommandDescriptor>>,
+  4547	    command_catalog_loading: BTreeSet<String>,
+  4548	    skill_catalog: BTreeMap<String, Vec<NativeSkillEntry>>,
+  4549	    skill_catalog_loading: BTreeSet<String>,
+  4550	    command_menu_candidates: Rc<
+  4551	        RefCell<
+  4552	            Vec<(
+  4553	                NativeCommandDescriptor,
+  4554	                dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+  4555	            )>,
+  4556	        >,
+  4557	    >,
+  4558	    command_menu_highlight: usize,
+  4559	    command_menu_dismissed: Option<(usize, String)>,
+  4560	    reference_menu: Rc<RefCell<Option<NativeReferenceMenu>>>,
+  4561	    reference_menu_highlight: usize,
+  4562	    reference_menu_dismissed: Option<(usize, String)>,
+  4563	    reference_menu_drilled: Option<(usize, String)>,
+  4564	    reference_menu_generation: u64,
+  4565	    context_meter: ContextMeterState,
+  4566	    context_meter_dispatch: ContextMeterDispatch,
+  4567	    running_clock_active: Cell<bool>,
+  4568	    workspace_browser: Entity<WorkspaceBrowser>,
+  4569	    workspace_picker: Option<Entity<WorkspacePicker>>,
+  4570	    workspace_picker_subscription: Option<Subscription>,
+  4571	    workspace_picker_open: bool,
+  4572	    pending_workspace_id: Option<String>,
+  4573	    hero_dispatch: Rc<dyn Fn(HeroGesture, &mut Window, &mut App)>,
+  4574	    right_sidebar: Entity<SidebarRightView>,
+  4575	    right_dockkit: NativeDockkitAdapter,
+  4576	    workspace_snapshot: BrowserSnapshot,
+  4577	    workspace_view_store: WorkspaceViewStore,
+  4578	    workspace_dirty: bool,
+  4579	    workspace_notice: Option<String>,
+  4580	    workspace_notice_generation: u64,
+  4581	    workspace_notice_timer: Option<Task<()>>,
+  4582	    session_rename_dialog: Entity<SessionRenameView>,
+  4583	    workspace_dialogs: Entity<WorkspaceDialogsView>,
+  4584	    archive_confirm_dialog: Entity<SessionArchiveConfirmView>,
+  4585	    workspace_toast: Entity<WorkspaceToastView>,
+  4586	    workspace_toast_seq: u64,
+  4587	    workspace_search_request: u64,
+  4588	    workspace_invalidation_key: usize,
+  4589	    workspace_search_cancel: Option<api::CancelToken>,
+  4590	    directory_picker: LocalDirectoryPicker,
+  4591	    workspace_action_busy: bool,
+  4592	    toggle_focus: FocusHandle,
+  4593	    new_session_focus: FocusHandle,
+  4594	    terminal_focus: FocusHandle,
+  4595	    terminal_rename_focus: FocusHandle,
+  4596	    terminal_rename: Option<(String, String, String)>,
+  4597	    terminal_sidebar: SidebarRightController,
+  4598	    terminals: Option<Arc<ClientTerminals>>,
+  4599	    terminal_views: HashMap<(String, String), Arc<TerminalView>>,
+  4600	    terminal_presentations: HashMap<(String, String), TerminalPresentation>,
+  4601	    terminal_layouts: HashMap<String, SidebarRightLayout>,
+  4602	    terminal_watches: HashMap<String, TerminalRosterWatch>,
+  4603	    terminal_roster_sender: mpsc::Sender<(String, Vec<WebTerminalInfo>)>,
+  4604	    terminal_roster_receiver: mpsc::Receiver<(String, Vec<WebTerminalInfo>)>,
+  4605	    terminal_agent_controlled: HashMap<String, BTreeSet<String>>,
+  4606	    terminal_shells: Vec<HostTerminalShell>,
+  4607	    terminal_shells_requested: bool,
+  4608	    terminal_shells_generation: u64,
+  4609	    terminal_shell_cancellation: Option<TerminalCancelToken>,
+  4610	    terminal_shell_menu_open: bool,
+  4611	    terminal_selected_shell: Option<String>,
+  4612	    terminal_error: Option<String>,
+  4613	    terminal_scrolls: HashMap<(String, String), ScrollHandle>,
+  4614	    terminal_pump_started: bool,
+  4615	    browser_store: SharedBrowserStore,
+  4616	    browser_views: HashMap<String, Entity<BrowserTabView>>,
+  4617	    #[cfg(target_os = "macos")]
+  4618	    browser_host: Option<reqwest::Url>,
+  4619	    right_tab_menu: Option<String>,
+  4620	    right_more_menu_open: bool,
+  4621	    right_unpinned_guide_entries: BTreeSet<String>,
+  4622	    runtime: Entity<ChatRuntime>,
+  4623	    session_view: NativeSessionView,
+  4624	    header_menu: Option<NativeHeaderMenu>,
+  4625	    project_menu: Option<(String, gpui::Point<gpui::Pixels>)>,
+  4626	    session_panel_state: SessionPanelState,
+  4627	    trajectory_table: Entity<TrajectoryTable>,
+  4628	    pending_trajectory_inspect_call_id: Option<String>,
+  4629	    session_open_target: Entity<OpenTargetButton>,
+  4630	    usage_open_turns: BTreeSet<u32>,
+  4631	    copied_turn: Option<(u32, u64)>,
+  4632	    copied_question_replies: HashMap<String, Task<()>>,
+  4633	    backend_revision: u64,
+  4634	    transcript_list: ListState,
+  4635	    transcript_scrolled_up: bool,
+  4636	    transcript_limits: ResidencyLimits,
+  4637	    compaction_interactions: RefCell<BTreeMap<u64, CompactionInteractionState>>,
+  4638	    compaction_cancellations: RefCell<BTreeMap<(u64, u64), CompactionCancellation>>,
+  4639	    system_prompt_open_rows: RefCell<BTreeSet<String>>,
+  4640	    process_open_rows: RefCell<VecDeque<String>>,
+  4641	    skill_rows: BTreeMap<String, Entity<SkillRow>>,
+  4642	    sidebar_scroll: ScrollHandle,
+  4643	    _central_effects: CentralWorkflowEffects,
+  4644	    central_engine: CentralConversationEngine,
+  4645	    workflow_panels: HashMap<String, Entity<WorkflowRunPanel>>,
+  4646	    session_id: SessionId,
+  4647	    pending_navigations: Rc<RefCell<Vec<SubagentAddress>>>,
+  4648	    session_panel_subagents: Option<(String, Entity<SubagentsSectionView>)>,
+  4649	    files_open: bool,
+  4650	    files_navigator: Entity<FilesNavigatorView>,
+  4651	    document_preview: Entity<DocumentPreview>,
+  4652	    open_target: Entity<OpenTargetButton>,
+  4653	    session_open_path_cell: Rc<RefCell<Option<String>>>,
+  4654	    open_toast: Entity<OpenInAppToast>,
+  4655	    open_toast_source: Rc<OpenInAppToastSource>,
+  4656	    workspace: Option<Arc<WorkspaceBackend>>,
+  4657	    workspace_watch: Option<WorkspaceFileWatch>,
+  4658	    workspace_watch_generation: u64,
+  4659	    manual_workspace: Result<Arc<WorkspaceBackend>, String>,
+  4660	    file_workspace_key: Option<String>,
+  4661	    file_workspace_generation: u64,
+  4662	    workspace_error: Option<String>,
+  4663	    workspace_truncated: bool,
+  4664	    workspace_status: Option<String>,
+  4665	    base_entries: Vec<WorkspaceEntry>,
+  6250	            browser_store: Rc::new(RefCell::new(BrowserState::default())),
+  6251	            browser_views: HashMap::new(),
+  6252	            #[cfg(target_os = "macos")]
+  6253	            browser_host: None,
+  6254	            right_tab_menu: None,
+  6255	            right_more_menu_open: false,
+  6256	            right_unpinned_guide_entries: BTreeSet::new(),
+  6257	            runtime,
+  6258	            session_view: NativeSessionView::Chat,
+  6259	            header_menu: None,
+  6260	            project_menu: None,
+  6261	            session_panel_state: SessionPanelState::default(),
+  6262	            trajectory_table,
+  6263	            pending_trajectory_inspect_call_id: None,
+  6264	            session_open_target,
+  6265	            usage_open_turns: BTreeSet::new(),
+  6266	            copied_turn: None,
+  6267	            copied_question_replies: HashMap::new(),
+  6268	            backend_revision: initial_backend_revision,
+  6269	            transcript_list: ListState::new(0, ListAlignment::Bottom, px(600.0)),
+  6270	            transcript_scrolled_up: false,
+  6271	            transcript_limits: ResidencyLimits::default(),
+  6272	            compaction_interactions: RefCell::new(BTreeMap::new()),
+  6273	            compaction_cancellations: RefCell::new(BTreeMap::new()),
+  6274	            system_prompt_open_rows: RefCell::new(BTreeSet::new()),
+  6275	            process_open_rows: RefCell::new(VecDeque::new()),
+  6276	            skill_rows: BTreeMap::new(),
+  6277	            sidebar_scroll: ScrollHandle::new(),
+  6278	            _central_effects: central_effects,
+  6279	            central_engine,
+  6280	            workflow_panels: HashMap::new(),
+  6281	            session_id: SessionId("local".to_owned()),
+  6282	            pending_navigations: Rc::new(RefCell::new(Vec::new())),
+  6283	            session_panel_subagents: None,
+  6284	            files_open: false,
+  6285	            files_navigator,
+  6286	            document_preview,
+  6287	            open_target,
+  6288	            session_open_path_cell,
+  6289	            open_toast,
+  6290	            open_toast_source,
+  6291	            manual_workspace,
+  6292	            workspace_watch: None,
+  6293	            workspace_watch_generation: 0,
+  6294	            file_workspace_key: Some(MANUAL_FILE_WORKSPACE_KEY.to_owned()),
+  6295	            file_workspace_generation: 0,
+  6296	            workspace,
+  6297	            workspace_error,
+  6298	            workspace_truncated: false,
+  6299	            workspace_status: None,
+  6300	            base_entries: Vec::new(),
+  6301	            files_query: String::new(),
+  6302	            files_search_excluded_paths: default_search_preferences()
+  6303	                .rules
+  6304	                .into_iter()
+  6305	                .filter(|rule| rule.enabled)
+===== main settings
+  5865	        let plugin_manager_surface = cx.new(|cx| {
+  5866	            plugin_manager::PluginManagerSurface::new(
+  5867	                host_bridge.clone(),
+  5868	                host_events.clone(),
+  5869	                locale,
+  5870	                f32::from(window.viewport_size().width),
+  5871	                window,
+  5872	                cx,
+  5873	            )
+  5874	        });
+  5875	        let (remote_connection_clipboard_sender, remote_connection_clipboard_receiver) =
+  5876	            mpsc::channel();
+  5877	        let theme_runtime = ThemeRuntime::new(
+  5878	            None,
+  5879	            matches!(
+  5880	                appearance_from_window(window.appearance()),
+  5881	                Appearance::Dark
+  5882	            ),
+  5883	            None,
+  5884	        );
+  5885	        let appearance_row =
+  5886	            cx.new(|cx| ThemeAppearanceRow::new(theme_runtime.clone(), locale.code(), cx));
+  5887	        let font_settings_group =
+  5888	            cx.new(|cx| FontSettingsGroup::new(theme_runtime.clone(), locale.code(), window, cx));
+  5889	        let transcript_bridge = host_bridge.clone();
+  5890	        let transcript_events = host_events.clone();
+  5891	        let transcript_settings = cx.new(|_| {
+  5892	            TranscriptViewRowView::new(Arc::new(move |selection, _, _| {
+  5893	                let (key, value) = match selection {
+  5894	                    TranscriptPreferenceSelection::Mode(mode) => ("transcriptView", mode.as_str()),
+  5895	                    TranscriptPreferenceSelection::CollapseTiming(timing) => {
+  5896	                        ("collapseTiming", timing.as_str())
+  5897	                    }
+  5898	                    TranscriptPreferenceSelection::FoldedReplies(replies) => {
+  5899	                        ("foldedReplies", replies.as_str())
+  5900	                    }
+  5901	                };
+  5902	                transcript_bridge.spawn_rpc(
+  5903	                    "settings/mutate",
+  5904	                    vec![
+  5905	                        json!("ui-chat"),
+  5906	                        json!([{ "op": "set", "path": [key], "value": value }]),
+  5907	                    ],
+  5908	                    transcript_events.clone(),
+  5909	                );
+  5910	            }))
+  5911	        });
+  5912	        let enter_bridge = host_bridge.clone();
+  5913	        let enter_events = host_events.clone();
+  5914	        let enter_behavior_row = cx.new(|cx| {
+  5915	            EnterBehaviorRow::new(
+  5916	                InputSubmitMode::Queue,
+  5917	                move |behavior| {
+  5918	                    let value = match behavior {
+  5919	                        InputSubmitMode::Queue => "queue",
+  5920	                        InputSubmitMode::Steer => "steer",
+  5921	                    };
+  5922	                    enter_bridge.spawn_rpc(
+  5923	                        "settings/mutate",
+  5924	                        vec![
+  5925	                            json!("ui-conversation"),
+  7570	            .cloned()
+  7571	            .unwrap_or_else(|| json!({}));
+  7572	        if let Ok(section) = serde_json::from_value::<ThemeSettings>(theme_value) {
+  7573	            self.theme_runtime.adopt(section);
+  7574	            let snapshot = self.theme_runtime.snapshot();
+  7575	            self.theme_snapshot = snapshot.clone();
+  7576	            self.apply_theme_snapshot(&snapshot, cx);
+  7577	        }
+  7578	        let writable = self.settings_writable;
+  7579	        self.appearance_row.update(cx, |row, cx| {
+  7580	            row.set_writable(writable, cx);
+  7581	            row.sync(cx);
+  7582	        });
+  7583	        self.font_settings_group.update(cx, |row, cx| {
+  7584	            row.set_writable(writable, cx);
+  7585	            row.sync(cx);
+  7586	        });
+  7587	        let transcript_mode = TranscriptViewMode::parse_saved(
+  7588	            self.setting("ui-chat", "transcriptView")
+  7589	                .and_then(Value::as_str),
+  7590	            TranscriptViewMode::Standard,
+  7591	        );
+  7592	        let collapse_timing = self
+  7593	            .setting("ui-chat", "collapseTiming")
+  7594	            .and_then(Value::as_str)
+  7595	            .and_then(CollapseTiming::parse)
+  7596	            .unwrap_or_default();
+  7597	        let folded_replies = self
+  7598	            .setting("ui-chat", "foldedReplies")
+  7599	            .and_then(Value::as_str)
+  7600	            .and_then(FoldedReplies::parse)
+  7601	            .unwrap_or_default();
+  7602	        self.transcript_settings.update(cx, |view, cx| {
+  7603	            view.mode = transcript_mode;
+  7604	            view.collapse_timing = collapse_timing;
+  7605	            view.folded_replies = folded_replies;
+  7606	            view.width = self.last_viewport;
+  7607	            cx.notify();
+  7608	        });
+  7609	        if let Some(behavior) = self
+  7610	            .setting("ui-conversation", "busyEnter")
+  7611	            .and_then(Value::as_str)
+  7612	        {
+  7613	            let behavior = match behavior {
+  7614	                "steer" => Some(InputSubmitMode::Steer),
+  7615	                "queue" => Some(InputSubmitMode::Queue),
+  7616	                _ => None,
+  7617	            };
+  7618	            if let Some(behavior) = behavior {
+  7619	                self.enter_behavior_row.update(cx, |row, cx| {
+  7620	                    row.sync(behavior, cx);
+  7621	                });
+  7622	            }
+  7623	        }
+  7624	        if let Some(enabled) = self
+  7625	            .setting("ui-settings", "enabled")
+  7626	            .and_then(Value::as_bool)
+  7627	        {
+  7628	            self.developer_tools = enabled;
+  7629	            self.agent_preset_developer_tools.set(enabled);
+  7630	            if !enabled {
+  7631	                *self.agent_preset_stage.borrow_mut() = AgentPresetStage::default();
+  7632	                let seat = self.agent_preset_seat_controller.clone();
+  7633	                cx.spawn(async move |_, _| {
+  7634	                    seat.apply().await;
+  7635	                })
+  7636	                .detach();
+  7637	            }
+  7638	            self.reconcile_agent_preset_coding_tools(cx);
+  7639	        }
+  7640	        if let Some(enabled) = self
+  7641	            .setting("session-log-deepseek", "enabled")
+  7642	            .and_then(Value::as_bool)
+  7643	        {
+  7644	            self.session_log_upload = enabled;
+  7645	        }
+  7646	        self.sync_account_onboarding(cx);
+  7647	        if let Some(enabled) = self
+  7648	            .setting("action-cards", "enabled")
+  7649	            .and_then(Value::as_bool)
+  7650	        {
+  7651	            self.action_cards_enabled = enabled;
+  7652	        }
+  7653	        let revision = self
+  7654	            .settings_values
+  7655	            .get("agent-preset-registry")
+  7656	            .and_then(|namespace| namespace.get("revision"))
+  7657	            .and_then(Value::as_u64);
+  7658	        self.agent_preset_form.set(PresetFormSnapshot {
+  7659	            status: ConfigFormStatus::Ready,
+  7660	            writable: self.settings_writable,
+  7661	            revision,
+  7662	        });
+  7663	        self.reload_agent_preset_surfaces(cx);
+  7664	        if previous_performance_mode != self.performance_usage_mode() {
+  7665	            apply_stats_pill_gesture(
+  7666	                &mut self.composer_stats_open,
+  7667	                dsh_client_ui_chat::units::u115a::stats_pills::StatsPillGesture::CloseAll,
+  7668	            );
+  7669	        }
+  7670	        self.sync_chat_preference_rows(cx);
+  7671	    }
+  7672	
+  7673	    fn setting(&self, ns: &str, key: &str) -> Option<&Value> {
+  7674	        self.settings_values.get(ns)?.get("value")?.get(key)
+  7675	    }
+  7676	
+  7677	    fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+  7678	        if event.keystroke.key == "escape"
+  7679	            && self.composer_stats_open != ComposerStatsOpen::default()
+  7680	        {
+  7681	            self.composer_stats_open = ComposerStatsOpen::default();
+  7682	            cx.notify();
+  7683	        }
+  7684	    }
+  7685	
+  7686	    fn performance_usage_mode(&self) -> PerformanceUsageMode {
+  7687	        match self
+  7688	            .setting("ui-chat", "performanceUsage")
+  7689	            .and_then(Value::as_str)
+  7690	        {
+  7691	            Some("compact") => PerformanceUsageMode::Compact,
+  7692	            _ => PerformanceUsageMode::Detailed,
+  7693	        }
+  7694	    }
+  7695	
+  7696	    /// Mirror the Chat-owned General settings rows from the authoritative Host
+  7697	    /// section. GPUI is the desktop composition, so an absent transcript-mode
+  7698	    /// preference uses Standard rather than the Web client's Detailed default.
+  7699	    fn sync_chat_preference_rows(&mut self, cx: &mut Context<Self>) {
+  7700	        let mode = TranscriptViewMode::parse_saved(
+  7701	            self.setting("ui-chat", "transcriptView")
+  7702	                .and_then(Value::as_str),
+  7703	            TranscriptViewMode::Standard,
+  7704	        );
+  7705	        let timing = self
+  7706	            .setting("ui-chat", "collapseTiming")
+  7707	            .and_then(Value::as_str)
+  7708	            .and_then(CollapseTiming::parse)
+  7709	            .unwrap_or_default();
+  7710	        let replies = self
+  7711	            .setting("ui-chat", "foldedReplies")
+  7712	            .and_then(Value::as_str)
+  7713	            .and_then(FoldedReplies::parse)
+  7714	            .unwrap_or_default();
+  7715	        let width = self.last_viewport;
+  7716	        self.transcript_settings.update(cx, |row, cx| {
+  7717	            row.mode = mode;
+  7718	            row.collapse_timing = timing;
+  7719	            row.folded_replies = replies;
+  7720	            row.width = width;
+  7721	            cx.notify();
+  7722	        });
+  7723	    }
+  7724	
+  7725	    fn persist_setting(&mut self, ns: &'static str, key: &'static str, value: Value) {
+  7726	        self.persist_settings_ops(
+  7727	            ns,
+  7728	            vec![json!({ "op": "set", "path": [key], "value": value })],
+  7729	        );
+  7730	    }
+  7731	
+  7732	    fn persist_settings_ops(&mut self, ns: &'static str, ops: Vec<Value>) {
+  7733	        if ops.is_empty() {
+  7734	            return;
+  7735	        }
+===== main running/interactions
+ 19935	                                    style.bg(gpui::blue().opacity(0.08))
+ 19936	                                })
+ 19937	                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+ 19938	                                    let paths = paths.paths().to_vec();
+ 19939	                                    let _ = shell.update(cx, |this, cx| {
+ 19940	                                        this.intake_composer_paths(&paths, cx);
+ 19941	                                    });
+ 19942	                                })
+ 19943	                                .child(self.composer(true, column, &snapshot, window, cx))
+ 19944	                        }),
+ 19945	                )
+ 19946	                .into_any_element()
+ 19947	        } else if self.session_view == NativeSessionView::Trajectory {
+ 19948	            div()
+ 19949	                .flex()
+ 19950	                .flex_1()
+ 19951	                .min_h_0()
+ 19952	                .min_w_0()
+ 19953	                .child(self.trajectory_table.clone())
+ 19954	                .into_any_element()
+ 19955	        } else {
+ 19956	            let width = conv::chat_content_width(column);
+ 19957	            let mut terminal_rows =
+ 19958	                completed_turn_rows(&turn_statuses, &snapshot.turn_facts, chat_locale);
+ 19959	            for row in &mut terminal_rows {
+ 19960	                if let Row::TurnStatus { seq, .. } = row {
+ 19961	                    *seq = seq.saturating_mul(1024).saturating_sub(1);
+ 19962	                }
+ 19963	            }
+ 19964	            let browser_rows = browser_rows_tail_within(
+ 19965	                &snapshot,
+ 19966	                chat_language,
+ 19967	                self.transcript_limits.max_item_bytes,
+ 19968	                self.transcript_limits.max_items,
+ 19969	                self.transcript_limits.max_bytes,
+ 19970	            );
+ 19971	            let mut base_rows = browser_rows;
+ 19972	            base_rows.extend(terminal_rows);
+ 19973	            base_rows.sort_by_key(Row::seq);
+ 19974	            if !turn_statuses.is_empty() {
+ 19975	                let session = compaction_session
+ 19976	                    .as_ref()
+ 19977	                    .map_or("offline", |session| session.as_str());
+ 19978	                base_rows = completed_process_rows(
+ 19979	                    base_rows,
+ 19980	                    &turn_statuses,
+ 19981	                    session,
+ 19982	                    &self.process_open_rows.borrow(),
+ 19983	                    chat_locale,
+ 19984	                );
+ 19985	            }
+ 19986	            let mut transcript_rows = merge_turn_tail_rows(base_rows, turn_tail_rows);
+ 19987	            if live_open_state == Some(api::OpenState::Loading)
+ 19988	                || (shell_phase == ConversationShellPhase::Settling && live_open_state.is_none())
+ 19989	            {
+ 19990	                transcript_rows.insert(
+ 19991	                    0,
+ 19992	                    Row::Notice {
+ 19993	                        seq: 0,
+ 19994	                        text: chat_t(chat_locale, "chat.loadingHistory"),
+ 19995	                    },
+ 19996	                );
+ 19997	            }
+ 19998	            if session_running || running_turn_start_ms.is_some() {
+ 19999	                transcript_rows.push(Row::RunningStatus {
+ 20000	                    start_time_ms: running_turn_start_ms,
+ 20001	                    now_ms: chrono::Utc::now().timestamp_millis(),
+ 20002	                    holding: !session_running && running_turn_start_ms.is_some(),
+ 20003	                });
+ 20004	            }
+ 20005	            retain_rows_tail_within(
+ 20006	                &mut transcript_rows,
+ 20007	                self.transcript_limits.max_items,
+ 20008	                self.transcript_limits.max_bytes,
+ 20009	            );
+ 20010	            let transcript_session_key_for_skills = compaction_session
+ 20011	                .as_ref()
+ 20012	                .map(|session| session.as_str().to_owned())
+ 20013	                .unwrap_or_else(|| "offline".to_owned());
+ 20014	            let mut active_skill_keys = BTreeSet::new();
+ 20015	            let mut skill_row_entities = Vec::with_capacity(transcript_rows.len());
+ 20016	            for row in &transcript_rows {
+ 20017	                let mut item = None;
+ 20018	                if let Row::Tool {
+ 20019	                    call_id,
+ 20020	                    name,
+ 20021	                    depth,
+ 20022	                    ..
+ 20023	                } = row
+ 20024	                {
+ 20025	                    if name == "skill" {
+ 20026	                        if let Some(call) = skill_call_from_tool_row(row) {
+ 20027	                            let key = format!("{transcript_session_key_for_skills}:{call_id}");
+ 20028	                            active_skill_keys.insert(key.clone());
+ 20029	                            let entity = if let Some(existing) = self.skill_rows.get(&key).cloned()
+ 20030	                            {
+ 20031	                                let _ = existing.update(cx, |skill_row, cx| {
+ 20032	                                    skill_row.update(&call, None, cx);
+ 20033	                                });
+ 20034	                                existing
+ 20035	                            } else {
+ 20036	                                let entity = cx.new(|cx| SkillRow::new(&call, None, cx));
+ 20037	                                self.skill_rows.insert(key, entity.clone());
+ 20038	                                entity
+ 20039	                            };
+ 20040	                            item = Some((entity, *depth));
+ 20041	                        }
+ 20042	                    }
+ 20043	                }
+ 20044	                skill_row_entities.push(item);
+ 20045	            }
+ 20046	            self.skill_rows
+ 20047	                .retain(|key, _| active_skill_keys.contains(key));
+ 20048	            let compaction_available = session_connected && compaction_session.is_some();
+ 20049	            if let Some(session) = compaction_session.as_ref() {
+ 20050	                let prefix = format!("{}:", session.as_str());
+ 20051	                let mut retired = Vec::new();
+ 20052	                {
+ 20053	                    let mut states = self.compaction_interactions.borrow_mut();
+ 20054	                    for (row_seq, state) in states.iter_mut() {
+ 20055	                        if !state.identity.starts_with(&prefix)
+ 20056	                            && let Some(epoch) = state.cancel()
+ 20057	                        {
+ 20058	                            retired.push((*row_seq, epoch));
+ 20059	                        }
+ 20060	                    }
+ 20061	                    states.retain(|_, state| state.identity.starts_with(&prefix));
+ 20062	                }
+ 20063	                if !retired.is_empty() {
+ 20064	                    let mut cancellations = self.compaction_cancellations.borrow_mut();
+ 20065	                    for key in retired {
+ 20066	                        if let Some(cancellation) = cancellations.remove(&key) {
+ 20067	                            cancellation.cancel();
+ 20068	                        }
+ 20069	                    }
+ 20070	                }
+ 20071	            }
+ 20072	            let shell_weak = cx.weak_entity();
+ 20073	            let mut compaction_bindings: Vec<Option<CompactionRowBinding>> = Vec::new();
+ 20074	            for row in &transcript_rows {
+ 20075	                let Row::Compaction {
+ 20076	                    seq,
+ 20077	                    summary_event_seq,
+ 20078	                    ..
+ 20079	                } = row
+ 20080	                else {
+ 20081	                    compaction_bindings.push(None);
+ 20082	                    continue;
+ 20083	                };
+ 20084	                let available = compaction_available && summary_event_seq.is_some();
+ 20085	                let identity = format!(
+ 20086	                    "{}:{seq}:{}",
+ 20087	                    compaction_session
+ 20088	                        .as_ref()
+ 20089	                        .map(|session| session.as_str())
+ 20090	                        .unwrap_or("offline"),
+ 20091	                    summary_event_seq
+ 20092	                        .map(|summary_seq| summary_seq.to_string())
+ 20093	                        .unwrap_or_else(|| "none".into())
+ 20094	                );
+ 20095	                let interaction = {
+ 20096	                    let mut states = self.compaction_interactions.borrow_mut();
+ 20097	                    while states.len() >= 128 && !states.contains_key(seq) {
+ 20098	                        let Some(oldest) = states.keys().next().copied() else {
+ 20099	                            break;
+ 20100	                        };
+ 20101	                        states.remove(&oldest);
+ 20102	                    }
+ 20103	                    let state = states
+ 20104	                        .entry(*seq)
+ 20105	                        .or_insert_with(|| CompactionInteractionState::new(identity.clone()));
+ 20106	                    if let Some(retired) = state.reset_identity(identity) {
+ 20107	                        if let Some(cancellation) = self
+ 20108	                            .compaction_cancellations
+ 20109	                            .borrow_mut()
+ 20110	                            .remove(&(*seq, retired))
+ 20111	                        {
+ 20112	                            cancellation.cancel();
+ 20113	                        }
+ 20114	                    }
+ 20115	                    state.clone()
+ 20116	                };
+ 20117	                let open = if let (true, Some(summary_seq)) = (available, *summary_event_seq) {
+ 20118	                    let weak = shell_weak.clone();
+ 20119	                    let row_seq = *seq;
+ 20120	                    std::rc::Rc::new(move |_: &mut Window, cx: &mut App| {
+ 20121	                        let _ = weak.update(cx, |this, cx| {
+ 20122	                            this.open_compaction(row_seq, summary_seq, cx);
+ 20123	                        });
+ 20124	                    })
+ 20125	                        as dsh_client_ui_chat::units::u116b::controls::RowCallback
+ 20126	                } else {
+ 20127	                    std::rc::Rc::new(|_: &mut Window, _: &mut App| {})
+ 20128	                        as dsh_client_ui_chat::units::u116b::controls::RowCallback
+ 20129	                };
+ 20130	                compaction_bindings.push(Some(CompactionRowBinding {
+ 20131	                    available,
+ 20132	                    interaction,
+ 20133	                    open,
+ 20134	                }));
+ 20135	            }
+ 20136	            if let Some(error) = runtime_error {
+ 20137	                transcript_rows.push(Row::Error {
+ 20138	                    seq: 0,
+ 20139	                    text: error,
+ 20140	                });
+ 20141	                compaction_bindings.push(None);
+ 20142	            }
+ 20143	            let workflow_rows: Vec<_> = workflow_nodes
+ 20144	                .iter()
+ 20145	                .filter_map(|node| self.workflow_panels.get(&node.key).cloned())
+ 20146	                .collect();
+ 20147	            let chat_row_count = transcript_rows.len();
+ 20148	            let workflow_row_count = workflow_rows.len();
+ 20149	            // The session-level running indicator is already the final
+ 20150	            // transcript row above, so it participates in tail retention and
+ 20151	            // memory budgeting. Do not add a second copy outside that window.
+ 20152	            let row_count = chat_row_count + workflow_row_count;
+ 20153	            if self.transcript_list.item_count() != row_count {
+ 20154	                self.transcript_list.reset(row_count);
+ 20155	            }
+ 20156	            let detailed_usage = self
+ 20157	                .setting("ui-chat", "performanceUsage")
+ 20158	                .and_then(Value::as_str)
+ 20159	                .and_then(PerformanceUsageMode::parse)
+ 20160	                .unwrap_or_default()
+ 20161	                == PerformanceUsageMode::Detailed;
+ 20162	            let usage_open_turns = self.usage_open_turns.clone();
+ 20163	            let copied_turn = self.copied_turn.map(|(turn, _)| turn);
+ 20164	            let shell_entity = cx.entity();
+ 20165	            let transcript_session_key = compaction_session
+ 20166	                .as_ref()
+ 20167	                .map(|session| session.as_str().to_owned())
+ 20168	                .unwrap_or_else(|| "offline".to_owned());
+ 20169	            let now_ms = chrono::Utc::now().timestamp_millis();
+ 20170	            let latest_tail_turn = transcript_rows
+ 20171	                .iter()
+ 20172	                .filter_map(|row| match row {
+ 20173	                    Row::TurnTail { data, .. } => Some(data.turn),
+ 20174	                    _ => None,
+ 20175	                })
+ 20176	                .max();
+ 20177	            let transcript_scroll_entity = cx.entity();
+ 20178	            self.transcript_list
+ 20179	                .set_scroll_handler(move |event, _, cx| {
+ 20180	                    let scrolled_up = event.is_scrolled && event.visible_range.end < event.count;
+ 20181	                    let _ = transcript_scroll_entity.update(cx, |this, cx| {
+ 20182	                        if this.transcript_scrolled_up != scrolled_up {
+ 20183	                            this.transcript_scrolled_up = scrolled_up;
+ 20184	                            cx.notify();
+ 20185	                        }
+ 20186	                    });
+ 20187	                });
+ 20188	            let transcript_list = gpui::list(self.transcript_list.clone(), move |index, _, cx| {
+ 20189	                let turn_tail_interaction;
+ 20190	                let system_prompt_interaction;
+ 20191	                let process_interaction;
+ 20192	                let row = if index < chat_row_count {
+ 20193	                    if let Row::SystemPrompt { seq, .. } = &transcript_rows[index] {
+ 20194	                        let key = format!("{transcript_session_key}:{seq}");
+ 20195	                        let open = shell_entity
+ 20196	                            .read(cx)
+ 20197	                            .system_prompt_open_rows
+ 20198	                            .borrow()
+ 20199	                            .contains(&key);
+ 20200	                        let entity = shell_entity.clone();
+ 20201	                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+ 20202	                            let _ = entity.update(cx, |this, cx| {
+ 20203	                                let mut rows = this.system_prompt_open_rows.borrow_mut();
+ 20204	                                if !rows.insert(key.clone()) {
+ 20205	                                    rows.remove(&key);
+ 20206	                                }
+ 20207	                                while rows.len() > 128 {
+ 20208	                                    let Some(oldest) = rows.iter().next().cloned() else {
+ 20209	                                        break;
+ 20210	                                    };
+ 20211	                                    rows.remove(&oldest);
+ 20212	                                }
+ 20213	                                drop(rows);
+ 20214	                                cx.notify();
+ 20215	                            });
+ 20216	                        })
+ 20217	                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+ 20218	                        system_prompt_interaction = Some(SystemPromptInteraction { open, toggle });
+ 20219	                    } else {
+ 20220	                        system_prompt_interaction = None;
+ 20221	                    }
+ 20222	                    let process_key = match &transcript_rows[index] {
+ 20223	                        Row::Reasoning { seq, .. } => Some(format!("reasoning:{seq}")),
+ 20224	                        Row::Tool { seq, call_id, .. } => Some(format!("tool:{seq}:{call_id}")),
+ 20225	                        Row::Process { seq, .. } => Some(format!("group:{seq}")),
+ 20226	                        Row::TurnStatus { seq, .. } => Some(format!("turn:{seq}")),
+ 20227	                        _ => None,
+ 20228	                    };
+ 20229	                    if let Some(identity) = process_key {
+ 20230	                        let key = format!("{transcript_session_key}:{identity}");
+ 20231	                        let open = shell_entity
+ 20232	                            .read(cx)
+ 20233	                            .process_open_rows
+ 20234	                            .borrow()
+ 20235	                            .contains(&key);
+ 20236	                        let entity = shell_entity.clone();
+ 20237	                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+ 20238	                            let _ = entity.update(cx, |this, cx| {
+ 20239	                                let mut rows = this.process_open_rows.borrow_mut();
+ 20240	                                if let Some(index) = rows.iter().position(|row| row == &key) {
+ 20241	                                    rows.remove(index);
+ 20242	                                } else {
+ 20243	                                    rows.push_back(key.clone());
+ 20244	                                }
+ 20245	                                while rows.len() > 128 {
+ 20246	                                    rows.pop_front();
+ 20247	                                }
+ 20248	                                drop(rows);
+ 20249	                                cx.notify();
+ 20250	                            });
+ 20251	                        })
+ 20252	                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+ 20253	                        let inspect = match &transcript_rows[index] {
+ 20254	                            Row::Tool { call_id, .. } => {
+ 20255	                                let call_id = call_id.clone();
+ 20256	                                let entity = shell_entity.clone();
+ 20257	                                Some(Rc::new(move |_: &mut Window, cx: &mut App| {
+ 20258	                                    let _ = entity.update(cx, |this, cx| {
+ 20259	                                        this.open_trajectory_inspect(call_id.clone(), cx);
+ 20260	                                    });
+ 20261	                                }) as dsh_client_ui_chat::units::u116b::controls::RowCallback)
+ 20262	                            }
+ 20263	                            _ => None,
+ 20264	                        };
+ 20265	                        process_interaction = Some(ProcessRowInteraction { open, toggle, inspect });
+ 20266	                    } else {
+ 20267	                        process_interaction = None;
+ 20268	                    }
+ 20269	                    if let Row::TurnTail {
+ 20270	                        data,
+ 20271	                        has_later_chat_node,
+ 20272	                        ..
+ 20273	                    } = &transcript_rows[index]
+ 20274	                    {
+ 20275	                        let turn = data.turn;
+ 20276	                        let at_seq = data.seq;
+ 20277	                        let parent_message_id = data
+ 20278	                            .closing
+ 20279	                            .as_ref()
+ 20280	                            .and_then(|closing| closing.final_node.as_ref())
+ 20281	                            .and_then(|final_node| final_node.message_id.clone());
+ 20282	                        let copy_text = data
+ 20283	                            .closing
+ 20284	                            .as_ref()
+ 20285	                            .map(|closing| {
+ 20286	                                dsh_client_ui_chat::units::u116b::turn_tail::assistant_text(
+ 20287	                                    &closing.blocks,
+ 20288	                                )
+ 20289	                            })
+ 20290	                            .unwrap_or_default();
+ 20291	                        let copy_action = {
+ 20292	                            let entity = shell_entity.clone();
+ 20293	                            Rc::new(move |_window: &mut Window, cx: &mut App| {
+ 20294	                                cx.write_to_clipboard(ClipboardItem::new_string(copy_text.clone()));
+ 20295	                                let mut epoch = 0_u64;
+ 20296	                                let _ = entity.update(cx, |this, cx| {
+ 20297	                                    epoch = this
+ 20298	                                        .copied_turn
+ 20299	                                        .map(|(_, epoch)| epoch.wrapping_add(1))
+ 20300	                                        .unwrap_or(0);
+ 20301	                                    this.copied_turn = Some((turn, epoch));
+ 20302	                                    cx.notify();
+ 20303	                                });
+ 20304	                                let entity = entity.clone();
+ 20305	                                cx.spawn(async move |cx| {
+ 20306	                                    Timer::after(Duration::from_secs(1)).await;
+ 20307	                                    let _ = entity.update(cx, |this, cx| {
+ 20308	                                        if this.copied_turn == Some((turn, epoch)) {
+ 20309	                                            this.copied_turn = None;
+ 20310	                                            cx.notify();
+ 20311	                                        }
+ 20312	                                    });
+ 20313	                                })
+ 20314	                                .detach();
+ 20315	                            })
+ 20316	                                as dsh_client_ui_chat::units::u116b::controls::RowCallback
+ 20317	                        };
+ 20318	                        let usage_toggle = {
+ 20319	                            let entity = shell_entity.clone();
+ 20320	                            Rc::new(move |_window: &mut Window, cx: &mut App| {
+ 20321	                                let _ = entity.update(cx, |this, cx| {
+ 20322	                                    if !this.usage_open_turns.insert(turn) {
+ 20323	                                        this.usage_open_turns.remove(&turn);
+ 20324	                                    }
+ 20325	                                    if this.usage_open_turns.len() > MAX_RESIDENT_TURN_TAILS
+ 20326	                                        && let Some(oldest) =
+ 20327	                                            this.usage_open_turns.iter().next().copied()
+ 20328	                                    {
+ 20329	                                        this.usage_open_turns.remove(&oldest);
+ 20330	                                    }
+ 20331	                                    cx.notify();
+ 20332	                                });
+ 20333	                            })
+ 20334	                                as dsh_client_ui_chat::units::u116b::controls::RowCallback
+ 20335	                        };
+ 20336	                        let branch_action = {
+ 20337	                            let entity = shell_entity.clone();
+ 20338	                            Rc::new(move |_window: &mut Window, cx: &mut App| {
+ 20339	                                let _ = entity.update(cx, |this, cx| {
+ 20340	                                    this.branch_turn_at(at_seq, parent_message_id.clone(), cx);
+ 20341	                                });
+ 20342	                            })
+ 20343	                                as dsh_client_ui_chat::units::u116b::controls::RowCallback
+ 20344	                        };
+ 20345	                        turn_tail_interaction = Some(TurnTailInteraction {
+ 20346	                            view: dsh_client_ui_chat::units::u116b::turn_tail::TurnTailViewModel {
+ 20347	                                detailed_usage,
+ 20348	                                fork_allowed: session_connected,
+ 20349	                                has_later_chat_node: *has_later_chat_node,
+ 20350	                                ends_with_response: latest_tail_turn == Some(turn)
+ 20351	                                    && data.closing.is_some(),
+ 20352	                                usage_open: usage_open_turns.contains(&turn),
+ 20353	                                copied: copied_turn == Some(turn),
+ 20354	                                now_ms,
+ 20355	                            },
+ 20356	                            copy_action,
+ 20357	                            branch_action,
+ 20358	                            usage_toggle,
+ 20359	                            locale: chat_locale,
+ 20360	                        });
+ 20361	                    } else {
+ 20362	                        turn_tail_interaction = None;
+ 20363	                    }
+ 20364	                    if let Some((skill_entity, depth)) =
+ 20365	                        skill_row_entities.get(index).cloned().flatten()
+ 20366	                    {
+ 20367	                        div()
+ 20368	                            .pl(px((depth as f32) * 16.0))
+ 20369	                            .child(skill_entity)
+ 20370	                            .into_any_element()
+ 20371	                    } else {
+ 20372	                        let question_reply_interaction = if let Row::QuestionReply { data, .. } =
+ 20373	                            &transcript_rows[index]
+ 20374	                        {
+ 20375	                            let call_id = data.call_id.clone();
+ 20376	                            let copied = shell_entity
+ 20377	                                .read(cx)
+ 20378	                                .copied_question_replies
+ 20379	                                .contains_key(&call_id);
+ 20380	                            let text = dsh_client_ui_user_questions::units::u123b::view::question_reply_clipboard(
+ 20381	                                data, chat_locale,
+ 20382	                            );
+ 20383	                            let entity = shell_entity.downgrade();
+ 20384	                            Some(QuestionReplyInteraction {
+ 20385	                                copied,
+ 20386	                                copy: Rc::new(move |_, cx| {
+ 20387	                                    let _ = entity.update(cx, |this, cx| {
+ 20388	                                        this.copy_question_reply(&call_id, &text, cx);
+ 20389	                                    });
+ 20390	                                }),
+ 20391	                            })
+ 20392	                        } else {
+ 20393	                            None
+ 20394	                        };
+ 20395	                        render_row_with_interactions(
+ 20396	                            &transcript_rows[index],
+ 20397	                            compaction_bindings[index].as_ref(),
+ 20398	                            turn_tail_interaction.as_ref(),
+ 20399	                            system_prompt_interaction.as_ref(),
+ 20400	                            process_interaction.as_ref(),
+ 20401	                            question_reply_interaction.as_ref(),
+ 20402	                            cx,
+ 20403	                        )
+ 20404	                    }
+ 20405	                } else if index - chat_row_count < workflow_row_count {
+ 20406	                    div()
+ 20407	                        .flex()
+ 20408	                        .flex_col()
+ 20409	                        .w_full()
+ 20410	                        .child(workflow_rows[index - chat_row_count].clone())

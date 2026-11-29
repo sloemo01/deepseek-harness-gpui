@@ -1,0 +1,24 @@
+diff --git a/rust/apps/dsh/src/runtime_boot.rs b/rust/apps/dsh/src/runtime_boot.rs
+index 0bfba3b6b..7dc09724c 100644
+--- a/rust/apps/dsh/src/runtime_boot.rs
++++ b/rust/apps/dsh/src/runtime_boot.rs
+@@ -608,6 +608,7 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
+             (*agents).clone(),
+             subagents,
+             Some(credentials),
++            booted.runtime.get("deepseekAuth"),
+             booted.runtime.get("sandboxPolicy"),
+         );
+     }
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/mod.rs b/rust/crates/boot/app-boot/src/units/u093a/mod.rs
+index 9a7843f7a..4158cb44e 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/mod.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/mod.rs
+@@ -10,6 +10,7 @@
+ pub mod agent_plane_bridge;
+ pub mod compatibility;
+ mod composition;
++mod deepseek_auth_bridge;
+ mod environment;
+ mod factories;
+ mod host_factories;

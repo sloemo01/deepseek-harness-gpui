@@ -1,0 +1,16 @@
+cleanup_at=2026-11-29T14:32:49Z
+isolated_profile_exists=no
+ui_driver_exists=no
+artifact_pycache_exists=no
+owned_lane_processes_after_cleanup:
+none
+runtime_lock_observation:
+present_after_lane_release; owner file contents follow (not removed by this lane)
+lane=bash-jobs-lifecycle-residual fleet58
+pid=58543
+acquired_at=2026-11-29T14:31:56.929396Z
+cat: /tmp/dsh58-runtime-lock/pid: No such file or directory
+lane_lock_release_evidence:
+2026-11-29T14:28:02Z waiting for existing lock waited_s=0
+2026-11-29T14:28:15Z lock acquired pid=44126
+2026-11-29T14:29:55Z lock released rc=0

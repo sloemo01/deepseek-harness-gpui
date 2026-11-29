@@ -1,0 +1,90 @@
+# Exact validation command record — workspace-ownership-race fleet58
+
+All commands were run as user `devin` on macOS. No product source file was edited; validator/generator scripts were written only inside this artifact directory.
+
+## Artifact setup
+
+```sh
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/workspace-ownership-race
+```
+
+The executable evidence scripts `static_validate.py`, `runtime_validate.py`, and `generate_report.py` are stored in this directory. They were adapted from the fleet57 lane artifacts only as harness code; every Rust source fact inside them is re-read at exact candidate commit `725e33f29b3c3e336fa9aade145c7de68d95701b` with `git show`.
+
+## Exact candidate/oracle identity checks
+
+```sh
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 725e33f29b3c3e336fa9aade145c7de68d95701b
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%ci%n%s' 725e33f29b3c3e336fa9aade145c7de68d95701b
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness status --porcelain
+```
+
+Observed candidate type `commit`; candidate subject `Embed WebKit in the native Browser sidebar`; oracle HEAD `4b399c39a6d1479cd84ca591b4d7c88e24d38a96`; oracle status clean.
+
+## Static exact-candidate oracle comparison
+
+```sh
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/workspace-ownership-race
+python3 static_validate.py > static-validate.stdout.json 2> static-validate.stderr.log
+```
+
+Additional exact mechanical overlap evidence was produced by parsing the zero-context output of this exact diff command; the machine-readable result is `backend-ownership-region-overlap.json`:
+
+```sh
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=0 \
+  4265dcaee0524760e053106a80a1dab890e3831f \
+  725e33f29b3c3e336fa9aade145c7de68d95701b \
+  -- rust/apps/web/src/backend.rs
+```
+
+The zero-context hunk positions were parsed and compared against exact candidate ownership regions; the machine-readable result is `backend-ownership-region-overlap.json`.
+
+Supplemental exact activation evidence:
+
+```sh
+git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/core/agent/src/live.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:rust/crates/core/agent/src/live.rs
+```
+
+The two complete files have the same SHA-256 (`be5e9eae00fda384734abdd029d4c6b038513b6cba17c7c153beaf14a51b5931`); see `core-agent-activation-evidence.json` and `core-agent-activation-excerpt.txt`.
+
+## Binary freshness verification before launch
+
+```sh
+cat /Users/devin/dsh-fleet58-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui
+stat -f '%N size=%z mtime=%Sm' /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui
+```
+
+A Python stdlib verifier additionally hashed every byte, compared exact size and fractional mtime against the manifest, and wrote `binary-verification.json` / `.txt`. The first artifacted verification completed before launch at `2026-11-29T14:31:07Z`; a post-run repeat at `2026-11-29T14:42:57Z` also passed. The runtime harness independently re-hashed `dsh` at `2026-11-29T14:39:28Z`, before lock acquisition and process launch (recorded in `runtime-result.json`). All commit/sha256/size/mtime checks passed.
+
+## Serialized runtime ownership probe
+
+Initial harness invocation began while another lane owned the runtime lock. That waiting Python process was stopped before it acquired the lock and before launching any product process, solely to shorten its lock polling interval; it was restarted. No lock was stolen and no product process was killed by this lane.
+
+```sh
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/workspace-ownership-race
+python3 runtime_validate.py > runtime-validate.stdout.log 2> runtime-validate.stderr.log
+echo $? > runtime-validate.exitcode
+```
+
+Runtime behavior:
+
+- Lock path: `/tmp/dsh58-runtime-lock`
+- Lock acquired by this lane: `2026-11-29T14:40:58Z`, owner `workspace-ownership-race`, pid `53731`
+- Host A launch/ready: `2026-11-29T14:40:58Z` / `2026-11-29T14:41:12Z`
+- Host B launch/ready: `2026-11-29T14:41:12Z` / `2026-11-29T14:41:14Z`
+- Host C launch/ready: `2026-11-29T14:41:14Z` / `2026-11-29T14:41:16Z`
+- Runtime harness finished: `2026-11-29T14:41:16Z`
+- Exit code: `0`
+
+The harness launches only `/Users/devin/dsh-fleet58-runtime/dsh` as `desktop-host` using isolated temporary `DSH_HOME`, work, and profile copies. It holds the mkdir lock for the full interaction, abruptly kills Host A for recovery validation, gracefully shuts down remaining hosts, removes `/tmp/dsh58-workspace-ownership-race-runtime`, and releases the lock. Post-run check observed `/tmp/dsh58-workspace-ownership-race-runtime` absent. A later lock owner present after cleanup belonged to another lane and was not touched.
+
+## Report generation
+
+```sh
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/workspace-ownership-race
+python3 generate_report.py > generate-report.stdout.json 2> generate-report.stderr.log
+```
+
+Final generation exit code `0`.

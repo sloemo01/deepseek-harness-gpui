@@ -1,0 +1,272 @@
+diff --git a/rust/apps/dsh/src/desktop_remote.rs b/rust/apps/dsh/src/desktop_remote.rs
+index 476e1bda6..8f580412e 100644
+--- a/rust/apps/dsh/src/desktop_remote.rs
++++ b/rust/apps/dsh/src/desktop_remote.rs
+@@ -814,102 +814,99 @@ pub(crate) struct DesktopProfileRuntime {
+     pub approval: Option<Arc<ApprovalService>>,
+     pub event_broker: Option<RemoteEventBroker>,
+     pub provider_settings: Option<dsh_api_settings_controller::units::u006b::SettingsFormsAdapter>,
+ }
+ 
+ /// Compose the native browser/desktop command plane and register its unary
+ /// Remote endpoints on the desktop Host router. The returned gateway is also
+ /// installed as the `/api/remote.mux` stream owner.
+ pub async fn install_desktop_remote(
+     router: &mut RpcRouter,
+     state_root: &Path,
+     llm_runtime: Option<Arc<LlmRuntime>>,
+     default_model: Option<Arc<AgentDefaultModelConfig>>,
+     agent_presets: Option<Arc<AgentPresetRegistry>>,
+     permission_presets: Option<PermissionPresetComposition>,
+     plugin_manager: Option<Arc<PluginManager>>,
+     profile: Option<DesktopProfileRuntime>,
+ ) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+     let profile_tooling = profile.as_ref()
+         .map(|profile| {
+             let presets = agent_presets.clone().ok_or_else(|| {
+                 anyhow::anyhow!("booted desktop profile does not provide agentPresets")
+             })?;
+             Ok::<_, anyhow::Error>(dsh_app_web::backend::ProfileTooling {
+                 tools: profile.tools.clone(),
+                 presets,
+                 agents: profile.agents.clone(),
+             })
+         })
+         .transpose()?;
+     let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+         state_root,
+         dsh_app_web::backend::BrowserBackendOptions {
+             compose_plugin_manager: false,
+             profile_tooling,
+-            profile_llm: llm_runtime.clone(),
++            profile_llm: llm_runtime,
++            profile_default_model: default_model,
+             command_runtime: profile.as_ref().map(|profile| profile.commands.clone()),
+             profile_settings: profile
+                 .as_ref()
+                 .and_then(|profile| profile.provider_settings.clone())
+                 .map(|forms| {
+                     (
+                         crate::settings_profile::PROVIDER_NAMESPACES,
+                         Arc::new(forms)
+                             as Arc<
+                                 dyn dsh_api_settings_controller::units::u006b::SettingsFormsPort,
+                             >,
+                     )
+                 }),
+             ..dsh_app_web::backend::BrowserBackendOptions::default()
+         },
+     )
+     .await
+     .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+     if let Some(manager) = plugin_manager {
+         backend.install_plugin_manager(manager);
+     }
+     let events = profile
+         .as_ref()
+         .and_then(|profile| profile.event_broker.clone())
+         .unwrap_or_default();
+     backend.install_settings_event_broker(events.clone());
+-    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+-        backend.clone(),
+-        llm_runtime,
+-        default_model,
+-    );
++    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend(backend.clone());
+     let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
+     let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
+ 
+     if let Some(registry) = agent_presets {
+         register(
+             router,
+             "agentPresets/list",
+             Arc::new(AgentPresetListEndpoint {
+                 registry: registry.clone(),
+             }),
+         )?;
+         register(
+             router,
+             "agentPresets/read",
+             Arc::new(AgentPresetReadEndpoint { registry }),
+         )?;
+     }
+     if let Some(composition) = permission_presets {
+         let service = permission_service(composition.clone(), &backend)?;
+         let approval = match profile {
+             Some(profile) => profile.approval.ok_or_else(|| anyhow::anyhow!(
+                 "booted desktop permission presets require the approval service"
+             ))?,
+             None => Arc::new(ApprovalService::new(
+                 dsh_interaction_user_approval::units::u009c::ApprovalConfig {
+                     policy: match composition.approval_default_policy.as_deref() {
+                         Some("never") => Some(dsh_interaction_user_approval::units::u009c::ApprovalPolicy::Never),
+                         _ => Some(dsh_interaction_user_approval::units::u009c::ApprovalPolicy::Ask),
+                     },
+                 },
+             )),
+         };
+         backend.install_session_permissions(service.clone(), approval)
+             .map_err(anyhow::Error::msg)?;
+         register(
+@@ -1228,84 +1225,81 @@ mod tests {
+         register_builtin_factories(&mut registry);
+         let bridge = Arc::new(DisabledJsBridge::default());
+         let scope = EvalScope::default();
+         let plane = Arc::new(EventPlane::new());
+         let profile_gateway = Arc::new(dsh_api_gateway::TypertGateway::new(
+             dsh_api_gateway::GatewayConfig::resolve(None).unwrap(),
+             Arc::new(dsh_api_gateway::admission::OwnerOnlyAccess),
+         ));
+         let plane_provider = EventPlaneProvider::new(plane);
+         let remotes =
+             dsh_api_remotes::units::u010b::host::ApiRemotesPlugin::new(profile_gateway.clone());
+         let boot = activate_with(
+             rows.clone(),
+             &registry,
+             bridge.clone(),
+             scope.clone(),
+             &["llm-pi-ai".into()],
+             &[&plane_provider, &remotes],
+         )
+         .await
+         .unwrap();
+         let llm = boot.runtime.get::<LlmRuntime>("llm").unwrap();
+         let forms = crate::settings_profile::ProviderProfileSource {
+             document: document.clone(),
+             bundle_patches: vec![json!({"insert":rows})],
+             name: "desktop".into(),
+             home: root.path().into(),
+             overlays: Vec::new(),
+         }
+         .forms(&boot.runtime, &JsCompatFacade::new(bridge), &scope)
+         .await
+         .unwrap();
+         let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+             root.path(),
+             dsh_app_web::backend::BrowserBackendOptions {
++                profile_llm: Some(llm.clone()),
+                 profile_settings: Some((
+                     crate::settings_profile::PROVIDER_NAMESPACES,
+                     Arc::new(forms),
+                 )),
+                 ..Default::default()
+             },
+         )
+         .await
+         .unwrap();
+-        let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+-            backend,
+-            Some(llm.clone()),
+-            None,
+-        );
++        let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend(backend);
+         let endpoints = dispatcher.unary_endpoints();
+         let gateway = Arc::new(TypertGatewayRuntime::new(
+             dispatcher,
+             profile_gateway.remote_event_broker(),
+         ));
+         let mut router = RpcRouter::new(Arc::new(Admit));
+         for endpoint in endpoints {
+             register(
+                 &mut router,
+                 &endpoint,
+                 Arc::new(GatewayEndpoint {
+                     endpoint: endpoint.clone(),
+                     gateway: gateway.clone(),
+                 }),
+             )
+             .unwrap();
+         }
+         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
+ 
+         let described = unary(state.clone(), "settings/describe", json!({})).await;
+         let namespaces = described["result"]["value"]["namespaces"]
+             .as_array()
+             .unwrap();
+         for ns in crate::settings_profile::PROVIDER_NAMESPACES {
+             assert!(
+                 namespaces.iter().any(|row| row["ns"] == *ns),
+                 "missing {ns}"
+             );
+         }
+         let deepseek_edit = unary(state.clone(), "settings/mutate", json!({
+             "ns":"llm-deepseek-api-key", "ops":[{"op":"set","path":["baseURL"],"value":"https://api.example.test"}]
+         })).await;
+         assert_eq!(deepseek_edit["result"]["ok"], true, "{deepseek_edit}");
+         assert_eq!(
+             llm.resolve_model_info("test-provider", "m", None)
+diff --git a/rust/apps/web/src/permission_plane.rs b/rust/apps/web/src/permission_plane.rs
+index 1c23e2bf9..f888e376d 100644
+--- a/rust/apps/web/src/permission_plane.rs
++++ b/rust/apps/web/src/permission_plane.rs
+@@ -1,61 +1,69 @@
+ use std::sync::Arc;
+ 
+ use dsh_core::ids::SessionId;
+ use dsh_core_agent::LiveAgentRegistry;
+ use dsh_core_session::units::u023a::{LiveSession, SessionEventInput};
+ use dsh_interaction_commands::units::u007c::{
+     CommandDefinition, CommandDefinitionId, CommandHandler, CommandInputDescriptor,
+     CommandInvocation, CommandRegistration, CommandResult, CommandRuntime,
+ };
+ use dsh_interaction_permission_presets::units::u006b::types::{
+     PERMISSION_COMMAND_DEFINITION_ID, PERMISSION_COMMAND_NAME, PERMISSIONS_PROJECTION_KEY,
+     PERMISSIONS_STATE_VERSION,
+ };
+ use dsh_interaction_permission_presets::units::u006b::{
+-    ApprovalPolicy, CommandOutcome, MemorySession, PermissionPresetService,
++    ApprovalPolicy, CommandOutcome, LiveSessions, MemorySession, PermissionPresetService,
+     PermissionProjectionState, PermissionSession, SessionEventView, apply_permission_event,
+     wire_view,
+ };
+ use dsh_interaction_user_approval::units::u009c::{
+     ApprovalAgent, ApprovalPolicy as LiveApprovalPolicy, ApprovalService,
+ };
+ use dsh_prelude::async_trait;
+ use dsh_prelude::serde_json::{self, Value};
+ use dsh_session_session_projection::integration::SessionProjectionRuntime;
+ use dsh_session_session_projection::units::u038a::{ProjectionEvent, SessionProjection};
+ 
++pub(crate) struct BackendLiveSessions(pub std::sync::Weak<crate::backend::BrowserBackend>);
++
++impl LiveSessions for BackendLiveSessions {
++    fn get(&self, id: &SessionId) -> Option<Arc<dyn PermissionSession>> {
++        self.0.upgrade()?.live_permission_session(id)
++    }
++}
++
+ pub(crate) struct LivePermissionSession {
+     session: LiveSession,
+     projections: Arc<SessionProjectionRuntime>,
+ }
+ 
+ impl LivePermissionSession {
+     pub(crate) fn new(session: LiveSession, projections: Arc<SessionProjectionRuntime>) -> Self {
+         Self {
+             session,
+             projections,
+         }
+     }
+ }
+ 
+ impl PermissionSession for LivePermissionSession {
+     fn id(&self) -> SessionId {
+         self.session.id()
+     }
+ 
+     fn append(&self, kind: &str, data: Value) {
+         self.session
+             .append(SessionEventInput {
+                 kind: kind.to_owned(),
+                 data,
+                 time: None,
+                 surface_op: None,
+                 ignorable: None,
+                 source_event_seqs: None,
+             })
+             .expect("live permission session is writable");
+     }
+ 
+     fn events(&self) -> Vec<SessionEventView> {
+         self.session
+             .events()

@@ -1,0 +1,66 @@
+{
+  "generated_at": "2026-11-29T14:31:13.973537Z",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "request_schema_items": [
+    {
+      "item": "timeoutMs promote description",
+      "oracle_ref": "packages/shell/tool-bash/src/index.ts:426-430",
+      "candidate_ref": "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:786-790,2169-2173",
+      "oracle": "Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed.",
+      "candidate": "identical when jobs are present and promote_on_timeout is true",
+      "status": "fixed-in-default-jobs-composition"
+    },
+    {
+      "item": "timeoutMs kill description",
+      "oracle_ref": "packages/shell/tool-bash/src/index.ts:426-430",
+      "candidate_ref": "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:786-790,2169-2173",
+      "oracle": "Timeout in milliseconds. The executor applies its configured default and cap, and kills the command on expiry.",
+      "candidate": "identical when job-backed background/promotion is unavailable",
+      "status": "fixed-in-foreground-only-shape"
+    },
+    {
+      "item": "run_in_background description",
+      "oracle_ref": "packages/shell/tool-bash/src/index.ts:433-435",
+      "candidate_ref": "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:791-794",
+      "oracle": "Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies.",
+      "candidate": "identical for Bash",
+      "status": "fixed"
+    },
+    {
+      "item": "top-level additionalProperties visibility",
+      "oracle_ref": "packages/shell/tool-bash/src/index.ts:417-435",
+      "candidate_ref": "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:2174-2186; rust/crates/boot/app-boot/src/units/u093a/mod.rs:489",
+      "oracle": "the model-facing parameter object literal has no top-level additionalProperties member",
+      "candidate": "the final model-facing map reconstructs only type/properties/required, and the boot test asserts no additionalProperties key",
+      "status": "fixed"
+    },
+    {
+      "item": "run_in_background conditional presence",
+      "oracle_ref": "packages/shell/tool-bash/src/index.ts:433-435,583-601",
+      "candidate_ref": "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:2169-2186,2265-2305",
+      "oracle": "property exists only in the job-backed registration; registration dynamically follows jobs load/unload",
+      "candidate": "property is removed when no jobs service exists at initial apply, but the registration is single/static and does not follow later jobs unload/load",
+      "status": "partially-fixed-dynamic-residual"
+    },
+    {
+      "item": "foreground exitCode output schema type",
+      "oracle_ref": "packages/shell/tool-bash/src/index.ts:471-475",
+      "candidate_ref": "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:853-858",
+      "oracle": "oneOf integer|null",
+      "candidate": "oneOf number|null",
+      "status": "residual-mismatch"
+    }
+  ],
+  "unchanged_decisive_static_predicates": {
+    "workingDirectory_absent_from_native_bash_factory": true,
+    "profile_none": true,
+    "node_executable_none": true,
+    "bash_stdout_spill_none": true,
+    "bash_stderr_spill_none": true,
+    "job_output_spill_path_none": true,
+    "null_exitcode_rendered_with_unwrap_or_default": true
+  },
+  "prior_candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "exact_candidate_continuity": "sandbox_factories.rs is byte-identical to prior candidate blob 92171bf61b917ebd007d7259f3cea9c9af332c10; oracle HEAD is unchanged at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96. u093a/mod.rs shifted the boot-test assertion one line because deepseek_auth_bridge was added at module scope."
+}

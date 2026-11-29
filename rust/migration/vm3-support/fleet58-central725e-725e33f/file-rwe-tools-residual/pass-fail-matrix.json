@@ -1,0 +1,167 @@
+{
+  "generated_at": "2026-11-29T14:54:23.966610Z",
+  "lane": "file-rwe-tools-residual",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "overall_status": "fail",
+  "counted_defect_count": 5,
+  "rows": [
+    {
+      "area": "oracle payload provenance",
+      "status": "pass",
+      "evidence": "checked embedded TypeScript oracle payload files byte-identical; candidate-oracle-typescript-hashes.json"
+    },
+    {
+      "area": "runtime binary freshness",
+      "status": "pass",
+      "evidence": "binary-verification.json exact sha256/mtime match to build-manifest.json"
+    },
+    {
+      "area": "runtime shared-lock discipline",
+      "status": "pass",
+      "evidence": "probe acquired/released /tmp/dsh58-runtime-lock; no other lane lock stolen; commands.log"
+    },
+    {
+      "area": "read/write/edit wire schema presence",
+      "status": "pass-limited",
+      "evidence": "runtime-wire-schemas.json contains read/write/edit schemas and write/edit escalation fields"
+    },
+    {
+      "area": "presentationMeta capture/projection/persistence path",
+      "status": "changed-likely-fixed-static-runtime-unproven",
+      "evidence": "node_worker.rs:3198,6528-6530; js_mirror.rs:308-317; pipeline.rs:911-919"
+    },
+    {
+      "area": "read/write/edit execution and durable file effects",
+      "status": "unproven-runtime-blocked",
+      "evidence": "zero tool events because both turns end INVALID_RETRY_POLICY before model tool use"
+    },
+    {
+      "area": "presenters",
+      "status": "fail-residual",
+      "defect_id": "RWE-03-presenters"
+    },
+    {
+      "area": "read concurrency safety",
+      "status": "fail-residual",
+      "defect_id": "RWE-NEW-02"
+    },
+    {
+      "area": "astral UTF-16 surrogate transport",
+      "status": "fail-residual-static-mechanism",
+      "defect_id": "RWE-NEW-03"
+    },
+    {
+      "area": "error identity/model-facing text",
+      "status": "fail-residual",
+      "defect_id": "RWE-NEW-05"
+    },
+    {
+      "area": "system prompt guidance",
+      "status": "fail-residual-runtime-confirmed",
+      "defect_id": "RWE-04"
+    },
+    {
+      "area": "apply_patch exposure drift",
+      "status": "adjacent-not-counted",
+      "evidence": "apply-patch-preset-drift.txt"
+    },
+    {
+      "area": "runtime model admission/turn startup",
+      "status": "adjacent-blocker-not-counted",
+      "evidence": "INVALID_RETRY_POLICY initialDelayMs; NVIDIA session/model-unavailable"
+    }
+  ],
+  "defects": [
+    {
+      "id": "RWE-03-presenters",
+      "status": "residual",
+      "counted": true,
+      "summary": "read/write/edit presentCall/presentResult callbacks cannot cross the JS bridge and are hardcoded absent in the Rust mirror.",
+      "candidate_refs": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:3188-3206",
+        "rust/crates/core/tools/src/units/u022a/js_mirror.rs:333-335"
+      ],
+      "oracle_refs": [
+        "packages/core/tools/src/schema.ts:568-630",
+        "packages/fs/tool-fs/src/read.ts:174-208",
+        "packages/fs/tool-fs/src/write.ts:136-152",
+        "packages/fs/tool-fs/src/edit.ts:153-168"
+      ],
+      "reproduction": "Exact-source inspection: capture block omits presentCall/presentResult; mirror sets present_call/present_result None. Dynamic host rendering could not be exercised because runtime turns fail before tool use."
+    },
+    {
+      "id": "RWE-NEW-02",
+      "status": "residual",
+      "counted": true,
+      "summary": "read isConcurrencySafe is lost; Rust mirror hardcodes it absent.",
+      "candidate_refs": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:3188-3206",
+        "rust/crates/core/tools/src/units/u022a/js_mirror.rs:333"
+      ],
+      "oracle_refs": [
+        "packages/fs/tool-fs/src/read.ts:137"
+      ],
+      "reproduction": "Exact-source inspection: capture omits isConcurrencySafe and mirror sets is_concurrency_safe: None."
+    },
+    {
+      "id": "RWE-NEW-03",
+      "status": "residual_transport_defect",
+      "counted": true,
+      "summary": "Oracle UTF-16 boundary reads can emit a lone surrogate; serde_json rejects the escaped surrogate frame and the worker silently drops it.",
+      "candidate_refs": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:313-325"
+      ],
+      "oracle_refs": [
+        "packages/fs/tool-fs/src/read-render.ts:69-70",
+        "packages/fs/tool-fs/src/read-render.ts:141-144"
+      ],
+      "evidence_files": [
+        "node-json-surrogate-proof.json",
+        "serde-json-surrogate-excerpt.txt"
+      ],
+      "reproduction": "Create enough astral characters that the 2000-UTF-16-unit read truncation ends after a high surrogate. JavaScript JSON.stringify emits an escaped lone surrogate; strict serde_json parsing fails and node_worker.rs continues without surfacing an error."
+    },
+    {
+      "id": "RWE-NEW-05",
+      "status": "residual",
+      "counted": true,
+      "summary": "General tool error name/code/model-facing text is not oracle-preserved; only SANDBOX_ESCALATION_REJECTED has a narrow typed path.",
+      "candidate_refs": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:1042-1044",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:7486-7495",
+        "rust/crates/cordis/src/js_bridge/mod.rs:242-243",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:6597-6601",
+        "rust/crates/core/tools/src/units/u022a/js_mirror.rs:274-276"
+      ],
+      "oracle_refs": [
+        "packages/core/tools/src/pipeline.ts:669-738",
+        "packages/fs/tool-fs/src/sandbox.ts:117-145",
+        "packages/sandbox/sandbox/src/escalation.ts:88-98"
+      ],
+      "reproduction": "Cause a read/write/edit validation or filesystem error. Worker wire omits original error name/code and the host wraps it as RuntimeTransport/JS_TOOL_INVOCATION_FAILED rather than preserving the oracle error identity."
+    },
+    {
+      "id": "RWE-04",
+      "status": "residual_runtime_confirmed",
+      "counted": true,
+      "summary": "Desktop composition does not attach oracle systemPrompt/js_bridge; durable runtime system message is empty and omits read/write/edit guidance.",
+      "candidate_refs": [
+        "rust/apps/dsh/src/desktop.rs:192-226",
+        "rust/apps/web/src/backend.rs:2467-2472",
+        "rust/apps/web/src/backend.rs:2708-2710",
+        "rust/crates/api/session-controller/src/units/u002/composer.rs:2475-2480"
+      ],
+      "oracle_refs": [
+        "packages/fs/tool-fs/src/read.ts:69-76",
+        "packages/fs/tool-fs/src/write.ts:63-72",
+        "packages/fs/tool-fs/src/edit.ts:77-84"
+      ],
+      "runtime_refs": [
+        "runtime-event-analysis.json:first_system",
+        "runtime-rwe-durable-events.json:system/message"
+      ],
+      "reproduction": "Launch exact runtime desktop-host, create a session, inspect first durable system/message: content_count 0, sections [], text_length 0."
+    }
+  ]
+}

@@ -1,0 +1,806 @@
+## candidate transcript decisive excerpts
+--- Row enum
+    88	#[derive(Clone, Debug, PartialEq)]
+    89	pub enum Row {
+    90	    User {
+    91	        seq: u64,
+    92	        text: String,
+    93	        attachments: Vec<String>,
+    94	        actions_visible: bool,
+    95	    },
+    96	    QuestionReply {
+    97	        seq: u64,
+    98	        data: Box<QuestionReplyData>,
+    99	    },
+   100	    Assistant {
+   101	        seq: u64,
+   102	        text: String,
+   103	        streaming: bool,
+   104	    },
+   105	    Reasoning {
+   106	        seq: u64,
+   107	        text: String,
+   108	        language: String,
+   109	        running: bool,
+   110	    },
+   111	    Process {
+   112	        seq: u64,
+   113	        title: String,
+   114	        running: Option<String>,
+   115	        calls: usize,
+   116	        activity: ProcessActivity,
+--- push_blocks
+   274	        });
+   275	        self.calls.clear();
+   276	        self.contexts = 0;
+   277	    }
+   278	}
+   279	
+   280	fn push_blocks(
+   281	    rows: &mut Vec<Row>,
+   282	    seq: u64,
+   283	    blocks: &[AssistantBlock],
+   284	    streaming: bool,
+   285	    lang: &str,
+   286	) {
+   287	    for (index, b) in blocks.iter().enumerate() {
+   288	        match b {
+   289	            AssistantBlock::Reasoning(r) if !r.trim().is_empty() => rows.push(Row::Reasoning {
+   290	                seq,
+   291	                text: r.clone(),
+   292	                language: lang.to_owned(),
+   293	                running: streaming && index + 1 == blocks.len(),
+   294	            }),
+   295	            AssistantBlock::Text(s) if !s.trim().is_empty() => rows.push(Row::Assistant {
+   296	                seq,
+   297	                text: s.clone(),
+   298	                streaming,
+   299	            }),
+   300	            _ => {}
+   301	        }
+   302	    }
+   303	}
+   304	
+   305	/// Project a snapshot into display rows in durable event order.
+   306	pub fn rows(snapshot: &ConversationSnapshot, lang: &str) -> Vec<Row> {
+   307	    let mut out = Vec::new();
+   308	    let mut group = Group::default();
+   309	    for node in &snapshot.nodes {
+   310	        let seq = node.seq();
+   311	        match node {
+   312	            ConversationNode::Tool { block, .. } => {
+--- browser row projection
+   582	/// Project the lossless browser transcript into native display rows. Unlike
+   583	/// [`rows`], this path does not collapse tool calls into process summaries.
+   584	/// Assistant request/provider/usage/timing facts stay in typed statistics,
+   585	/// turn-tail, and running-status surfaces rather than transcript text.
+   586	fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang: &str) {
+   587	    match row {
+   588	        BrowserTranscriptRow::Assistant(row) => {
+   589	            for (index, block) in row.blocks.iter().enumerate() {
+   590	                match block {
+   591	                    BrowserAssistantBlock::Text { text } if !text.trim().is_empty() => {
+   592	                        out(Row::Assistant {
+   593	                            seq: browser_seq(row.anchor_seq),
+   594	                            text: text.clone(),
+   595	                            streaming: row.status == "running",
+   596	                        });
+   597	                    }
+   598	                    BrowserAssistantBlock::Reasoning { text } if !text.trim().is_empty() => {
+   599	                        out(Row::Reasoning {
+   600	                            seq: browser_seq(row.anchor_seq),
+   601	                            text: text.clone(),
+   602	                            language: lang.to_owned(),
+   603	                            running: row.status == "running" && index + 1 == row.blocks.len(),
+   604	                        });
+   605	                    }
+   606	                    _ => {}
+   607	                }
+   608	            }
+   609	        }
+   610	        BrowserTranscriptRow::Tool(row) => push_browser_tool(out, &row.call, 0),
+   611	        // Turn chrome is composed by the shell from exact turn evidence so it
+   612	        // can coalesce open/holding/closed states without emitting a second
+   613	        // footer from the lossless row mirror. Browser SSR renders this row
+   614	        // directly through `leptos::turn_component_locale`.
+   615	        BrowserTranscriptRow::Turn(_) => {}
+   616	        BrowserTranscriptRow::Surface(row) => {
+   617	            let seq = browser_seq(row.seq);
+   618	            match row.kind.as_str() {
+--- reasoning adapter
+  1705	}
+  1706	
+  1707	fn reasoning_row(
+  1708	    seq: u64,
+  1709	    text: &str,
+  1710	    language: &str,
+  1711	    running: bool,
+  1712	    interaction: Option<&ProcessRowInteraction>,
+  1713	    cx: &App,
+  1714	) -> gpui::AnyElement {
+  1715	    let open = interaction.is_some_and(|state| state.open);
+  1716	    let noop: RowCallback = Rc::new(|_, _| {});
+  1717	    let toggle = interaction.map_or(noop.clone(), |state| state.toggle.clone());
+  1718	    let model = reasoning_row_model(text, running, open, true);
+  1719	    let locale = Locale::from_tag(language).unwrap_or_default();
+  1720	    render_reasoning_row(
+  1721	        &format!("flat-{seq}"),
+  1722	        &model,
+  1723	        None,
+  1724	        toggle,
+  1725	        locale,
+  1726	        cx,
+  1727	    )
+  1728	}
+  1729	
+  1730	fn skill_row(
+  1731	    seq: u64,
+  1732	    name: &str,
+  1733	    args_raw: &str,
+  1734	    result_text: &str,
+  1735	    is_error: bool,
+  1736	    interaction: Option<&ProcessRowInteraction>,
+--- render row assistant/reasoning
+  2024	        }
+  2025	        Row::Assistant { text, .. } => div()
+  2026	            .flex()
+  2027	            .flex_col()
+  2028	            .gap(px(16.0))
+  2029	            .min_w_0()
+  2030	            .text_color(c.alias_label_primary)
+  2031	            .text_size(px(14.0))
+  2032	            .line_height(px(24.0))
+  2033	            .child(markdown_document(text, None, cx))
+  2034	            .into_any_element(),
+  2035	        Row::Reasoning {
+  2036	            seq,
+  2037	            text,
+  2038	            language,
+  2039	            running,
+  2040	        } => reasoning_row(*seq, text, language, *running, process, cx),
+  2041	        Row::Process {
+  2042	            seq,
+  2043	            title,
+  2044	            running,
+  2045	            activity: process_activity,
+  2046	            ..
+  2047	        } => {
+  2048	            if let Some(state) = process {
+  2049	                return disclosure_process_row(
+  2050	                    format!("group-{seq}"),
+  2051	                    process_icon(*process_activity),
+  2052	                    running.as_ref().unwrap_or(title).clone(),
+  2053	                    String::new(),
+  2054	                    false,
+  2055	                    state.open,
+--- reasoning model/render
+   118	        "chevron-up-outline"
+   119	    } else {
+   120	        "think-outline"
+   121	    }
+   122	}
+   123	
+   124	/// Apply the exact preparation, hidden-signature, summary, and preview rules.
+   125	pub fn reasoning_row_model(
+   126	    raw_text: impl Into<String>,
+   127	    running: bool,
+   128	    expanded: bool,
+   129	    settled_reasoning_preview: bool,
+   130	) -> ReasoningRowModel {
+   131	    let raw_text = raw_text.into();
+   132	    let text = reasoning_text(&raw_text).to_owned();
+   133	    let hidden = text != raw_text && text.trim().is_empty();
+   134	    let summary_text = if running {
+   135	        latest_completed_paragraph_first_line(&text)
+   136	    } else {
+   137	        first_line(&text).to_owned()
+   138	    };
+   139	    let summary = summary_text.replace("**", "");
+   140	    let preview = !expanded && !summary.is_empty() && (running || settled_reasoning_preview);
+   141	    ReasoningRowModel {
+   142	        raw_text,
+   143	        text,
+   144	        running,
+   145	        expanded,
+   146	        hidden,
+   147	        summary,
+   148	        preview,
+   149	    }
+   150	}
+   151	
+   152	/// Render the reasoning disclosure. `expanded_body` is the already-composed
+   153	/// reasoning body slot; when absent and the row is expanded, the unit falls
+   154	/// back to the package's native Markdown projection of the prepared text.
+   155	pub fn render_reasoning_row(
+   156	    key: &str,
+   157	    model: &ReasoningRowModel,
+   158	    expanded_body: Option<AnyElement>,
+   159	    toggle: RowCallback,
+   160	    locale: Locale,
+   161	    cx: &App,
+   162	) -> AnyElement {
+   163	    if model.hidden {
+   164	        return div().into_any_element();
+   165	    }
+   166	    let palette = cx.theme().palette;
+   167	    // `DisclosureRow.module.css` keeps one tertiary row color in every state;
+   168	    // the running state reads through the shimmer rather than a hue change.
+   169	    let header_color = palette.alias_label_tertiary;
+   170	    // DisclosureRow chrome: 24px+delta row, secondary-tier title at 24px+delta
+   171	    // line height (`DisclosureRow.module.css` `.row`/`.title`).
+   172	    let delta = cx.theme().typography.delta();
+   173	    let group = format!("reasoning-row-{key}");
+   174	    let icon_size = 14.0 + delta;
+   175	    let mut leading = div()
+   176	        .relative()
+   177	        .flex()
+   178	        .flex_none()
+--- reasoning pinned element
+   284	                            }
+   285	                            overlay
+   286	                        },
+   287	                    ));
+   288	                    summary = summary.child(
+   289	                        div()
+   290	                            .absolute()
+   291	                            .top_0()
+   292	                            .right_0()
+   293	                            .bottom_0()
+   294	                            .w(px(48.0))
+   295	                            .bg(linear_gradient(
+   296	                                90.0,
+   297	                                linear_color_stop(
+   298	                                    Rgba {
+   299	                                        a: 0.0,
+   300	                                        ..palette.alias_bg_base
+   301	                                    },
+   302	                                    0.0,
+   303	                                ),
+   304	                                linear_color_stop(palette.alias_bg_base, 1.0),
+   305	                            )),
+   306	                    );
+   307	                }
+   308	                summary
+   309	            });
+   310	    }
+   311	    if model.expanded {
+   312	        header = header.bg(palette.alias_bg_base);
+   313	    }
+   314	    let header = action_control(ElementId::Name(group.into()), header, toggle, cx);
+   315	    let header_height = px(24.0 + delta);
+   316	    let root = div().flex().flex_col().min_w_0();
+   317	    if !model.expanded {
+   318	        return root.h(header_height).child(header).into_any_element();
+   319	    }
+   320	    let body = expanded_body.unwrap_or_else(|| {
+   321	        let labels = markdown_labels(locale);
+   322	        markdown_document(
+   323	            &model.text,
+   324	            &MarkdownRenderOptions {
+   325	                variant: MarkdownVariant::Compact,
+   326	                labels: Some(MarkdownLabels {
+   327	                    code: MarkdownCodeLabels {
+   328	                        copy_label: labels.code.copy_label,
+   329	                        copied_label: labels.code.copied_label,
+   330	                        toolbar_labels: Some(CodeToolbarLabels {
+   331	                            code_label: labels.code.toolbar_labels.code_label,
+   332	                            wrap_label: labels.code.toolbar_labels.wrap_label,
+   333	                            unwrap_label: labels.code.toolbar_labels.unwrap_label,
+   334	                        }),
+   335	                    },
+   336	                    footnotes: labels.footnotes,
+   337	                }),
+   338	                ..Default::default()
+   339	            },
+   340	            cx,
+   341	        )
+   342	    });
+   343	    PinnedReasoning {
+   344	        body: root
+   345	            .child(div().flex_none().h(header_height))
+   346	            .child(div().min_w_0().pl(px(22.0 + delta)).child(body))
+   347	            .into_any_element(),
+   348	        header: header.w_full().into_any_element(),
+   349	    }
+   350	    .into_any_element()
+   351	}
+   352	
+   353	struct PinnedReasoning {
+   354	    body: AnyElement,
+   355	    header: AnyElement,
+   356	}
+   357	
+   358	impl IntoElement for PinnedReasoning {
+   359	    type Element = Self;
+   360	
+   361	    fn into_element(self) -> Self {
+   362	        self
+   363	    }
+   364	}
+   365	
+   366	fn pinned_header_top(bounds: Bounds<Pixels>, clip_top: Pixels, height: Pixels) -> Pixels {
+   367	    clip_top.clamp(bounds.top(), (bounds.bottom() - height).max(bounds.top()))
+   368	}
+   369	
+   370	impl Element for PinnedReasoning {
+   371	    type RequestLayoutState = ();
+   372	    type PrepaintState = ();
+   373	
+   374	    fn id(&self) -> Option<ElementId> {
+   375	        None
+   376	    }
+   377	
+   378	    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+   379	        None
+   380	    }
+   381	
+   382	    fn request_layout(
+   383	        &mut self,
+   384	        _: Option<&GlobalElementId>,
+   385	        _: Option<&InspectorElementId>,
+   386	        window: &mut Window,
+   387	        cx: &mut App,
+   388	    ) -> (LayoutId, ()) {
+   389	        (self.body.request_layout(window, cx), ())
+   390	    }
+   391	
+   392	    fn prepaint(
+   393	        &mut self,
+   394	        _: Option<&GlobalElementId>,
+   395	        _: Option<&InspectorElementId>,
+   396	        bounds: Bounds<Pixels>,
+   397	        _: &mut (),
+   398	        window: &mut Window,
+   399	        cx: &mut App,
+   400	    ) {
+   401	        self.body.prepaint(window, cx);
+   402	        let header_size = self.header.layout_as_root(
+   403	            size(
+   404	                AvailableSpace::Definite(bounds.size.width),
+   405	                AvailableSpace::MinContent,
+--- main transcript list
+ 20138	                    seq: 0,
+ 20139	                    text: error,
+ 20140	                });
+ 20141	                compaction_bindings.push(None);
+ 20142	            }
+ 20143	            let workflow_rows: Vec<_> = workflow_nodes
+ 20144	                .iter()
+ 20145	                .filter_map(|node| self.workflow_panels.get(&node.key).cloned())
+ 20146	                .collect();
+ 20147	            let chat_row_count = transcript_rows.len();
+ 20148	            let workflow_row_count = workflow_rows.len();
+ 20149	            // The session-level running indicator is already the final
+ 20150	            // transcript row above, so it participates in tail retention and
+ 20151	            // memory budgeting. Do not add a second copy outside that window.
+ 20152	            let row_count = chat_row_count + workflow_row_count;
+ 20153	            if self.transcript_list.item_count() != row_count {
+ 20154	                self.transcript_list.reset(row_count);
+ 20155	            }
+ 20156	            let detailed_usage = self
+ 20157	                .setting("ui-chat", "performanceUsage")
+ 20158	                .and_then(Value::as_str)
+ 20159	                .and_then(PerformanceUsageMode::parse)
+ 20160	                .unwrap_or_default()
+ 20161	                == PerformanceUsageMode::Detailed;
+ 20162	            let usage_open_turns = self.usage_open_turns.clone();
+ 20163	            let copied_turn = self.copied_turn.map(|(turn, _)| turn);
+ 20164	            let shell_entity = cx.entity();
+ 20165	            let transcript_session_key = compaction_session
+ 20166	                .as_ref()
+ 20167	                .map(|session| session.as_str().to_owned())
+ 20168	                .unwrap_or_else(|| "offline".to_owned());
+ 20169	            let now_ms = chrono::Utc::now().timestamp_millis();
+ 20170	            let latest_tail_turn = transcript_rows
+ 20171	                .iter()
+ 20172	                .filter_map(|row| match row {
+ 20173	                    Row::TurnTail { data, .. } => Some(data.turn),
+ 20174	                    _ => None,
+ 20175	                })
+ 20176	                .max();
+ 20177	            let transcript_scroll_entity = cx.entity();
+ 20178	            self.transcript_list
+ 20179	                .set_scroll_handler(move |event, _, cx| {
+ 20180	                    let scrolled_up = event.is_scrolled && event.visible_range.end < event.count;
+ 20181	                    let _ = transcript_scroll_entity.update(cx, |this, cx| {
+ 20182	                        if this.transcript_scrolled_up != scrolled_up {
+ 20183	                            this.transcript_scrolled_up = scrolled_up;
+ 20184	                            cx.notify();
+ 20185	                        }
+ 20186	                    });
+ 20187	                });
+ 20188	            let transcript_list = gpui::list(self.transcript_list.clone(), move |index, _, cx| {
+ 20189	                let turn_tail_interaction;
+ 20190	                let system_prompt_interaction;
+ 20191	                let process_interaction;
+ 20192	                let row = if index < chat_row_count {
+ 20193	                    if let Row::SystemPrompt { seq, .. } = &transcript_rows[index] {
+ 20194	                        let key = format!("{transcript_session_key}:{seq}");
+ 20195	                        let open = shell_entity
+ 20196	                            .read(cx)
+ 20197	                            .system_prompt_open_rows
+ 20198	                            .borrow()
+ 20199	                            .contains(&key);
+ 20200	                        let entity = shell_entity.clone();
+ 20201	                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+ 20202	                            let _ = entity.update(cx, |this, cx| {
+--- main back-to-bottom
+ 20440	                        .relative()
+ 20441	                        .flex()
+ 20442	                        .flex_col()
+ 20443	                        .flex_1()
+ 20444	                        .min_h_0()
+ 20445	                        .child(list_scroll_area(
+ 20446	                            &self.transcript_list,
+ 20447	                            Elevation::L1,
+ 20448	                            transcript_list,
+ 20449	                            cx,
+ 20450	                        ))
+ 20451	                        .when(self.transcript_scrolled_up, |container| {
+ 20452	                            container.child(
+ 20453	                                div()
+ 20454	                                    .id("conversation-scroll-to-bottom")
+ 20455	                                    .absolute()
+ 20456	                                    .right(px(24.0))
+ 20457	                                    .bottom(px(16.0))
+ 20458	                                    .flex()
+ 20459	                                    .items_center()
+ 20460	                                    .justify_center()
+ 20461	                                    .size(px(34.0))
+ 20462	                                    .rounded(px(17.0))
+ 20463	                                    .bg(p.alias_button_floating_fill)
+ 20464	                                    .shadow_lg()
+ 20465	                                    .cursor_pointer()
+ 20466	                                    .hover(move |style| style.bg(p.alias_button_floating_hover))
+ 20467	                                    .on_click(cx.listener(move |this, _, _, cx| {
+ 20468	                                        if row_count > 0 {
+ 20469	                                            this.transcript_list
+ 20470	                                                .scroll_to_reveal_item(row_count - 1);
+ 20471	                                        }
+ 20472	                                        this.transcript_scrolled_up = false;
+ 20473	                                        cx.stop_propagation();
+ 20474	                                        cx.notify();
+ 20475	                                    }))
+ 20476	                                    .child(
+ 20477	                                        icon("chevron-down-outline")
+ 20478	                                            .size(16.0)
+ 20479	                                            .color(p.alias_label_primary),
+ 20480	                                    ),
+ 20481	                            )
+ 20482	                        }),
+--- assistant canonical markdown streaming discard
+   184	    blocks: &[AssistantBlock],
+   185	    streaming: bool,
+   186	    interrupted: bool,
+   187	    group_part: Option<&str>,
+   188	) -> Option<Vec<AssistantMarkdownItem>> {
+   189	    let has_visible = streaming
+   190	        || interrupted
+   191	        || blocks
+   192	            .iter()
+   193	            .any(|block| !matches!(block, AssistantBlock::ToolCall { .. }));
+   194	    if !has_visible {
+   195	        return None;
+   196	    }
+   197	    let last = blocks.len().saturating_sub(1);
+   198	    let mut items = Vec::new();
+   199	    let mut index = 0usize;
+   200	    while index < blocks.len() {
+   201	        let block = &blocks[index];
+   202	        let reasoning = matches!(block, AssistantBlock::Reasoning { .. });
+   203	        if group_part == Some("reasoning") && !reasoning {
+   204	            index += 1;
+   205	            continue;
+   206	        }
+   207	        if group_part == Some("response") && reasoning {
+   208	            index += 1;
+   209	            continue;
+   210	        }
+   211	        match block {
+   212	            AssistantBlock::Text { text } => items.push(AssistantMarkdownItem::Text {
+   213	                index,
+   214	                text: text.clone(),
+   215	            }),
+   216	            AssistantBlock::Reasoning { text } => {
+   217	                if !text.trim().is_empty() {
+   218	                    items.push(AssistantMarkdownItem::Reasoning {
+   219	                        index,
+   220	                        text: text.clone(),
+   221	                        running: streaming && index == last,
+   222	                    });
+   223	                }
+   224	            }
+   225	            AssistantBlock::Image { attachment } => {
+   226	                let first_index = index;
+   227	                let mut attachments = vec![attachment.clone()];
+   228	                while index + 1 < blocks.len() {
+   229	                    let AssistantBlock::Image { attachment: next } = &blocks[index + 1] else {
+   230	                        break;
+   231	                    };
+   232	                    attachments.push(next.clone());
+   233	                    index += 1;
+   234	                }
+   235	                items.push(AssistantMarkdownItem::ImageGroup {
+   274	    blocks: &[AssistantBlock],
+   275	    streaming: bool,
+   276	    interrupted: bool,
+   277	    group_part: Option<&str>,
+   278	    reasoning_hidden: bool,
+   279	    settled_reasoning_preview: bool,
+   280	    reasoning_open: impl Fn(usize) -> bool,
+   281	    reasoning_toggle: impl Fn(usize) -> RowCallback,
+   282	    render_images: impl Fn(usize, &[Value]) -> AnyElement,
+   283	    markdown_links: Option<&MarkdownLinkHandler>,
+   284	    content_font_delta: f32,
+   285	    locale: Locale,
+   286	    cx: &App,
+   287	) -> AnyElement {
+   288	    let Some(items) = assistant_markdown_items(blocks, streaming, interrupted, group_part) else {
+   289	        return div().into_any_element();
+   290	    };
+   291	    let palette = cx.theme().palette;
+   292	    let gap = if group_part == Some("reasoning") {
+   293	        4.0
+   294	    } else {
+   295	        16.0
+   296	    };
+   297	    let mut body = div()
+   298	        .flex()
+   299	        .flex_col()
+   300	        .gap(px(gap))
+   301	        .min_w_0()
+   302	        .text_size(px(14.0 + content_font_delta))
+   303	        .line_height(px(24.0 + content_font_delta))
+   304	        .text_color(palette.alias_label_primary);
+   305	    for item in items {
+   306	        match item {
+   307	            AssistantMarkdownItem::Text { text, .. } => {
+   308	                body = body.child(markdown_document(&text, markdown_links, cx));
+   309	            }
+   310	            AssistantMarkdownItem::Reasoning {
+   311	                index,
+   312	                text,
+   313	                running,
+   314	            } => {
+   315	                if !reasoning_hidden {
+   316	                    let open = reasoning_open(index);
+   317	                    let model = reasoning_row_model(text, running, open, settled_reasoning_preview);
+   318	                    body = body.child(render_reasoning_row(
+   319	                        &format!("{key}-{index}"),
+   320	                        &model,
+   321	                        None,
+   322	                        reasoning_toggle(index),
+   323	                        locale,
+   324	                        cx,
+   325	                    ));
+   326	                }
+--- native markdown_document complete parse
+   392	/// Render a complete assistant Markdown document in source order.
+   393	pub fn markdown_document(
+   394	    source: &str,
+   395	    handler: Option<&MarkdownLinkHandler>,
+   396	    cx: &App,
+   397	) -> AnyElement {
+   398	    // Oracle block flow: paragraphs, lists, code blocks, and tables carry
+   399	    // 16px vertical margins that collapse to a 16px inter-block gap.
+   400	    div()
+   401	        .flex()
+   402	        .flex_col()
+   403	        .gap(px(16.0))
+   404	        .min_w_0()
+   405	        .children(
+   406	            parse(source)
+   407	                .iter()
+   408	                .map(|node| markdown_block(node, handler, cx)),
+   409	        )
+   410	        .into_any_element()
+   411	}
+   412	
+   413	/// Render without link activation; useful for static previews and tests.
+   414	pub fn static_markdown_document(source: &str, cx: &App) -> AnyElement {
+   415	    markdown_document(source, None, cx)
+   416	}
+--- runtime transient tail incremental update
+  1635	    fn snapshot(&self) -> BrowserTranscriptSnapshot {
+  1636	        self.assembler.snapshot()
+  1637	    }
+  1638	
+  1639	    /// Replace the contiguous window while retaining no duplicate raw event
+  1640	    /// vector. Browser rows own transcript state; central workflow events are
+  1641	    /// held only until the shell consumes them once.
+  1642	    fn replace_window(
+  1643	        &mut self,
+  1644	        entries: Vec<api::SessionEventLikeEntry>,
+  1645	        composer_projections: ComposerProjectionValues,
+  1646	    ) {
+  1647	        self.running_turn_start_ms = running_turn_start_ms(&entries);
+  1648	        self.turn_statuses = completed_turn_evidence(&entries);
+  1649	        self.turn_tail_rows = project_turn_tail_rows(&entries);
+  1650	        let central_events = entries.iter().map(runtime_central_event).collect();
+  1651	        self.assembler.replace(entries.iter().map(runtime_event));
+  1652	        self.pending_central_events = Some(central_events);
+  1653	        self.pending_trajectory_tail = false;
+  1654	        self.composer_projections = composer_projections;
+  1655	        self.revision = self.revision.saturating_add(1);
+  1656	    }
+  1657	
+  1658	    fn take_central_events(&mut self) -> Option<Vec<CentralEvent>> {
+  1659	        self.pending_central_events.take()
+  1660	    }
+  1661	
+  1662	    fn apply_window_update(
+  1663	        &mut self,
+  1664	        update: api::SessionEventWindowUpdate,
+  1665	        projections: ComposerProjectionValues,
+  1666	    ) {
+  1667	        match update {
+  1668	            api::SessionEventWindowUpdate::Snapshot(window) => {
+  1669	                self.replace_window(window.entries, projections);
+  1670	                return;
+  1671	            }
+  1672	            api::SessionEventWindowUpdate::TransientTail { entries, .. } => {
+  1673	                for entry in &entries {
+  1674	                    self.assembler.apply(runtime_event(entry));
+  1675	                }
+  1676	                self.pending_trajectory_tail = true;
+  1677	                self.revision = self.revision.saturating_add(1);
+  1678	            }
+  1679	            api::SessionEventWindowUpdate::Unchanged => {}
+  1680	        }
+  1681	        self.composer_projections = projections;
+  1949	                    let update = source.update_since(revision);
+  1950	                    let projections = composer_projection_values(&session);
+  1951	                    let projections_changed = last_projections.as_ref() != Some(&projections);
+  1952	                    if matches!(update, api::SessionEventWindowUpdate::Unchanged)
+  1953	                        && !projections_changed
+  1954	                    {
+  1955	                        continue;
+  1956	                    }
+  1957	                    revision = match &update {
+  1958	                        api::SessionEventWindowUpdate::Unchanged => revision,
+  1959	                        api::SessionEventWindowUpdate::TransientTail { revision, .. } => *revision,
+  1960	                        api::SessionEventWindowUpdate::Snapshot(window) => window.revision,
+  1961	                    };
+  1962	                    last_projections = Some(projections.clone());
+  1963	                    let keep_watching = entity
+  1964	                        .update(cx, |runtime, cx| {
+  1965	                            if !runtime.owns_session_generation(generation) {
+  1966	                                return false;
+  1967	                            }
+  1968	                            runtime.apply_window_update(update, projections);
+  1969	                            cx.notify();
+  1970	                            true
+  1971	                        })
+--- production reasoning/tool/process interaction identity
+ 20222	                    let process_key = match &transcript_rows[index] {
+ 20223	                        Row::Reasoning { seq, .. } => Some(format!("reasoning:{seq}")),
+ 20224	                        Row::Tool { seq, call_id, .. } => Some(format!("tool:{seq}:{call_id}")),
+ 20225	                        Row::Process { seq, .. } => Some(format!("group:{seq}")),
+ 20226	                        Row::TurnStatus { seq, .. } => Some(format!("turn:{seq}")),
+ 20227	                        _ => None,
+ 20228	                    };
+ 20229	                    if let Some(identity) = process_key {
+ 20230	                        let key = format!("{transcript_session_key}:{identity}");
+ 20231	                        let open = shell_entity
+ 20232	                            .read(cx)
+ 20233	                            .process_open_rows
+ 20234	                            .borrow()
+ 20235	                            .contains(&key);
+ 20236	                        let entity = shell_entity.clone();
+ 20237	                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+ 20238	                            let _ = entity.update(cx, |this, cx| {
+ 20239	                                let mut rows = this.process_open_rows.borrow_mut();
+ 20240	                                if let Some(index) = rows.iter().position(|row| row == &key) {
+ 20241	                                    rows.remove(index);
+ 20242	                                } else {
+ 20243	                                    rows.push_back(key.clone());
+ 20244	                                }
+ 20245	                                while rows.len() > 128 {
+ 20246	                                    rows.pop_front();
+ 20247	                                }
+ 20248	                                drop(rows);
+ 20249	                                cx.notify();
+ 20250	                            });
+ 20251	                        })
+ 20252	                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+ 20253	                        let inspect = match &transcript_rows[index] {
+ 20254	                            Row::Tool { call_id, .. } => {
+ 20255	                                let call_id = call_id.clone();
+ 20256	                                let entity = shell_entity.clone();
+ 20257	                                Some(Rc::new(move |_: &mut Window, cx: &mut App| {
+ 20258	                                    let _ = entity.update(cx, |this, cx| {
+ 20259	                                        this.open_trajectory_inspect(call_id.clone(), cx);
+ 20260	                                    });
+ 20261	                                }) as dsh_client_ui_chat::units::u116b::controls::RowCallback)
+ 20262	                            }
+ 20263	                            _ => None,
+ 20264	                        };
+ 20265	                        process_interaction = Some(ProcessRowInteraction { open, toggle, inspect });
+ 20266	                    } else {
+ 20267	                        process_interaction = None;
+ 20268	                    }
+--- reasoning running shimmer title/summary split
+   202	    let mut header = div()
+   203	        .group(group.clone())
+   204	        .flex()
+   205	        .flex_row()
+   206	        .items_center()
+   207	        .min_w_0()
+   208	        .h(px(24.0 + delta))
+   209	        .overflow_hidden()
+   210	        .text_size(px(cx.theme().typography.secondary_size()))
+   211	        .line_height(px(24.0 + delta))
+   212	        .text_color(header_color)
+   213	        .hover(|style| style.text_color(palette.alias_label_secondary))
+   214	        .child(leading)
+   215	        .child(
+   216	            div()
+   217	                .flex_none()
+   218	                .ml(px(6.0))
+   219	                .child(t(locale, "message.think")),
+   220	        );
+   221	    if model.preview {
+   222	        header = header
+   223	            .child(
+   224	                div()
+   225	                    .flex_none()
+   226	                    .size(px(2.0))
+   227	                    .mx(px(8.0))
+   228	                    .rounded(px(1.0))
+   229	                    .bg(palette.alias_label_caption),
+   230	            )
+   231	            .child({
+   232	                let line_height = px(7.0 + cx.theme().typography.secondary_size());
+   233	                let mut summary = div()
+   234	                    .relative()
+   235	                    .flex_1()
+   236	                    .min_w_0()
+   237	                    .h(line_height)
+   238	                    .line_height(line_height)
+   239	                    .overflow_hidden()
+   240	                    .text_color(header_color)
+   241	                    .child(
+   242	                        div()
+   243	                            .absolute()
+   244	                            .inset_0()
+   245	                            .whitespace_nowrap()
+   246	                            .when(!model.running, |line| line.text_ellipsis())
+   247	                            .child(model.summary.clone()),
+   248	                    );
+   249	                if model.running {
+   250	                    let text = model.summary.clone();
+   251	                    summary = summary.child(div().absolute().inset_0().with_animation(
+   252	                        ElementId::Name(format!("{group}-shimmer").into()),
+   253	                        Animation::new(Duration::from_millis(1500)).repeat(),
+   254	                        move |mut overlay, progress| {
+   255	                            if progress < 2.0 / 3.0 {
+   256	                                let sweep = (progress * 48.0).floor() / 32.0 * 1.3 - 0.3;
+   257	                                for (band, opacity) in
+   258	                                    [0.25, 0.55, 1.0, 0.55, 0.25].into_iter().enumerate()
+   259	                                {
+   260	                                    const BAND_WIDTH: f32 = 0.06;
+   261	                                    let left = sweep + band as f32 * BAND_WIDTH;
+   262	                                    overlay = overlay.child(
+   263	                                        div()
+   264	                                            .absolute()
+   265	                                            .top_0()
+   266	                                            .h_full()
+   267	                                            .left(relative(left))
+   268	                                            .w(relative(BAND_WIDTH))
+   269	                                            .overflow_hidden()
+   270	                                            .child(
+   271	                                                div()
+   272	                                                    .absolute()
+   273	                                                    .top_0()
+   274	                                                    .left(relative(-left / BAND_WIDTH))
+   275	                                                    .whitespace_nowrap()
+   276	                                                    .text_color(Rgba {
+   277	                                                        a: palette.alias_label_shimmer.a * opacity,
+   278	                                                        ..palette.alias_label_shimmer
+   279	                                                    })
+   280	                                                    .child(text.clone()),
+   281	                                            ),
+   282	                                    );
+   283	                                }
+   284	                            }
+   285	                            overlay

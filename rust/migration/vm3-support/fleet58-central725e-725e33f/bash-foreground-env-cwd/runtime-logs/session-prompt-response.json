@@ -1,0 +1,18 @@
+{
+  "endpoint": "session/prompt",
+  "rpcId": "bash58-prompt",
+  "started_at": "2026-11-29T14:43:22.351291Z",
+  "finished_at": "2026-11-29T14:43:22.351854Z",
+  "http_status": 200,
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"bash58-prompt\",\"result\":{\"ok\":true,\"value\":{\"accepted\":true}}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "bash58-prompt",
+    "result": {
+      "ok": true,
+      "value": {
+        "accepted": true
+      }
+    }
+  }
+}

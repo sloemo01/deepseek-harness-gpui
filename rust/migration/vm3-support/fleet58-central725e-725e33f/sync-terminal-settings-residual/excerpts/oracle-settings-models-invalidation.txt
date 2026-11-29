@@ -1,0 +1,32 @@
+# oracle /Users/devin/repos/deepseek-harness/packages/client/ui-settings-models/src/client/index.ts
+# oracle worktree HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 dirty=False
+
+# lines 58-64
+    58	 * Refetch the page snapshot only after its first load: an unopened Models
+    59	 * page must not fetch on background invalidations.
+    60	 * @param controller - the page store.
+    61	 */
+    62	export function refreshIfLoaded(controller: ModelsSettingsStore): void {
+    63	  if (controller.store.getSnapshot().status === 'idle') return
+    64	  void controller.load()
+
+# lines 121-139
+   121	  })
+   122	
+   123	  // Pushed invalidations converge every open surface without polling. The
+   124	  // configForms injection makes ui-settings activate first, and remote
+   125	  // dispatch preserves listener order; its listener therefore starts the
+   126	  // mirror refresh before this store joins that refresh. The welcome notice
+   127	  // follows its settings scope, so it needs no subscription here.
+   128	  ctx.effect(() => {
+   129	    const refreshModels = (): void => { refreshIfLoaded(controller) }
+   130	    const disposers = [
+   131	      ctx.remote.$on('settings/document-updated', () => { refreshModels() }),
+   132	      ctx.remote.$on('credentials/record-updated', refreshModels),
+   133	      ctx.remote.$on('credentials/reference-updated', refreshModels),
+   134	      ctx.remote.$on('llm/adapters-updated', refreshModels),
+   135	      ctx.on('connection/reset', refreshModels),
+   136	    ]
+   137	    return () => {
+   138	      welcomeController.dispose()
+   139	      for (const dispose of disposers) dispose()

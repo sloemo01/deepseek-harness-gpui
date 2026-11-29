@@ -1,0 +1,50 @@
+  1638	}
+  1639	
+  1640	#[allow(clippy::too_many_arguments)]
+  1641	fn exact_tool_block(
+  1642	    seq: u64,
+  1643	    call_id: &str,
+  1644	    name: &str,
+  1645	    phase: &str,
+  1646	    args_raw: &str,
+  1647	    result_content: &[serde_json::Value],
+  1648	    is_error: bool,
+  1649	    metadata: Option<&str>,
+  1650	) -> ExactToolCallBlock {
+  1651	    let durable_seq = (seq / 1024) as i64;
+  1652	    if phase == "result" {
+  1653	        ExactToolCallBlock::Result(ToolResultNode {
+  1654	            kind: "tool-result".into(),
+  1655	            seq: durable_seq,
+  1656	            time: durable_seq,
+  1657	            call_id: call_id.into(),
+  1658	            parent_call_id: None,
+  1659	            name: name.into(),
+  1660	            args: ToolArgs::from_text(args_raw),
+  1661	            call: Some(ToolCallHead {
+  1662	                name: name.into(),
+  1663	                args_raw: args_raw.into(),
+  1664	            }),
+  1665	            call_time: Some(durable_seq),
+  1666	            content: result_content
+  1667	                .iter()
+  1668	                .filter_map(ToolContentBlock::from_value)
+  1669	                .collect(),
+  1670	            is_error,
+  1671	            error: exact_error_from_metadata(metadata),
+  1672	            meta: exact_meta_from_metadata(metadata),
+  1673	            sub_calls: Vec::new(),
+  1674	        })
+  1675	    } else {
+  1676	        ExactToolCallBlock::Running(RunningToolCall {
+  1677	            phase: if phase == "preparing" {
+  1678	                RunningPhase::Preparing
+  1679	            } else {
+  1680	                RunningPhase::Start
+  1681	            },
+  1682	            call_id: call_id.into(),
+  1683	            parent_call_id: None,
+  1684	            name: name.into(),
+  1685	            args: ToolArgs::streaming(args_raw),
+  1686	            args_raw: Some(args_raw.into()),
+  1687	            sub_calls: Vec::new(),

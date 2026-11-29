@@ -1,0 +1,66 @@
+{
+ "generated_at": "2026-11-29T14:33:11Z",
+ "method": "exact-candidate static inspection via git show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs; visual composition order reconstructed from group/container .child calls; no checkout mutation",
+ "candidate_visual_order": [
+  "language",
+  "appearance",
+  "font",
+  "permission",
+  "transcript",
+  "actionCards",
+  "developerTools",
+  "performanceUsage",
+  "enterBehavior",
+  "linkOpening",
+  "shortcut",
+  "sessionLog",
+  "desktopChannel",
+  "currentVersion"
+ ],
+ "candidate_grouping": {
+  "general.group.general": [
+   "language",
+   "appearance",
+   "font"
+  ],
+  "general.group.display": [
+   "permission",
+   "transcript",
+   "actionCards(if served)",
+   "developerTools",
+   "performanceUsage"
+  ],
+  "general.group.interaction": [
+   "enterBehavior",
+   "linkOpening",
+   "shortcut"
+  ],
+  "general.group.data": [
+   "sessionLog(if served)"
+  ],
+  "general.group.updates": [
+   "desktopChannel",
+   "currentVersion"
+  ]
+ },
+ "line_anchors": {
+  "permission": 18064,
+  "language": 18105,
+  "appearance": 18207,
+  "font": 18208,
+  "transcript": 18210,
+  "developerTools": 18225,
+  "shortcut": 18247,
+  "enterBehavior": 18269,
+  "linkOpening": 18288,
+  "performanceUsage": 18326,
+  "actionCards": 18362,
+  "sessionLog": 18393,
+  "desktopChannel": 18419,
+  "currentVersion": 18428
+ },
+ "oracle_expected_slot_order": "permission -20, language 0, appearance 10, font-size 11, transcript-view 12, developer-tools 15, shortcuts 16, link-opening 17, composer-enter 20, performance-usage 30, action-cards 40, session-log-deepseek 90, desktop-update-channel 95, current-version 100",
+ "status": "fail",
+ "reason": "candidate uses rust-only grouped visual composition and its effective order diverges from oracle slots: Language/Appearance/Font precede Permission; Enter precedes Link opening; Shortcut follows Link opening; Transcript/action-card/developer/performance grouping does not match oracle order.",
+ "line_anchor_note": "all line anchors are rust/apps/dsh-gpui/src/main.rs at candidate 725e33f2; anchors identify construction/composition evidence rather than a monotonic declaration order because containers are composed in groups"
+}

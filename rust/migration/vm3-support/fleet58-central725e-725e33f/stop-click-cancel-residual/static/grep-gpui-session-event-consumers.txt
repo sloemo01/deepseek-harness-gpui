@@ -1,0 +1,7 @@
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E handle_session_(added|removed|status|activity)|API_SESSION_(STATUS|ADDED|REMOVED|ACTIVITY) 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src
+exit: 0
+stdout:
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs:22944:        sessions.handle_session_added(api::SessionSummary {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs:22991:        sessions.handle_session_added(api::SessionSummary {
+
+stderr:

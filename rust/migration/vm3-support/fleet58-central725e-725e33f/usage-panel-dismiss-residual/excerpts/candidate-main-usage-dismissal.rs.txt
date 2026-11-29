@@ -1,0 +1,147 @@
+--- lines 4626-4634 ---
+ 4626	    session_panel_state: SessionPanelState,
+ 4627	    trajectory_table: Entity<TrajectoryTable>,
+ 4628	    pending_trajectory_inspect_call_id: Option<String>,
+ 4629	    session_open_target: Entity<OpenTargetButton>,
+ 4630	    usage_open_turns: BTreeSet<u32>,
+ 4631	    copied_turn: Option<(u32, u64)>,
+ 4632	    copied_question_replies: HashMap<String, Task<()>>,
+ 4633	    backend_revision: u64,
+ 4634	    transcript_list: ListState,
+--- lines 7677-7684 ---
+ 7677	    fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+ 7678	        if event.keystroke.key == "escape"
+ 7679	            && self.composer_stats_open != ComposerStatsOpen::default()
+ 7680	        {
+ 7681	            self.composer_stats_open = ComposerStatsOpen::default();
+ 7682	            cx.notify();
+ 7683	        }
+ 7684	    }
+--- lines 9603-9613 ---
+ 9603	    fn escape_key_down(
+ 9604	        &mut self,
+ 9605	        event: &KeyDownEvent,
+ 9606	        window: &mut Window,
+ 9607	        cx: &mut Context<Self>,
+ 9608	    ) {
+ 9609	        if gpui_key_identity(&event.keystroke).code == "Escape" {
+ 9610	            self.close_drawer_surface(window, cx);
+ 9611	            cx.stop_propagation();
+ 9612	        }
+ 9613	    }
+--- lines 10719-10743 ---
+10719	    fn close_drawer_surface(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+10720	        if self.terminal_shell_menu_open {
+10721	            self.close_terminal_shell_menu();
+10722	            cx.notify();
+10723	            return;
+10724	        }
+10725	        if self.settings_state.open {
+10726	            self.settings_state.close();
+10727	            cx.notify();
+10728	            return;
+10729	        }
+10730	        if self.sidebar_state.more_open {
+10731	            self.sidebar_state.more_open = false;
+10732	            window.focus(&self.sidebar_more_focus.anchor);
+10733	            cx.notify();
+10734	            return;
+10735	        }
+10736	        if SidebarPresentation::for_viewport(f32::from(window.viewport_size().width))
+10737	            == SidebarPresentation::Drawer
+10738	        {
+10739	            self.sidebar_open = false;
+10740	            self.sidebar_state.collapsed = true;
+10741	            cx.notify();
+10742	        }
+10743	    }
+--- lines 20156-20166 ---
+20156	            let detailed_usage = self
+20157	                .setting("ui-chat", "performanceUsage")
+20158	                .and_then(Value::as_str)
+20159	                .and_then(PerformanceUsageMode::parse)
+20160	                .unwrap_or_default()
+20161	                == PerformanceUsageMode::Detailed;
+20162	            let usage_open_turns = self.usage_open_turns.clone();
+20163	            let copied_turn = self.copied_turn.map(|(turn, _)| turn);
+20164	            let shell_entity = cx.entity();
+20165	            let transcript_session_key = compaction_session
+20166	                .as_ref()
+--- lines 20318-20360 ---
+20318	                        let usage_toggle = {
+20319	                            let entity = shell_entity.clone();
+20320	                            Rc::new(move |_window: &mut Window, cx: &mut App| {
+20321	                                let _ = entity.update(cx, |this, cx| {
+20322	                                    if !this.usage_open_turns.insert(turn) {
+20323	                                        this.usage_open_turns.remove(&turn);
+20324	                                    }
+20325	                                    if this.usage_open_turns.len() > MAX_RESIDENT_TURN_TAILS
+20326	                                        && let Some(oldest) =
+20327	                                            this.usage_open_turns.iter().next().copied()
+20328	                                    {
+20329	                                        this.usage_open_turns.remove(&oldest);
+20330	                                    }
+20331	                                    cx.notify();
+20332	                                });
+20333	                            })
+20334	                                as dsh_client_ui_chat::units::u116b::controls::RowCallback
+20335	                        };
+20336	                        let branch_action = {
+20337	                            let entity = shell_entity.clone();
+20338	                            Rc::new(move |_window: &mut Window, cx: &mut App| {
+20339	                                let _ = entity.update(cx, |this, cx| {
+20340	                                    this.branch_turn_at(at_seq, parent_message_id.clone(), cx);
+20341	                                });
+20342	                            })
+20343	                                as dsh_client_ui_chat::units::u116b::controls::RowCallback
+20344	                        };
+20345	                        turn_tail_interaction = Some(TurnTailInteraction {
+20346	                            view: dsh_client_ui_chat::units::u116b::turn_tail::TurnTailViewModel {
+20347	                                detailed_usage,
+20348	                                fork_allowed: session_connected,
+20349	                                has_later_chat_node: *has_later_chat_node,
+20350	                                ends_with_response: latest_tail_turn == Some(turn)
+20351	                                    && data.closing.is_some(),
+20352	                                usage_open: usage_open_turns.contains(&turn),
+20353	                                copied: copied_turn == Some(turn),
+20354	                                now_ms,
+20355	                            },
+20356	                            copy_action,
+20357	                            branch_action,
+20358	                            usage_toggle,
+20359	                            locale: chat_locale,
+20360	                        });
+--- lines 20757-20767 ---
+20757	        if let Some(session_id) = remote_session_id {
+20758	            if self.session_id.0 != session_id.as_str() {
+20759	                self.session_id = SessionId(session_id.as_str().to_owned());
+20760	                self.workflow_panels.clear();
+20761	                // The oracle remounts dock pills per session, so an open
+20762	                // statistics dialog never survives a session switch.
+20763	                self.composer_stats_open = ComposerStatsOpen::default();
+20764	                self.usage_open_turns.clear();
+20765	                self.copied_turn = None;
+20766	                self.copied_question_replies.clear();
+20767	            }
+--- lines 20900-20920 ---
+20900	            .capture_key_down(cx.listener(Self::shortcut_key_down))
+20901	            .on_key_down(cx.listener(Self::escape_key_down))
+20902	            .capture_key_up(cx.listener(Self::shortcut_key_up))
+20903	            .capture_any_mouse_down(cx.listener(|_, _, _, cx| {
+20904	                if InputModality::set(cx, InputModality::Pointer) {
+20905	                    cx.notify();
+20906	                }
+20907	            }))
+20908	            .on_mouse_down(
+20909	                MouseButton::Left,
+20910	                cx.listener(|this, _, _, cx| {
+20911	                    if InputModality::set(cx, InputModality::Pointer) {
+20912	                        cx.notify();
+20913	                    }
+20914	                    if this.language_menu_open {
+20915	                        this.language_menu_open = false;
+20916	                        cx.notify();
+20917	                    }
+20918	                }),
+20919	            )
+20920	            .on_scroll_wheel(cx.listener(|_, _, _, cx| cx.notify()))

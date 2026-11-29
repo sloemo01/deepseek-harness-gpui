@@ -1,0 +1,17 @@
+# Exact commands/scripts used by this lane (artifact-relative paths unless absolute)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/usage-panel-dismiss-residual
+cp /Users/devin/dsh-fleet58-runtime/build-manifest.json build-manifest-copy.json
+shasum -a 256 /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui > binary-sha256.txt
+stat -f '%N|%Sm|%z' /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui > binary-stat.txt
+python3 validate_static.py > validate_static.stdout.json 2> validate_static.stderr.log
+# validate_static.py used immutable exact-source reads:
+git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:<path>
+git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:<path>
+git -C /Users/devin/repos/deepseek-harness show HEAD:<path>
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+# Candidate/baseline mechanical diffs:
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src/units/u116b rust/crates/client/ui-chat/src/units/u115a/view.rs rust/crates/client/ui-core/src/chat/format.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=3 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/crates/client/ui-chat/src/units/u116b/usage.rs rust/crates/client/ui-chat/src/units/u116b/turn_tail.rs rust/crates/client/ui-chat/src/units/u116b/controls.rs rust/crates/client/ui-chat/src/units/u115a/view.rs rust/crates/client/ui-core/src/chat/format.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=3 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src/main.rs | grep -C5 -E 'usage_open_turns|TurnTail|detailed_usage|escape_key_down|close_drawer_surface|close_stats_popover'
+python3 write_results.py
+# No dsh/dsh-gpui/app process was launched; /tmp/dsh58-runtime-lock was only observed, never acquired/modified.

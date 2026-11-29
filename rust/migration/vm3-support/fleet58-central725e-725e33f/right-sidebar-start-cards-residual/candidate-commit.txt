@@ -1,0 +1,4 @@
+commit 725e33f29b3c3e336fa9aade145c7de68d95701b
+AuthorDate 2026-11-29T06:16:53-08:00
+CommitDate 2026-11-29T06:16:54-08:00
+Subject Embed WebKit in the native Browser sidebar

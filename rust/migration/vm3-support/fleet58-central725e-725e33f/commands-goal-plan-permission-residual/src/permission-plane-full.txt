@@ -1,0 +1,235 @@
+     1	use std::sync::Arc;
+     2	
+     3	use dsh_core::ids::SessionId;
+     4	use dsh_core_agent::LiveAgentRegistry;
+     5	use dsh_core_session::units::u023a::{LiveSession, SessionEventInput};
+     6	use dsh_interaction_commands::units::u007c::{
+     7	    CommandDefinition, CommandDefinitionId, CommandHandler, CommandInputDescriptor,
+     8	    CommandInvocation, CommandRegistration, CommandResult, CommandRuntime,
+     9	};
+    10	use dsh_interaction_permission_presets::units::u006b::types::{
+    11	    PERMISSION_COMMAND_DEFINITION_ID, PERMISSION_COMMAND_NAME, PERMISSIONS_PROJECTION_KEY,
+    12	    PERMISSIONS_STATE_VERSION,
+    13	};
+    14	use dsh_interaction_permission_presets::units::u006b::{
+    15	    ApprovalPolicy, CommandOutcome, LiveSessions, MemorySession, PermissionPresetService,
+    16	    PermissionProjectionState, PermissionSession, SessionEventView, apply_permission_event,
+    17	    wire_view,
+    18	};
+    19	use dsh_interaction_user_approval::units::u009c::{
+    20	    ApprovalAgent, ApprovalPolicy as LiveApprovalPolicy, ApprovalService,
+    21	};
+    22	use dsh_prelude::async_trait;
+    23	use dsh_prelude::serde_json::{self, Value};
+    24	use dsh_session_session_projection::integration::SessionProjectionRuntime;
+    25	use dsh_session_session_projection::units::u038a::{ProjectionEvent, SessionProjection};
+    26	
+    27	pub(crate) struct BackendLiveSessions(pub std::sync::Weak<crate::backend::BrowserBackend>);
+    28	
+    29	impl LiveSessions for BackendLiveSessions {
+    30	    fn get(&self, id: &SessionId) -> Option<Arc<dyn PermissionSession>> {
+    31	        self.0.upgrade()?.live_permission_session(id)
+    32	    }
+    33	}
+    34	
+    35	pub(crate) struct LivePermissionSession {
+    36	    session: LiveSession,
+    37	    projections: Arc<SessionProjectionRuntime>,
+    38	}
+    39	
+    40	impl LivePermissionSession {
+    41	    pub(crate) fn new(session: LiveSession, projections: Arc<SessionProjectionRuntime>) -> Self {
+    42	        Self {
+    43	            session,
+    44	            projections,
+    45	        }
+    46	    }
+    47	}
+    48	
+    49	impl PermissionSession for LivePermissionSession {
+    50	    fn id(&self) -> SessionId {
+    51	        self.session.id()
+    52	    }
+    53	
+    54	    fn append(&self, kind: &str, data: Value) {
+    55	        self.session
+    56	            .append(SessionEventInput {
+    57	                kind: kind.to_owned(),
+    58	                data,
+    59	                time: None,
+    60	                surface_op: None,
+    61	                ignorable: None,
+    62	                source_event_seqs: None,
+    63	            })
+    64	            .expect("live permission session is writable");
+    65	    }
+    66	
+    67	    fn events(&self) -> Vec<SessionEventView> {
+    68	        self.session
+    69	            .events()
+    70	            .into_iter()
+    71	            .map(|event| SessionEventView {
+    72	                kind: event.kind,
+    73	                data: event.data,
+    74	            })
+    75	            .collect()
+    76	    }
+    77	
+    78	    fn permission_state(&self) -> PermissionProjectionState {
+    79	        let facade = self
+    80	            .projections
+    81	            .facade_of(&self.session.id())
+    82	            .expect("live permission session is attached");
+    83	        let value = self
+    84	            .projections
+    85	            .registry()
+    86	            .state_of(PERMISSIONS_PROJECTION_KEY, facade.as_ref())
+    87	            .expect("permissions projection is registered");
+    88	        serde_json::from_value(value).expect("validated permissions state")
+    89	    }
+    90	}
+    91	
+    92	struct PermissionProjection(Arc<PermissionPresetService>);
+    93	
+    94	impl SessionProjection for PermissionProjection {
+    95	    fn id(&self) -> &str {
+    96	        PERMISSIONS_PROJECTION_KEY
+    97	    }
+    98	
+    99	    fn version(&self) -> u32 {
+   100	        PERMISSIONS_STATE_VERSION
+   101	    }
+   102	
+   103	    fn initial_state(&self) -> Value {
+   104	        serde_json::to_value(PermissionProjectionState::init())
+   105	            .expect("serializable permission state")
+   106	    }
+   107	
+   108	    fn validate_state(&self, state: &Value) -> bool {
+   109	        serde_json::from_value::<PermissionProjectionState>(state.clone()).is_ok()
+   110	    }
+   111	
+   112	    fn apply(&self, state: &Value, event: &ProjectionEvent) -> Value {
+   113	        let state = serde_json::from_value(state.clone()).expect("validated permissions state");
+   114	        serde_json::to_value(apply_permission_event(&state, &event.kind, &event.data))
+   115	            .expect("serializable permission state")
+   116	    }
+   117	
+   118	    fn has_wire_view(&self) -> bool {
+   119	        true
+   120	    }
+   121	
+   122	    fn wire_view(&self, state: &Value) -> Option<Value> {
+   123	        let state: PermissionProjectionState =
+   124	            serde_json::from_value(state.clone()).expect("validated permissions state");
+   125	        Some(
+   126	            serde_json::to_value(wire_view(self.0.derive(&state.knobs())))
+   127	                .expect("serializable permission view"),
+   128	        )
+   129	    }
+   130	}
+   131	
+   132	struct PermissionCommand {
+   133	    service: Arc<PermissionPresetService>,
+   134	    approval: Arc<ApprovalService>,
+   135	    projections: Arc<SessionProjectionRuntime>,
+   136	    agents: LiveAgentRegistry,
+   137	}
+   138	
+   139	#[async_trait]
+   140	impl CommandHandler for PermissionCommand {
+   141	    async fn invoke(
+   142	        &self,
+   143	        invocation: CommandInvocation,
+   144	    ) -> Result<CommandResult, Box<dyn std::error::Error + Send + Sync>> {
+   145	        let id = SessionId::from(invocation.agent.scope_key().as_str());
+   146	        let agent = self
+   147	            .agents
+   148	            .get(&id)
+   149	            .ok_or_else(|| std::io::Error::other("permission command target is not live"))?;
+   150	        let session = LivePermissionSession::new(agent.session(), self.projections.clone());
+   151	        let agent: Arc<dyn ApprovalAgent> = agent;
+   152	        let mut approval_result = Ok(());
+   153	        let outcome =
+   154	            self.service
+   155	                .handle_permission_command(&session, &invocation.raw_input, |policy| {
+   156	                    let policy = match policy {
+   157	                        ApprovalPolicy::Ask => LiveApprovalPolicy::Ask,
+   158	                        ApprovalPolicy::Never => LiveApprovalPolicy::Never,
+   159	                    };
+   160	                    approval_result = self.approval.set_policy(&agent, policy);
+   161	                })?;
+   162	        approval_result.map_err(|error| std::io::Error::other(error.to_string()))?;
+   163	        Ok(match outcome {
+   164	            CommandOutcome::Success(text) => CommandResult::Success {
+   165	                text: Some(text),
+   166	                source_event_seq: None,
+   167	            },
+   168	            CommandOutcome::Error(text) => CommandResult::Error { text },
+   169	        })
+   170	    }
+   171	}
+   172	
+   173	pub(crate) struct PermissionPlane {
+   174	    service: Arc<PermissionPresetService>,
+   175	    _command: CommandRegistration,
+   176	}
+   177	
+   178	impl PermissionPlane {
+   179	    pub(crate) fn install(
+   180	        service: Arc<PermissionPresetService>,
+   181	        approval: Arc<ApprovalService>,
+   182	        projections: &Arc<SessionProjectionRuntime>,
+   183	        commands: &Arc<CommandRuntime>,
+   184	        agents: LiveAgentRegistry,
+   185	    ) -> Result<Self, String> {
+   186	        projections.register_projection(Arc::new(PermissionProjection(service.clone())))?;
+   187	        let existing = agents
+   188	            .list()
+   189	            .into_iter()
+   190	            .map(|agent| {
+   191	                Arc::new(LivePermissionSession::new(
+   192	                    agent.session(),
+   193	                    projections.clone(),
+   194	                )) as Arc<dyn PermissionSession>
+   195	            })
+   196	            .collect::<Vec<_>>();
+   197	        service
+   198	            .activate(&existing)
+   199	            .map_err(|error| error.to_string())?;
+   200	        let command = commands
+   201	            .register(
+   202	                CommandDefinition {
+   203	                    definition_id: Some(CommandDefinitionId::new(PERMISSION_COMMAND_DEFINITION_ID)),
+   204	                    name: PERMISSION_COMMAND_NAME.to_owned(),
+   205	                    description: "Switch the permission preset (sandbox mode + approval policy)"
+   206	                        .to_owned(),
+   207	                    input: Some(CommandInputDescriptor {
+   208	                        hint: "<preset>".to_owned(),
+   209	                        attachments: None,
+   210	                    }),
+   211	                    record_input: None,
+   212	                    handler: Arc::new(PermissionCommand {
+   213	                        service: service.clone(),
+   214	                        approval,
+   215	                        projections: projections.clone(),
+   216	                        agents,
+   217	                    }),
+   218	                },
+   219	                None,
+   220	            )
+   221	            .map_err(|error| error.to_string())?;
+   222	        Ok(Self {
+   223	            service,
+   224	            _command: command,
+   225	        })
+   226	    }
+   227	
+   228	    pub(crate) fn seed(&self, id: &SessionId) -> Result<Vec<SessionEventView>, String> {
+   229	        let session = MemorySession::new(id.clone());
+   230	        self.service
+   231	            .pin_initial_permission(&session)
+   232	            .map_err(|error| error.to_string())?;
+   233	        Ok(session.events())
+   234	    }
+   235	}

@@ -1,0 +1,264 @@
+## node_worker (rust/crates/cordis/src/js_bridge/node_worker.rs)
+### lines 3185-3204
+3185:         if (key !== undefined && !registrations.size) scoped.delete(key);
+3186:       };
+3187:       if (activation) {
+3188:         activation.toolCaptures.push({
+3189:           callbackId,
+3190:           routingKey: key,
+3191:           name: definition.name,
+3192:           description: typeof definition.description === 'string' ? definition.description : '',
+3193:           parameters: sanitizeJson(definition.parameters ?? {}),
+3194:           outputSchema: sanitizeJson(definition.output?.schema ?? {}),
+3195:           timeoutMs: typeof definition.timeoutMs === 'number' ? definition.timeoutMs : undefined,
+3196:           deferLoading: definition.deferLoading === true ? true : undefined,
+3197:           hasRender: typeof definition.output?.render === 'function',
+3198:           hasPresentationMeta: typeof definition.output?.presentationMeta === 'function',
+3199:         });
+3200:         activation.disposers.push(dispose);
+3201:       }
+3202:       return dispose;
+3203:     },
+3204:     get(name, scope) {
+### lines 6525-6531
+6525:     const content = definition.output.render(args, value);
+6526:     return { content: sanitizeJson(content) };
+6527:   }
+6528:   if (kind === 'presentationMeta') {
+6529:     return sanitizeJson(definition.output?.presentationMeta?.(args, value)) ?? null;
+6530:   }
+6531:   if (typeof definition.execute !== 'function') {
+### lines 313-326
+313:                 let frame = {
+314:                     let trimmed = String::from_utf8_lossy(&line);
+315:                     let trimmed = trimmed.trim();
+316:                     if trimmed.is_empty() {
+317:                         None
+318:                     } else {
+319:                         serde_json::from_str::<Value>(trimmed).ok()
+320:                     }
+321:                 };
+322:                 line.clear();
+323:                 let Some(frame) = frame else {
+324:                     continue;
+325:                 };
+326:                 if frame.get("hostInvoke").is_some() {
+### lines 1035-1045
+1035:         if !response.ok {
+1036:             let err = response.error.unwrap_or(WorkerError {
+1037:                 kind: "invoke".to_owned(),
+1038:                 message: "unknown tool invocation failure".to_owned(),
+1039:                 stack: None,
+1040:                 specifier: None,
+1041:             });
+1042:             return Err(JsBridgeError::RuntimeTransport {
+1043:                 message: format!("tool invocation failed: {}", err.message),
+1044:             });
+1045:         }
+### lines 7486-7499
+7486:     writeRaw(JSON.stringify({
+7487:       id,
+7488:       ok: false,
+7489:       error: {
+7490:         kind: error?.__bridgeKind ?? method,
+7491:         message: error?.message ?? String(error),
+7492:         stack: typeof error?.stack === 'string' ? error.stack : undefined,
+7493:         specifier: error?.__bridgeSpecifier,
+7494:       },
+7495:     }) + '\n');
+7496:   }
+7497: });
+7498: "#;
+7499: 
+## js_bridge (rust/crates/cordis/src/js_bridge/mod.rs)
+### lines 425-446
+425: /// oracle `defineTool` projection (compiled JSON Schema parameters and output).
+426: #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+427: #[serde(rename_all = "camelCase")]
+428: pub struct JsToolCapture {
+429:     pub callback_id: String,
+430:     #[serde(default)]
+431:     pub routing_key: Option<u64>,
+432:     pub name: String,
+433:     pub description: String,
+434:     pub parameters: Map<String, Value>,
+435:     pub output_schema: Value,
+436:     #[serde(default)]
+437:     pub timeout_ms: Option<f64>,
+438:     #[serde(default)]
+439:     pub defer_loading: Option<bool>,
+440:     #[serde(default)]
+441:     pub has_render: bool,
+442:     #[serde(default)]
+443:     pub has_presentation_meta: bool,
+444: }
+445: 
+446: /// One human-command registration captured from a JS plugin's
+## js_mirror (rust/crates/core/tools/src/units/u022a/js_mirror.rs)
+### lines 304-318
+304:                 dispatch_projection(async move { bridge.render_tool(&callback_id, args, value).await })?;
+305:             serde_json::from_value(content)
+306:                 .map_err(|error| execute_error(format!("malformed render content: {error}")))
+307:         };
+308:         let presentation_meta = capture.has_presentation_meta.then(|| {
+309:             let bridge = bridge.clone();
+310:             let callback_id = callback_id.clone();
+311:             Arc::new(move |args: &Value, value: &Value| {
+312:                 let (args, value) = (args.clone(), value.clone());
+313:                 let bridge = bridge.clone();
+314:                 let callback_id = callback_id.clone();
+315:                 dispatch_projection(async move { bridge.project_tool_meta(&callback_id, args, value).await })
+316:             }) as Arc<PresentationMetaFn>
+317:         });
+318: 
+### lines 328-337
+328:                 presentation_meta,
+329:             },
+330:             execute: Arc::new(execute),
+331:             project_content: None,
+332:             finalize_content: None,
+333:             is_concurrency_safe: None,
+334:             present_call: None,
+335:             present_result: None,
+336:         };
+337:         let definition = Arc::new(definition);
+## pipeline (rust/crates/core/tools/src/units/u022b/pipeline.rs)
+### lines 907-920
+907:             return Err(tool_output_error(&tool.name, &violations));
+908:         }
+909:         let content = (tool.output.render)(&exec.arguments, &value)
+910:             .map_err(|error| projection_error(&tool.name, "render", error))?;
+911:         let meta = match &tool.output.presentation_meta {
+912:             Some(projector) => Some(
+913:                 projector(&exec.arguments, &value)
+914:                     .map_err(|error| projection_error(&tool.name, "presentationMeta", error))?,
+915:             ),
+916:             None => None,
+917:         };
+918:         let mut result = ToolExecutionResult::success(value, content);
+919:         result.meta = meta;
+920:         if exec.concludes_turn() {
+## web_backend (rust/apps/web/src/backend.rs)
+### lines 2467-2475
+2467:     pub async fn open_with_options(
+2468:         state_root: &Path,
+2469:         options: BrowserBackendOptions,
+2470:     ) -> Result<Arc<Self>, String> {
+2471:         Self::open_with_profile(state_root, options, None).await
+2472:     }
+2473: 
+2474:     async fn open_with_profile(
+2475:         state_root: &Path,
+### lines 2706-2716
+2706:             .as_ref()
+2707:             .and_then(|(profile, _)| profile.get::<PluginManager>("pluginManager"));
+2708:         let preset_dispatcher = if let Some((profile, dispatcher)) = profile {
+2709:             let system_prompt = profile.get::<SystemPrompt>("systemPrompt").ok_or("web profile has no systemPrompt service")?;
+2710:             turn_composition = turn_composition.with_system_prompt(system_prompt);
+2711:             let bridge = profile.get::<dsh_cordis::js_bridge::JsCompatFacade>(dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY)
+2712:                 .ok_or("web profile has no JS compatibility bridge")?;
+2713:             turn_composition = turn_composition.with_js_bridge(bridge.bridge().clone());
+2714:             let registry = live_presets.as_ref().ok_or("web profile has no agentPresets service")?;
+2715:             turn_composition = turn_composition.with_preset_registry(registry.clone());
+2716:             let default = registry.resolve(None).await.map_err(|error| error.to_string())?;
+## desktop_remote (rust/apps/dsh/src/desktop_remote.rs)
+### lines 829-862
+829:     plugin_manager: Option<Arc<PluginManager>>,
+830:     profile: Option<DesktopProfileRuntime>,
+831: ) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+832:     let profile_tooling = profile.as_ref()
+833:         .map(|profile| {
+834:             let presets = agent_presets.clone().ok_or_else(|| {
+835:                 anyhow::anyhow!("booted desktop profile does not provide agentPresets")
+836:             })?;
+837:             Ok::<_, anyhow::Error>(dsh_app_web::backend::ProfileTooling {
+838:                 tools: profile.tools.clone(),
+839:                 presets,
+840:                 agents: profile.agents.clone(),
+841:             })
+842:         })
+843:         .transpose()?;
+844:     let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+845:         state_root,
+846:         dsh_app_web::backend::BrowserBackendOptions {
+847:             compose_plugin_manager: false,
+848:             profile_tooling,
+849:             profile_llm: llm_runtime,
+850:             profile_default_model: default_model,
+851:             command_runtime: profile.as_ref().map(|profile| profile.commands.clone()),
+852:             profile_settings: profile
+853:                 .as_ref()
+854:                 .and_then(|profile| profile.provider_settings.clone())
+855:                 .map(|forms| {
+856:                     (
+857:                         crate::settings_profile::PROVIDER_NAMESPACES,
+858:                         Arc::new(forms)
+859:                             as Arc<
+860:                                 dyn dsh_api_settings_controller::units::u006b::SettingsFormsPort,
+861:                             >,
+862:                     )
+## composer (rust/crates/api/session-controller/src/units/u002/composer.rs)
+### lines 947-959
+947:                         failure(
+948:                             "JS_PRE_STEP_INVALID_DECISION",
+949:                             "enter decision has no messages array",
+950:                         )
+951:                     })?
+952:                     .iter()
+953:                     .map(loop_message_from_user)
+954:                     .collect::<Result<Vec<_>, _>>()?;
+955:                 self.session.merge_worker_prompt(outcome.prompt_sections)?;
+956:                 Ok(PreStepDecision::Enter {
+957:                     messages,
+958:                     starts_request_series: decision
+959:                         .get("startsRequestSeries")
+### lines 2474-2483
+2474:                 .map(Arc::new);
+2475:         Self {
+2476:             model,
+2477:             tool_registry,
+2478:             system_prompt: Arc::new(SystemPrompt::new()),
+2479:             default_executor,
+2480:             js_bridge: None,
+2481:             preset_registry: None,
+2482:             workspace_changes: None,
+2483:         }
+## desktop_compose (rust/apps/dsh/src/desktop.rs)
+### lines 191-227
+191:         }
+192:         let tools = runtime
+193:             .booted
+194:             .runtime
+195:             .get::<ToolRegistry>("tools")
+196:             .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide tools"))?;
+197:         let agents = runtime
+198:             .booted
+199:             .runtime
+200:             .get::<dsh_core_agent::LiveAgentRegistry>("agents")
+201:             .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide agents"))?;
+202:         let commands = runtime.booted.runtime
+203:             .get::<dsh_interaction_commands::units::u007c::CommandRuntime>("commands")
+204:             .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide commands"))?;
+205:         let approval = runtime.booted.runtime.get("approval");
+206:         let event_broker = runtime
+207:             .booted
+208:             .runtime
+209:             .get::<dsh_api_gateway::TypertGateway>("typertGateway")
+210:             .map(|gateway| gateway.remote_event_broker());
+211:         install_desktop_remote(
+212:             &mut router,
+213:             &backend_state_root,
+214:             llm_runtime,
+215:             default_model,
+216:             agent_presets,
+217:             permission_presets,
+218:             plugin_manager,
+219:             Some(crate::desktop_remote::DesktopProfileRuntime {
+220:                 tools,
+221:                 agents: (*agents).clone(),
+222:                 commands,
+223:                 approval,
+224:                 event_broker,
+225:                 provider_settings: runtime.provider_settings.clone(),
+226:             }),
+227:         )

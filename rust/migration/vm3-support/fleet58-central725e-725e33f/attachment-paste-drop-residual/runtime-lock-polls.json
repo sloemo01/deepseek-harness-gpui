@@ -1,0 +1,10 @@
+{
+  "lock": "/tmp/dsh58-runtime-lock",
+  "acquired": false,
+  "polls": [
+    {"at": "2026-11-29T14:28:4xZ", "owner": "lane=memory-base-light pid=44126 acquired=2026-11-29T14:28:15Z"},
+    {"at": "2026-11-29T14:30:1xZ", "owner": "lane=hero-session-list-visual pid=48650 acquired=2026-11-29T14:29:55Z"},
+    {"at": "2026-11-29T14:32:0xZ", "owner": "lane=bash-jobs-lifecycle-residual pid=58543 acquired=2026-11-29T14:31:56Z"}
+  ],
+  "note": "Lock never stolen; no dsh/dsh-gpui process launched by this lane. Static exact-candidate evidence is conclusive because all lane-bearing files are byte-identical to the fleet57-validated candidate and the main.rs delta contains zero attachment-logic lines."
+}

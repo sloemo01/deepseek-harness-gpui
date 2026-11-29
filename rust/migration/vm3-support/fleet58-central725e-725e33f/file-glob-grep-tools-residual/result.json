@@ -1,0 +1,438 @@
+{
+  "lane": "file-glob-grep-tools-residual",
+  "status": "fail",
+  "central_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "fleet57_baseline_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/file-glob-grep-tools-residual",
+  "generated_at": "2026-11-29T15:02:22.946973Z",
+  "binary": {
+    "manifest_built_at": "2026-11-29T14:26:27.184922+00:00",
+    "verification_file": "binary-verification.json",
+    "exact_manifest_match": true
+  },
+  "runtime": {
+    "status": "pass-runtime-contact",
+    "blocked": false,
+    "summary_file": "runtime-summary.json",
+    "lock_attempts_file": "runtime-lock-attempts.log"
+  },
+  "mechanical_comparison_all_equal": false,
+  "defect_count": 10,
+  "defects": [
+    {
+      "id": "D1",
+      "title": "JS tool mirror still drops presenters and concurrency metadata; presentationMeta capture is fixed",
+      "severity": "major",
+      "fleet45_classification": "residual",
+      "fleet56_classification": "residual",
+      "fleet57_classification": "residual",
+      "status": "changed/residual",
+      "candidate_refs": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:3188-3199",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:6528-6529",
+        "rust/crates/core/tools/src/units/u022a/js_mirror.rs:308-335"
+      ],
+      "oracle_refs": [
+        "packages/fs/tool-fs-search/src/glob.ts:336-369",
+        "packages/fs/tool-fs-search/src/grep.ts:319-343",
+        "packages/core/tools/src/pipeline.ts:557-588"
+      ],
+      "impact": "post-fleet57 worker metadata work now projects output.presentationMeta, but presentCall/presentResult and isConcurrencySafe are still hard-coded away; oracle concurrent execution classification and Host-local search presentations are not equivalent",
+      "reproduction": "Inspect a captured oracle glob/grep registration. At the exact candidate the worker records hasPresentationMeta (node_worker.rs:3198) and invokes it through kind presentationMeta (6528-6529), and js_mirror wires that closure (308-329). The same ToolDefinition still sets is_concurrency_safe, present_call, and present_result to None (331-335), even though oracle glob sets isConcurrencySafe/presentCall/presentResult at glob.ts:337-369 and grep sets presentCall/presentResult at grep.ts:342-343. Because D9 prevents successful production glob/grep execution, the fixed metadata path remains latent end-to-end."
+    },
+    {
+      "id": "D2",
+      "title": "worker tools/post-execute listeners isolated from native waterfall",
+      "severity": "critical",
+      "fleet45_classification": "residual",
+      "fleet56_classification": "residual",
+      "fleet57_classification": "residual",
+      "status": "residual",
+      "candidate_refs": [
+        "rust/crates/core/tools/src/units/u022b/pipeline.rs:160-176",
+        "rust/crates/core/tools/src/units/u022b/pipeline.rs:462-471",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:2364-2468",
+        "rust/apps/dsh/src/desktop_remote.rs:957-997"
+      ],
+      "oracle_refs": [
+        "packages/fs/tool-fs-search/src/glob.ts:373-385",
+        "packages/fs/tool-fs-search/src/grep.ts:347-370",
+        "packages/core/tools/src/pipeline.ts:497-515"
+      ],
+      "impact": "over-cap glob/grep cannot write oracle spill files or recovery locators",
+      "reproduction": "Create more than 100 glob paths or more than 250 grep matches and invoke through the worker mirror. The oracle plugin spill listener remains a JavaScript ctx.on registration inside the worker; the native pipeline executes only its native post_execute_listeners vector. Exact candidate grep finds no tools/post-execute or spillStore bridge in the worker/mirror; desktop_remote installs only the user-questions/request waterfall bridge."
+    },
+    {
+      "id": "D3",
+      "title": "native glob/grep remains outside production registry",
+      "severity": "major",
+      "fleet45_classification": "changed/residual",
+      "fleet56_classification": "residual",
+      "fleet57_classification": "residual",
+      "status": "residual",
+      "candidate_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:618-621",
+        "rust/crates/boot/app-boot/src/units/u093a/mod.rs:97-108",
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:660-709"
+      ],
+      "oracle_refs": [
+        "packages/fs/tool-fs-search/src/index.ts:67-101"
+      ],
+      "impact": "production depends on the defective legacy mirror; the native implementation has no production caller",
+      "reproduction": "Exact candidate git grep finds execute_glob and execute_grep only at their definitions, while @deepseek-ai/dsh-tool-fs-search remains an explicit legacy compatibility admission and register_builtin_factories has no tool-fs-search native factory."
+    },
+    {
+      "id": "D4",
+      "title": "native over-cap glob sample order contradicts oracle",
+      "severity": "major",
+      "fleet45_classification": "residual",
+      "fleet56_classification": "residual",
+      "fleet57_classification": "residual",
+      "status": "residual",
+      "candidate_refs": [
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:201-242",
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:292-300"
+      ],
+      "oracle_refs": [
+        "packages/fs/tool-fs-search/src/glob.ts:185-216"
+      ],
+      "impact": "sample ordering is interleaved rather than grouped by top-level entry",
+      "reproduction": "Run the exact probe input ['a/1','a/2','a/3','b/1'] with max 3. Oracle yields ['a/1','a/2','b/1']; the exact Rust transcription yields ['a/1','b/1','a/2'] (mechanical-comparison.json). The u110a blob is byte-identical to fleet57."
+    },
+    {
+      "id": "D5",
+      "title": "native process execution drops timeout/abort/capture/package-binary semantics",
+      "severity": "critical",
+      "fleet45_classification": "residual",
+      "fleet56_classification": "residual",
+      "fleet57_classification": "residual",
+      "status": "residual",
+      "candidate_refs": [
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:599-652"
+      ],
+      "oracle_refs": [
+        "packages/fs/tool-fs-search/src/search-core.ts:203-258",
+        "packages/util/ripgrep/src/index.ts:14-40"
+      ],
+      "impact": "blocking unbounded host-rg execution; no SEARCH_ABORTED or packaged binary seam",
+      "reproduction": "Run a search exceeding the 30-second budget or cancel after spawn. Oracle uses ctx.subprocess.spawn with bounded pipes, graceMs, signal, packaged ripgrep resolution, and SEARCH_ABORTED. Candidate native port uses host rg/DSH_RG_PATH and blocking Command::output() with no signal input and checks the raw-output cap only after process exit."
+    },
+    {
+      "id": "D6",
+      "title": "Unicode literal directory prefixes produce different rg argv",
+      "severity": "minor",
+      "fleet45_classification": "residual",
+      "fleet56_classification": "residual",
+      "fleet57_classification": "residual",
+      "status": "residual",
+      "candidate_refs": [
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:118-125"
+      ],
+      "oracle_refs": [
+        "packages/fs/tool-fs-search/src/glob.ts:93-103"
+      ],
+      "impact": "é/*.ts receives directory pruning in Rust but not oracle",
+      "reproduction": "Compare buildGlobCommand/probe output for é/*.ts. Oracle JavaScript ASCII-only \\w rejects the literal prefix and emits no pruning argv; Rust Unicode char::is_alphanumeric accepts it and emits --glob=!** plus --glob={é}/ (mechanical-comparison.json)."
+    },
+    {
+      "id": "D7",
+      "title": "malformed rg --json edge behavior differs",
+      "severity": "minor",
+      "fleet45_classification": "residual",
+      "fleet56_classification": "residual",
+      "fleet57_classification": "residual",
+      "status": "residual",
+      "candidate_refs": [
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:385-403"
+      ],
+      "oracle_refs": [
+        "packages/fs/tool-fs-search/src/grep.ts:136-156"
+      ],
+      "impact": "scalar records skipped; fractional/negative line numbers rejected contrary to oracle parser",
+      "reproduction": "Feed scalar JSON 42, line_number 1.5, and line_number -2. Oracle errors on the scalar as a non-object but accepts JSON numbers 1.5/-2; the Rust transcription silently skips the scalar and rejects both non-u64 numbers (mechanical-comparison.json)."
+    },
+    {
+      "id": "D8",
+      "title": "GPUI search-card presentation lacks oracle interactions and counts",
+      "severity": "critical",
+      "fleet45_classification": "residual",
+      "fleet56_classification": "residual",
+      "fleet57_classification": "residual",
+      "status": "residual",
+      "candidate_refs": [
+        "rust/crates/client/ui-tool/src/units/u127a/render.rs:769-912",
+        "rust/crates/client/ui-tool/src/units/u127a/cards.rs:460-509"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-primitives/src/SearchBlock.tsx:98-272"
+      ],
+      "impact": "missing copy/collapse/expand/head-tail/summary behavior and grep shown count is wrong",
+      "reproduction": "Hand-construct valid grep metadata with two files and multiple matches per file. Oracle shows a summary using matched-line count, copy control, collapsible file groups, head/tail expansion and hidden-row count. GPUI renders a fixed-height flat list with no controls and passes files.len() as shown for truncated grep (render.rs:843). Both GPUI files are byte-identical to fleet57."
+    },
+    {
+      "id": "D9",
+      "title": "legacy worker has no functional subprocess projection",
+      "severity": "critical",
+      "fleet45_classification": "residual",
+      "fleet56_classification": "residual",
+      "fleet57_classification": "residual",
+      "status": "residual",
+      "candidate_refs": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:5254-5301",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:5374-5397",
+        "rust/crates/core/tools/src/units/u022a/js_mirror.rs:118-141",
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:195-225"
+      ],
+      "oracle_refs": [
+        "packages/fs/tool-fs-search/src/index.ts:7-19,67-72",
+        "packages/fs/tool-fs-search/src/search-core.ts:203-232",
+        "packages/util/ripgrep/src/index.ts:38-40"
+      ],
+      "impact": "oracle glob/grep execute closure cannot call subprocess.spawn and cannot spawn ripgrep",
+      "reproduction": "Activate the hybrid profile and invoke glob with pattern *.txt. The native subprocess service exists, but installBridgeProjections has no subprocess projection. A declared service name falls back to methodless {} in the worker context, and the mirrored invocation host returns unsupported native service projection for anything except filesystem captureIntent/waterfall/workingDirectory, so ctx.subprocess.spawn is unavailable. Fresh runtime confirmation at 15:00Z: model emitted tool/call glob {\"pattern\":\"*.txt\"}; tool/result was JS_TOOL_INVOCATION_FAILED / \"glob could not start its search command (ripgrep launch failed)\", with no result meta."
+    },
+    {
+      "id": "D10",
+      "title": "working-directory access bypasses worktree coordination and cancellation",
+      "severity": "major",
+      "fleet45_classification": "changed/residual",
+      "fleet56_classification": "changed/residual",
+      "fleet57_classification": "changed/residual",
+      "status": "changed/residual",
+      "candidate_refs": [
+        "rust/crates/core/tools/src/units/u022a/js_mirror.rs:57-77",
+        "rust/crates/core/tools/src/units/u022a/js_mirror.rs:118-141",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:3960-3981",
+        "rust/crates/session/working-directory/src/units/u030c/service.rs:227-252,296-318,331-363,486-512"
+      ],
+      "oracle_refs": [
+        "packages/session/working-directory/src/index.ts:160-212",
+        "packages/experimental/worktree/src/archive.ts:83-93"
+      ],
+      "impact": "private mirror service cannot include worker-local worktree access listener and drops cancellation signal; exact native worktree crate also has no on_access integration",
+      "reproduction": "While archive cleanup is inside exclusiveCheckout for a session worktree, invoke glob/grep or otherwise call workingDirectory.ensure/set through the legacy mirror. Oracle access is serialized behind working-directory/access and remains cancellable. Candidate worker prechecks but does not forward the signal; the mirror calls ensure/set with None on a private WorkingDirectoryService, and exact grep finds no working-directory/access/on_access integration in native worktree crates."
+    }
+  ],
+  "pass_fail_matrix": {
+    "trivial glob/grep through production hybrid/GPUI runtime": "fail",
+    "tool/result.meta projection for glob": "pass-static/latent",
+    "tool/result.meta projection for grep": "pass-static/latent",
+    "presenters/concurrency": "fail",
+    "wire envelope if meta exists": "pass-static",
+    "over-cap glob recovery": "fail",
+    "over-cap grep recovery": "fail",
+    "production native registration/config/prompt": "fail",
+    "over-cap glob sample order": "fail",
+    "timeout/cancellation": "fail",
+    "ripgrep binary": "fail",
+    "Unicode literal argv": "fail",
+    "malformed JSON scalar / non-u64 lines": "fail",
+    "basic cwd/worktree-relative display": "partial/static",
+    "worktree cleanup access lock": "fail",
+    "search metadata narrowing": "pass-static",
+    "search card visuals/interactions": "fail",
+    "fresh runtime session events": "runtime-confirm-fail"
+  },
+  "matrix_rows": [
+    {
+      "surface": "trivial glob/grep through production hybrid/GPUI runtime",
+      "oracle_expectation": "packaged ripgrep spawn through ctx.subprocess.spawn",
+      "candidate_finding": "native subprocess exists but no functional worker projection/host invocation; fresh runtime glob call failed with \"ripgrep launch failed\"",
+      "verdict": "fail",
+      "classification": "residual D9"
+    },
+    {
+      "surface": "tool/result.meta projection for glob",
+      "oracle_expectation": "shape:'paths', paths/truncated/total",
+      "candidate_finding": "post-fleet57 capture/project bridge exists and is exact for a successful result, but production success is blocked by D9",
+      "verdict": "pass-static/latent",
+      "classification": "fixed subdefect within changed/residual D1"
+    },
+    {
+      "surface": "tool/result.meta projection for grep",
+      "oracle_expectation": "shape:'matches', files/truncated/total",
+      "candidate_finding": "post-fleet57 capture/project bridge exists and is exact for a successful result, but production success is blocked by D9",
+      "verdict": "pass-static/latent",
+      "classification": "fixed subdefect within changed/residual D1"
+    },
+    {
+      "surface": "presenters/concurrency",
+      "oracle_expectation": "oracle presenters and isConcurrencySafe survive registration",
+      "candidate_finding": "capture/mirror still omit them and hard-code None",
+      "verdict": "fail",
+      "classification": "residual D1"
+    },
+    {
+      "surface": "wire envelope if meta exists",
+      "oracle_expectation": "root data.meta preserved in tool/result",
+      "candidate_finding": "candidate batch preserves existing meta (batch.rs:505-507; oracle batch.ts:256-260); composer also preserves result.meta (composer.rs:2216-2218,2260)",
+      "verdict": "pass-static",
+      "classification": "unchanged; end-to-end still blocked by D9"
+    },
+    {
+      "surface": "over-cap glob recovery",
+      "oracle_expectation": "complete sorted result spill + locator footer",
+      "candidate_finding": "post-execute isolated; spillStore not projected",
+      "verdict": "fail",
+      "classification": "residual D2"
+    },
+    {
+      "surface": "over-cap grep recovery",
+      "oracle_expectation": "complete formatted result spill + locator footer",
+      "candidate_finding": "post-execute isolated; spillStore not projected",
+      "verdict": "fail",
+      "classification": "residual D2"
+    },
+    {
+      "surface": "production native registration/config/prompt",
+      "oracle_expectation": "product registration with oracle behavior",
+      "candidate_finding": "legacy admission; no production execute_glob/execute_grep caller",
+      "verdict": "fail",
+      "classification": "residual D3"
+    },
+    {
+      "surface": "over-cap glob sample order",
+      "oracle_expectation": "grouped by top-level entry",
+      "candidate_finding": "interleaved round-robin order",
+      "verdict": "fail",
+      "classification": "residual D4"
+    },
+    {
+      "surface": "timeout/cancellation",
+      "oracle_expectation": "SEARCH_ABORTED, signal-aware bounded subprocess",
+      "candidate_finding": "blocking .output(), no signal/timeout/grace in native port; worker invocation outer signal exists but cannot make subprocess projection exist",
+      "verdict": "fail",
+      "classification": "residual D5/D9"
+    },
+    {
+      "surface": "ripgrep binary",
+      "oracle_expectation": "packaged @vscode/ripgrep/sidecar",
+      "candidate_finding": "host rg/DSH_RG_PATH in native port; oracle worker closure cannot reach subprocess",
+      "verdict": "fail",
+      "classification": "residual D5/D9"
+    },
+    {
+      "surface": "Unicode literal argv",
+      "oracle_expectation": "ASCII-only pruning predicate",
+      "candidate_finding": "Unicode alphanumeric pruning predicate",
+      "verdict": "fail",
+      "classification": "residual D6"
+    },
+    {
+      "surface": "malformed JSON scalar / non-u64 lines",
+      "oracle_expectation": "oracle error/acceptance edges",
+      "candidate_finding": "scalar skipped; fractional/negative rejected",
+      "verdict": "fail",
+      "classification": "residual D7"
+    },
+    {
+      "surface": "basic cwd/worktree-relative display",
+      "oracle_expectation": "live session cwd and toWorkdirRelative display",
+      "candidate_finding": "native service primitive exists and mirror projects session cwd, but private service/signal/worktree composition remain defective",
+      "verdict": "partial/static",
+      "classification": "changed/residual D10"
+    },
+    {
+      "surface": "worktree cleanup access lock",
+      "oracle_expectation": "working-directory/access listener coordinates ensure/set",
+      "candidate_finding": "no worker/native listener composition reaches the private mirror service; signal dropped",
+      "verdict": "fail",
+      "classification": "changed/residual D10"
+    },
+    {
+      "surface": "search metadata narrowing",
+      "oracle_expectation": "strict shape narrowing",
+      "candidate_finding": "cards.rs narrowing remains close/oracle-equivalent",
+      "verdict": "pass-static",
+      "classification": "unchanged"
+    },
+    {
+      "surface": "search card visuals/interactions",
+      "oracle_expectation": "summary/copy/collapse/expand/head-tail",
+      "candidate_finding": "simple list; wrong grep shown count; missing interactions",
+      "verdict": "fail",
+      "classification": "residual D8"
+    },
+    {
+      "surface": "fresh runtime session events",
+      "oracle_expectation": "exact binary under /tmp/dsh58-runtime-lock",
+      "candidate_finding": "exact binary launched under the lock; tool/call and tool/result wire events observed; execution failed as statically predicted, so no presentationMeta",
+      "verdict": "runtime-confirm-fail",
+      "classification": "runtime serialization"
+    }
+  ],
+  "exact_reference_lines": {
+    "worker_capture": "rust/crates/cordis/src/js_bridge/node_worker.rs:3188-3199",
+    "worker_meta_callback": "rust/crates/cordis/src/js_bridge/node_worker.rs:6528-6529",
+    "bridge_project_tool_meta": "rust/crates/cordis/src/js_bridge/node_worker.rs:1271-1291",
+    "mirror_meta_wiring": "rust/crates/core/tools/src/units/u022a/js_mirror.rs:308-329",
+    "mirror_dropped_projections": "rust/crates/core/tools/src/units/u022a/js_mirror.rs:331-335",
+    "pipeline_meta": "rust/crates/core/tools/src/units/u022b/pipeline.rs:909-919",
+    "wire_result_meta": "rust/crates/core/tools/src/units/u022b/batch.rs:497-507",
+    "composer_output_meta": "rust/crates/api/session-controller/src/units/u002/composer.rs:2209-2219",
+    "post_execute_native_vector": "rust/crates/core/tools/src/units/u022b/pipeline.rs:462-471",
+    "desktop_only_worker_waterfall_bridge": "rust/apps/dsh/src/desktop_remote.rs:957-997",
+    "native_registration_absent": "rust/crates/boot/app-boot/src/units/u093a/mod.rs:97-108",
+    "legacy_admission": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:618-621",
+    "native_executable": "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:599-652",
+    "native_definitions_only": "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:660-709",
+    "gpui_search_card": "rust/crates/client/ui-tool/src/units/u127a/render.rs:769-912",
+    "gpui_meta_narrowing": "rust/crates/client/ui-tool/src/units/u127a/cards.rs:460-509",
+    "worker_projection_surface": "rust/crates/cordis/src/js_bridge/node_worker.rs:5254-5301",
+    "working_directory_projection_drops_signal": "rust/crates/cordis/src/js_bridge/node_worker.rs:3960-3981",
+    "mirror_private_workdir_host": "rust/crates/core/tools/src/units/u022a/js_mirror.rs:57-77,118-141",
+    "native_access_listener_support": "rust/crates/session/working-directory/src/units/u030c/service.rs:227-252,296-318,331-363,486-512"
+  },
+  "evidence_files": [
+    "binary-verification.json",
+    "candidate-excerpts.txt",
+    "candidate-file-hashes.txt",
+    "changed-relevant-files.txt",
+    "commands.log",
+    "evidence.md",
+    "exact-candidate-reference-lines.json",
+    "extract-static.stderr.log",
+    "extract-static.stdout.log",
+    "extract_static.py",
+    "host.stderr.log",
+    "host.stdout.log",
+    "js-mirror-meta-test-excerpt.txt",
+    "mechanical-comparison.json",
+    "oracle-excerpts.txt",
+    "oracle-probe-output.json",
+    "oracle-probe-stderr.txt",
+    "post-fleet57-relevant-diff.txt",
+    "probe-oracle.ts",
+    "probe-rust-static-model.py",
+    "runtime-event-analysis-first-deepseek-attempt.json",
+    "runtime-event-analysis.json",
+    "runtime-evidence.jsonl",
+    "runtime-lock-attempts.log",
+    "runtime-probe.stderr.log",
+    "runtime-probe.stdout.log",
+    "runtime-provider-setup.json",
+    "runtime-summary-first-deepseek-attempt.json",
+    "runtime-summary-nvidia-empty-path-attempt.json",
+    "runtime-summary-nvidia-eol-attempt.json",
+    "runtime-summary-nvidia-glm-timeout-attempt.json",
+    "runtime-summary-nvidia-kimi-eol-attempt.json",
+    "runtime-summary-nvidia-llama-eol-attempt.json",
+    "runtime-summary-nvidia-low-attempt.json",
+    "runtime-summary.json",
+    "runtime_probe.py",
+    "rust-static-model-output.json",
+    "rust-static-probe-stderr.txt",
+    "session-create-response.json",
+    "session-events-all-pages.json",
+    "session-events-final-response.json",
+    "session-prompt-response.json",
+    "source-identity-and-hashes.json",
+    "static-grep-proofs.txt",
+    "subprocess-excerpts.txt",
+    "wire-meta-excerpts.txt",
+    "write_reports.py"
+  ],
+  "binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+  "summary": "Exact static revalidation at 725e33f2 shows one material repair and ten residual defect surfaces: worker presentationMeta capture/projection now exists, but production glob/grep still cannot execute because ctx.subprocess is methodless/unprojected; presenters/concurrency, post-execute spill bridging, native registration, all native algorithmic divergences, GPUI search-card interactions/counts, and worktree access/cancellation remain residual. GPUI/native algorithm files are byte-identical to fleet57. Fresh runtime serialized under the lock launched the exact manifest binary and live-confirmed D9: glob tool/call reached the worker, then tool/result was JS_TOOL_INVOCATION_FAILED / ripgrep launch failed, with no result meta."
+}

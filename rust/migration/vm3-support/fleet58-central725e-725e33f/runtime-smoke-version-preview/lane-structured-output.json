@@ -1,0 +1,9 @@
+{
+  "lane": "runtime-smoke-version-preview",
+  "status": "fail",
+  "summary": "FAIL: central725e clean-painted and reached the session UI/atomic Preview Notice, ordinary dsh version probes matched the oracle exactly, and positive/implicit dismissal behavior was revalidated; four defects remain/reproduce: initial modal content clipping (RSVP-001), keyboard/inert-underlay violation (RSVP-002), reduced-motion hardcoded off (RSVP-003), and DSH_RUNTIME_VERSION oracle mismatch (RSVP-006).",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/runtime-smoke-version-preview",
+  "defect_count": 4,
+  "central_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "binary_built_at": "2026-11-29T14:26:27.184922+00:00"
+}

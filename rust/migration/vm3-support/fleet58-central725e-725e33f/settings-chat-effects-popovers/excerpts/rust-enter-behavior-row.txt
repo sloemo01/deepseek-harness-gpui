@@ -1,0 +1,39 @@
+-- rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs:97-114 at 725e33f29b3c3e336fa9aade145c7de68d95701b; anchor '.track_focus(' line 102
+    97	        let active = self.behavior;
+    98	        let selected_label = cx.t(ns::CONVERSATION, option_key(active));
+    99	        let mut control = div().relative().flex_none().child(
+   100	            div()
+   101	                .id("enter-behavior-selector")
+   102	                .track_focus(&self.focus)
+   103	                .focus_ring(cx)
+   104	                .flex()
+   105	                .items_center()
+   106	                .gap(px(12.0))
+   107	                .h(px(36.0))
+   108	                .px(px(14.0))
+   109	                .rounded(px(radius::MD))
+   110	                .bg(palette.alias_bg_module_platform)
+   111	                .hover(|style| style.bg(palette.alias_interactive_bg_hover))
+   112	                .cursor_pointer()
+   113	                .text_size(px(14.0))
+   114	                .line_height(px(22.0))
+
+-- rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs:111-128 at 725e33f29b3c3e336fa9aade145c7de68d95701b; anchor '.on_click(' line 116
+   111	                .hover(|style| style.bg(palette.alias_interactive_bg_hover))
+   112	                .cursor_pointer()
+   113	                .text_size(px(14.0))
+   114	                .line_height(px(22.0))
+   115	                .text_color(palette.alias_label_primary)
+   116	                .on_click(cx.listener(|this, _, _, cx| {
+   117	                    this.open = !this.open;
+   118	                    cx.notify();
+   119	                }))
+   120	                .child(selected_label)
+   121	                .child(
+   122	                    icon("chevron-down-outline")
+   123	                        .size(16.0)
+   124	                        .color(palette.alias_label_primary),
+   125	                ),
+   126	        );
+   127	        if self.open {
+   128	            control =

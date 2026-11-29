@@ -1,0 +1,5 @@
+{
+  "reason": "runtime lock remained owned by other fleet58 lanes; GUI was not launched and no screenshot was taken",
+  "utc": "2026-11-29T14:32:39.365286Z",
+  "lock": "/tmp/dsh58-runtime-lock"
+}

@@ -1,0 +1,22 @@
+{
+  "worker_capture": "rust/crates/cordis/src/js_bridge/node_worker.rs:3188-3199",
+  "worker_meta_callback": "rust/crates/cordis/src/js_bridge/node_worker.rs:6528-6529",
+  "bridge_project_tool_meta": "rust/crates/cordis/src/js_bridge/node_worker.rs:1271-1291",
+  "mirror_meta_wiring": "rust/crates/core/tools/src/units/u022a/js_mirror.rs:308-329",
+  "mirror_dropped_projections": "rust/crates/core/tools/src/units/u022a/js_mirror.rs:331-335",
+  "pipeline_meta": "rust/crates/core/tools/src/units/u022b/pipeline.rs:909-919",
+  "wire_result_meta": "rust/crates/core/tools/src/units/u022b/batch.rs:497-507",
+  "composer_output_meta": "rust/crates/api/session-controller/src/units/u002/composer.rs:2209-2219",
+  "post_execute_native_vector": "rust/crates/core/tools/src/units/u022b/pipeline.rs:462-471",
+  "desktop_only_worker_waterfall_bridge": "rust/apps/dsh/src/desktop_remote.rs:957-997",
+  "native_registration_absent": "rust/crates/boot/app-boot/src/units/u093a/mod.rs:97-108",
+  "legacy_admission": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:618-621",
+  "native_executable": "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:599-652",
+  "native_definitions_only": "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:660-709",
+  "gpui_search_card": "rust/crates/client/ui-tool/src/units/u127a/render.rs:769-912",
+  "gpui_meta_narrowing": "rust/crates/client/ui-tool/src/units/u127a/cards.rs:460-509",
+  "worker_projection_surface": "rust/crates/cordis/src/js_bridge/node_worker.rs:5254-5301",
+  "working_directory_projection_drops_signal": "rust/crates/cordis/src/js_bridge/node_worker.rs:3960-3981",
+  "mirror_private_workdir_host": "rust/crates/core/tools/src/units/u022a/js_mirror.rs:57-77,118-141",
+  "native_access_listener_support": "rust/crates/session/working-directory/src/units/u030c/service.rs:227-252,296-318,331-363,486-512"
+}

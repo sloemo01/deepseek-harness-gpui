@@ -1,0 +1,28 @@
+# exact grep evidence at 725e33f29b3c3e336fa9aade145c7de68d95701b
+## command/executed in GPUI/browser production files
+## download( in native export client
+## DesktopAuthentication/apply composition outside owning crate
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/desktop-host/src/units/u019a/authentication.rs:7:pub enum DesktopAuthenticationEndKind {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/desktop-host/src/units/u019a/authentication.rs:12:impl DesktopAuthenticationEndKind {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/desktop-host/src/units/u019a/authentication.rs:23:pub enum DesktopAuthenticationOutcome {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/desktop-host/src/units/u019a/authentication.rs:25:    End(DesktopAuthenticationEndKind),
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/desktop-host/src/units/u019a/authentication.rs:98:    outcome: Option<DesktopAuthenticationOutcome>,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/desktop-host/src/units/u019a/authentication.rs:118:    pub fn outcome(&self) -> Option<&DesktopAuthenticationOutcome> {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/desktop-host/src/units/u019a/authentication.rs:122:    fn end(&mut self, outcome: DesktopAuthenticationOutcome) {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/desktop-host/src/units/u019a/authentication.rs:130:        self.end(DesktopAuthenticationOutcome::End(
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/desktop-host/src/units/u019a/authentication.rs:131:            DesktopAuthenticationEndKind::Disconnected,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/desktop-host/src/units/u019a/authentication.rs:136:        self.end(DesktopAuthenticationOutcome::Disposed);
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/desktop-host/src/units/u019a/authentication.rs:141:    pub fn on_message(&mut self, message: &Value) -> Option<DesktopAuthenticationOutcome> {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/desktop-host/src/units/u019a/authentication.rs:149:            "shutdown" => self.end(DesktopAuthenticationOutcome::End(
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/desktop-host/src/units/u019a/authentication.rs:150:                DesktopAuthenticationEndKind::Shutdown,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/desktop-host/src/units/u019a/authentication.rs:153:                if matches!(self.outcome, Some(DesktopAuthenticationOutcome::Secret(_))) {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/desktop-host/src/units/u019a/authentication.rs:154:                    self.end(DesktopAuthenticationOutcome::Duplicate);
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/desktop-host/src/units/u019a/authentication.rs:157:                        Ok(secret) => self.end(DesktopAuthenticationOutcome::Secret(secret)),
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/desktop-host/src/units/u019a/authentication.rs:158:                        Err(reason) => self.end(DesktopAuthenticationOutcome::Invalid(reason)),
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/desktop-host/src/units/u019a/authentication.rs:206:            DesktopAuthenticationOutcome::End(DesktopAuthenticationEndKind::Shutdown)
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/desktop-host/src/units/u019a/mod.rs:239:    DesktopAuthenticationEndKind, DesktopAuthenticationOutcome, DesktopSecretReceiver,
+## write_zip production references
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/session-query/session-log-export/src/units/u030b/archive.rs:250:pub fn write_zip(entries: &[SessionLogZipEntry]) -> Result<Vec<u8>, String> {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/session-query/session-log-export/src/units/u030b/routes.rs:2:use crate::units::u030b::archive::{SessionLogZipEntry, session_log_zip_filename, write_zip};
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/session-query/session-log-export/src/units/u030b/routes.rs:26:pub fn zip_route_response(
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/session-query/session-log-export/src/units/u030b/routes.rs:38:    match write_zip(&entries) {

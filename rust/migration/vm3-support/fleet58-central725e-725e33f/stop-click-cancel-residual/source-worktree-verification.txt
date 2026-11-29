@@ -1,0 +1,4 @@
+checked_at=2026-11-29T14:41:51.446094Z
+candidate_cat_file_exit=0
+mutable_parent_head=57a22bc1c9747bb065bf72aa8a7435697f503641 (not used for excerpts)
+all Rust/oracle excerpts generated through git show at immutable commits

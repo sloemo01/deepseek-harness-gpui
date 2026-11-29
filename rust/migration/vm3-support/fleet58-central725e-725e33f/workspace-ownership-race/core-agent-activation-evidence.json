@@ -1,0 +1,11 @@
+{
+  "activation_refs": [
+    "rust/crates/core/agent/src/live.rs:1239-1254",
+    "rust/crates/core/agent/src/live.rs:1273-1282"
+  ],
+  "candidate_sha256": "be5e9eae00fda384734abdd029d4c6b038513b6cba17c7c153beaf14a51b5931",
+  "fact": "activate_with_scope composes then registers; register inserts into the live registry before publishing AgentLifecycleEdge::Created, so activation is published before LiveAgentHost returns to the blankness check.",
+  "fleet57_sha256": "be5e9eae00fda384734abdd029d4c6b038513b6cba17c7c153beaf14a51b5931",
+  "path": "rust/crates/core/agent/src/live.rs",
+  "unchanged_from_fleet57": true
+}

@@ -1,0 +1,173 @@
+[
+  {
+    "path": "rust/apps/web/src/backend.rs",
+    "needle": "fn forward_live_session_events",
+    "same": true,
+    "fleet57_len": 262,
+    "candidate_len": 262,
+    "fleet57_sha256": "af57924fe92a3d13c2705b6d0602df4d1139fa32a65475acf1cd33dac1926b63",
+    "candidate_sha256": "af57924fe92a3d13c2705b6d0602df4d1139fa32a65475acf1cd33dac1926b63",
+    "candidate_present": true,
+    "fleet57_present": true
+  },
+  {
+    "path": "rust/apps/web/src/backend.rs",
+    "needle": "fn observe_live_session",
+    "same": true,
+    "fleet57_len": 732,
+    "candidate_len": 732,
+    "fleet57_sha256": "dc288b6e9cb9128c4521d7876f36fb4e97d4fb89f5156c2075325484a2ee6a2d",
+    "candidate_sha256": "dc288b6e9cb9128c4521d7876f36fb4e97d4fb89f5156c2075325484a2ee6a2d",
+    "candidate_present": true,
+    "fleet57_present": true
+  },
+  {
+    "path": "rust/apps/web/src/backend.rs",
+    "needle": "async fn session_rename",
+    "same": true,
+    "fleet57_len": 1564,
+    "candidate_len": 1564,
+    "fleet57_sha256": "81551edabac81130f207fca2bcfc99455b096ce9b172a4d267818c06f7bfe8b9",
+    "candidate_sha256": "81551edabac81130f207fca2bcfc99455b096ce9b172a4d267818c06f7bfe8b9",
+    "candidate_present": true,
+    "fleet57_present": true
+  },
+  {
+    "path": "rust/apps/web/src/backend.rs",
+    "needle": "async fn session_projections",
+    "same": true,
+    "fleet57_len": 519,
+    "candidate_len": 519,
+    "fleet57_sha256": "79465a2e7ecff074a68990c5f3aebb94cef0784bf2f6b02b2be0fbf71e3ea650",
+    "candidate_sha256": "79465a2e7ecff074a68990c5f3aebb94cef0784bf2f6b02b2be0fbf71e3ea650",
+    "candidate_present": true,
+    "fleet57_present": true
+  },
+  {
+    "path": "rust/apps/web/src/backend.rs",
+    "needle": "fn finish_dispatcher",
+    "same": false,
+    "fleet57_len": 47774,
+    "candidate_len": 46964,
+    "fleet57_sha256": "bbca8eeb6032a6696c509addc51ddce3711a259022ef66ae3fbbdcbd3eb2db12",
+    "candidate_sha256": "7ca139178d827d9a3fbe6bc0980ce30df2feaa4b9905f25ed821bb4da1a7011d",
+    "candidate_present": true,
+    "fleet57_present": true
+  },
+  {
+    "path": "rust/apps/dsh-gpui/src/main.rs",
+    "needle": "fn install_session_runtime",
+    "same": false,
+    "fleet57_len": 7813,
+    "candidate_len": 8112,
+    "fleet57_sha256": "efd222052c232fc4a58a54a7a948e85ca31e702c3f6f93b8dcd7a6c96133ea82",
+    "candidate_sha256": "0a3f34551cefcdfac6e01908bb62f713c2bc42e13526fe787ee82bea3a9bcdc0",
+    "candidate_present": true,
+    "fleet57_present": true
+  },
+  {
+    "path": "rust/apps/dsh-gpui/src/main.rs",
+    "needle": "fn apply_window_update",
+    "same": false,
+    "fleet57_len": 0,
+    "candidate_len": 792,
+    "fleet57_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "candidate_sha256": "b708694f70216e77d9321e77d63bc4752b8e918be317b17455f73a97891443cd",
+    "candidate_present": true,
+    "fleet57_present": false
+  },
+  {
+    "path": "rust/crates/api/session-controller/src/units/u003/events.rs",
+    "needle": "pub fn update_since",
+    "same": false,
+    "fleet57_len": 0,
+    "candidate_len": 817,
+    "fleet57_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "candidate_sha256": "b5fc8ceff60424b613bc6cc27e0d7e9d6c7b8cc6da6ed43468e4a83648d71a45",
+    "candidate_present": true,
+    "fleet57_present": false
+  },
+  {
+    "path": "rust/crates/api/session-controller/src/units/u003/events.rs",
+    "needle": "fn publish",
+    "same": false,
+    "fleet57_len": 249,
+    "candidate_len": 196,
+    "fleet57_sha256": "f180d77c6662575630d99c7117bcb1bc354b57482c6809f3301932bf4bf1cab8",
+    "candidate_sha256": "c4c0af6381ffb95a10374b6e83c4acf79d01f76bac554cdb772618886540e800",
+    "candidate_present": true,
+    "fleet57_present": true
+  },
+  {
+    "path": "rust/apps/web/src/backend.rs",
+    "needle": "async fn session_prompt",
+    "same": true,
+    "candidate_present": true,
+    "fleet57_sha256": "9855908d4e8e5fe1a5455073809eb7ef7534d410a223ee63695a33b12d2c3b0e",
+    "candidate_sha256": "9855908d4e8e5fe1a5455073809eb7ef7534d410a223ee63695a33b12d2c3b0e",
+    "candidate_len": 3304
+  },
+  {
+    "path": "rust/apps/web/src/backend.rs",
+    "needle": "async fn session_events",
+    "same": true,
+    "candidate_present": true,
+    "fleet57_sha256": "97adcd1c487ef2a9498384938ee119001171e33e629a6f4851256580c9c6bd0d",
+    "candidate_sha256": "97adcd1c487ef2a9498384938ee119001171e33e629a6f4851256580c9c6bd0d",
+    "candidate_len": 808
+  },
+  {
+    "path": "rust/apps/web/src/backend.rs",
+    "needle": "async fn session_follow",
+    "same": true,
+    "candidate_present": true,
+    "fleet57_sha256": "b48aec91d482428e2d8193c17e38aabc4f44a06a407e765daa88c3e6967719c7",
+    "candidate_sha256": "b48aec91d482428e2d8193c17e38aabc4f44a06a407e765daa88c3e6967719c7",
+    "candidate_len": 9814
+  },
+  {
+    "path": "rust/apps/web/src/backend.rs",
+    "needle": "async fn session_control_stream",
+    "same": true,
+    "candidate_present": true,
+    "fleet57_sha256": "9b92061f1ec2408c8a48b682c903dc4a72016db67559231abb5d36aaca5f6109",
+    "candidate_sha256": "9b92061f1ec2408c8a48b682c903dc4a72016db67559231abb5d36aaca5f6109",
+    "candidate_len": 1365
+  },
+  {
+    "path": "rust/apps/web/src/backend.rs",
+    "needle": "fn projection_facade",
+    "same": true,
+    "candidate_present": true,
+    "fleet57_sha256": "c732d55ca8d0c07fb31c2551b77b38161cb805dc26948efa7874dc7cfbec5a0e",
+    "candidate_sha256": "c732d55ca8d0c07fb31c2551b77b38161cb805dc26948efa7874dc7cfbec5a0e",
+    "candidate_len": 444
+  },
+  {
+    "path": "rust/apps/web/src/backend.rs",
+    "needle": "fn projection_hints_for_session",
+    "same": true,
+    "candidate_present": true,
+    "fleet57_sha256": "5ea394c36b854a2e7b2c92dc21ba6b0596311a984e2a9928fc1bb602a5a54516",
+    "candidate_sha256": "5ea394c36b854a2e7b2c92dc21ba6b0596311a984e2a9928fc1bb602a5a54516",
+    "candidate_len": 493
+  },
+  {
+    "path": "rust/apps/web/src/title_plane.rs",
+    "needle": "impl ServiceTitleFacade",
+    "same": true,
+    "candidate_present": true,
+    "fleet57_sha256": "e6ff1b1aa7b1314f3ca97fb06e5b303295a1ba9b50aaec87a1d145f5fedea169",
+    "candidate_sha256": "e6ff1b1aa7b1314f3ca97fb06e5b303295a1ba9b50aaec87a1d145f5fedea169",
+    "candidate_len": 157
+  },
+  {
+    "path": "rust/crates/session/session-title/src/units/u037c/mod.rs",
+    "needle": "pub fn rename",
+    "same": true,
+    "candidate_present": true,
+    "fleet57_sha256": "4ef20bfcc0b5f411c14f328062f8dba5229e3d064d5f087fc943664c62bd887c",
+    "candidate_sha256": "4ef20bfcc0b5f411c14f328062f8dba5229e3d064d5f087fc943664c62bd887c",
+    "candidate_len": 1005
+  }
+]

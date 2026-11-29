@@ -1,0 +1,38 @@
+# exact command shapes run for fleet58 streaming-autoscroll-residual
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/streaming-autoscroll-residual
+cat /Users/devin/dsh-fleet58-runtime/build-manifest.json
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+stat -f '%Sm %N' -t '%Y-%m-%dT%H:%M:%S%z' /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+date -u +%Y-%m-%dT%H:%M:%SZ
+find /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca -maxdepth 1 -type d -print | grep streaming-autoscroll-residual
+sed -n '1,240p' /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/streaming-autoscroll-residual/evidence.md
+cat /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/streaming-autoscroll-residual/result.json
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 4265dcaee0524760e053106a80a1dab890e3831f..725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/crates/client/ui-chat rust/apps/dsh-gpui/src/main.rs rust/Cargo.lock
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only 4265dcaee0524760e053106a80a1dab890e3831f..725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/crates/client/ui-chat rust/apps/dsh-gpui/src/main.rs rust/Cargo.lock
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=30 4265dcaee0524760e053106a80a1dab890e3831f..725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-chat/src/units/u116b/reasoning.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=35 4265dcaee0524760e053106a80a1dab890e3831f..725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff -U0 4265dcaee0524760e053106a80a1dab890e3831f..725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src/main.rs | grep -E '^[+-].*(transcript_list\.reset|transcript_scrolled_up|visible_range\.end|scroll_to_reveal_item)' || echo NONE
+git -C /Users/devin/repos/deepseek-harness-gpui diff -U0 4265dcaee0524760e053106a80a1dab890e3831f..725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/crates/client/ui-chat/src/units/u115a/transcript.rs | grep -E '^[+-].*(Row::Assistant \{ text|markdown_document\(text|streaming)' || true
+git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-chat/src/units/u115a/transcript.rs | nl -ba | sed -n '88,116p;274,312p;582,618p;1705,1736p;2024,2055p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-chat/src/units/u116b/reasoning.rs | nl -ba | sed -n '118,178p;175,285p;284,405p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-chat/src/units/u115a/assistant.rs | nl -ba | sed -n '184,235p;274,326p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs | nl -ba | sed -n '392,416p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '1635,1681p;1949,1971p;19920,20142p;20138,20365p;20440,20482p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/Cargo.lock | grep -n -A5 -B1 '^name = "gpui"'
+nl -ba /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/elements/list.rs | sed -n '244,256p;360,390p;505,525p'
+cd /Users/devin/repos/deepseek-harness && git rev-parse HEAD
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx | sed -n '55,155p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-chat/src/client/chat/ReasoningRow.tsx | sed -n '1,115p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-chat/src/client/chat/ReasoningRow.module.css | sed -n '1,100p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-chat/src/client/chat/use-chat-reading.ts | sed -n '1,285p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-chat/src/client/chat/use-scroll-follow.ts | sed -n '55,130p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-chat/src/client/chat/use-chat-scroll.ts | sed -n '88,112p;188,202p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-chat/src/client/chat/ChatView.tsx | sed -n '300,320p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-primitives/src/markdown/MarkdownText.tsx | sed -n '55,100p;180,225p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-primitives/src/TextShimmer.tsx | sed -n '1,120p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-primitives/src/TextShimmer.module.css | sed -n '1,100p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-primitives/src/DisclosureRow.tsx | sed -n '90,135p'
+python3 - <<'PY'
+# binary-verification.json generation: sha256/size/mtime comparison against build-manifest.json
+PY
+ls -la /tmp/dsh58-runtime-lock; cat /tmp/dsh58-runtime-lock/owner /tmp/dsh58-runtime-lock/pid

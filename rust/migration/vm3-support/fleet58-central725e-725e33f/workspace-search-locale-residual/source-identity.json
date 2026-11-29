@@ -1,0 +1,44 @@
+{
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "files": {
+    "api_workspace_files.rs": {
+      "byte_identical_to_fleet57": true,
+      "candidate_sha256": "359531f35c6c735b3e27b85bf90ecc436b4d32a4abf20990972e79ad82b38bef",
+      "fleet57_sha256": "359531f35c6c735b3e27b85bf90ecc436b4d32a4abf20990972e79ad82b38bef"
+    },
+    "controller.rs": {
+      "byte_identical_to_fleet57": true,
+      "candidate_sha256": "fcfef720e6306bc58f19833f1a06a6102679b161bcf2d06992c0b94ba6431f57",
+      "fleet57_sha256": "fcfef720e6306bc58f19833f1a06a6102679b161bcf2d06992c0b94ba6431f57"
+    },
+    "locales.rs": {
+      "byte_identical_to_fleet57": true,
+      "candidate_sha256": "bdf00a809b1982dd1bfc65ee63bdd206d1e0211358b6a610129b3009ae7895ff",
+      "fleet57_sha256": "bdf00a809b1982dd1bfc65ee63bdd206d1e0211358b6a610129b3009ae7895ff"
+    },
+    "main.rs": {
+      "byte_identical_to_fleet57": false,
+      "candidate_sha256": "228f3b1fb5d52d8ab79104a227595bd318b36d76efeacbbf437e0f2c6b5018af",
+      "fleet57_sha256": "b257e3dfda079b454972b232f0f27f16f9810d1aea01fafba791b5e468426b50"
+    },
+    "model.rs": {
+      "byte_identical_to_fleet57": true,
+      "candidate_sha256": "750f73d956c08e6d9e01e182016fff8146fdf2197f7310c172a833c92693dada",
+      "fleet57_sha256": "750f73d956c08e6d9e01e182016fff8146fdf2197f7310c172a833c92693dada"
+    },
+    "view.rs": {
+      "byte_identical_to_fleet57": true,
+      "candidate_sha256": "0c557d0fd6af35e43d6497280702c04776f446dcd820bcf1e716f6357966e2b4",
+      "fleet57_sha256": "0c557d0fd6af35e43d6497280702c04776f446dcd820bcf1e716f6357966e2b4"
+    },
+    "workspace_files.rs": {
+      "byte_identical_to_fleet57": true,
+      "candidate_sha256": "d9aa5dca7efd2a08109952cee123eec36e714b19e753c728ac7dc3a8ff014657",
+      "fleet57_sha256": "d9aa5dca7efd2a08109952cee123eec36e714b19e753c728ac7dc3a8ff014657"
+    }
+  },
+  "fleet57_baseline_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "generated_at": "2026-11-29T14:32:49.085342Z",
+  "lane_relevant_behavior_scan": "regenerated at exact candidate; conclusions in integration-wiring-scan.json",
+  "method": "SHA-256 of files extracted with git show at exact candidate, compared with fleet57 exact-candidate scan hashes; fleet57 used only as baseline evidence, not proof"
+}

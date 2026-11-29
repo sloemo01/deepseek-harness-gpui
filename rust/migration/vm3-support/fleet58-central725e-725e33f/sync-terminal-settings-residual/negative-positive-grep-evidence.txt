@@ -1,0 +1,166 @@
+## rust/apps/dsh-gpui/src/remote.rs
+TERM 'failed': 21 hit(s)
+  45: format!("Host transport failed: {error}"),
+  129: "Host unary {endpoint} failed with HTTP {}",
+  573: workspace_transport_failure(format!("Host transport failed: {error}"))
+  652: Err(_) => workspace_transport_failure("Remote workspace stream failed"),
+  687: failed: StreamFailureListener,
+  698: failed: StreamFailureListener,
+  705: failed,
+  841: failure("gateway/internal", "Remote stream failed")
+  953: failed: StreamFailureListener,
+  955: NativeSessionEventStream::new(self.client.clone(), address, publish, failed)
+  1074: .map_err(|error| format!("gateway/internal: Remote stream request failed: {error}"))?;
+  1078: format!("gateway/carrier-lost: Remote stream connect failed: {error}")
+  1101: "gateway/carrier-lost: Remote stream open failed: {error}"
+  1119: let _ = output.send(Err(format!("gateway/carrier-lost: Remote stream read failed: {error}"))).await;
+  1150: let _ = output.send(Err(format!("gateway/result-invalid: Remote stream item failed to decode: {error}"))).await;
+  1158: let text = error.get("message").and_then(Value::as_str).unwrap_or("Remote stream failed");
+  1172: let _ = output.send(Err(format!("gateway/input-invalid: Remote uplink item failed to encode: {error}"))).await;
+  1178: let _ = output.send(Err(format!("gateway/carrier-lost: Remote uplink write failed: {error}"))).await;
+  1490: | "failed"
+  1774: failure("gateway/internal", "Remote control stream failed")
+  1798: eprintln!("dsh-gpui: session control stream generation failed: {error}");
+TERM 'restart': 2 hit(s)
+  900: fn restart(&self) {
+  906: // by dispose; a restarted generation replaces the task but shares the
+TERM 'buffer_older': 1 hit(s)
+  894: fn buffer_older(&self, _entries: Vec<SessionEventLikeEntry>, _first_seq: i64, _has_more: bool) {
+TERM 'session/follow carrier disconnected': 1 hit(s)
+  857: let error = failure("gateway/internal", "session/follow carrier disconnected");
+TERM 'task.abort': 4 hit(s)
+  562: self.task.abort();
+  933: task.abort();
+  1405: self.task.abort();
+  1711: self.task.abort();
+TERM 'subscribe()': 2 hit(s)
+  880: self.stop.subscribe(),
+  916: self.stop.subscribe(),
+TERM 'reconnect': 4 hit(s)
+  521: /// Owns one reconnecting `workspace/follow` stream generation chain. Dropping
+  908: // reconnect generation replacement.
+  1358: /// Bounded, explicitly owned reconnecting account stream. The watch channel in
+  1678: /// Owns the reconnecting `session/control` stream generation chain feeding
+
+## rust/crates/api/session-controller/src/units/u003/events.rs
+TERM 'update_since': 4 hit(s)
+  166: pub fn update_since(&self, revision: u64) -> SessionEventWindowUpdate {
+  327: source.update_since(2),
+  333: assert_eq!(source.update_since(4), SessionEventWindowUpdate::Unchanged);
+  336: let SessionEventWindowUpdate::Snapshot(window) = source.update_since(4) else {
+TERM 'TransientTail': 3 hit(s)
+  130: TransientTail {
+  177: return SessionEventWindowUpdate::TransientTail {
+  328: SessionEventWindowUpdate::TransientTail {
+TERM 'last_non_transient_revision': 3 hit(s)
+  140: last_non_transient_revision: u64,
+  172: if revision >= inner.last_non_transient_revision
+  292: inner.last_non_transient_revision = inner.snapshot.revision;
+TERM 'revision': 16 hit(s)
+  5: //! ordering, revision, and settlement semantics with a contiguous event vector.
+  87: /// Exact delta that produced the latest event-window revision.
+  110: pub revision: u64,
+  119: revision: 0,
+  131: revision: u64,
+  140: last_non_transient_revision: u64,
+  164: /// Read the suffix since a published revision if only transient appends
+  166: pub fn update_since(&self, revision: u64) -> SessionEventWindowUpdate {
+  169: if revision == current.revision {
+  172: if revision >= inner.last_non_transient_revision
+  173: && let Some(count) = current.revision.checked_sub(revision)
+  178: revision: current.revision,
+  286: inner.snapshot.revision += 1;
+  292: inner.last_non_transient_revision = inner.snapshot.revision;
+  329: revision: 4,
+  341: assert_eq!(window.revision, 6);
+
+## rust/crates/api/session-controller/src/units/u003/assistant_stream.rs
+TERM 'revision': 0 hit(s)
+TERM 'Rebaseline': 8 hit(s)
+  48: Rebaseline,
+  130: return Some(ClientAssistantStreamResult::Rebaseline);
+  155: return Some(ClientAssistantStreamResult::Rebaseline);
+  179: return Some(ClientAssistantStreamResult::Rebaseline);
+  207: return Some(ClientAssistantStreamResult::Rebaseline);
+  216: Some(ClientAssistantStreamResult::Rebaseline)
+  228: return Some(ClientAssistantStreamResult::Rebaseline);
+  235: return Some(ClientAssistantStreamResult::Rebaseline);
+
+## rust/apps/dsh-gpui/src/main.rs
+TERM 'resetConnected': 0 hit(s)
+TERM 'resetGeneration': 0 hit(s)
+TERM 'reasoningEffort': 1 hit(s)
+  6919: "reasoningEffort": selection.reasoning_effort,
+TERM 'settings/document-updated': 5 hit(s)
+  3464: "settings/document-updated" => {
+  3465: ("settings/document-updated", settings_invalidation_pending)
+  7134: | "settings/document-updated"
+  7185: } else if matches!(name, "llm/adapters-updated" | "settings/document-updated") {
+  7304: "settings/document-updated" => {
+TERM 'connection/reset': 2 hit(s)
+  3433: ("connection/reset", json!([])),
+  7164: } else if name == "connection/reset" {
+TERM 'refresh_model_catalog': 3 hit(s)
+  6420: self.refresh_model_catalog(cx);
+  6856: fn refresh_model_catalog(&mut self, cx: &mut Context<Self>) {
+  7138: self.refresh_model_catalog(cx);
+TERM 'request_settings_describe': 12 hit(s)
+  6416: self.request_settings_describe(cx);
+  6515: fn request_settings_describe(&mut self, cx: &mut Context<Self>) {
+  6540: this.request_settings_describe(cx);
+  7289: self.request_settings_describe(cx);
+  7297: self.request_settings_describe(cx);
+  7307: self.request_settings_describe(cx);
+  7479: self.request_settings_describe(cx);
+  8569: self.request_settings_describe(cx);
+  8601: self.request_settings_describe(cx);
+  8626: self.request_settings_describe(cx);
+  9254: self.request_settings_describe(cx);
+  9368: self.request_settings_describe(cx);
+TERM 'ModelsSettingsStore::new': 1 hit(s)
+  5637: let models_store = ModelsSettingsStore::new(
+TERM 'build_models_store': 0 hit(s)
+TERM 'NativeModelsHost::new': 1 hit(s)
+  5638: NativeModelsHost::new(host_bridge.clone()),
+
+## rust/apps/dsh-gpui/src/questions.rs
+TERM 'attachWait': 0 hit(s)
+TERM 'attach_wait': 0 hit(s)
+TERM 'timed': 0 hit(s)
+TERM 'callId': 1 hit(s)
+  76: event.request["callId"].as_str().map(str::to_owned),
+TERM 'approval/request': 0 hit(s)
+TERM 'user-questions/request': 1 hit(s)
+  64: if event.event != "user-questions/request"
+TERM '$events/result': 2 hit(s)
+  68: let _ = bridge.rpc_local_object("$events/result", next).await;
+  119: if let Err(error) = bridge.rpc_local_object("$events/result", args).await {
+
+## rust/apps/dsh-gpui/src/models_settings.rs
+TERM 'settings/document-updated': 0 hit(s)
+TERM 'credentials/record-updated': 0 hit(s)
+TERM 'credentials/reference-updated': 0 hit(s)
+TERM 'llm/adapters-updated': 0 hit(s)
+TERM 'connection/reset': 0 hit(s)
+TERM 'ensure_loaded': 1 hit(s)
+  2493: pub(crate) fn ensure_loaded(&mut self, cx: &mut Context<Self>) {
+
+## rust/apps/dsh-gpui/src/models_host.rs
+TERM 'settings/document-updated': 1 hit(s)
+  246: "settings/document-updated"
+TERM 'credentials/record-updated': 1 hit(s)
+  247: | "credentials/record-updated"
+TERM 'credentials/reference-updated': 1 hit(s)
+  248: | "credentials/reference-updated"
+TERM 'llm/adapters-updated': 1 hit(s)
+  249: | "llm/adapters-updated"
+TERM 'ready': 3 hit(s)
+  257: let (base_url, cookie) = super::host_ready_metadata(backend)
+  294: Some("ready") => {
+  295: // A ready event is the native connection/reset boundary: the Host
+TERM 'spawn_invalidation_bridge': 2 hit(s)
+  349: fn spawn_invalidation_bridge(bridge: &HostBridge, store: &Arc<ModelsSettingsStore>) {
+  514: spawn_invalidation_bridge(&host.bridge, &store);
+TERM 'refresh_if_loaded': 1 hit(s)
+  238: if let Some(load) = store.refresh_if_loaded() {
+

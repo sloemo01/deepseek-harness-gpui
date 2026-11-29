@@ -1,0 +1,5 @@
+rust/apps/dsh-gpui/src/main.rs:5637: let models_store = ModelsSettingsStore::new(
+rust/apps/dsh-gpui/src/main.rs:5638: NativeModelsHost::new(host_bridge.clone()),
+rust/apps/dsh-gpui/src/models_host.rs:498: pub fn build_models_store(
+rust/apps/dsh-gpui/src/models_host.rs:505: let host = Arc::new(NativeModelsHost::new(bridge));
+rust/apps/dsh-gpui/src/models_host.rs:506: let store = ModelsSettingsStore::new(

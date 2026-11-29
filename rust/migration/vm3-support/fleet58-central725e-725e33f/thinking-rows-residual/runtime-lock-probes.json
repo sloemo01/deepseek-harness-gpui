@@ -1,0 +1,27 @@
+[
+  {
+    "at": "2026-11-29T14:27:46Z",
+    "owner": "lane=tool-rows-residual pid=42986 acquired_at=2026-11-29T14:27:46.177973Z",
+    "pid": "42986",
+    "process_alive": true,
+    "action": "not_acquired_not_stolen"
+  },
+  {
+    "at": "2026-11-29T14:28:15Z",
+    "owner": "lane=memory-base-light pid=44126 acquired=2026-11-29T14:28:15Z",
+    "pid": "44126",
+    "action": "not_acquired_not_stolen"
+  },
+  {
+    "at": "2026-11-29T14:30:07Z",
+    "owner": "lane=hero-session-list-visual pid=48650 token=1795962550346315000 acquired=2026-11-29T14:29:55.336983Z",
+    "pid": "48650",
+    "action": "not_acquired_not_stolen"
+  },
+  {
+    "at": "2026-11-29T14:34:46Z",
+    "owner": "lane=plugin-install-activate-residual pid=54591 token=1795962886433667000 acquired=2026-11-29T14:34:46.433833Z",
+    "pid": "54591",
+    "action": "not_acquired_not_stolen"
+  }
+]

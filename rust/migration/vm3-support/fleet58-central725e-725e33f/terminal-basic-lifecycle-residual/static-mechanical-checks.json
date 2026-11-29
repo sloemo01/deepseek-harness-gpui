@@ -1,0 +1,210 @@
+{
+  "generated_at": "2026-11-29T14:31:15.165042Z",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "old_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "diff_region_overlap": {
+    "main_terminal_regions": [
+      {
+        "region": [
+          13580,
+          14275
+        ],
+        "overlapping_hunks": [
+          "@@ -13936 +13990,16 @@",
+          "@@ -13950,0 +14020,23 @@",
+          "@@ -13954,0 +14047,36 @@"
+        ]
+      },
+      {
+        "region": [
+          15870,
+          16020
+        ],
+        "overlapping_hunks": []
+      }
+    ],
+    "backend_terminal_regions": [
+      {
+        "region": [
+          3538,
+          3685
+        ],
+        "overlapping_hunks": []
+      }
+    ]
+  },
+  "checks": {
+    "shell_discovery_btreemap_sorted": {
+      "btree_lines": [
+        5,
+        129
+      ],
+      "into_values_lines": [
+        139
+      ],
+      "defect_present": true
+    },
+    "drop_release_broadcast_absent": {
+      "impl_drop_lines": [
+        835
+      ],
+      "drop_body": "impl Drop for TerminalAttachment {\n    fn drop(&mut self) {\n        self.cancellation.abort(\"Terminal attachment dropped\");\n        self.follower.close();\n        let mut state = self\n            .terminal\n            .state\n            .lock()\n            .expect(\"browser terminal state poisoned\");\n        state.followers.remove(&self.id);\n        if state.controller == Some(self.id) {\n            state.controller = None;\n        }\n    }\n}",
+      "drop_body_broadcast_state_count": 0,
+      "defect_present": true
+    },
+    "host_hashmap_order": {
+      "hashmap_member_lines": [
+        19,
+        140,
+        141,
+        142,
+        152,
+        153,
+        154,
+        302,
+        303,
+        312,
+        313,
+        1331
+      ],
+      "list_values_lines": [
+        440,
+        454,
+        757,
+        767,
+        774,
+        1346,
+        1354
+      ],
+      "defect_present": true
+    },
+    "capacity_atomicity": {
+      "require_capacity_call_lines": [
+        391,
+        428,
+        869
+      ],
+      "agent_pending_insert_lines": [
+        474,
+        594,
+        1060
+      ],
+      "allocation_lock_decl_lines": [
+        144,
+        156,
+        379
+      ],
+      "defect_present": true,
+      "exact_review": "open_for_agent requires capacity, scans controlled rows, inserts agent_pending, then begin_pending; allocation_lock does not cover the composite check-plus-reservation."
+    },
+    "watch_listener_cleanup_absent": {
+      "watch_push_lines": [
+        661
+      ],
+      "watch_cancel_lines": [
+        1501
+      ],
+      "defect_present": true,
+      "exact_review": "watch listeners are pushed into owner roster vectors; the spawned loop exits on cancellation or send failure without roster removal/finally cleanup."
+    },
+    "client_retry_cached_failure": {
+      "inventory_read_false_lines": [
+        226
+      ],
+      "retry_word_lines": [
+        188
+      ],
+      "inventory_failed_return_lines": [
+        75
+      ],
+      "defect_present": true
+    },
+    "fresh_startup_coalescing_absent": {
+      "client_spawn_refresh_lines": [
+        159
+      ],
+      "model_creation_future_lines": [
+        224,
+        307,
+        706,
+        708,
+        709
+      ],
+      "model_loading_future_lines": [],
+      "operation_lock_lines": [
+        124,
+        158,
+        190,
+        709
+      ],
+      "defect_present": true
+    },
+    "new_terminal_does_not_replace_ended": {
+      "terminal_new_ended_lines": [
+        16024
+      ],
+      "open_terminal_none_nearby": true,
+      "open_terminal_start_lines": [
+        13642
+      ],
+      "replace_tab_lines": [],
+      "defect_present": true
+    },
+    "missing_terminal_empty_state_absent": {
+      "missingTerminal_lines": [],
+      "terminal_new_missing_lines": [],
+      "terminal_body_view_lines": [],
+      "defect_present": true
+    },
+    "agent_roster_removal_bypasses_close_handler": {
+      "apply_terminal_roster_lines": [
+        14259
+      ],
+      "unmount_lines_in_main": [
+        5213,
+        9236,
+        13857
+      ],
+      "close_key_in_layout_lines": [
+        14229,
+        14307
+      ],
+      "defect_present": true
+    },
+    "keyboard_paste_xterm_parity_absent": {
+      "terminal_key_lines": [
+        14180
+      ],
+      "evaluate_terminal_key_lines": [],
+      "terminal_paste_data_lines": [],
+      "defect_present": true
+    },
+    "selection_copy_absent": {
+      "terminal_selection_text_lines": [],
+      "terminal_cell_in_selection_lines": [],
+      "terminal_word_selection_lines": [],
+      "defect_present": true
+    },
+    "attach_detach_after_output_loop": {
+      "detach_lines": [
+        3737
+      ],
+      "attachment_next_lines": [
+        3728
+      ],
+      "defect_present": true
+    },
+    "close_quiescence_fixed_row": {
+      "close_operation_lock_lines": [
+        124,
+        158,
+        190,
+        709
+      ],
+      "remote_close_lines": [
+        710
+      ],
+      "fixed": true
+    }
+  }
+}

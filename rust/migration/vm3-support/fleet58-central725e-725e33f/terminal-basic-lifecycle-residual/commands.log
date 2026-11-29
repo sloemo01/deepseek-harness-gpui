@@ -1,0 +1,9 @@
+2026-11-29T14:27:28Z verified /Users/devin/dsh-fleet58-runtime/build-manifest.json candidate 725e33f29b3c3e336fa9aade145c7de68d95701b
+2026-11-29T14:29:04Z generated exact-candidate static/oracle mechanical evidence
+2026-11-29T14:30:36Z verified dsh/dsh-gpui sha256+size+mtime against manifest
+2026-11-29T14:31:32Z acquired /tmp/dsh58-runtime-lock and launched host1
+2026-11-29T14:31:36Z host1 ready; ran basic, attach-abort, lifecycle probes
+2026-11-29T14:31:54Z host2 ready; ran postrestart probe
+2026-11-29T14:31:56Z released runtime lock after process cleanup
+2026-11-29T14:34:00Z redacted large runtime matrices, generated result/matrix, applied runtime defect correlations
+2026-11-29T14:36:00Z removed lane-private /tmp/dsh58-terminal-basic-lifecycle-host and /tmp/dsh58-terminal-basic-lifecycle-payload-seed after confirming host processes exited and lock ownership had passed to another lane

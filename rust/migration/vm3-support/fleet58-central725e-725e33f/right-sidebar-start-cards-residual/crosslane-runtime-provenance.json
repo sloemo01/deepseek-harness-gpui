@@ -1,0 +1,13 @@
+{
+  "bytes": 25674,
+  "copied_at": "2026-11-29T14:43:28Z",
+  "copied_file": "crosslane-right-sidebar-panels-01b-guide-cards-zoom.png",
+  "sha256": "42452b6ce08524423106655ee83038bfffcc7c2b64c5bfa54d8dc0d9c5dc2239",
+  "source_binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+  "source_binary_launch_at": "2026-11-29T14:35:10Z",
+  "source_captured_at": "2026-11-29T14:35:44Z",
+  "source_central_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "source_lane": "right-sidebar-panels-residual",
+  "source_path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/right-sidebar-panels-residual/screenshots/01b-guide-cards-zoom.png",
+  "use": "cross-lane runtime corroboration only; this lane did not claim the launch as its own"
+}

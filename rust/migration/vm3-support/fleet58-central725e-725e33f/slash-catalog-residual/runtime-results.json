@@ -1,0 +1,41 @@
+{
+  "binary_verification": {
+    "binary": "/tmp/dshcentralrel-target/release/dsh",
+    "binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+    "candidate_commit_matches": true,
+    "manifest_candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+    "manifest_sha256": "2aa1f7631932042c4711bfa7c48a591510971c5f549df3a08cf832cda88dafcd",
+    "manifest_size": 62089632,
+    "mtime_epoch": 1795962365.7819436,
+    "mtime_local": "2026-11-29T06:26:05.781944",
+    "sha256": "2aa1f7631932042c4711bfa7c48a591510971c5f549df3a08cf832cda88dafcd",
+    "sha256_matches": true,
+    "size": 62089632,
+    "size_matches": true,
+    "verified_at": "2026-11-29T14:28:22.079593Z"
+  },
+  "finished_utc": "2026-11-29T14:30:22.162285Z",
+  "lock_observations": [
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T14:28:22.080416Z",
+      "owner": "lane=memory-base-light\npid=44126\nacquired=2026-11-29T14:28:15Z\n",
+      "pid": "44126\n"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T14:29:55.454756Z",
+      "owner": "lane=hero-session-list-visual pid=48650 token=1795962550346315000\nacquired=2026-11-29T14:29:55.336983Z\n",
+      "pid": "48650\n"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T14:30:19.115073Z",
+      "owner": "lane=stop-click-cancel-residual\npid=49445\nacquired_at=2026-11-29T14:30:19.009340Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh58-runtime-lock/pid'"
+    }
+  ],
+  "probe_kind": "desktop-host-unary-command-plane",
+  "runtime_status": "blocked-shared-runtime-lock-active",
+  "started_utc": "2026-11-29T14:28:22.052320Z"
+}

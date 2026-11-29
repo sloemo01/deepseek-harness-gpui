@@ -1,0 +1,162 @@
+    62	const ToolCallBranch = memo(function ToolCallBranch({
+    63	  renderSlot, block, cwd, home, openFile, renderFallback, inspectCall, loadImage, useDisclosure,
+    64	}: Pick<ToolTreeProps, 'renderSlot' | 'cwd' | 'openFile' | 'inspectCall' | 'loadImage' | 'useDisclosure'> & {
+    65	  renderFallback: (owner: ToolCallOwnerProps) => ReactNode
+    66	  block: ToolCallBlock
+    67	  home?: string | undefined
+    68	}) {
+    69	  const call = useMemo(() => toolCallPhase(block), [block])
+    70	  return (
+    71	    <ToolCall
+    72	      renderSlot={renderSlot}
+    73	      callId={call.block.callId}
+    74	      toolName={callName(call)}
+    75	      call={call}
+    76	      openFile={openFile}
+    77	      renderFallback={renderFallback}
+    78	      cwd={cwd}
+    79	      home={home}
+    80	      inspectCall={inspectCall}
+    81	      useDisclosure={useDisclosure}
+    82	      loadImage={loadImage}
+    83	    >
+    84	      {call.phase !== 'preparing' && call.block.subCalls.length > 0 ? (
+    85	        <div className={css.subCalls} data-subcalls>
+    86	          {call.block.subCalls.map(child => (
+    87	            <ToolCallBranch
+    88	              key={child.callId}
+    89	              renderSlot={renderSlot}
+    90	              block={child}
+    91	              cwd={cwd}
+    92	              home={home}
+    93	              openFile={openFile}
+    94	              renderFallback={renderFallback}
+    95	              inspectCall={inspectCall}
+    96	              useDisclosure={useDisclosure}
+    97	              loadImage={loadImage}
+    98	            />
+    99	          ))}
+   100	        </div>
+   101	      ) : null}
+   102	    </ToolCall>
+   103	  )
+
+     1	.callRow {
+     2	  border-radius: var(--dsw-radius-sm);
+     3	}
+     4	
+     5	.subCalls {
+     6	  display: flex;
+     7	  flex-direction: column;
+     8	  gap: 4px;
+     9	  margin: 4px 0 2px 22px;
+    10	  padding-left: 8px;
+    11	  border-left: 0.5px solid var(--dsw-alias-border-l2);
+    12	}
+
+   121	  readonly parentCallId: string
+   122	  readonly subCallId: string
+   123	  readonly name: string
+   124	  readonly arguments: unknown
+   125	  readonly isError?: boolean
+   126	  readonly error?: { name: string; code: string; reason?: string }
+   127	  readonly content?: ToolResultNode['content']
+   128	  readonly meta?: ToolResultNode['meta']
+   129	}
+   130	
+   131	function childCall(match: ConversationMatch, data: DispatchData): StartedToolCall {
+   132	  return {
+   133	    phase: 'start',
+   134	    callId: data.subCallId,
+   135	    parentCallId: data.parentCallId,
+   136	    name: data.name,
+   137	    argsRaw: jsonArguments(data.arguments),
+   138	    args: PartialArguments.fromObject(data.arguments),
+   139	    turn: locationTurn(match),
+   140	    step: locationStep(match),
+   141	    time: match.event.time,
+   142	    subCalls: [],
+   143	  }
+   144	}
+   145	
+   146	function childResult(match: ConversationMatch, data: DispatchData, previous?: ToolCallBlock): ToolResultNode {
+   147	  return {
+   148	    kind: 'tool-result',
+   149	    seq: match.event.seq,
+   150	    time: match.event.time,
+   151	    callId: data.subCallId,
+   152	    parentCallId: data.parentCallId,
+   153	    name: data.name,
+   154	    args: previous !== undefined && !('kind' in previous) ? previous.args : PartialArguments.fromObject(data.arguments),
+   155	    call: { name: data.name, argsRaw: jsonArguments(data.arguments) },
+   156	    callTime: previous?.time ?? null,
+   157	    content: data.content ?? [],
+   158	    meta: data.meta,
+   159	    isError: data.isError === true,
+   160	    ...data.error === undefined ? {} : { error: data.error },
+   161	    subCalls: [],
+   162	  }
+   163	}
+
+   202	  const parentCallId = String(data.parentCallId)
+   203	  const subCallId = String(data.subCallId)
+   204	  const siblings = state.children.get(parentCallId) ?? []
+   205	  const index = siblings.findIndex(candidate => candidate.callId === subCallId)
+   206	  if (event.type === 'tool/ptc-dispatch-start') {
+   207	    if (index >= 0 || !acceptsEdge(state, parentCallId, subCallId)) return state
+   208	    const children = new Map(state.children)
+   209	    children.set(parentCallId, [...siblings, childCall(match, data)])
+   210	    const parents = new Map(state.parents)
+   211	    parents.set(subCallId, parentCallId)
+   212	    return { ...state, children, parents }
+   213	  }
+   214	  if (index < 0 && !acceptsEdge(state, parentCallId, subCallId)) return state
+   215	  const previous = index < 0 ? undefined : siblings[index]
+   216	  const settled = childResult(match, data, previous)
+   217	  const children = new Map(state.children)
+   218	  children.set(parentCallId, index < 0
+   219	    ? [...siblings, settled]
+   220	    : siblings.map((child, at) => at === index ? settled : child))
+   221	  const parents = new Map(state.parents)
+   222	  if (index < 0) parents.set(subCallId, parentCallId)
+   223	  return { ...state, children, parents }
+   224	}
+   225	
+   226	function projectBlock(
+   227	  block: ToolCallBlock,
+   228	  state: ToolState,
+   229	  interruptedAt: { seq: number; time: number } | undefined,
+   230	  visited = new Set<string>(),
+   231	  depth = 1,
+   232	): ToolCallBlock {
+   233	  if (!('kind' in block) && block.phase === 'preparing') return block
+   234	  if (visited.has(block.callId) || depth > MAX_DEPTH) return { ...block, subCalls: [] }
+   235	  const nextVisited = new Set(visited)
+   236	  nextVisited.add(block.callId)
+   237	  const children = (state.children.get(block.callId) ?? block.subCalls)
+   238	    .map(child => projectBlock(child, state, interruptedAt, nextVisited, depth + 1))
+   239	  const interruptionSeq = 'kind' in block ? undefined : interruptedAt?.seq
+   240	  const interruptionTime = 'kind' in block ? undefined : interruptedAt?.time
+   241	  const cached = projectedBlocks.get(block)
+   242	  if (cached !== undefined
+   243	    && cached.interruptionSeq === interruptionSeq
+   244	    && cached.interruptionTime === interruptionTime
+   245	    && sameReferences(cached.children, children)) {
+   246	    return cached.value
+   247	  }
+   248	  const projected: ToolCallBlock = 'kind' in block || interruptedAt === undefined
+   249	    ? sameReferences(block.subCalls, children) ? block : { ...block, subCalls: children }
+   250	    : {
+   251	      kind: 'tool-result',
+   252	      seq: interruptedAt.seq + CHAT_SYNTHETIC_SEQ_OFFSETS.interruptedFollowup,
+   253	      time: interruptedAt.time,
+   254	      callId: block.callId,
+   255	      ...block.parentCallId === undefined ? {} : { parentCallId: block.parentCallId },
+   256	      name: block.name,
+   257	      args: block.args,
+   258	      call: { name: block.name, argsRaw: block.argsRaw },
+   259	      callTime: block.time,
+   260	      content: [],
+   261	      isError: true,
+   262	      error: { name: 'Interrupted', code: 'interrupted' },
+   263	      subCalls: children,

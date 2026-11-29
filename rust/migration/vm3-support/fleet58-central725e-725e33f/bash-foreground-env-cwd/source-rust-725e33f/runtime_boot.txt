@@ -1,0 +1,80 @@
+--- launcher eval scope supplies profileContext name/dir lines 436-475 ---
+   436	    );
+   437	    let (environment, mut warnings) = launch_environment(&options)?;
+   438	    let scope = EvalScope {
+   439	        env: environment.values(),
+   440	        cwd: Some(options.cwd.clone()),
+   441	        dsh_home: Some(options.home.clone()),
+   442	        ..EvalScope::default()
+   443	    }
+   444	    .with_service(
+   445	        "profileContext",
+   446	        serde_json::json!({
+   447	            "name": composition.name.clone(),
+   448	            "dir": composition.directory.clone(),
+   449	        }),
+   450	    );
+   451	    warnings.extend(composition.warnings.iter().cloned());
+   452	
+   453	    let mut registry = Registry::default();
+   454	    app_boot::register_builtin_factories(&mut registry);
+   455	    registry.register_default(
+   456	        "@deepseek-ai/dsh-plugin-manager",
+   457	        Arc::new(PluginManagerNativeFactory::default()),
+   458	    );
+   459	    registry.register_default(
+   460	        "@deepseek-ai/dsh-plugin-manager/tools",
+   461	        Arc::new(PluginManagerToolNativeFactory::default()),
+   462	    );
+   463	    let inventory = app_boot::inventory_composition(&composition, &registry);
+   464	    let ProfileResolution {
+   465	        profile: resolution_profile,
+   466	        resolution,
+   467	        bridge: node_bridge,
+   468	    } = prepare_profile_resolution(
+   469	        &composition,
+   470	        &options.install_directory,
+   471	        &options.home,
+   472	        &mut registry,
+   473	    )?;
+   474	    let plugin_packages = dsh_boot_app_boot::units::u093d::PluginPackagesPlugin::new(
+   475	        dsh_boot_app_boot::units::u093d::PluginPackagesConfig {
+
+--- plugin-manager profile facts provider includes install anchor lines 500-535 ---
+   500	    let install_anchor = install_anchor(&options.install_directory);
+   501	
+   502	    let (exit_sender, exit_requests) = watch::channel(None::<u8>);
+   503	    let exit = Arc::new(AppExit(Arc::new(move |code| {
+   504	        exit_sender.send_replace(Some(code));
+   505	    })));
+   506	    let ready = Arc::new(AppReady::default());
+   507	    let launcher = Launcher {
+   508	        args: options.args.clone(),
+   509	        exit,
+   510	        ready: Some(ready.clone()),
+   511	    };
+   512	    let required = options.required_entries.unwrap_or_else(|| {
+   513	        required_startup_entry_ids()
+   514	            .into_iter()
+   515	            .map(str::to_owned)
+   516	            .collect()
+   517	    });
+   518	    let profile_context_provider = PluginManagerProfileContextProvider {
+   519	        context: PluginManagerProfileContext {
+   520	            name: options.profile_name.clone(),
+   521	            dir: composition.directory.clone(),
+   522	            patch_path: resolution_profile.patch_path.clone(),
+   523	            install_anchor: install_anchor.clone(),
+   524	            started_bundles: resolution_profile
+   525	                .layers
+   526	                .iter()
+   527	                .map(|layer| layer.package_name.clone())
+   528	                .collect(),
+   529	            cwd: options.cwd.clone(),
+   530	            home: options.home.clone(),
+   531	            overlay_paths: options
+   532	                .overlays
+   533	                .iter()
+   534	                .map(|path| options.cwd.join(path))
+   535	                .collect(),
+

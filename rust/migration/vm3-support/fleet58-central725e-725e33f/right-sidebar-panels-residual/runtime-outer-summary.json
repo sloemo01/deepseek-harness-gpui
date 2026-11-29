@@ -1,0 +1,12 @@
+{
+  "acquired_at": "2026-11-29T14:35:10Z",
+  "finished_at": "2026-11-29T14:36:50Z",
+  "full_exit": 0,
+  "lane": "right-sidebar-panels-residual-outer",
+  "lock": "/tmp/dsh58-runtime-lock",
+  "lock_released_at": "2026-11-29T14:36:50Z",
+  "pid": 57308,
+  "postprocess_exit": 0,
+  "postprocess_quick_exit": 0,
+  "quick_exit": 0
+}

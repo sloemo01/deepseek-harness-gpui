@@ -1,0 +1,13 @@
+b2188a1ad2e3e4b83284ab38daf710c443934aa7 2026-11-29 05:42:47 -0800 Use the live profile model for desktop session turns
+642f45c3017ba11fe2d422d0ec9bb554aa6731a6 2026-11-29 05:45:01 -0800 Install the native permission plane in standalone Web
+2df35dd1690bff38f51833d21a8125b7ad982e43 2026-11-29 05:45:11 -0800 Show pending approvals in workspace session rows
+fed1403f6026b3e2b0e1ab8b0a330b96acd2c42c 2026-11-29 05:45:12 -0800 Preserve worker tool metadata and typed sandbox rejections
+acfaf0f4511ced0f5d066596d1a9e7b143099fc0 2026-11-29 05:46:11 -0800 Stop workspace account maintenance from redrawing idle GPUI
+861c7eb2a85e5f2393ac6d911a9209ec37b8be4e 2026-11-29 05:55:59 -0800 Apply native streaming transcript updates incrementally
+49280afc13f3f4e8cdee35d1c1c539dbc869ae61 2026-11-29 05:56:14 -0800 Wire native workspace changes to Web turns
+f9dd80e8d86c7ed637a992045294929853485ac8 2026-11-29 05:56:14 -0800 Render recorded changed files in the Web transcript
+6210fd371069309435865953353acf0b891587b9 2026-11-29 06:02:42 -0800 Open recorded workspace diffs from changed-file cards
+c6581db4d144d4574d45f839be15bf9be72964cd 2026-11-29 06:03:43 -0800 Match native Think disclosure while streaming and scrolling
+2a2b8f4ce0570f44f14ab4b58db839e2de53f4eb 2026-11-29 06:09:18 -0800 Project native DeepSeek auth into worker tool readiness
+13770817c8eddb4c5a932c6d41221d27b3de4edf 2026-11-29 06:15:44 -0800 Match oracle ordering of model-facing tools
+725e33f29b3c3e336fa9aade145c7de68d95701b 2026-11-29 06:16:54 -0800 Embed WebKit in the native Browser sidebar

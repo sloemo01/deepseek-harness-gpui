@@ -1,0 +1,192 @@
+{
+ "rust-main-settings-chat-effects": [
+  {
+   "needle": "transcript_bridge.spawn_rpc",
+   "line": 5902,
+   "start": 5894,
+   "end": 5916
+  },
+  {
+   "needle": "enter_bridge.spawn_rpc",
+   "line": 5922,
+   "start": 5914,
+   "end": 5936
+  },
+  {
+   "needle": "fn persist_settings_ops",
+   "line": 7732,
+   "start": 7724,
+   "end": 7746
+  },
+  {
+   "needle": "fn configured_family",
+   "line": 7882,
+   "start": 7874,
+   "end": 7896
+  },
+  {
+   "needle": "self.permission_picker.clone()",
+   "line": 18064,
+   "start": 18056,
+   "end": 18078
+  },
+  {
+   "needle": "settings-language-selector",
+   "line": 18105,
+   "start": 18097,
+   "end": 18119
+  },
+  {
+   "needle": "self.transcript_settings.clone()",
+   "line": 18210,
+   "start": 18202,
+   "end": 18224
+  },
+  {
+   "needle": "settings-link-opening",
+   "line": 18288,
+   "start": 18280,
+   "end": 18302
+  },
+  {
+   "needle": "settings-performance-usage",
+   "line": 18326,
+   "start": 18318,
+   "end": 18340
+  },
+  {
+   "needle": "busy_enter: busy_enter_preference",
+   "line": 19114,
+   "start": 19106,
+   "end": 19128
+  },
+  {
+   "needle": "let detailed_usage =",
+   "line": 20156,
+   "start": 20148,
+   "end": 20170
+  }
+ ],
+ "rust-transcript-production": [
+  {
+   "needle": ".text_size(px(14.0))",
+   "line": 1970,
+   "start": 1964,
+   "end": 1982
+  },
+  {
+   "needle": "markdown_document(text, None, cx)",
+   "line": 2033,
+   "start": 2027,
+   "end": 2045
+  },
+  {
+   "needle": "Row::Reasoning",
+   "line": 289,
+   "start": 283,
+   "end": 301
+  }
+ ],
+ "rust-markdown-adapter": [
+  {
+   "needle": "MarkdownKind::InlineCode(code) => {",
+   "line": 45,
+   "start": 41,
+   "end": 59
+  },
+  {
+   "needle": "MarkdownKind::CodeBlock { info, text } => {",
+   "line": 234,
+   "start": 230,
+   "end": 248
+  },
+  {
+   "needle": "MarkdownKind::InlineCode(code) => div()",
+   "line": 371,
+   "start": 367,
+   "end": 385
+  }
+ ],
+ "rust-primitive-markdown": [
+  {
+   "needle": "font_family(\"monospace\"",
+   "line": 686,
+   "start": 681,
+   "end": 696
+  },
+  {
+   "needle": "text_size(px(12.0))",
+   "line": 1111,
+   "start": 1106,
+   "end": 1121
+  }
+ ],
+ "rust-transcript-preference-row": [
+  {
+   "needle": ".on_mouse_down_out(",
+   "line": 259,
+   "start": 254,
+   "end": 269
+  },
+  {
+   "needle": ".on_click(",
+   "line": 191,
+   "start": 186,
+   "end": 201
+  }
+ ],
+ "rust-enter-behavior-row": [
+  {
+   "needle": ".track_focus(",
+   "line": 102,
+   "start": 97,
+   "end": 114
+  },
+  {
+   "needle": ".on_click(",
+   "line": 116,
+   "start": 111,
+   "end": 128
+  }
+ ],
+ "rust-permission-view": [
+  {
+   "needle": "focus_handle",
+   "line": 97,
+   "start": 92,
+   "end": 111
+  },
+  {
+   "needle": "compact",
+   "line": 23,
+   "start": 18,
+   "end": 37
+  },
+  {
+   "needle": ".on_mouse_down_out(",
+   "line": 528,
+   "start": 523,
+   "end": 542
+  },
+  {
+   "needle": "fn render(",
+   "line": 45,
+   "start": 40,
+   "end": 59
+  }
+ ],
+ "rust-font-rows": [
+  {
+   "needle": "fn family_row",
+   "line": 256,
+   "start": 251,
+   "end": 274
+  },
+  {
+   "needle": "family_row(",
+   "line": 256,
+   "start": 251,
+   "end": 274
+  }
+ ]
+}

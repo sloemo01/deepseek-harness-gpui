@@ -1,0 +1,381 @@
+{
+ "generated_at": "2026-11-29T14:33:11Z",
+ "candidate": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+ "oracle": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+ "method": "git show exact immutable candidate/oracle blobs; parent checkouts not mutated",
+ "candidate_refs": {
+  "main_imports_transcript_rows": {
+   "path": "rust/apps/dsh-gpui/src/main.rs",
+   "needle": "use dsh_client_ui_chat::units::u115a::transcript",
+   "lines": [
+    108
+   ]
+  },
+  "main_transcript_direct_rpc": {
+   "path": "rust/apps/dsh-gpui/src/main.rs",
+   "needle": "transcript_bridge.spawn_rpc(",
+   "lines": [
+    5902
+   ]
+  },
+  "main_enter_direct_rpc": {
+   "path": "rust/apps/dsh-gpui/src/main.rs",
+   "needle": "enter_bridge.spawn_rpc(",
+   "lines": [
+    5922
+   ]
+  },
+  "main_transcript_rows_state": {
+   "path": "rust/apps/dsh-gpui/src/main.rs",
+   "needle": "view.mode = transcript_mode;",
+   "lines": [
+    7603
+   ]
+  },
+  "main_sync_chat_rows": {
+   "path": "rust/apps/dsh-gpui/src/main.rs",
+   "needle": "fn sync_chat_preference_rows",
+   "lines": [
+    7699
+   ]
+  },
+  "main_persist_revisioned_helper": {
+   "path": "rust/apps/dsh-gpui/src/main.rs",
+   "needle": "fn persist_settings_ops",
+   "lines": [
+    7732
+   ]
+  },
+  "main_configured_family_first": {
+   "path": "rust/apps/dsh-gpui/src/main.rs",
+   "needle": "fn configured_family",
+   "lines": [
+    7882
+   ]
+  },
+  "main_apply_fonts": {
+   "path": "rust/apps/dsh-gpui/src/main.rs",
+   "needle": "theme.typography.text_family",
+   "lines": [
+    7908
+   ]
+  },
+  "main_permission_row": {
+   "path": "rust/apps/dsh-gpui/src/main.rs",
+   "needle": "display = display.child(self.permission_picker.clone())",
+   "lines": [
+    18064
+   ]
+  },
+  "main_permission_error_child": {
+   "path": "rust/apps/dsh-gpui/src/main.rs",
+   "needle": "if let Some(error) = permission_error",
+   "lines": [
+    18090
+   ]
+  },
+  "main_language_selector": {
+   "path": "rust/apps/dsh-gpui/src/main.rs",
+   "needle": "settings-language-selector",
+   "lines": [
+    18105
+   ]
+  },
+  "main_preferences_group": {
+   "path": "rust/apps/dsh-gpui/src/main.rs",
+   "needle": "group(\"general.group.general\"",
+   "lines": [
+    18209
+   ]
+  },
+  "main_transcript_settings_mount": {
+   "path": "rust/apps/dsh-gpui/src/main.rs",
+   "needle": "display = display.child(self.transcript_settings.clone())",
+   "lines": [
+    18210
+   ]
+  },
+  "main_interaction_enter_first": {
+   "path": "rust/apps/dsh-gpui/src/main.rs",
+   "needle": ".child(self.enter_behavior_row.clone())",
+   "lines": [
+    18269
+   ]
+  },
+  "main_link_cycle": {
+   "path": "rust/apps/dsh-gpui/src/main.rs",
+   "needle": "settings-link-opening",
+   "lines": [
+    18288
+   ]
+  },
+  "main_performance_cycle": {
+   "path": "rust/apps/dsh-gpui/src/main.rs",
+   "needle": "settings-performance-usage",
+   "lines": [
+    18326
+   ]
+  },
+  "main_group_display": {
+   "path": "rust/apps/dsh-gpui/src/main.rs",
+   "needle": "general.group.display",
+   "lines": [
+    18379
+   ]
+  },
+  "main_group_interaction": {
+   "path": "rust/apps/dsh-gpui/src/main.rs",
+   "needle": "group(\"general.group.interaction\"",
+   "lines": [
+    18382
+   ]
+  },
+  "main_busy_enter_authoritative": {
+   "path": "rust/apps/dsh-gpui/src/main.rs",
+   "needle": "busy_enter: busy_enter_preference",
+   "lines": [
+    19114
+   ]
+  },
+  "main_detailed_usage": {
+   "path": "rust/apps/dsh-gpui/src/main.rs",
+   "needle": "let detailed_usage =",
+   "lines": [
+    20156
+   ]
+  },
+  "main_transcript_list_render": {
+   "path": "rust/apps/dsh-gpui/src/main.rs",
+   "needle": "gpui::list(self.transcript_list.clone()",
+   "lines": [
+    20188
+   ]
+  },
+  "main_compact_false_session": {
+   "path": "rust/apps/dsh-gpui/src/main.rs",
+   "needle": "compact: false,",
+   "lines": [
+    5970,
+    6790
+   ]
+  },
+  "transcript_user_text_fixed": {
+   "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+   "needle": ".text_size(px(14.0))",
+   "lines": [
+    1970,
+    1986,
+    2031
+   ]
+  },
+  "transcript_assistant_outer_fixed": {
+   "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+   "needle": ".line_height(px(24.0))",
+   "lines": [
+    2032
+   ]
+  },
+  "transcript_markdown_none": {
+   "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+   "needle": "markdown_document(text, None, cx)",
+   "lines": [
+    2033
+   ]
+  },
+  "markdown_inline_highlight_only": {
+   "path": "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs",
+   "needle": "background_color: Some(palette.alias_markdown_inline_code.into())",
+   "lines": [
+    51
+   ]
+  },
+  "markdown_codeblock_configured_size": {
+   "path": "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs",
+   "needle": ".text_size(px(scale.code_font_size))",
+   "lines": [
+    258
+   ]
+  },
+  "markdown_inline_top_family_only": {
+   "path": "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs",
+   "needle": "MarkdownKind::InlineCode(code) => div()",
+   "lines": [
+    371
+   ]
+  },
+  "primitive_monospace": {
+   "path": "rust/crates/client/ui-primitives/src/units/u130c/markdown.rs",
+   "needle": ".font_family(\"monospace\")",
+   "lines": [
+    686,
+    741,
+    772,
+    1041
+   ]
+  },
+  "transcript_row_focusable_click": {
+   "path": "rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs",
+   "needle": ".focusable()",
+   "lines": [
+    186
+   ]
+  },
+  "transcript_row_on_click": {
+   "path": "rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs",
+   "needle": ".on_click(cx.listener(move |this, _: &ClickEvent",
+   "lines": [
+    191,
+    230
+   ]
+  },
+  "transcript_row_outside_dismiss": {
+   "path": "rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs",
+   "needle": ".on_mouse_down_out(",
+   "lines": [
+    259
+   ]
+  },
+  "enter_row_track_focus": {
+   "path": "rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs",
+   "needle": ".track_focus(&self.focus)",
+   "lines": [
+    102
+   ]
+  },
+  "enter_row_on_click": {
+   "path": "rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs",
+   "needle": ".on_click(cx.listener(|this, _, _, cx|",
+   "lines": [
+    116
+   ]
+  },
+  "permission_focus_same_handle": {
+   "path": "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs",
+   "needle": "window.focus(&self.focus)",
+   "lines": [
+    180,
+    195,
+    220
+   ]
+  },
+  "permission_compact_branch": {
+   "path": "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs",
+   "needle": "Surface::Session { compact: true, .. }",
+   "lines": [
+    396
+   ]
+  },
+  "permission_menu_outside_dismiss": {
+   "path": "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs",
+   "needle": ".on_mouse_down_out(cx.listener(|this, _, window, cx|",
+   "lines": [
+    528
+   ]
+  },
+  "font_family_row_static": {
+   "path": "rust/crates/client/ui-theme/src/units/u138a/rows.rs",
+   "needle": "fn family_row",
+   "lines": [
+    256
+   ]
+  },
+  "font_family_row_mount": {
+   "path": "rust/crates/client/ui-theme/src/units/u138a/rows.rs",
+   "needle": ".child(self.family_row(FontRole::Text, cx))",
+   "lines": [
+    328
+   ]
+  },
+  "view_policy_struct": {
+   "path": "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+   "needle": "pub presentation: ChatPresentationPolicy",
+   "lines": [
+    160
+   ]
+  },
+  "view_policy_derived": {
+   "path": "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+   "needle": "presentation: presentation_policy_for(",
+   "lines": [
+    175
+   ]
+  },
+  "view_render_chat": {
+   "path": "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+   "needle": "pub fn render_chat(",
+   "lines": [
+    1803
+   ]
+  },
+  "general_group_keys": {
+   "path": "rust/crates/client/ui-settings-general/src/units/u158a/locales.rs",
+   "needle": "\"general.group.general\"",
+   "lines": [
+    55,
+    164,
+    247,
+    364,
+    489,
+    618,
+    749,
+    876,
+    1001
+   ]
+  },
+  "main_settings_row_shared_button": {
+   "path": "rust/apps/dsh-gpui/src/main.rs",
+   "needle": "fn settings_button",
+   "lines": [
+    17346
+   ]
+  },
+  "main_terminal_family_configured": {
+   "path": "rust/apps/dsh-gpui/src/main.rs",
+   "needle": "let terminal_family = Self::configured_family(",
+   "lines": [
+    15538
+   ]
+  },
+  "main_terminal_family_applied": {
+   "path": "rust/apps/dsh-gpui/src/main.rs",
+   "needle": ".font_family(terminal_family.clone())",
+   "lines": [
+    16097
+   ]
+  },
+  "main_copy_question_reply": {
+   "path": "rust/apps/dsh-gpui/src/main.rs",
+   "needle": "fn copy_question_reply",
+   "lines": [
+    19431
+   ]
+  },
+  "main_turn_copy_action": {
+   "path": "rust/apps/dsh-gpui/src/main.rs",
+   "needle": "let copy_action = {",
+   "lines": [
+    20291
+   ]
+  }
+ },
+ "probes": {
+  "presentation_policy_not_referenced_by_shell": true,
+  "policy_aware_view_exists_but_unwired": true,
+  "transcript_user_fixed_14": true,
+  "assistant_outer_fixed_14_24": true,
+  "primitive_markdown_hardcoded_monospace_fixed_sizes": true,
+  "font_fallback_first_only": true,
+  "assistant_markdown_handler_none": true,
+  "transcript_direct_rpc_no_revision": true,
+  "enter_direct_rpc_no_revision": true,
+  "popupselect_absent": true,
+  "command_decorate_absent": true,
+  "compact_false_count_in_main": 2,
+  "permission_error_appended_below_row": true,
+  "link_cycle_only": true,
+  "performance_cycle_only": true,
+  "font_family_rows_static": true,
+  "enter_menu_outside_dismissal_absent": true,
+  "transcript_menu_outside_dismissal_present": true
+ }
+}

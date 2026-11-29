@@ -1,0 +1,9 @@
+{
+  "lane": "terminal-basic-lifecycle-residual",
+  "status": "fail",
+  "summary": "Validated exact candidate with verified fleet58 binaries and serialized Host wire runtime. Discovery/create/attach/input/output/resize/close/restart/list cleanup mostly passed, but 13 fleet45/fleet57-overlapping defects remain residual; runtime reproduced shell default-first ordering loss, nondeterministic terminal list order, and missing abrupt-drop release broadcast. Static exact evidence additionally confirms watch-listener leaks, non-atomic agent capacity reservation, cached-failure retry, missing ended/missing-terminal replacement UI, unsafe roster removal cleanup, duplicate startup generation risk, incomplete dispose quiescence, simplified keyboard/paste encoding, and absent output selection/copy. No new terminal-specific regression found: terminal functions/render block and backend terminal RPC functions are byte-identical to fleet57 after line shifts despite unrelated fleet58 main/backend changes.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/terminal-basic-lifecycle-residual",
+  "defect_count": 13,
+  "central_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "binary_built_at": "2026-11-29T14:26:27.184922+00:00"
+}

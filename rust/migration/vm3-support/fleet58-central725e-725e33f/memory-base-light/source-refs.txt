@@ -1,0 +1,11 @@
+Exact-candidate source references (all obtained with git show 725e33f29b3c3e336fa9aade145c7de68d95701b:path, line numbers in source-excerpts.txt):
+- rust/apps/cli/src/profile_resolution.rs lines 24-41: profile boot collects admitted legacy names and invokes materialize_legacy_payload.
+- rust/apps/cli/src/profile_resolution.rs lines 65-73: resolution loader is written, NodeJsBridge constructed, RuntimeLegacyResolver registered.
+- rust/apps/cli/src/profile_resolution.rs lines 275-316: fresh source-checkout compatibility payload written under HOME; node executable defaults to PATH node when DSH_NODE_EXECUTABLE is absent.
+- rust/apps/cli/src/legacy-payload-materializer.mjs lines 136-147: TypeScript build tools installed with DSH_NPM_EXECUTABLE or PATH npm.
+- rust/apps/cli/src/legacy-payload-materializer.mjs lines 383-389: external production dependencies installed with DSH_NPM_EXECUTABLE or PATH npm.
+- rust/migration/validation/memory-rss-harness/src/lib.rs lines 1-7 and 17-18: whole-app external process-tree RSS contract; 150 MiB total and 16 MiB growth constants.
+- rust/migration/validation/README.md lines 30-37: harness samples complete process tree, enforces 150 MiB base/light-use budget, verifies cleanup, release binaries required.
+TypeScript oracle references (oracle-excerpts.txt):
+- apps/desktop/README.md lines 125-127: runtime must run without system Node.js or pnpm; app.asar/dsh carries complete production dependency tree; Desktop exclusively owns executable package-manager state.
+- oracle search found no TypeScript-oracle fresh-boot whole-process-tree RSS benchmark; memory gate is Rust migration validation-specific.

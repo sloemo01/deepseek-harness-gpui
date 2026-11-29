@@ -1,0 +1,16 @@
+{
+  "checked_at": "2026-11-29T14:44:00.994232Z",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "entries_source": "this lane exact-candidate runtime legacy-payload-materializer.config.snapshot.json, written by the production binary before materialization",
+  "entry_count": 171,
+  "sourceRoot": "/Users/devin/dsh-central-baea",
+  "installationPackage": "@deepseek-ai/dsh",
+  "generation_key": "d1d6fde956ba7769e3b77646",
+  "generation_key_source": "host.stderr.log materialized payload path during this lane run",
+  "host_log_legacy_entries_line": "profile boot: materializing legacy payload legacy_entries=171",
+  "host_log_settled_line": "profile boot: legacy payload settled packages=614",
+  "shared_seed_observation": "A terminal-lane seed was observed before launch but disappeared before this lane acquired the runtime lock; runtime-evidence.jsonl launch legacy_payload_seed is empty, so no seed was used.",
+  "note": "This is hash/generation evidence only. The production binary performed normal materialization in the lane-private temporary home; no dependency-install command was manually run and the temporary payload tree was deleted.",
+  "packages_reported": 614,
+  "scannedFiles": "not separately captured by this lane; materializer report stdout is consumed by the production binary"
+}

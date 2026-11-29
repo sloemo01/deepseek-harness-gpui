@@ -1,0 +1,90 @@
+{
+  "old": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "new": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "rows": [
+    {
+      "path": "rust/apps/web/src/backend.rs",
+      "fleet57_sha256": "146225dff4f4593e6dd896b0b3d1228fec26f96e8c65a2c0723dd4f966285d64",
+      "candidate_sha256": "adc50840fe2091b3dcdd28112a77fd66032ab7ad1b91a2f848b61f3907887cfc",
+      "byte_identical_to_fleet57": false
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "fleet57_sha256": "b257e3dfda079b454972b232f0f27f16f9810d1aea01fafba791b5e468426b50",
+      "candidate_sha256": "228f3b1fb5d52d8ab79104a227595bd318b36d76efeacbbf437e0f2c6b5018af",
+      "byte_identical_to_fleet57": false
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop.rs",
+      "fleet57_sha256": "025dd1a0a7f36ab53c9169174a016bc4214869e276c44ca2e7d959cbcffc7c2e",
+      "candidate_sha256": "025dd1a0a7f36ab53c9169174a016bc4214869e276c44ca2e7d959cbcffc7c2e",
+      "byte_identical_to_fleet57": true
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "fleet57_sha256": "effd6d0409215da72e59d391ac9914ad1eae0f107cc7ff042392b0f6f6548862",
+      "candidate_sha256": "083735442f74e67449aef904f24935e568923c1b5ff5a1693c34c0c03654e334",
+      "byte_identical_to_fleet57": false
+    },
+    {
+      "path": "rust/crates/client/web/src/browser_app.rs",
+      "fleet57_sha256": "6f2057fab24a4107a734323f5ce11b7b15c28415dbbd7fb32961c20ffe77c142",
+      "candidate_sha256": "1fd6483fd8fddde36433cfd99a6bf6a37d557969e922d3bba4e4b844623df193",
+      "byte_identical_to_fleet57": false
+    },
+    {
+      "path": "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs",
+      "fleet57_sha256": "0fd2a9e5f8aa772df184abbf3bbe90a7976d14b080df097657033b1fc1eef9f6",
+      "candidate_sha256": "0fd2a9e5f8aa772df184abbf3bbe90a7976d14b080df097657033b1fc1eef9f6",
+      "byte_identical_to_fleet57": true
+    },
+    {
+      "path": "rust/crates/interaction/commands/src/units/u007c/runtime.rs",
+      "fleet57_sha256": "b6309ca75c1c6fefc12c2f8be674d8d489d8a73daaa986bf8936e0605ec43102",
+      "candidate_sha256": "b6309ca75c1c6fefc12c2f8be674d8d489d8a73daaa986bf8936e0605ec43102",
+      "byte_identical_to_fleet57": true
+    },
+    {
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "fleet57_sha256": "612dbe4d80dc352a50a4fbcd6a81906e409beb9f0d72d682253d1ced32d57bc9",
+      "candidate_sha256": "7fb29504cf606e02859b5d9711ebb6b2b8c5086b047ae01d3e3db3d3331e45dd",
+      "byte_identical_to_fleet57": false
+    },
+    {
+      "path": "rust/crates/session-query/session-log-export/src/units/u030b/archive.rs",
+      "fleet57_sha256": "2112e2ae99ab12cf45fa13148391ca487c2b82dd488e2f1483472830cb90f10f",
+      "candidate_sha256": "2112e2ae99ab12cf45fa13148391ca487c2b82dd488e2f1483472830cb90f10f",
+      "byte_identical_to_fleet57": true
+    },
+    {
+      "path": "rust/crates/session-query/session-log-export/src/units/u030b/client.rs",
+      "fleet57_sha256": "3df43e114b40877e054839bb4d8325acc213546f2fcc6ee92657db0495eed5cf",
+      "candidate_sha256": "3df43e114b40877e054839bb4d8325acc213546f2fcc6ee92657db0495eed5cf",
+      "byte_identical_to_fleet57": true
+    },
+    {
+      "path": "rust/crates/host/webserver/src/units/u007c/server.rs",
+      "fleet57_sha256": "dc667760d9c8ca547089f5fbf23a5ba43b3c6d313ec65e48edd12eaf420fcf75",
+      "candidate_sha256": "dc667760d9c8ca547089f5fbf23a5ba43b3c6d313ec65e48edd12eaf420fcf75",
+      "byte_identical_to_fleet57": true
+    },
+    {
+      "path": "rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs",
+      "fleet57_sha256": "cf653835d536d4c65e985c0e681952ff05df6112c46f932449e457bf0a4aead7",
+      "candidate_sha256": "cf653835d536d4c65e985c0e681952ff05df6112c46f932449e457bf0a4aead7",
+      "byte_identical_to_fleet57": true
+    },
+    {
+      "path": "rust/crates/api/session-controller/src/units/u003/session.rs",
+      "fleet57_sha256": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+      "candidate_sha256": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+      "byte_identical_to_fleet57": true
+    },
+    {
+      "path": "rust/crates/client/ui-commands/src/units/u144b/surface.rs",
+      "fleet57_sha256": "6dd29e9973eed676a0e8c4fb438ea05d9afe805ef6efae755745b7a08878951d",
+      "candidate_sha256": "6dd29e9973eed676a0e8c4fb438ea05d9afe805ef6efae755745b7a08878951d",
+      "byte_identical_to_fleet57": true
+    }
+  ]
+}

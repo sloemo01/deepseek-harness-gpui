@@ -1,0 +1,20 @@
+# exact commands run (in order, abridged to semantically significant ones)
+mkdir -p $OUT
+cat /Users/devin/dsh-fleet58-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet58-runtime/dsh-gpui /Users/devin/dsh-fleet58-runtime/dsh
+cd /Users/devin/repos/deepseek-harness-gpui
+git log --oneline -1 725e33f29b3c3e336fa9aade145c7de68d95701b
+git log --format='%h %ad %s' 4265dcae..725e33f2 -- rust/crates/client/ui-conversation rust/crates/ui-prelude rust/apps/dsh-gpui
+git diff --stat 4265dcae 725e33f2 -- rust/crates/client/ui-conversation rust/crates/ui-prelude rust/apps/dsh-gpui/src
+git diff --name-only 4265dcae 725e33f2 -- <all lane-bearing dirs>   # zero output
+git diff 4265dcae 725e33f2 -- rust/apps/dsh-gpui/src/main.rs | grep -i -E '^[-+].*(attach|paste|drop|drag|upload|receipt|refusal|intake|clipboard|chip)'  # only attach_webkit
+# per-file sha256 of git show <commit>:path for both candidates (file-hash-comparison.json)
+# awk-extraction hashes of intake_composer_paths/import_external_paths at both commits (identical)
+git show 725e33f2:rust/crates/ui-prelude/src/composer_view.rs | grep -n read_from_clipboard   # line 204
+git show 725e33f2:rust/apps/dsh-gpui/src/main.rs | grep -n 'on_drop::<gpui::ExternalPaths>'   # 19937/20496
+git grep -c can_accept_drop 725e33f2 -- rust/apps/dsh-gpui/src/main.rs                        # 0
+git grep -l classify_file_intake 725e33f2 -- rust/crates rust/apps                            # only u121a/apply.rs definition
+cd /Users/devin/repos/deepseek-harness && git log --oneline -1   # oracle HEAD 4b399c39
+sed -n '342,358p' packages/client/ui-conversation/src/client/input/editor/keymap.ts           # oracle verify
+sed -n '498,505p' packages/client/ui-conversation/src/client/apply.ts                          # oracle verify
+mkdir /tmp/dsh58-runtime-lock   # failed twice: owned by memory-base-light then hero-session-list-visual

@@ -1,0 +1,41 @@
+{
+  "generated_at": "2026-11-29T14:40:51.920262Z",
+  "files": {
+    "binary-verification.json": {
+      "sha256": "3a436f383ceb722d72beebf76f9eef3f4dc8b19ed8d4c48bc34ed07fb0ca73b9",
+      "size": 1269
+    },
+    "candidate-excerpts.txt": {
+      "sha256": "812a32319444fbcd96e82af095d50ad24978514ebfe31c656cd01e0793bec4bc",
+      "size": 37445
+    },
+    "commands.txt": {
+      "sha256": "d57fb6e66a3d4a5963388f84a8a82fdaa08334b8067678c573943bb74580af20",
+      "size": 5371
+    },
+    "evidence.md": {
+      "sha256": "aa32290a14e032b29db41435679c2de4949c763ebe4d333a0cfb848f048c543f",
+      "size": 11859
+    },
+    "gpui-list-excerpts.txt": {
+      "sha256": "c5b0cc962225bcd97c84e8af1796492c5c7e29d9c746b91a0ee06791156190a4",
+      "size": 3114
+    },
+    "inter-candidate-evidence.txt": {
+      "sha256": "5c4246eeadbf9f2ae0781daf82c8df0ff4a04a16cba1cff90467dd309d48d331",
+      "size": 1761
+    },
+    "oracle-excerpts.txt": {
+      "sha256": "0ffa2939b2f603d0607c268ca735b311ea378959e98ec97382d2321191a15872",
+      "size": 44331
+    },
+    "pass-fail-matrix.json": {
+      "sha256": "ef8434e8822761f67e403f9866736aa4773f0ed6c97edbce17add9cc1adbba10",
+      "size": 1632
+    },
+    "result.json": {
+      "sha256": "ca09a06c5d6920b170a0f4282bdcb1105f1719937fc1c6768cdb1b6c3387bf84",
+      "size": 13064
+    }
+  }
+}

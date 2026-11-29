@@ -1,0 +1,100 @@
+--- PlanModeController::new uses
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:262:    let mut controller = PlanModeController::new(PlanModeConfig {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:617:    let controller = PlanModeController::new(PlanModeConfig {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:701:        let mut controller = PlanModeController::new(PlanModeConfig {
+--- GoalService::new uses
+--- command-goal native register uses
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:248:pub enum GoalCommand {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:290:pub fn parse_goal_command(raw_input: &str) -> GoalCommand {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:293:        return GoalCommand::Show;
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:296:        return GoalCommand::Clear;
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:299:        return GoalCommand::Pause;
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:302:        return GoalCommand::Resume;
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:305:        return GoalCommand::InvalidEdit;
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:308:        return GoalCommand::Edit {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:312:    GoalCommand::Create {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:423:    let command = parse_goal_command(&invocation.raw_input);
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:427:            GoalCommand::Create { .. } | GoalCommand::Edit { .. }
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:450:        command: &GoalCommand,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:455:            GoalCommand::Show => Ok(match current {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:459:            GoalCommand::InvalidEdit => Ok(CommandResult::error(format!(
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:462:            GoalCommand::Create { objective } => {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:475:            GoalCommand::Edit { objective } => {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:488:            GoalCommand::Pause => {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:495:            GoalCommand::Resume => {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:502:            GoalCommand::Clear => {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:629:        assert_eq!(parse_goal_command(""), GoalCommand::Show);
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:630:        assert_eq!(parse_goal_command("  \n "), GoalCommand::Show);
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:631:        assert_eq!(parse_goal_command("clear"), GoalCommand::Clear);
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:632:        assert_eq!(parse_goal_command(" CLEAR "), GoalCommand::Clear);
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:633:        assert_eq!(parse_goal_command("pause"), GoalCommand::Pause);
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:634:        assert_eq!(parse_goal_command("RESUME"), GoalCommand::Resume);
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:635:        assert_eq!(parse_goal_command("edit"), GoalCommand::InvalidEdit);
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:636:        assert_eq!(parse_goal_command(" Edit\t"), GoalCommand::InvalidEdit);
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:639:            parse_goal_command(" pause everything only after verification"),
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:640:            GoalCommand::Create {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:645:            parse_goal_command("clearly finish it"),
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:646:            GoalCommand::Create {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:651:            parse_goal_command("EDIT\n  second  "),
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:652:            GoalCommand::Edit {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:657:            parse_goal_command("edit\ttabbed"),
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:658:            GoalCommand::Edit {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:664:            parse_goal_command("editorial review"),
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:665:            GoalCommand::Create {
+--- plan native command registration uses
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/web/src/permission_plane.rs:11:    PERMISSION_COMMAND_DEFINITION_ID, PERMISSION_COMMAND_NAME, PERMISSIONS_PROJECTION_KEY,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/web/src/permission_plane.rs:204:                    name: PERMISSION_COMMAND_NAME.to_owned(),
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:147:pub struct PlanCommandSpec {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:154:pub const PLAN_COMMAND_SPEC: PlanCommandSpec = PlanCommandSpec {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/mod.rs:19:    PlanCommandResult, PlanCommandSpec, PlanModeConfig, PlanModeController, PlanModeGet,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/types.rs:73:/// The latest plan command awaiting its paired settlement.
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/types.rs:90:    /// The latest plan command awaiting its paired settlement.
+--- execute_goal_command uses
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:418:pub fn execute_goal_command(
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:620:            execute_goal_command(domain, &CommandInvocation::new(suffix), &mut |message| {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:870:            execute_goal_command(domain, &invocation, &mut |message| followups.push(message));
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/migration/vm5-overlaps/vm5-042-command-goal-u035b/rust/crates/goal/command-goal/src/units/u035b/mod.rs.integration-base:175:pub fn execute_goal_command(
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/migration/vm5-overlaps/vm5-042-command-goal-u035b/rust/crates/goal/command-goal/src/units/u035b/mod.rs.integration-base:365:            execute_goal_command(&goals, &FakeAgent, "finish the port", false).expect("ok");
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/migration/vm5-overlaps/vm5-042-command-goal-u035b/rust/crates/goal/command-goal/src/units/u035b/mod.rs.integration-base:378:        let output = execute_goal_command(&goals, &FakeAgent, "pause", true).expect("ok");
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/migration/vm5-overlaps/vm5-042-command-goal-u035b/rust/crates/goal/command-goal/src/units/u035b/mod.rs.lane:418:pub fn execute_goal_command(
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/migration/vm5-overlaps/vm5-042-command-goal-u035b/rust/crates/goal/command-goal/src/units/u035b/mod.rs.lane:620:            execute_goal_command(domain, &CommandInvocation::new(suffix), &mut |message| {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/migration/vm5-overlaps/vm5-042-command-goal-u035b/rust/crates/goal/command-goal/src/units/u035b/mod.rs.lane:870:            execute_goal_command(domain, &invocation, &mut |message| followups.push(message));
+--- PLAN_COMMAND_SPEC uses
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:154:pub const PLAN_COMMAND_SPEC: PlanCommandSpec = PlanCommandSpec {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/mod.rs:18:    PLAN_COMMAND_INPUT_HINT, PLAN_COMMAND_NAME, PLAN_COMMAND_SPEC, PlanCommandInputSpec,
+--- PlanModeConfig uses
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/README.md:11:- **Configuration:** exact `PlanModeConfig` validation and diagnostics for missing/non-string/blank `section` and
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:167:pub struct PlanModeConfig {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:173:pub fn resolve_config(config: &PlanModeConfig) -> Result<PlanModeConfig, String> {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:175:        return Err("PlanModeConfig needs a non-empty `section`".to_owned());
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:183:pub fn resolve_config_value(config: &Value) -> Result<PlanModeConfig, String> {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:185:        return Err("PlanModeConfig needs a string `section`".to_owned());
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:189:        _ => return Err("PlanModeConfig needs a string `section`".to_owned()),
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:192:        return Err("PlanModeConfig needs a non-empty `section`".to_owned());
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:201:            "PlanModeConfig has unknown key(s) {} — config is {{ section }}",
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:205:    Ok(PlanModeConfig { section })
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:318:    pub fn new(config: PlanModeConfig) -> Result<Self, String> {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/mod.rs:19:    PlanCommandResult, PlanCommandSpec, PlanModeConfig, PlanModeController, PlanModeGet,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:176:        "PlanModeConfig needs a string `section`"
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:180:        "PlanModeConfig needs a string `section`"
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:184:        "PlanModeConfig needs a non-empty `section`"
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:188:        "PlanModeConfig has unknown key(s) tools — config is { section }"
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:192:        PlanModeConfig {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:262:    let mut controller = PlanModeController::new(PlanModeConfig {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:617:    let controller = PlanModeController::new(PlanModeConfig {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:701:        let mut controller = PlanModeController::new(PlanModeConfig {
+--- goal domain type uses
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:160:pub trait GoalDomain {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:418:pub fn execute_goal_command(
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:419:    domain: &mut dyn GoalDomain,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:448:        domain: &mut dyn GoalDomain,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:568:    impl GoalDomain for TestDomain {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:620:            execute_goal_command(domain, &CommandInvocation::new(suffix), &mut |message| {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/command-goal/src/units/u035b/mod.rs:870:            execute_goal_command(domain, &invocation, &mut |message| followups.push(message));
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/tool-goal/src/units/u037b/authority.rs:6:    AgentHandle, AgentStatus, GoalAgentAuthority, GoalDomain, GoalToolAuthority, GoalToolExecution,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/tool-goal/src/units/u037b/authority.rs:136:pub fn completion_authority<H: GoalAgentAuthority + GoalDomain + ?Sized>(
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/tool-goal/src/units/u037b/mod.rs:32:    GenericCallView, GoalActivation, GoalAgentAuthority, GoalBlockReason, GoalDomain, GoalPhase,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/tool-goal/src/units/u037b/tests.rs:103:impl GoalDomain for MemoryHost {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/tool-goal/src/units/u037b/types.rs:427:pub trait GoalDomain: Send + Sync {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/tool-goal/src/units/u037b/types.rs:464:pub trait GoalToolHost: GoalAgentAuthority + GoalDomain {}
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/tool-goal/src/units/u037b/types.rs:466:impl<T> GoalToolHost for T where T: GoalAgentAuthority + GoalDomain {}

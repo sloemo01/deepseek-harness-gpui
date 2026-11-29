@@ -1,0 +1,34 @@
+# Exact command/evidence trail for lane hero-session-list-visual (fleet58 central 725e33f2)
+# All candidate source inspection used git show/diff against exact commit 725e33f29b3c3e336fa9aade145c7de68d95701b in /Users/devin/repos/deepseek-harness-gpui.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/hero-session-list-visual
+cat /Users/devin/dsh-fleet58-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui
+stat -f '%N size=%z mtime=%Sm' /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui
+python3 - <<'PY'
+# compared os.stat mtimes converted to UTC with manifest files.*.mtime; both exact matches
+PY
+
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+# oracle HEAD: 4b399c39a6d1479cd84ca591b4d7c88e24d38a96, clean
+git -C /Users/devin/repos/deepseek-harness-gpui log --format='%H %ci %s' --reverse 4265dcaee0524760e053106a80a1dab890e3831f..725e33f29b3c3e336fa9aade145c7de68d95701b
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-workspace/src/units/u165c/view.rs rust/crates/client/ui-conversation/src/units/u117c rust/crates/client/ui-agent-preset/src/units/u154a rust/crates/client/ui-core/src/layout/metrics.rs rust/crates/ui-prelude/assets/icons
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=3 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-workspace/src/units/u165c/view.rs
+
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/hero-session-list-visual
+python3 static_validate.py > logs-static-validate.stdout.json 2> static-validate.stderr.log
+# static_validate.py invokes git show <candidate>:<path> for candidate blobs, reads oracle files from /Users/devin/repos/deepseek-harness at HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96, and writes logs/static-mechanical-checks.json plus numbered source excerpts under sources/.
+
+python3 runtime_validate.py > logs-runtime-validate.stdout.log 2> logs-runtime-validate.stderr.log
+# runtime_validate.py verifies both binary hashes against build-manifest.json before launch, then waits for mkdir lock /tmp/dsh58-runtime-lock before seeding/launching /Users/devin/dsh-fleet58-runtime/dsh-gpui. It writes owner/pid inside the lock while held, captures screenshots, kills its process tree, removes the lock, and removes /tmp/dsh58-hero-session-list-visual-runtime. Lock acquired 2026-11-29T14:29:55.337325Z; GUI launched 2026-11-29T14:30:00.952424Z; screenshots 14:30:12.219217Z through 14:30:18.453073Z; lock released 2026-11-29T14:30:19.009210Z.
+
+cp /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/hero-session-list-visual/screenshots/oracle-reference-workspace-row.png screenshots/
+cp /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/hero-session-list-visual/screenshots/oracle-hero-workspace-row-crop.png screenshots/
+# Oracle references copied only after reverifying the same clean oracle HEAD; provenance in logs/oracle-reference-provenance.json.
+
+for f in 01z-sidebar-resting.png 02-sidebar-hover-workspace-row.png 03-sidebar-hover-pinned-row.png 05-sidebar-resting-after-selection.png 06-sidebar-session-context-menu.png 07-sidebar-workspace-context-menu.png; do ffmpeg -y -loglevel error -i "screenshots/$f" -vf scale=iw*2:ih*2:flags=neighbor "screenshots/zoom-$f"; done
+python3 analyze_runtime_visual.py > logs/analyze-runtime-visual.stdout.json
+python3 generate_evolution.py > logs/generate-evolution.stdout.json
+python3 finalize_results.py > logs/finalize-results.stdout.json
+python3 write_evidence.py

@@ -1,0 +1,35 @@
+# Exact validation command sequence for lane terminal-basic-lifecycle-residual.
+# All Rust candidate source reads used git show at 725e33f29b3c3e336fa9aade145c7de68d95701b; no product source was edited.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/terminal-basic-lifecycle-residual
+cat /Users/devin/dsh-fleet58-runtime/build-manifest.json
+python3 - <<'PY'
+# hashed /Users/devin/dsh-fleet58-runtime/dsh and dsh-gpui and compared sha256/size/mtime with build-manifest.json
+PY
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e 725e33f29b3c3e336fa9aade145c7de68d95701b^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e 4265dcaee0524760e053106a80a1dab890e3831f^{commit}
+git -C /Users/devin/dsh-central-baea rev-parse HEAD
+git -C /Users/devin/dsh-central-baea status --porcelain=v1
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+
+# Static exact-candidate/oracle evidence generation:
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/terminal-basic-lifecycle-residual
+python3 generate-static-evidence.py
+python3 generate-backend-stability.py
+python3 augment-static-analysis.py
+# Additional inline Python wrote additional-file-stability.json, gpui-terminal-render-block-stability.json,
+# terminal-relevant-diff-check.txt, binary-verification.json, runtime-launch-shape.txt, and small metadata artifacts.
+
+# Legacy payload seed (APFS copy-on-write temp seed only; payload caches were never copied into the artifact directory):
+rm -rf /tmp/dsh58-terminal-basic-lifecycle-payload-seed/d1d6fde956ba7769e3b77646
+mkdir -p /tmp/dsh58-terminal-basic-lifecycle-payload-seed
+cp -Rc /private/tmp/dsh58-memlight-profile/home/.dsh/legacy-plugin-payload/d1d6fde956ba7769e3b77646 /tmp/dsh58-terminal-basic-lifecycle-payload-seed/
+
+# Serialized runtime; acquire-lock-and-run.py uses os.mkdir('/tmp/dsh58-runtime-lock') and never removes another lane's lock:
+python3 acquire-lock-and-run.py
+
+# Result/evidence generation after runtime:
+python3 redact-runtime-jsonl.py
+python3 generate-results.py
+python3 apply-runtime-defect-correlation.py
+python3 render-evidence.py

@@ -1,0 +1,2 @@
+725e33f29 Embed WebKit in the native Browser sidebar
+861c7eb2a Apply native streaming transcript updates incrementally

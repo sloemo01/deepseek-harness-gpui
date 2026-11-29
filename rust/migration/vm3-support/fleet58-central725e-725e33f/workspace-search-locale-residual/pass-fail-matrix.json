@@ -1,0 +1,291 @@
+{
+  "blocked_checks": 1,
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "defect_failures": 15,
+  "generated_at": "2026-11-29T14:34:50.362023Z",
+  "overall": "fail",
+  "rows": [
+    {
+      "area": "Non-ASCII and IME search input is rejected by a byte-length key gate",
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:218-250"
+      ],
+      "classification": "residual-unchanged",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt; oracle-mechanical-comparison.json",
+      "item": "D1",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:363-374"
+      ],
+      "reproduction": "Open Files search and type 空 or é. The query remains unchanged; clipboard paste may work but direct typing/IME does not.",
+      "status": "fail"
+    },
+    {
+      "area": "Empty-search filter explanations never reach the integrated UI",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:9775-9805",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:771-806",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs:240-242"
+      ],
+      "classification": "residual-unchanged",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt; oracle-mechanical-comparison.json",
+      "item": "D2",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:120-140",
+        "packages/client/ui-sidebar-files/src/client/face.ts:520-538"
+      ],
+      "reproduction": "Search for text present only in a hidden/excluded/ignored path while its filter is active. Oracle explains the omission; candidate shows only No matches.",
+      "status": "fail"
+    },
+    {
+      "area": "Incomplete search is folded into truncation and never surfaced distinctly",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/workspace_files.rs:615-622",
+        "rust/apps/dsh-gpui/src/main.rs:9775-9805",
+        "rust/apps/dsh-gpui/src/main.rs:10042-10091"
+      ],
+      "classification": "residual-unchanged",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt; oracle-mechanical-comparison.json",
+      "item": "D3",
+      "oracle_refs": [
+        "packages/api/workspace-files/src/search.ts:116-120",
+        "packages/client/ui-sidebar-files/src/client/face.ts:535-537",
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:136-140"
+      ],
+      "reproduction": "Create enough files to exceed the listing/file cap, run a search, and compare separate truncation/incomplete notes in oracle with only truncation in candidate.",
+      "status": "fail"
+    },
+    {
+      "area": "No localized integrated search failure surface or retry; raw backend error is rendered",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:10073-10082",
+        "rust/apps/dsh-gpui/src/main.rs:16247-16255",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:743-769"
+      ],
+      "classification": "residual-unchanged",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt; oracle-mechanical-comparison.json",
+      "item": "D4",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:151-160"
+      ],
+      "reproduction": "Force a workspace search backend failure. Oracle shows localized search.failed plus retry; candidate renders the raw error and supplies no retry control.",
+      "status": "fail"
+    },
+    {
+      "area": "Hardcoded English workspace-files copy remains in active UI",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13984-13986",
+        "rust/apps/dsh-gpui/src/main.rs:9901-9905"
+      ],
+      "classification": "residual-changed",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt; oracle-mechanical-comparison.json",
+      "item": "D5",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/definition.tsx:24-32"
+      ],
+      "reproduction": "Switch UI locale away from English and open the Files dock; the tab title remains English. Exceed 256 watch targets to expose the English status.",
+      "status": "fail"
+    },
+    {
+      "area": "Per-directory loading/failure/truncation notes are absent in integration",
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:932-999",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs:213-224",
+        "rust/apps/dsh-gpui/src/workspace_files.rs:486-516"
+      ],
+      "classification": "residual-unchanged",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt; oracle-mechanical-comparison.json",
+      "item": "D6",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileTree.tsx:276-299",
+        "packages/client/ui-sidebar-files/src/client/workspace-tree.ts:89-120"
+      ],
+      "reproduction": "Expand multiple directories where one is empty/hidden-only/truncated/failing. Oracle annotates each directory level; candidate cannot because states are never populated.",
+      "status": "fail"
+    },
+    {
+      "area": "noWorkspace state is absent",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:11159-11215",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs"
+      ],
+      "classification": "residual-unchanged",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt; oracle-mechanical-comparison.json",
+      "item": "D7",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FilesBody.tsx:60-72"
+      ],
+      "reproduction": "Open Files for a session/target with no workspace directory. Oracle renders localized noWorkspace guidance; candidate renders an empty/default files surface.",
+      "status": "fail"
+    },
+    {
+      "area": "Search result-count semantics diverge by excluding matched directories",
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:686-690",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:990-1000",
+        "rust/apps/dsh-gpui/src/workspace_files.rs:623-663"
+      ],
+      "classification": "residual-unchanged",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt; oracle-mechanical-comparison.json",
+      "item": "D8",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/face.ts:532-538"
+      ],
+      "reproduction": "Search a term matching both directories and files. Oracle count includes matched directories; candidate status undercounts.",
+      "status": "fail"
+    },
+    {
+      "area": "Locale fallback chain and interpolation semantics diverge",
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs:947-980"
+      ],
+      "classification": "residual-unchanged",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt; oracle-mechanical-comparison.json",
+      "item": "D9",
+      "oracle_refs": [
+        "packages/client/locale/src/client/index.ts:156-164",
+        "packages/client/locale/src/client/index.ts:470-478",
+        "packages/client/locale/src/client/index.ts:583-585"
+      ],
+      "reproduction": "Introduce or simulate a missing non-zh/non-en key or replacement text containing another placeholder; fallback/interpolation differs from oracle.",
+      "status": "fail"
+    },
+    {
+      "area": "Nested row hover/selection fill geometry is wrong",
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:842-860"
+      ],
+      "classification": "residual-unchanged",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt; oracle-mechanical-comparison.json",
+      "item": "D10",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileTree.tsx:219-238",
+        "packages/client/ui-sidebar-files/src/client/FileTree.module.css:1-12"
+      ],
+      "reproduction": "Expand nested directories and hover/select a child row. The candidate fill spans into the ancestor gutter instead of starting at the nested row indentation.",
+      "status": "fail"
+    },
+    {
+      "area": "Sibling ordering is not oracle Unicode natural collation",
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs:64-112"
+      ],
+      "classification": "residual-unchanged",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt; oracle-mechanical-comparison.json",
+      "item": "D11",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileTree.tsx:141"
+      ],
+      "reproduction": "Place ä.txt, é.txt, e.txt, file2.txt, file10.txt, z.txt, 中.txt in one directory and compare sibling order with the oracle.",
+      "status": "fail"
+    },
+    {
+      "area": "Backend search semantics are not the oracle ripgrep contract",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/workspace_files.rs:38-40",
+        "rust/apps/dsh-gpui/src/workspace_files.rs:426-441",
+        "rust/apps/dsh-gpui/src/workspace_files.rs:518-564",
+        "rust/apps/dsh-gpui/src/workspace_files.rs:576-622"
+      ],
+      "classification": "residual-unchanged",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt; oracle-mechanical-comparison.json",
+      "item": "D12",
+      "oracle_refs": [
+        "packages/api/workspace-files/src/search.ts:72-120",
+        "packages/api/workspace-files/src/index.ts:218-229"
+      ],
+      "reproduction": "Use symlinks, nested or negated .gitignore rules, or a tree beyond caps; compare oracle rg-backed results/cancellation/truncation with candidate output.",
+      "status": "fail"
+    },
+    {
+      "area": "Search-pending status is never wired",
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:691-714",
+        "rust/apps/dsh-gpui/src/main.rs:10042-10091"
+      ],
+      "classification": "residual-unchanged",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt; oracle-mechanical-comparison.json",
+      "item": "D13",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:394-403",
+        "packages/client/ui-sidebar-files/src/client/store.ts:446-457"
+      ],
+      "reproduction": "Type a query on a large tree and observe during the 150ms debounce/scan. Oracle exposes pending/aria-busy; candidate never sets the pending state.",
+      "status": "fail"
+    },
+    {
+      "area": "Unicode case-expansion highlight ranges can mis-highlight or panic",
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs:114-132",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:899-929"
+      ],
+      "classification": "residual-unchanged",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt; oracle-mechanical-comparison.json",
+      "item": "D14",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/search-tree.ts:64-74"
+      ],
+      "reproduction": "Create İx.txt, search i, and expand/render the match. Candidate byte slicing is invalid at a UTF-8 boundary; oracle regexp ranges are valid string ranges.",
+      "status": "fail"
+    },
+    {
+      "area": "Refresh loading replaces settled rows; polling trigger remains fixed",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:9937-9988",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:741-742",
+        "rust/apps/dsh-gpui/src/main.rs:9841-9843"
+      ],
+      "classification": "residual-changed",
+      "evidence": "defects.json; integration-wiring-scan.json; source-excerpts.txt; oracle-mechanical-comparison.json",
+      "item": "D15",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/store.ts:75-85",
+        "packages/client/ui-sidebar-files/src/client/store.ts:326-336",
+        "packages/client/ui-sidebar-files/src/client/workspace-tree.ts:89-92"
+      ],
+      "reproduction": "Populate the tree, then click Reload or modify a watched file. During refresh candidate replaces rows with loading rather than retaining them as oracle refreshing state does.",
+      "status": "fail"
+    },
+    {
+      "area": "Exact-candidate source provenance",
+      "evidence": "source-identity.json; all inspected sources extracted with git show 725e33f2 and scanned mechanically; mutable checkout not used",
+      "item": "P1",
+      "status": "pass"
+    },
+    {
+      "area": "Runtime binary freshness",
+      "evidence": "binary-verification.txt; manifest candidate exact and sha256 values match",
+      "item": "P2",
+      "status": "pass"
+    },
+    {
+      "area": "sidebarFiles locale dictionary parity",
+      "evidence": "sidebar-files-locale-diff.json; 8 locales, 424 total oracle entries and 424 total Rust entries, zero missing/extra/mismatched",
+      "item": "P3",
+      "status": "pass"
+    },
+    {
+      "area": "Currently renderable locale raw-key exposure",
+      "evidence": "rendered-key-scan.json; zero missing keys for directly/dynamically renderable file-search copy",
+      "item": "P4",
+      "status": "pass"
+    },
+    {
+      "area": "ASCII numeric file2-before-file10 narrow ordering portion",
+      "evidence": "unicode-order-highlight-probe.json; numeric ordering matches but full Unicode collation fails as D11",
+      "item": "P5",
+      "status": "pass"
+    },
+    {
+      "area": "Legacy mutation-menu literals and two-second polling trigger",
+      "evidence": "integration-wiring-scan.json; both remain absent, so those fleet45 sub-issues stay fixed/stale while parent D5/D15 remain residual",
+      "item": "P6",
+      "status": "pass-stale-evidence"
+    },
+    {
+      "area": "GUI runtime interaction/screenshots",
+      "evidence": "runtime-lock-status.txt; logs/runtime-results.json; /tmp/dsh58-runtime-lock continuously owned by other live fleet58 lanes for the full 180-second acquisition window; no process launched",
+      "item": "R1",
+      "status": "blocked"
+    }
+  ]
+}

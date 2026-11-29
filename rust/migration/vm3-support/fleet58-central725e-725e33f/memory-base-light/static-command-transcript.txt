@@ -1,0 +1,395 @@
+$ git cat-file presence checks and sha256 comparison
+--- rust/apps/cli/src/profile_resolution.rs
+sha256 fbcf7bc9e1a0f2c331a32cc3334e166ede430c16072482d649071b048659eedd
+fleet57_sha256 fbcf7bc9e1a0f2c331a32cc3334e166ede430c16072482d649071b048659eedd
+--- rust/apps/cli/src/legacy-payload-materializer.mjs
+sha256 cac06d236ba508e3c80ee8be41d8ee8cac2c1643f28eff877a41798619e1016d
+fleet57_sha256 cac06d236ba508e3c80ee8be41d8ee8cac2c1643f28eff877a41798619e1016d
+--- rust/migration/validation/memory-rss-harness/src/lib.rs
+sha256 f6d490d24cd77bedaf8675fae6f25903d6225a68c33d7dd6e33518c4522c92fb
+fleet57_sha256 f6d490d24cd77bedaf8675fae6f25903d6225a68c33d7dd6e33518c4522c92fb
+--- rust/migration/validation/README.md
+sha256 dce873e2f5bbba764cf741bd1f07605fa8577094879050a43b90e13d8ee303ca
+fleet57_sha256 dce873e2f5bbba764cf741bd1f07605fa8577094879050a43b90e13d8ee303ca
+
+$ git show exact candidate excerpts
+===== exact 725e33f2 rust/apps/cli/src/profile_resolution.rs lines 1-95 =====
+     1	use std::{
+     2	    collections::{BTreeMap, BTreeSet, HashMap},
+     3	    path::{Path, PathBuf},
+     4	    process::Command,
+     5	    sync::Arc,
+     6	    time::Duration,
+     7	};
+     8	
+     9	use dsh_boot_app_boot::units::u093a::{
+    10	    self as app_boot, Composition, LegacyModule, LegacyResolver, Registry,
+    11	};
+    12	use dsh_cordis::js_bridge::{NodeJsBridge, NodeJsBridgeConfig};
+    13	use dsh_prelude::{
+    14	    anyhow::{Context as _, Result, anyhow, ensure},
+    15	    serde_json,
+    16	};
+    17	
+    18	pub struct ProfileResolution {
+    19	    pub profile: app_boot::profile::Profile,
+    20	    pub resolution: app_boot::RuntimeResolution,
+    21	    pub bridge: Arc<NodeJsBridge>,
+    22	}
+    23	
+    24	pub fn prepare_profile_resolution(
+    25	    composition: &Composition,
+    26	    install_directory: &Path,
+    27	    home: &Path,
+    28	    registry: &mut Registry,
+    29	) -> Result<ProfileResolution> {
+    30	    let mut legacy_entry_names = BTreeSet::new();
+    31	    collect_admitted_legacy_names(&composition.tree.entries, &mut legacy_entry_names);
+    32	    let legacy_entries = legacy_entry_names.into_iter().collect::<Vec<_>>();
+    33	    tracing::info!(
+    34	        legacy_entries = legacy_entries.len(),
+    35	        "profile boot: materializing legacy payload"
+    36	    );
+    37	    let materialized = materialize_legacy_payload(install_directory, home, &legacy_entries)?;
+    38	    tracing::info!(
+    39	        packages = materialized.as_ref().map_or(0, |payload| payload.packages.len()),
+    40	        "profile boot: legacy payload settled"
+    41	    );
+    42	
+    43	    let install_anchor = install_anchor(install_directory);
+    44	    let resolution_profile = app_boot::profile::load_profile_directory(
+    45	        "dsh",
+    46	        &composition.directory,
+    47	        &install_anchor,
+    48	        true,
+    49	    )
+    50	    .map_err(|message| anyhow!(message))?;
+    51	    let mut resolution = app_boot::profile::create_runtime_resolution(
+    52	        &install_anchor,
+    53	        Some(&resolution_profile),
+    54	        home,
+    55	    )
+    56	    .map_err(|message| anyhow!(message))?;
+    57	    if let Some(materialized) = &materialized {
+    58	        overlay_materialized_payload(&mut resolution, &install_anchor, &materialized.packages);
+    59	    }
+    60	    let packages = resolution
+    61	        .entries
+    62	        .iter()
+    63	        .map(|entry| (entry.name.clone(), entry.package_dir.clone()))
+    64	        .collect();
+    65	    let resolution_loader = write_resolution_loader(home, &resolution)?;
+    66	    let mut bridge_config = bridge_config_with_loader(Some(&resolution_loader));
+    67	    bridge_config.config_eval_anchor = materialized.as_ref().map(|payload| payload.root.join("package.json"));
+    68	    let bridge = Arc::new(NodeJsBridge::new(bridge_config));
+    69	    registry.set_legacy_resolver(Arc::new(RuntimeLegacyResolver {
+    70	        install_directory: install_directory.to_path_buf(),
+    71	        profile_directory: composition.directory.clone(),
+    72	        packages,
+    73	    }));
+    74	    Ok(ProfileResolution {
+    75	        profile: resolution_profile,
+    76	        resolution,
+    77	        bridge,
+    78	    })
+    79	}
+    80	
+    81	pub fn install_anchor(install_directory: &Path) -> PathBuf {
+    82	    let packaged = install_directory.join("node_modules/@deepseek-ai/dsh/package.json");
+    83	    if packaged.is_file() {
+    84	        return packaged;
+    85	    }
+    86	    let source = install_directory.join("apps/cli/package.json");
+    87	    if source.is_file() {
+    88	        return source;
+    89	    }
+    90	    install_directory.join("package.json")
+    91	}
+    92	
+    93	fn export_target(value: &serde_json::Value) -> Option<&str> {
+    94	    match value {
+    95	        serde_json::Value::String(target) => Some(target),
+===== exact 725e33f2 rust/apps/cli/src/profile_resolution.rs lines 260-330 =====
+   260	    Err(anyhow!(
+   261	        "timed out waiting for legacy payload materialization lock {}",
+   262	        lock.display()
+   263	    ))
+   264	}
+   265	
+   266	/// Materialize the admitted legacy workspace payload selected by the composed
+   267	/// inventory. Packaged installations already carry compiled packages; source
+   268	/// checkouts do not, so the compatibility boundary builds the same ESM package
+   269	/// shape once per immutable source fingerprint below the Harness home.
+   270	struct MaterializedPayload {
+   271	    root: PathBuf,
+   272	    packages: Vec<(String, PathBuf, Option<String>)>,
+   273	}
+   274	
+   275	fn materialize_legacy_payload(
+   276	    install_directory: &Path,
+   277	    home: &Path,
+   278	    entries: &[String],
+   279	) -> Result<Option<MaterializedPayload>> {
+   280	    if entries.is_empty()
+   281	        || !install_directory.join("packages").is_dir()
+   282	        || !install_directory.join("vendor").is_dir()
+   283	    {
+   284	        return Ok(None);
+   285	    }
+   286	    let output_parent = home.join("legacy-plugin-payload");
+   287	    std::fs::create_dir_all(&output_parent)
+   288	        .with_context(|| format!("create {}", output_parent.display()))?;
+   289	    let _lock = legacy_payload_lock(&output_parent)?;
+   290	    let script_path = output_parent.join("legacy-payload-materializer.mjs");
+   291	    std::fs::write(&script_path, LEGACY_PAYLOAD_MATERIALIZER)
+   292	        .with_context(|| format!("write {}", script_path.display()))?;
+   293	    let installation_package =
+   294	        std::fs::read_to_string(install_directory.join("apps/cli/package.json"))
+   295	            .ok()
+   296	            .and_then(|source| serde_json::from_str::<serde_json::Value>(&source).ok())
+   297	            .and_then(|manifest| manifest.get("name")?.as_str().map(str::to_owned))
+   298	            .unwrap_or_else(|| "@deepseek-ai/dsh".to_owned());
+   299	    let config = serde_json::json!({
+   300	        "sourceRoot": install_directory,
+   301	        "outputParent": output_parent,
+   302	        "entries": entries,
+   303	        "installationPackage": installation_package,
+   304	    });
+   305	    let config_path = output_parent.join("legacy-payload-materializer.config.json");
+   306	    std::fs::write(&config_path, serde_json::to_vec(&config)?)
+   307	        .with_context(|| format!("write {}", config_path.display()))?;
+   308	    let node = std::env::var_os("DSH_NODE_EXECUTABLE")
+   309	        .filter(|value| !value.is_empty())
+   310	        .map(PathBuf::from)
+   311	        .unwrap_or_else(|| PathBuf::from("node"));
+   312	    let output = Command::new(&node)
+   313	        .arg(&script_path)
+   314	        .arg(&config_path)
+   315	        .output()
+   316	        .with_context(|| format!("spawn {}", node.display()))?;
+   317	    if !output.status.success() {
+   318	        return Err(anyhow!(
+   319	            "legacy payload materialization failed: {}",
+   320	            String::from_utf8_lossy(&output.stderr)
+   321	        ));
+   322	    }
+   323	    let stdout = String::from_utf8(output.stdout).context("materializer stdout is not utf-8")?;
+   324	    let line = stdout
+   325	        .lines()
+   326	        .rev()
+   327	        .find(|line| !line.trim().is_empty())
+   328	        .ok_or_else(|| anyhow!("legacy payload materializer produced no report"))?;
+   329	    let report: serde_json::Value = serde_json::from_str(line)
+   330	        .with_context(|| format!("parse legacy payload materializer report {line:?}"))?;
+===== exact 725e33f2 rust/apps/cli/src/legacy-payload-materializer.mjs lines 125-155 =====
+   125	  return file ? { pkg, file } : undefined;
+   126	}
+   127	
+   128	function resolveRelativeSource(importer, specifier) {
+   129	  const base = path.resolve(path.dirname(importer), specifier);
+   130	  const candidates = [base];
+   131	  if (base.endsWith('.js')) candidates.push(`${base.slice(0, -3)}.ts`);
+   132	  if (base.endsWith('.mjs')) candidates.push(`${base.slice(0, -4)}.ts`);
+   133	  return resolveExisting(candidates);
+   134	}
+   135	
+   136	function ensureTypescript() {
+   137	  const toolsDir = path.join(outputParent, '.build-tools');
+   138	  const moduleDir = path.join(toolsDir, 'node_modules/typescript');
+   139	  if (!fs.existsSync(path.join(moduleDir, 'package.json'))) {
+   140	    fs.mkdirSync(toolsDir, { recursive: true });
+   141	    fs.writeFileSync(path.join(toolsDir, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
+   142	    const rootManifest = readJson(path.join(sourceRoot, 'package.json'));
+   143	    const typescriptSpec = lockedVersion('.', 'typescript') || rootManifest.devDependencies?.typescript || rootManifest.dependencies?.typescript || '6.0.3';
+   144	    const npm = process.env.DSH_NPM_EXECUTABLE || 'npm';
+   145	    run(npm, ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', `typescript@${typescriptSpec}`], { cwd: toolsDir });
+   146	  }
+   147	  return createRequire(import.meta.url)(moduleDir);
+   148	}
+   149	
+   150	fs.mkdirSync(outputParent, { recursive: true });
+   151	const ts = ensureTypescript();
+   152	
+   153	function moduleSpecifiers(text, file) {
+   154	  const source = ts.createSourceFile(
+   155	    file,
+===== exact 725e33f2 rust/apps/cli/src/legacy-payload-materializer.mjs lines 375-395 =====
+   375	    fs.cpSync(sourceSrc, path.join(destination, 'src'), {
+   376	      recursive: true,
+   377	      dereference: false,
+   378	      filter: (source) => !source.includes(`${path.sep}node_modules${path.sep}`),
+   379	    });
+   380	  }
+   381	}
+   382	
+   383	try {
+   384	  fs.writeFileSync(path.join(tmpDir, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
+   385	  const npm = process.env.DSH_NPM_EXECUTABLE || 'npm';
+   386	  const installs = [...externalInstalls.entries()].map(([dep, version]) => `${dep}@${version}`);
+   387	  if (installs.length) {
+   388	    run(npm, ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', ...installs], { cwd: tmpDir });
+   389	  }
+   390	
+   391	  const installedPackages = [];
+   392	  const installedRoot = path.join(tmpDir, 'node_modules');
+   393	  const addInstalledPackage = (dir) => {
+   394	    const file = path.join(dir, 'package.json');
+   395	    if (!fs.existsSync(file)) return;
+===== exact 725e33f2 rust/migration/validation/memory-rss-harness/src/lib.rs lines 1-45 =====
+     1	//! Whole-app RSS measurement gate for the native GPUI desktop product.
+     2	//!
+     3	//! The harness launches the real `dsh-gpui` shell with its real `dsh` Host in
+     4	//! an isolated profile, samples the externally visible process-tree RSS with
+     5	//! `ps`, waits for backend readiness, measures quiescent growth, and checks
+     6	//! that the owned tree exits. It intentionally uses process boundaries rather
+     7	//! than in-process heap estimates: the 150 MiB product budget is whole-app RSS.
+     8	
+     9	use std::collections::{BTreeSet, HashMap};
+    10	use std::fs;
+    11	use std::io;
+    12	use std::path::{Path, PathBuf};
+    13	use std::process::{Child, Command, Stdio};
+    14	use std::thread::sleep;
+    15	use std::time::{Duration, Instant};
+    16	
+    17	pub const DEFAULT_TOTAL_RSS_BUDGET_MIB: f64 = 150.0;
+    18	pub const DEFAULT_QUIESCENT_GROWTH_BUDGET_MIB: f64 = 16.0;
+    19	
+    20	#[derive(Clone, Debug)]
+    21	pub struct GateConfig {
+    22	    pub shell_binary: PathBuf,
+    23	    pub host_binary: PathBuf,
+    24	    pub instance_dir: PathBuf,
+    25	    pub startup_timeout: Duration,
+    26	    pub warmup: Duration,
+    27	    pub measurement: Duration,
+    28	    pub total_budget_mib: f64,
+    29	    pub growth_budget_mib: f64,
+    30	    pub allow_debug: bool,
+    31	}
+    32	
+    33	#[derive(Clone, Debug, PartialEq, Eq)]
+    34	pub struct ProcessRow {
+    35	    pub pid: u32,
+    36	    pub ppid: u32,
+    37	    pub rss_kib: u64,
+
+$ oracle excerpts/search
+===== TypeScript oracle apps/desktop/README.md lines 100-135 =====
+   100	<a id="bundled-workspace-dependencies"></a>
+   101	
+   102	### Bundled workspace dependencies
+   103	
+   104	electron-builder copies only the manifest's `dependencies` into `app.asar/node_modules`, so the Electron main bundle `lib/main.js` inlines its workspace devDependencies and leaves `electron`, Node builtins, and those `dependencies` as its only bare imports; a sandboxed preload may leave only `electron`, `events`, `timers`, and `url`, the modules its `require` polyfill resolves. The main bundle resolves the inlined packages from their `lib/` output, so the root `build:lib:host` bundles `apps/desktop` after the concurrent workspace tsdown pass, and [`desktop-bundle-imports`](scripts/desktop-bundle-imports.mjs) fails any Desktop bundle whose static, dynamic, or `require()` import the packaged application cannot resolve. Without that check an import rolldown could not resolve ships as an external specifier and fails at launch with `ERR_MODULE_NOT_FOUND`. The [archived bundle-order decision](../../.agents/notes/archived/process/2026-09-22-desktop-main-bundle-after-workspace-tsdown.md) records the alternatives.
+   105	
+   106	The Electron main process declares `@deepseek-ai/dsh-error` as a production dependency to supply the required peer of `@deepseek-ai/dsh-typert-protocol`. The standalone command-management worker at `resources/runtime/cli/command-manager.js` has no adjacent `node_modules`, so its bundle inlines `@deepseek-ai/dsh-atomic-write` and `@deepseek-ai/dsh-error`.
+   107	
+   108	Signed Windows packaging scans the primary runtime and application production dependencies for PE content, including files without a conventional extension. The final scan covers the entire unpacked application. Directory links, malformed `MZ` files and non-PE `.exe`, `.dll` or `.pyd` files stop packaging; data files beginning with `MZ` are also rejected unless they contain a valid PE header. It preserves valid vendor signatures and signs unsigned code before sealing runtime hashes or executing smoke checks. Public-key inspection uses batches of 32 files with at most four processes; hardware-token signing remains serial, and each new signature must match the configured certificate and carry a timestamp. Hardware signing and verification failures stop the run; isolated timestamp requests follow the [bounded retry policy](windows-signing/README.md#windows-ev-signing). Electron-builder preserves copied runtime executables only after signature and exact-byte verification. A final PE-signature audit and a fresh-cache ASAR payload and Host smoke must pass before the release completion record is written. Development, preparation-only and unsigned builds do not use the hardware token and can be blocked by Windows code-integrity policy; no build mode disables that policy. Passing smoke checks does not establish compatibility with every enterprise policy.
+   109	
+   110	Desktop carries independent Python, Node.js and pnpm distributions. Python includes numpy, pandas, python-docx, python-pptx, openpyxl, Pillow, lxml and XlsxWriter with their complete dependencies. The `load_workspace_dependencies` tool installs this payload offline on first use under `$DSH_HOME/dsh-runtimes/dsh-primary-runtime` (normally `~/.dsh/dsh-runtimes/dsh-primary-runtime`) and returns absolute interpreter, pnpm script and library paths plus `pythonDistributions`, the bundled distribution names and versions. The version report excludes user-installed additions. Office tasks prefer these libraries unless user or workspace instructions select another environment. Execute the pnpm script with the returned Node executable. The returned Node library directory is reserved for bundled libraries, not pnpm's global installation directory.
+   111	
+   112	Desktop reads the [Office skills](../../packages/skill/skill-office/README.md) from the skill package's assets inside ASAR, and their Python authoring uses the bundled libraries above. Missing or invalid Office resources, or an unloadable Office profile row, do not stop Host startup.
+   113	
+   114	The payload follows the Desktop release. `runtime.json` records the Desktop version, target, top-level interpreter/package-manager versions and the Python distribution map, and a digest of the selected target’s locked payload inputs and assembly format. Distribution names use PEP 503 normalization; duplicate normalized names reject the manifest. Legacy `components` manifests remain readable through normalization, with their existing library-version consistency checks. Matching installations are reused; a dependency or archive change replaces the directory after a complete staged copy even when the Desktop version stays unchanged. Older manifests without a digest are replaced on their next installation. User-added Python packages remain only while the payload identity matches. A failed directory replacement retains the previous installation; Windows may refuse replacement while an interpreter is still running.
+   115	
+   116	The private Desktop `runtime/bin` directory is added only to package-installation processes, not the Host PATH inherited by PTC and agent shells. This tool does not change PATH, environment variables or user package-manager configuration. pnpm retains its own defaults and user settings for global packages, executable entries and its store, including native errors when the environment does not support global installation. There is no separate dependency updater. [The primary-runtime decision](../../.agents/notes/implemented/feature/2026-09-14-desktop-primary-runtime.md) records these choices.
+   117	
+   118	Node prepares the bundled interpreters and Python libraries without a system Python or pip. [The download lock](../../scripts/primary-runtime/lock.json) pins interpreter archives, Python distribution versions and target-specific wheel URLs and hashes; the shared builder resolves pnpm from the root development dependency pin. The root package-manager version and the Desktop pin are checked for agreement. Wheel filenames and distribution versions must agree for every target. Preserve key order within the selected target, wheel records and distribution map, plus wheel-entry order; these affect payload identity, while top-level lock key order does not. Library wheels unpack into site-packages, retaining auxiliary files under each wheel's `.data/scripts` directory without generating command wrappers. Other installation schemes are rejected. macOS signs the versioned Python executable once, retaining the [two interpreter aliases](../../packages/skill/tool-workspace-dependencies/README.md) in external resources and installed copies. POSIX native-target checks require relative interpreter aliases. All native-target checks exercise command names, child execution and a pip-enabled venv, verify the locked wheel set and versions, permit the interpreter's bundled pip, and check the Python version, Office document read/write operations and dependency completeness without writing bytecode after staging cleanup and again after macOS signing. The standalone Node executable receives the JIT entitlement required by V8; the x64 target also receives `com.apple.security.cs.allow-unsigned-executable-memory` for executable code pages, including under Rosetta. ARM64 Node and Office helpers retain JIT-only permissions. Cross-target execution and signed installation require the target release host. Both `dev:desktop` and `start:desktop` prepare `.desktop-build/targets/<target>/runtime/primary-runtime` before launching Electron; first use may download locked dependencies. An unfinished preparation cannot report a successful launcher exit.
+   119	
+   120	The shared Desktop/SDK runtime builder omits directories named `tests` beneath NumPy and pandas before copying or signing the payload, and removes their rows from each distribution’s `RECORD`. It retains `numpy.testing`, `pandas.testing`, `pandas._testing`, native extensions and licenses. Complete upstream suites are unavailable; native checks verify the retained testing APIs, absence of test directories and existence of recorded files.
+   121	
+   122	| Decision | Why | Direct consequence |
+   123	|---|---|---|
+   124	| Release identity | The shell API, Web client, backend, and plugin graph are qualified as one combination; independent versions would create untested combinations and ambiguous update availability. | Electron and `@deepseek-ai/dsh` always have the same exact version. A dsh upgrade is a Desktop release, even when the shell code is unchanged. |
+   125	| Runtime | The application must run without a system Node.js or pnpm installation. | dsh runs under Electron with `ELECTRON_RUN_AS_NODE=1` and `--expose-internals` and every package operation uses the bundled pnpm. Package-manager configuration and the Host environment follow the user's settings. Package scripts use a `node` shell launcher that forwards to Electron. |
+   126	| Package sources | Core installation at startup adds work even when offline. | `app.asar/dsh` carries a complete production dependency tree; the profile installs only external plugins. |
+   127	| State ownership | Sharing executable dependency graphs would let CLI and Desktop change each other's dsh, Cordis, plugin, or native-module versions, while two desktop processes could race on the same profile. | Electron acquires its process-lifetime single-instance lock before any profile access and exclusively owns `$DSH_HOME/profiles/desktop` plus its package-manager state. CLI and Desktop share supported product data under `$DSH_HOME`, but never executable packages, plugin activation, lockfiles, or `node_modules`. |
+   128	| Transport | Web and Desktop share request admission and Peer-based authorization. | Electron loads packaged Web assets; its private Desktop Provider authenticates native Host requests, and the Host supplies startup injections for that Peer. |
+   129	| Plugin changes | Desktop and Web need the same installation and activation behavior. | The main application uses the shared Web Plugin Manager and bundled pnpm. |
+   130	| Updates | Independent shell and dsh updates would recreate version splits, while unchanged shell blocks should not require a complete transfer. | The Electron shell, matching dsh runtime and pnpm form one signed update unit. Platform update artifacts may reuse unchanged blocks, but runtime version selection never splits from the Desktop release. |
+   131	
+   132	The [thin-wrapper decision](../../.agents/notes/implemented/architecture/2026-09-10-desktop-web-wrapper.md) owns shared Web behavior and Desktop adapters. The [Electron packaging and update decision](../../.agents/notes/implemented/architecture/2026-08-25-electron-desktop-packaging-and-updates.md) owns release identity, signing, and update qualification.
+   133	
+   134	Welcome loads the shared Toast palette and shadow tokens, with system typography for body-mounted notifications.
+   135	
+===== oracle rss/memory benchmark search =====
+apps/desktop/src/backend-controller.ts:1:/** Owns one backend startup and its quiescent teardown independently of windows. */
+apps/cli/tests/lazy-search-startup.compat.spec.ts:9: * shipped quiescent disposer.
+packages/experimental/browser-use-runtime/src/index.ts:13:/** One provider-owned browser or connection and its quiescent cleanup. */
+packages/experimental/browser-use-runtime/src/index.ts:147:   * @returns the shared quiescent disposal promise.
+packages/experimental/inspector/src/host/bridge/controller.ts:187: * @returns The ready endpoint and its quiescent shutdown handle.
+packages/experimental/inspector/src/worker/server.ts:28: * @returns The listening endpoint and quiescent shutdown owner.
+packages/experimental/liveshare/tests/three-mode-web-harness.ts:369:   * Stop this instance and prove it is quiescent: it exited on its own with no signal and no timeout,
+packages/experimental/liveshare/tests/three-mode-web-harness.ts:754:    // A process this case already stopped and proved quiescent needs nothing further.
+packages/experimental/liveshare/tests/viewer-input-fixture.client.ts:1:/** Test-only access to the assembled viewer page's real input facade and quiescent boot disposal. */
+packages/experimental/translator/tests/storage-fixture.ts:50: * @param cleanups - owning test's reverse-order quiescent cleanup list.
+packages/experimental/translator/tests/storage-lifecycle.spec.ts:1:/** Queued cancellation, native storage ownership, and quiescent translator disposal. */
+packages/experimental/translator/tests/deepseek.spec.ts:398:  it('covers availability cancellation and quiescent disposal during a pending catalog lookup', async () => {
+packages/experimental/translator/src/index.ts:52:/** One Host service with explicit routing, cancellation and quiescent unload. */
+packages/experimental/cua/tests/native-client.spec.ts:703:  it('rejects unsolicited replies and shares one quiescent disposal across callers', async () => {
+packages/experimental/hook-protocol/src/detached.ts:30:   * `fiber.dispose()` resolving means the bridge's detached work is quiescent.
+packages/core/agent-loop/tests/scope-lifecycle.spec.ts:1127:    const sessionId = brandString<SessionId>('quiescent-reuse')
+packages/core/agent-loop/tests/request-reconstruction.spec.ts:395:  it('aborts a blocked reasoning lookup before quiescent disposal completes', async () => {
+packages/core/tools/README.md:128:Each typed invocation materializes and freezes parsed arguments, assigns an opaque correlation token, and runs policy and dispatch. A pre-execute denial may attach `ToolErrorInfo` beside its model-facing reason; the native and PTC durable projections preserve the structured name, code, and optional user-facing reason without adding that detail to model content. Cancellation is cooperative and quiescent: every tool body receives the caller-owned `exec.signal` and must observe it; cancellation before body invocation is `ABORTED_BEFORE_DISPATCH`, after invocation it replaces only a successful outcome with `ABORTED`, and a thrown signal reason or `Error` named `AbortError` without `HarnessError` identity keeps its message but carries `ABORTED`. A `tools/execute` wrapper that throws such a value after caller cancellation is classified the same way, as `ABORTED_BEFORE_DISPATCH` when the body never started. Denials, other wrapper failures, tool failures, post-policy failures, and timeout-owned `TOOL_TIMEOUT` remain more specific. Unknown and throwing tools become structured errors (`UNKNOWN_TOOL`), so a call fails without ending the turn.
+packages/core/scope/src/index.ts:104:/** A minted registration scope and its quiescent disposal boundaries. */
+packages/terminal/terminal-bash/tests/index.spec.ts:175:    const quiescent = Promise.withResolvers<undefined>()
+packages/terminal/terminal-bash/tests/index.spec.ts:178:      terminate: vi.fn(() => quiescent.promise),
+packages/terminal/terminal-bash/tests/index.spec.ts:202:    quiescent.resolve(undefined)
+packages/terminal/terminal/README.md:12:`dsh-terminal` provides persistent, owner-scoped terminal sessions to the harness: a session keeps shell or REPL state across tool calls, and every operation is fenced to the exact agent that created it. It provides the `ctx.terminals` service, which mints opaque session ids, routes session creation through registered backends, and waits for quiescent cleanup when an owner or the service disposes. It defines no terminal mechanics itself: backends such as the shipped `dsh-terminal-bash` own spawning and readiness, and the model-facing tools in `dsh-tool-terminal` own presentation. Sessions are process-local: they do not survive a harness restart.
+packages/terminal/terminal/README.md:88:- Caller cancellation keeps its exact `AbortSignal.reason`; `kill()` and disposal resolve only after the backend's captured process tree is quiescent.
+packages/terminal/terminal/src/index.ts:261:   * Close one owned session and remove it only after quiescent backend cleanup.
+packages/extensions/tool-cordis/src/api-catalog.ts:4496:        returns: 'acknowledgement that the cancel signal was admitted, not that the target is quiescent.',
+packages/extensions/tool-cordis/src/api-catalog.ts:4735:        description: 'Close one owned session and remove it only after quiescent backend cleanup.',
+packages/extensions/tool-cordis/src/api-catalog.ts:4915:    summary: 'One Host service with explicit routing, cancellation and quiescent unload.',
+packages/extensions/tool-cordis/src/api-catalog.ts:4916:    description: 'One Host service with explicit routing, cancellation and quiescent unload.',
+packages/subprocess/subprocess/README.md:70:Termination and waiting use one provider-managed range. `terminate()` starts the provider's documented procedure, is idempotent, and becomes a no-op after that range is empty; the request's abort signal starts the same procedure. `waitForExit()` observes the same range and resolves only after the provider proves it quiescent, so direct command completion does not hide a surviving descendant. It rejects when the selected owner can no longer prove quiescence. Providers document their native owners and weaker fallbacks; callers own deadlines, teardown ladders, and cause classification.
+packages/subprocess/subprocess-local/tests/terminal.spec.ts:521:    const quiescent = handle.terminate()
+packages/subprocess/subprocess-local/tests/terminal.spec.ts:522:    expect(handle.terminate()).toBe(quiescent)
+packages/subprocess/subprocess-local/tests/terminal.spec.ts:529:    await quiescent
+packages/subprocess/subprocess-local/tests/terminal.spec.ts:690:    const quiescent = handle.terminate()
+packages/subprocess/subprocess-local/tests/terminal.spec.ts:692:    await quiescent
+packages/subprocess/subprocess-local/tests/terminal.spec.ts:764:    const quiescent = handle.terminate()
+packages/subprocess/subprocess-local/tests/terminal.spec.ts:770:    await quiescent
+packages/subprocess/subprocess-local/tests/process-inspector.spec.ts:116:  it('treats zombie-only process groups as quiescent and fails closed when unobservable', () => {
+packages/subprocess/subprocess-local/tests/process-inspector.spec.ts:193:    // view and the signal fence report it quiescent once the state changes.
+packages/subprocess/subprocess-local/tests/spawn.spec.ts:995:    // Teardown itself waited for the survivor to become quiescent.
+packages/subprocess/subprocess-local/tests/spawn.spec.ts:1218:  it('treats a vanished group probe as quiescent without signalling', async () => {
+packages/subprocess/subprocess-local/src/terminal.ts:74:  private quiescent = false
+packages/subprocess/subprocess-local/src/terminal.ts:167:    let state: SubprocessTerminalActivity['state'] = this.quiescent ? 'idle' : 'unknown'
+packages/subprocess/subprocess-local/src/terminal.ts:169:    if (!this.quiescent) {
+packages/subprocess/subprocess-local/src/terminal.ts:226:      this.quiescent = true
+packages/subprocess/subprocess-local/src/process-inspector.ts:50:   * Return whether the exact identity was a non-quiescent process.
+packages/subprocess/subprocess-local/src/process-inspector.ts:75:   * Return whether the exact identity is a non-quiescent process right now.
+packages/subprocess/subprocess-local/src/process-inspector.ts:218:    if (known?.pgrp === processGroupId && !quiescent(known.state)) return knownMember
+packages/subprocess/subprocess-local/src/process-inspector.ts:232:    if (!quiescent(stat.state)) return stat.pid
+packages/subprocess/subprocess-local/src/process-inspector.ts:391:function quiescent(state: string | undefined): boolean {
+packages/subprocess/subprocess-local/src/process-inspector.ts:413:    return row?.started === identity.started && !quiescent(row.state)
+packages/subprocess/subprocess-local/src/process-inspector.ts:474:    return stat?.started === identity.started && !quiescent(stat.state)
+packages/ssh/subprocess-ssh/tests/process-behavior.spec.ts:243:    const quiescent = handle.waitForExit()
+packages/ssh/subprocess-ssh/tests/process-behavior.spec.ts:247:    expect(await quiescent).toBe(true)
+packages/ssh/subprocess-ssh/tests/process-behavior.spec.ts:256:    const quiescent = handle.waitForExit()
+packages/ssh/subprocess-ssh/tests/process-behavior.spec.ts:258:    expect(await quiescent).toBe(true)
+packages/ssh/subprocess-ssh/src/index.ts:38:  private quiescent = false
+packages/ssh/subprocess-ssh/src/index.ts:158:    if (this.quiescent || this.termination !== undefined) return
+packages/ssh/subprocess-ssh/src/index.ts:162:        this.quiescent = true
+packages/ssh/subprocess-ssh/src/index.ts:179:    if (this.quiescent) return true
+packages/ssh/subprocess-ssh/src/index.ts:193:      this.quiescent = true
+packages/ssh/subprocess-ssh/src/index.ts:199:    if (result) { this.quiescent = true; this.detachAbort() }
+packages/api/gateway/src/client/remote-stream.ts:73:   * @returns when the active generation and consumer iterator are quiescent.
+packages/api/gateway/src/client/snapshot-stream.ts:58:   * Permanently stop the stream and wait for its consumer to become quiescent.
+packages/test-support/client-runtime/src/fixtures.ts:63: * A complete quiescent Session Controller snapshot.
+packages/jobs/jobs-local/src/index.ts:700:    // Detach cross-fiber owner effects after the shared store is quiescent.
+packages/acp/acp/README.md:118:Each session module owns its Agent handle, MCP mounts, future and turn-pinned model selections, prompt slot, update chain, and memoized close operation. Explicit close, client disconnect, and Cordis disposal use the same quiescent teardown: stop new work, cancel prompt admission and Agent activity, drain committed updates, dispose continuable descendants child-first, flush persistence, and release the owned Agent scope. A session close leaves persisted state available for list and resume, and other sessions or frontends sharing the Context remain untouched.
+packages/acp/acp/src/session.ts:91: * and memoized quiescent teardown.
+packages/acp/acp/src/session.ts:416:   * @returns the shared quiescent teardown promise.
+packages/subagent/subagent-acp/tests/subagent-acp.spec.ts:27: * mapping, cancellation, and quiescent disposal are all exercised end to end.
+packages/subagent/subagent-acp/README.md:69:A spawn, initialization, or new-session failure rejects before publication, ordinarily after the managed range is proven quiescent. If cleanup also fails, the rejection preserves ordered safe startup and teardown facts without claiming whole-range quiescence. Non-cancellation errors expose only fixed provider, stage, and category facts; the original failure stays on the internal cause chain and in Host diagnostics. After publication, a prompt, transport, or early-process failure resolves as `error` with a safe diagnostic, while local cancellation resolves as `aborted` without failure detail.
+packages/subagent/subagent-acp/src/run.ts:3: * quiescent disposal.
+packages/subagent/subagent-spawn-in-process/src/index.ts:5: * reusing the agent factory's quiescent teardown.
+packages/subagent/subagent-claude-code/tests/real-product.spec.ts:558:  it('settles cancellation and leaves the real SDK-spawned CLI tree quiescent', async () => {
+packages/subagent/subagent-claude-code/src/run.ts:265: * subprocess owner to prove it is quiescent.
+packages/subagent/subagent/src/index.ts:515:   * @returns acknowledgement that the cancel signal was admitted, not that the target is quiescent.
+packages/subagent/subagent-codex/tests/real-product.spec.ts:519:  it('settles cancellation locally and leaves the real app-server tree quiescent', async () => {
+packages/subagent/subagent-codex/src/run.ts:186: * subprocess owner to prove it is quiescent.
+packages/subagent/subagent-dsh-sdk/tests/subagent-dsh-sdk.spec.ts:7: * quiescent disposal are all exercised end to end. No model, no key.
+packages/subagent/subagent-dsh-sdk/src/run.ts:4: * cancellation and quiescent disposal. It publishes after the child

@@ -1,0 +1,964 @@
+--- rust/apps/web/src/webhost/mod.rs
+     1	//! Browser-facing Axum host assembly.
+     2	//!
+     3	//! This module composes the integrated webserver, frontend-static,
+     4	//! authentication-token, and Typert Gateway owners. It does not implement a
+     5	//! second protocol: unary requests use the canonical Connection envelope and
+     6	//! streams use the Gateway mux at `/api/remote.mux`.
+     7	
+     8	pub mod admission;
+     9	pub mod assets;
+    10	pub mod remote_events;
+    11	pub mod remote_mux;
+    12	pub mod security;
+    13	pub mod unary_api;
+    14	pub mod upload_api;
+    15	
+    16	use std::future::Future;
+    17	use std::io;
+    18	use std::net::SocketAddr;
+    19	use std::sync::Arc;
+    20	
+    21	use axum::{Json, Router, extract::State, routing::get};
+    22	use dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime;
+    23	use dsh_api_gateway::units::u001::stream_server::RemoteStreamMuxServerOptions;
+    24	use dsh_bundle_web_app::units::u099c::{WebAppConfig, WebServerFacts, validate_web_mount};
+    25	use dsh_client_connection_trust::assert_trusted_authority;
+    26	use dsh_client_file_upload::units::u167a::{FILE_UPLOAD_PATH, FileUploadIntake};
+    27	use dsh_host::{Lifecycle, TlsListener, load_tls_server_config};
+    28	use dsh_host_authentication_token::units::u010c::{
+    29	    CapturedResponse, Config as AuthenticationConfig, CredentialProviderFacade, ProcessOwner,
+    30	    ResponseHeaderValue,
+    31	};
+    32	use dsh_host_webserver::units::u007c::{
+    33	    READY_MARKUP, RegistrationGuard, TlsConfig as WebTlsConfig, WebCompression, WebServer,
+    34	    WebServerConfig,
+    35	};
+    36	use serde_json::{Value, json};
+    37	
+    38	use admission::AdmissionController;
+    39	
+    40	pub use assets::{
+    41	    APPLE_TOUCH_ICON_FILE, BootConfigInjectionHook, ConsumedManifestIcon, FAVICON_DARK_FILE,
+    42	    FAVICON_LIGHT_FILE, WEB_ASSET_MANIFEST_FILE, WebAssetError, WebAssetManifest, WebAssets,
+    43	    WebIconPurpose, WebManifestIcon, boot_config_injection, boot_config_injection_hook,
+    44	    dynamic_boot_config_injection_hook, host_boot_config, load_web_assets,
+    45	    oracle_web_asset_manifest, parse_icon_sizes, parse_web_asset_manifest,
+    46	    prepend_boot_config_injection, register_boot_config_injection,
+    47	    register_dynamic_boot_config_injection, validate_fixed_favicons, validate_index_asset_links,
+    48	};
+    49	pub use security::{
+    50	    WEB_SHELL_CSP, WEB_SHELL_SECURITY_HEADERS, WebSecurityHeaders, inline_style_boot_error,
+    51	    validate_no_unsafe_inline, validate_shell_html,
+    52	};
+    53	
+    54	use assets::AssetService;
+    55	
+    56	/// Browser host configuration. Bind addresses remain concrete literals;
+    57	/// wildcard exposure is rejected before a socket is opened.
+    58	#[derive(Clone, Debug)]
+    59	pub struct WebHostConfig {
+    60	    pub bind: SocketAddr,
+    61	    pub dist_index: Option<String>,
+    62	    pub tls: Option<WebTlsConfig>,
+    63	    pub trusted_hosts: Vec<String>,
+    64	    pub cookie_max_age_days: u64,
+    65	    pub websocket: RemoteStreamMuxServerOptions,
+    66	    pub app: WebAppConfig,
+    67	}
+    68	
+    69	impl Default for WebHostConfig {
+    70	    fn default() -> Self {
+    71	        Self {
+    72	            bind: SocketAddr::from(([127, 0, 0, 1], 3080)),
+    73	            dist_index: None,
+    74	            tls: None,
+    75	            trusted_hosts: Vec::new(),
+    76	            cookie_max_age_days: 30,
+    77	            websocket: RemoteStreamMuxServerOptions {
+    78	                // Axum 0.8 exposes no permessage-deflate negotiation control.
+    79	                // The host therefore explicitly runs without the extension;
+    80	                // `validate` rejects attempts to claim otherwise.
+    81	                compression: false,
+    82	                ..RemoteStreamMuxServerOptions::default()
+    83	            },
+    84	            app: WebAppConfig::default(),
+    85	        }
+    86	    }
+    87	}
+    88	
+    89	impl WebHostConfig {
+    90	    /// Ephemeral loopback configuration for tests and supervised desktop use.
+    91	    pub fn ephemeral() -> Self {
+    92	        Self {
+    93	            bind: SocketAddr::from(([127, 0, 0, 1], 0)),
+    94	            ..Self::default()
+    95	        }
+    96	    }
+    97	
+    98	    fn host_text(&self) -> String {
+    99	        self.bind.ip().to_string()
+   100	    }
+   101	
+   102	    fn webserver_config(&self) -> WebServerConfig {
+   103	        WebServerConfig {
+   104	            host: self.host_text(),
+   105	            port: self.bind.port(),
+   106	            tls: self.tls.clone(),
+   107	            compression: WebCompression::None,
+   108	            compression_level: 1,
+   109	            compression_threshold_bytes: 1024,
+   110	        }
+   111	    }
+   112	
+   113	    fn validate(&self) -> Result<(), WebHostError> {
+   114	        dsh_host_webserver::units::u007c::validate_config(&self.webserver_config())?;
+   115	        for entry in &self.trusted_hosts {
+   116	            assert_trusted_authority(entry).map_err(WebHostError::InvalidTrustedHost)?;
+   117	        }
+   118	        AuthenticationConfig::resolve(Some(self.cookie_max_age_days))?;
+   119	        if self.websocket.compression {
+   120	            return Err(WebHostError::UnsupportedCompression);
+   121	        }
+   122	        let facts = WebServerFacts {
+   123	            host: self.host_text(),
+   124	            protocol: if self.tls.is_some() {
+   125	                "https:"
+   126	            } else {
+   127	                "http:"
+   128	            }
+   129	            .to_owned(),
+   130	            origin: String::new(),
+   131	        };
+   132	        validate_web_mount(&self.app, &facts).map_err(WebHostError::InvalidMount)?;
+   133	        Ok(())
+   134	    }
+   135	}
+   136	
+   137	/// Host assembly failures are configuration or lifecycle failures, never
+   138	/// silent partially authenticated composition.
+   139	#[derive(Debug, thiserror::Error)]
+   140	pub enum WebHostError {
+   141	    #[error(transparent)]
+   142	    Webserver(#[from] dsh_host_webserver::units::u007c::WebServerError),
+   143	    #[error("{0}")]
+   144	    InvalidTrustedHost(String),
+   145	    #[error(transparent)]
+   146	    Authentication(#[from] dsh_host_authentication_token::units::u010c::AuthenticationTokenError),
+   147	    #[error("{0}")]
+   148	    InvalidMount(String),
+   149	    #[error("webhost: static fallback registration failed: {0}")]
+   150	    StaticRegistration(String),
+   151	    #[error(
+   152	        "webhost: permessage-deflate is not configurable through Axum 0.8; set websocket.compression to false"
+   153	    )]
+   154	    UnsupportedCompression,
+   155	}
+   156	
+   157	struct BoundLifecycle<'a>(&'a Lifecycle);
+   158	
+   159	impl Drop for BoundLifecycle<'_> {
+   160	    fn drop(&mut self) {
+   161	        self.0.mark_stopped();
+   162	    }
+   163	}
+   164	
+   165	/// Shared state behind the Axum router. Optional seats make the composition
+   166	/// seam explicit: an isolated shell contains only lifecycle/health, while the
+   167	/// browser product adds admission, assets, unary RPC, and the Remote mux.
+   168	pub struct WebHostState {
+   169	    config: WebHostConfig,
+   170	    lifecycle: Lifecycle,
+   171	    webserver: Arc<WebServer>,
+   172	    admission: Option<Arc<AdmissionController>>,
+   173	    gateway: Option<Arc<TypertGatewayRuntime>>,
+   174	    file_uploads: Option<Arc<dyn FileUploadIntake>>,
+   175	    assets: Option<Arc<AssetService>>,
+   176	    _static_seat: tokio::sync::Mutex<Option<RegistrationGuard>>,
+   177	    _boot_config_seat: Option<RegistrationGuard>,
+   178	    _strict_index_seat: Option<RegistrationGuard>,
+   179	}
+   180	
+   181	impl WebHostState {
+   182	    /// Construct the isolated shell used to prove the router composition seam
+   183	    /// before product routes are installed.
+   184	    pub fn isolated(config: WebHostConfig) -> Result<Arc<Self>, WebHostError> {
+   185	        Self::compose(config, None, None, None).map(|(state, _)| state)
+   186	    }
+   187	
+   188	    /// Construct the browser host around its canonical Gateway runtime and
+   189	    /// credential provider. The authentication unit owns key generation,
+   190	    /// cookie cryptography, token exchange, and cookie retention.
+   191	    pub async fn production(
+   192	        config: WebHostConfig,
+   193	        gateway: Arc<TypertGatewayRuntime>,
+   194	        process_owner: &ProcessOwner,
+   195	        credentials: &dyn CredentialProviderFacade,
+   196	    ) -> Result<Arc<Self>, WebHostError> {
+   197	        let admission = AdmissionController::create(&config, process_owner, credentials).await?;
+   198	        Self::compose(config, Some(gateway), Some(admission), None).map(|(state, _)| state)
+   199	    }
+   200	
+   201	    /// Construct with an existing admission owner; integration tests use this
+   202	    /// to inject deterministic clocks and peer fixtures without reimplementing
+   203	    /// cryptographic behavior.
+   204	    pub fn with_admission(
+   205	        config: WebHostConfig,
+   206	        gateway: Option<Arc<TypertGatewayRuntime>>,
+   207	        admission: Option<Arc<AdmissionController>>,
+   208	    ) -> Result<Arc<Self>, WebHostError> {
+   209	        Self::compose(config, gateway, admission, None).map(|(state, _)| state)
+   210	    }
+   211	
+   212	    /// Construct with the canonical upload intake seat installed. The upload
+   213	    /// service owner supplies the implementation; the web host owns only its
+   214	    /// authenticated exact transport route.
+   215	    pub fn with_admission_and_uploads(
+   216	        config: WebHostConfig,
+   217	        gateway: Option<Arc<TypertGatewayRuntime>>,
+   218	        admission: Option<Arc<AdmissionController>>,
+   219	        file_uploads: Option<Arc<dyn FileUploadIntake>>,
+   220	    ) -> Result<Arc<Self>, WebHostError> {
+   221	        Self::compose(config, gateway, admission, file_uploads).map(|(state, _)| state)
+   222	    }
+   223	
+   224	    fn compose(
+   225	        config: WebHostConfig,
+   226	        gateway: Option<Arc<TypertGatewayRuntime>>,
+   227	        admission: Option<Arc<AdmissionController>>,
+   228	        file_uploads: Option<Arc<dyn FileUploadIntake>>,
+   229	    ) -> Result<(Arc<Self>, Option<Arc<AssetService>>), WebHostError> {
+   230	        config.validate()?;
+   231	        let webserver = WebServer::new(config.webserver_config())?;
+   232	        let mut static_seat = None;
+   233	        let mut assets = None;
+   234	        let mut boot_config_seat = None;
+   235	        let mut strict_index_seat = None;
+   236	        if let Some(dist_index) = config.dist_index.clone() {
+   237	            boot_config_seat = Some(assets::register_dynamic_boot_config_injection(&webserver));
+   238	            // The lower webserver compatibility renderer always appends the
+   239	            // oracle's inline readiness settlement. This host's product CSP is
+   240	            // strict and the Rust/WASM entry is directly module-loaded, so the
+--- rust/apps/web/src/webhost/unary_api.rs
+     1	//! Canonical unary `POST /api/<endpoint>` bridge.
+     2	
+     3	use std::sync::Arc;
+     4	
+     5	use super::WebHostState;
+     6	use axum::body::{Body, to_bytes};
+     7	use axum::extract::State;
+     8	use axum::http::{HeaderValue, Request, Response, StatusCode, header};
+     9	use axum::response::IntoResponse;
+    10	use dsh_api_gateway::error::RemoteFailure as WireRemoteFailure;
+    11	use dsh_api_gateway::ids::RpcId;
+    12	use dsh_api_gateway::unary::{
+    13	    API_PATH, DEFAULT_MAX_REQUEST_BODY_BYTES, RpcResult, ServerResponse, ServerResponseBody,
+    14	    UnaryHttpRejection, check_unary_http, parse_body, parse_client_request,
+    15	};
+    16	
+    17	fn rejection_response(rejection: UnaryHttpRejection) -> Response<Body> {
+    18	    let mut response = (
+    19	        StatusCode::from_u16(rejection.status()).unwrap(),
+    20	        rejection.body(),
+    21	    )
+    22	        .into_response();
+    23	    if rejection.closes_connection() {
+    24	        response
+    25	            .headers_mut()
+    26	            .insert(header::CONNECTION, HeaderValue::from_static("close"));
+    27	    }
+    28	    response
+    29	}
+    30	
+    31	fn wire_failure(failure: dsh_api_gateway::units::u001::error::RemoteFailure) -> WireRemoteFailure {
+    32	    WireRemoteFailure {
+    33	        code: failure.code,
+    34	        message: failure.message,
+    35	        details: failure.details,
+    36	    }
+    37	}
+    38	
+    39	fn json_response(text: String) -> Response<Body> {
+    40	    ([(header::CONTENT_TYPE, "application/json")], text).into_response()
+    41	}
+    42	
+    43	fn multipart_response(parts: Vec<(String, bytes::Bytes)>, metadata: String) -> Response<Body> {
+    44	    let boundary = format!("----dsh-rpc-{}", uuid::Uuid::new_v4().simple());
+    45	    let mut body = Vec::new();
+    46	    for (name, bytes) in parts {
+    47	        body.extend_from_slice(format!("--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\nContent-Type: application/octet-stream\r\n\r\n").as_bytes());
+    48	        body.extend_from_slice(&bytes);
+    49	        body.extend_from_slice(b"\r\n");
+    50	    }
+    51	    body.extend_from_slice(format!("--{boundary}\r\nContent-Disposition: form-data; name=\"metadata\"\r\nContent-Type: application/json\r\n\r\n").as_bytes());
+    52	    body.extend_from_slice(metadata.as_bytes());
+    53	    body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+    54	    (
+    55	        [(
+    56	            header::CONTENT_TYPE,
+    57	            format!("multipart/form-data; boundary={boundary}"),
+    58	        )],
+    59	        body,
+    60	    )
+    61	        .into_response()
+    62	}
+    63	
+    64	fn server_response(response: ServerResponse) -> Response<Body> {
+    65	    match response.encode() {
+    66	        ServerResponseBody::Json(text) => json_response(text),
+    67	        ServerResponseBody::Multipart { parts, metadata } => multipart_response(parts, metadata),
+    68	    }
+    69	}
+    70	
+    71	/// Reconciled unary path: root Connection envelopes and failure shapes are
+    72	/// parsed/framed here, while method dispatch is the canonical u001
+    73	/// TypertGatewayRuntime. No parallel REST or SSE protocol is introduced.
+    74	pub async fn handle(
+    75	    State(state): State<Arc<WebHostState>>,
+    76	    request: Request<Body>,
+    77	) -> Response<Body> {
+    78	    let (parts, body) = request.into_parts();
+    79	    let target = parts
+    80	        .uri
+    81	        .path_and_query()
+    82	        .map(|value| value.as_str().to_owned())
+    83	        .unwrap_or_else(|| parts.uri.path().to_owned());
+    84	    let Some(admission) = state.admission().cloned() else {
+    85	        return StatusCode::NOT_FOUND.into_response();
+    86	    };
+    87	    let Some(gateway) = state.gateway().cloned() else {
+    88	        return StatusCode::NOT_FOUND.into_response();
+    89	    };
+    90	    if !admission.is_trusted(&parts.method, &target, &parts.headers) {
+    91	        return (StatusCode::FORBIDDEN, "forbidden").into_response();
+    92	    }
+    93	    let peer = match admission
+    94	        .authenticate_api(&parts.method, &target, &parts.headers)
+    95	        .await
+    96	    {
+    97	        Ok(peer) => peer,
+    98	        Err(response) => return response,
+    99	    };
+   100	
+   101	    let content_type = parts
+   102	        .headers
+   103	        .get(header::CONTENT_TYPE)
+   104	        .and_then(|value| value.to_str().ok());
+   105	    let endpoint = match check_unary_http(
+   106	        API_PATH,
+   107	        parts.method.as_str(),
+   108	        parts.uri.path(),
+   109	        content_type,
+   110	    ) {
+   111	        Ok(endpoint) => endpoint.to_owned(),
+   112	        Err(rejection) => return rejection_response(rejection),
+   113	    };
+   114	
+   115	    if let Some(length) = parts
+   116	        .headers
+   117	        .get(header::CONTENT_LENGTH)
+   118	        .and_then(|value| value.to_str().ok())
+   119	        .and_then(|value| value.parse::<usize>().ok())
+   120	        && length > DEFAULT_MAX_REQUEST_BODY_BYTES
+   121	    {
+   122	        return rejection_response(UnaryHttpRejection::PayloadTooLarge);
+   123	    }
+   124	    let bytes = match to_bytes(body, DEFAULT_MAX_REQUEST_BODY_BYTES + 1).await {
+   125	        Ok(bytes) if bytes.len() <= DEFAULT_MAX_REQUEST_BODY_BYTES => bytes,
+   126	        _ => return rejection_response(UnaryHttpRejection::PayloadTooLarge),
+   127	    };
+   128	    let body_json = match parse_body(&bytes) {
+   129	        Ok(value) => value,
+   130	        Err(rejection) => return rejection_response(rejection),
+   131	    };
+   132	    let request = match parse_client_request(&body_json, &endpoint) {
+   133	        Ok(request) => request,
+   134	        Err(response) => return server_response(response),
+   135	    };
+   136	
+   137	    let result = gateway
+   138	        .invoke_carrier(
+   139	            &endpoint,
+   140	            &request.payload,
+   141	            peer.gateway.clone(),
+   142	            peer.gateway.signal.clone(),
+   143	        )
+   144	        .await;
+   145	    let result = match result {
+   146	        Ok(dsh_api_gateway::units::u001::host_api::CarrierUnaryResult::Value {
+   147	            value,
+   148	            attachments,
+   149	        }) => RpcResult::Ok {
+   150	            value: Some(value),
+   151	            attachments,
+   152	        },
+   153	        Ok(dsh_api_gateway::units::u001::host_api::CarrierUnaryResult::Absent) => RpcResult::Ok {
+   154	            value: None,
+   155	            attachments: Vec::new(),
+   156	        },
+   157	        Err(failure) => RpcResult::Err(wire_failure(failure)),
+   158	    };
+   159	    server_response(ServerResponse {
+   160	        rpc_id: RpcId::new_unchecked(request.rpc_id.as_str()),
+   161	        result,
+   162	    })
+   163	}
+   164	
+   165	#[cfg(test)]
+   166	mod tests {
+   167	    use super::*;
+   168	    use serde_json::{Map, json};
+   169	
+   170	    #[test]
+   171	    fn failure_conversion_preserves_wire_fields() {
+   172	        let mut details = Map::new();
+   173	        details.insert("endpoint".into(), json!("a/b"));
+   174	        let failure = wire_failure(
+   175	            dsh_api_gateway::units::u001::error::RemoteFailure::with_details(
+   176	                "gateway/test",
+   177	                "message",
+   178	                details,
+   179	            ),
+   180	        );
+   181	        assert_eq!(failure.code, "gateway/test");
+   182	        assert_eq!(failure.message, "message");
+   183	        assert_eq!(failure.details["endpoint"], json!("a/b"));
+   184	    }
+   185	
+   186	    #[test]
+   187	    fn oversize_rejection_closes_connection() {
+   188	        let response = rejection_response(UnaryHttpRejection::PayloadTooLarge);
+   189	        assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
+   190	        assert_eq!(response.headers()[header::CONNECTION], "close");
+   191	    }
+   192	}
+   193	
+   194	#[cfg(test)]
+   195	mod host_tests {
+   196	    use super::*;
+   197	    use crate::webhost::admission::AdmissionController;
+   198	    use crate::webhost::{WebHostConfig, WebHostState, router};
+   199	    use async_trait::async_trait;
+   200	    use axum::body::Body;
+   201	    use axum::http::header;
+   202	    use axum::http::{Request, StatusCode};
+   203	    use dsh_api_gateway::units::u001::gateway::{
+   204	        RegisteredRemoteMethod, RemoteMethodHandler, TypertGatewayDispatcher,
+   205	    };
+   206	    use dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime;
+   207	    use dsh_api_gateway::units::u001::host_events::RemoteEventBroker;
+   208	    use dsh_api_gateway::units::u001::types::{
+   209	        InvocationDescriptor, InvocationReceiver, TypertCodec,
+   210	    };
+   211	    use dsh_host_authentication_token::units::u010c::{
+   212	        AuthenticationTokenRuntime, Config as AuthConfig, CredentialProviderFacade,
+   213	        InMemoryCredentialProvider, ProcessOwner,
+   214	    };
+   215	    use serde_json::json;
+   216	    use tower::Service;
+   217	    use url::Url;
+   218	
+   219	    struct Echo;
+   220	
+   221	    #[async_trait]
+   222	    impl RemoteMethodHandler for Echo {
+   223	        async fn invoke(
+   224	            &self,
+   225	            _args: Vec<serde_json::Value>,
+   226	            _invocation: Arc<dsh_api_gateway::units::u001::gateway::GatewayInvocation>,
+   227	        ) -> Result<serde_json::Value, dsh_api_gateway::units::u001::error::RemoteFailure> {
+   228	            Ok(json!({"answer": 42}))
+   229	        }
+   230	    }
+   231	
+   232	    struct Binary;
+   233	
+   234	    #[async_trait]
+   235	    impl RemoteMethodHandler for Binary {
+   236	        async fn invoke(
+   237	            &self,
+   238	            _args: Vec<serde_json::Value>,
+   239	            _invocation: Arc<dsh_api_gateway::units::u001::gateway::GatewayInvocation>,
+   240	        ) -> Result<serde_json::Value, dsh_api_gateway::units::u001::error::RemoteFailure> {
+--- rust/apps/web/src/webhost/remote_mux.rs
+     1	//! Axum WebSocket upgrade composition for the canonical Remote stream mux.
+     2	
+     3	use std::pin::Pin;
+     4	use std::sync::Arc;
+     5	use std::task::{Context, Poll};
+     6	
+     7	use axum::extract::State;
+     8	use axum::extract::ws::{CloseFrame, Message as AxumMessage, WebSocket, WebSocketUpgrade};
+     9	use axum::http::{HeaderMap, Method, Response, StatusCode, Uri};
+    10	use axum::response::IntoResponse;
+    11	use dsh_api_gateway::units::u001::stream_server::serve_remote_stream_mux_framed;
+    12	use futures::{Sink, Stream};
+    13	use tokio_tungstenite::tungstenite;
+    14	use tokio_tungstenite::tungstenite::Message as WireMessage;
+    15	
+    16	use super::WebHostState;
+    17	
+    18	fn incoming(message: AxumMessage) -> Option<WireMessage> {
+    19	    match message {
+    20	        AxumMessage::Text(text) => Some(WireMessage::Text(text.as_str().into())),
+    21	        AxumMessage::Binary(bytes) => Some(WireMessage::Binary(bytes)),
+    22	        AxumMessage::Ping(bytes) => Some(WireMessage::Ping(bytes)),
+    23	        AxumMessage::Pong(bytes) => Some(WireMessage::Pong(bytes)),
+    24	        AxumMessage::Close(frame) => Some(WireMessage::Close(frame.map(|frame| {
+    25	            tungstenite::protocol::CloseFrame {
+    26	                code: tungstenite::protocol::frame::coding::CloseCode::from(frame.code),
+    27	                reason: frame.reason.as_str().into(),
+    28	            }
+    29	        }))),
+    30	    }
+    31	}
+    32	
+    33	fn outgoing(message: WireMessage) -> Option<AxumMessage> {
+    34	    match message {
+    35	        WireMessage::Text(text) => Some(AxumMessage::Text(text.as_str().into())),
+    36	        WireMessage::Binary(bytes) => Some(AxumMessage::Binary(bytes)),
+    37	        WireMessage::Ping(bytes) => Some(AxumMessage::Ping(bytes)),
+    38	        WireMessage::Pong(bytes) => Some(AxumMessage::Pong(bytes)),
+    39	        WireMessage::Close(frame) => Some(AxumMessage::Close(frame.map(|frame| CloseFrame {
+    40	            code: frame.code.into(),
+    41	            reason: frame.reason.as_str().into(),
+    42	        }))),
+    43	        WireMessage::Frame(_) => None,
+    44	    }
+    45	}
+    46	
+    47	/// Stream+Sink adapter over Axum's upgraded socket. The canonical mux still
+    48	/// owns frame interpretation, ordering, heartbeats, close behavior, logical
+    49	/// stream cancellation, and backpressure; this type is only the carrier seam.
+    50	struct AxumMuxSocket {
+    51	    socket: WebSocket,
+    52	}
+    53	
+    54	impl Unpin for AxumMuxSocket {}
+    55	
+    56	impl Stream for AxumMuxSocket {
+    57	    type Item = Result<WireMessage, axum::Error>;
+    58	
+    59	    fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+    60	        loop {
+    61	            return match Pin::new(&mut self.socket).poll_next(cx) {
+    62	                Poll::Ready(Some(Ok(message))) => match incoming(message) {
+    63	                    Some(message) => Poll::Ready(Some(Ok(message))),
+    64	                    None => continue,
+    65	                },
+    66	                Poll::Ready(Some(Err(error))) => Poll::Ready(Some(Err(error))),
+    67	                Poll::Ready(None) => Poll::Ready(None),
+    68	                Poll::Pending => Poll::Pending,
+    69	            };
+    70	        }
+    71	    }
+    72	}
+    73	
+    74	impl Sink<WireMessage> for AxumMuxSocket {
+    75	    type Error = axum::Error;
+    76	
+    77	    fn poll_ready(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Result<(), Self::Error>> {
+    78	        Pin::new(&mut self.socket).poll_ready(cx)
+    79	    }
+    80	
+    81	    fn start_send(mut self: Pin<&mut Self>, item: WireMessage) -> Result<(), Self::Error> {
+    82	        let Some(item) = outgoing(item) else {
+    83	            return Ok(());
+    84	        };
+    85	        Pin::new(&mut self.socket).start_send(item)
+    86	    }
+    87	
+    88	    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Result<(), Self::Error>> {
+    89	        Pin::new(&mut self.socket).poll_flush(cx)
+    90	    }
+    91	
+    92	    fn poll_close(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Result<(), Self::Error>> {
+    93	        Pin::new(&mut self.socket).poll_close(cx)
+    94	    }
+    95	}
+    96	
+    97	/// Mount `/api/remote.mux` as a WebSocket upgrade. Admission is decided before
+    98	/// the successful upgrade response; the admitted Peer object is then moved into
+    99	/// the socket task and cannot be swapped by later cookies or headers.
+   100	pub async fn handle(
+   101	    State(state): State<Arc<WebHostState>>,
+   102	    method: Method,
+   103	    headers: HeaderMap,
+   104	    uri: Uri,
+   105	    ws: WebSocketUpgrade,
+   106	) -> Response<axum::body::Body> {
+   107	    let target = uri
+   108	        .path_and_query()
+   109	        .map(|value| value.as_str().to_owned())
+   110	        .unwrap_or_else(|| uri.path().to_owned());
+   111	    let Some(admission) = state.admission().cloned() else {
+   112	        return StatusCode::NOT_FOUND.into_response();
+   113	    };
+   114	    let Some(gateway) = state.gateway().cloned() else {
+   115	        return StatusCode::NOT_FOUND.into_response();
+   116	    };
+   117	    if !admission.is_trusted(&method, &target, &headers) {
+   118	        return (StatusCode::FORBIDDEN, "forbidden").into_response();
+   119	    }
+   120	    let peer = match admission
+   121	        .admit_mux_upgrade(&method, &target, &headers)
+   122	        .await
+   123	    {
+   124	        Ok(peer) => peer,
+   125	        Err(response) => return response,
+   126	    };
+   127	
+   128	    let options = state.config().websocket;
+   129	    // Axum 0.8 deliberately exposes no permessage-deflate configuration. The
+   130	    // webhost therefore rejects compression=true at configuration time instead
+   131	    // of silently claiming extension support. Canonical mux behavior itself is
+   132	    // independent of that extension and remains in the Gateway owner.
+   133	    let api = peer.api.clone();
+   134	    let failed_api = api.clone();
+   135	    let failed_admission = admission.clone();
+   136	    let gateway_peer = peer.gateway.clone();
+   137	    let ws = ws.on_failed_upgrade(move |_| {
+   138	        if let Some(api) = failed_api {
+   139	            tokio::spawn(async move {
+   140	                failed_admission.release_api_socket(&api).await;
+   141	            });
+   142	        }
+   143	    });
+   144	    ws.write_buffer_size(128 * 1024)
+   145	        .max_write_buffer_size(options.stream_outbox_bytes + 128 * 1024)
+   146	        .on_upgrade(move |socket| {
+   147	            let gateway = gateway.clone();
+   148	            let admission = admission.clone();
+   149	            async move {
+   150	                serve_remote_stream_mux_framed(
+   151	                    AxumMuxSocket { socket },
+   152	                    gateway,
+   153	                    gateway_peer,
+   154	                    options,
+   155	                )
+   156	                .await;
+   157	                if let Some(api) = api {
+   158	                    admission.release_api_socket(&api).await;
+   159	                }
+   160	            }
+   161	        })
+   162	        .into_response()
+   163	}
+   164	
+   165	#[cfg(test)]
+   166	mod tests {
+   167	    use super::*;
+   168	
+   169	    #[test]
+   170	    fn axum_binary_maps_to_wire_binary() {
+   171	        assert!(matches!(
+   172	            incoming(AxumMessage::Binary(bytes::Bytes::from_static(b"x"))),
+   173	            Some(WireMessage::Binary(_))
+   174	        ));
+   175	    }
+   176	
+   177	    #[test]
+   178	    fn wire_close_maps_to_axum_close() {
+   179	        let message = outgoing(WireMessage::Close(Some(
+   180	            tungstenite::protocol::CloseFrame {
+   181	                code: tungstenite::protocol::frame::coding::CloseCode::Policy,
+   182	                reason: "invalid Remote stream request".into(),
+   183	            },
+   184	        )));
+   185	        let Some(AxumMessage::Close(Some(frame))) = message else {
+   186	            panic!("close frame")
+   187	        };
+   188	        assert_eq!(frame.code, 1008);
+   189	        assert_eq!(frame.reason.as_str(), "invalid Remote stream request");
+   190	    }
+   191	}
+   192	
+   193	#[cfg(test)]
+   194	mod integration_tests {
+   195	    use crate::webhost::admission::AdmissionController;
+   196	    use crate::webhost::remote_events::{ForwardedRemoteEvents, activate_forwarded_remote_events};
+   197	    use crate::webhost::{WebHostConfig, WebHostState, serve_until};
+   198	    use dsh_api_gateway::units::u001::gateway::TypertGatewayDispatcher;
+   199	    use dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime;
+   200	    use dsh_api_gateway::units::u001::host_events::RemoteEventBroker;
+   201	    use dsh_host_authentication_token::units::u010c::{
+   202	        AuthenticationTokenRuntime, Config as AuthConfig, CredentialProviderFacade,
+   203	        InMemoryCredentialProvider, ProcessOwner,
+   204	    };
+   205	    use futures::{SinkExt, StreamExt};
+   206	    use std::sync::Arc;
+   207	    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+   208	    use tokio::net::TcpStream;
+   209	    use tokio_tungstenite::tungstenite;
+   210	    use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+   211	    use url::Url;
+   212	
+   213	    async fn running_host() -> (
+   214	        std::net::SocketAddr,
+   215	        String,
+   216	        tokio::sync::oneshot::Sender<()>,
+   217	        tokio::task::JoinHandle<std::io::Result<()>>,
+   218	        ForwardedRemoteEvents,
+   219	    ) {
+   220	        let config = WebHostConfig::ephemeral();
+   221	        let credentials = InMemoryCredentialProvider::default();
+   222	        let auth = AuthenticationTokenRuntime::create(
+   223	            &ProcessOwner::new(),
+   224	            &credentials as &dyn CredentialProviderFacade,
+   225	            AuthConfig::default(),
+   226	        )
+   227	        .await
+   228	        .unwrap();
+   229	        let launch = auth.entry_url("http://127.0.0.1").unwrap().url;
+   230	        let launch = Url::parse(&launch).unwrap();
+   231	        let token = launch
+   232	            .query_pairs()
+   233	            .find(|(name, _)| name == "token")
+   234	            .map(|(_, value)| value.into_owned())
+   235	            .unwrap();
+   236	        let admission = AdmissionController::from_runtime(&config, auth);
+   237	        let gateway = Arc::new(TypertGatewayRuntime::new(
+   238	            TypertGatewayDispatcher::new(),
+   239	            RemoteEventBroker::new(None),
+   240	        ));
+--- rust/apps/web/src/webhost/admission.rs
+     1	//! Browser admission, launch-token exchange, cookie verification, and API peer lifetimes.
+     2	
+     3	use std::collections::HashMap;
+     4	use std::sync::{Arc, Mutex};
+     5	
+     6	use axum::body::Body;
+     7	use axum::extract::State;
+     8	use axum::http::{HeaderMap, Method, Response, StatusCode};
+     9	use axum::response::IntoResponse;
+    10	use dsh_api_gateway::units::u001::types::{
+    11	    CancelToken, Interactions, PeerScope, Principal, PrincipalKind,
+    12	};
+    13	use dsh_client_connection_trust::{
+    14	    ConnectionTrustRequest as TrustFenceRequest, is_trusted_api_request_with_protocol,
+    15	};
+    16	use dsh_host_authentication_token::units::u010c::{
+    17	    ApiMuxAdmission, ApiPeerHandle, AuthenticatedPeer, AuthenticationTokenError,
+    18	    AuthenticationTokenRuntime, CapturedResponse, Config as AuthenticationConfig,
+    19	    ConnectionIndexRequest, ConnectionInteractions, CredentialProviderFacade, PeerId, ProcessOwner,
+    20	    RequestHeaders,
+    21	};
+    22	use dsh_host_webserver::units::u007c::WebPeer;
+    23	
+    24	use super::{WebHostConfig, WebHostState, captured_response};
+    25	
+    26	pub fn headers_vec(headers: &HeaderMap) -> Vec<(String, String)> {
+    27	    headers
+    28	        .iter()
+    29	        .filter_map(|(name, value)| {
+    30	            value
+    31	                .to_str()
+    32	                .ok()
+    33	                .map(|value| (name.as_str().to_ascii_lowercase(), value.to_owned()))
+    34	        })
+    35	        .collect()
+    36	}
+    37	
+    38	fn request_headers(headers: &HeaderMap) -> RequestHeaders {
+    39	    let mut out = RequestHeaders::new();
+    40	    for (name, value) in headers_vec(headers) {
+    41	        if let Some(existing) = out.get(&name).map(str::to_owned) {
+    42	            out.insert(name, format!("{existing}, {value}"));
+    43	        } else {
+    44	            out.insert(name, value);
+    45	        }
+    46	    }
+    47	    out
+    48	}
+    49	
+    50	fn fence_request(method: &Method, target: &str, headers: &HeaderMap) -> TrustFenceRequest {
+    51	    TrustFenceRequest {
+    52	        headers: headers_vec(headers).into_iter().collect(),
+    53	        method: Some(method.as_str().to_owned()),
+    54	        url: Some(target.to_owned()),
+    55	        aborted: false,
+    56	        socket_destroyed: false,
+    57	    }
+    58	}
+    59	
+    60	fn auth_request(method: &Method, target: &str, headers: &HeaderMap) -> ConnectionIndexRequest {
+    61	    ConnectionIndexRequest {
+    62	        headers: request_headers(headers),
+    63	        signal_aborted: false,
+    64	        socket_destroyed: false,
+    65	        method: Some(method.as_str().to_owned()),
+    66	        url: Some(target.to_owned()),
+    67	    }
+    68	}
+    69	
+    70	/// One admitted Remote identity pinned for a unary call or an entire mux
+    71	/// upgrade. `web` is the integrated webserver facade over the same identity.
+    72	#[derive(Clone)]
+    73	pub struct AdmittedPeer {
+    74	    pub gateway: PeerScope,
+    75	    pub web: WebPeer,
+    76	    pub api: Option<Arc<ApiPeerBinding>>,
+    77	}
+    78	
+    79	pub struct ApiPeerBinding {
+    80	    pub handle: Arc<ApiPeerHandle>,
+    81	    pub gateway: PeerScope,
+    82	    pub web: WebPeer,
+    83	}
+    84	
+    85	/// Composition owner. Cryptography, cookie serialization, launch-token
+    86	/// comparison, audience binding, and retention live in
+    87	/// `dsh-host-authentication-token`; this type maps its authenticated facts to
+    88	/// canonical Gateway peers and owns API peer/socket lifetime ordering.
+    89	pub struct AdmissionController {
+    90	    runtime: tokio::sync::Mutex<AuthenticationTokenRuntime>,
+    91	    secure: bool,
+    92	    trusted_hosts: Vec<String>,
+    93	    bind_host: String,
+    94	    browser: AdmittedPeer,
+    95	    api_peers: Mutex<HashMap<String, Arc<ApiPeerBinding>>>,
+    96	}
+    97	
+    98	impl AdmissionController {
+    99	    pub async fn create(
+   100	        config: &WebHostConfig,
+   101	        process_owner: &ProcessOwner,
+   102	        credentials: &dyn CredentialProviderFacade,
+   103	    ) -> Result<Arc<Self>, AuthenticationTokenError> {
+   104	        let runtime = AuthenticationTokenRuntime::create(
+   105	            process_owner,
+   106	            credentials,
+   107	            AuthenticationConfig::resolve(Some(config.cookie_max_age_days))?,
+   108	        )
+   109	        .await?;
+   110	        Ok(Self::from_runtime(config, runtime))
+   111	    }
+   112	
+   113	    pub fn from_runtime(config: &WebHostConfig, runtime: AuthenticationTokenRuntime) -> Arc<Self> {
+   114	        let gateway = PeerScope::owner();
+   115	        let web = WebPeer {
+   116	            id: gateway.id.clone(),
+   117	            signal: tokio_util::sync::CancellationToken::new(),
+   118	        };
+   119	        Arc::new(Self {
+   120	            runtime: tokio::sync::Mutex::new(runtime),
+   121	            secure: config.tls.is_some(),
+   122	            trusted_hosts: config.trusted_hosts.clone(),
+   123	            bind_host: config.bind.ip().to_string(),
+   124	            browser: AdmittedPeer {
+   125	                gateway,
+   126	                web,
+   127	                api: None,
+   128	            },
+   129	            api_peers: Mutex::new(HashMap::new()),
+   130	        })
+   131	    }
+   132	
+   133	    pub fn browser_peer(&self) -> AdmittedPeer {
+   134	        self.browser.clone()
+   135	    }
+   136	
+   137	    /// DNS-rebinding/cross-site fence shared by resources, unary calls, and upgrades.
+   138	    pub fn is_trusted(&self, method: &Method, target: &str, headers: &HeaderMap) -> bool {
+   139	        is_trusted_api_request_with_protocol(
+   140	            &fence_request(method, target, headers),
+   141	            &self.trusted_hosts,
+   142	            Some(&self.bind_host),
+   143	            if self.secure { "https:" } else { "http:" },
+   144	        )
+   145	    }
+   146	
+   147	    /// Authorize the index/token path. A non-Ok response is already complete
+   148	    /// and must be returned without touching the body or logging its token.
+   149	    pub async fn authorize_index(
+   150	        &self,
+   151	        method: &Method,
+   152	        target: &str,
+   153	        headers: &HeaderMap,
+   154	    ) -> Result<AdmittedPeer, Response<Body>> {
+   155	        let request = auth_request(method, target, headers);
+   156	        let mut captured = CapturedResponse::default();
+   157	        let runtime = self.runtime.lock().await;
+   158	        match runtime
+   159	            .auth()
+   160	            .authorize_index(&request, &mut captured, self.secure)
+   161	        {
+   162	            Ok(true) => Ok(self.browser_peer()),
+   163	            Ok(false) => Err(captured_response(captured)),
+   164	            Err(_) => Err(StatusCode::INTERNAL_SERVER_ERROR.into_response()),
+   165	        }
+   166	    }
+   167	
+   168	    /// Authenticate a unary `/api` request. Browser cookies identify the one
+   169	    /// owner peer; API cookies identify only a currently live independent peer.
+   170	    pub async fn authenticate_api(
+   171	        &self,
+   172	        method: &Method,
+   173	        target: &str,
+   174	        headers: &HeaderMap,
+   175	    ) -> Result<AdmittedPeer, Response<Body>> {
+   176	        let request = auth_request(method, target, headers);
+   177	        let authenticated = {
+   178	            let runtime = self.runtime.lock().await;
+   179	            runtime.authenticate(&request, self.secure)
+   180	        };
+   181	        match authenticated {
+   182	            Some(AuthenticatedPeer::Owner) => Ok(self.browser_peer()),
+   183	            Some(AuthenticatedPeer::Api(handle)) => {
+   184	                let id = handle.id().as_str().to_owned();
+   185	                let binding = self
+   186	                    .api_peers
+   187	                    .lock()
+   188	                    .expect("api peer mutex poisoned")
+   189	                    .get(&id)
+   190	                    .cloned();
+   191	                match binding.filter(|binding| Arc::ptr_eq(&binding.handle, &handle)) {
+   192	                    Some(binding) => Ok(AdmittedPeer {
+   193	                        gateway: binding.gateway.clone(),
+   194	                        web: binding.web.clone(),
+   195	                        api: Some(binding),
+   196	                    }),
+   197	                    None => Err(unauthorized()),
+   198	                }
+   199	            }
+   200	            None => Err(unauthorized()),
+   201	        }
+   202	    }
+   203	
+   204	    /// Authenticate and commit the one-active-socket API mux admission.
+   205	    pub async fn admit_mux_upgrade(
+   206	        &self,
+   207	        method: &Method,
+   208	        target: &str,
+   209	        headers: &HeaderMap,
+   210	    ) -> Result<AdmittedPeer, Response<Body>> {
+   211	        let peer = self.authenticate_api(method, target, headers).await?;
+   212	        let Some(api) = peer.api.clone() else {
+   213	            return Ok(peer);
+   214	        };
+   215	        let request = auth_request(method, target, headers);
+   216	        let mut runtime = self.runtime.lock().await;
+   217	        let decision = runtime
+   218	            .admit_api_mux_upgrade(&request, Some(&api.handle), self.secure)
+   219	            .unwrap_or(ApiMuxAdmission::DestroySocket);
+   220	        match decision {
+   221	            ApiMuxAdmission::Admit => {
+   222	                runtime.guard_mut().socket_connected(api.handle.clone());
+   223	                Ok(peer)
+   224	            }
+   225	            ApiMuxAdmission::Delegate => Ok(peer),
+   226	            ApiMuxAdmission::Conflict => Err((
+   227	                StatusCode::CONFLICT,
+   228	                [(axum::http::header::CONNECTION, "close")],
+   229	                "conflict",
+   230	            )
+   231	                .into_response()),
+   232	            ApiMuxAdmission::DestroySocket => Err(unauthorized()),
+   233	        }
+   234	    }
+   235	
+   236	    /// Release the API socket in the oracle order: synchronous credential
+   237	    /// revocation first, then cancellation/disposal, then ownership cleanup.
+   238	    pub async fn release_api_socket(&self, api: &Arc<ApiPeerBinding>) {
+   239	        let mut runtime = self.runtime.lock().await;
+   240	        if runtime.guard_mut().begin_socket_release(&api.handle) {

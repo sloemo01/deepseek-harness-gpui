@@ -1,0 +1,9 @@
+{
+  "lane": "right-sidebar-start-cards-residual",
+  "status": "fail",
+  "summary": "Exact immutable-source validation passes the fixed four-card order (Workspace files, New terminal, Browser, More tools) and confirms fleet57 Browser absence is fixed for presence/basic copy, but finds 5 defects: residual hardcoded Workspace files shortcut (\u2325\u2318P instead of desktop \u2318P), residual unsafe overflow centering, residual existing-Files reveal returning before guide close, plus new partial Browser-card defects (missing effective \u2318T shortcut chip and missing flex:1 text geometry). Own GUI runtime never launched because the serialized runtime lock remained occupied; exact binary preflight hashes were verified and clearly labeled cross-lane runtime visual corroboration is included only as corroboration.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/right-sidebar-start-cards-residual",
+  "defect_count": 5,
+  "central_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "binary_built_at": "2026-11-29T14:26:27.184922+00:00"
+}

@@ -1,0 +1,25 @@
+{
+ "generated_at": "2026-11-29T14:33:11Z",
+ "candidate": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+ "probes": {
+  "presentation_policy_not_referenced_by_shell": true,
+  "policy_aware_view_exists_but_unwired": true,
+  "transcript_user_fixed_14": true,
+  "assistant_outer_fixed_14_24": true,
+  "primitive_markdown_hardcoded_monospace_fixed_sizes": true,
+  "font_fallback_first_only": true,
+  "assistant_markdown_handler_none": true,
+  "transcript_direct_rpc_no_revision": true,
+  "enter_direct_rpc_no_revision": true,
+  "popupselect_absent": true,
+  "command_decorate_absent": true,
+  "compact_false_count_in_main": 2,
+  "permission_error_appended_below_row": true,
+  "link_cycle_only": true,
+  "performance_cycle_only": true,
+  "font_family_rows_static": true,
+  "enter_menu_outside_dismissal_absent": true,
+  "transcript_menu_outside_dismissal_present": true
+ },
+ "refs_file": "static/exact-refs.json"
+}

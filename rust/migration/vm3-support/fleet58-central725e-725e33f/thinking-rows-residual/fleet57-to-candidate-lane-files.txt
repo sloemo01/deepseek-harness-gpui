@@ -1,0 +1,7 @@
+M	rust/apps/dsh-gpui/src/main.rs
+M	rust/crates/client/ui-chat/src/browser.rs
+M	rust/crates/client/ui-chat/src/units/u115a/assistant.rs
+M	rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+M	rust/crates/client/ui-chat/src/units/u116b/reasoning.rs
+M	rust/crates/client/ui-chat/src/units/u120d/assistant.rs
+M	rust/crates/client/ui-chat/src/units/u120d/turn_process.rs

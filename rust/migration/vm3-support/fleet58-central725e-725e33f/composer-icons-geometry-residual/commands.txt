@@ -1,0 +1,33 @@
+# Exact principal command log (artifact path abbreviated as $ART; all source reads used exact commits)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/composer-icons-geometry-residual
+cat /Users/devin/dsh-fleet58-runtime/build-manifest.json
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+stat -f '%Sm %N' -t '%Y-%m-%dT%H:%M:%S%z' /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+shasum -a 256 /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 725e33f29b3c3e336fa9aade145c7de68d95701b
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness log -1 --format='%H %cI %s'
+python3 $ART/validate_static.py > $ART/static-validate.log 2>&1
+# validate_static.py internally uses only:
+#   git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:<path>
+#   git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:<path>
+#   git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:<path>
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=4 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src/main.rs > $ART/main-4265-to-725e.diff
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=2 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/Cargo.lock > $ART/cargo-lock-diff.txt
+# focused-main-inputbar-stability.json, central-delta-analysis.json, oracle-source-object-hashes.json, binary-verification.json, matrix JSON/CSV, provenance, and result/evidence were assembled by small Python scripts embedded in the shell; each used exact git objects or artifact-local inputs.
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n "observe_control_row\|ControlRowObserver::observe" 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui rust/crates/client
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n "on_mouse_down\|MouseButton::Left" 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n "InputBarSlot::Plan" 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n "compact: false" 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n "reduced_motion\|CursorStyle::Progress\|cursor.*progress" 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+python3 $ART/runtime_validate.py > $ART/runtime_validate.stdout.log 2>&1
+# runtime_validate.py verified the exact manifest hashes, then waited for mkdir lock /tmp/dsh58-runtime-lock. It never acquired the lock and never launched dsh/dsh-gpui; the lane terminated only its own waiting probe.
+cp /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/composer-icons-geometry-residual/oracle-hero-composer-4b399c39.png $ART/oracle-hero-composer-4b399c39.png
+ffmpeg -y -loglevel error -i $ART/oracle-hero-composer-4b399c39.png -vf "crop=790:180:455:390,scale=1580:360:flags=neighbor" $ART/oracle-hero-composer-crop.png
+cp /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/stop-click-cancel-residual/01-initial.png $ART/corroborating-crops/exact-candidate-hero-center.png
+cp /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/stop-click-cancel-residual/auth-retry-policy-probe/runtime-actions.jsonl $ART/corroborating-runtime-actions.jsonl
+ffmpeg -y -loglevel error -i $ART/corroborating-crops/exact-candidate-hero-center.png -vf "crop=760:250:390:285,scale=1520:500:flags=neighbor" $ART/corroborating-crops/exact-candidate-hero-composer-row-crop.png
+ffmpeg -y -loglevel error -i $ART/corroborating-crops/exact-candidate-hero-center.png -vf "crop=700:145:425:465,scale=1400:290:flags=neighbor" $ART/corroborating-crops/exact-candidate-control-row-crop.png
+ffmpeg -y -loglevel error -i $ART/oracle-hero-composer-crop.png -i $ART/corroborating-crops/exact-candidate-hero-composer-row-crop.png -filter_complex "[0:v]scale=1520:346:force_original_aspect_ratio=decrease,pad=1520:346:(ow-iw)/2:(oh-ih)/2:white[top];[1:v]scale=1520:500[bottom];[top][bottom]vstack=inputs=2" $ART/oracle-vs-candidate-hero-composer.png
+# No cargo builds, dependency installs, broad test suites, product-source edits, commits, pushes, branch switches, PR operations, lock stealing, or artifact binary copies were performed. Temporary runtime state was never created because the lock was not acquired.

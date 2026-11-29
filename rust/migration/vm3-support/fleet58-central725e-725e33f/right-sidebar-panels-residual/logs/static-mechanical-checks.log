@@ -1,0 +1,45 @@
+{
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "candidate_line_refs": {
+    "browser_body_branch": 16299,
+    "browser_guide_entry": 16631,
+    "browser_methods": [
+      13989,
+      14008,
+      14048,
+      14062
+    ],
+    "guide_plain_center": 16323,
+    "keybinding_cmd_t": 21430,
+    "keybinding_files": 21431,
+    "more_menu_zero_entries": 16733,
+    "rightbar_default_ratio_expression": 20824,
+    "terminal_integrated_error_footer": 16138
+  },
+  "checks": {
+    "browser_guide_click_opens_browser": true,
+    "browser_guide_entry_present_macos": true,
+    "browser_new_command_or_action_present": false,
+    "browser_new_in_native_shortcut_registry": false,
+    "browser_sandbox_state_native": true,
+    "browser_start_placeholder_present": true,
+    "cmd_t_bound_to_new_terminal": true,
+    "files_bound_to_secondary_shift_f": true,
+    "guide_plain_justify_center": true,
+    "guide_safe_center_present": false,
+    "integrated_more_menu_entries_zero": true,
+    "missing_terminal_copy_reference_in_integrated_main": false,
+    "open_browser_page_always_new_uuid": true,
+    "open_browser_page_closes_source_guide": true,
+    "open_browser_page_dedupes_existing": false,
+    "terminal_body_view_reference_in_integrated_main": false,
+    "unknown_kind_falls_to_guide_else": true,
+    "visible_files_chip_is_option_command_p": true,
+    "webkit_attached_in_integrated_shell": true,
+    "webkit_file_present": true,
+    "webkit_load_finish_failure_events": true,
+    "webkit_real_wkwebview": true,
+    "webkit_visibility_synced": true
+  },
+  "utc": "2026-11-29T14:40:07Z"
+}

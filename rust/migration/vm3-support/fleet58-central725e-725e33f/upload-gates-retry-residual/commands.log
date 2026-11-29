@@ -1,0 +1,14 @@
+2026-11-29T14:27:24Z collect_static.py: initial exact git show comparisons; wrote static/oracle/binary evidence
+2026-11-29T14:30:11Z git diff --stat 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b > diffstat-fleet57-to-candidate.txt
+2026-11-29T14:30:11Z git diff 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh/src/desktop_remote.rs > desktop-remote-fleet57-to-candidate.diff
+2026-11-29T14:30:11Z git diff 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/crates/api/session-controller/src/units/u003/mod.rs > u003-mod-fleet57-to-candidate.diff
+2026-11-29T14:30:55Z atomic mkdir /tmp/dsh58-runtime-lock probe 1: failed, externally owned by runtime-smoke-version-preview pid 54053
+2026-11-29T14:31:00Z git diff 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/crates/api/session-controller/src/units/u002/composer.rs rust/crates/api/session-controller/src/units/u002/composer/profile_model.rs > u002-composer-fleet57-to-candidate.diff
+2026-11-29T14:31:00Z git diff 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/web/src/permission_plane.rs rust/apps/web/src/backend.rs > web-permission-backend-fleet57-to-candidate.diff
+2026-11-29T14:33:28.328443Z atomic mkdir /tmp/dsh58-runtime-lock probe 2: failed, externally owned by workspace-relaunch-autoselect-rpc pid 50708
+2026-11-29T14:33:53Z collect_static.py: rerun after correcting stale inherited prose; exact comparison results unchanged (all decisive functions/segments identical, zero upload-token diff lines, binary candidate match)
+2026-11-29T14:34:08.937735Z generate_report.py: wrote defects/pass-fail/runtime-summary/result from exact static evidence
+2026-11-29T14:34:38.434865Z atomic mkdir /tmp/dsh58-runtime-lock probe 3: failed, externally owned by stop-click-cancel-residual pid 62307
+2026-11-29T14:35:30Z artifact-hashes.json: hashed artifact files (excluding hash index itself)
+2026-11-29T14:36:16.372783Z wrote evidence.md; no product source edited, no commit/push/PR, no branch switch
+2026-11-29T14:36:50Z removed /tmp/upg58-collect.out temp capture; verified both source repository worktrees remained clean

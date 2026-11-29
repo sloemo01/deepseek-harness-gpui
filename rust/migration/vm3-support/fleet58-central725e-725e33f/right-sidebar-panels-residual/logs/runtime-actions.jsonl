@@ -1,0 +1,41 @@
+{"action": "ui_lock_wait_begin", "utc": "2026-11-29T14:35:10Z"}
+{"action": "ui_lock_acquired", "utc": "2026-11-29T14:35:10Z", "wait_seconds": 0.0}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet58-runtime/dsh-gpui", "binary_built_at": "2026-11-29T14:26:27.184922+00:00", "pid": 67910, "utc": "2026-11-29T14:35:10Z"}
+{"action": "backend_ready", "exit": null, "ready": true, "utc": "2026-11-29T14:35:26Z"}
+{"action": "notice_dismiss_attempted", "utc": "2026-11-29T14:35:29Z", "window": {"height": 820, "width": 1280, "x": 160, "y": 190}}
+{"action": "screenshot", "bytes": 1510108, "captured_at": "2026-11-29T14:35:29Z", "file": "screenshots/00-backend-ready.png", "height": 1200, "sha256": "691af5c0cf50f4b14fef9960e3f8ed221cd9cb3af929c4f57fb3401675f73e3f", "utc": "2026-11-29T14:35:29Z", "width": 1600}
+{"action": "notice_dismiss_attempted", "utc": "2026-11-29T14:35:32Z", "window": {"height": 820, "width": 1280, "x": 160, "y": 190}}
+{"action": "click", "name": "new-session-control", "utc": "2026-11-29T14:35:32Z", "x": 278.0, "y": 303.0}
+{"action": "click", "name": "new-session-control-second", "utc": "2026-11-29T14:35:33Z", "x": 278.0, "y": 303.0}
+{"action": "notice_dismiss_attempted", "utc": "2026-11-29T14:35:42Z", "window": {"height": 820, "width": 1280, "x": 160, "y": 190}}
+{"action": "key", "code": 38, "mods": ["command down"], "utc": "2026-11-29T14:35:42Z"}
+{"action": "dock_probe", "attempt": 1, "changed": true, "utc": "2026-11-29T14:35:44Z"}
+{"action": "screenshot", "attempt": 1, "bytes": 1530052, "captured_at": "2026-11-29T14:35:44Z", "file": "screenshots/01-start-guide.png", "sha256": "dfd92011edfcb79b57df1f6eec8e41363f119506f8debe47e1ef2202825aa808", "utc": "2026-11-29T14:35:44Z"}
+{"action": "screenshot_crop", "bytes": 40985, "captured_at": "2026-11-29T14:35:44Z", "crop": [864, 190, 1440, 1010], "file": "screenshots/01a-start-guide-right576.png", "sha256": "109882329b7a0cb3e6c158ff269afc9cdb1ceee0566ff44f994492c1ce1a5cc7", "utc": "2026-11-29T14:35:44Z"}
+{"action": "screenshot_crop", "bytes": 25674, "captured_at": "2026-11-29T14:35:44Z", "crop": [940, 436, 1420, 895], "file": "screenshots/01b-guide-cards-zoom.png", "sha256": "42452b6ce08524423106655ee83038bfffcc7c2b64c5bfa54d8dc0d9c5dc2239", "utc": "2026-11-29T14:35:44Z"}
+{"action": "click", "name": "more-tools-card", "utc": "2026-11-29T14:35:44Z", "x": 1290.0, "y": 723.0}
+{"action": "screenshot", "bytes": 1542283, "captured_at": "2026-11-29T14:35:45Z", "file": "screenshots/02-more-tools-menu.png", "height": 1200, "sha256": "c57562d7cb2939de6f24232be53aa03c7990a4de3f8554d523fa74b301c3daf3", "utc": "2026-11-29T14:35:45Z", "width": 1600}
+{"action": "click", "name": "outside-more-menu-dismiss", "utc": "2026-11-29T14:35:45Z", "x": 790.0, "y": 540.0}
+{"action": "click", "name": "terminal-shell-chevron", "utc": "2026-11-29T14:35:46Z", "x": 1282.0, "y": 575.4}
+{"action": "screenshot", "bytes": 1537204, "captured_at": "2026-11-29T14:35:47Z", "file": "screenshots/03-shell-menu.png", "height": 1200, "sha256": "52cb351d1d0a283ae7d8b99e2c363bd27497fcc437ef9681c79bbedc53ff8d08", "utc": "2026-11-29T14:35:47Z", "width": 1600}
+{"action": "click", "name": "outside-shell-menu-dismiss", "utc": "2026-11-29T14:35:47Z", "x": 790.0, "y": 540.0}
+{"action": "click", "name": "browser-guide-card", "utc": "2026-11-29T14:35:48Z", "x": 1290.0, "y": 649.2}
+{"action": "screenshot", "bytes": 1517798, "captured_at": "2026-11-29T14:35:50Z", "file": "screenshots/04-browser-open-initial.png", "height": 1200, "sha256": "46a802cb3c442152a8ce67f0fb8f2dcff6864c56af4cf51754c9a29e2962ff71", "utc": "2026-11-29T14:35:50Z", "width": 1600}
+{"action": "click", "name": "browser-address-field", "utc": "2026-11-29T14:35:50Z", "x": 1140.0, "y": 254.0}
+{"action": "type", "text": "example.com", "utc": "2026-11-29T14:35:50Z"}
+{"action": "key", "code": 36, "mods": [], "utc": "2026-11-29T14:35:50Z"}
+{"action": "screenshot", "bytes": 1593283, "captured_at": "2026-11-29T14:35:55Z", "file": "screenshots/04b-browser-example-after-5s.png", "height": 1200, "sha256": "bee509f58696214e554e558d46e5528637a285336c74681b655b4d257b49fe03", "utc": "2026-11-29T14:35:55Z", "width": 1600}
+{"action": "key", "code": 50, "mods": ["control down"], "utc": "2026-11-29T14:35:55Z"}
+{"action": "screenshot", "bytes": 1511021, "captured_at": "2026-11-29T14:35:57Z", "file": "screenshots/05-terminal-shortcut.png", "height": 1200, "sha256": "4328aff7e9c2ff8db0133b1d50a7c85324827ec87170aaa370c9b87b8ce04dfe", "utc": "2026-11-29T14:35:57Z", "width": 1600}
+{"action": "screenshot", "bytes": 1510863, "captured_at": "2026-11-29T14:36:02Z", "file": "screenshots/06-terminal-after-owner-wait.png", "height": 1200, "sha256": "a59e0abe7a9db7d8be12ec4e6a6b2d04e035c217e7f99a1e0457c8a538268e28", "utc": "2026-11-29T14:36:02Z", "width": 1600}
+{"action": "click", "name": "terminal-take-control-if-present", "utc": "2026-11-29T14:36:02Z", "x": 1064.0, "y": 252.0}
+{"action": "click", "name": "terminal-screen-focus", "utc": "2026-11-29T14:36:03Z", "x": 1140.0, "y": 320.0}
+{"action": "type", "text": "echo RSP58_SHELL_OK", "utc": "2026-11-29T14:36:04Z"}
+{"action": "key", "code": 36, "mods": [], "utc": "2026-11-29T14:36:04Z"}
+{"action": "screenshot", "bytes": 1514952, "captured_at": "2026-11-29T14:36:05Z", "file": "screenshots/07-shell-prompt-echo.png", "height": 1200, "sha256": "a60f428f220d9c7f576e79d31d418f61d9ffe5899121ab2d08b5ea592f15cccf", "utc": "2026-11-29T14:36:05Z", "width": 1600}
+{"action": "key", "code": 17, "mods": ["command down"], "utc": "2026-11-29T14:36:05Z"}
+{"action": "screenshot", "bytes": 1517356, "captured_at": "2026-11-29T14:36:07Z", "file": "screenshots/08-cmd-t-effect.png", "height": 1200, "sha256": "2fdc192f5dd4325de8ab62bfe24ace778c9a28dd45bdfc7d8caee7e397b23436", "utc": "2026-11-29T14:36:07Z", "width": 1600}
+{"action": "runtime_measurements_complete", "session_opened": true, "terminal_opened": true, "utc": "2026-11-29T14:36:07Z"}
+{"action": "finish_begin", "pid": 67910, "utc": "2026-11-29T14:36:07Z"}
+{"action": "ui_lock_released", "utc": "2026-11-29T14:36:13Z"}
+{"action": "finish", "exit": 0, "runtime_state_removed": true, "utc": "2026-11-29T14:36:13Z"}

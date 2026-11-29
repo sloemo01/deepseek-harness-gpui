@@ -1,0 +1,12 @@
+observed_at=2026-11-29T14:34:48Z
+lock_present_final=yes
+total 24
+drwxr-xr-x    5 devin  wheel   160 Nov 29 06:34 .
+drwxrwxrwt  279 root   wheel  8928 Nov 29 06:34 ..
+-rw-r--r--    1 devin  wheel   111 Nov 29 06:34 owner
+-rw-r--r--    1 devin  wheel   114 Nov 29 06:34 owner.txt
+-rw-r--r--    1 devin  wheel     5 Nov 29 06:34 pid
+owner:
+lane=plugin-install-activate-residual pid=54591 token=1795962886433667000 acquired=2026-11-29T14:34:46.433833Z
+pid:
+54591

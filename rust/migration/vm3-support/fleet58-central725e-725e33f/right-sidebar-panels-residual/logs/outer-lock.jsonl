@@ -1,0 +1,13 @@
+{"action": "outer_lock_wait_begin", "utc": "2026-11-29T14:31:30Z"}
+{"action": "outer_dead_unowned_lock_recovery", "pid": "54053", "utc": "2026-11-29T14:31:32Z"}
+{"action": "outer_lock_waiting", "elapsed_seconds": 30.0, "owner": "lane=bash-jobs-lifecycle-residual fleet58; pid=58543; acquired_at=2026-11-29T14:31:56.929396Z; ", "utc": "2026-11-29T14:32:00Z"}
+{"action": "outer_lock_waiting", "elapsed_seconds": 60.0, "owner": "lane=bash-jobs-lifecycle-residual fleet58; pid=58543; acquired_at=2026-11-29T14:31:56.929396Z; ", "utc": "2026-11-29T14:32:30Z"}
+{"action": "outer_lock_waiting", "elapsed_seconds": 90.0, "owner": "lane=bash-jobs-lifecycle-residual fleet58; pid=58543; acquired_at=2026-11-29T14:31:56.929396Z; ", "utc": "2026-11-29T14:33:00Z"}
+{"action": "outer_lock_waiting", "elapsed_seconds": 120.0, "owner": "lane=workspace-relaunch-autoselect-rpc; pid=50708; acquired=2026-11-29T14:33:01.811204Z; ", "utc": "2026-11-29T14:33:30Z"}
+{"action": "outer_lock_waiting", "elapsed_seconds": 150.0, "owner": "lane=commands-compact-export-feedback-residual; pid=51904; acquired=2026-11-29T14:33:55Z; ", "utc": "2026-11-29T14:34:00Z"}
+{"action": "outer_lock_waiting", "elapsed_seconds": 180.0, "owner": "lane=stop-click-cancel-residual; pid=62307; acquired_at=2026-11-29T14:34:14.780448Z; ", "utc": "2026-11-29T14:34:30Z"}
+{"action": "outer_lock_waiting", "elapsed_seconds": 210.0, "owner": "lane=plugin-install-activate-residual pid=54591 token=1795962886433667000 acquired=2026-11-29T14:34:46.433833Z; ", "utc": "2026-11-29T14:35:00Z"}
+{"action": "outer_lock_acquired", "utc": "2026-11-29T14:35:10Z", "wait_seconds": 220.25}
+{"action": "inner_exit", "exit": 0, "script": "runtime_validate_inner.py", "utc": "2026-11-29T14:36:13Z"}
+{"action": "inner_exit", "exit": 0, "script": "quick_more_terminal_probe_inner.py", "utc": "2026-11-29T14:36:50Z"}
+{"action": "outer_lock_released", "utc": "2026-11-29T14:36:50Z"}

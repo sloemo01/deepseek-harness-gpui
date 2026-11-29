@@ -1,0 +1,290 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/right-sidebar-panels-residual",
+  "binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+  "central_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "defect_count": 9,
+  "defects": [
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16631-16678 Browser guide card exists on macOS",
+        "rust/apps/dsh-gpui/src/main.rs:21430 secondary-t is NewTerminal",
+        "rust/apps/dsh-gpui/src/shortcuts.rs:239-326 no browser.new registration"
+      ],
+      "classification": "residual, narrowed/changed from fleet57",
+      "evidence": [
+        "screenshots/01-start-guide.png",
+        "screenshots/04-browser-open-initial.png",
+        "screenshots/08-cmd-t-effect.png",
+        "screenshots/13-quick-cmd-t-after-5s.png",
+        "excerpts/main-browser-guide-keys-layout.txt",
+        "excerpts/gpui-shortcut-registry.txt",
+        "static-analysis.json"
+      ],
+      "fleet45_overlap": "RSP-001",
+      "fleet57_overlap": "RSP57-001",
+      "id": "RSP58-001",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-browser/src/client/index.ts:47-63 desktop primary+KeyT opens browser through browser.new",
+        "packages/client/ui-sidebar-browser/src/client/definition.tsx:22-25 guide entry uses browser.new"
+      ],
+      "reproduction": [
+        "Open a session and Cmd-J: Browser card is now visible and clickable.",
+        "Press Cmd-T. Observe another bash terminal rather than a Browser tab (08-cmd-t-effect.png; quick probe 13-quick-cmd-t-after-5s.png).",
+        "Inspect exact source: no browser.new/NewBrowser in integrated main or native shortcut registry; secondary-t remains NewTerminal."
+      ],
+      "severity": "major",
+      "status": "residual",
+      "title": "Browser is guide-accessible but still has no browser.new command or Cmd-T shortcut"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16733 menu_entries is a zero-length array"
+      ],
+      "classification": "residual",
+      "evidence": [
+        "screenshots/02-more-tools-menu.png",
+        "screenshots/11-quick-more-tools-menu.png",
+        "screenshots/11a-quick-more-menu-right576.png",
+        "excerpts/main-browser-guide-keys-layout.txt",
+        "excerpts/oracle-numbered-excerpts.txt"
+      ],
+      "fleet45_overlap": "none direct; first split out as RSP54-003",
+      "fleet57_overlap": "RSP57-003",
+      "id": "RSP58-003",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:161-171 GuideMoreMenu receives all non-fixed entries and pinned state"
+      ],
+      "reproduction": [
+        "Open the right-sidebar Start guide.",
+        "Click More tools.",
+        "Observe only Browse other plugins and Create your plugin; no registered Browser/terminal entries and no pin rows."
+      ],
+      "severity": "major",
+      "status": "residual",
+      "title": "More tools menu still has no tool entries or pin customization rows"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:239-327 implementation exists",
+        "rust/apps/dsh-gpui/src/main.rs:15915-16152 integrated terminal render path lacks it"
+      ],
+      "classification": "residual",
+      "evidence": [
+        "excerpts/terminal-view.txt",
+        "excerpts/main-browser-guide-keys-layout.txt",
+        "logs/fleet57-to-725e-relevant-block-compare.json",
+        "static-analysis.json"
+      ],
+      "fleet45_overlap": "RSP-003",
+      "fleet57_overlap": "RSP57-004",
+      "id": "RSP58-004",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:31-45 missingTerminal renders artwork, alert copy, and New terminal action"
+      ],
+      "reproduction": [
+        "Exact static inspection: TerminalBodyView implements the oracle missingTerminal recovery body.",
+        "Integrated dsh-gpui main.rs has no TerminalBodyView or missingTerminal reference.",
+        "A missing active terminal cannot reach that recovery UI; integrated output falls through the generic terminal/guide paths."
+      ],
+      "severity": "major",
+      "status": "residual",
+      "title": "Missing-terminal recovery state remains implemented but not integrated"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16315-16805 final else constructs guide"
+      ],
+      "classification": "residual",
+      "evidence": [
+        "excerpts/main-browser-guide-keys-layout.txt",
+        "excerpts/oracle-numbered-excerpts.txt",
+        "logs/fleet57-to-725e-relevant-block-compare.json"
+      ],
+      "fleet45_overlap": "RSP-004",
+      "fleet57_overlap": "RSP57-005",
+      "id": "RSP58-005",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-right guide/body separation shown in oracle excerpts; unknown kinds must not silently become Start"
+      ],
+      "reproduction": [
+        "Inspect the active_tab_kind chain in exact main.rs.",
+        "Non-file/non-text/non-browser/terminal-missing kinds enter the final else that constructs the Start guide.",
+        "Oracle tab.unavailable is used only in narrow text/browser unavailable branches."
+      ],
+      "severity": "major",
+      "status": "residual",
+      "title": "Unknown sidebar tab kinds still fall through to the Start guide instead of tab.unavailable"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16525-16529 visible option+command+P chip",
+        "rust/apps/dsh-gpui/src/main.rs:21430-21431 secondary-t NewTerminal and secondary-shift-f ToggleFiles"
+      ],
+      "classification": "residual",
+      "evidence": [
+        "screenshots/01-start-guide.png",
+        "screenshots/08-cmd-t-effect.png",
+        "excerpts/main-browser-guide-keys-layout.txt",
+        "excerpts/oracle-numbered-excerpts.txt"
+      ],
+      "fleet45_overlap": "GEO-002",
+      "fleet57_overlap": "RSP57-006",
+      "id": "RSP58-006",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/index.ts:130-139 desktop primary+KeyP",
+        "packages/client/ui-sidebar-browser/src/client/index.ts:47-63 desktop primary+KeyT"
+      ],
+      "reproduction": [
+        "Start guide visibly shows option+command+P for Workspace files.",
+        "Oracle desktop workspace.files is primary+P (Cmd+P), with web using primary+alt+P.",
+        "Integrated key bindings use secondary-shift-f for files and secondary-t for NewTerminal; there is no browser.new primary-T binding.",
+        "Runtime Cmd-T creates a bash tab."
+      ],
+      "severity": "major",
+      "status": "residual",
+      "title": "Workspace-files/Browser shortcut semantics and visible chips still diverge from the oracle"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16318-16328 plain justify_center",
+        "rust/apps/dsh-gpui/src/main.rs:16801-16803 trailing 10% spacer exists"
+      ],
+      "classification": "residual",
+      "evidence": [
+        "excerpts/main-browser-guide-keys-layout.txt",
+        "excerpts/oracle-numbered-excerpts.txt",
+        "static-analysis.json"
+      ],
+      "fleet45_overlap": "GEO-003",
+      "fleet57_overlap": "RSP57-007",
+      "id": "RSP58-007",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:4-28"
+      ],
+      "reproduction": [
+        "Inspect exact guide construction.",
+        "It uses plain justify_center; no safe-center behavior exists.",
+        "Oracle CSS uses justify-content: safe center so overflowing capsules remain reachable from the top."
+      ],
+      "severity": "medium",
+      "status": "residual",
+      "title": "Guide vertical overflow still does not implement safe centering"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13950-13987 open_dock_page/open_files_page; block byte-identical to fleet57"
+      ],
+      "classification": "residual",
+      "evidence": [
+        "excerpts/main-browser-guide-keys-layout.txt",
+        "excerpts/oracle-numbered-excerpts.txt",
+        "logs/fleet57-to-725e-relevant-block-compare.json"
+      ],
+      "fleet45_overlap": "GEO-004",
+      "fleet57_overlap": "RSP57-008",
+      "id": "RSP58-008",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:138-142"
+      ],
+      "reproduction": [
+        "Exact open_dock_page first searches every primary/secondary/floating pane for kind files.",
+        "If found it selects/reveals that existing tab and returns before the guide-close path.",
+        "Oracle open() uses replaceTab and then close() for the source guide."
+      ],
+      "severity": "medium",
+      "status": "residual",
+      "title": "Revealing an existing Files page from the guide still leaves the source guide open and deduplicates across panes"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:14399-14459 terminal fingerprint/pump",
+        "rust/apps/dsh-gpui/src/main.rs:15915-16152 integrated terminal render; byte-identical to fleet57"
+      ],
+      "classification": "residual, changed/worse from fleet57",
+      "evidence": [
+        "screenshots/05-terminal-shortcut.png",
+        "screenshots/06-terminal-after-owner-wait.png",
+        "screenshots/07-shell-prompt-echo.png",
+        "screenshots/12-quick-first-terminal.png",
+        "screenshots/13-quick-cmd-t-after-5s.png",
+        "runtime-observations.json"
+      ],
+      "fleet45_overlap": "TERM-001",
+      "fleet57_overlap": "RSP57-009",
+      "id": "RSP58-009",
+      "notes": "fleet57 painted a prompt within five seconds; fleet58 does not in either probe. The terminal implementation blocks are byte-identical, while central 725e33f2 includes the post-fleet57 reduction in idle GPUI redraws; this evidence establishes a changed runtime symptom, not by itself a proven root cause.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:46-55 loading/creating/connecting statuses and retry/readonly presentation",
+        "packages/api/terminal-controller/src/terminal.ts:85-121 attach returns baseline/output and exclusive input control"
+      ],
+      "reproduction": [
+        "Primary probe: press Ctrl-backquote. At 1.5s the terminal viewport is blank; after five more seconds it is still blank with no loading/creating/connecting status or prompt.",
+        "Type echo RSP58_SHELL_OK and Enter. Output RSP58_SHELL_OK and bash-5.3 appear, but the typed command line and pre-existing prompt history do not.",
+        "Quick probe: first terminal is blank at 1.5s; after Cmd-T creates a second bash tab it remains blank even five seconds later."
+      ],
+      "severity": "major",
+      "status": "residual",
+      "title": "Terminal startup/rendering/input history regressed: five-second blanks are back and echo/history remain wrong"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13989-14006 fresh UUID per invocation",
+        "rust/apps/dsh-gpui/src/main.rs:14026-14040 popup opens another Browser page",
+        "rust/apps/dsh-gpui/src/main.rs:21430 Cmd-T remains NewTerminal"
+      ],
+      "classification": "residual, narrowed/changed from fleet57",
+      "evidence": [
+        "screenshots/04-browser-open-initial.png",
+        "screenshots/08-cmd-t-effect.png",
+        "excerpts/main-browser-guide-keys-layout.txt",
+        "static-analysis.json"
+      ],
+      "fleet45_overlap": "none direct; first split out as RSP54-010",
+      "fleet57_overlap": "RSP57-010",
+      "id": "RSP58-010",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-browser/src/client/definition.tsx:19 multiple=true",
+        "packages/client/ui-sidebar-browser/src/client/index.ts:47-63 repeatable browser.new command"
+      ],
+      "reproduction": [
+        "Exact open_browser_page now creates a fresh UUID on every invocation and popup plumbing can invoke it again, so the old hard dedupe is gone.",
+        "However the only normal visible entry is the one-shot guide card; after opening Browser the guide closes, More tools is empty, and browser.new/Cmd-T does not exist.",
+        "A user therefore still has no oracle-equivalent direct way to open a second independent Browser page on demand."
+      ],
+      "severity": "medium",
+      "status": "residual",
+      "title": "Multiple Browser pages are structurally possible but still not oracle-accessible as independent pages"
+    }
+  ],
+  "fixed_or_improved": [
+    {
+      "classification": "fixed at 725e33f2",
+      "evidence": [
+        "screenshots/04-browser-open-initial.png",
+        "screenshots/04b-browser-example-after-5s.png",
+        "screenshots/04c-browser-example-right576.png",
+        "excerpts/webkit.txt",
+        "excerpts/browser-view.txt"
+      ],
+      "id": "RSP57-002",
+      "notes": "Runtime example.com loaded to visible Example Domain content, title and URL within five seconds. WKWebView implementation now consumes native navigation events and presents the view.",
+      "title": "Rust Browser has no real native web-content carrier or load-completion path"
+    },
+    {
+      "classification": "fixed portion of RSP57-001",
+      "evidence": [
+        "screenshots/01-start-guide.png",
+        "screenshots/10-quick-start-guide.png"
+      ],
+      "id": "RSP57-001-guide-portion",
+      "notes": "Four cards are visible: Workspace files, New terminal, Browser, More tools.",
+      "title": "Browser absent from guide"
+    }
+  ],
+  "fleet57_baseline_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "generated_at": "2026-11-29T14:44:03Z",
+  "lane": "right-sidebar-panels-residual",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "status": "fail",
+  "summary": "FAIL: Browser guide access and native WebKit rendering are now demonstrably fixed, including a real example.com page in the right sidebar, but 9 lane-relevant defects remain. Cmd-T still creates terminals, More tools remains empty, missing/unknown terminal states and guide semantics remain wrong, and terminal five-second blank rendering regressed relative to fleet57."
+}

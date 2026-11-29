@@ -1,0 +1,33 @@
+{
+  "binary": "/tmp/dshcentralrel-target/release/dsh-gpui",
+  "binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+  "binary_verification": {
+    "binary": "/tmp/dshcentralrel-target/release/dsh-gpui",
+    "binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+    "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+    "candidate_matches": true,
+    "manifest_mtime": "2026-11-29T14:26:27.045220+00:00",
+    "mtime_ns": 1795962370280045101,
+    "sha256": "fb7cb4cc59fa7c844358fdfc349efc51b2ca603557947d4196e1d37af945eeda",
+    "sha256_matches": true,
+    "size_bytes": 60798768,
+    "size_matches": true,
+    "verified_at": "2026-11-29T14:29:12.029101Z"
+  },
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "central_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "driver_lock_owner_before_terminate": "lane=workspace-ownership-race pid=53731 acquired=2026-11-29T14:40:58Z ",
+  "launched_at": null,
+  "lock_wait_seconds_before_termination": 694,
+  "lock_wait_started_at": "2026-11-29T14:29:12Z",
+  "lock_wait_terminated_at": "2026-11-29T14:41:17.040995Z",
+  "note": "Terminated before lock acquisition after sustained fleet58 contention; no dsh/dsh-gpui process was launched by this lane. Static exact-candidate evidence is complete.",
+  "released_own_lock_after_race_check": false,
+  "runtime_state_removed": true,
+  "screenshots": [],
+  "status": "blocked-runtime-lock",
+  "terminated_driver_pids": [
+    48881,
+    48888
+  ]
+}

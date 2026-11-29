@@ -1,0 +1,12 @@
+--- rust/apps/cli/src/profile_resolution.rs
+sha256 fbcf7bc9e1a0f2c331a32cc3334e166ede430c16072482d649071b048659eedd
+fleet57_sha256 fbcf7bc9e1a0f2c331a32cc3334e166ede430c16072482d649071b048659eedd
+--- rust/apps/cli/src/legacy-payload-materializer.mjs
+sha256 cac06d236ba508e3c80ee8be41d8ee8cac2c1643f28eff877a41798619e1016d
+fleet57_sha256 cac06d236ba508e3c80ee8be41d8ee8cac2c1643f28eff877a41798619e1016d
+--- rust/migration/validation/memory-rss-harness/src/lib.rs
+sha256 f6d490d24cd77bedaf8675fae6f25903d6225a68c33d7dd6e33518c4522c92fb
+fleet57_sha256 f6d490d24cd77bedaf8675fae6f25903d6225a68c33d7dd6e33518c4522c92fb
+--- rust/migration/validation/README.md
+sha256 dce873e2f5bbba764cf741bd1f07605fa8577094879050a43b90e13d8ee303ca
+fleet57_sha256 dce873e2f5bbba764cf741bd1f07605fa8577094879050a43b90e13d8ee303ca

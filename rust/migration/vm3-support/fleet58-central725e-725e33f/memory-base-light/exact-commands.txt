@@ -1,0 +1,28 @@
+# Exact validation commands (artifact paths abbreviated as $ART; runtime paths exact)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/memory-base-light
+shasum -a 256 /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui
+stat -f '%N size=%z mtime=%Sm' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui
+git -C /Users/devin/dsh-central-baea rev-parse HEAD
+swiftc -O $ART/ui-driver.swift -o /tmp/dsh58-memlight-ui-driver
+nohup python3 $ART/lock-runner.py > $ART/runner.nohup.log 2>&1 &
+# lock-runner.py: mkdir /tmp/dsh58-runtime-lock; write owner/pid; chdir /Users/devin/dsh-central-baea; bash $ART/run-validation.sh; remove only owned lock after teardown
+# run-validation.sh:
+env HOME=/tmp/dsh58-memlight-profile/home python3 $ART/memory_gate.py \
+  --shell /Users/devin/dsh-fleet58-runtime/dsh-gpui --host /Users/devin/dsh-fleet58-runtime/dsh \
+  --instance /tmp/dsh58-memlight-profile/instance \
+  --startup-secs 30 --warmup-secs 3 --measure-secs 30 --light-use-secs 30 \
+  --out $ART/measure-raw.json
+# memory_gate.py launch environment adds:
+# DSH_DESKTOP_INSTANCE_DIR=/tmp/dsh58-memlight-profile/instance
+# DSH_DESKTOP_HOST=/Users/devin/dsh-fleet58-runtime/dsh
+# DSH_DESKTOP_RUNTIME_DIR=/Users/devin/dsh-central-baea
+# DSH_REPORT_JS_RESIDENCY=1
+# DSH_TRACE_JS_ACTIVATIONS=1
+# light-use input commands executed through /tmp/dsh58-memlight-ui-driver; see run-validation.sh lines 31-56
+python3 $ART/analyze_memory.py $ART
+python3 $ART/finalize.py
+# static exact-candidate inspection:
+git -C /Users/devin/dsh-central-baea show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/cli/src/profile_resolution.rs
+git -C /Users/devin/dsh-central-baea show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/cli/src/legacy-payload-materializer.mjs
+git -C /Users/devin/dsh-central-baea show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/migration/validation/memory-rss-harness/src/lib.rs
+git -C /Users/devin/dsh-central-baea show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/migration/validation/README.md

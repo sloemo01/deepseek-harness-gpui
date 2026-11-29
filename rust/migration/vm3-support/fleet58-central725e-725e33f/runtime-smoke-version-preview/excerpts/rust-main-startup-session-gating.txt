@@ -1,0 +1,86 @@
+21520:             .detach();
+21521:         }
+21522:         if let Some(mut states) = backend_states {
+21523:             let backend = launch.backend();
+21524:             let handle = launch.runtime_handle();
+21525:             let runtime = runtime.clone();
+21526:             let (created_tx, mut created_rx) = tokio::sync::mpsc::unbounded_channel();
+21527:             // Capacity-one coalescing channel: the select arm only triggers
+21528:             // one `cx.notify()` per receipt, so a queued notification makes
+21529:             // further sends redundant and the queue stays count-bounded.
+21530:             let (workspace_changed_tx, mut workspace_changed_rx) =
+21531:                 tokio::sync::mpsc::channel::<()>(1);
+21532:             cx.spawn(async move |cx| {
+21533:                 let mut connecting = false;
+21534:                 loop {
+21535:                     tokio::select! {
+21536:                         state = states.recv() => {
+21537:                             let Some(state) = state else { break };
+21538:                             let ui_state = state.clone();
+21539:                             let _ = runtime.update(cx, |runtime, cx| {
+21540:                                 runtime.backend_revision = runtime.backend_revision.saturating_add(1);
+21541:                                 if let launch::BackendState::Error { message } = &ui_state {
+21542:                                     runtime.error = Some(message.clone());
+21543:                                 }
+21544:                                 runtime.backend_state = Some(ui_state);
+21545:                                 cx.notify();
+21546:                             });
+21547:                             eprintln!("dsh-gpui: backend {state:?}");
+21548:                             if state == launch::BackendState::Ready && !connecting {
+21549:                                 connecting = true;
+21550:                                 let Some(backend) = backend.clone() else { continue };
+21551:                                 let tx = created_tx.clone();
+21552:                                 let workspace_changed_tx = workspace_changed_tx.clone();
+21553:                                 handle.spawn(async move {
+21554:                                     let result = async {
+21555:                                         let (_, host) = backend.host().ok_or("backend host unavailable")?;
+21556:                                         let process = host.process().ok_or("backend process unavailable")?;
+21557:                                         let ready = process.ready().await.map_err(|e| e.to_string())?;
+21558:                                         let client = remote::HostUnaryClient::new(
+21559:                                             ready.url,
+21560:                                             ready.authentication_cookie,
+21561:                                         );
+21562:                                         let workspace_remote =
+21563:                                             remote::NativeWorkspaceRemote::new(client.clone());
+21564:                                         let workspaces = Arc::new(
+21565:                                             workspace_api::ClientWorkspaceModel::new(Arc::new(workspace_remote)),
+21566:                                         );
+21567:                                         let workspace_notify = workspace_changed_tx.clone();
+21568:                                         let workspace_subscription = workspaces.subscribe_owned(Arc::new(move || {
+21569:                                             let _ = workspace_notify.try_send(());
+21570:                                         }));
+21571:                                         let follow = remote::NativeWorkspaceFollowControl::start(
+21572:                                             client.clone(),
+21573:                                             workspaces.clone(),
+21574:                                         );
+21575:                                         let terminal_remote = Arc::new(remote::NativeTerminalRemote::new(client.clone()));
+21576:                                         let terminal_storage = terminal::FileKeyValueStorage::new(
+21577:                                             launch::instance_directory().join("terminal-client.json"),
+21578:                                         );
+21579:                                         let terminals = ClientTerminals::start(terminal_remote, terminal_storage);
+21580:                                         let remotes = remote::native_session_remotes(client.base_url(), client.cookie());
+21581:                                         let sessions = ClientSessions::new(remotes);
+21582:                                         let session_control = remote::NativeSessionControl::start(
+21583:                                             client.clone(),
+21584:                                             sessions.clone(),
+21585:                                         );
+21586:                                         for _ in 0..16 {
+21587:                                             let workspace_ready = matches!(
+21588:                                                 workspaces.snapshot().phase,
+21589:                                                 WorkspaceListPhase::Ready
+21590:                                             );
+21591:                                             let sessions_ready = matches!(
+21592:                                                 sessions.list_snapshot().phase,
+21593:                                                 api::SessionListPhase::Ready
+21594:                                             );
+21595:                                             if workspace_ready && sessions_ready {
+21596:                                                 break;
+21597:                                             }
+21598:                                             tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+21599:                                         }
+21600:                                         let mut snapshot = workspaces.snapshot();
+21601:                                         let session_list = sessions.list_snapshot();
+21602:                                         if snapshot.items.is_empty() && session_list.ids.is_empty() {
+21603:                                             let initialized = workspaces.initialize_default(None).await;
+21604:                                             if let workspace_api::RemoteResult::Err(error) = initialized {
+21605:                                                 Err(format!("{}: {}", error.code, error.message))?

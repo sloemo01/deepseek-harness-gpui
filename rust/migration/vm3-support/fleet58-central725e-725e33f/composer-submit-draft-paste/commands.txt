@@ -1,0 +1,16 @@
+Exact principal commands executed (full machine-readable argv log: logs/commands-executed.jsonl):
+
+1. python3 static_validate58.py
+   - internally used only `git show 725e33f29b3c3e336fa9aade145c7de68d95701b:<path>` for candidate source
+   - internally used `git diff 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- <lane files>`
+   - internally used exact-commit `git grep` for u125a and sanitize_external_text
+2. shasum -a 256 /Users/devin/dsh-fleet58-runtime/dsh-gpui /Users/devin/dsh-fleet58-runtime/dsh
+3. stat -f '%Sm %N' /Users/devin/dsh-fleet58-runtime/dsh-gpui /Users/devin/dsh-fleet58-runtime/dsh
+4. python3 mechanical_compare58.py
+   - mechanically matches exact oracle and exact candidate behavioral patterns into oracle-candidate-mechanical-comparison.json
+5. python3 runtime_validate58.py
+   - verifies manifest commit/hash before any launch
+   - acquires /tmp/dsh58-runtime-lock only with mkdir, never by removal/stealing
+   - launches /Users/devin/dsh-fleet58-runtime/dsh-gpui only if the lock is acquired
+
+No cargo build, broad test suite, dependency installation, product-source edit, commit, push, branch switch, or PR operation was performed.

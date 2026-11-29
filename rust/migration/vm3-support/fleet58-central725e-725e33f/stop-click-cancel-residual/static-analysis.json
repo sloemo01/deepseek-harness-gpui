@@ -1,0 +1,178 @@
+{
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "file_identity": [
+    {
+      "candidate_sha256": "b20f37ed4d544b9a917ccd2745eaa193e59973f982965feee22d694eb98b38cb",
+      "fleet45_sha256": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1",
+      "fleet57_sha256": "b20f37ed4d544b9a917ccd2745eaa193e59973f982965feee22d694eb98b38cb",
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "unchanged_from_fleet45": false,
+      "unchanged_from_fleet57": true
+    },
+    {
+      "candidate_sha256": "892db0681a68dd3ccb3f5e097bb3a03d56addc1b182568b4d3f25d1af111d313",
+      "fleet45_sha256": "d68367a3b2b465bdb062a91079bc1661dd515a40415072169a857b439a2d6d6d",
+      "fleet57_sha256": "892db0681a68dd3ccb3f5e097bb3a03d56addc1b182568b4d3f25d1af111d313",
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs",
+      "unchanged_from_fleet45": false,
+      "unchanged_from_fleet57": true
+    },
+    {
+      "candidate_sha256": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+      "fleet45_sha256": "a9d696a36492a613500a46d8525491cab3e5e1fffda7c385d776c8eaea966914",
+      "fleet57_sha256": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+      "path": "rust/crates/api/session-controller/src/units/u003/session.rs",
+      "unchanged_from_fleet45": false,
+      "unchanged_from_fleet57": true
+    },
+    {
+      "candidate_sha256": "d2901a16417cd9bb83c6982b6a05fd1ad986d07034b638cfe42b6efdc3639a0a",
+      "fleet45_sha256": "c27d38ef4a95c48640e13533dcad5ffc6dc8b32a8f18faf84e5993cf0e9c3f9e",
+      "fleet57_sha256": "d2901a16417cd9bb83c6982b6a05fd1ad986d07034b638cfe42b6efdc3639a0a",
+      "path": "rust/crates/api/session-controller/src/units/u002/commands.rs",
+      "unchanged_from_fleet45": false,
+      "unchanged_from_fleet57": true
+    },
+    {
+      "candidate_sha256": "6b172a56d661c8221db51a32bfb4ccc6edde811b5536c9bff6b6e809235ef6fb",
+      "fleet45_sha256": "ef2f7f618d844b23c1642fb2dc9a2e5c0d01d1db248979515ee19c7cab8446b5",
+      "fleet57_sha256": "6b172a56d661c8221db51a32bfb4ccc6edde811b5536c9bff6b6e809235ef6fb",
+      "path": "rust/crates/api/session-controller/src/units/u002/live.rs",
+      "unchanged_from_fleet45": false,
+      "unchanged_from_fleet57": true
+    },
+    {
+      "candidate_sha256": "be5e9eae00fda384734abdd029d4c6b038513b6cba17c7c153beaf14a51b5931",
+      "fleet45_sha256": "ed78e93f6858e55d1d36aacbb8438dd7967b0095bb7573f2371597133819618c",
+      "fleet57_sha256": "be5e9eae00fda384734abdd029d4c6b038513b6cba17c7c153beaf14a51b5931",
+      "path": "rust/crates/core/agent/src/live.rs",
+      "unchanged_from_fleet45": false,
+      "unchanged_from_fleet57": true
+    },
+    {
+      "candidate_sha256": "228f3b1fb5d52d8ab79104a227595bd318b36d76efeacbbf437e0f2c6b5018af",
+      "fleet45_sha256": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f",
+      "fleet57_sha256": "b257e3dfda079b454972b232f0f27f16f9810d1aea01fafba791b5e468426b50",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "unchanged_from_fleet45": false,
+      "unchanged_from_fleet57": false
+    },
+    {
+      "candidate_sha256": "228669a9eda7456caee63f969319809677e76e28ded5c278052bbd099df2e6b8",
+      "fleet45_sha256": "80f00d8c55dee3840f04165b90e8ac741e8c61bda13dbf40826913c294f66810",
+      "fleet57_sha256": "228669a9eda7456caee63f969319809677e76e28ded5c278052bbd099df2e6b8",
+      "path": "rust/apps/dsh-gpui/src/remote.rs",
+      "unchanged_from_fleet45": false,
+      "unchanged_from_fleet57": true
+    },
+    {
+      "candidate_sha256": "1d8a43446eba10eabcef2dc46f8b8cf5a174d8664e7d2370362a42b458d1a97a",
+      "fleet45_sha256": "7d3a5ef6c55ebc0f89325e65b1233fb0088c49e6a475f4d804d920b4f3c1e47e",
+      "fleet57_sha256": "1d8a43446eba10eabcef2dc46f8b8cf5a174d8664e7d2370362a42b458d1a97a",
+      "path": "rust/crates/api/session-controller/src/units/u003/manager.rs",
+      "unchanged_from_fleet45": false,
+      "unchanged_from_fleet57": true
+    },
+    {
+      "candidate_sha256": "06b217146521aa80231e77edae567925fdd762e97573559e68b16f711cb12a0f",
+      "fleet45_sha256": "55ac1562b0c2196da121782842bf86894c5ceceb6f5a187a01aafb9638c39434",
+      "fleet57_sha256": "06b217146521aa80231e77edae567925fdd762e97573559e68b16f711cb12a0f",
+      "path": "rust/crates/api/session-controller/src/units/u003/wire.rs",
+      "unchanged_from_fleet45": false,
+      "unchanged_from_fleet57": true
+    },
+    {
+      "candidate_sha256": "4f9167a8e8d6d95f8223e419e5853898370f36f8c8a905a41e1bcc58a80adeba",
+      "fleet45_sha256": "9bd209733edb9dfd7440701f615a2f73d669f5b9c69c537a216b927f44558ade",
+      "fleet57_sha256": "94fd1f28c46f2624bfc764d6ffdff09f03e40667acaf5369ce93fc1da46a5173",
+      "path": "rust/crates/api/session-controller/src/units/u002/composer.rs",
+      "unchanged_from_fleet45": false,
+      "unchanged_from_fleet57": false
+    }
+  ],
+  "fleet45_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "fleet57_candidate": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "fleet57_to_candidate_relevant_diff_surface_scan": {
+    "changed_line_count": 330,
+    "surface_hit_count": 0,
+    "surface_hits": [],
+    "tokens": [
+      "api-session",
+      "handle_session_status",
+      "prompt_error",
+      "promptError",
+      "stop_composer",
+      "InputBarEvent::Stop",
+      "snapshot.running",
+      "toast: None",
+      "notice: None",
+      "Row::Error",
+      "runtime.error"
+    ]
+  },
+  "generated_at": "2026-11-29T14:40:09.728913Z",
+  "mechanical_checks": [
+    {
+      "candidate": "input_bar.rs:175 exactly implements facts.running && !facts.subagent && !sending && (empty || facts.blocked); independent stop is additionally rendered only when interruptible at input_bar.rs:192-193,1101-1112",
+      "check": "primary stop derivation parity",
+      "oracle": "InputBar.tsx:376 primaryStops and :383 interruptible are the same logical shape",
+      "result": "pass-static"
+    },
+    {
+      "candidate": "input_bar.rs:640-642 emits InputBarEvent::Stop; main.rs:5113 routes it to stop_composer",
+      "check": "primary click dispatches Stop",
+      "oracle": "InputBar.tsx:395-398 invokes stopAction when primaryStops",
+      "result": "pass-static"
+    },
+    {
+      "candidate": "session.rs:625-631 stores PromptError op Stop and marks dirty; session.rs:137,401 expose it on SessionSnapshot",
+      "check": "object cancellation stores promptError on failure",
+      "oracle": "session.ts stores promptError and marks dirty",
+      "result": "pass-static"
+    },
+    {
+      "candidate": "commands.rs:852-859 -> live.rs:268-272 -> core agent live.rs:995-1023 with keep_inbox true",
+      "check": "host cancellation preserves inbox",
+      "oracle": "commands.ts:523-542 uses keepInbox true",
+      "result": "pass-static"
+    },
+    {
+      "candidate": "exact-commit git grep over rust/apps/dsh-gpui/src has no api-session/status or handle_session_status production consumer; remote.rs:1689-1800 consumes only session/control projection frames; manager.rs:847-862 receiver exists but is not invoked by the app",
+      "check": "Host api-session/status running updates reach ClientSessions in GPUI",
+      "oracle": "client/index.ts:127-128 subscribes api-session/status and calls sessions.handleSessionStatus",
+      "result": "fail"
+    },
+    {
+      "candidate": "wire SessionControlFrame is only Baseline or Projection key/value changes (wire.rs:970-980); manager.handle_control_frame only seeds/applies projection values (manager.rs:742-762) and never calls handle_running",
+      "check": "session/control projection stream provides an alternate running-bit relay",
+      "result": "fail-negative"
+    },
+    {
+      "candidate": "manager.rs:573-580 applies summary.running only after a session.list refresh; handle_connected starts one refresh at manager.rs:901-902. It does not subscribe to later agent/status transitions.",
+      "check": "refresh_list can seed running but is not a live status relay",
+      "result": "pass-static-insufficient"
+    },
+    {
+      "candidate": "exact-commit git grep over rust/apps has no prompt_error/promptError consumer; main.rs:19123-19124 hardcodes InputBarFacts notice/toast to None despite prompt_error.rs implementing oracle copy and SessionSnapshot exposing prompt_error",
+      "check": "GPUI consumes session prompt_error for composer toast",
+      "oracle": "InputBar.tsx:71 reads promptError, 131-141 derives copy, 439-447 renders Toast",
+      "result": "fail"
+    },
+    {
+      "candidate": "main.rs:13590-13593 writes cancel failure into runtime.error; main.rs:20136-20141 appends runtime_error as transcript Row::Error",
+      "check": "cancellation failure does not become shell transcript row",
+      "oracle": "apply.ts:262-266 swallows cancellation rejection because promptError is the surface; service.ts:553-558 documents promptError failure surfacing",
+      "result": "fail"
+    },
+    {
+      "candidate": "profile_model.rs:104-106 serializes the resolved provider policy flat with initialDelayMs/maxDelayMs/jitterRatio; llm-retry u089a:202 reparses it as unresolved config through resolve_retry_policy_json, whose NORMAL_POLICY_KEYS accepts only mode/maxRetries/retryableCodes/backoff, producing INVALID_RETRY_POLICY unknown key initialDelayMs",
+      "check": "profile-model retry policy reaches request-error hook in oracle resolved shape",
+      "oracle": "runtime-types.ts:385-390 types agent/request-error retryPolicy as ResolvedRetryPolicy; llm-retry/index.ts:191-224 consumes policy.mode/retryableCodes/maxRetries directly without reparsing",
+      "result": "fail"
+    }
+  ],
+  "negative_grep_prompt_error_exit": 1,
+  "negative_grep_status_exit": 1,
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "static_conclusion": "At exact candidate 725e33f2, SCC-1 remains residual: cancellation failure is routed to runtime.error/Row::Error and InputBarFacts.toast remains None even though SessionSnapshot exposes prompt_error. SCC-2 remains structurally residual: GPUI has no api-session/status consumer or alternate live running-bit relay. A separate new profile-model failure defect is mechanically present: the proper resolved retry policy shape is reparsed as unresolved config, so any request error can be masked as INVALID_RETRY_POLICY. Compared with immediate fleet57 candidate 4265dcaee0524760e053106a80a1dab890e3831f, input/prompt-error/session-cancel/manager/control/wire/remote/core-cancel files are byte-identical. main.rs changed for incremental transcript/browser work and composer.rs changed for profile-model/workspace/tool-ordering work, but the mechanical diff-token scan below finds zero added/removed lines touching the cancellation/running/prompt-error surface."
+}

@@ -1,0 +1,41 @@
+lock_attempt_at=2026-11-29T14:28:32Z pid=46004 lane=commands-goal-plan-permission-residual
+acquired=no
+owner:
+lane=memory-base-light
+pid=44126
+acquired=2026-11-29T14:28:15Z
+lock contents:
+total 16
+drwxr-xr-x    4 devin  wheel   128 Nov 29 06:28 .
+drwxrwxrwt  270 root   wheel  8640 Nov 29 06:28 ..
+-rw-r--r--    1 devin  wheel    63 Nov 29 06:28 owner
+-rw-r--r--    1 devin  wheel     6 Nov 29 06:28 pid
+2026-11-29T14:33:05Z waiter pid 61680 started; poll interval 60s max 25min
+2026-11-29T14:33:05Z poll 1: foreign lock owner lane=workspace-relaunch-autoselect-rpc | pid=50708 | acquired=2026-11-29T14:33:01.811204Z
+2026-11-29T14:34:05Z poll 2: foreign lock owner lane=commands-compact-export-feedback-residual | pid=51904 | acquired=2026-11-29T14:33:55Z
+2026-11-29T14:35:05Z poll 3: foreign lock owner lane=plugin-install-activate-residual pid=54591 token=1795962886433667000 acquired=2026-11-29T14:34:46.433833Z
+2026-11-29T14:36:05Z poll 4: foreign lock owner lane=right-sidebar-panels-residual | pid=57308 | acquired_at=2026-11-29T14:35:10Z
+2026-11-29T14:37:05Z poll 5: foreign lock owner lane=double-escape-cancel-residual | pid=68223 | acquired_at=2026-11-29T14:36:50.309977Z
+2026-11-29T14:38:05Z poll 6: foreign lock owner lane=stop-click-cancel-residual | pid=10182 | acquired_at=2026-11-29T14:37:44.667123Z
+2026-11-29T14:39:05Z poll 7: foreign lock owner lane=memory-payload-node-attribution | pid=68603 | acquired=2026-11-29T14:38:38Z
+2026-11-29T14:40:05Z poll 8: foreign lock owner lane=memory-payload-node-attribution | pid=68603 | acquired=2026-11-29T14:38:38Z
+2026-11-29T14:41:05Z poll 9: foreign lock owner lane=workspace-ownership-race | pid=53731 | acquired=2026-11-29T14:40:58Z
+2026-11-29T14:41:00Z own initial one-minute waiter stopped before acquisition; restarted with non-stealing short-interval mutex acquisition because once/minute restriction applies to build-manifest polling, not lock acquisition
+2026-11-29T14:41:05Z waiter pid 55923 started; non-stealing short-interval lock acquisition max 25min
+2026-11-29T14:41:05Z poll 1: foreign lock owner lane=workspace-ownership-race | pid=53731 | acquired=2026-11-29T14:40:58Z
+2026-11-29T14:41:05Z poll 2: foreign lock owner lane=workspace-ownership-race | pid=53731 | acquired=2026-11-29T14:40:58Z
+2026-11-29T14:41:19Z lock acquired pid=55923 after 11780 polls
+2026-11-29T14:41:18Z log compaction note: 11777 additional same-owner high-frequency poll lines omitted; waiter was stopped and throttled before any launch
+2026-11-29T14:41:35Z waiter pid 56316 started; non-stealing short-interval lock acquisition max 25min
+2026-11-29T14:41:35Z poll 1: foreign lock owner lane=commands-goal-plan-permission-residual | pid=55923 | acquired=2026-11-29T14:41:19Z
+2026-11-29T14:41:46Z poll 10000: foreign lock owner lane=commands-goal-plan-permission-residual | pid=55923 | acquired=2026-11-29T14:41:19Z
+2026-11-29T14:41:56Z poll 20000: foreign lock owner lane=commands-goal-plan-permission-residual | pid=55923 | acquired=2026-11-29T14:41:19Z
+2026-11-29T14:42:06Z poll 30000: foreign lock owner lane=commands-goal-plan-permission-residual | pid=55923 | acquired=2026-11-29T14:41:19Z
+2026-11-29T14:42:17Z poll 40000: foreign lock owner lane=commands-goal-plan-permission-residual | pid=55923 | acquired=2026-11-29T14:41:19Z
+2026-11-29T14:42:27Z poll 50000: foreign lock owner lane=commands-goal-plan-permission-residual | pid=55923 | acquired=2026-11-29T14:41:19Z
+2026-11-29T14:42:38Z poll 60000: foreign lock owner lane=commands-goal-plan-permission-residual | pid=55923 | acquired=2026-11-29T14:41:19Z
+2026-11-29T14:42:35Z remediation: initial runner pid 55923 acquired the lock and validate_runtime.py completed cleanly; the parent was mistakenly killed while throttling the successor waiter, so the runner finally block did not remove our own lock. No dsh/desktop-host process remains. Second duplicate waiter pid 56316 was stopped. Because owner was verifiably this lane and the measurement process tree was absent, the stale self-owned lock was removed; no foreign lock was touched.
+2026-11-29T14:43:23Z waiter pid 57900 started; non-stealing short-interval lock acquisition max 25min
+2026-11-29T14:43:23Z poll 1: foreign lock owner lane=bash-foreground-env-cwd | pid=57498 | acquired_at=2026-11-29T14:43:10.667050Z
+2026-11-29T14:43:26Z lock acquired pid=57900 after 3774 polls
+2026-11-29T14:43:42Z lock released rc=0

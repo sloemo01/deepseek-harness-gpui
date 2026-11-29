@@ -1,0 +1,18 @@
+# Exact command/evidence log for fleet58 stats-pills-elapsed-residual
+# All Rust source inspection used git show 725e33f29b3c3e336fa9aade145c7de68d95701b:<path> or exact git diffs against 4265dcaee0524760e053106a80a1dab890e3831f; the mutable parent checkout was never switched or edited.
+2026-11-29T14:26Z mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/stats-pills-elapsed-residual
+2026-11-29T14:27Z cat /Users/devin/dsh-fleet58-runtime/build-manifest.json  # candidate_commit 725e33f29b3c3e336fa9aade145c7de68d95701b, build_exit 0, built_at 2026-11-29T14:26:27.184922+00:00
+2026-11-29T14:28Z shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui; stat -f '%N %m %Sm %z' ...  # dsh-gpui sha256 fb7cb4cc59fa7c844358fdfc349efc51b2ca603557947d4196e1d37af945eeda, size 60798768
+2026-11-29T14:28Z cp/adapt lane-local fleet57 probe harness into this artifact directory; constants changed only for fleet58 paths, /tmp/dsh58-runtime-lock, /tmp/dsh58-stats-pills-runtime, manifest path, baseline 4265dcaee0524760e053106a80a1dab890e3831f, and exact candidate; no product source mutation
+2026-11-29T14:29:12Z python3 driver/runtime_validate.py 1500 > runtime-driver.stdout.json 2> runtime-driver.stderr.log  # binary verification passed before any lock/launch attempt
+2026-11-29T14:29:17Z python3 mechanical_compare.py > mechanical_compare.stdout.json 2> mechanical_compare.stderr.log
+2026-11-29T14:29Z cd /Users/devin/repos/deepseek-harness && ./node_modules/.bin/tsx $ART/oracle_probe.ts > $ART/oracle-probe.json 2> $ART/oracle-probe.stderr.log
+2026-11-29T14:29Z cd /Users/devin/repos/deepseek-harness && ./node_modules/.bin/tsx $ART/oracle_projection_probe.ts > $ART/oracle-projection-probe.json 2> $ART/oracle-projection-probe.stderr.log
+2026-11-29T14:29Z python3 projection_compare.py > projection_compare.stdout.json 2> projection_compare.stderr.log
+2026-11-29T14:29:49Z python3 generate_static_artifacts.py > generate_static_artifacts.stdout.json 2> generate_static_artifacts.stderr.log  # initial exact scan; stale fixed line excerpts superseded by deep_static_validate.py
+2026-11-29T14:32Z python3 deep_static_validate.py > deep_static_validate.stdout.json 2> deep_static_validate.stderr.log  # dynamic symbol-located snippet/schema/native impact evidence
+2026-11-29T14:34Z python3 rebuild_matrix_defects.py > rebuild_matrix_defects.stdout.json 2> rebuild_matrix_defects.stderr.log
+2026-11-29T14:43Z python3 label_model_structure_compare.py > label_model_structure_compare.stdout.json 2> label_model_structure_compare.stderr.log
+2026-11-29T14:36Z background lock observer started; writes logs/runtime-lock-observations.jsonl without stealing or removing the lock
+2026-11-29T14:41:17Z python3 lane cleanup helper terminated the still-unacquired runtime driver after 694 seconds of lock contention, removed /tmp/dsh58-stats-pills-runtime, verified another lane owned the lock, and wrote runtime-summary.json; no lock was stolen or removed
+2026-11-29T14:43:50.047883Z python3 finalize_lane.py  # generated evidence.md/result.json/artifact-validation.json

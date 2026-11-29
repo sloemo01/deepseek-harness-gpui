@@ -1,0 +1,12 @@
+# Exact commands run by lane slash-catalog-residual (timestamps in JSON artifacts)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/slash-catalog-residual
+cat /Users/devin/dsh-fleet58-runtime/build-manifest.json
+# exact immutable source validation (no checkout mutation)
+python3 validate_static.py > validate-static.stdout 2> validate-static.stderr
+# mechanical oracle fuzzysort-vs-u078a comparison
+node compare-textsearch.mjs > textsearch-comparison.stdout 2> textsearch-comparison.stderr
+# exact binary freshness verification before any launch attempt
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+ls -l /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+# serialized runtime probe attempt (copy/adaptation recorded in runtime_backend_probe.py)
+python3 runtime_backend_probe.py > runtime-probe.stdout 2> runtime-probe.stderr

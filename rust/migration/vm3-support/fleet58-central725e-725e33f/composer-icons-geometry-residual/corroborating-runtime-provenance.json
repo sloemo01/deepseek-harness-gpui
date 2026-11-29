@@ -1,0 +1,69 @@
+{
+  "binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+  "binary_verified_by_this_lane": "binary-verification.json",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "generated_at": "2026-11-29T14:39:27.284380Z",
+  "runtime_launch_binary": "/Users/devin/dsh-fleet58-runtime/dsh-gpui",
+  "runtime_launch_utc": "2026-11-29T14:34:14.781481Z",
+  "runtime_lock_acquired_utc": "2026-11-29T14:34:14.780658Z",
+  "runtime_lock_released_utc": "2026-11-29T14:34:46.432239Z",
+  "runtime_screenshot_sha256_matches_copy": true,
+  "runtime_screenshot_utc": "2026-11-29T14:34:33.641634Z",
+  "runtime_source_actions": "corroborating-runtime-actions.jsonl",
+  "runtime_source_binary_verification": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/stop-click-cancel-residual/binary-verification.json",
+  "runtime_source_lane": "stop-click-cancel-residual",
+  "runtime_source_probe": "stop-click-cancel-residual/auth-retry-policy-probe",
+  "runtime_source_screenshot": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/stop-click-cancel-residual/01-initial.png",
+  "runtime_source_screenshot_mtime_utc": "2026-11-29T14:38:05.562621Z",
+  "runtime_window": [
+    160,
+    190,
+    1280,
+    820
+  ],
+  "visual_confirms": [
+    "defect-hero-agent-preset-row-split",
+    "defect-model-trigger-icon-seat-visible-always-present",
+    "pass-round-button-diameter",
+    "pass-plus-artwork",
+    "pass-send-and-spinner-artwork"
+  ],
+  "visual_files": {
+    "corroborating-crops/exact-candidate-control-row-crop.png": {
+      "bytes": 15353,
+      "copied_or_generated_mtime_utc": "2026-11-29T14:36:59.954547Z",
+      "sha256": "2ab45f9bc3d6dd5cf12ac2b5ec9f3b65c45c9d9dc42e08abc96f194f73a76c8c"
+    },
+    "corroborating-crops/exact-candidate-hero-center.png": {
+      "bytes": 79788,
+      "copied_or_generated_mtime_utc": "2026-11-29T14:36:59.879250Z",
+      "sha256": "e1fbc1e090599662cfc1f91356408f107a4caff712f3d3082816cfb3b81b983d"
+    },
+    "corroborating-crops/exact-candidate-hero-composer-row-crop.png": {
+      "bytes": 41018,
+      "copied_or_generated_mtime_utc": "2026-11-29T14:36:59.920221Z",
+      "sha256": "f5838cf526ce8326fb9150b932e590e86c491b84f7612c482cfecbb48d37bfaa"
+    },
+    "corroborating-runtime-actions.jsonl": {
+      "bytes": 7934,
+      "copied_or_generated_mtime_utc": "2026-11-29T14:42:29.251180Z",
+      "sha256": "54f3ae5ee3021e70e5c72b30fa0d9539ff4d7ca5a9bcbcba2e5341725bd3bf6d"
+    },
+    "oracle-hero-composer-4b399c39.png": {
+      "bytes": 91304,
+      "copied_or_generated_mtime_utc": "2026-11-29T14:34:00.133384Z",
+      "sha256": "0e08ca6feeda2990586e10bbcbbd698565edd0ca0c3d39512c770b6bb28bb909"
+    },
+    "oracle-hero-composer-crop.png": {
+      "bytes": 32421,
+      "copied_or_generated_mtime_utc": "2026-11-29T14:34:00.175318Z",
+      "sha256": "ad375c77dcdd1e21e9f8a4b5db2e3527527809092637adf55bd2361fe07c30fc"
+    },
+    "oracle-vs-candidate-hero-composer.png": {
+      "bytes": 105605,
+      "copied_or_generated_mtime_utc": "2026-11-29T14:37:14.630463Z",
+      "sha256": "dde5f1ce789935a6e88413110ec686136677acbafe94da9502f61835700bb439"
+    }
+  },
+  "visual_note": "Exact-candidate crop shows default-workspace and Standard mode on separate vertical rows, a leading data glyph before DeepSeek-V4.1-Flash, circular plus, Workspace Write permission row, and circular blue send. Oracle crop shows workspace+Standard mode in one row and no normal-width leading model glyph."
+}

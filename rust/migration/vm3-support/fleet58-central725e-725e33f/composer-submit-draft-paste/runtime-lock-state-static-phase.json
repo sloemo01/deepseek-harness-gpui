@@ -1,0 +1,8 @@
+{
+  "checked_at": "2026-11-29T14:28:28.839415Z",
+  "owner": "lane=memory-base-light\npid=44126\nacquired=2026-11-29T14:28:15Z\n",
+  "owner_process": "44126 00:26 /opt/homebrew/Cellar/python@3.12/3.12.15/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/memory-base-light/lock-runner.py",
+  "owner_process_running": true,
+  "pid": "44126",
+  "present": true
+}

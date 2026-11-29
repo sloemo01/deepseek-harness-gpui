@@ -1,0 +1,15 @@
+{
+  "generated_at": "2026-11-29T14:31:59.160217Z",
+  "path": "rust/apps/dsh-gpui/src/main.rs",
+  "old_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "terminal_render_block": {
+    "fleet57_start_line": 15775,
+    "candidate_start_line": 15915,
+    "fleet57_lines": 239,
+    "candidate_lines": 239,
+    "fleet57_sha256": "fd3ccc75839d2c6282b65213c77ac3cc371496bf167fac3fb5a548d9f64b4dfd",
+    "candidate_sha256": "fd3ccc75839d2c6282b65213c77ac3cc371496bf167fac3fb5a548d9f64b4dfd",
+    "byte_identical_after_line_shift": true
+  }
+}

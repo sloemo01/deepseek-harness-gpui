@@ -1,0 +1,556 @@
+{
+ "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+ "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+ "generated_at": "2026-11-29T14:35:35Z",
+ "defect_count": 19,
+ "defects": [
+  {
+   "id": "F58-SCE-D1",
+   "severity": "high",
+   "status": "open",
+   "area": "chat-effects",
+   "title": "Transcript view setting still has no production GPUI transcript effect",
+   "classification": "residual at fleet58 725e33f2; fleet45/fleet54/fleet55/fleet56/fleet57 line not fixed",
+   "reproduction": "Set Work details to Verbose or Compact and inspect completed process rows; production filtering/grouping does not change because the GPUI shell never consumes the saved policy.",
+   "oracle_refs": [
+    "packages/client/ui-chat/src/client/presentation-policy.ts:8-23,25-85",
+    "packages/client/ui-chat/src/client/apply.ts:190-195,214-225"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:7587-7608,7696-7723 (values mirror only the Settings row)",
+    "rust/apps/dsh-gpui/src/main.rs:108 imports u115a.transcript row rendering; exact candidate grep finds no production render_chat/ChatChrome/presentation-policy reference",
+    "rust/apps/dsh-gpui/src/main.rs:20147-20360,20395-20430 (production rows/disclosure use browser rows, turn facts, and manual toggles only)",
+    "rust/crates/client/ui-chat/src/units/u115a/view.rs:151-181,1803-1845 (policy-aware renderer exists but is unwired)"
+   ],
+   "evidence": [
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "logs/main-policy-grep.txt",
+    "excerpts/",
+    "static/fleet57-to-candidate-scoped.diff",
+    "static/relevant-file-blob-equality.json",
+    "static/exact-refs.json"
+   ],
+   "verification_basis": "fleet58 exact immutable candidate 725e33f2 reinspection with mechanical comparison against oracle 4b399c39; blob continuity and scoped fleet57→fleet58 diff checked, runtime GUI blocked by serialization lock",
+   "fleet57_id": "F57-SCE-D1"
+  },
+  {
+   "id": "F58-SCE-D2",
+   "severity": "high",
+   "status": "open",
+   "area": "chat-effects",
+   "title": "Collapse timing setting still has no production GPUI transcript effect",
+   "classification": "residual at fleet58 725e33f2; fleet45/fleet54/fleet55/fleet56/fleet57 line not fixed",
+   "reproduction": "Set When to collapse work details to On next input, complete a turn and send another prompt; production row logic has no collapseTiming input.",
+   "oracle_refs": [
+    "packages/client/ui-chat/src/client/presentation-policy.ts:11-14,56-85",
+    "packages/client/ui-chat/src/client/apply.ts:190-195,214-225"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:7592-7596,7705-7709 (row state only)",
+    "rust/apps/dsh-gpui/src/main.rs:20147-20360,20395-20430"
+   ],
+   "evidence": [
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "logs/main-policy-grep.txt",
+    "excerpts/",
+    "static/fleet57-to-candidate-scoped.diff",
+    "static/relevant-file-blob-equality.json",
+    "static/exact-refs.json"
+   ],
+   "verification_basis": "fleet58 exact immutable candidate 725e33f2 reinspection with mechanical comparison against oracle 4b399c39; blob continuity and scoped fleet57→fleet58 diff checked, runtime GUI blocked by serialization lock",
+   "fleet57_id": "F57-SCE-D2"
+  },
+  {
+   "id": "F58-SCE-D3",
+   "severity": "medium",
+   "status": "open",
+   "area": "chat-effects",
+   "title": "Folded replies setting still has no production GPUI transcript effect",
+   "classification": "residual at fleet58 725e33f2; fleet45/fleet54/fleet55/fleet56/fleet57 line not fixed",
+   "reproduction": "Set Replies after collapse to Final reply only, then collapse a multi-reply turn; production filtering has no foldedReplies input.",
+   "oracle_refs": [
+    "packages/client/ui-chat/src/client/presentation-policy.ts:14,56-85",
+    "packages/client/ui-chat/src/client/apply.ts:190-195,214-225"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:7597-7601,7710-7714 (row state only)",
+    "rust/apps/dsh-gpui/src/main.rs:20147-20360,20395-20430"
+   ],
+   "evidence": [
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "logs/main-policy-grep.txt",
+    "excerpts/",
+    "static/fleet57-to-candidate-scoped.diff",
+    "static/relevant-file-blob-equality.json",
+    "static/exact-refs.json"
+   ],
+   "verification_basis": "fleet58 exact immutable candidate 725e33f2 reinspection with mechanical comparison against oracle 4b399c39; blob continuity and scoped fleet57→fleet58 diff checked, runtime GUI blocked by serialization lock",
+   "fleet57_id": "F57-SCE-D3"
+  },
+  {
+   "id": "F58-SCE-D4",
+   "severity": "medium",
+   "status": "open",
+   "area": "appearance-effects",
+   "title": "Content font size still does not resize primary user bubble rows or assistant outer rows",
+   "classification": "changed-but-residual at fleet58 725e33f2; fleet45/fleet54/fleet55/fleet56/fleet57 line not fixed",
+   "reproduction": "Change Settings → General → Text font size and inspect a user bubble; the bubble remains 14/22 even though the oracle user bubble uses --dsh-content-font-size and line-height delta. Inner assistant Markdown partially follows markdown_base, but its outer row remains fixed.",
+   "oracle_refs": [
+    "packages/client/ui-primitives/src/UserMessageBubble.module.css:1-10",
+    "packages/client/ui-chat/src/client/chat/AssistantMarkdown.module.css:12-13",
+    "packages/client/ui-theme/src/styles/gradient-shadow-text.css:57-64,90-104"
+   ],
+   "candidate_refs": [
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1970-1971,1986-1987 (user attachment/bubble fixed 14/22)",
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:2031-2033 (assistant outer row fixed 14/24)",
+    "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:267-272 (inner Markdown uses typography.markdown_base; partial remediation)"
+   ],
+   "evidence": [
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "logs/main-policy-grep.txt",
+    "excerpts/",
+    "static/fleet57-to-candidate-scoped.diff",
+    "static/relevant-file-blob-equality.json",
+    "static/exact-refs.json"
+   ],
+   "verification_basis": "fleet58 exact immutable candidate 725e33f2 reinspection with mechanical comparison against oracle 4b399c39; blob continuity and scoped fleet57→fleet58 diff checked, runtime GUI blocked by serialization lock",
+   "fleet57_id": "F57-SCE-D4"
+  },
+  {
+   "id": "F58-SCE-D5",
+   "severity": "medium",
+   "status": "open",
+   "area": "appearance-effects",
+   "title": "Inline Markdown code still ignores Code font size and code font family in normal inline flow",
+   "classification": "changed-but-residual at fleet58 725e33f2; fleet45/fleet54/fleet55/fleet56/fleet57 line not fixed",
+   "reproduction": "Change Code font size/family and render inline `code` inside an assistant paragraph. Fenced blocks use the configured family/size, but inline code inside styled inline text receives only a background highlight and otherwise inherits paragraph typography; primitive fallback remains hardcoded monospace/fixed sizes.",
+   "oracle_refs": [
+    "packages/client/ui-theme/src/styles/gradient-shadow-text.css:60-63,163-180",
+    "packages/client/ui-primitives/src/markdown/MarkdownText.module.css:173-186"
+   ],
+   "candidate_refs": [
+    "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:45-54 (inline highlight only adds background)",
+    "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:234-260 (fenced blocks use configured code family/size; partial remediation)",
+    "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:371-375 (top-level inline code has family but no configured size)",
+    "rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:686-688,741-743,1041-1042 (primitive fallback hardcodes monospace/fixed size)"
+   ],
+   "evidence": [
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "logs/main-policy-grep.txt",
+    "excerpts/",
+    "static/fleet57-to-candidate-scoped.diff",
+    "static/relevant-file-blob-equality.json",
+    "static/exact-refs.json"
+   ],
+   "verification_basis": "fleet58 exact immutable candidate 725e33f2 reinspection with mechanical comparison against oracle 4b399c39; blob continuity and scoped fleet57→fleet58 diff checked, runtime GUI blocked by serialization lock",
+   "fleet57_id": "F57-SCE-D5"
+  },
+  {
+   "id": "F58-SCE-D6",
+   "severity": "low",
+   "status": "open",
+   "area": "appearance-effects",
+   "title": "Comma-separated font fallback lists are collapsed to the first family",
+   "classification": "residual at fleet58 725e33f2; fleet45/fleet54/fleet55/fleet56/fleet57 line not fixed",
+   "reproduction": "Enter a font list such as \"Preferred, Fallback, monospace\" and inspect rendered text/terminal fonts; only the first comma-separated family reaches GPUI, while the oracle publishes the normalized list.",
+   "oracle_refs": [
+    "packages/client/ui-layout/src/client/theme-presenter.ts:92-96",
+    "packages/client/ui-theme/src/client/index.ts:307-320"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:7882-7894 (configured_family split(\",\").next() / first comma-separated family only)",
+    "rust/apps/dsh-gpui/src/main.rs:7897-7914,15534-15539,16097 (single resulting family applied to text/code/terminal)"
+   ],
+   "evidence": [
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "logs/main-policy-grep.txt",
+    "excerpts/",
+    "static/fleet57-to-candidate-scoped.diff",
+    "static/relevant-file-blob-equality.json",
+    "static/exact-refs.json"
+   ],
+   "verification_basis": "fleet58 exact immutable candidate 725e33f2 reinspection with mechanical comparison against oracle 4b399c39; blob continuity and scoped fleet57→fleet58 diff checked, runtime GUI blocked by serialization lock",
+   "fleet57_id": "F57-SCE-D6"
+  },
+  {
+   "id": "F58-SCE-D7",
+   "severity": "high",
+   "status": "open",
+   "area": "chat-effects",
+   "title": "Link opening setting still does not control assistant Markdown links",
+   "classification": "changed-but-residual at fleet58 725e33f2; fleet45/fleet54/fleet55/fleet56/fleet57 line not fixed",
+   "reproduction": "Set Link opening to Sidebar or New tab and click an assistant Markdown link; production assistant markdown is constructed with a None handler, so the setting cannot affect the link behavior.",
+   "oracle_refs": [
+    "packages/client/ui-chat/src/client/apply.ts:163-183,301",
+    "packages/client/ui-chat/src/client/settings/LinkOpeningRow.tsx:35-45"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:18271-18307 (settings row only)",
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:2033 (markdown_document(text, None, cx))"
+   ],
+   "evidence": [
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "logs/main-policy-grep.txt",
+    "excerpts/",
+    "static/fleet57-to-candidate-scoped.diff",
+    "static/relevant-file-blob-equality.json",
+    "static/exact-refs.json"
+   ],
+   "verification_basis": "fleet58 exact immutable candidate 725e33f2 reinspection with mechanical comparison against oracle 4b399c39; blob continuity and scoped fleet57→fleet58 diff checked, runtime GUI blocked by serialization lock",
+   "fleet57_id": "F57-SCE-D7"
+  },
+  {
+   "id": "F58-SCE-D8",
+   "severity": "medium",
+   "status": "open",
+   "area": "settings-persistence",
+   "title": "Transcript, link-opening, performance, and Enter settings do not publish oracle-optimistic shared values",
+   "classification": "residual at fleet58 725e33f2; fleet45/fleet54/fleet55/fleet56/fleet57 line not fixed",
+   "reproduction": "Change one of these settings and immediately inspect dependent UI before Host acceptance. The candidate only sends a mutation and waits for authoritative settings state; the composer still reads authoritative busyEnter, unlike oracle snapshot stores that publish locally before persistence.",
+   "oracle_refs": [
+    "packages/client/ui-chat/src/client/transcript-view.ts:42-65",
+    "packages/client/ui-chat/src/client/apply.ts:163-183",
+    "packages/client/ui-conversation/src/client/input/submission-policy.ts:45-90"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:5889-5932 (transcript/Enter callbacks only spawn RPC)",
+    "rust/apps/dsh-gpui/src/main.rs:18288-18301,18326-18339 (link/performance persist without local shared publication)",
+    "rust/apps/dsh-gpui/src/main.rs:19114 (composer reads authoritative busyEnter)"
+   ],
+   "evidence": [
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "logs/main-policy-grep.txt",
+    "excerpts/",
+    "static/fleet57-to-candidate-scoped.diff",
+    "static/relevant-file-blob-equality.json",
+    "static/exact-refs.json"
+   ],
+   "verification_basis": "fleet58 exact immutable candidate 725e33f2 reinspection with mechanical comparison against oracle 4b399c39; blob continuity and scoped fleet57→fleet58 diff checked, runtime GUI blocked by serialization lock",
+   "fleet57_id": "F57-SCE-D8"
+  },
+  {
+   "id": "F58-SCE-D9",
+   "severity": "medium",
+   "status": "open",
+   "area": "settings-persistence",
+   "title": "Transcript and Enter-behavior mutations omit expectedRevision fencing",
+   "classification": "residual at fleet58 725e33f2; fleet45/fleet54/fleet55/fleet56/fleet57 line not fixed",
+   "reproduction": "Concurrently mutate ui-chat transcript settings or ui-conversation busyEnter from two clients; the GPUI writers send positional settings/mutate RPC payloads without expectedRevision even though the shell has a revisioned helper.",
+   "oracle_refs": [
+    "packages/client/ui-settings/src/client/config-form.ts:126-144"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:5902-5909,5922-5929 (direct positional RPCs omit revision)",
+    "rust/apps/dsh-gpui/src/main.rs:7732-7744 (revisioned named helper exists but these writers bypass it)"
+   ],
+   "evidence": [
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "logs/main-policy-grep.txt",
+    "excerpts/",
+    "static/fleet57-to-candidate-scoped.diff",
+    "static/relevant-file-blob-equality.json",
+    "static/exact-refs.json"
+   ],
+   "verification_basis": "fleet58 exact immutable candidate 725e33f2 reinspection with mechanical comparison against oracle 4b399c39; blob continuity and scoped fleet57→fleet58 diff checked, runtime GUI blocked by serialization lock",
+   "fleet57_id": "F57-SCE-D9"
+  },
+  {
+   "id": "F58-SCE-D10",
+   "severity": "high",
+   "status": "open",
+   "area": "permission-popovers",
+   "title": "Slash /permission popupSelect command surface is absent from the GPUI shell",
+   "classification": "residual at fleet58 725e33f2; fleet45/fleet54/fleet55/fleet56/fleet57 line not fixed",
+   "reproduction": "Type /permission in the composer. The candidate has generic command execution and a session picker that writes /permission <preset>, but exact scoped grep finds no popupSelect or command.decorate implementation/decoration surface.",
+   "oracle_refs": [
+    "packages/client/ui-permission-presets/src/client/index.ts:2-6,186-201"
+   ],
+   "candidate_refs": [
+    "logs/static-grep.txt (popupSelect and command.decorate have zero matches)",
+    "rust/apps/dsh-gpui/src/main.rs:6941-6970 (picker writes /permission <preset> through session.command)",
+    "rust/apps/dsh-gpui/src/main.rs:12190-12208 (generic command execution only)"
+   ],
+   "evidence": [
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "logs/main-policy-grep.txt",
+    "excerpts/",
+    "static/fleet57-to-candidate-scoped.diff",
+    "static/relevant-file-blob-equality.json",
+    "static/exact-refs.json"
+   ],
+   "verification_basis": "fleet58 exact immutable candidate 725e33f2 reinspection with mechanical comparison against oracle 4b399c39; blob continuity and scoped fleet57→fleet58 diff checked, runtime GUI blocked by serialization lock",
+   "fleet57_id": "F57-SCE-D10"
+  },
+  {
+   "id": "F58-SCE-D11",
+   "severity": "medium",
+   "status": "open",
+   "area": "permission-popovers",
+   "title": "Risk confirmation lacks oracle modal autofocus, focus containment, and restoration semantics",
+   "classification": "changed-but-residual at fleet58 725e33f2; fleet45/fleet54/fleet55/fleet56/fleet57 line not fixed",
+   "reproduction": "Open a permission preset requiring risk confirmation and use Tab/Escape/focus navigation. The candidate focuses the same picker handle when confirmation opens, provides clickable focusable controls and Escape, but has no modal autofocus inside the dialog, Tab containment, or oracle focus restoration.",
+   "oracle_refs": [
+    "packages/client/ui-primitives/src/useModalLayer.ts:62-110"
+   ],
+   "candidate_refs": [
+    "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:165-228 (same picker focus handle)",
+    "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:231-293,447-492 (focusable controls/Escape/menu keys but no modal containment)",
+    "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:593-799 (overlay structure)"
+   ],
+   "evidence": [
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "logs/main-policy-grep.txt",
+    "excerpts/",
+    "static/fleet57-to-candidate-scoped.diff",
+    "static/relevant-file-blob-equality.json",
+    "static/exact-refs.json"
+   ],
+   "verification_basis": "fleet58 exact immutable candidate 725e33f2 reinspection with mechanical comparison against oracle 4b399c39; blob continuity and scoped fleet57→fleet58 diff checked, runtime GUI blocked by serialization lock",
+   "fleet57_id": "F57-SCE-D11"
+  },
+  {
+   "id": "F58-SCE-D12",
+   "severity": "low",
+   "status": "open",
+   "area": "permission-popovers",
+   "title": "Compact narrow-composer permission mode is never enabled",
+   "classification": "residual at fleet58 725e33f2; fleet45/fleet54/fleet55/fleet56/fleet57 line not fixed",
+   "reproduction": "Narrow the composer below the oracle compact threshold with a glyph-bearing permission preset. The Rust renderer has a compact branch, but construction/projection always passes compact: false, so the label never collapses.",
+   "oracle_refs": [
+    "packages/client/ui-permission-presets/src/client/PermissionSelect.module.css:87-96"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:5965-5971,6778-6794 (compact: false)",
+    "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:396-432 (compact rendering unreachable)"
+   ],
+   "evidence": [
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "logs/main-policy-grep.txt",
+    "excerpts/",
+    "static/fleet57-to-candidate-scoped.diff",
+    "static/relevant-file-blob-equality.json",
+    "static/exact-refs.json"
+   ],
+   "verification_basis": "fleet58 exact immutable candidate 725e33f2 reinspection with mechanical comparison against oracle 4b399c39; blob continuity and scoped fleet57→fleet58 diff checked, runtime GUI blocked by serialization lock",
+   "fleet57_id": "F57-SCE-D12"
+  },
+  {
+   "id": "F58-SCE-D13",
+   "severity": "low",
+   "status": "open",
+   "area": "permission-popovers",
+   "title": "Settings permission errors are appended below the row instead of replacing the row description",
+   "classification": "residual at fleet58 725e33f2; fleet45/fleet54/fleet55/fleet56/fleet57 line not fixed",
+   "reproduction": "Force a permission catalog/default mutation error in Settings → General. The candidate keeps the normal row description and appends a separate small error child beneath the picker; the oracle replaces the row description with the error and exposes it as alert.",
+   "oracle_refs": [
+    "packages/client/ui-permission-presets/src/client/PermissionRow.tsx:64-71"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:18061-18099 (picker row followed by separate error child)",
+    "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:801-833 (row itself always renders normal title/description)"
+   ],
+   "evidence": [
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "logs/main-policy-grep.txt",
+    "excerpts/",
+    "static/fleet57-to-candidate-scoped.diff",
+    "static/relevant-file-blob-equality.json",
+    "static/exact-refs.json"
+   ],
+   "verification_basis": "fleet58 exact immutable candidate 725e33f2 reinspection with mechanical comparison against oracle 4b399c39; blob continuity and scoped fleet57→fleet58 diff checked, runtime GUI blocked by serialization lock",
+   "fleet57_id": "F57-SCE-D13"
+  },
+  {
+   "id": "F58-SCE-D14",
+   "severity": "medium",
+   "status": "open",
+   "area": "settings-popovers",
+   "title": "Link-opening and performance rows are cycle-only buttons, not oracle option popovers",
+   "classification": "residual at fleet58 725e33f2; fleet45/fleet54/fleet55/fleet56/fleet57 line not fixed",
+   "reproduction": "Open Settings → General and activate Link opening or Performance/usage. The candidate immediately toggles to the next value; the oracle opens a menu of named options with selection semantics.",
+   "oracle_refs": [
+    "packages/client/ui-chat/src/client/settings/LinkOpeningRow.tsx:35-45",
+    "packages/client/ui-chat/src/client/settings/PerformanceUsageRow.tsx:37-44",
+    "packages/client/ui-chat/src/client/settings/PreferenceRow.tsx:19-56"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:17346-17372 (shared click-only settings_button area)",
+    "rust/apps/dsh-gpui/src/main.rs:18271-18344 (click computes next and persists immediately)"
+   ],
+   "evidence": [
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "logs/main-policy-grep.txt",
+    "excerpts/",
+    "static/fleet57-to-candidate-scoped.diff",
+    "static/relevant-file-blob-equality.json",
+    "static/exact-refs.json"
+   ],
+   "verification_basis": "fleet58 exact immutable candidate 725e33f2 reinspection with mechanical comparison against oracle 4b399c39; blob continuity and scoped fleet57→fleet58 diff checked, runtime GUI blocked by serialization lock",
+   "fleet57_id": "F57-SCE-D14"
+  },
+  {
+   "id": "F58-SCE-D15",
+   "severity": "medium",
+   "status": "open",
+   "area": "settings-popovers",
+   "title": "Language, transcript, and Enter popovers lack oracle keyboard/focus semantics",
+   "classification": "residual at fleet58 725e33f2; fleet45/fleet54/fleet55/fleet56/fleet57 line not fixed",
+   "reproduction": "Focus a Language/Work details/collapse/folded-replies/Enter selector and press Enter, Space, arrows, Escape, or Tab; candidate controls expose click/focus handlers but no equivalent keyboard walk, selection, or focus restoration.",
+   "oracle_refs": [
+    "packages/client/ui-chat/src/client/settings/PreferenceRow.tsx:19-56",
+    "packages/client/ui-primitives/src/Menu.tsx:105-135,394-510"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:18102-18196 (language mouse-only control)",
+    "rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs:164-263 (focusable/click only; no key handler)",
+    "rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs:94-190 (track_focus/click only; no key handler)"
+   ],
+   "evidence": [
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "logs/main-policy-grep.txt",
+    "excerpts/",
+    "static/fleet57-to-candidate-scoped.diff",
+    "static/relevant-file-blob-equality.json",
+    "static/exact-refs.json"
+   ],
+   "verification_basis": "fleet58 exact immutable candidate 725e33f2 reinspection with mechanical comparison against oracle 4b399c39; blob continuity and scoped fleet57→fleet58 diff checked, runtime GUI blocked by serialization lock",
+   "fleet57_id": "F57-SCE-D15"
+  },
+  {
+   "id": "F58-SCE-D16",
+   "severity": "low",
+   "status": "open",
+   "area": "settings-popovers",
+   "title": "Enter-behavior menu does not dismiss on outside pointer down",
+   "classification": "residual at fleet58 725e33f2; fleet45/fleet54/fleet55/fleet56/fleet57 line not fixed",
+   "reproduction": "Open Settings → General → busy Enter menu, then click elsewhere in the settings surface; unlike oracle Menu and the neighboring transcript menu, the candidate Enter menu has no outside-pointer dismissal.",
+   "oracle_refs": [
+    "packages/client/ui-conversation/src/client/settings/EnterBehaviorRow.tsx:50-73",
+    "packages/client/ui-primitives/src/Menu.tsx:130-135"
+   ],
+   "candidate_refs": [
+    "rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs:127-180 (no on_mouse_down_out)",
+    "rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs:259-262 (contrast: transcript menu outside-dismisses)"
+   ],
+   "evidence": [
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "logs/main-policy-grep.txt",
+    "excerpts/",
+    "static/fleet57-to-candidate-scoped.diff",
+    "static/relevant-file-blob-equality.json",
+    "static/exact-refs.json"
+   ],
+   "verification_basis": "fleet58 exact immutable candidate 725e33f2 reinspection with mechanical comparison against oracle 4b399c39; blob continuity and scoped fleet57→fleet58 diff checked, runtime GUI blocked by serialization lock",
+   "fleet57_id": "F57-SCE-D16"
+  },
+  {
+   "id": "F58-SCE-D17",
+   "severity": "medium",
+   "status": "open",
+   "area": "appearance-popovers",
+   "title": "Font-family settings rows are read-only text, not editable fields",
+   "classification": "residual at fleet58 725e33f2; fleet45/fleet54/fleet55/fleet56/fleet57 line not fixed",
+   "reproduction": "Open Settings → General, expand More font settings, and try to edit Text font, Code font, or Terminal font. The candidate renders persisted value/placeholder as static text with no input, caret, editing, normalization, or commit path.",
+   "oracle_refs": [
+    "packages/client/ui-theme/src/client/FontFamilyRow.tsx:1-64"
+   ],
+   "candidate_refs": [
+    "rust/crates/client/ui-theme/src/units/u138a/rows.rs:256-315 (family_row static value/placeholder container)",
+    "rust/crates/client/ui-theme/src/units/u138a/rows.rs:318-339 (rows mounted in disclosure region)"
+   ],
+   "evidence": [
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "logs/main-policy-grep.txt",
+    "excerpts/",
+    "static/fleet57-to-candidate-scoped.diff",
+    "static/relevant-file-blob-equality.json",
+    "static/exact-refs.json"
+   ],
+   "verification_basis": "fleet58 exact immutable candidate 725e33f2 reinspection with mechanical comparison against oracle 4b399c39; blob continuity and scoped fleet57→fleet58 diff checked, runtime GUI blocked by serialization lock",
+   "fleet57_id": "F57-SCE-D17"
+  },
+  {
+   "id": "F58-SCE-D18",
+   "severity": "medium",
+   "status": "open",
+   "area": "settings-copy",
+   "title": "Settings General adds five rust-only group-label keys in every locale",
+   "classification": "residual at fleet58 725e33f2; fleet45/fleet54/fleet55/fleet56/fleet57 line not fixed",
+   "reproduction": "Mechanically compare exact candidate ui-settings-general dictionaries with the oracle: each locale has five extra keys (general.group.general/display/interaction/data/updates), 40 direct copy diffs total.",
+   "oracle_refs": [
+    "packages/client/ui-settings-general/src/client/locales.ts"
+   ],
+   "candidate_refs": [
+    "rust/crates/client/ui-settings-general/src/units/u158a/locales.rs:55-59 (70 keys per locale; five rust-only general.group.* keys)",
+    "locale-diff.json",
+    "copy-diff-summary.json"
+   ],
+   "evidence": [
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "logs/main-policy-grep.txt",
+    "excerpts/",
+    "static/fleet57-to-candidate-scoped.diff",
+    "static/relevant-file-blob-equality.json",
+    "static/exact-refs.json"
+   ],
+   "verification_basis": "fleet58 exact immutable candidate 725e33f2 reinspection with mechanical comparison against oracle 4b399c39; blob continuity and scoped fleet57→fleet58 diff checked, runtime GUI blocked by serialization lock",
+   "fleet57_id": "F57-SCE-D18"
+  },
+  {
+   "id": "F58-SCE-D19",
+   "severity": "high",
+   "status": "open",
+   "area": "settings-order",
+   "title": "Settings General grouping and row order diverge from the oracle slot order",
+   "classification": "residual at fleet58 725e33f2; fleet45/fleet54/fleet55/fleet56/fleet57 line not fixed",
+   "reproduction": "Open Settings → General. Candidate inserts group headings and shows Language/Appearance/Font before Permission; Enter behavior precedes Link opening and Keyboard shortcut, while the oracle slot order is Permission, Language, Appearance, Font, Transcript, Developer tools, Shortcuts, Link opening, Enter, Performance, Action cards, Session log, Updates.",
+   "oracle_refs": [
+    "packages/client/ui-permission-presets/src/client/index.ts:171-172",
+    "packages/client/locale/src/client/index.ts:622-625",
+    "packages/client/ui-theme/src/client/index.ts:630-642",
+    "packages/client/ui-settings-general/src/client/index.ts:87,103,115",
+    "packages/client/ui-chat/src/client/apply.ts:174-188,201-225",
+    "packages/client/ui-conversation/src/client/apply.ts:195-198",
+    "packages/client/ui-shortcuts/src/client/index.ts:42-43",
+    "packages/client/ui-action-cards/src/client/mount.ts:60",
+    "packages/client/ui-settings-session-log/src/client/index.ts:36-37"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:18061-18432 (non-oracle grouped composition)",
+    "row-order.json"
+   ],
+   "evidence": [
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "logs/main-policy-grep.txt",
+    "excerpts/",
+    "static/fleet57-to-candidate-scoped.diff",
+    "static/relevant-file-blob-equality.json",
+    "static/exact-refs.json"
+   ],
+   "verification_basis": "fleet58 exact immutable candidate 725e33f2 reinspection with mechanical comparison against oracle 4b399c39; blob continuity and scoped fleet57→fleet58 diff checked, runtime GUI blocked by serialization lock",
+   "fleet57_id": "F57-SCE-D19"
+  }
+ ],
+ "fleet_overlap_summary": "All 19 scoped fleet57/fleet45-line defects remain open at exact candidate 725e33f2. D1-D3/D6/D8-D10/D12-D19 are residual; D4/D5/D7/D11 are changed-but-residual because partial remediation exists but oracle user-visible effects remain incomplete. The scoped fleet57→fleet58 diff is limited to incremental/transient transcript folding, native reasoning streaming shimmer, Browser/WebKit shell work, and trajectory synchronization; it does not wire presentation policy, fonts, link handlers, settings popovers, permission popupSelect, or oracle row ordering. No fixed, stale, or new scoped static defect was found.",
+ "production_wiring_note": "u115a/view.rs still contains a presentation-policy-aware renderer, but exact candidate grep/static refs show no production caller in rust/apps/dsh-gpui/src/main.rs; the shell imports and renders u115a/transcript.rs rows instead.",
+ "scoped_candidate_delta_note": "Compared with fleet57, rust/apps/dsh-gpui/src/main.rs changes are incremental native streaming/trajectory/browser-shell work (+274 lines net); transcript.rs/reasoning.rs change streaming Think disclosure and shimmer. Settings/popover/copy/permission crates in scope are byte-identical except transcript.rs; no scoped change repairs the 19 defects."
+}

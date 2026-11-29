@@ -1,0 +1,96 @@
+{
+  "candidate": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "fleet57": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "files": [
+    {
+      "path": "rust/crates/bundle/base/oracle/cordis.patch.yml",
+      "fleet57_sha256": "cae6aef58a73612e27761348d1a2d4e2e32250951790c521ff7333469e7eaabf",
+      "candidate_sha256": "cae6aef58a73612e27761348d1a2d4e2e32250951790c521ff7333469e7eaabf",
+      "same_as_fleet57": true
+    },
+    {
+      "path": "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml",
+      "fleet57_sha256": "318fea8d8dd607efdd1d742d5b398885257b8579c3f35864b8a9c4b76719743f",
+      "candidate_sha256": "318fea8d8dd607efdd1d742d5b398885257b8579c3f35864b8a9c4b76719743f",
+      "same_as_fleet57": true
+    },
+    {
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "fleet57_sha256": "612dbe4d80dc352a50a4fbcd6a81906e409beb9f0d72d682253d1ced32d57bc9",
+      "candidate_sha256": "7fb29504cf606e02859b5d9711ebb6b2b8c5086b047ae01d3e3db3d3331e45dd",
+      "same_as_fleet57": false
+    },
+    {
+      "path": "rust/crates/cordis/src/js_bridge/mod.rs",
+      "fleet57_sha256": "6431f8ef4ab85609886efdfeceaaf6676776bf471b9c9e44bb8f0049b7c62ef2",
+      "candidate_sha256": "2f11e909495eb15b4178ca84449de850d51e96c9770d5c3ad534dbaf7a3b31ca",
+      "same_as_fleet57": false
+    },
+    {
+      "path": "rust/crates/core/tools/src/units/u022a/js_mirror.rs",
+      "fleet57_sha256": "18b88c4ebf0052e4602ca36c3a16511192b4db495ae2883b3f1ee847ac2ce4da",
+      "candidate_sha256": "5300a3713643adbb5d127563d13f4e1157cb30e27598ccd9a1996156d524f92c",
+      "same_as_fleet57": false
+    },
+    {
+      "path": "rust/crates/core/tools/src/units/u022b/pipeline.rs",
+      "fleet57_sha256": "699b5c58de97af99864de96fc2de502c55375d97a99cd25fa57e4352de6d60ad",
+      "candidate_sha256": "699b5c58de97af99864de96fc2de502c55375d97a99cd25fa57e4352de6d60ad",
+      "same_as_fleet57": true
+    },
+    {
+      "path": "rust/crates/api/session-controller/src/units/u002/composer.rs",
+      "fleet57_sha256": "94fd1f28c46f2624bfc764d6ffdff09f03e40667acaf5369ce93fc1da46a5173",
+      "candidate_sha256": "4f9167a8e8d6d95f8223e419e5853898370f36f8c8a905a41e1bcc58a80adeba",
+      "same_as_fleet57": false
+    },
+    {
+      "path": "rust/crates/client/ui-tool/src/units/u127a/cards.rs",
+      "fleet57_sha256": "f409840fb613068b5479e7662b700ef739ccce48e939b9179b97260c6c840ded",
+      "candidate_sha256": "f409840fb613068b5479e7662b700ef739ccce48e939b9179b97260c6c840ded",
+      "same_as_fleet57": true
+    },
+    {
+      "path": "rust/crates/client/ui-tool/src/units/u127b/cards.rs",
+      "fleet57_sha256": "044a45f293c591fb7dd58e56abcfbc57eab0985a8562032afa47b05f5983f25c",
+      "candidate_sha256": "044a45f293c591fb7dd58e56abcfbc57eab0985a8562032afa47b05f5983f25c",
+      "same_as_fleet57": true
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs",
+      "fleet57_sha256": "374b931a44d65049e5dc8f22ed9d23b78952cbf99df521eb32790ff533b71af1",
+      "candidate_sha256": "374b931a44d65049e5dc8f22ed9d23b78952cbf99df521eb32790ff533b71af1",
+      "same_as_fleet57": true
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "fleet57_sha256": "effd6d0409215da72e59d391ac9914ad1eae0f107cc7ff042392b0f6f6548862",
+      "candidate_sha256": "083735442f74e67449aef904f24935e568923c1b5ff5a1693c34c0c03654e334",
+      "same_as_fleet57": false
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop.rs",
+      "fleet57_sha256": "025dd1a0a7f36ab53c9169174a016bc4214869e276c44ca2e7d959cbcffc7c2e",
+      "candidate_sha256": "025dd1a0a7f36ab53c9169174a016bc4214869e276c44ca2e7d959cbcffc7c2e",
+      "same_as_fleet57": true
+    },
+    {
+      "path": "rust/apps/web/src/backend.rs",
+      "fleet57_sha256": "146225dff4f4593e6dd896b0b3d1228fec26f96e8c65a2c0723dd4f966285d64",
+      "candidate_sha256": "adc50840fe2091b3dcdd28112a77fd66032ab7ad1b91a2f848b61f3907887cfc",
+      "same_as_fleet57": false
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs",
+      "fleet57_sha256": "6cd94b97bc11a6960f8ce6da75ee038f13345ceab4699f32d596796585772d4e",
+      "candidate_sha256": "6cd94b97bc11a6960f8ce6da75ee038f13345ceab4699f32d596796585772d4e",
+      "same_as_fleet57": true
+    },
+    {
+      "path": "rust/Cargo.lock",
+      "fleet57_sha256": "c8081278cb36e02f05ca3c88b397f42ae0fa4228ce2634902ed4c020e7a6ae5e",
+      "candidate_sha256": "0eeb728c898e55ca1a198a69e8dfc3e7d1e5c2d67fcb80e7eda27e03a55f61b4",
+      "same_as_fleet57": false
+    }
+  ]
+}

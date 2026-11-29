@@ -1,0 +1,108 @@
+diff --git a/rust/crates/client/ui-chat/src/units/u115a/transcript.rs b/rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+index fcd7ac2e0..28ddb5e8d 100644
+--- a/rust/crates/client/ui-chat/src/units/u115a/transcript.rs
++++ b/rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+@@ -106,6 +106,7 @@ pub enum Row {
+         seq: u64,
+         text: String,
+         language: String,
++        running: bool,
+     },
+     Process {
+         seq: u64,
+@@ -283,12 +284,13 @@ fn push_blocks(
+     streaming: bool,
+     lang: &str,
+ ) {
+-    for b in blocks {
++    for (index, b) in blocks.iter().enumerate() {
+         match b {
+             AssistantBlock::Reasoning(r) if !r.trim().is_empty() => rows.push(Row::Reasoning {
+                 seq,
+                 text: r.clone(),
+                 language: lang.to_owned(),
++                running: streaming && index + 1 == blocks.len(),
+             }),
+             AssistantBlock::Text(s) if !s.trim().is_empty() => rows.push(Row::Assistant {
+                 seq,
+@@ -584,7 +586,7 @@ fn compaction_progress(value: Option<&serde_json::Value>) -> Option<CompactionPr
+ fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang: &str) {
+     match row {
+         BrowserTranscriptRow::Assistant(row) => {
+-            for block in &row.blocks {
++            for (index, block) in row.blocks.iter().enumerate() {
+                 match block {
+                     BrowserAssistantBlock::Text { text } if !text.trim().is_empty() => {
+                         out(Row::Assistant {
+@@ -598,6 +600,7 @@ fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang:
+                             seq: browser_seq(row.anchor_seq),
+                             text: text.clone(),
+                             language: lang.to_owned(),
++                            running: row.status == "running" && index + 1 == row.blocks.len(),
+                         });
+                     }
+                     _ => {}
+@@ -1705,18 +1708,18 @@ fn reasoning_row(
+     seq: u64,
+     text: &str,
+     language: &str,
++    running: bool,
+     interaction: Option<&ProcessRowInteraction>,
+     cx: &App,
+ ) -> gpui::AnyElement {
+     let open = interaction.is_some_and(|state| state.open);
+     let noop: RowCallback = Rc::new(|_, _| {});
+     let toggle = interaction.map_or(noop.clone(), |state| state.toggle.clone());
+-    let model = reasoning_row_model(text, false, open, true);
++    let model = reasoning_row_model(text, running, open, true);
+     let locale = Locale::from_tag(language).unwrap_or_default();
+     render_reasoning_row(
+         &format!("flat-{seq}"),
+         &model,
+-        false,
+         None,
+         toggle,
+         locale,
+@@ -2033,8 +2036,8 @@ fn render_row_impl(
+             seq,
+             text,
+             language,
+-            ..
+-        } => reasoning_row(*seq, text, language, process, cx),
++            running,
++        } => reasoning_row(*seq, text, language, *running, process, cx),
+         Row::Process {
+             seq,
+             title,
+@@ -2273,6 +2276,31 @@ mod tests {
+     use dsh_client_ui_conversation::units::u117a::assembler::{ConversationAssembler, Event};
+     use dsh_ui_prelude::serde_json::json;
+ 
++    #[test]
++    fn only_the_trailing_reasoning_block_shimmers_while_streaming() {
++        let mut rows = Vec::new();
++        let blocks = [
++            AssistantBlock::Reasoning("first".into()),
++            AssistantBlock::Reasoning("second".into()),
++        ];
++        push_blocks(&mut rows, 1, &blocks, true, "en");
++        assert!(matches!(
++            rows.as_slice(),
++            [
++                Row::Reasoning { running: false, .. },
++                Row::Reasoning { running: true, .. }
++            ]
++        ));
++        rows.clear();
++        push_blocks(&mut rows, 1, &blocks, false, "en");
++        assert!(matches!(
++            rows.as_slice(),
++            [
++                Row::Reasoning { running: false, .. },
++                Row::Reasoning { running: false, .. }
++            ]
++        ));
++    }
+     #[test]
+     fn answered_ask_has_a_separate_reply_at_the_result() {
+         let mut assembler = BrowserTranscriptAssembler::new();

@@ -1,0 +1,201 @@
+--- rust/crates/client/ui-sidebar-browser/src/units/u169b/webkit.rs:45-53 host alias policy
+45: fn allowed(raw: &str, host: &Url) -> bool {
+46:     let Ok(url) = Url::parse(raw) else {
+47:         return false;
+48:     };
+49:     parse_browser_address(raw, Some(host.as_str())).is_ok()
+50:         && !(url.port() == host.port()
+51:             && (url.host_str() == host.host_str()
+52:                 || matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))))
+53: }
+--- rust/crates/client/ui-sidebar-browser/src/units/u169b/webkit.rs:204-276 WKWebView construction and content rule installation
+204: impl WebKit {
+205:     pub(super) fn new(host: Url, events: async_channel::Sender<Event>) -> Self {
+206:         unsafe {
+207:             let configuration: id = msg_send![class!(WKWebViewConfiguration), new];
+208:             let controller: id = msg_send![configuration, userContentController];
+209:             let retained: id = msg_send![controller, retain];
+210:             let policy_events = events.clone();
+211:             let completion = ConcreteBlock::new(move |rules: id, _: id| {
+212:                 if rules != nil {
+213:                     let _: () = msg_send![retained, addContentRuleList: rules];
+214:                 }
+215:                 let _: () = msg_send![retained, release];
+216:                 let _ = policy_events.try_send(Event::PolicyInstalled(rules != nil));
+217:             })
+218:             .copy();
+219:             let port = host
+220:                 .port()
+221:                 .map_or_else(String::new, |port| format!(":{port}"));
+222:             let rules = [
+223:                 host.host_str().unwrap_or_default(),
+224:                 "localhost",
+225:                 "127.0.0.1",
+226:                 "[::1]",
+227:             ]
+228:             .into_iter()
+229:             .map(|host| {
+230:                 host.replace('.', "\\.")
+231:                     .replace('[', "\\[")
+232:                     .replace(']', "\\]")
+233:             })
+234:             .map(|host| format!("^[a-z]+://{host}{port}/"))
+235:             .chain(std::iter::once("^[a-z]+://[^/]*@".to_owned()))
+236:             .map(|filter| {
+237:                 serde_json::json!({
+238:                     "trigger": { "url-filter": filter },
+239:                     "action": { "type": "block" }
+240:                 })
+241:             })
+242:             .collect::<Vec<_>>();
+243:             let rules = serde_json::to_string(&rules).unwrap();
+244:             let rules = CString::new(rules).unwrap();
+245:             let json: id = msg_send![class!(NSString), stringWithUTF8String: rules.as_ptr()];
+246:             let name = CString::new(format!("dsh-guest-host{port}")).unwrap();
+247:             let name: id = msg_send![class!(NSString), stringWithUTF8String: name.as_ptr()];
+248:             let list_store: id = msg_send![class!(WKContentRuleListStore), defaultStore];
+249:             let _: () = msg_send![list_store, compileContentRuleListForIdentifier: name encodedContentRuleList: json completionHandler: &*completion];
+250:             let store: id = msg_send![class!(WKWebsiteDataStore), nonPersistentDataStore];
+251:             let _: () = msg_send![configuration, setWebsiteDataStore: store];
+252:             let view: id = msg_send![class!(WKWebView), alloc];
+253:             let frame = NSRect::new(NSPoint::new(0., 0.), NSSize::new(0., 0.));
+254:             let view: id = msg_send![view, initWithFrame: frame configuration: configuration];
+255:             let _: () = msg_send![configuration, release];
+256:             let delegate: id = msg_send![delegate_class(), new];
+257:             (*delegate).set_ivar(
+258:                 "state",
+259:                 Box::into_raw(Box::new(Delegate {
+260:                     events,
+261:                     host,
+262:                     navigation: nil,
+263:                 }))
+264:                 .cast::<c_void>(),
+265:             );
+266:             let _: () = msg_send![view, setNavigationDelegate: delegate];
+267:             let _: () = msg_send![view, setUIDelegate: delegate];
+268:             let _: () = msg_send![view, setHidden: YES];
+269:             Self {
+270:                 view,
+271:                 delegate,
+272:                 visible: false,
+273:                 policy_ready: None,
+274:                 pending: None,
+275:             }
+276:         }
+--- rust/crates/client/ui-sidebar-browser/src/units/u169b/webkit.rs:279-360 native presentation, hiding and loading
+279:     pub(super) fn present(&mut self, bounds: Bounds<Pixels>, window: &Window) {
+280:         if f32::from(bounds.size.width) <= 0. || f32::from(bounds.size.height) <= 0. {
+281:             self.hide();
+282:             return;
+283:         }
+284:         let Ok(handle) = HasWindowHandle::window_handle(window) else {
+285:             return;
+286:         };
+287:         let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
+288:             return;
+289:         };
+290:         let parent = handle.ns_view.as_ptr().cast::<Object>();
+291:         unsafe {
+292:             let existing: id = msg_send![self.view, superview];
+293:             if existing != parent {
+294:                 let _: () = msg_send![parent, addSubview: self.view];
+295:             }
+296:             let flipped: BOOL = msg_send![parent, isFlipped];
+297:             let parent_bounds: NSRect = msg_send![parent, bounds];
+298:             let x = f64::from(f32::from(bounds.left()));
+299:             let top = f64::from(f32::from(bounds.top()));
+300:             let width = f64::from(f32::from(bounds.size.width));
+301:             let height = f64::from(f32::from(bounds.size.height));
+302:             let y = if flipped == YES {
+303:                 top
+304:             } else {
+305:                 parent_bounds.size.height - top - height
+306:             };
+307:             let frame = NSRect::new(NSPoint::new(x, y), NSSize::new(width, height));
+308:             let _: () = msg_send![self.view, setFrame: frame];
+309:             let _: () = msg_send![self.view, setHidden: NO];
+310:             if !self.visible {
+311:                 let native_window: id = msg_send![parent, window];
+312:                 let _: BOOL = msg_send![native_window, makeFirstResponder: self.view];
+313:             }
+314:             self.visible = true;
+315:         }
+316:     }
+317: 
+318:     pub(super) fn hide(&mut self) {
+319:         if self.visible {
+320:             unsafe {
+321:                 let window: id = msg_send![self.view, window];
+322:                 let parent: id = msg_send![self.view, superview];
+323:                 let _: () = msg_send![self.view, setHidden: YES];
+324:                 let _: BOOL = msg_send![window, makeFirstResponder: parent];
+325:                 let _: () = msg_send![self.view, removeFromSuperview];
+326:             }
+327:             self.visible = false;
+328:         }
+329:     }
+330: 
+331:     pub(super) fn load(&mut self, url: &str) -> bool {
+332:         match self.policy_ready {
+333:             None => {
+334:                 self.pending = Some(url.to_owned());
+335:                 return true;
+336:             }
+337:             Some(false) => return false,
+338:             Some(true) => {}
+339:         }
+340:         let Ok(value) = CString::new(url) else {
+341:             return false;
+342:         };
+343:         unsafe {
+344:             let state = &*delegate(&*self.delegate);
+345:             if !allowed(url, &state.host) {
+346:                 return false;
+347:             }
+348:             let value: id = msg_send![class!(NSString), stringWithUTF8String: value.as_ptr()];
+349:             let url: id = msg_send![class!(NSURL), URLWithString: value];
+350:             let request: id = msg_send![class!(NSURLRequest), requestWithURL: url];
+351:             let navigation: id = msg_send![self.view, loadRequest: request];
+352:             navigation != nil
+353:         }
+354:     }
+355: 
+356:     pub(super) fn install_policy(&mut self, installed: bool) {
+357:         self.policy_ready = Some(installed);
+358:         if installed && let Some(url) = self.pending.take() {
+359:             self.load(&url);
+360:         }
+--- rust/crates/client/ui-sidebar-browser/src/units/u169b/webkit.rs:392-424 observed native state
+392:     pub(super) fn state(
+393:         &self,
+394:         loading: bool,
+395:         error: Option<BrowserLoadError>,
+396:     ) -> BrowserFrameState {
+397:         unsafe {
+398:             let state = &*delegate(&*self.delegate);
+399:             let mut target = url(msg_send![self.view, URL]).and_then(|url| {
+400:                 allowed(&url, &state.host)
+401:                     .then(|| parse_browser_address(&url, None).ok())
+402:                     .flatten()
+403:             });
+404:             if let Some(target) = &mut target
+405:                 && let Some(title) = string(msg_send![self.view, title]).filter(|s| !s.is_empty())
+406:             {
+407:                 target.title = title;
+408:             }
+409:             let back: BOOL = msg_send![self.view, canGoBack];
+410:             let forward: BOOL = msg_send![self.view, canGoForward];
+411:             BrowserFrameState {
+412:                 address: if target.is_some() {
+413:                     BrowserAddressState::Observed
+414:                 } else {
+415:                     BrowserAddressState::Empty
+416:                 },
+417:                 target,
+418:                 loading,
+419:                 can_go_back: back == YES,
+420:                 can_go_forward: forward == YES,
+421:                 error,
+422:                 sandbox_enabled: None,
+423:             }
+424:         }

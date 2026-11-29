@@ -1,0 +1,30 @@
+--- exact candidate rust/crates/bundle/web-app/src/units/u099c/mod.rs lines 23-38
+   23	pub const PATCHES: &[(&str, &str)] = &[
+   24	    (
+   25	        "cordis.patch.yml",
+   26	        include_str!(concat!(
+   27	            env!("CARGO_MANIFEST_DIR"),
+   28	            "/oracle/cordis.patch.yml"
+   29	        )),
+   30	    ),
+   31	    (
+   32	        "presets/standard.patch.yml",
+   33	        include_str!(concat!(
+   34	            env!("CARGO_MANIFEST_DIR"),
+   35	            "/oracle/presets/standard.patch.yml"
+   36	        )),
+   37	    ),
+   38	    (
+--- exact candidate rust/crates/boot/app-boot/src/units/u093a/composition.rs lines 39-50
+   39	/// Patch files compiled into the native executable for one first-party bundle.
+   40	pub fn embedded_bundle_patches(name: &str) -> Option<&'static [(&'static str, &'static str)]> {
+   41	    match name {
+   42	        acp::NAME => Some(acp::PATCHES),
+   43	        base::NAME => Some(base::PATCHES),
+   44	        headless::NAME => Some(headless::PATCHES),
+   45	        sdk::NAME => Some(sdk::PATCHES),
+   46	        minimal::NAME => Some(minimal::PATCHES),
+   47	        web::NAME => Some(web::PATCHES),
+   48	        _ => None,
+   49	    }
+   50	}

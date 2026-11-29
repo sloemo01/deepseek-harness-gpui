@@ -1,0 +1,30 @@
+--- rust/crates/core/agent/src/live.rs:1239-1254
+1239:     /// Insert an already-composed agent, mirroring oracle `enter`: the agent
+1240:     /// id must match its session id, and one exact id may be live only once.
+1241:     /// The created edge is published after insertion commits.
+1242:     pub fn register(&self, agent: Arc<Agent>) -> Result<(), AgentError> {
+1243:         if agent.is_disposed() {
+1244:             return Err(AgentError::InactiveContext);
+1245:         }
+1246:         {
+1247:             let mut guard = self.agents.write().expect("agent registry poisoned");
+1248:             if guard.contains_key(&agent.id()) {
+1249:                 return Err(AgentError::AlreadyRegistered(agent.id()));
+1250:             }
+1251:             guard.insert(agent.id(), agent.clone());
+1252:         }
+1253:         self.publish(&agent, AgentLifecycleEdge::Created);
+1254:         Ok(())
+
+--- rust/crates/core/agent/src/live.rs:1273-1282
+1273:     /// Compose and register with an explicit execution-scope key.
+1274:     pub fn activate_with_scope(
+1275:         &self,
+1276:         session: LiveSession,
+1277:         options: AgentOptions,
+1278:         scope_key: ScopeKey,
+1279:     ) -> Result<Arc<Agent>, AgentError> {
+1280:         let agent = Agent::compose_with_scope(session, options, scope_key)?;
+1281:         self.register(agent.clone())?;
+1282:         Ok(agent)
+

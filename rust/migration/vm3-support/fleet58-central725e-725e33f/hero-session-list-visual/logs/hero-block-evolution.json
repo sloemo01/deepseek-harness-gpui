@@ -1,0 +1,17 @@
+{
+  "candidate_block": "19922:                                 .child(workspace_chip)\n19923:                                 .when_some(self.workspace_picker.clone(), |row, picker| {\n19924:                                     row.child(\n19925:                                         div().absolute().top(px(30.0)).left(px(20.0)).child(picker),\n19926:                                     )\n19927:                                 }),\n19928:                         )\n",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "candidate_line_range": [
+    19922,
+    19928
+  ],
+  "candidate_sha256": "ebe7c5abbb083a35cd1eb3aa8a16df1578c421de9089d075a2b74dc4a0db88f9",
+  "generated_at": "2026-11-29T14:33:08.087759Z",
+  "prior_fleet57_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "prior_line_range": [
+    19721,
+    19727
+  ],
+  "prior_sha256": "ebe7c5abbb083a35cd1eb3aa8a16df1578c421de9089d075a2b74dc4a0db88f9",
+  "unchanged_from_fleet57": true
+}

@@ -1,0 +1,191 @@
+  2555	  return true;
+  2556	}
+  2557	
+  2558	// ---------------------------------------------------------------------------
+  2559	// Agent-plane and subagent-plane mirror projections.
+  2560	//
+  2561	// In the oracle both services are live in-process objects: `ctx.agents` is the
+  2562	// canonical live-Agent registry and `ctx.subagents` the activation-owned tree
+  2563	// runtime. Object identity and oracle-synchronous reads (`rootOf`,
+  2564	// `manager.resident`, `agents.list`) cannot cross the JSON transport, so the
+  2565	// native host pushes roster/tree snapshots (`pushEvent` frames) whenever the
+  2566	// canonical registries change and these projections maintain a local mirror.
+  2567	// Operations forward to the native service, which re-resolves exact live
+  2568	// identity facts against the canonical registry — preserving the oracle's
+  2569	// authority rule that stale or forged Agent references are rejected.
+  2570	// ---------------------------------------------------------------------------
+  2571	
+  2572	const agentMirror = new Map();
+  2573	const agentCreation = new WeakMap();
+  2574	const agentFactsById = new Map();
+  2575	const subagentMirror = {
+  2576	  links: new Map(),
+  2577	  providers: new Map(),
+  2578	  maxActive: 0,
+  2579	  maxDepth: undefined,
+  2580	};
+  2581	const residentMirror = new Map();
+  2582	
+  2583	function agentIdOf(value) {
+  2584	  if (typeof value === 'string') return value;
+  2585	  if (value && typeof value.id === 'string') return value.id;
+  2586	  return undefined;
+  2587	}
+  2588	
+  2589	function wireSessionEvent(event) {
+  2590	  const wire = { ...event };
+  2591	  if (wire.kind !== undefined && wire.type === undefined) {
+  2592	    wire.type = wire.kind;
+  2593	    delete wire.kind;
+  2594	  }
+  2595	  return sanitizeJson(wire);
+  2596	}
+  2597	
+  2598	function mirrorSessionFacts(agentId, invocation) {
+  2599	  const agent = mirrorAgent(agentId);
+  2600	  const session = agent.session;
+  2601	  if (Number.isSafeInteger(invocation.inheritedEventCount)) {
+  2602	    session.inheritedEventCount = invocation.inheritedEventCount;
+  2603	  }
+  2604	  const facts = agentFactsById.get(agentId) ?? {};
+  2605	  session.header = {
+  2606	    ...session.header,
+  2607	    parentSession: invocation.parentSessionId ?? facts.parentSessionId ?? session.header.parentSession,
+  2608	    delegationDepth: invocation.delegationDepth ?? facts.delegationDepth ?? session.header.delegationDepth,
+  2609	    cwd: invocation.sessionCwd ?? facts.cwd ?? session.header.cwd,
+  2610	  };
+  2611	  return { agent, session };
+  2612	}
+  2613	
+  2614	function applySessionEventsToMirror(agentId, invocation) {
+  2615	  const { session } = mirrorSessionFacts(agentId, invocation);
+  2616	  for (const raw of invocation.sessionEvents ?? []) {
+  2617	    const event = wireSessionEvent(raw);
+  2618	    if (!Number.isSafeInteger(event.seq)) continue;
+  2619	    if (event.seq < session.events.length) {
+  2620	      // Exact committed history is immutable. A repeated suffix is idempotent;
+  2621	      // a changed prefix would indicate cross-generation mirror corruption, so
+  2622	      // fail loudly rather than allowing projections to fold mixed history.
+  2623	      const prior = session.events[event.seq];
+  2624	      if (JSON.stringify(prior) !== JSON.stringify(event)) {
+  2625	        throw new Error(`session event mirror conflict at seq ${event.seq}`);
+  2626	      }
+  2627	      continue;
+  2628	    }
+  2629	    if (event.seq !== session.events.length) {
+  2630	      throw new Error(`session event mirror gap before seq ${event.seq}`);
+  2631	    }
+  2632	    session.events.push(event);
+  2633	    session.seq = event.seq + 1;
+  2634	    if (event.surfaceOp === 'append' || event.surfaceOp === undefined) {
+  2635	      if (event.surfaceOp === 'append') session.surface.nodes.push(event.seq);
+  2636	    } else if (typeof event.surfaceOp === 'object' && event.surfaceOp !== null) {
+  2637	      const replace = event.surfaceOp.replace ?? event.surfaceOp.splice;
+  2638	      if (replace && Number.isSafeInteger(replace.start) && Number.isSafeInteger(replace.end)) {
+  2639	        session.surface.nodes = session.surface.nodes.filter((seq) => seq < replace.start || seq > replace.end);
+  2640	      }
+  2641	      if (event.surfaceOp === 'replace' || replace) session.surface.nodes.push(event.seq);
+  2642	    }
+  2643	    workerEvents.emit('session/event', session, event);
+  2644	  }
+  2645	  return session;
+  2646	}
+  2647	
+  2648	function mirrorAgent(id) {
+  2649	  const existing = agentMirror.get(id);
+  2650	  if (existing !== undefined) return existing;
+  2651	  const facts = agentFactsById.get(id) ?? {};
+  2652	  const disposers = new Set();
+  2653	  const listeners = new Map();
+  2654	  const agent = {
+  2655	    id,
+  2656	    options: {},
+  2657	    session: {
+  2658	      id,
+  2659	      header: {
+  2660	        parentSession: facts.parentSessionId,
+  2661	        delegationDepth: facts.delegationDepth,
+  2662	        cwd: facts.cwd,
+  2663	        origin: facts.isSubagent ? 'subagent' : undefined,
+  2664	      },
+  2665	      inheritedEventCount: 0,
+  2666	      seq: 0,
+  2667	      events: [],
+  2668	      surface: { nodes: [] },
+  2669	      eventAt(seq) {
+  2670	        return this.events[seq];
+  2671	      },
+  2672	      snapshotEvents(from = 0, to = this.seq) {
+  2673	        return this.events.slice(from, to);
+  2674	      },
+  2675	      requestContext() {
+  2676	        const invocation = invocationContext.getStore();
+  2677	        if (invocation?.agentId === id && invocation.requestContext !== undefined) {
+  2678	          return invocation.requestContext;
+  2679	        }
+  2680	        return this.events.findLast((event) => event?.type === 'request/context')?.data;
+  2681	      },
+  2682	      append(kind, data) {
+  2683	        const invocation = invocationContext.getStore();
+  2684	        if (invocation?.agentId !== id || !invocation.appendSessionEvent) {
+  2685	          throw new Error('session append is only available during its mirrored pre-step');
+  2686	        }
+  2687	        invocation.appendSessionEvent(kind, data);
+  2688	      },
+  2689	    },
+  2690	    followup(message) {
+  2691	      return hostServiceCall('agents/message', { agentId: id, kind: 'followup', message });
+  2692	    },
+  2693	    steer(message) {
+  2694	      return hostServiceCall('agents/message', { agentId: id, kind: 'steer', message });
+  2695	    },
+  2696	    inject(message) {
+  2697	      return hostServiceCall('agents/message', { agentId: id, kind: 'inject', message });
+  2698	    },
+  2699	    whenIdle() {
+  2700	      return hostServiceCall('agents/whenIdle', { agentId: id }).then(() => undefined);
+  2701	    },
+  2702	  };
+  2703	  Object.defineProperty(agent, 'inbox', { get() {
+  2704	    const invocation = invocationContext.getStore();
+  2705	    if (!invocation || invocation.agentId !== id || invocation.inbox === undefined) {
+  2706	      throw new Error('agent inbox is only available during its mirrored pre-step');
+  2707	    }
+  2708	    return invocation.inbox;
+  2709	  } });
+  2710	  agent.ctx = {
+  2711	    fiber: { uid: id, assertActive: assertBridgeFiberActive },
+  2712	    effect(disposer) {
+  2713	      if (typeof disposer === 'function') disposers.add(disposer);
+  2714	    },
+  2715	    on(event, listener) {
+  2716	      if (!listeners.has(event)) listeners.set(event, new Set());
+  2717	      listeners.get(event).add(listener);
+  2718	      return () => listeners.get(event)?.delete(listener);
+  2719	    },
+  2720	    tools: {
+  2721	      get(name) {
+  2722	        return serviceRegistry.tools?.get(name, agent);
+  2723	      },
+  2724	      restrict(filter) {
+  2725	        const ask = hostServiceCall('agents/restrictTools', { agentId: id, filter }).catch(() => undefined);
+  2726	        let revoked = false;
+  2727	        return () => {
+  2728	          if (revoked) return;
+  2729	          revoked = true;
+  2730	          void ask.then((revocationId) => {
+  2731	            if (typeof revocationId === 'string') {
+  2732	              return hostServiceCall('agents/revokeToolsRestriction', { agentId: id, revocationId }).catch(() => undefined);
+  2733	            }
+  2734	            return undefined;
+  2735	          });
+  2736	        };
+  2737	      },
+  2738	    },
+  2739	    inject(names, apply) {
+  2740	      this.fiber.assertActive();
+  2741	      const effects = [];
+  2742	      const scope = Object.fromEntries(names.map((name) => {
+  2743	        if (name === 'systemPrompt' && serviceRegistry.systemPrompt !== undefined) {
+  2744	          const registry = serviceRegistry.systemPrompt;
+  2745	          return [name, {

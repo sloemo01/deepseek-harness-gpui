@@ -1,0 +1,9 @@
+{
+  "lane": "sync-session-multiclient-residual",
+  "status": "fail",
+  "summary": "fail: 3 residual defects at exact candidate 725e33f2. Exact git-object inspection and mechanical TypeScript-oracle comparison rechecked the post-fleet57 tree rather than copying fleet57 conclusions. Runtime validation with the exact 14:26:27Z binary passed the multi-client fixed scope: two control clients received baselines, two follow clients received snapshots, rename reached each follow exactly once at seq 3, malformed rename normalized to the oracle title, projection frames stayed on the correct session, concurrent duplicate request-id admission produced one logical user message after correcting lifecycle double-counting, and cold projection ownership did not inherit the live session title/cwd after Host restart. SMC-001 follow exactly-once publication, SMC-002 cold/live projection token ownership, SMC-005 control-generation repair ordering, SMC-006 session/events page access, SMC-007 title/titleInput projection registration, and SMC-008 normalization/invalid-title shape remain fixed. Still residual: native session/follow has no supervised reconnect/failure notification and restart reuses a poisoned stop channel (SMC-003); native control reconnect can deadlock through clear -> mark_dirty -> project_list -> list_snapshot mutex reentry (SMC-004); shipped session/rename bypasses SessionTitleService ownership/liveness/supersession (SMC-008). The post-fleet57 incremental native streaming event-window change was mechanically reviewed and no new synchronization defect was found statically.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/sync-session-multiclient-residual",
+  "defect_count": 3,
+  "central_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "binary_built_at": "2026-11-29T14:26:27.184922+00:00"
+}

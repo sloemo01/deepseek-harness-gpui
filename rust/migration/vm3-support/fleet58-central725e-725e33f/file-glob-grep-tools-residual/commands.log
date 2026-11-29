@@ -1,0 +1,36 @@
+# Exact validation command record (secrets redacted; all candidate source reads use git object 725e33f29b3c3e336fa9aade145c7de68d95701b)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/file-glob-grep-tools-residual
+cat /Users/devin/dsh-fleet58-runtime/build-manifest.json
+find /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca -maxdepth 2 -iname '*glob*' -o -iname '*grep*'
+ls -la /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/file-glob-grep-tools-residual
+python3 <read fleet57 result.json and summarize defects/matrix>
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 725e33f29b3c3e336fa9aade145c7de68d95701b
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 4265dcaee0524760e053106a80a1dab890e3831f
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/crates/cordis/src/js_bridge rust/crates/core/tools rust/crates/fs/tool-fs-search rust/crates/client/ui-tool rust/apps/dsh/src/desktop_remote.rs rust/crates/boot/app-boot
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- <relevant rust files>
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=80 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- <relevant rust files> > post-fleet57-relevant-diff.txt
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E <targeted patterns> 725e33f29b3c3e336fa9aade145c7de68d95701b -- <exact candidate paths> > static-grep-proofs.txt
+git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:<path> | nl -ba | sed -n <line windows> > wire-meta-excerpts.txt / subprocess-excerpts.txt / candidate-excerpts.txt
+git -C /Users/devin/repos/deepseek-harness show HEAD:<oracle path> | nl -ba | sed -n <line windows> > oracle-excerpts.txt
+python3 extract_static.py
+cd /Users/devin/repos/deepseek-harness && ./node_modules/.bin/tsx /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/file-glob-grep-tools-residual/probe-oracle.ts > oracle-probe-output.json
+python3 probe-rust-static-model.py > rust-static-model-output.json
+python3 <assemble mechanical-comparison.json and exact-candidate-reference-lines.json>
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+python3 <write binary-verification.json comparing sha256,size,mtime with build-manifest.json>
+git -C /Users/devin/dsh-central-baea rev-parse HEAD
+# Runtime probe loop, environment contained DEEPSEEK_API_KEY and NVIDIA_NIM_API_KEY secret references but no secret value was written:
+python3 runtime_probe.py  # retried only while /tmp/dsh58-runtime-lock was held; atomic mkdir acquisition inside probe
+# 2026-11-29 runtime iterations; each invocation itself acquired/released /tmp/dsh58-runtime-lock by atomic os.mkdir and never stole another lane's lock:
+python3 runtime_probe.py  # first DeepSeek-default attempt; model request reached provider but org DeepSeek key got HTTP 401, then cross-lane INVALID_RETRY_POLICY
+python3 runtime_probe.py  # NVIDIA deepseek-ai/deepseek-v4.1-flash attempt; low effort unsupported, then high effort reaches provider but model is EOL
+python3 runtime_probe.py  # NVIDIA z-ai/glm-5.3-flash attempt; no terminal model response within probe deadline
+python3 runtime_probe.py  # NVIDIA nvidia/llama-3.1-nemotron-70b-instruct attempt; catalog model EOL
+python3 runtime_probe.py  # NVIDIA moonshotai/kimi-k2.6 attempt; catalog model EOL
+python3 - <<'PY'  # direct GET https://integrate.api.nvidia.com/v1/models with Authorization header from NVIDIA_NIM_API_KEY; printed ids only, no key written
+PY
+python3 runtime_probe.py  # NVIDIA nvidia/nemotron-3.5-lightning-30b-a3b, model passed optional path as empty string; input validation correctly rejected before execution
+python3 runtime_probe.py  # final NVIDIA nvidia/nemotron-3.5-lightning-30b-a3b, prompt required omitting path; observed tool/call and JS_TOOL_INVOCATION_FAILED ripgrep launch failure
+python3 write_reports.py

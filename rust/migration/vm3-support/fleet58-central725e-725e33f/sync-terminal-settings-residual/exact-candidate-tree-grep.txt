@@ -1,0 +1,22 @@
+## git grep 'attachWait' 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui rust/crates/client/ui-user-questions rust/crates/client/web/src/browser_app.rs
+exit=0
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/web/src/browser_app.rs:3391:                "userQuestions/attachWait",
+
+## git grep 'attach_wait' 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui rust/crates/client/ui-user-questions rust/crates/client/web/src/browser_app.rs
+exit=0
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/web/src/browser_app.rs:3379:fn spawn_question_attach_wait(
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/web/src/browser_app.rs:3545:                spawn_question_attach_wait(state, event_id, agent_id, call_id);
+
+## git grep 'approval/request' 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui rust/crates/client/ui-user-questions rust/crates/client/web/src/browser_app.rs
+exit=0
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/web/src/browser_app.rs:3446:        "approval/request" => {
+
+## git grep 'userQuestions/attachWait' 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui rust/crates/client/ui-user-questions rust/crates/client/web/src/browser_app.rs
+exit=0
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/web/src/browser_app.rs:3391:                "userQuestions/attachWait",
+
+## git grep 'resetConnected' 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui rust/crates/client/ui-user-questions rust/crates/client/web/src/browser_app.rs
+exit=1
+
+## git grep 'resetGeneration' 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui rust/crates/client/ui-user-questions rust/crates/client/web/src/browser_app.rs
+exit=1

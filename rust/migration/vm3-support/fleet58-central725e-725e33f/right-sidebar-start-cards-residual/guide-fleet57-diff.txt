@@ -1,0 +1,65 @@
+--- 4265dcaee0524760e053106a80a1dab890e3831f
++++ 725e33f29b3c3e336fa9aade145c7de68d95701b
+@@ -305,8 +305,62 @@
+                     )
+                     .child(card_text)
+                     .child(render_shortcut_keys(&[shortcut_modifier, "`"], false, cx)),
+             );
++            #[cfg(target_os = "macos")]
++            {
++                let locale = cx.global::<Catalog>().locale();
++                guide = guide.child(
++                    div()
++                        .id("guide-entry-browser")
++                        .flex()
++                        .items_center()
++                        .gap(px(14.0))
++                        .w(px(380.0))
++                        .max_w_full()
++                        .min_h(px(56.0))
++                        .px(px(20.0))
++                        .py(px(14.0))
++                        .overflow_hidden()
++                        .rounded(px(radius::XL))
++                        .border(px(0.5))
++                        .border_color(p.alias_border_l3)
++                        .bg(p.alias_bg_layer_1)
++                        .cursor_pointer()
++                        .hover(|style| style.bg(p.alias_interactive_bg_hover))
++                        .on_click(cx.listener(|this, _, _, cx| {
++                            this.open_browser_page();
++                            cx.notify();
++                        }))
++                        .child(guide_artwork("guide-browser", 26.0))
++                        .child(
++                            div()
++                                .flex()
++                                .flex_col()
++                                .min_w_0()
++                                .gap(px(3.0))
++                                .child(
++                                    div()
++                                        .text_size(px(14.0))
++                                        .line_height(px(19.6))
++                                        .truncate()
++                                        .child(browser_locales::copy(locale, "guide.title", &[])),
++                                )
++                                .child(
++                                    div()
++                                        .text_size(px(11.0))
++                                        .line_height(px(15.4))
++                                        .text_color(p.alias_label_tertiary)
++                                        .truncate()
++                                        .child(browser_locales::copy(
++                                            locale,
++                                            "guide.description",
++                                            &[],
++                                        )),
++                                ),
++                        ),
++                );
++            }
+             let mut more_card = div()
+                 .id("guide-entry-more-tools")
+                 .relative()
+                 .flex()

@@ -1,0 +1,142 @@
+{
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "candidate_line_refs": {
+    "browser_body_branch": 16299,
+    "browser_guide_entry": 16631,
+    "browser_methods": [
+      13989,
+      14008,
+      14048,
+      14062
+    ],
+    "guide_plain_center": 16323,
+    "keybinding_cmd_t": 21430,
+    "keybinding_files": 21431,
+    "more_menu_zero_entries": 16733,
+    "rightbar_default_ratio_expression": 20824,
+    "terminal_integrated_error_footer": 16138
+  },
+  "fleet57_baseline_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "fleet57_delta": "central 725e33f2 adds guide-entry-browser, open_browser_page multiple-instance construction, macOS WebKit carrier attach/present/hide/load event plumbing, browser_host synchronization, and native visibility synchronization. shortcuts.rs, terminal view/controller/model, layout, and shortcut ordering files are byte-identical to fleet57 central 4265dcae.",
+  "generated_at": "2026-11-29T14:40:07Z",
+  "lane": "right-sidebar-panels-residual",
+  "mechanical_checks": {
+    "browser_guide_click_opens_browser": true,
+    "browser_guide_entry_present_macos": true,
+    "browser_new_command_or_action_present": false,
+    "browser_new_in_native_shortcut_registry": false,
+    "browser_sandbox_state_native": true,
+    "browser_start_placeholder_present": true,
+    "cmd_t_bound_to_new_terminal": true,
+    "files_bound_to_secondary_shift_f": true,
+    "guide_plain_justify_center": true,
+    "guide_safe_center_present": false,
+    "integrated_more_menu_entries_zero": true,
+    "missing_terminal_copy_reference_in_integrated_main": false,
+    "open_browser_page_always_new_uuid": true,
+    "open_browser_page_closes_source_guide": true,
+    "open_browser_page_dedupes_existing": false,
+    "terminal_body_view_reference_in_integrated_main": false,
+    "unknown_kind_falls_to_guide_else": true,
+    "visible_files_chip_is_option_command_p": true,
+    "webkit_attached_in_integrated_shell": true,
+    "webkit_file_present": true,
+    "webkit_load_finish_failure_events": true,
+    "webkit_real_wkwebview": true,
+    "webkit_visibility_synced": true
+  },
+  "method": "exact candidate facts read with git show at 725e33f29b3c3e336fa9aade145c7de68d95701b; TypeScript/React oracle read at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96; no mutable parent-branch content used for candidate facts",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_refs": {
+    "browser_registration": [
+      "packages/client/ui-sidebar-browser/src/client/definition.tsx:19 multiple=true",
+      "packages/client/ui-sidebar-browser/src/client/definition.tsx:22-25 Browser guide entry command browser.new",
+      "packages/client/ui-sidebar-browser/src/client/index.ts:47-63 browser.new desktop primary+KeyT opens sidebar kind browser"
+    ],
+    "browser_rendering": [
+      "packages/client/ui-sidebar-browser/src/client/view/BrowserBody.tsx:116-129 live viewport, restore card, loading/start placeholders"
+    ],
+    "files_shortcut": [
+      "packages/client/ui-sidebar-files/src/client/index.ts:130-139 workspace.files desktop primary+KeyP"
+    ],
+    "guide_behavior": [
+      "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:138-142 opening a guide entry replaces the guide and closes the guide",
+      "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:161-171 More menu receives registered entries and pin state",
+      "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:4-28 14px gap, safe center, padding, trailing 10% spacer"
+    ],
+    "layout": [
+      "packages/client/ui-layout/src/client/columns.ts:11-31 constants; columns.ts:55-63 computeColumns"
+    ],
+    "terminal_missing_state": [
+      "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:31-45 missingTerminal centered artwork/copy/action"
+    ]
+  },
+  "support_file_blob_identity": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "candidate_sha256": "228f3b1fb5d52d8ab79104a227595bd318b36d76efeacbbf437e0f2c6b5018af",
+      "fleet57_sha256": "b257e3dfda079b454972b232f0f27f16f9810d1aea01fafba791b5e468426b50",
+      "identical_to_fleet57": false,
+      "present_in_fleet57": true
+    },
+    "rust/apps/dsh-gpui/src/shortcuts.rs": {
+      "candidate_sha256": "e120d5a8be4d56c6836ac6ea6d9b32d071c35b13fb6fc07ea829d9b29798ec11",
+      "fleet57_sha256": "e120d5a8be4d56c6836ac6ea6d9b32d071c35b13fb6fc07ea829d9b29798ec11",
+      "identical_to_fleet57": true,
+      "present_in_fleet57": true
+    },
+    "rust/crates/api/terminal-controller/src/units/u004c/client.rs": {
+      "candidate_sha256": "4039c3fa395b9040ade2327dec7a7546bc27f8f555802a6a2fa5ada386f32ae1",
+      "fleet57_sha256": "4039c3fa395b9040ade2327dec7a7546bc27f8f555802a6a2fa5ada386f32ae1",
+      "identical_to_fleet57": true,
+      "present_in_fleet57": true
+    },
+    "rust/crates/api/terminal-controller/src/units/u004c/model.rs": {
+      "candidate_sha256": "80771a0fe376d53b419234d6a787132dd0eaa0105eafccf7fa517a4e1a77d2e3",
+      "fleet57_sha256": "80771a0fe376d53b419234d6a787132dd0eaa0105eafccf7fa517a4e1a77d2e3",
+      "identical_to_fleet57": true,
+      "present_in_fleet57": true
+    },
+    "rust/crates/client/ui-core/src/layout/mod.rs": {
+      "candidate_sha256": "606ec3ce301845e3bf605a4dd0825baa85fcf15b83f0e5335061227af3c47cd5",
+      "fleet57_sha256": "606ec3ce301845e3bf605a4dd0825baa85fcf15b83f0e5335061227af3c47cd5",
+      "identical_to_fleet57": true,
+      "present_in_fleet57": true
+    },
+    "rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs": {
+      "candidate_sha256": "2a8a637e5d20a8ff446325e723c001f40207fc286a0310656c05996b8ca46444",
+      "fleet57_sha256": "2a8a637e5d20a8ff446325e723c001f40207fc286a0310656c05996b8ca46444",
+      "identical_to_fleet57": true,
+      "present_in_fleet57": true
+    },
+    "rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs": {
+      "candidate_sha256": "cad0862b56b42a772f0bbf0c4fef57a34da202cc557278b38aa5e57a8f7493e7",
+      "fleet57_sha256": "4aa08114232dd3eae7952b443eab2dab5233be6be56f15cde8a1368169c9c887",
+      "identical_to_fleet57": false,
+      "present_in_fleet57": true
+    },
+    "rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs": {
+      "candidate_sha256": "f1b96535f5ff2fa83a19b75f12af97b6e9c75cd5e8ca63de674e183b1c0c1bf7",
+      "fleet57_sha256": "f1b96535f5ff2fa83a19b75f12af97b6e9c75cd5e8ca63de674e183b1c0c1bf7",
+      "identical_to_fleet57": true,
+      "present_in_fleet57": true
+    },
+    "rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs": {
+      "candidate_sha256": "66be817b523433a01ce2af3b9b8412c36944f302f1c5ad50fbcae2bbfd5c16e5",
+      "fleet57_sha256": "add8156ff4b0dec985d800e0b56a9b62b25011ef981c3ff0629e044406dc2c08",
+      "identical_to_fleet57": false,
+      "present_in_fleet57": true
+    },
+    "rust/crates/client/ui-sidebar-browser/src/units/u169b/webkit.rs": {
+      "candidate_sha256": "9e7fae4495a4bb8da73f3d9c547eac06bc3611530088ca33ddd35db214c7e23b",
+      "fleet57_sha256": null,
+      "identical_to_fleet57": false,
+      "present_in_fleet57": false
+    },
+    "rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs": {
+      "candidate_sha256": "cba11da47b5c7eb1904dd3c37a168cb1a72f6b9548a4cfa81bda9923ba1945dd",
+      "fleet57_sha256": "cba11da47b5c7eb1904dd3c37a168cb1a72f6b9548a4cfa81bda9923ba1945dd",
+      "identical_to_fleet57": true,
+      "present_in_fleet57": true
+    }
+  }
+}

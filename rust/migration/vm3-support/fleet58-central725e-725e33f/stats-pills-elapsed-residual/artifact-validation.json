@@ -1,0 +1,33 @@
+{
+  "generated_at": "2026-11-29T14:43:50.045757Z",
+  "json_files": [
+    "artifact-validation.json",
+    "candidate-blob-comparison.json",
+    "deep_static_validate.stdout.json",
+    "defects.json",
+    "fleet57-to-candidate-blob-comparison.json",
+    "generate_static_artifacts.stdout.json",
+    "label-model-structure-compare.json",
+    "label_model_structure_compare.stdout.json",
+    "main-relevant-snippet-comparison.json",
+    "mechanical_compare.json",
+    "mechanical_compare.stdout.json",
+    "native-context-cache-accounting.json",
+    "oracle-probe.json",
+    "oracle-projection-probe.json",
+    "pass-fail-matrix.json",
+    "post-fleet57-change-impact.json",
+    "projection_compare.json",
+    "projection_compare.stdout.json",
+    "rebuild_matrix_defects.stdout.json",
+    "result.json",
+    "runtime-summary.json",
+    "static-symbol-scan.json",
+    "logs/binary-verification.json"
+  ],
+  "invalid_json": [],
+  "runtime_temp_exists": false,
+  "runtime_lock_exists": true,
+  "runtime_lock_owner_if_present": "lane=file-glob-grep-tools-residual acquired=2026-11-29T14:43:42.332245Z ",
+  "screenshot_count": 0
+}

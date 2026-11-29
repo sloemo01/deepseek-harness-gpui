@@ -1,0 +1,8 @@
+# Exact principal commands, fleet58 lane bash-jobs-lifecycle-residual
+sha256sum-or-shasum /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui  # compared against build-manifest-copy.json; exact values in binary-verification.json
+python3 static_validate.py  # uses git show 725e33f29b3c3e336fa9aade145c7de68d95701b:<path> exclusively for candidate source
+python3 runtime_probe_runner.py  # acquired /tmp/dsh58-runtime-lock at 2026-11-29T14:31:56Z; exact binary /Users/devin/dsh-fleet58-runtime/dsh
+/Users/devin/dsh-fleet58-runtime/dsh --profile headless --patch <artifact>/nvidia-model-kimi.patch.yml --json --approval-policy never "Use the bash tool exactly once to run exactly this command: printf runtime-bash-ok. Do not answer from memory. Then report the tool result exactly."
+python3 desktop_lifecycle_probe.py  # controlled desktop-host socketpair RPC probe, exact binary, isolated DSH_HOME/profile/workspace
+python3 desktop_only_runner.py  # rerun after pinning controlled profile model to NVIDIA; pending/completed evidence in desktop-only-run.json
+# oracle comparison read packages/... at oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96; no product files modified

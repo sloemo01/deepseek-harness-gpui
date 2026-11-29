@@ -1,0 +1,45 @@
+31:/// Opaque identity of one exact Session object.
+32:#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+33:pub struct SessionKey(pub String);
+34:
+35:/// Narrow Agent facade consumed by file upload staging.
+36:pub trait AgentFacade: Send + Sync {
+37:    fn session_id(&self) -> SessionId;
+38:    fn session_key(&self) -> SessionKey;
+39:    fn is_subagent(&self) -> bool;
+40:}
+41:
+42:/// Live-Agent registry facade.  `get` must preserve object identity for one
+43:/// live Agent by returning the same `Arc` on every lookup.
+44:pub trait AgentRegistryFacade: Send + Sync {
+45:    fn get(&self, session_id: &SessionId) -> Option<Arc<dyn AgentFacade>>;
+46:}
+47:
+48:/// File bytes passed to the attachment owner without aggregating them here.
+49:pub struct SaveFileStreamAttachment {
+50:    pub data: ByteStream,
+51:    pub signal: Option<CancellationToken>,
+52:    pub name: Option<String>,
+53:}
+54:
+55:/// Narrow durable attachment service facade consumed by the oracle.
+56:#[async_trait]
+57:pub trait AttachmentFacade: Send + Sync {
+58:    fn image_limits(&self) -> ImageAttachmentLimits;
+59:
+60:    async fn admit_encoded_file(
+61:        &self,
+62:        data: String,
+63:        name: Option<String>,
+64:    ) -> Result<FileAttachmentRef, StoreFailure>;
+65:
+66:    async fn save_file_stream(
+67:        &self,
+68:        request: SaveFileStreamAttachment,
+69:    ) -> Result<FileAttachmentRef, StoreFailure>;
+70:
+71:    /// Return one reference per input, in input order.
+72:    async fn save_images(
+73:        &self,
+74:        inputs: Vec<SaveImageAttachment>,
+75:    ) -> Result<Vec<ImageAttachmentRef>, StoreFailure>;

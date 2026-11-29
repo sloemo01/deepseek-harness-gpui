@@ -1,0 +1,5 @@
+$ git -C /Users/devin/repos/deepseek-harness-gpui status --short --branch
+## gpui-rust-rewrite...origin/gpui-rust-rewrite [behind 2430]
+
+$ git -C /Users/devin/repos/deepseek-harness status --short --branch
+## master...origin/master

@@ -1,0 +1,532 @@
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+index bd5a11265..fd8296071 100644
+--- a/rust/apps/dsh-gpui/src/main.rs
++++ b/rust/apps/dsh-gpui/src/main.rs
+@@ -249,6 +249,7 @@ use dsh_client_ui_sidebar::units::u168a::{
+     self as sidebar_shell, SidebarAction, SidebarPanelMetadata, SidebarState,
+ };
+ use dsh_client_ui_sidebar::units::u168b::official_entry;
++use dsh_client_ui_sidebar_browser::units::u169b::locales as browser_locales;
+ use dsh_client_ui_sidebar_browser::units::u169b::{
+     BrowserController, BrowserState, BrowserTabView, SharedBrowserStore,
+ };
+@@ -1518,6 +1519,7 @@ struct ChatRuntime {
+     /// Latest central-event window awaiting one observer-time engine replacement.
+     /// Superseded windows are dropped unread instead of retaining every raw event.
+     pending_central_events: Option<Vec<CentralEvent>>,
++    pending_trajectory_tail: bool,
+     composer_projections: ComposerProjectionValues,
+     /// Scalar completed-turn evidence refolded with the transcript window.
+     /// Payloads are dropped after assembly; each row keeps only ordering,
+@@ -1648,6 +1650,7 @@ impl ChatRuntime {
+         let central_events = entries.iter().map(runtime_central_event).collect();
+         self.assembler.replace(entries.iter().map(runtime_event));
+         self.pending_central_events = Some(central_events);
++        self.pending_trajectory_tail = false;
+         self.composer_projections = composer_projections;
+         self.revision = self.revision.saturating_add(1);
+     }
+@@ -1656,6 +1659,28 @@ impl ChatRuntime {
+         self.pending_central_events.take()
+     }
+ 
++    fn apply_window_update(
++        &mut self,
++        update: api::SessionEventWindowUpdate,
++        projections: ComposerProjectionValues,
++    ) {
++        match update {
++            api::SessionEventWindowUpdate::Snapshot(window) => {
++                self.replace_window(window.entries, projections);
++                return;
++            }
++            api::SessionEventWindowUpdate::TransientTail { entries, .. } => {
++                for entry in &entries {
++                    self.assembler.apply(runtime_event(entry));
++                }
++                self.pending_trajectory_tail = true;
++                self.revision = self.revision.saturating_add(1);
++            }
++            api::SessionEventWindowUpdate::Unchanged => {}
++        }
++        self.composer_projections = projections;
++    }
++
+     fn begin_text_submission(
+         &mut self,
+         text: String,
+@@ -1883,7 +1908,6 @@ fn install_session_runtime(
+             drop(entity);
+ 
+             let session = binding.session.clone();
+-            let watched_session_id = session_id.clone();
+             cx.spawn(async move |cx| {
+                 // Coalesce synchronous event/projection publication into one
+                 // bounded notification. The latest window is reread once per
+@@ -1908,6 +1932,7 @@ fn install_session_runtime(
+                             if notice.is_none() {
+                                 break;
+                             }
++                            gpui::Timer::after(Duration::from_millis(16)).await;
+                         }
+                         _ = gpui::Timer::after(std::time::Duration::from_secs(1)) => {}
+                     }
+@@ -1921,22 +1946,26 @@ fn install_session_runtime(
+                     if !session_still_active {
+                         break;
+                     }
+-                    let window = source.snapshot();
++                    let update = source.update_since(revision);
+                     let projections = composer_projection_values(&session);
+-                    let events_changed = window.revision != revision;
+                     let projections_changed = last_projections.as_ref() != Some(&projections);
+-                    if !events_changed && !projections_changed {
++                    if matches!(update, api::SessionEventWindowUpdate::Unchanged)
++                        && !projections_changed
++                    {
+                         continue;
+                     }
+-                    revision = window.revision;
++                    revision = match &update {
++                        api::SessionEventWindowUpdate::Unchanged => revision,
++                        api::SessionEventWindowUpdate::TransientTail { revision, .. } => *revision,
++                        api::SessionEventWindowUpdate::Snapshot(window) => window.revision,
++                    };
+                     last_projections = Some(projections.clone());
+-                    let entries = window.entries;
+                     let keep_watching = entity
+                         .update(cx, |runtime, cx| {
+                             if !runtime.owns_session_generation(generation) {
+                                 return false;
+                             }
+-                            runtime.replace_window(entries, projections);
++                            runtime.apply_window_update(update, projections);
+                             cx.notify();
+                             true
+                         })
+@@ -4585,6 +4614,8 @@ struct HarnessShell {
+     terminal_pump_started: bool,
+     browser_store: SharedBrowserStore,
+     browser_views: HashMap<String, Entity<BrowserTabView>>,
++    #[cfg(target_os = "macos")]
++    browser_host: Option<reqwest::Url>,
+     right_tab_menu: Option<String>,
+     right_more_menu_open: bool,
+     right_unpinned_guide_entries: BTreeSet<String>,
+@@ -5136,21 +5167,27 @@ impl HarnessShell {
+         let initial_backend_revision = runtime.read(cx).backend_revision;
+         let launch_backend_error = host_bridge.backend_error.clone();
+         let runtime_subscription = cx.observe(&runtime, |this, runtime, cx| {
+-            let (projections, central_events, revision, state) =
++            let (projections, central_events, trajectory_tail, revision, state) =
+                 runtime.update(cx, |runtime, _| {
+                     (
+                         runtime.composer_projections.clone(),
+                         runtime.take_central_events(),
++                        std::mem::take(&mut runtime.pending_trajectory_tail),
+                         runtime.backend_revision,
+                         runtime.backend_state.clone(),
+                     )
+                 });
+             if let Some(events) = central_events {
+-                let trajectory_events = events.clone();
+-                if let Err(error) = this.central_engine.replace_window(events) {
++                this.sync_trajectory_events(&events, cx);
++                if let Err(error) = this
++                    .central_engine
++                    .replace_window(events.into_iter().filter(|event| !event.transient))
++                {
+                     eprintln!("dsh-gpui: conversation engine rejected window: {error}");
+                 }
+-                this.sync_trajectory_events(&trajectory_events, cx);
++            }
++            if trajectory_tail && this.session_view == NativeSessionView::Trajectory {
++                this.sync_live_trajectory(cx);
+             }
+             if revision != this.backend_revision {
+                 this.backend_revision = revision;
+@@ -6212,6 +6249,8 @@ impl HarnessShell {
+             terminal_pump_started: false,
+             browser_store: Rc::new(RefCell::new(BrowserState::default())),
+             browser_views: HashMap::new(),
++            #[cfg(target_os = "macos")]
++            browser_host: None,
+             right_tab_menu: None,
+             right_more_menu_open: false,
+             right_unpinned_guide_entries: BTreeSet::new(),
+@@ -9646,6 +9685,7 @@ impl HarnessShell {
+     fn open_trajectory_inspect(&mut self, call_id: impl Into<String>, cx: &mut Context<Self>) {
+         self.pending_trajectory_inspect_call_id = Some(call_id.into());
+         self.session_view = NativeSessionView::Trajectory;
++        self.sync_live_trajectory(cx);
+         self.trajectory_table.update(cx, |table, cx| {
+             let mut snapshot = table.snapshot().clone();
+             snapshot.inspect_call_id = self.pending_trajectory_inspect_call_id.clone();
+@@ -9672,6 +9712,20 @@ impl HarnessShell {
+         });
+     }
+ 
++    fn sync_live_trajectory(&mut self, cx: &mut Context<Self>) {
++        let Some(session) = self.runtime.read(cx).session.clone() else {
++            return;
++        };
++        let events: Vec<_> = session
++            .event_source
++            .snapshot()
++            .entries
++            .iter()
++            .map(runtime_central_event)
++            .collect();
++        self.sync_trajectory_events(&events, cx);
++    }
++
+     fn sync_workflow_panels(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+         let nodes = self.central_engine.view_nodes("chat");
+         let mut live = std::collections::HashSet::new();
+@@ -13933,7 +13987,22 @@ impl HarnessShell {
+     }
+ 
+     fn open_browser_page(&mut self) -> String {
+-        self.open_dock_page("browser", "Browser".into())
++        let guide_key = self
++            .active_right_tab()
++            .filter(|tab| tab.guide)
++            .map(|tab| occurrence_key(&tab));
++        let id = uuid::Uuid::new_v4().to_string();
++        let key = self.terminal_sidebar.open_content(
++            "browser",
++            Some(format!("sidebar://browser/{id}")),
++            Some(id),
++            None,
++        );
++        if let Some(guide_key) = guide_key {
++            self.terminal_sidebar.close(&guide_key);
++            self.terminal_sidebar.layout.primary.active = Some(key.clone());
++        }
++        key
+     }
+ 
+     fn ensure_browser_view(&mut self, key: &str, cx: &mut Context<Self>) -> Entity<BrowserTabView> {
+@@ -13948,10 +14017,69 @@ impl HarnessShell {
+             self.browser_store.clone(),
+         );
+         let view = cx.new(|cx| BrowserTabView::new(controller, cx));
++        #[cfg(target_os = "macos")]
++        if let Some(host) = self.browser_host.clone() {
++            let shell = cx.weak_entity();
++            let source_key = key.to_owned();
++            cx.observe(&view, |_, _, cx| cx.notify()).detach();
++            view.update(cx, |view, cx| {
++                view.attach_webkit(
++                    host,
++                    move |url, cx| {
++                        let _ = shell.update(cx, |this, cx| {
++                            if this.right_tab(&source_key).is_none() {
++                                return;
++                            }
++                            let key = this.open_browser_page();
++                            this.ensure_browser_view(&key, cx)
++                                .update(cx, |view, cx| view.load_webkit_url(&url, cx));
++                            cx.notify();
++                        });
++                    },
++                    cx,
++                );
++            });
++        }
+         self.browser_views.insert(key.to_owned(), view.clone());
+         view
+     }
+ 
++    #[cfg(target_os = "macos")]
++    fn sync_browser_host(&mut self) {
++        let host = self.host_bridge.backend.as_ref().and_then(|backend| {
++            let (_, host) = backend.host()?;
++            let ready = host.process()?.ready_receiver();
++            let ready = ready.borrow();
++            reqwest::Url::parse(&ready.as_ref()?.as_ref().ok()?.url).ok()
++        });
++        if host != self.browser_host {
++            self.browser_views.clear();
++            self.browser_host = host;
++        }
++    }
++
++    #[cfg(target_os = "macos")]
++    fn sync_browser_visibility(&mut self, dock_visible: bool, cx: &mut Context<Self>) {
++        let visible = if dock_visible && !self.settings_state.open && self.right_tab_menu.is_none()
++        {
++            let layout = &self.terminal_sidebar.layout;
++            std::iter::once(&layout.primary)
++                .chain(layout.secondary.iter())
++                .chain(layout.floating.values())
++                .filter_map(|pane| self.right_tab_in_pane(pane))
++                .filter(|tab| tab.id == "browser")
++                .map(|tab| occurrence_key(&tab))
++                .collect::<BTreeSet<_>>()
++        } else {
++            BTreeSet::new()
++        };
++        for (key, view) in &self.browser_views {
++            view.update(cx, |view, cx| {
++                view.set_webkit_visible(visible.contains(key), cx)
++            });
++        }
++    }
++
+     /// Begin the oracle's inline terminal-title editor. Dockkit owns the drag
+     /// gesture, so the double-click itself neither starts a drag nor selects the tab twice.
+     fn begin_terminal_rename(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
+@@ -15497,6 +15625,18 @@ impl HarnessShell {
+                 .and_then(|view| view.state.get_snapshot().info);
+             let terminal_title = if tab.guide {
+                 sidebar_copy(cx, "tab.guide.title", &[]).to_string()
++            } else if tab.id == "browser" {
++                self.browser_store
++                    .borrow()
++                    .by_tab
++                    .get(&key)
++                    .and_then(|state| {
++                        dsh_client_ui_sidebar_browser::units::u169b::current_browser_target(Some(state))
++                    })
++                    .map_or_else(
++                        || browser_locales::copy(cx.global::<Catalog>().locale(), "type.label", &[]),
++                        |target| target.title.clone(),
++                    )
+             } else {
+                 host_info
+                     .as_ref()
+@@ -16157,7 +16297,11 @@ impl HarnessShell {
+                 );
+             }
+         } else if active_tab_kind.as_deref() == Some("browser") {
+-            if let Some(key) = active_tab_key.clone() {
++            #[cfg(target_os = "macos")]
++            let ready = self.browser_host.is_some();
++            #[cfg(not(target_os = "macos"))]
++            let ready = false;
++            if let Some(key) = active_tab_key.clone().filter(|_| ready) {
+                 let browser = self.ensure_browser_view(&key, cx);
+                 body = body.child(browser);
+             } else {
+@@ -16479,6 +16623,60 @@ impl HarnessShell {
+                     .child(card_text)
+                     .child(render_shortcut_keys(&[shortcut_modifier, "`"], false, cx)),
+             );
++            #[cfg(target_os = "macos")]
++            {
++                let locale = cx.global::<Catalog>().locale();
++                guide = guide.child(
++                    div()
++                        .id("guide-entry-browser")
++                        .flex()
++                        .items_center()
++                        .gap(px(14.0))
++                        .w(px(380.0))
++                        .max_w_full()
++                        .min_h(px(56.0))
++                        .px(px(20.0))
++                        .py(px(14.0))
++                        .overflow_hidden()
++                        .rounded(px(radius::XL))
++                        .border(px(0.5))
++                        .border_color(p.alias_border_l3)
++                        .bg(p.alias_bg_layer_1)
++                        .cursor_pointer()
++                        .hover(|style| style.bg(p.alias_interactive_bg_hover))
++                        .on_click(cx.listener(|this, _, _, cx| {
++                            this.open_browser_page();
++                            cx.notify();
++                        }))
++                        .child(guide_artwork("guide-browser", 26.0))
++                        .child(
++                            div()
++                                .flex()
++                                .flex_col()
++                                .min_w_0()
++                                .gap(px(3.0))
++                                .child(
++                                    div()
++                                        .text_size(px(14.0))
++                                        .line_height(px(19.6))
++                                        .truncate()
++                                        .child(browser_locales::copy(locale, "guide.title", &[])),
++                                )
++                                .child(
++                                    div()
++                                        .text_size(px(11.0))
++                                        .line_height(px(15.4))
++                                        .text_color(p.alias_label_tertiary)
++                                        .truncate()
++                                        .child(browser_locales::copy(
++                                            locale,
++                                            "guide.description",
++                                            &[],
++                                        )),
++                                ),
++                        ),
++                );
++            }
+             let mut more_card = div()
+                 .id("guide-entry-more-tools")
+                 .relative()
+@@ -19531,6 +19729,9 @@ impl HarnessShell {
+                 })
+                 .on_click(cx.listener(move |this, _, _, cx| {
+                     this.session_view = view;
++                    if view == NativeSessionView::Trajectory {
++                        this.sync_live_trajectory(cx);
++                    }
+                     cx.notify();
+                 }))
+                 .child(label)
+@@ -20572,6 +20773,8 @@ impl Render for HarnessShell {
+             }
+         }
+         self.sync_terminal_session();
++        #[cfg(target_os = "macos")]
++        self.sync_browser_host();
+         let _ = self.ensure_terminal_service(cx);
+         self.ensure_terminal_watch();
+         self.sync_workspace_sessions(cx);
+@@ -20636,6 +20839,8 @@ impl Render for HarnessShell {
+         } else {
+             terminal_width
+         };
++        #[cfg(target_os = "macos")]
++        self.sync_browser_visibility(terminal_draw_width > 0.0, cx);
+         self.right_sidebar.update(cx, |view, _| {
+             view.set_rendered_width((right_sidebar_requested > 0.0).then_some(right_sidebar_width));
+         });
+@@ -21807,6 +22012,49 @@ mod tests {
+         });
+     }
+ 
++    #[test]
++    fn streaming_tail_matches_replay_without_republishing_the_central_window() {
++        let source = api::MutableSessionEventSource::new();
++        let event = |kind: &str, seq, data| {
++            api::SessionEventLikeEntry::Event(api::SessionWireEvent {
++                event_type: kind.into(),
++                seq,
++                time: seq,
++                data,
++                ignorable: None,
++                source_event_seqs: None,
++                surface_op: None,
++            })
++        };
++        let mut entries = vec![
++            event("turn/start", 1, json!({"turn": 1})),
++            event("step/start", 2, json!({"turn": 1, "step": 1})),
++        ];
++        source.replace(entries.clone(), false);
++        let mut runtime = ChatRuntime::default();
++        runtime.replace_window(entries.clone(), ComposerProjectionValues::default());
++        assert!(runtime.take_central_events().is_some());
++
++        for (seq, text) in [(2.1, "thinking"), (2.2, " through it")] {
++            let entry = api::SessionEventLikeEntry::Transient(api::AssistantLiveChunkEvent::new(
++                seq,
++                3,
++                "attempt".into(),
++                1,
++                1,
++                json!({"type": "reasoning-delta", "index": 0, "text": text}),
++            ));
++            source.append(entry.clone());
++            entries.push(entry);
++        }
++        runtime.apply_window_update(source.update_since(1), ComposerProjectionValues::default());
++        assert!(runtime.take_central_events().is_none());
++        assert_eq!(
++            runtime.snapshot(),
++            BrowserTranscriptAssembler::load(entries.iter().map(runtime_event)).snapshot(),
++        );
++    }
++
+     #[gpui::test]
+     async fn session_transcript_has_room_above_the_composer(cx: &mut gpui::TestAppContext) {
+         let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
+diff --git a/rust/crates/client/ui-workspace/src/units/u165c/view.rs b/rust/crates/client/ui-workspace/src/units/u165c/view.rs
+index cd08d0ce1..559bbfd94 100644
+--- a/rust/crates/client/ui-workspace/src/units/u165c/view.rs
++++ b/rust/crates/client/ui-workspace/src/units/u165c/view.rs
+@@ -3131,6 +3131,36 @@ impl Focusable for WorkspaceBrowser {
+     }
+ }
+ 
++fn account_keys_to_retain(snapshot: &BrowserSnapshot) -> Option<Vec<String>> {
++    if !snapshot.workspace_phase_ready {
++        return None;
++    }
++    let active = |key: &String| {
++        key == UNGROUPED_KEY
++            || key == FLAT_SESSION_ORDER_KEY
++            || snapshot
++                .workspaces
++                .iter()
++                .any(|workspace| &workspace.workspace_id == key)
++    };
++    let has_stale_keys = snapshot
++        .group_expansion
++        .keys()
++        .chain(snapshot.session_order_by_account.keys())
++        .any(|key| !active(key));
++    has_stale_keys.then(|| {
++        [UNGROUPED_KEY.to_owned(), FLAT_SESSION_ORDER_KEY.to_owned()]
++            .into_iter()
++            .chain(
++                snapshot
++                    .workspaces
++                    .iter()
++                    .map(|workspace| workspace.workspace_id.clone()),
++            )
++            .collect()
++    })
++}
++
+ impl Render for WorkspaceBrowser {
+     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+         // State commits the web component performs during render/effects.
+@@ -3167,15 +3197,7 @@ impl Render for WorkspaceBrowser {
+                 }
+             }
+         }
+-        // Retain the rendered account keys once the workspace stream is ready.
+-        if self.snapshot.workspace_phase_ready {
+-            let mut keys = vec![UNGROUPED_KEY.to_owned(), FLAT_SESSION_ORDER_KEY.to_owned()];
+-            keys.extend(
+-                self.snapshot
+-                    .workspaces
+-                    .iter()
+-                    .map(|workspace| workspace.workspace_id.clone()),
+-            );
++        if let Some(keys) = account_keys_to_retain(&self.snapshot) {
+             cx.emit(WorkspaceBrowserEvent::RetainAccountKeys(keys));
+         }
+         // Auto-expand the current session's group once unless explicitly set.
+@@ -3383,6 +3405,23 @@ mod tests {
+         workspace_copy(Locale::En)
+     }
+ 
++    #[test]
++    fn account_retention_only_emits_for_stale_keys_after_the_baseline() {
++        let mut snapshot = BrowserSnapshot {
++            group_expansion: HashMap::from([("stale".into(), true)]),
++            ..BrowserSnapshot::default()
++        };
++        assert_eq!(account_keys_to_retain(&snapshot), None);
++        snapshot.workspace_phase_ready = true;
++        let retained = vec![UNGROUPED_KEY.to_owned(), FLAT_SESSION_ORDER_KEY.to_owned()];
++        assert_eq!(account_keys_to_retain(&snapshot), Some(retained.clone()));
++        snapshot.group_expansion = HashMap::from([(UNGROUPED_KEY.into(), true)]);
++        snapshot.session_order_by_account = HashMap::from([("stale".into(), vec![])]);
++        assert_eq!(account_keys_to_retain(&snapshot), Some(retained));
++        snapshot.session_order_by_account = HashMap::from([(FLAT_SESSION_ORDER_KEY.into(), vec![])]);
++        assert_eq!(account_keys_to_retain(&snapshot), None);
++    }
++
+     #[test]
+     fn supplied_generated_title_is_the_row_title_verbatim() {
+         let mut node = SessionNode {

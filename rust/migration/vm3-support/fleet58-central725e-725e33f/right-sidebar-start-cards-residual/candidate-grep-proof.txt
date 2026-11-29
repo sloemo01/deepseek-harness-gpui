@@ -1,0 +1,9 @@
+exact grep-style facts at candidate
+guide-entry-files-workspace: line 16536
+terminal-guide-entry: line 16595
+guide-entry-browser: line 16631
+guide-entry-more-tools: line 16681
+hardcoded files mac shortcut line: 16526
+browser render_shortcut_keys in card: False
+browser text flex_1: False
+empty more entries line: 16733

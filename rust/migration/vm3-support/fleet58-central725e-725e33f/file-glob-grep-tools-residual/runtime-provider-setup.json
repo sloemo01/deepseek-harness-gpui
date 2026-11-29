@@ -1,0 +1,2486 @@
+{
+  "nvidia_model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "pi_update": {
+    "endpoint": "settings/update",
+    "request_body": {
+      "type": "client-request",
+      "rpcId": "globgrep-settings-pi-1",
+      "method": "settings/update",
+      "payload": {
+        "args": {
+          "ns": "llm-pi-ai",
+          "patch": {
+            "providers": {
+              "nvidia": {
+                "apiKeyEnv": "NVIDIA_NIM_API_KEY",
+                "retryPolicy": {
+                  "mode": "normal",
+                  "maxRetries": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "started_at": "2026-11-29T15:00:48.369111Z",
+    "finished_at": "2026-11-29T15:00:48.380406Z",
+    "http_status": 200,
+    "http_reason": "OK",
+    "headers": {
+      "content-type": "application/json",
+      "content-length": "21853",
+      "date": "Sun, 29 Nov 2026 15:00:48 GMT"
+    },
+    "body_text": "{\"type\":\"server-response\",\"rpcId\":\"globgrep-settings-pi-1\",\"result\":{\"ok\":true,\"value\":{\"autoGenerate\":false,\"ns\":\"llm-pi-ai\",\"schema\":{\"uid\":1,\"refs\":{\"162\":{\"type\":\"string\",\"meta\":{\"role\":\"credential-ref\"}},\"163\":{\"type\":\"string\",\"meta\":{}},\"166\":{\"value\":\"openai-completions\",\"type\":\"const\",\"meta\":{\"required\":true}},\"168\":{\"value\":\"openai-responses\",\"type\":\"const\",\"meta\":{\"required\":true}},\"170\":{\"value\":\"anthropic-messages\",\"type\":\"const\",\"meta\":{\"required\":true}},\"172\":{\"value\":\"google-generative-ai\",\"type\":\"const\",\"meta\":{\"required\":true}},\"164\":{\"type\":\"union\",\"meta\":{},\"list\":[166,168,170,172]},\"173\":{\"type\":\"string\",\"meta\":{}},\"158\":{\"type\":\"string\",\"meta\":{\"required\":true}},\"142\":{\"type\":\"string\",\"meta\":{}},\"145\":{\"type\":\"number\",\"meta\":{\"step\":1,\"min\":1}},\"148\":{\"type\":\"number\",\"meta\":{\"step\":1,\"min\":1}},\"151\":{\"value\":\"text\",\"type\":\"const\",\"meta\":{\"required\":true}},\"153\":{\"value\":\"image\",\"type\":\"const\",\"meta\":{\"required\":true}},\"149\":{\"type\":\"union\",\"meta\":{},\"list\":[151,153]},\"154\":{\"type\":\"array\",\"meta\":{\"default\":[]},\"inner\":149},\"155\":{\"value\":false,\"type\":\"const\",\"meta\":{}},\"123\":{\"type\":\"string\",\"meta\":{}},\"124\":{\"value\":null,\"type\":\"const\",\"meta\":{}},\"125\":{\"type\":\"union\",\"meta\":{},\"list\":[123,124]},\"128\":{\"value\":\"off\",\"type\":\"const\",\"meta\":{\"required\":true}},\"130\":{\"value\":\"minimal\",\"type\":\"const\",\"meta\":{\"required\":true}},\"132\":{\"value\":\"low\",\"type\":\"const\",\"meta\":{\"required\":true}},\"134\":{\"value\":\"medium\",\"type\":\"const\",\"meta\":{\"required\":true}},\"136\":{\"value\":\"high\",\"type\":\"const\",\"meta\":{\"required\":true}},\"138\":{\"value\":\"xhigh\",\"type\":\"const\",\"meta\":{\"required\":true}},\"140\":{\"value\":\"max\",\"type\":\"const\",\"meta\":{\"required\":true}},\"126\":{\"type\":\"union\",\"meta\":{},\"list\":[128,130,132,134,136,138,140]},\"141\":{\"sKey\":126,\"type\":\"dict\",\"meta\":{\"default\":{}},\"inner\":125},\"156\":{\"type\":\"union\",\"meta\":{},\"list\":[155,141]},\"59\":{\"type\":\"boolean\",\"meta\":{}},\"60\":{\"type\":\"boolean\",\"meta\":{}},\"61\":{\"type\":\"boolean\",\"meta\":{}},\"62\":{\"type\":\"boolean\",\"meta\":{}},\"63\":{\"type\":\"boolean\",\"meta\":{}},\"66\":{\"value\":\"max_completion_tokens\",\"type\":\"const\",\"meta\":{\"required\":true}},\"68\":{\"value\":\"max_tokens\",\"type\":\"const\",\"meta\":{\"required\":true}},\"64\":{\"type\":\"union\",\"meta\":{},\"list\":[66,68]},\"69\":{\"type\":\"boolean\",\"meta\":{}},\"70\":{\"type\":\"boolean\",\"meta\":{}},\"71\":{\"type\":\"boolean\",\"meta\":{}},\"72\":{\"type\":\"boolean\",\"meta\":{}},\"75\":{\"value\":\"openai\",\"type\":\"const\",\"meta\":{\"required\":true}},\"77\":{\"value\":\"deepseek\",\"type\":\"const\",\"meta\":{\"required\":true}},\"79\":{\"value\":\"openrouter\",\"type\":\"const\",\"meta\":{\"required\":true}},\"81\":{\"value\":\"together\",\"type\":\"const\",\"meta\":{\"required\":true}},\"83\":{\"value\":\"baseten\",\"type\":\"const\",\"meta\":{\"required\":true}},\"85\":{\"value\":\"zai\",\"type\":\"const\",\"meta\":{\"required\":true}},\"87\":{\"value\":\"qwen\",\"type\":\"const\",\"meta\":{\"required\":true}},\"89\":{\"value\":\"chat-template\",\"type\":\"const\",\"meta\":{\"required\":true}},\"91\":{\"value\":\"qwen-chat-template\",\"type\":\"const\",\"meta\":{\"required\":true}},\"93\":{\"value\":\"string-thinking\",\"type\":\"const\",\"meta\":{\"required\":true}},\"95\":{\"value\":\"ant-ling\",\"type\":\"const\",\"meta\":{\"required\":true}},\"73\":{\"type\":\"union\",\"meta\":{},\"list\":[75,77,79,81,83,85,87,89,91,93,95]},\"44\":{\"type\":\"string\",\"meta\":{}},\"45\":{\"type\":\"number\",\"meta\":{}},\"46\":{\"type\":\"boolean\",\"meta\":{}},\"47\":{\"value\":null,\"type\":\"const\",\"meta\":{}},\"50\":{\"value\":\"thinking.enabled\",\"type\":\"const\",\"meta\":{\"required\":true}},\"52\":{\"value\":\"thinking.effort\",\"type\":\"const\",\"meta\":{\"required\":true}},\"54\":{\"value\":\"thinking.budget\",\"type\":\"const\",\"meta\":{\"required\":true}},\"55\":{\"type\":\"union\",\"meta\":{\"required\":true},\"list\":[50,52,54]},\"56\":{\"type\":\"boolean\",\"meta\":{}},\"57\":{\"type\":\"object\",\"meta\":{\"default\":{}},\"dict\":{\"$var\":55,\"omitWhenOff\":56}},\"58\":{\"type\":\"union\",\"meta\":{},\"list\":[44,45,46,47,57]},\"97\":{\"type\":\"string\",\"meta\":{}},\"96\":{\"sKey\":97,\"type\":\"dict\",\"meta\":{\"default\":{}},\"inner\":58},\"3\":{\"type\":\"string\",\"meta\":{}},\"4\":{\"type\":\"number\",\"meta\":{}},\"5\":{\"type\":\"boolean\",\"meta\":{}},\"6\":{\"value\":null,\"type\":\"const\",\"meta\":{}},\"9\":{\"value\":\"thinking.enabled\",\"type\":\"const\",\"meta\":{\"required\":true}},\"10\":{\"value\":\"thinking.effort\",\"type\":\"const\",\"meta\":{\"required\":true}},\"11\":{\"value\":\"thinking.budget\",\"type\":\"const\",\"meta\":{\"required\":true}},\"8\":{\"type\":\"union\",\"meta\":{\"required\":true},\"list\":[9,10,11]},\"12\":{\"type\":\"boolean\",\"meta\":{}},\"7\":{\"type\":\"object\",\"meta\":{\"default\":{}},\"dict\":{\"$var\":8,\"omitWhenOff\":12}},\"2\":{\"type\":\"union\",\"meta\":{},\"list\":[3,4,5,6,7]},\"99\":{\"type\":\"string\",\"meta\":{}},\"98\":{\"sKey\":99,\"type\":\"dict\",\"meta\":{\"default\":{}},\"inner\":2},\"100\":{\"type\":\"boolean\",\"meta\":{}},\"103\":{\"value\":\"thinking_token_budget\",\"type\":\"const\",\"meta\":{\"required\":true}},\"105\":{\"value\":\"thinking_budget\",\"type\":\"const\",\"meta\":{\"required\":true}},\"107\":{\"value\":\"thinking_budget_tokens\",\"type\":\"const\",\"meta\":{\"required\":true}},\"101\":{\"type\":\"union\",\"meta\":{},\"list\":[103,105,107]},\"109\":{\"type\":\"number\",\"meta\":{\"step\":1}},\"110\":{\"type\":\"boolean\",\"meta\":{}},\"111\":{\"type\":\"boolean\",\"meta\":{}},\"114\":{\"value\":\"anthropic\",\"type\":\"const\",\"meta\":{\"required\":true}},\"112\":{\"type\":\"union\",\"meta\":{},\"list\":[114]},\"115\":{\"type\":\"boolean\",\"meta\":{}},\"116\":{\"type\":\"boolean\",\"meta\":{}},\"117\":{\"type\":\"boolean\",\"meta\":{}},\"118\":{\"type\":\"boolean\",\"meta\":{}},\"119\":{\"type\":\"boolean\",\"meta\":{}},\"120\":{\"type\":\"boolean\",\"meta\":{}},\"121\":{\"type\":\"boolean\",\"meta\":{}},\"122\":{\"type\":\"object\",\"meta\":{\"default\":{}},\"dict\":{\"supportsStore\":59,\"supportsDeveloperRole\":60,\"supportsReasoningEffort\":61,\"supportsUsageInStreaming\":62,\"supportsFinishReason\":63,\"maxTokensField\":64,\"requiresToolResultName\":69,\"requiresAssistantAfterToolResult\":70,\"requiresThinkingAsText\":71,\"requiresReasoningContentOnAssistantMessages\":72,\"thinkingFormat\":73,\"chatTemplateKwargs\":96,\"chatTemplateArgs\":98,\"supportsThinkingTokenBudget\":100,\"thinkingTokenBudgetField\":101,\"vllmPriority\":109,\"supportsMaxOutputTokens\":110,\"supportsStrictMode\":111,\"cacheControlFormat\":112,\"supportsLongCacheRetention\":115,\"supportsEagerToolInputStreaming\":116,\"supportsCacheControlOnTools\":117,\"supportsTemperature\":118,\"forceAdaptiveThinking\":119,\"allowEmptySignature\":120,\"supportsStrictTools\":121}},\"159\":{\"type\":\"object\",\"meta\":{\"default\":{}},\"dict\":{\"id\":158,\"name\":142,\"contextWindow\":145,\"maxTokens\":148,\"input\":154,\"reasoningEfforts\":156,\"compat\":122}},\"174\":{\"type\":\"array\",\"meta\":{\"default\":[]},\"inner\":159},\"13\":{\"type\":\"string\",\"meta\":{}},\"14\":{\"type\":\"number\",\"meta\":{\"step\":1,\"min\":1}},\"15\":{\"type\":\"number\",\"meta\":{\"step\":1,\"min\":1}},\"18\":{\"value\":\"text\",\"type\":\"const\",\"meta\":{\"required\":true}},\"19\":{\"value\":\"image\",\"type\":\"const\",\"meta\":{\"required\":true}},\"17\":{\"type\":\"union\",\"meta\":{},\"list\":[18,19]},\"16\":{\"type\":\"array\",\"meta\":{\"default\":[]},\"inner\":17},\"21\":{\"value\":false,\"type\":\"const\",\"meta\":{}},\"24\":{\"type\":\"string\",\"meta\":{}},\"25\":{\"value\":null,\"type\":\"const\",\"meta\":{}},\"23\":{\"type\":\"union\",\"meta\":{},\"list\":[24,25]},\"27\":{\"value\":\"off\",\"type\":\"const\",\"meta\":{\"required\":true}},\"28\":{\"value\":\"minimal\",\"type\":\"const\",\"meta\":{\"required\":true}},\"29\":{\"value\":\"low\",\"type\":\"const\",\"meta\":{\"required\":true}},\"30\":{\"value\":\"medium\",\"type\":\"const\",\"meta\":{\"required\":true}},\"31\":{\"value\":\"high\",\"type\":\"const\",\"meta\":{\"required\":true}},\"32\":{\"value\":\"xhigh\",\"type\":\"const\",\"meta\":{\"required\":true}},\"33\":{\"value\":\"max\",\"type\":\"const\",\"meta\":{\"required\":true}},\"26\":{\"type\":\"union\",\"meta\":{},\"list\":[27,28,29,30,31,32,33]},\"22\":{\"sKey\":26,\"type\":\"dict\",\"meta\":{\"default\":{}},\"inner\":23},\"20\":{\"type\":\"union\",\"meta\":{},\"list\":[21,22]},\"35\":{\"type\":\"boolean\",\"meta\":{}},\"36\":{\"type\":\"boolean\",\"meta\":{}},\"37\":{\"type\":\"boolean\",\"meta\":{}},\"38\":{\"type\":\"boolean\",\"meta\":{}},\"39\":{\"type\":\"boolean\",\"meta\":{}},\"41\":{\"value\":\"max_completion_tokens\",\"type\":\"const\",\"meta\":{\"required\":true}},\"42\":{\"value\":\"max_tokens\",\"type\":\"const\",\"meta\":{\"required\":true}},\"40\":{\"type\":\"union\",\"meta\":{},\"list\":[41,42]},\"43\":{\"type\":\"boolean\",\"meta\":{}},\"48\":{\"type\":\"boolean\",\"meta\":{}},\"49\":{\"type\":\"boolean\",\"meta\":{}},\"51\":{\"type\":\"boolean\",\"meta\":{}},\"65\":{\"value\":\"openai\",\"type\":\"const\",\"meta\":{\"required\":true}},\"67\":{\"value\":\"deepseek\",\"type\":\"const\",\"meta\":{\"required\":true}},\"74\":{\"value\":\"openrouter\",\"type\":\"const\",\"meta\":{\"required\":true}},\"76\":{\"value\":\"together\",\"type\":\"const\",\"meta\":{\"required\":true}},\"78\":{\"value\":\"baseten\",\"type\":\"const\",\"meta\":{\"required\":true}},\"80\":{\"value\":\"zai\",\"type\":\"const\",\"meta\":{\"required\":true}},\"82\":{\"value\":\"qwen\",\"type\":\"const\",\"meta\":{\"required\":true}},\"84\":{\"value\":\"chat-template\",\"type\":\"const\",\"meta\":{\"required\":true}},\"86\":{\"value\":\"qwen-chat-template\",\"type\":\"const\",\"meta\":{\"required\":true}},\"88\":{\"value\":\"string-thinking\",\"type\":\"const\",\"meta\":{\"required\":true}},\"90\":{\"value\":\"ant-ling\",\"type\":\"const\",\"meta\":{\"required\":true}},\"53\":{\"type\":\"union\",\"meta\":{},\"list\":[65,67,74,76,78,80,82,84,86,88,90]},\"102\":{\"type\":\"string\",\"meta\":{}},\"104\":{\"type\":\"number\",\"meta\":{}},\"106\":{\"type\":\"boolean\",\"meta\":{}},\"108\":{\"value\":null,\"type\":\"const\",\"meta\":{}},\"129\":{\"value\":\"thinking.enabled\",\"type\":\"const\",\"meta\":{\"required\":true}},\"131\":{\"value\":\"thinking.effort\",\"type\":\"const\",\"meta\":{\"required\":true}},\"133\":{\"value\":\"thinking.budget\",\"type\":\"const\",\"meta\":{\"required\":true}},\"127\":{\"type\":\"union\",\"meta\":{\"required\":true},\"list\":[129,131,133]},\"135\":{\"type\":\"boolean\",\"meta\":{}},\"113\":{\"type\":\"object\",\"meta\":{\"default\":{}},\"dict\":{\"$var\":127,\"omitWhenOff\":135}},\"94\":{\"type\":\"union\",\"meta\":{},\"list\":[102,104,106,108,113]},\"137\":{\"type\":\"string\",\"meta\":{}},\"92\":{\"sKey\":137,\"type\":\"dict\",\"meta\":{\"default\":{}},\"inner\":94},\"144\":{\"type\":\"string\",\"meta\":{}},\"146\":{\"type\":\"number\",\"meta\":{}},\"147\":{\"type\":\"boolean\",\"meta\":{}},\"150\":{\"value\":null,\"type\":\"const\",\"meta\":{}},\"161\":{\"value\":\"thinking.enabled\",\"type\":\"const\",\"meta\":{\"required\":true}},\"165\":{\"value\":\"thinking.effort\",\"type\":\"const\",\"meta\":{\"required\":true}},\"167\":{\"value\":\"thinking.budget\",\"type\":\"const\",\"meta\":{\"required\":true}},\"157\":{\"type\":\"union\",\"meta\":{\"required\":true},\"list\":[161,165,167]},\"169\":{\"type\":\"boolean\",\"meta\":{}},\"152\":{\"type\":\"object\",\"meta\":{\"default\":{}},\"dict\":{\"$var\":157,\"omitWhenOff\":169}},\"143\":{\"type\":\"union\",\"meta\":{},\"list\":[144,146,147,150,152]},\"171\":{\"type\":\"string\",\"meta\":{}},\"139\":{\"sKey\":171,\"type\":\"dict\",\"meta\":{\"default\":{}},\"inner\":143},\"176\":{\"type\":\"boolean\",\"meta\":{}},\"178\":{\"value\":\"thinking_token_budget\",\"type\":\"const\",\"meta\":{\"required\":true}},\"179\":{\"value\":\"thinking_budget\",\"type\":\"const\",\"meta\":{\"required\":true}},\"180\":{\"value\":\"thinking_budget_tokens\",\"type\":\"const\",\"meta\":{\"required\":true}},\"177\":{\"type\":\"union\",\"meta\":{},\"list\":[178,179,180]},\"181\":{\"type\":\"number\",\"meta\":{\"step\":1}},\"182\":{\"type\":\"boolean\",\"meta\":{}},\"183\":{\"type\":\"boolean\",\"meta\":{}},\"185\":{\"value\":\"anthropic\",\"type\":\"const\",\"meta\":{\"required\":true}},\"184\":{\"type\":\"union\",\"meta\":{},\"list\":[185]},\"186\":{\"type\":\"boolean\",\"meta\":{}},\"187\":{\"type\":\"boolean\",\"meta\":{}},\"188\":{\"type\":\"boolean\",\"meta\":{}},\"189\":{\"type\":\"boolean\",\"meta\":{}},\"190\":{\"type\":\"boolean\",\"meta\":{}},\"191\":{\"type\":\"boolean\",\"meta\":{}},\"192\":{\"type\":\"boolean\",\"meta\":{}},\"34\":{\"type\":\"object\",\"meta\":{\"default\":{}},\"dict\":{\"supportsStore\":35,\"supportsDeveloperRole\":36,\"supportsReasoningEffort\":37,\"supportsUsageInStreaming\":38,\"supportsFinishReason\":39,\"maxTokensField\":40,\"requiresToolResultName\":43,\"requiresAssistantAfterToolResult\":48,\"requiresThinkingAsText\":49,\"requiresReasoningContentOnAssistantMessages\":51,\"thinkingFormat\":53,\"chatTemplateKwargs\":92,\"chatTemplateArgs\":139,\"supportsThinkingTokenBudget\":176,\"thinkingTokenBudgetField\":177,\"vllmPriority\":181,\"supportsMaxOutputTokens\":182,\"supportsStrictMode\":183,\"cacheControlFormat\":184,\"supportsLongCacheRetention\":186,\"supportsEagerToolInputStreaming\":187,\"supportsCacheControlOnTools\":188,\"supportsTemperature\":189,\"forceAdaptiveThinking\":190,\"allowEmptySignature\":191,\"supportsStrictTools\":192}},\"160\":{\"type\":\"object\",\"meta\":{\"default\":{}},\"dict\":{\"name\":13,\"contextWindow\":14,\"maxTokens\":15,\"input\":16,\"reasoningEfforts\":20,\"compat\":34}},\"193\":{\"type\":\"string\",\"meta\":{}},\"175\":{\"sKey\":193,\"type\":\"dict\",\"meta\":{\"default\":{}},\"inner\":160},\"195\":{\"type\":\"boolean\",\"meta\":{}},\"196\":{\"type\":\"boolean\",\"meta\":{}},\"197\":{\"type\":\"boolean\",\"meta\":{}},\"198\":{\"type\":\"boolean\",\"meta\":{}},\"199\":{\"type\":\"boolean\",\"meta\":{}},\"201\":{\"value\":\"max_completion_tokens\",\"type\":\"const\",\"meta\":{\"required\":true}},\"202\":{\"value\":\"max_tokens\",\"type\":\"const\",\"meta\":{\"required\":true}},\"200\":{\"type\":\"union\",\"meta\":{},\"list\":[201,202]},\"203\":{\"type\":\"boolean\",\"meta\":{}},\"204\":{\"type\":\"boolean\",\"meta\":{}},\"205\":{\"type\":\"boolean\",\"meta\":{}},\"206\":{\"type\":\"boolean\",\"meta\":{}},\"208\":{\"value\":\"openai\",\"type\":\"const\",\"meta\":{\"required\":true}},\"209\":{\"value\":\"deepseek\",\"type\":\"const\",\"meta\":{\"required\":true}},\"210\":{\"value\":\"openrouter\",\"type\":\"const\",\"meta\":{\"required\":true}},\"211\":{\"value\":\"together\",\"type\":\"const\",\"meta\":{\"required\":true}},\"212\":{\"value\":\"baseten\",\"type\":\"const\",\"meta\":{\"required\":true}},\"213\":{\"value\":\"zai\",\"type\":\"const\",\"meta\":{\"required\":true}},\"214\":{\"value\":\"qwen\",\"type\":\"const\",\"meta\":{\"required\":true}},\"215\":{\"value\":\"chat-template\",\"type\":\"const\",\"meta\":{\"required\":true}},\"216\":{\"value\":\"qwen-chat-template\",\"type\":\"const\",\"meta\":{\"required\":true}},\"217\":{\"value\":\"string-thinking\",\"type\":\"const\",\"meta\":{\"required\":true}},\"218\":{\"value\":\"ant-ling\",\"type\":\"const\",\"meta\":{\"required\":true}},\"207\":{\"type\":\"union\",\"meta\":{},\"list\":[208,209,210,211,212,213,214,215,216,217,218]},\"221\":{\"type\":\"string\",\"meta\":{}},\"222\":{\"type\":\"number\",\"meta\":{}},\"223\":{\"type\":\"boolean\",\"meta\":{}},\"224\":{\"value\":null,\"type\":\"const\",\"meta\":{}},\"227\":{\"value\":\"thinking.enabled\",\"type\":\"const\",\"meta\":{\"required\":true}},\"228\":{\"value\":\"thinking.effort\",\"type\":\"const\",\"meta\":{\"required\":true}},\"229\":{\"value\":\"thinking.budget\",\"type\":\"const\",\"meta\":{\"required\":true}},\"226\":{\"type\":\"union\",\"meta\":{\"required\":true},\"list\":[227,228,229]},\"230\":{\"type\":\"boolean\",\"meta\":{}},\"225\":{\"type\":\"object\",\"meta\":{\"default\":{}},\"dict\":{\"$var\":226,\"omitWhenOff\":230}},\"220\":{\"type\":\"union\",\"meta\":{},\"list\":[221,222,223,224,225]},\"231\":{\"type\":\"string\",\"meta\":{}},\"219\":{\"sKey\":231,\"type\":\"dict\",\"meta\":{\"default\":{}},\"inner\":220},\"234\":{\"type\":\"string\",\"meta\":{}},\"235\":{\"type\":\"number\",\"meta\":{}},\"236\":{\"type\":\"boolean\",\"meta\":{}},\"237\":{\"value\":null,\"type\":\"const\",\"meta\":{}},\"240\":{\"value\":\"thinking.enabled\",\"type\":\"const\",\"meta\":{\"required\":true}},\"241\":{\"value\":\"thinking.effort\",\"type\":\"const\",\"meta\":{\"required\":true}},\"242\":{\"value\":\"thinking.budget\",\"type\":\"const\",\"meta\":{\"required\":true}},\"239\":{\"type\":\"union\",\"meta\":{\"required\":true},\"list\":[240,241,242]},\"243\":{\"type\":\"boolean\",\"meta\":{}},\"238\":{\"type\":\"object\",\"meta\":{\"default\":{}},\"dict\":{\"$var\":239,\"omitWhenOff\":243}},\"233\":{\"type\":\"union\",\"meta\":{},\"list\":[234,235,236,237,238]},\"244\":{\"type\":\"string\",\"meta\":{}},\"232\":{\"sKey\":244,\"type\":\"dict\",\"meta\":{\"default\":{}},\"inner\":233},\"245\":{\"type\":\"boolean\",\"meta\":{}},\"247\":{\"value\":\"thinking_token_budget\",\"type\":\"const\",\"meta\":{\"required\":true}},\"248\":{\"value\":\"thinking_budget\",\"type\":\"const\",\"meta\":{\"required\":true}},\"249\":{\"value\":\"thinking_budget_tokens\",\"type\":\"const\",\"meta\":{\"required\":true}},\"246\":{\"type\":\"union\",\"meta\":{},\"list\":[247,248,249]},\"250\":{\"type\":\"number\",\"meta\":{\"step\":1}},\"251\":{\"type\":\"boolean\",\"meta\":{}},\"252\":{\"type\":\"boolean\",\"meta\":{}},\"254\":{\"value\":\"anthropic\",\"type\":\"const\",\"meta\":{\"required\":true}},\"253\":{\"type\":\"union\",\"meta\":{},\"list\":[254]},\"255\":{\"type\":\"boolean\",\"meta\":{}},\"256\":{\"type\":\"boolean\",\"meta\":{}},\"257\":{\"type\":\"boolean\",\"meta\":{}},\"258\":{\"type\":\"boolean\",\"meta\":{}},\"259\":{\"type\":\"boolean\",\"meta\":{}},\"260\":{\"type\":\"boolean\",\"meta\":{}},\"261\":{\"type\":\"boolean\",\"meta\":{}},\"194\":{\"type\":\"object\",\"meta\":{\"default\":{}},\"dict\":{\"supportsStore\":195,\"supportsDeveloperRole\":196,\"supportsReasoningEffort\":197,\"supportsUsageInStreaming\":198,\"supportsFinishReason\":199,\"maxTokensField\":200,\"requiresToolResultName\":203,\"requiresAssistantAfterToolResult\":204,\"requiresThinkingAsText\":205,\"requiresReasoningContentOnAssistantMessages\":206,\"thinkingFormat\":207,\"chatTemplateKwargs\":219,\"chatTemplateArgs\":232,\"supportsThinkingTokenBudget\":245,\"thinkingTokenBudgetField\":246,\"vllmPriority\":250,\"supportsMaxOutputTokens\":251,\"supportsStrictMode\":252,\"cacheControlFormat\":253,\"supportsLongCacheRetention\":255,\"supportsEagerToolInputStreaming\":256,\"supportsCacheControlOnTools\":257,\"supportsTemperature\":258,\"forceAdaptiveThinking\":259,\"allowEmptySignature\":260,\"supportsStrictTools\":261}},\"262\":{\"type\":\"number\",\"meta\":{\"default\":1000000,\"step\":1,\"min\":1}},\"263\":{\"type\":\"number\",\"meta\":{\"default\":128000,\"step\":1,\"min\":1}},\"267\":{\"value\":\"text\",\"type\":\"const\",\"meta\":{\"required\":true}},\"269\":{\"value\":\"image\",\"type\":\"const\",\"meta\":{\"required\":true}},\"266\":{\"type\":\"union\",\"meta\":{},\"list\":[267,269]},\"265\":{\"type\":\"array\",\"meta\":{\"default\":[\"text\"]},\"inner\":266},\"271\":{\"type\":\"string\",\"meta\":{}},\"272\":{\"type\":\"string\",\"meta\":{}},\"270\":{\"sKey\":272,\"type\":\"dict\",\"meta\":{\"default\":{}},\"inner\":271},\"274\":{\"value\":\"off\",\"type\":\"const\",\"meta\":{\"required\":true}},\"275\":{\"value\":\"minimal\",\"type\":\"const\",\"meta\":{\"required\":true}},\"276\":{\"value\":\"low\",\"type\":\"const\",\"meta\":{\"required\":true}},\"277\":{\"value\":\"medium\",\"type\":\"const\",\"meta\":{\"required\":true}},\"278\":{\"value\":\"high\",\"type\":\"const\",\"meta\":{\"required\":true}},\"279\":{\"value\":\"xhigh\",\"type\":\"const\",\"meta\":{\"required\":true}},\"280\":{\"value\":\"max\",\"type\":\"const\",\"meta\":{\"required\":true}},\"273\":{\"type\":\"union\",\"meta\":{},\"list\":[274,275,276,277,278,279,280]},\"282\":{\"type\":\"number\",\"meta\":{}},\"283\":{\"type\":\"number\",\"meta\":{}},\"284\":{\"type\":\"number\",\"meta\":{}},\"285\":{\"type\":\"number\",\"meta\":{}},\"281\":{\"type\":\"object\",\"meta\":{\"default\":{}},\"dict\":{\"minimal\":282,\"low\":283,\"medium\":284,\"high\":285}},\"287\":{\"value\":\"none\",\"type\":\"const\",\"meta\":{\"required\":true}},\"288\":{\"value\":\"short\",\"type\":\"const\",\"meta\":{\"required\":true}},\"289\":{\"value\":\"long\",\"type\":\"const\",\"meta\":{\"required\":true}},\"286\":{\"type\":\"union\",\"meta\":{},\"list\":[287,288,289]},\"291\":{\"value\":\"sse\",\"type\":\"const\",\"meta\":{\"required\":true}},\"292\":{\"value\":\"websocket\",\"type\":\"const\",\"meta\":{\"required\":true}},\"293\":{\"value\":\"websocket-cached\",\"type\":\"const\",\"meta\":{\"required\":true}},\"294\":{\"value\":\"auto\",\"type\":\"const\",\"meta\":{\"required\":true}},\"290\":{\"type\":\"union\",\"meta\":{},\"list\":[291,292,293,294]},\"295\":{\"type\":\"number\",\"meta\":{\"step\":1,\"min\":0}},\"296\":{\"type\":\"number\",\"meta\":{\"step\":1,\"min\":0}},\"297\":{\"type\":\"number\",\"meta\":{\"default\":300000,\"min\":5e-324,\"max\":2147483647}},\"298\":{\"type\":\"number\",\"meta\":{\"default\":20971520,\"step\":1,\"min\":1}},\"299\":{\"type\":\"number\",\"meta\":{\"default\":50,\"step\":1,\"min\":1}},\"300\":{\"type\":\"number\",\"meta\":{\"step\":1,\"min\":1}},\"301\":{\"type\":\"number\",\"meta\":{\"default\":20,\"step\":1,\"min\":1,\"max\":9007199254740991}},\"302\":{\"type\":\"number\",\"meta\":{\"default\":4194304,\"step\":1,\"min\":1}},\"303\":{\"type\":\"number\",\"meta\":{\"step\":1,\"min\":1,\"max\":9007199254740991}},\"304\":{\"type\":\"number\",\"meta\":{\"step\":1,\"min\":1,\"max\":9007199254740991}},\"307\":{\"value\":\"normal\",\"type\":\"const\",\"meta\":{\"required\":true}},\"308\":{\"type\":\"number\",\"meta\":{\"default\":5,\"step\":1,\"min\":0,\"max\":9007199254740991}},\"311\":{\"value\":\"EMPTY_RESPONSE\",\"type\":\"const\",\"meta\":{}},\"312\":{\"value\":\"MALFORMED_RESPONSE\",\"type\":\"const\",\"meta\":{}},\"313\":{\"value\":\"QUOTA\",\"type\":\"const\",\"meta\":{}},\"314\":{\"value\":\"RATE_LIMIT\",\"type\":\"const\",\"meta\":{}},\"315\":{\"value\":\"SERVER\",\"type\":\"const\",\"meta\":{}},\"316\":{\"value\":\"STREAM_CLOSED\",\"type\":\"const\",\"meta\":{}},\"317\":{\"value\":\"TIMEOUT\",\"type\":\"const\",\"meta\":{}},\"318\":{\"value\":\"TRANSPORT\",\"type\":\"const\",\"meta\":{}},\"319\":{\"type\":\"string\",\"meta\":{\"min\":1}},\"310\":{\"type\":\"union\",\"meta\":{},\"list\":[311,312,313,314,315,316,317,318,319]},\"309\":{\"type\":\"array\",\"meta\":{\"default\":[\"EMPTY_RESPONSE\",\"RATE_LIMIT\",\"SERVER\",\"TIMEOUT\",\"TRANSPORT\"],\"min\":1},\"inner\":310},\"321\":{\"type\":\"number\",\"meta\":{\"default\":500,\"min\":5e-324,\"max\":2147483647}},\"322\":{\"type\":\"number\",\"meta\":{\"default\":10000,\"min\":5e-324,\"max\":2147483647}},\"323\":{\"type\":\"number\",\"meta\":{\"default\":0.1,\"min\":0,\"max\":1}},\"320\":{\"type\":\"object\",\"meta\":{\"default\":{}},\"dict\":{\"initialDelayMs\":321,\"maxDelayMs\":322,\"jitterRatio\":323}},\"306\":{\"type\":\"object\",\"meta\":{\"default\":{}},\"dict\":{\"mode\":307,\"maxRetries\":308,\"retryableCodes\":309,\"backoff\":320}},\"325\":{\"value\":\"always\",\"type\":\"const\",\"meta\":{\"required\":true}},\"327\":{\"type\":\"number\",\"meta\":{\"default\":500,\"min\":5e-324,\"max\":2147483647}},\"328\":{\"type\":\"number\",\"meta\":{\"default\":10000,\"min\":5e-324,\"max\":2147483647}},\"329\":{\"type\":\"number\",\"meta\":{\"default\":0.1,\"min\":0,\"max\":1}},\"326\":{\"type\":\"object\",\"meta\":{\"default\":{}},\"dict\":{\"initialDelayMs\":327,\"maxDelayMs\":328,\"jitterRatio\":329}},\"324\":{\"type\":\"object\",\"meta\":{\"default\":{}},\"dict\":{\"mode\":325,\"backoff\":326}},\"305\":{\"type\":\"union\",\"meta\":{},\"list\":[306,324]},\"264\":{\"type\":\"object\",\"meta\":{\"default\":{}},\"dict\":{\"apiKeyEnv\":162,\"displayName\":163,\"api\":164,\"baseURL\":173,\"models\":174,\"modelOverrides\":175,\"compat\":194,\"defaultContextWindow\":262,\"defaultMaxTokens\":263,\"defaultInput\":265,\"headers\":270,\"reasoning\":273,\"thinkingBudgets\":281,\"cacheRetention\":286,\"transport\":290,\"timeoutMs\":295,\"websocketConnectTimeoutMs\":296,\"streamIdleTimeoutMs\":297,\"maxRequestImageBytes\":298,\"maxRequestImages\":299,\"imageOffloadCountQuantum\":300,\"requestImageBudgetCount\":301,\"requestImagePixelBudget\":302,\"requestImageMaxDimension\":303,\"requestImageMaxBytes\":304,\"retryPolicy\":305}},\"330\":{\"type\":\"string\",\"meta\":{}},\"268\":{\"sKey\":330,\"type\":\"dict\",\"meta\":{\"default\":{}},\"inner\":264},\"1\":{\"type\":\"object\",\"meta\":{\"default\":{}},\"dict\":{\"providers\":268}}}},\"value\":{\"providers\":{\"nvidia\":{\"apiKeyEnv\":\"NVIDIA_NIM_API_KEY\",\"retryPolicy\":{\"maxRetries\":0,\"mode\":\"normal\"}}}},\"base\":{\"providers\":{}},\"user\":{\"providers\":{\"nvidia\":{\"apiKeyEnv\":\"NVIDIA_NIM_API_KEY\",\"retryPolicy\":{\"maxRetries\":0,\"mode\":\"normal\"}}}},\"applies\":\"live\",\"secrets\":[],\"revision\":1}}}",
+    "body_json": {
+      "type": "server-response",
+      "rpcId": "globgrep-settings-pi-1",
+      "result": {
+        "ok": true,
+        "value": {
+          "autoGenerate": false,
+          "ns": "llm-pi-ai",
+          "schema": {
+            "uid": 1,
+            "refs": {
+              "162": {
+                "type": "string",
+                "meta": {
+                  "role": "credential-ref"
+                }
+              },
+              "163": {
+                "type": "string",
+                "meta": {}
+              },
+              "166": {
+                "value": "openai-completions",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "168": {
+                "value": "openai-responses",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "170": {
+                "value": "anthropic-messages",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "172": {
+                "value": "google-generative-ai",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "164": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  166,
+                  168,
+                  170,
+                  172
+                ]
+              },
+              "173": {
+                "type": "string",
+                "meta": {}
+              },
+              "158": {
+                "type": "string",
+                "meta": {
+                  "required": true
+                }
+              },
+              "142": {
+                "type": "string",
+                "meta": {}
+              },
+              "145": {
+                "type": "number",
+                "meta": {
+                  "step": 1,
+                  "min": 1
+                }
+              },
+              "148": {
+                "type": "number",
+                "meta": {
+                  "step": 1,
+                  "min": 1
+                }
+              },
+              "151": {
+                "value": "text",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "153": {
+                "value": "image",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "149": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  151,
+                  153
+                ]
+              },
+              "154": {
+                "type": "array",
+                "meta": {
+                  "default": []
+                },
+                "inner": 149
+              },
+              "155": {
+                "value": false,
+                "type": "const",
+                "meta": {}
+              },
+              "123": {
+                "type": "string",
+                "meta": {}
+              },
+              "124": {
+                "value": null,
+                "type": "const",
+                "meta": {}
+              },
+              "125": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  123,
+                  124
+                ]
+              },
+              "128": {
+                "value": "off",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "130": {
+                "value": "minimal",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "132": {
+                "value": "low",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "134": {
+                "value": "medium",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "136": {
+                "value": "high",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "138": {
+                "value": "xhigh",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "140": {
+                "value": "max",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "126": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  128,
+                  130,
+                  132,
+                  134,
+                  136,
+                  138,
+                  140
+                ]
+              },
+              "141": {
+                "sKey": 126,
+                "type": "dict",
+                "meta": {
+                  "default": {}
+                },
+                "inner": 125
+              },
+              "156": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  155,
+                  141
+                ]
+              },
+              "59": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "60": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "61": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "62": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "63": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "66": {
+                "value": "max_completion_tokens",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "68": {
+                "value": "max_tokens",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "64": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  66,
+                  68
+                ]
+              },
+              "69": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "70": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "71": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "72": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "75": {
+                "value": "openai",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "77": {
+                "value": "deepseek",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "79": {
+                "value": "openrouter",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "81": {
+                "value": "together",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "83": {
+                "value": "baseten",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "85": {
+                "value": "zai",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "87": {
+                "value": "qwen",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "89": {
+                "value": "chat-template",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "91": {
+                "value": "qwen-chat-template",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "93": {
+                "value": "string-thinking",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "95": {
+                "value": "ant-ling",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "73": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  75,
+                  77,
+                  79,
+                  81,
+                  83,
+                  85,
+                  87,
+                  89,
+                  91,
+                  93,
+                  95
+                ]
+              },
+              "44": {
+                "type": "string",
+                "meta": {}
+              },
+              "45": {
+                "type": "number",
+                "meta": {}
+              },
+              "46": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "47": {
+                "value": null,
+                "type": "const",
+                "meta": {}
+              },
+              "50": {
+                "value": "thinking.enabled",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "52": {
+                "value": "thinking.effort",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "54": {
+                "value": "thinking.budget",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "55": {
+                "type": "union",
+                "meta": {
+                  "required": true
+                },
+                "list": [
+                  50,
+                  52,
+                  54
+                ]
+              },
+              "56": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "57": {
+                "type": "object",
+                "meta": {
+                  "default": {}
+                },
+                "dict": {
+                  "$var": 55,
+                  "omitWhenOff": 56
+                }
+              },
+              "58": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  44,
+                  45,
+                  46,
+                  47,
+                  57
+                ]
+              },
+              "97": {
+                "type": "string",
+                "meta": {}
+              },
+              "96": {
+                "sKey": 97,
+                "type": "dict",
+                "meta": {
+                  "default": {}
+                },
+                "inner": 58
+              },
+              "3": {
+                "type": "string",
+                "meta": {}
+              },
+              "4": {
+                "type": "number",
+                "meta": {}
+              },
+              "5": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "6": {
+                "value": null,
+                "type": "const",
+                "meta": {}
+              },
+              "9": {
+                "value": "thinking.enabled",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "10": {
+                "value": "thinking.effort",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "11": {
+                "value": "thinking.budget",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "8": {
+                "type": "union",
+                "meta": {
+                  "required": true
+                },
+                "list": [
+                  9,
+                  10,
+                  11
+                ]
+              },
+              "12": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "7": {
+                "type": "object",
+                "meta": {
+                  "default": {}
+                },
+                "dict": {
+                  "$var": 8,
+                  "omitWhenOff": 12
+                }
+              },
+              "2": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  3,
+                  4,
+                  5,
+                  6,
+                  7
+                ]
+              },
+              "99": {
+                "type": "string",
+                "meta": {}
+              },
+              "98": {
+                "sKey": 99,
+                "type": "dict",
+                "meta": {
+                  "default": {}
+                },
+                "inner": 2
+              },
+              "100": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "103": {
+                "value": "thinking_token_budget",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "105": {
+                "value": "thinking_budget",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "107": {
+                "value": "thinking_budget_tokens",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "101": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  103,
+                  105,
+                  107
+                ]
+              },
+              "109": {
+                "type": "number",
+                "meta": {
+                  "step": 1
+                }
+              },
+              "110": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "111": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "114": {
+                "value": "anthropic",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "112": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  114
+                ]
+              },
+              "115": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "116": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "117": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "118": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "119": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "120": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "121": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "122": {
+                "type": "object",
+                "meta": {
+                  "default": {}
+                },
+                "dict": {
+                  "supportsStore": 59,
+                  "supportsDeveloperRole": 60,
+                  "supportsReasoningEffort": 61,
+                  "supportsUsageInStreaming": 62,
+                  "supportsFinishReason": 63,
+                  "maxTokensField": 64,
+                  "requiresToolResultName": 69,
+                  "requiresAssistantAfterToolResult": 70,
+                  "requiresThinkingAsText": 71,
+                  "requiresReasoningContentOnAssistantMessages": 72,
+                  "thinkingFormat": 73,
+                  "chatTemplateKwargs": 96,
+                  "chatTemplateArgs": 98,
+                  "supportsThinkingTokenBudget": 100,
+                  "thinkingTokenBudgetField": 101,
+                  "vllmPriority": 109,
+                  "supportsMaxOutputTokens": 110,
+                  "supportsStrictMode": 111,
+                  "cacheControlFormat": 112,
+                  "supportsLongCacheRetention": 115,
+                  "supportsEagerToolInputStreaming": 116,
+                  "supportsCacheControlOnTools": 117,
+                  "supportsTemperature": 118,
+                  "forceAdaptiveThinking": 119,
+                  "allowEmptySignature": 120,
+                  "supportsStrictTools": 121
+                }
+              },
+              "159": {
+                "type": "object",
+                "meta": {
+                  "default": {}
+                },
+                "dict": {
+                  "id": 158,
+                  "name": 142,
+                  "contextWindow": 145,
+                  "maxTokens": 148,
+                  "input": 154,
+                  "reasoningEfforts": 156,
+                  "compat": 122
+                }
+              },
+              "174": {
+                "type": "array",
+                "meta": {
+                  "default": []
+                },
+                "inner": 159
+              },
+              "13": {
+                "type": "string",
+                "meta": {}
+              },
+              "14": {
+                "type": "number",
+                "meta": {
+                  "step": 1,
+                  "min": 1
+                }
+              },
+              "15": {
+                "type": "number",
+                "meta": {
+                  "step": 1,
+                  "min": 1
+                }
+              },
+              "18": {
+                "value": "text",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "19": {
+                "value": "image",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "17": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  18,
+                  19
+                ]
+              },
+              "16": {
+                "type": "array",
+                "meta": {
+                  "default": []
+                },
+                "inner": 17
+              },
+              "21": {
+                "value": false,
+                "type": "const",
+                "meta": {}
+              },
+              "24": {
+                "type": "string",
+                "meta": {}
+              },
+              "25": {
+                "value": null,
+                "type": "const",
+                "meta": {}
+              },
+              "23": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  24,
+                  25
+                ]
+              },
+              "27": {
+                "value": "off",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "28": {
+                "value": "minimal",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "29": {
+                "value": "low",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "30": {
+                "value": "medium",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "31": {
+                "value": "high",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "32": {
+                "value": "xhigh",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "33": {
+                "value": "max",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "26": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  27,
+                  28,
+                  29,
+                  30,
+                  31,
+                  32,
+                  33
+                ]
+              },
+              "22": {
+                "sKey": 26,
+                "type": "dict",
+                "meta": {
+                  "default": {}
+                },
+                "inner": 23
+              },
+              "20": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  21,
+                  22
+                ]
+              },
+              "35": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "36": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "37": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "38": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "39": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "41": {
+                "value": "max_completion_tokens",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "42": {
+                "value": "max_tokens",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "40": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  41,
+                  42
+                ]
+              },
+              "43": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "48": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "49": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "51": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "65": {
+                "value": "openai",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "67": {
+                "value": "deepseek",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "74": {
+                "value": "openrouter",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "76": {
+                "value": "together",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "78": {
+                "value": "baseten",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "80": {
+                "value": "zai",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "82": {
+                "value": "qwen",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "84": {
+                "value": "chat-template",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "86": {
+                "value": "qwen-chat-template",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "88": {
+                "value": "string-thinking",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "90": {
+                "value": "ant-ling",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "53": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  65,
+                  67,
+                  74,
+                  76,
+                  78,
+                  80,
+                  82,
+                  84,
+                  86,
+                  88,
+                  90
+                ]
+              },
+              "102": {
+                "type": "string",
+                "meta": {}
+              },
+              "104": {
+                "type": "number",
+                "meta": {}
+              },
+              "106": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "108": {
+                "value": null,
+                "type": "const",
+                "meta": {}
+              },
+              "129": {
+                "value": "thinking.enabled",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "131": {
+                "value": "thinking.effort",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "133": {
+                "value": "thinking.budget",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "127": {
+                "type": "union",
+                "meta": {
+                  "required": true
+                },
+                "list": [
+                  129,
+                  131,
+                  133
+                ]
+              },
+              "135": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "113": {
+                "type": "object",
+                "meta": {
+                  "default": {}
+                },
+                "dict": {
+                  "$var": 127,
+                  "omitWhenOff": 135
+                }
+              },
+              "94": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  102,
+                  104,
+                  106,
+                  108,
+                  113
+                ]
+              },
+              "137": {
+                "type": "string",
+                "meta": {}
+              },
+              "92": {
+                "sKey": 137,
+                "type": "dict",
+                "meta": {
+                  "default": {}
+                },
+                "inner": 94
+              },
+              "144": {
+                "type": "string",
+                "meta": {}
+              },
+              "146": {
+                "type": "number",
+                "meta": {}
+              },
+              "147": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "150": {
+                "value": null,
+                "type": "const",
+                "meta": {}
+              },
+              "161": {
+                "value": "thinking.enabled",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "165": {
+                "value": "thinking.effort",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "167": {
+                "value": "thinking.budget",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "157": {
+                "type": "union",
+                "meta": {
+                  "required": true
+                },
+                "list": [
+                  161,
+                  165,
+                  167
+                ]
+              },
+              "169": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "152": {
+                "type": "object",
+                "meta": {
+                  "default": {}
+                },
+                "dict": {
+                  "$var": 157,
+                  "omitWhenOff": 169
+                }
+              },
+              "143": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  144,
+                  146,
+                  147,
+                  150,
+                  152
+                ]
+              },
+              "171": {
+                "type": "string",
+                "meta": {}
+              },
+              "139": {
+                "sKey": 171,
+                "type": "dict",
+                "meta": {
+                  "default": {}
+                },
+                "inner": 143
+              },
+              "176": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "178": {
+                "value": "thinking_token_budget",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "179": {
+                "value": "thinking_budget",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "180": {
+                "value": "thinking_budget_tokens",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "177": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  178,
+                  179,
+                  180
+                ]
+              },
+              "181": {
+                "type": "number",
+                "meta": {
+                  "step": 1
+                }
+              },
+              "182": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "183": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "185": {
+                "value": "anthropic",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "184": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  185
+                ]
+              },
+              "186": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "187": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "188": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "189": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "190": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "191": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "192": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "34": {
+                "type": "object",
+                "meta": {
+                  "default": {}
+                },
+                "dict": {
+                  "supportsStore": 35,
+                  "supportsDeveloperRole": 36,
+                  "supportsReasoningEffort": 37,
+                  "supportsUsageInStreaming": 38,
+                  "supportsFinishReason": 39,
+                  "maxTokensField": 40,
+                  "requiresToolResultName": 43,
+                  "requiresAssistantAfterToolResult": 48,
+                  "requiresThinkingAsText": 49,
+                  "requiresReasoningContentOnAssistantMessages": 51,
+                  "thinkingFormat": 53,
+                  "chatTemplateKwargs": 92,
+                  "chatTemplateArgs": 139,
+                  "supportsThinkingTokenBudget": 176,
+                  "thinkingTokenBudgetField": 177,
+                  "vllmPriority": 181,
+                  "supportsMaxOutputTokens": 182,
+                  "supportsStrictMode": 183,
+                  "cacheControlFormat": 184,
+                  "supportsLongCacheRetention": 186,
+                  "supportsEagerToolInputStreaming": 187,
+                  "supportsCacheControlOnTools": 188,
+                  "supportsTemperature": 189,
+                  "forceAdaptiveThinking": 190,
+                  "allowEmptySignature": 191,
+                  "supportsStrictTools": 192
+                }
+              },
+              "160": {
+                "type": "object",
+                "meta": {
+                  "default": {}
+                },
+                "dict": {
+                  "name": 13,
+                  "contextWindow": 14,
+                  "maxTokens": 15,
+                  "input": 16,
+                  "reasoningEfforts": 20,
+                  "compat": 34
+                }
+              },
+              "193": {
+                "type": "string",
+                "meta": {}
+              },
+              "175": {
+                "sKey": 193,
+                "type": "dict",
+                "meta": {
+                  "default": {}
+                },
+                "inner": 160
+              },
+              "195": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "196": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "197": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "198": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "199": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "201": {
+                "value": "max_completion_tokens",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "202": {
+                "value": "max_tokens",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "200": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  201,
+                  202
+                ]
+              },
+              "203": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "204": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "205": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "206": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "208": {
+                "value": "openai",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "209": {
+                "value": "deepseek",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "210": {
+                "value": "openrouter",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "211": {
+                "value": "together",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "212": {
+                "value": "baseten",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "213": {
+                "value": "zai",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "214": {
+                "value": "qwen",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "215": {
+                "value": "chat-template",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "216": {
+                "value": "qwen-chat-template",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "217": {
+                "value": "string-thinking",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "218": {
+                "value": "ant-ling",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "207": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  208,
+                  209,
+                  210,
+                  211,
+                  212,
+                  213,
+                  214,
+                  215,
+                  216,
+                  217,
+                  218
+                ]
+              },
+              "221": {
+                "type": "string",
+                "meta": {}
+              },
+              "222": {
+                "type": "number",
+                "meta": {}
+              },
+              "223": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "224": {
+                "value": null,
+                "type": "const",
+                "meta": {}
+              },
+              "227": {
+                "value": "thinking.enabled",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "228": {
+                "value": "thinking.effort",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "229": {
+                "value": "thinking.budget",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "226": {
+                "type": "union",
+                "meta": {
+                  "required": true
+                },
+                "list": [
+                  227,
+                  228,
+                  229
+                ]
+              },
+              "230": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "225": {
+                "type": "object",
+                "meta": {
+                  "default": {}
+                },
+                "dict": {
+                  "$var": 226,
+                  "omitWhenOff": 230
+                }
+              },
+              "220": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  221,
+                  222,
+                  223,
+                  224,
+                  225
+                ]
+              },
+              "231": {
+                "type": "string",
+                "meta": {}
+              },
+              "219": {
+                "sKey": 231,
+                "type": "dict",
+                "meta": {
+                  "default": {}
+                },
+                "inner": 220
+              },
+              "234": {
+                "type": "string",
+                "meta": {}
+              },
+              "235": {
+                "type": "number",
+                "meta": {}
+              },
+              "236": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "237": {
+                "value": null,
+                "type": "const",
+                "meta": {}
+              },
+              "240": {
+                "value": "thinking.enabled",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "241": {
+                "value": "thinking.effort",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "242": {
+                "value": "thinking.budget",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "239": {
+                "type": "union",
+                "meta": {
+                  "required": true
+                },
+                "list": [
+                  240,
+                  241,
+                  242
+                ]
+              },
+              "243": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "238": {
+                "type": "object",
+                "meta": {
+                  "default": {}
+                },
+                "dict": {
+                  "$var": 239,
+                  "omitWhenOff": 243
+                }
+              },
+              "233": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  234,
+                  235,
+                  236,
+                  237,
+                  238
+                ]
+              },
+              "244": {
+                "type": "string",
+                "meta": {}
+              },
+              "232": {
+                "sKey": 244,
+                "type": "dict",
+                "meta": {
+                  "default": {}
+                },
+                "inner": 233
+              },
+              "245": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "247": {
+                "value": "thinking_token_budget",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "248": {
+                "value": "thinking_budget",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "249": {
+                "value": "thinking_budget_tokens",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "246": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  247,
+                  248,
+                  249
+                ]
+              },
+              "250": {
+                "type": "number",
+                "meta": {
+                  "step": 1
+                }
+              },
+              "251": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "252": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "254": {
+                "value": "anthropic",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "253": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  254
+                ]
+              },
+              "255": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "256": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "257": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "258": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "259": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "260": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "261": {
+                "type": "boolean",
+                "meta": {}
+              },
+              "194": {
+                "type": "object",
+                "meta": {
+                  "default": {}
+                },
+                "dict": {
+                  "supportsStore": 195,
+                  "supportsDeveloperRole": 196,
+                  "supportsReasoningEffort": 197,
+                  "supportsUsageInStreaming": 198,
+                  "supportsFinishReason": 199,
+                  "maxTokensField": 200,
+                  "requiresToolResultName": 203,
+                  "requiresAssistantAfterToolResult": 204,
+                  "requiresThinkingAsText": 205,
+                  "requiresReasoningContentOnAssistantMessages": 206,
+                  "thinkingFormat": 207,
+                  "chatTemplateKwargs": 219,
+                  "chatTemplateArgs": 232,
+                  "supportsThinkingTokenBudget": 245,
+                  "thinkingTokenBudgetField": 246,
+                  "vllmPriority": 250,
+                  "supportsMaxOutputTokens": 251,
+                  "supportsStrictMode": 252,
+                  "cacheControlFormat": 253,
+                  "supportsLongCacheRetention": 255,
+                  "supportsEagerToolInputStreaming": 256,
+                  "supportsCacheControlOnTools": 257,
+                  "supportsTemperature": 258,
+                  "forceAdaptiveThinking": 259,
+                  "allowEmptySignature": 260,
+                  "supportsStrictTools": 261
+                }
+              },
+              "262": {
+                "type": "number",
+                "meta": {
+                  "default": 1000000,
+                  "step": 1,
+                  "min": 1
+                }
+              },
+              "263": {
+                "type": "number",
+                "meta": {
+                  "default": 128000,
+                  "step": 1,
+                  "min": 1
+                }
+              },
+              "267": {
+                "value": "text",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "269": {
+                "value": "image",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "266": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  267,
+                  269
+                ]
+              },
+              "265": {
+                "type": "array",
+                "meta": {
+                  "default": [
+                    "text"
+                  ]
+                },
+                "inner": 266
+              },
+              "271": {
+                "type": "string",
+                "meta": {}
+              },
+              "272": {
+                "type": "string",
+                "meta": {}
+              },
+              "270": {
+                "sKey": 272,
+                "type": "dict",
+                "meta": {
+                  "default": {}
+                },
+                "inner": 271
+              },
+              "274": {
+                "value": "off",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "275": {
+                "value": "minimal",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "276": {
+                "value": "low",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "277": {
+                "value": "medium",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "278": {
+                "value": "high",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "279": {
+                "value": "xhigh",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "280": {
+                "value": "max",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "273": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  274,
+                  275,
+                  276,
+                  277,
+                  278,
+                  279,
+                  280
+                ]
+              },
+              "282": {
+                "type": "number",
+                "meta": {}
+              },
+              "283": {
+                "type": "number",
+                "meta": {}
+              },
+              "284": {
+                "type": "number",
+                "meta": {}
+              },
+              "285": {
+                "type": "number",
+                "meta": {}
+              },
+              "281": {
+                "type": "object",
+                "meta": {
+                  "default": {}
+                },
+                "dict": {
+                  "minimal": 282,
+                  "low": 283,
+                  "medium": 284,
+                  "high": 285
+                }
+              },
+              "287": {
+                "value": "none",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "288": {
+                "value": "short",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "289": {
+                "value": "long",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "286": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  287,
+                  288,
+                  289
+                ]
+              },
+              "291": {
+                "value": "sse",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "292": {
+                "value": "websocket",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "293": {
+                "value": "websocket-cached",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "294": {
+                "value": "auto",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "290": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  291,
+                  292,
+                  293,
+                  294
+                ]
+              },
+              "295": {
+                "type": "number",
+                "meta": {
+                  "step": 1,
+                  "min": 0
+                }
+              },
+              "296": {
+                "type": "number",
+                "meta": {
+                  "step": 1,
+                  "min": 0
+                }
+              },
+              "297": {
+                "type": "number",
+                "meta": {
+                  "default": 300000,
+                  "min": 5e-324,
+                  "max": 2147483647
+                }
+              },
+              "298": {
+                "type": "number",
+                "meta": {
+                  "default": 20971520,
+                  "step": 1,
+                  "min": 1
+                }
+              },
+              "299": {
+                "type": "number",
+                "meta": {
+                  "default": 50,
+                  "step": 1,
+                  "min": 1
+                }
+              },
+              "300": {
+                "type": "number",
+                "meta": {
+                  "step": 1,
+                  "min": 1
+                }
+              },
+              "301": {
+                "type": "number",
+                "meta": {
+                  "default": 20,
+                  "step": 1,
+                  "min": 1,
+                  "max": 9007199254740991
+                }
+              },
+              "302": {
+                "type": "number",
+                "meta": {
+                  "default": 4194304,
+                  "step": 1,
+                  "min": 1
+                }
+              },
+              "303": {
+                "type": "number",
+                "meta": {
+                  "step": 1,
+                  "min": 1,
+                  "max": 9007199254740991
+                }
+              },
+              "304": {
+                "type": "number",
+                "meta": {
+                  "step": 1,
+                  "min": 1,
+                  "max": 9007199254740991
+                }
+              },
+              "307": {
+                "value": "normal",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "308": {
+                "type": "number",
+                "meta": {
+                  "default": 5,
+                  "step": 1,
+                  "min": 0,
+                  "max": 9007199254740991
+                }
+              },
+              "311": {
+                "value": "EMPTY_RESPONSE",
+                "type": "const",
+                "meta": {}
+              },
+              "312": {
+                "value": "MALFORMED_RESPONSE",
+                "type": "const",
+                "meta": {}
+              },
+              "313": {
+                "value": "QUOTA",
+                "type": "const",
+                "meta": {}
+              },
+              "314": {
+                "value": "RATE_LIMIT",
+                "type": "const",
+                "meta": {}
+              },
+              "315": {
+                "value": "SERVER",
+                "type": "const",
+                "meta": {}
+              },
+              "316": {
+                "value": "STREAM_CLOSED",
+                "type": "const",
+                "meta": {}
+              },
+              "317": {
+                "value": "TIMEOUT",
+                "type": "const",
+                "meta": {}
+              },
+              "318": {
+                "value": "TRANSPORT",
+                "type": "const",
+                "meta": {}
+              },
+              "319": {
+                "type": "string",
+                "meta": {
+                  "min": 1
+                }
+              },
+              "310": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  311,
+                  312,
+                  313,
+                  314,
+                  315,
+                  316,
+                  317,
+                  318,
+                  319
+                ]
+              },
+              "309": {
+                "type": "array",
+                "meta": {
+                  "default": [
+                    "EMPTY_RESPONSE",
+                    "RATE_LIMIT",
+                    "SERVER",
+                    "TIMEOUT",
+                    "TRANSPORT"
+                  ],
+                  "min": 1
+                },
+                "inner": 310
+              },
+              "321": {
+                "type": "number",
+                "meta": {
+                  "default": 500,
+                  "min": 5e-324,
+                  "max": 2147483647
+                }
+              },
+              "322": {
+                "type": "number",
+                "meta": {
+                  "default": 10000,
+                  "min": 5e-324,
+                  "max": 2147483647
+                }
+              },
+              "323": {
+                "type": "number",
+                "meta": {
+                  "default": 0.1,
+                  "min": 0,
+                  "max": 1
+                }
+              },
+              "320": {
+                "type": "object",
+                "meta": {
+                  "default": {}
+                },
+                "dict": {
+                  "initialDelayMs": 321,
+                  "maxDelayMs": 322,
+                  "jitterRatio": 323
+                }
+              },
+              "306": {
+                "type": "object",
+                "meta": {
+                  "default": {}
+                },
+                "dict": {
+                  "mode": 307,
+                  "maxRetries": 308,
+                  "retryableCodes": 309,
+                  "backoff": 320
+                }
+              },
+              "325": {
+                "value": "always",
+                "type": "const",
+                "meta": {
+                  "required": true
+                }
+              },
+              "327": {
+                "type": "number",
+                "meta": {
+                  "default": 500,
+                  "min": 5e-324,
+                  "max": 2147483647
+                }
+              },
+              "328": {
+                "type": "number",
+                "meta": {
+                  "default": 10000,
+                  "min": 5e-324,
+                  "max": 2147483647
+                }
+              },
+              "329": {
+                "type": "number",
+                "meta": {
+                  "default": 0.1,
+                  "min": 0,
+                  "max": 1
+                }
+              },
+              "326": {
+                "type": "object",
+                "meta": {
+                  "default": {}
+                },
+                "dict": {
+                  "initialDelayMs": 327,
+                  "maxDelayMs": 328,
+                  "jitterRatio": 329
+                }
+              },
+              "324": {
+                "type": "object",
+                "meta": {
+                  "default": {}
+                },
+                "dict": {
+                  "mode": 325,
+                  "backoff": 326
+                }
+              },
+              "305": {
+                "type": "union",
+                "meta": {},
+                "list": [
+                  306,
+                  324
+                ]
+              },
+              "264": {
+                "type": "object",
+                "meta": {
+                  "default": {}
+                },
+                "dict": {
+                  "apiKeyEnv": 162,
+                  "displayName": 163,
+                  "api": 164,
+                  "baseURL": 173,
+                  "models": 174,
+                  "modelOverrides": 175,
+                  "compat": 194,
+                  "defaultContextWindow": 262,
+                  "defaultMaxTokens": 263,
+                  "defaultInput": 265,
+                  "headers": 270,
+                  "reasoning": 273,
+                  "thinkingBudgets": 281,
+                  "cacheRetention": 286,
+                  "transport": 290,
+                  "timeoutMs": 295,
+                  "websocketConnectTimeoutMs": 296,
+                  "streamIdleTimeoutMs": 297,
+                  "maxRequestImageBytes": 298,
+                  "maxRequestImages": 299,
+                  "imageOffloadCountQuantum": 300,
+                  "requestImageBudgetCount": 301,
+                  "requestImagePixelBudget": 302,
+                  "requestImageMaxDimension": 303,
+                  "requestImageMaxBytes": 304,
+                  "retryPolicy": 305
+                }
+              },
+              "330": {
+                "type": "string",
+                "meta": {}
+              },
+              "268": {
+                "sKey": 330,
+                "type": "dict",
+                "meta": {
+                  "default": {}
+                },
+                "inner": 264
+              },
+              "1": {
+                "type": "object",
+                "meta": {
+                  "default": {}
+                },
+                "dict": {
+                  "providers": 268
+                }
+              }
+            }
+          },
+          "value": {
+            "providers": {
+              "nvidia": {
+                "apiKeyEnv": "NVIDIA_NIM_API_KEY",
+                "retryPolicy": {
+                  "maxRetries": 0,
+                  "mode": "normal"
+                }
+              }
+            }
+          },
+          "base": {
+            "providers": {}
+          },
+          "user": {
+            "providers": {
+              "nvidia": {
+                "apiKeyEnv": "NVIDIA_NIM_API_KEY",
+                "retryPolicy": {
+                  "maxRetries": 0,
+                  "mode": "normal"
+                }
+              }
+            }
+          },
+          "applies": "live",
+          "secrets": [],
+          "revision": 1
+        }
+      }
+    }
+  },
+  "model_update": {
+    "endpoint": "settings/update",
+    "request_body": {
+      "type": "client-request",
+      "rpcId": "globgrep-settings-model-1",
+      "method": "settings/update",
+      "payload": {
+        "args": {
+          "ns": "llm",
+          "patch": {
+            "defaultModel": {
+              "provider": "nvidia",
+              "model": "nvidia/nemotron-3.5-lightning-30b-a3b"
+            }
+          }
+        }
+      }
+    },
+    "started_at": "2026-11-29T15:00:48.380943Z",
+    "finished_at": "2026-11-29T15:00:48.384083Z",
+    "http_status": 200,
+    "http_reason": "OK",
+    "headers": {
+      "content-type": "application/json",
+      "content-length": "523",
+      "date": "Sun, 29 Nov 2026 15:00:48 GMT"
+    },
+    "body_text": "{\"type\":\"server-response\",\"rpcId\":\"globgrep-settings-model-1\",\"result\":{\"ok\":true,\"value\":{\"autoGenerate\":false,\"ns\":\"llm\",\"schema\":{\"type\":\"object\"},\"value\":{\"providers\":{},\"defaultModel\":{\"provider\":\"nvidia\",\"model\":\"nvidia/nemotron-3.5-lightning-30b-a3b\"}},\"base\":{\"providers\":{},\"defaultModel\":{\"provider\":\"nvidia\",\"model\":\"nvidia/nemotron-3.5-lightning-30b-a3b\"}},\"user\":{\"providers\":{},\"defaultModel\":{\"provider\":\"nvidia\",\"model\":\"nvidia/nemotron-3.5-lightning-30b-a3b\"}},\"applies\":\"live\",\"secrets\":[],\"revision\":1}}}",
+    "body_json": {
+      "type": "server-response",
+      "rpcId": "globgrep-settings-model-1",
+      "result": {
+        "ok": true,
+        "value": {
+          "autoGenerate": false,
+          "ns": "llm",
+          "schema": {
+            "type": "object"
+          },
+          "value": {
+            "providers": {},
+            "defaultModel": {
+              "provider": "nvidia",
+              "model": "nvidia/nemotron-3.5-lightning-30b-a3b"
+            }
+          },
+          "base": {
+            "providers": {},
+            "defaultModel": {
+              "provider": "nvidia",
+              "model": "nvidia/nemotron-3.5-lightning-30b-a3b"
+            }
+          },
+          "user": {
+            "providers": {},
+            "defaultModel": {
+              "provider": "nvidia",
+              "model": "nvidia/nemotron-3.5-lightning-30b-a3b"
+            }
+          },
+          "applies": "live",
+          "secrets": [],
+          "revision": 1
+        }
+      }
+    }
+  },
+  "providers": {
+    "endpoint": "llm/listProviders",
+    "request_body": {
+      "type": "client-request",
+      "rpcId": "globgrep-providers-1",
+      "method": "llm/listProviders",
+      "payload": {
+        "args": {}
+      }
+    },
+    "started_at": "2026-11-29T15:00:48.384210Z",
+    "finished_at": "2026-11-29T15:00:48.384506Z",
+    "http_status": 200,
+    "http_reason": "OK",
+    "headers": {
+      "content-type": "application/json",
+      "content-length": "221",
+      "date": "Sun, 29 Nov 2026 15:00:48 GMT"
+    },
+    "body_text": "{\"type\":\"server-response\",\"rpcId\":\"globgrep-providers-1\",\"result\":{\"ok\":true,\"value\":[{\"id\":\"deepseek-official\",\"name\":\"DeepSeek API\"},{\"id\":\"deepseek-account\",\"name\":\"DeepSeek Account\"},{\"id\":\"nvidia\",\"name\":\"nvidia\"}]}}",
+    "body_json": {
+      "type": "server-response",
+      "rpcId": "globgrep-providers-1",
+      "result": {
+        "ok": true,
+        "value": [
+          {
+            "id": "deepseek-official",
+            "name": "DeepSeek API"
+          },
+          {
+            "id": "deepseek-account",
+            "name": "DeepSeek Account"
+          },
+          {
+            "id": "nvidia",
+            "name": "nvidia"
+          }
+        ]
+      }
+    }
+  }
+}

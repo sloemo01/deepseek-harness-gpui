@@ -1,0 +1,12 @@
+{
+  "manifest_candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "manifest_built_at": "2026-11-29T14:26:27.184922+00:00",
+  "manifest_dsh_sha256": "2aa1f7631932042c4711bfa7c48a591510971c5f549df3a08cf832cda88dafcd",
+  "actual_sha256": "2aa1f7631932042c4711bfa7c48a591510971c5f549df3a08cf832cda88dafcd",
+  "actual_size": 62089632,
+  "actual_mtime_epoch": 1795962386.971022,
+  "runtime_source_root": "/Users/devin/dsh-central-baea",
+  "runtime_source_root_head": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "runtime_source_root_clean": true,
+  "exact_manifest_match": true
+}

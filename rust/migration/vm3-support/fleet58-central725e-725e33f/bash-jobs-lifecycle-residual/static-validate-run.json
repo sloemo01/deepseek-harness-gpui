@@ -1,0 +1,20 @@
+{
+  "static_defects_confirmed": [
+    "BASH-SCHEMA-RESIDUAL-MISMATCH",
+    "BASH-BG-ACK-TEXT",
+    "BASH-CWD-PROJECTION",
+    "BASH-ENV-BUILTINS",
+    "BASH-SPILL-LOSS",
+    "JOBS-OUTPUT-CONCURRENCY",
+    "JOBS-WAITER-LEAK",
+    "JOBS-ERROR-IDENTITY",
+    "JOBS-COMPLETION-BUSY-CLASSIFICATION",
+    "PROC-KILL-ESCALATION",
+    "JOBS-OWNER-REGISTRY-CAPTURE"
+  ],
+  "changed": [
+    "rust/crates/api/session-controller/src/units/u002/composer.rs",
+    "rust/apps/dsh/src/desktop_remote.rs",
+    "rust/apps/web/src/backend.rs"
+  ]
+}

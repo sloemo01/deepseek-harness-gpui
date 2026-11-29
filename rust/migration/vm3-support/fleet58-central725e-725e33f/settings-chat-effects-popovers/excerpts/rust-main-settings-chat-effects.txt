@@ -1,0 +1,274 @@
+-- rust/apps/dsh-gpui/src/main.rs:5894-5916 at 725e33f29b3c3e336fa9aade145c7de68d95701b; anchor 'transcript_bridge.spawn_rpc' line 5902
+  5894	                    TranscriptPreferenceSelection::Mode(mode) => ("transcriptView", mode.as_str()),
+  5895	                    TranscriptPreferenceSelection::CollapseTiming(timing) => {
+  5896	                        ("collapseTiming", timing.as_str())
+  5897	                    }
+  5898	                    TranscriptPreferenceSelection::FoldedReplies(replies) => {
+  5899	                        ("foldedReplies", replies.as_str())
+  5900	                    }
+  5901	                };
+  5902	                transcript_bridge.spawn_rpc(
+  5903	                    "settings/mutate",
+  5904	                    vec![
+  5905	                        json!("ui-chat"),
+  5906	                        json!([{ "op": "set", "path": [key], "value": value }]),
+  5907	                    ],
+  5908	                    transcript_events.clone(),
+  5909	                );
+  5910	            }))
+  5911	        });
+  5912	        let enter_bridge = host_bridge.clone();
+  5913	        let enter_events = host_events.clone();
+  5914	        let enter_behavior_row = cx.new(|cx| {
+  5915	            EnterBehaviorRow::new(
+  5916	                InputSubmitMode::Queue,
+
+-- rust/apps/dsh-gpui/src/main.rs:5914-5936 at 725e33f29b3c3e336fa9aade145c7de68d95701b; anchor 'enter_bridge.spawn_rpc' line 5922
+  5914	        let enter_behavior_row = cx.new(|cx| {
+  5915	            EnterBehaviorRow::new(
+  5916	                InputSubmitMode::Queue,
+  5917	                move |behavior| {
+  5918	                    let value = match behavior {
+  5919	                        InputSubmitMode::Queue => "queue",
+  5920	                        InputSubmitMode::Steer => "steer",
+  5921	                    };
+  5922	                    enter_bridge.spawn_rpc(
+  5923	                        "settings/mutate",
+  5924	                        vec![
+  5925	                            json!("ui-conversation"),
+  5926	                            json!([{ "op": "set", "path": ["busyEnter"], "value": value }]),
+  5927	                        ],
+  5928	                        enter_events.clone(),
+  5929	                    );
+  5930	                },
+  5931	                cx,
+  5932	            )
+  5933	        });
+  5934	        let appearance_events = cx.observe(&appearance_row, |this, _, cx| {
+  5935	            this.theme_rows_changed(cx);
+  5936	        });
+
+-- rust/apps/dsh-gpui/src/main.rs:7724-7746 at 725e33f29b3c3e336fa9aade145c7de68d95701b; anchor 'fn persist_settings_ops' line 7732
+  7724	
+  7725	    fn persist_setting(&mut self, ns: &'static str, key: &'static str, value: Value) {
+  7726	        self.persist_settings_ops(
+  7727	            ns,
+  7728	            vec![json!({ "op": "set", "path": [key], "value": value })],
+  7729	        );
+  7730	    }
+  7731	
+  7732	    fn persist_settings_ops(&mut self, ns: &'static str, ops: Vec<Value>) {
+  7733	        if ops.is_empty() {
+  7734	            return;
+  7735	        }
+  7736	        let revision = self
+  7737	            .settings_values
+  7738	            .get(ns)
+  7739	            .and_then(|namespace| namespace.get("revision"))
+  7740	            .and_then(Value::as_u64);
+  7741	        let args = settings_mutate_args(ns, Value::Array(ops), revision);
+  7742	        self.host_bridge
+  7743	            .spawn_rpc_named("settings/mutate", args, self.host_events.clone());
+  7744	    }
+  7745	
+  7746	    fn start_account_stream(&mut self, cx: &mut Context<Self>) {
+
+-- rust/apps/dsh-gpui/src/main.rs:7874-7896 at 725e33f29b3c3e336fa9aade145c7de68d95701b; anchor 'fn configured_family' line 7882
+  7874	                    "session/initializeDefaultModel",
+  7875	                    json!({}),
+  7876	                    self.host_events.clone(),
+  7877	                );
+  7878	            }
+  7879	        }
+  7880	    }
+  7881	
+  7882	    fn configured_family(normalized: &str, fallback: &str) -> String {
+  7883	        let first = normalized
+  7884	            .split(',')
+  7885	            .next()
+  7886	            .map(str::trim)
+  7887	            .unwrap_or_default()
+  7888	            .trim_matches('"')
+  7889	            .trim_matches('\'');
+  7890	        if first.is_empty() {
+  7891	            fallback.to_owned()
+  7892	        } else {
+  7893	            first.to_owned()
+  7894	        }
+  7895	    }
+  7896	
+
+-- rust/apps/dsh-gpui/src/main.rs:18056-18078 at 725e33f29b3c3e336fa9aade145c7de68d95701b; anchor 'self.permission_picker.clone()' line 18064
+ 18056	                    .text_color(p.alias_state_error_primary)
+ 18057	                    .child(cx.t(ns::COMMON, "load.failed")),
+ 18058	            );
+ 18059	        }
+ 18060	
+ 18061	        let permission_unavailable =
+ 18062	            self.settings_descriptor_ready && !self.settings_values.contains_key("permission");
+ 18063	        if !permission_unavailable {
+ 18064	            display = display.child(self.permission_picker.clone());
+ 18065	            let mut permission_error = self
+ 18066	                .permission_descriptor_error
+ 18067	                .clone()
+ 18068	                .or_else(|| self.permission_directory.failure().cloned())
+ 18069	                .or_else(|| self.permission_error.clone());
+ 18070	            if permission_error.is_none()
+ 18071	                && let Some(catalog) = self.permission_directory.value()
+ 18072	            {
+ 18073	                let configured = self
+ 18074	                    .setting("permission", "defaultPreset")
+ 18075	                    .and_then(Value::as_str);
+ 18076	                let revision = self
+ 18077	                    .settings_values
+ 18078	                    .get("permission")
+
+-- rust/apps/dsh-gpui/src/main.rs:18097-18119 at 725e33f29b3c3e336fa9aade145c7de68d95701b; anchor 'settings-language-selector' line 18105
+ 18097	                        .child(Self::bounded_text(&error, 240)),
+ 18098	                );
+ 18099	            }
+ 18100	        }
+ 18101	
+ 18102	        let menu_open = self.language_menu_open;
+ 18103	        let mut language_control = div().relative().flex_none().child(
+ 18104	            div()
+ 18105	                .id("settings-language-selector")
+ 18106	                .flex()
+ 18107	                .items_center()
+ 18108	                .gap(px(12.0))
+ 18109	                .h(px(36.0))
+ 18110	                .px(px(14.0))
+ 18111	                .rounded(px(radius::MD))
+ 18112	                .bg(p.alias_bg_module_platform)
+ 18113	                .hover(|style| style.bg(p.alias_interactive_bg_hover))
+ 18114	                .cursor_pointer()
+ 18115	                .text_size(px(14.0))
+ 18116	                .line_height(px(22.0))
+ 18117	                .text_color(p.alias_label_primary)
+ 18118	                .on_mouse_down(
+ 18119	                    MouseButton::Left,
+
+-- rust/apps/dsh-gpui/src/main.rs:18202-18224 at 725e33f29b3c3e336fa9aade145c7de68d95701b; anchor 'self.transcript_settings.clone()' line 18210
+ 18202	                language_title,
+ 18203	                None,
+ 18204	                Some(language_control.into_any_element()),
+ 18205	                cx,
+ 18206	            ))
+ 18207	            .child(self.appearance_row.clone())
+ 18208	            .child(self.font_settings_group.clone());
+ 18209	        page = page.child(group("general.group.general", preferences));
+ 18210	        display = display.child(self.transcript_settings.clone());
+ 18211	
+ 18212	        let dev_title = settings_shell::copy(locale, "developerTools.title");
+ 18213	        let dev_description = settings_shell::copy(locale, "developerTools.description");
+ 18214	        let toggle_label = if self.developer_tools {
+ 18215	            cx.t(ns::COMMON, "close")
+ 18216	        } else {
+ 18217	            cx.t(ns::COMMON, "ok")
+ 18218	        };
+ 18219	        let enabled = self.developer_tools;
+ 18220	        let developer_tools = self.settings_row(
+ 18221	            dev_title,
+ 18222	            Some(dev_description.into()),
+ 18223	            Some(
+ 18224	                switch_visual(enabled, cx)
+
+-- rust/apps/dsh-gpui/src/main.rs:18280-18302 at 725e33f29b3c3e336fa9aade145c7de68d95701b; anchor 'settings-link-opening' line 18288
+ 18280	                LinkOpening::NewTab => "settings.links.newTab",
+ 18281	            },
+ 18282	        );
+ 18283	        let interaction = interaction
+ 18284	            .child(self.settings_row(
+ 18285	                chat_t(locale, "settings.links.title"),
+ 18286	                Some(chat_t(locale, "settings.links.description").into()),
+ 18287	                Some(self.settings_button(
+ 18288	                    "settings-link-opening",
+ 18289	                    link_label.into(),
+ 18290	                    |this, _, cx| {
+ 18291	                        let current = this
+ 18292	                            .setting("ui-chat", "linkOpening")
+ 18293	                            .and_then(Value::as_str)
+ 18294	                            .and_then(LinkOpening::parse)
+ 18295	                            .unwrap_or_default();
+ 18296	                        let next = match current {
+ 18297	                            LinkOpening::Sidebar => LinkOpening::NewTab,
+ 18298	                            LinkOpening::NewTab => LinkOpening::Sidebar,
+ 18299	                        };
+ 18300	                        this.persist_setting("ui-chat", "linkOpening", json!(next.as_str()));
+ 18301	                        cx.notify();
+ 18302	                    },
+
+-- rust/apps/dsh-gpui/src/main.rs:18318-18340 at 725e33f29b3c3e336fa9aade145c7de68d95701b; anchor 'settings-performance-usage' line 18326
+ 18318	                PerformanceUsageMode::Detailed => "settings.performance.detailed",
+ 18319	            },
+ 18320	        );
+ 18321	        let performance_row = self
+ 18322	            .settings_row(
+ 18323	                chat_t(locale, "settings.performance.title"),
+ 18324	                Some(chat_t(locale, "settings.performance.description").into()),
+ 18325	                Some(self.settings_button(
+ 18326	                    "settings-performance-usage",
+ 18327	                    performance_label.into(),
+ 18328	                    |this, _, cx| {
+ 18329	                        let current = this
+ 18330	                            .setting("ui-chat", "performanceUsage")
+ 18331	                            .and_then(Value::as_str)
+ 18332	                            .and_then(PerformanceUsageMode::parse)
+ 18333	                            .unwrap_or_default();
+ 18334	                        let next = match current {
+ 18335	                            PerformanceUsageMode::Compact => PerformanceUsageMode::Detailed,
+ 18336	                            PerformanceUsageMode::Detailed => PerformanceUsageMode::Compact,
+ 18337	                        };
+ 18338	                        this.persist_setting("ui-chat", "performanceUsage", json!(next.as_str()));
+ 18339	                        cx.notify();
+ 18340	                    },
+
+-- rust/apps/dsh-gpui/src/main.rs:19106-19128 at 725e33f29b3c3e336fa9aade145c7de68d95701b; anchor 'busy_enter: busy_enter_preference' line 19114
+ 19106	            history_open: open_state == Some(api::OpenState::Open),
+ 19107	            submission_pending: pending_submissions,
+ 19108	            subagent: subagent.is_some(),
+ 19109	            continuable_subagent,
+ 19110	            plan_active,
+ 19111	            has_goal,
+ 19112	            command_menu_open: slash_trigger_open || reference_trigger_open,
+ 19113	            enter_claimed: slash_trigger_open || reference_trigger_open,
+ 19114	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+ 19115	            workspace_trigger_available: true,
+ 19116	            workspace_picker_open: self.workspace_picker_open,
+ 19117	            prompt_denied: false,
+ 19118	            cancel_denied: false,
+ 19119	            upload_denied: !session_present || (subagent.is_some() && !continuable_subagent),
+ 19120	            file_intake_available: session_present && (!subagent.is_some() || continuable_subagent),
+ 19121	            uploads_pending: composer_uploads_pending,
+ 19122	            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+ 19123	            notice: None,
+ 19124	            toast: None,
+ 19125	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+ 19126	            session_present,
+ 19127	            column_width: column,
+ 19128	            user_width: None,
+
+-- rust/apps/dsh-gpui/src/main.rs:20148-20170 at 725e33f29b3c3e336fa9aade145c7de68d95701b; anchor 'let detailed_usage =' line 20156
+ 20148	            let workflow_row_count = workflow_rows.len();
+ 20149	            // The session-level running indicator is already the final
+ 20150	            // transcript row above, so it participates in tail retention and
+ 20151	            // memory budgeting. Do not add a second copy outside that window.
+ 20152	            let row_count = chat_row_count + workflow_row_count;
+ 20153	            if self.transcript_list.item_count() != row_count {
+ 20154	                self.transcript_list.reset(row_count);
+ 20155	            }
+ 20156	            let detailed_usage = self
+ 20157	                .setting("ui-chat", "performanceUsage")
+ 20158	                .and_then(Value::as_str)
+ 20159	                .and_then(PerformanceUsageMode::parse)
+ 20160	                .unwrap_or_default()
+ 20161	                == PerformanceUsageMode::Detailed;
+ 20162	            let usage_open_turns = self.usage_open_turns.clone();
+ 20163	            let copied_turn = self.copied_turn.map(|(turn, _)| turn);
+ 20164	            let shell_entity = cx.entity();
+ 20165	            let transcript_session_key = compaction_session
+ 20166	                .as_ref()
+ 20167	                .map(|session| session.as_str().to_owned())
+ 20168	                .unwrap_or_else(|| "offline".to_owned());
+ 20169	            let now_ms = chrono::Utc::now().timestamp_millis();
+ 20170	            let latest_tail_turn = transcript_rows

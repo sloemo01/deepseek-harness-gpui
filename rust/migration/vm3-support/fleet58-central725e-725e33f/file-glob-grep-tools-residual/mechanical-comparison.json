@@ -1,0 +1,158 @@
+{
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "comparisons": {
+    "over_cap_sample_order": {
+      "input": [
+        "a/1",
+        "a/2",
+        "a/3",
+        "b/1"
+      ],
+      "max_items": 3,
+      "oracle": {
+        "items": [
+          "a/1",
+          "a/2",
+          "b/1"
+        ],
+        "shown": 2,
+        "total": 2
+      },
+      "candidate_static_model": {
+        "items": [
+          "a/1",
+          "b/1",
+          "a/2"
+        ],
+        "shown": 2,
+        "total": 2
+      },
+      "equal": false,
+      "oracle_refs": [
+        "packages/fs/tool-fs-search/src/glob.ts:185-216"
+      ],
+      "candidate_refs": [
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:201-242"
+      ]
+    },
+    "unicode_literal_directory_argv": {
+      "input": "é/*.ts",
+      "oracle": [
+        "--files",
+        "--glob=é/*.ts",
+        "--sort=modified",
+        "--no-ignore",
+        "--hidden",
+        "--glob=!**/.git",
+        "--glob=!**/.git/**",
+        "--glob=!**/.svn",
+        "--glob=!**/.svn/**",
+        "--glob=!**/.hg",
+        "--glob=!**/.hg/**",
+        "--glob=!**/.bzr",
+        "--glob=!**/.bzr/**",
+        "--glob=!**/.jj",
+        "--glob=!**/.jj/**",
+        "--glob=!**/.sl",
+        "--glob=!**/.sl/**"
+      ],
+      "candidate_static_model": [
+        "--files",
+        "--glob=!**",
+        "--glob={é}/",
+        "--glob=é/*.ts",
+        "--sort=modified",
+        "--no-ignore",
+        "--hidden",
+        "--glob=!**/.git",
+        "--glob=!**/.git/**",
+        "--glob=!**/.svn",
+        "--glob=!**/.svn/**",
+        "--glob=!**/.hg",
+        "--glob=!**/.hg/**",
+        "--glob=!**/.bzr",
+        "--glob=!**/.bzr/**",
+        "--glob=!**/.jj",
+        "--glob=!**/.jj/**",
+        "--glob=!**/.sl",
+        "--glob=!**/.sl/**"
+      ],
+      "equal": false,
+      "oracle_refs": [
+        "packages/fs/tool-fs-search/src/glob.ts:93-103"
+      ],
+      "candidate_refs": [
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:118-125"
+      ]
+    },
+    "grep_scalar_record": {
+      "input": "42\\n",
+      "oracle": {
+        "ok": false,
+        "error": "grep received malformed ripgrep --json output (a record is not an object)"
+      },
+      "candidate_static_model": {
+        "ok": true,
+        "value": []
+      },
+      "equal": false,
+      "oracle_refs": [
+        "packages/fs/tool-fs-search/src/grep.ts:136-153"
+      ],
+      "candidate_refs": [
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:385-403"
+      ]
+    },
+    "grep_fractional_line_number": {
+      "input": 1.5,
+      "oracle": {
+        "ok": true,
+        "value": [
+          {
+            "path": "a",
+            "lineNumber": 1.5,
+            "line": "x"
+          }
+        ]
+      },
+      "candidate_static_model": {
+        "ok": false,
+        "error": "grep received malformed ripgrep --json output (a match record has no line number)"
+      },
+      "equal": false,
+      "oracle_refs": [
+        "packages/fs/tool-fs-search/src/grep.ts:152-156"
+      ],
+      "candidate_refs": [
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:400-403"
+      ]
+    },
+    "grep_negative_line_number": {
+      "input": -2,
+      "oracle": {
+        "ok": true,
+        "value": [
+          {
+            "path": "a",
+            "lineNumber": -2,
+            "line": "x"
+          }
+        ]
+      },
+      "candidate_static_model": {
+        "ok": false,
+        "error": "grep received malformed ripgrep --json output (a match record has no line number)"
+      },
+      "equal": false,
+      "oracle_refs": [
+        "packages/fs/tool-fs-search/src/grep.ts:152-156"
+      ],
+      "candidate_refs": [
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:400-403"
+      ]
+    }
+  },
+  "all_equal": false,
+  "note": "candidate values are exact small-scale transcriptions of unchanged u110a blob 071b0beaf00a7d29a86fc021cf8fe7856546860f; oracle values were executed from oracle source with tsx"
+}

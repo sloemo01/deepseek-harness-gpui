@@ -1,0 +1,10 @@
+{
+  "account_keys_insert_start_line": 3134,
+  "generated_at": "2026-11-29T14:33:08.128148Z",
+  "pre_insertion_row_region_byte_identical_to_fleet57": true,
+  "root_dismissal_candidate_line": 3353,
+  "root_dismissal_candidate_sha256": "b576098ebd8c22ca541b01f31d7caf387b7f23cf71945615b0db1b858c83f937",
+  "root_dismissal_fleet57_line": 3331,
+  "root_dismissal_fleet57_sha256": "b576098ebd8c22ca541b01f31d7caf387b7f23cf71945615b0db1b858c83f937",
+  "root_dismissal_snippet_unchanged_from_fleet57": true
+}

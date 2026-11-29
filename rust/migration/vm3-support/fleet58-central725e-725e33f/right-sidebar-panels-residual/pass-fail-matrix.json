@@ -1,0 +1,198 @@
+[
+  {
+    "check": "exact manifest binary freshness",
+    "evidence": [
+      "logs/binary-verification.json"
+    ],
+    "id": "BIN-001",
+    "notes": "sha256/size exact; candidate 725e33f2; built 2026-11-29T14:26:27.184922+00:00",
+    "result": "pass"
+  },
+  {
+    "check": "runtime serialization and cleanup",
+    "evidence": [
+      "logs/outer-lock.jsonl",
+      "runtime-outer-summary.json",
+      "runtime-summary.json",
+      "runtime-quick-summary.json"
+    ],
+    "id": "LOCK-001",
+    "notes": "outer /tmp/dsh58-runtime-lock waited 220.25s, held across both probes, released at 2026-11-29T14:36:50Z; runtime state removed",
+    "result": "pass"
+  },
+  {
+    "check": "default right-sidebar geometry at 1280px",
+    "evidence": [
+      "runtime-observations.json",
+      "screenshots/01a-start-guide-right576.png",
+      "excerpts/ui-core-layout.txt"
+    ],
+    "id": "GEO-001",
+    "notes": "window x=160,width=1280; measured blue left border x=863..864 and right edge x=1440; usable track starts x=864 and is exactly 576px=45%",
+    "result": "pass"
+  },
+  {
+    "check": "guide capsule geometry, Browser row, and trailing spacer",
+    "evidence": [
+      "screenshots/01-start-guide.png",
+      "screenshots/01b-guide-cards-zoom.png",
+      "excerpts/main-browser-guide-keys-layout.txt"
+    ],
+    "id": "GUIDE-GEOM-001",
+    "notes": "four cards visible in expected 380px capsules; Browser row now present; unsafe center overflow remains RSP58-007",
+    "result": "pass"
+  },
+  {
+    "check": "shell chooser rows and selection affordance",
+    "evidence": [
+      "screenshots/03-shell-menu.png",
+      "screenshots/03a-shell-menu-right576.png"
+    ],
+    "id": "SHELL-CHOOSER-001",
+    "notes": "bash checked and zsh row visible",
+    "result": "pass"
+  },
+  {
+    "check": "Browser opens and renders real web content",
+    "evidence": [
+      "screenshots/04-browser-open-initial.png",
+      "screenshots/04b-browser-example-after-5s.png",
+      "runtime-observations.json",
+      "excerpts/webkit.txt"
+    ],
+    "id": "BROWSER-CARRIER-001",
+    "notes": "example.com became Example Domain with real page content in the native sidebar",
+    "result": "pass"
+  },
+  {
+    "check": "terminal can paint prompt/status within five seconds",
+    "evidence": [
+      "screenshots/06-terminal-after-owner-wait.png",
+      "screenshots/13-quick-cmd-t-after-5s.png",
+      "runtime-observations.json"
+    ],
+    "id": "TERM-PAINT-001",
+    "notes": "both primary and quick probes remain blank after five seconds",
+    "result": "fail"
+  },
+  {
+    "check": "Browser is guide-accessible but still has no browser.new command or Cmd-T shortcut",
+    "classification": "residual, narrowed/changed from fleet57",
+    "evidence": [
+      "screenshots/01-start-guide.png",
+      "screenshots/04-browser-open-initial.png",
+      "screenshots/08-cmd-t-effect.png",
+      "screenshots/13-quick-cmd-t-after-5s.png",
+      "excerpts/main-browser-guide-keys-layout.txt",
+      "excerpts/gpui-shortcut-registry.txt",
+      "static-analysis.json"
+    ],
+    "id": "RSP58-001",
+    "result": "fail",
+    "severity": "major"
+  },
+  {
+    "check": "More tools menu still has no tool entries or pin customization rows",
+    "classification": "residual",
+    "evidence": [
+      "screenshots/02-more-tools-menu.png",
+      "screenshots/11-quick-more-tools-menu.png",
+      "screenshots/11a-quick-more-menu-right576.png",
+      "excerpts/main-browser-guide-keys-layout.txt",
+      "excerpts/oracle-numbered-excerpts.txt"
+    ],
+    "id": "RSP58-003",
+    "result": "fail",
+    "severity": "major"
+  },
+  {
+    "check": "Missing-terminal recovery state remains implemented but not integrated",
+    "classification": "residual",
+    "evidence": [
+      "excerpts/terminal-view.txt",
+      "excerpts/main-browser-guide-keys-layout.txt",
+      "logs/fleet57-to-725e-relevant-block-compare.json",
+      "static-analysis.json"
+    ],
+    "id": "RSP58-004",
+    "result": "fail",
+    "severity": "major"
+  },
+  {
+    "check": "Unknown sidebar tab kinds still fall through to the Start guide instead of tab.unavailable",
+    "classification": "residual",
+    "evidence": [
+      "excerpts/main-browser-guide-keys-layout.txt",
+      "excerpts/oracle-numbered-excerpts.txt",
+      "logs/fleet57-to-725e-relevant-block-compare.json"
+    ],
+    "id": "RSP58-005",
+    "result": "fail",
+    "severity": "major"
+  },
+  {
+    "check": "Workspace-files/Browser shortcut semantics and visible chips still diverge from the oracle",
+    "classification": "residual",
+    "evidence": [
+      "screenshots/01-start-guide.png",
+      "screenshots/08-cmd-t-effect.png",
+      "excerpts/main-browser-guide-keys-layout.txt",
+      "excerpts/oracle-numbered-excerpts.txt"
+    ],
+    "id": "RSP58-006",
+    "result": "fail",
+    "severity": "major"
+  },
+  {
+    "check": "Guide vertical overflow still does not implement safe centering",
+    "classification": "residual",
+    "evidence": [
+      "excerpts/main-browser-guide-keys-layout.txt",
+      "excerpts/oracle-numbered-excerpts.txt",
+      "static-analysis.json"
+    ],
+    "id": "RSP58-007",
+    "result": "fail",
+    "severity": "medium"
+  },
+  {
+    "check": "Revealing an existing Files page from the guide still leaves the source guide open and deduplicates across panes",
+    "classification": "residual",
+    "evidence": [
+      "excerpts/main-browser-guide-keys-layout.txt",
+      "excerpts/oracle-numbered-excerpts.txt",
+      "logs/fleet57-to-725e-relevant-block-compare.json"
+    ],
+    "id": "RSP58-008",
+    "result": "fail",
+    "severity": "medium"
+  },
+  {
+    "check": "Terminal startup/rendering/input history regressed: five-second blanks are back and echo/history remain wrong",
+    "classification": "residual, changed/worse from fleet57",
+    "evidence": [
+      "screenshots/05-terminal-shortcut.png",
+      "screenshots/06-terminal-after-owner-wait.png",
+      "screenshots/07-shell-prompt-echo.png",
+      "screenshots/12-quick-first-terminal.png",
+      "screenshots/13-quick-cmd-t-after-5s.png",
+      "runtime-observations.json"
+    ],
+    "id": "RSP58-009",
+    "result": "fail",
+    "severity": "major"
+  },
+  {
+    "check": "Multiple Browser pages are structurally possible but still not oracle-accessible as independent pages",
+    "classification": "residual, narrowed/changed from fleet57",
+    "evidence": [
+      "screenshots/04-browser-open-initial.png",
+      "screenshots/08-cmd-t-effect.png",
+      "excerpts/main-browser-guide-keys-layout.txt",
+      "static-analysis.json"
+    ],
+    "id": "RSP58-010",
+    "result": "fail",
+    "severity": "medium"
+  }
+]

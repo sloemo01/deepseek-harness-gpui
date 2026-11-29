@@ -1,0 +1,54 @@
+96: pub struct DesktopAuthenticationProvider {
+97:     expected: Vec<u8>,
+98:     peer: Arc<dyn PeerScopeHandle>,
+99: }
+100: 
+101: impl DesktopAuthenticationProvider {
+102:     pub fn new(expected: Vec<u8>, peer: Arc<dyn PeerScopeHandle>) -> Self {
+103:         Self { expected, peer }
+104:     }
+105: }
+106: 
+107: impl std::fmt::Debug for DesktopAuthenticationProvider {
+108:     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+109:         f.debug_struct("DesktopAuthenticationProvider")
+110:             .field("peer_id", &self.peer.id())
+111:             .finish_non_exhaustive()
+112:     }
+113: }
+114: 
+115: impl AuthenticationProvider for DesktopAuthenticationProvider {
+116:     fn authenticate(&self, request: &ConnectionTrustRequest) -> Option<Arc<dyn PeerScopeHandle>> {
+117:         authenticate_desktop_cookie_bytes(request.cookie_string(), &self.expected)
+118:             .then(|| self.peer.clone())
+119:     }
+120: }
+121: 
+122: /// Active plugin registration. Dropping or disposing the handle withdraws the
+123: /// authentication provider and begins teardown of the one shared Desktop Peer.
+124: pub struct DesktopAuthenticationHandle {
+125:     provider: Arc<DesktopAuthenticationProvider>,
+126:     peer: Arc<dyn PeerScopeHandle>,
+127:     unregister: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+128: }
+129: 
+130: impl DesktopAuthenticationHandle {
+131:     /// The one owner Peer reused by every accepted HTTP and WebSocket admission.
+132:     pub fn peer(&self) -> Arc<dyn PeerScopeHandle> {
+133:         self.peer.clone()
+134:     }
+135: 
+136:     /// The registered provider, exposed so integration can inspect or adapt it without
+137:     /// weakening ownership of its captured credential.
+138:     pub fn provider(&self) -> Arc<DesktopAuthenticationProvider> {
+139:         self.provider.clone()
+140:     }
+141: 
+142:     /// Invoke the verifier exactly as `connection.authentication` does. Cancellation
+143:     /// and source-policy rejection remain the registry/connection layer's job.
+144:     pub fn authenticate(
+145:         &self,
+146:         request: &ConnectionTrustRequest,
+147:     ) -> Option<Arc<dyn PeerScopeHandle>> {
+148:         self.provider.authenticate(request)
+149:     }

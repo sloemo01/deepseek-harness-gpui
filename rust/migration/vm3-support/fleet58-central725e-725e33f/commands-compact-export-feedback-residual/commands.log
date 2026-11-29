@@ -1,0 +1,12 @@
+# Exact validation commands (artifact-local scripts contain full detail)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/commands-compact-export-feedback-residual
+cat /Users/devin/dsh-fleet58-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui
+stat -f '%N mtime=%Sm size=%z' /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui
+python3 collect_static.py
+python3 collect_exact_excerpts.py
+python3 run_when_lock_free.py   # mkdir-serialized /tmp/dsh58-runtime-lock; internally python3 validate_runtime.py
+git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:<path>
+git -C /Users/devin/repos/deepseek-harness-gpui diff 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- <relevant paths>
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+python3 finalize_fleet58.py

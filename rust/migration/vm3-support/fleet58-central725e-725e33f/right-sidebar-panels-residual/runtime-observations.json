@@ -1,0 +1,159 @@
+{
+  "generated_at": "2026-11-29T14:39:37Z",
+  "geometry_pixel_analysis": {
+    "blue_border_rows_count": 766,
+    "blue_border_rows_sample": [
+      234,
+      235,
+      236,
+      997,
+      998,
+      999
+    ],
+    "expected_width_css_px": 576,
+    "observed_width_css_px": 576,
+    "right_panel_left_border_blue_x": [
+      863,
+      864
+    ],
+    "right_panel_right_window_x": 1440,
+    "window": {
+      "height": 820,
+      "width": 1280,
+      "x": 160,
+      "y": 190
+    }
+  },
+  "observations": {
+    "browser_initial": "04-browser-open-initial.png shows a Browser tab, toolbar, HTTP(S) address placeholder, and start copy.",
+    "browser_loaded": "04b-browser-example-after-5s.png shows title Example Domain, URL https://example.com/, and real Example Domain web content in the native sidebar viewport.",
+    "cmd_t": "08-cmd-t-effect.png and 13-quick-cmd-t-after-5s.png show Cmd-T creating another bash terminal, not Browser. In the primary probe the new terminal is read-only with Take control.",
+    "more_menu": "02-more-tools-menu.png and unobstructed quick capture 11-quick-more-tools-menu.png show only Browse other plugins and Create your plugin; no Browser/terminal/custom entries or pin rows.",
+    "shell_menu": "03-shell-menu.png shows bash checked and zsh in the shell chooser.",
+    "start_guide": "01-start-guide.png shows four vertically adjacent cards: Workspace files, New terminal, Browser, More tools. Browser is now directly visible.",
+    "terminal_primary": "05-terminal-shortcut.png at 1.5s and 06-terminal-after-owner-wait.png five seconds later are blank below the bash tab; no loading/creating status or prompt. 07-shell-prompt-echo.png then shows RSP58_SHELL_OK output and bash-5.3 prompt but not the typed echo command line or earlier prompt history.",
+    "terminal_quick": "12-quick-first-terminal.png is blank at 1.5s; 13-quick-cmd-t-after-5s.png remains blank five seconds after Cmd-T created a second bash tab."
+  },
+  "viewport_pixel_analysis": [
+    {
+      "colored_px": 0,
+      "dark_px": 247,
+      "dark_ratio": 0.00057981,
+      "file": "screenshots/04-browser-open-initial.png",
+      "nonwhite_px": 3505,
+      "nonwhite_ratio": 0.0082277,
+      "region": [
+        870,
+        250,
+        1438,
+        1000
+      ],
+      "total_px": 426000
+    },
+    {
+      "colored_px": 121,
+      "dark_px": 8742,
+      "dark_ratio": 0.02052113,
+      "file": "screenshots/04b-browser-example-after-5s.png",
+      "nonwhite_px": 413178,
+      "nonwhite_ratio": 0.96990141,
+      "region": [
+        870,
+        250,
+        1438,
+        1000
+      ],
+      "total_px": 426000
+    },
+    {
+      "colored_px": 0,
+      "dark_px": 0,
+      "dark_ratio": 0.0,
+      "file": "screenshots/05-terminal-shortcut.png",
+      "nonwhite_px": 3698,
+      "nonwhite_ratio": 0.00868075,
+      "region": [
+        870,
+        250,
+        1438,
+        1000
+      ],
+      "total_px": 426000
+    },
+    {
+      "colored_px": 0,
+      "dark_px": 0,
+      "dark_ratio": 0.0,
+      "file": "screenshots/06-terminal-after-owner-wait.png",
+      "nonwhite_px": 3698,
+      "nonwhite_ratio": 0.00868075,
+      "region": [
+        870,
+        250,
+        1438,
+        1000
+      ],
+      "total_px": 426000
+    },
+    {
+      "colored_px": 0,
+      "dark_px": 526,
+      "dark_ratio": 0.00123474,
+      "file": "screenshots/07-shell-prompt-echo.png",
+      "nonwhite_px": 4762,
+      "nonwhite_ratio": 0.0111784,
+      "region": [
+        870,
+        250,
+        1438,
+        1000
+      ],
+      "total_px": 426000
+    },
+    {
+      "colored_px": 1136,
+      "dark_px": 1870,
+      "dark_ratio": 0.00438967,
+      "file": "screenshots/08-cmd-t-effect.png",
+      "nonwhite_px": 3309,
+      "nonwhite_ratio": 0.00776761,
+      "region": [
+        870,
+        250,
+        1438,
+        1000
+      ],
+      "total_px": 426000
+    },
+    {
+      "colored_px": 0,
+      "dark_px": 0,
+      "dark_ratio": 0.0,
+      "file": "screenshots/12-quick-first-terminal.png",
+      "nonwhite_px": 3698,
+      "nonwhite_ratio": 0.00868075,
+      "region": [
+        870,
+        250,
+        1438,
+        1000
+      ],
+      "total_px": 426000
+    },
+    {
+      "colored_px": 0,
+      "dark_px": 0,
+      "dark_ratio": 0.0,
+      "file": "screenshots/13-quick-cmd-t-after-5s.png",
+      "nonwhite_px": 3698,
+      "nonwhite_ratio": 0.00868075,
+      "region": [
+        870,
+        250,
+        1438,
+        1000
+      ],
+      "total_px": 426000
+    }
+  ]
+}

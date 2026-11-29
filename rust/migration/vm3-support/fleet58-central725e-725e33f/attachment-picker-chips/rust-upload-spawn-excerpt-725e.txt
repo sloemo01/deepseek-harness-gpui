@@ -1,0 +1,51 @@
+    fn start_composer_attachment_upload(
+        &self,
+        id: String,
+        path: std::path::PathBuf,
+        name: String,
+        media: Option<UploadImageMediaType>,
+        session_id: String,
+        backend: Arc<BackendController<ProcessBackend>>,
+    ) {
+        let events = self.host_events.clone();
+        let progress_id = id.clone();
+        let progress_events = events.clone();
+        let progress: dsh_client_file_upload::units::u167a::client::ProgressCallback =
+            Arc::new(move |progress| {
+                let value = json!({
+                    "id": progress_id,
+                    "loaded": progress.loaded,
+                    "total": progress.total,
+                });
+                let _ = progress_events.send(HostEvent {
+                    method: "composer-attachment/progress",
+                    result: Ok(value),
+                });
+            });
+        self.host_bridge.runtime.spawn(async move {
+            let result =
+                upload_composer_path(backend, session_id, path, name, media, progress).await;
+            let value = match result {
+                Ok(receipt) => json!({
+                    "id": id,
+                    "receiptId": receipt.get("receiptId").cloned().unwrap_or(Value::Null),
+                    "receipt": receipt,
+                }),
+                Err(error) => json!({ "id": id, "error": error }),
+            };
+            let _ = events.send(HostEvent {
+                method: "composer-attachment/settled",
+                result: Ok(value),
+            });
+        });
+    }
+
+    fn remove_composer_attachment(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.composer_attachments
+            .retain(|attachment| attachment.id != id);
+        self.sync_composer_attachment_view(cx);
+        cx.notify();
+    }
+
+    fn retry_composer_attachment(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.reconcile_composer_attachment_session(cx);

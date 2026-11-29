@@ -1,0 +1,38 @@
+# Exact validation commands/operations for fleet58 stop-click-cancel-residual
+# Rust candidate evidence used git show/git grep at exact commit 725e33f29b3c3e336fa9aade145c7de68d95701b only.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/stop-click-cancel-residual
+cat /Users/devin/dsh-fleet58-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui
+stat -f 'path=%N mtime=%Sm size=%z' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui
+
+cd /Users/devin/repos/deepseek-harness-gpui
+git cat-file -e 725e33f29b3c3e336fa9aade145c7de68d95701b^{commit}
+git show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs
+git show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/api/session-controller/src/units/u003/session.rs
+git show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/api/session-controller/src/units/u003/manager.rs
+git show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/api/session-controller/src/units/u003/wire.rs
+git show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/api/session-controller/src/units/u002/commands.rs
+git show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/api/session-controller/src/units/u002/live.rs
+git show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/core/agent/src/live.rs
+git show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs
+git show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/remote.rs
+git grep -n -E 'prompt_error|promptError|PromptErrorToastMachine|prompt_error_text' 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps
+git grep -n -E 'api-session/status|handle_session_status' 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src
+git diff --name-only 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust
+git diff 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs rust/crates/api/session-controller/src/units/u003/session.rs rust/crates/api/session-controller/src/units/u002/commands.rs rust/crates/api/session-controller/src/units/u002/live.rs rust/crates/core/agent/src/live.rs rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/remote.rs rust/crates/api/session-controller/src/units/u003/manager.rs rust/crates/api/session-controller/src/units/u003/wire.rs rust/crates/api/session-controller/src/units/u002/composer.rs
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs
+
+cd /Users/devin/repos/deepseek-harness
+git rev-parse HEAD
+# oracle excerpts were read with git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:path, not mutable working-tree bytes
+
+python3 generate_static.py
+# The same run-runtime command was executed three times: first with only NVIDIA_NIM_API_KEY (preserved missing-credential probe), then with both keys on the default deepseek-official route (preserved AUTH probe), then with both keys plus the isolated NVIDIA defaultModel seed below (valid Stop measurement).
+NVIDIA_NIM_API_KEY=<secret-injected-by-tool-not-written> DEEPSEEK_API_KEY=<secret-injected-by-tool-not-written> python3 run-runtime.py > runtime-driver.stdout.log 2> runtime-driver.stderr.log; echo $? > runtime-driver.exitcode
+rm -rf /tmp/dsh58-stop-click-cancel-residual
+# run-runtime.py seeded llm.value.defaultModel to nvidia-nim/nvidia/nemotron-3.5-bolt-e4b only inside its isolated validation settings.json
+python3 analyze_pixels.py
+python3 finalize.py
+# Runtime lock was exactly /tmp/dsh58-runtime-lock via atomic mkdir, held by measurement pid 10182 for the whole interaction, and removed after process-tree kill.

@@ -1,0 +1,154 @@
+{
+  "generated_at": "2026-11-29T14:39:01.613755Z",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "comparisons": [
+    {
+      "surface": "install output/log event",
+      "oracle": "plugin-manager/install-log emitted through runPnpm onOutput at oracle lines 1237/1243/1253",
+      "oracle_fact": 4,
+      "candidate": "PLUGIN_MANAGER_INSTALL_LOG_EVENT only declared; no manager on_output hookup",
+      "candidate_fact": {
+        "install_log_occurrences": 1,
+        "on_output_occurrences": 0
+      },
+      "oracle_compatible": false
+    },
+    {
+      "surface": "cancel waits active result",
+      "oracle": "cancelInstall awaits control.result at line 1146",
+      "oracle_fact": [
+        1146
+      ],
+      "candidate": "synchronous cancel_install; applying true never assigned",
+      "candidate_fact": {
+        "cancel_install_lines": [
+          1325
+        ],
+        "applying_true_occurrences": 0
+      },
+      "oracle_compatible": false
+    },
+    {
+      "surface": "exact install target",
+      "oracle": "exact dependency delta plus ambiguous-install refusal at lines 1082/1089",
+      "oracle_fact": {
+        "delta": [
+          1082
+        ],
+        "ambiguous": [
+          1089
+        ]
+      },
+      "candidate": "fallback dependencies.keys().last() and expected checks conditional",
+      "candidate_fact": {
+        "fallback_lines": [
+          1208
+        ],
+        "expected_check_lines": [
+          945,
+          1026
+        ]
+      },
+      "oracle_compatible": false
+    },
+    {
+      "surface": "service install does not activate when enabled false",
+      "oracle": "runPnpm always passes activateNewBundles:false at line 1234; selectBundle is conditional at 1111",
+      "oracle_fact": [
+        1234
+      ],
+      "candidate": "operation autoactivates unless activate_new_bundles Some(false), but service never passes false on install",
+      "candidate_fact": {
+        "autoactivation_condition": [
+          1079
+        ],
+        "service_assignment_removal_only": [
+          1450
+        ]
+      },
+      "oracle_compatible": false
+    },
+    {
+      "surface": "optional wire classification",
+      "oracle": "optional uses only OPTIONAL_BUNDLES at line 529",
+      "oracle_fact": [
+        529
+      ],
+      "candidate": "manager chains ON_DEMAND_BUNDLES into optional set",
+      "candidate_fact": [
+        2105
+      ],
+      "oracle_compatible": false
+    },
+    {
+      "surface": "optional catalog contents",
+      "oracle": "exact OPTIONAL_BUNDLES array in oracle-official-bundles-excerpt.txt",
+      "oracle_fact": [
+        "@deepseek-ai/dsh-cua-bundle",
+        "@deepseek-ai/dsh-cua-mcp",
+        "@deepseek-ai/dsh-timeline",
+        "@deepseek-ai/dsh-experimental-session-search",
+        "@deepseek-ai/dsh-experimental-ralph-bundle",
+        "@deepseek-ai/dsh-experimental-terminal-bundle",
+        "@deepseek-ai/dsh-experimental-badge-skill-bundle",
+        "@deepseek-ai/dsh-experimental-session-titles-bundle",
+        "@deepseek-ai/dsh-experimental-voice-input-bundle",
+        "@deepseek-ai/dsh-experimental-cot-translation-bundle",
+        "@deepseek-ai/dsh-experimental-auto-review",
+        "@deepseek-ai/dsh-experimental-inspector-profile",
+        "@deepseek-ai/dsh-experimental-liveshare",
+        "@deepseek-ai/dsh-experimental-plugin-market-bundle",
+        "@deepseek-ai/dsh-experimental-tool-worktree",
+        "@deepseek-ai/dsh-experimental-forge-bundle",
+        "@deepseek-ai/dsh-deepseek-chat-import"
+      ],
+      "candidate": "exact OPTIONAL_BUNDLES array in official-bundles-excerpt.txt",
+      "candidate_fact": [
+        "@deepseek-ai/dsh-cua-bundle",
+        "@deepseek-ai/dsh-cua-mcp",
+        "@deepseek-ai/dsh-timeline",
+        "@deepseek-ai/dsh-experimental-session-search",
+        "@deepseek-ai/dsh-experimental-ralph-bundle",
+        "@deepseek-ai/dsh-experimental-terminal-bundle",
+        "@deepseek-ai/dsh-experimental-badge-skill-bundle",
+        "@deepseek-ai/dsh-experimental-session-titles-bundle",
+        "@deepseek-ai/dsh-experimental-voice-input-bundle",
+        "@deepseek-ai/dsh-read-aloud-bundle",
+        "@deepseek-ai/dsh-experimental-cot-translation-bundle",
+        "@deepseek-ai/dsh-experimental-auto-review",
+        "@deepseek-ai/dsh-experimental-inspector-profile",
+        "@deepseek-ai/dsh-experimental-liveshare",
+        "@deepseek-ai/dsh-experimental-plugin-market-bundle",
+        "@deepseek-ai/dsh-experimental-tool-worktree",
+        "@deepseek-ai/dsh-experimental-forge-bundle",
+        "@deepseek-ai/dsh-deepseek-chat-import",
+        "@deepseek-ai/dsh-client-ui-connectors"
+      ],
+      "exact_match": false,
+      "oracle_compatible": false
+    },
+    {
+      "surface": "no-HMR package publication",
+      "oracle": "publishAndReload refreshes package resolution at lines 1330/1348",
+      "oracle_fact": {
+        "publishAndReload": [
+          958,
+          1116,
+          1186,
+          1347
+        ],
+        "refreshPackages": [
+          1330,
+          1348
+        ]
+      },
+      "candidate": "zero refresh/publish occurrences",
+      "candidate_fact": {
+        "refresh_occurrences": 0,
+        "publish_occurrences": 0
+      },
+      "oracle_compatible": false
+    }
+  ]
+}

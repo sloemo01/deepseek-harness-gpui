@@ -1,0 +1,1 @@
+No GUI screenshot is applicable to this backend command/state lane. The runtime probe uses desktop-host unary APIs rather than GPUI visual interaction. Machine-readable runtime evidence is logs/runtime-evidence.jsonl and runtime-results.json when the serialized lock is acquired; runtime blockage evidence is logs/runtime-lock.log.

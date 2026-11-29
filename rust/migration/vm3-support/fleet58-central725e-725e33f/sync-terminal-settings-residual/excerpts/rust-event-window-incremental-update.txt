@@ -1,0 +1,216 @@
+# exact candidate 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/api/session-controller/src/units/u003/events.rs
+
+# lines 115-184
+   115	    fn default() -> Self {
+   116	        Self {
+   117	            entries: Vec::new(),
+   118	            has_more: false,
+   119	            revision: 0,
+   120	            change: SessionEventChange::Replace {
+   121	                entries: Vec::new(),
+   122	            },
+   123	        }
+   124	    }
+   125	}
+   126	
+   127	#[derive(Debug, PartialEq)]
+   128	pub enum SessionEventWindowUpdate {
+   129	    Unchanged,
+   130	    TransientTail {
+   131	        revision: u64,
+   132	        entries: Vec<SessionEventLikeEntry>,
+   133	    },
+   134	    Snapshot(SessionEventWindow),
+   135	}
+   136	
+   137	#[derive(Default)]
+   138	struct EventSourceInner {
+   139	    snapshot: SessionEventWindow,
+   140	    last_non_transient_revision: u64,
+   141	    listeners: Vec<Listener>,
+   142	}
+   143	
+   144	/// Session-owned event feed; every accepted window mutation publishes synchronously.
+   145	#[derive(Clone, Default)]
+   146	pub struct MutableSessionEventSource {
+   147	    inner: Arc<RwLock<EventSourceInner>>,
+   148	}
+   149	
+   150	impl MutableSessionEventSource {
+   151	    pub fn new() -> Self {
+   152	        Self::default()
+   153	    }
+   154	
+   155	    /// Current cached event-window snapshot.
+   156	    pub fn snapshot(&self) -> SessionEventWindow {
+   157	        self.inner
+   158	            .read()
+   159	            .expect("event source lock poisoned")
+   160	            .snapshot
+   161	            .clone()
+   162	    }
+   163	
+   164	    /// Read the suffix since a published revision if only transient appends
+   165	    /// intervened; settlement and history changes require resynchronization.
+   166	    pub fn update_since(&self, revision: u64) -> SessionEventWindowUpdate {
+   167	        let inner = self.inner.read().expect("event source lock poisoned");
+   168	        let current = &inner.snapshot;
+   169	        if revision == current.revision {
+   170	            return SessionEventWindowUpdate::Unchanged;
+   171	        }
+   172	        if revision >= inner.last_non_transient_revision
+   173	            && let Some(count) = current.revision.checked_sub(revision)
+   174	            && let Ok(count) = usize::try_from(count)
+   175	            && let Some(start) = current.entries.len().checked_sub(count)
+   176	        {
+   177	            return SessionEventWindowUpdate::TransientTail {
+   178	                revision: current.revision,
+   179	                entries: current.entries[start..].to_vec(),
+   180	            };
+   181	        }
+   182	        SessionEventWindowUpdate::Snapshot(current.clone())
+   183	    }
+   184	
+
+# lines 204-290
+   204	        self.publish(
+   205	            Some(has_more),
+   206	            SessionEventChange::Replace {
+   207	                entries: entries.clone(),
+   208	            },
+   209	            |snapshot| {
+   210	                snapshot.entries = entries;
+   211	            },
+   212	        );
+   213	    }
+   214	
+   215	    /// Prepend one older contiguous page.
+   216	    pub fn prepend(&self, entries: Vec<SessionEventLikeEntry>, has_more: bool) {
+   217	        self.publish(
+   218	            Some(has_more),
+   219	            SessionEventChange::Prepend {
+   220	                entries: entries.clone(),
+   221	            },
+   222	            |snapshot| {
+   223	                let mut next = entries;
+   224	                next.extend(snapshot.entries.iter().cloned());
+   225	                snapshot.entries = next;
+   226	            },
+   227	        );
+   228	    }
+   229	
+   230	    /// Append one contiguous live entry.
+   231	    pub fn append(&self, entry: SessionEventLikeEntry) {
+   232	        let entries = vec![entry.clone()];
+   233	        self.publish_with_current_has_more(SessionEventChange::Append { entries }, |snapshot| {
+   234	            snapshot.entries.push(entry);
+   235	        });
+   236	    }
+   237	
+   238	    /// Replace one attempt's transient rows with its committed durable settlement.
+   239	    pub fn settle_assistant(&self, attempt_id: &LlmAttemptId, entry: Option<SessionWireEvent>) {
+   240	        self.publish_with_current_has_more(
+   241	            SessionEventChange::SettleAssistant {
+   242	                attempt_id: attempt_id.clone(),
+   243	                entry: entry.clone(),
+   244	            },
+   245	            |snapshot| {
+   246	                snapshot.entries.retain(|candidate| match candidate {
+   247	                    SessionEventLikeEntry::Transient(event) => &event.data.attempt_id != attempt_id,
+   248	                    SessionEventLikeEntry::Event(_) => true,
+   249	                });
+   250	                if let Some(entry) = entry {
+   251	                    let position = snapshot
+   252	                        .entries
+   253	                        .iter()
+   254	                        .position(|candidate| candidate.seq() > entry.seq as f64);
+   255	                    match position {
+   256	                        Some(index) => snapshot
+   257	                            .entries
+   258	                            .insert(index, SessionEventLikeEntry::Event(entry)),
+   259	                        None => snapshot.entries.push(SessionEventLikeEntry::Event(entry)),
+   260	                    }
+   261	                }
+   262	            },
+   263	        );
+   264	    }
+   265	
+   266	    fn publish_with_current_has_more(
+   267	        &self,
+   268	        change: SessionEventChange,
+   269	        mutate: impl FnOnce(&mut SessionEventWindow),
+   270	    ) {
+   271	        self.publish(None, change, mutate);
+   272	    }
+   273	
+   274	    fn publish(
+   275	        &self,
+   276	        has_more: Option<bool>,
+   277	        change: SessionEventChange,
+   278	        mutate: impl FnOnce(&mut SessionEventWindow),
+   279	    ) {
+   280	        let listeners = {
+   281	            let mut inner = self.inner.write().expect("event source lock poisoned");
+   282	            mutate(&mut inner.snapshot);
+   283	            if let Some(has_more) = has_more {
+   284	                inner.snapshot.has_more = has_more;
+   285	            }
+   286	            inner.snapshot.revision += 1;
+   287	            if !matches!(
+   288	                &change,
+   289	                SessionEventChange::Append { entries }
+   290	                    if matches!(entries.as_slice(), [SessionEventLikeEntry::Transient(_)])
+
+# lines 292-345
+   292	                inner.last_non_transient_revision = inner.snapshot.revision;
+   293	            }
+   294	            inner.snapshot.change = change;
+   295	            inner.listeners.clone()
+   296	        };
+   297	        for listener in listeners {
+   298	            listener();
+   299	        }
+   300	    }
+   301	}
+   302	
+   303	#[cfg(test)]
+   304	mod tests {
+   305	    use super::*;
+   306	    use serde_json::json;
+   307	
+   308	    #[test]
+   309	    fn coalesced_transient_updates_read_only_the_new_suffix_until_settlement() {
+   310	        let source = MutableSessionEventSource::new();
+   311	        source.replace(Vec::new(), true);
+   312	        let attempt = LlmAttemptId::from("attempt");
+   313	        let entry = |seq| {
+   314	            SessionEventLikeEntry::Transient(AssistantLiveChunkEvent::new(
+   315	                seq,
+   316	                0,
+   317	                attempt.clone(),
+   318	                1,
+   319	                1,
+   320	                json!({"type": "reasoning-delta", "index": 0, "text": "delta"}),
+   321	            ))
+   322	        };
+   323	        source.append(entry(1.1));
+   324	        source.append(entry(1.2));
+   325	        source.append(entry(1.3));
+   326	        assert_eq!(
+   327	            source.update_since(2),
+   328	            SessionEventWindowUpdate::TransientTail {
+   329	                revision: 4,
+   330	                entries: vec![entry(1.2), entry(1.3)],
+   331	            }
+   332	        );
+   333	        assert_eq!(source.update_since(4), SessionEventWindowUpdate::Unchanged);
+   334	        source.settle_assistant(&attempt, None);
+   335	        source.append(entry(2.1));
+   336	        let SessionEventWindowUpdate::Snapshot(window) = source.update_since(4) else {
+   337	            panic!("settlement must invalidate the previous append suffix");
+   338	        };
+   339	        assert!(window.has_more);
+   340	        assert_eq!(window.entries, vec![entry(2.1)]);
+   341	        assert_eq!(window.revision, 6);
+   342	    }
+   343	}

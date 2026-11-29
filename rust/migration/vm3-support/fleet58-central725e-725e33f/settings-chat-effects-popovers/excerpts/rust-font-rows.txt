@@ -1,0 +1,51 @@
+-- rust/crates/client/ui-theme/src/units/u138a/rows.rs:251-274 at 725e33f29b3c3e336fa9aade145c7de68d95701b; anchor 'fn family_row' line 256
+   251	                        )
+   252	                    }),
+   253	            )
+   254	    }
+   255	
+   256	    fn family_row(&self, role: FontRole, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+   257	        let palette = &cx.theme().palette;
+   258	        let snapshot = self.runtime.snapshot();
+   259	        let locale = self.locale.clone();
+   260	        let value = snapshot.font_families.get(role).to_owned();
+   261	        div()
+   262	            .flex()
+   263	            .items_center()
+   264	            .gap(px(8.0))
+   265	            .py(px(16.0))
+   266	            .border_b(px(0.5))
+   267	            .border_color(palette.alias_border_l2)
+   268	            .child(
+   269	                div()
+   270	                    .flex_1()
+   271	                    .min_w_0()
+   272	                    .pr(px(48.0))
+   273	                    .child(
+   274	                        div()
+
+-- rust/crates/client/ui-theme/src/units/u138a/rows.rs:251-274 at 725e33f29b3c3e336fa9aade145c7de68d95701b; anchor 'family_row(' line 256
+   251	                        )
+   252	                    }),
+   253	            )
+   254	    }
+   255	
+   256	    fn family_row(&self, role: FontRole, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+   257	        let palette = &cx.theme().palette;
+   258	        let snapshot = self.runtime.snapshot();
+   259	        let locale = self.locale.clone();
+   260	        let value = snapshot.font_families.get(role).to_owned();
+   261	        div()
+   262	            .flex()
+   263	            .items_center()
+   264	            .gap(px(8.0))
+   265	            .py(px(16.0))
+   266	            .border_b(px(0.5))
+   267	            .border_color(palette.alias_border_l2)
+   268	            .child(
+   269	                div()
+   270	                    .flex_1()
+   271	                    .min_w_0()
+   272	                    .pr(px(48.0))
+   273	                    .child(
+   274	                        div()

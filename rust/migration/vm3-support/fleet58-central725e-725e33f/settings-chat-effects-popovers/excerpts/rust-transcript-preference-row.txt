@@ -1,0 +1,38 @@
+-- rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs: NO MATCH for '.track_focus(' at 725e33f29b3c3e336fa9aade145c7de68d95701b
+
+
+-- rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs:254-269 at 725e33f29b3c3e336fa9aade145c7de68d95701b; anchor '.on_mouse_down_out(' line 259
+   254	                .min_w(px(180.0))
+   255	                .rounded(px(radius::MD))
+   256	                .bg(p.menu_surface_fill)
+   257	                .shadow(cx.theme().elevation_soft(p.alias_border_l3))
+   258	                .child(items)
+   259	                .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+   260	                    this.open = None;
+   261	                    cx.notify();
+   262	                }))
+   263	        })
+   264	    }
+   265	
+   266	    fn row(
+   267	        &mut self,
+   268	        preference: TranscriptPreference,
+   269	        title_key: &'static str,
+
+-- rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs:186-201 at 725e33f29b3c3e336fa9aade145c7de68d95701b; anchor '.on_click(' line 191
+   186	            .focusable()
+   187	            .tab_index(0)
+   188	            .cursor_pointer()
+   189	            .child(selected_label)
+   190	            .child(icon("chevron-down-outline").size(16.0))
+   191	            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+   192	                this.open = if this.open == Some(preference) {
+   193	                    None
+   194	                } else {
+   195	                    Some(preference)
+   196	                };
+   197	                cx.notify();
+   198	            }))
+   199	    }
+   200	
+   201	    fn menu(

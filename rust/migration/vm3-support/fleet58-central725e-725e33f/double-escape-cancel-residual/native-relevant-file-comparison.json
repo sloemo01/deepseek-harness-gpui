@@ -1,0 +1,115 @@
+{
+  "all_native_relevant_files_byte_identical": false,
+  "all_non_main_native_relevant_files_byte_identical": true,
+  "candidate": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "compared_at": "2026-11-29T14:33:01.745102Z",
+  "note": "main.rs changed overall for unrelated candidate work, but the exact Escape close/stop and root key-registration hunks are byte-identical to fleet57 apart from line shifts.",
+  "previous": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "relevant_main_hunks": [
+    {
+      "byte_identical": true,
+      "candidate_start_line": 9603,
+      "hunk": "escape_key_down",
+      "lines": 11,
+      "previous_start_line": 9564,
+      "sha256": "f3dd4b3d718b25b1d285ea51986cfba6d8c42807269d365fee8e82f42bdd168a"
+    },
+    {
+      "byte_identical": true,
+      "candidate_start_line": 10719,
+      "hunk": "close_drawer_surface",
+      "lines": 30,
+      "previous_start_line": 10665,
+      "sha256": "8eae5344b64aaf367998e45765302efae64a9a11c772adf81423e71e670e701f"
+    },
+    {
+      "byte_identical": true,
+      "candidate_start_line": 13584,
+      "hunk": "stop_composer",
+      "lines": 16,
+      "previous_start_line": 13530,
+      "sha256": "785db21221771072497e99a66e59d5ba6704cab085b62c10fc3613dff2050a44"
+    },
+    {
+      "byte_identical": true,
+      "candidate_start_line": 20900,
+      "hunk": "root_key_registration",
+      "lines": 6,
+      "previous_start_line": 20695,
+      "sha256": "b2653ca79f4e4b326bc28af52402e7d4dca84f0b8db062563d87d7571eb4b748"
+    }
+  ],
+  "relevant_main_hunks_byte_identical": true,
+  "rows": [
+    {
+      "byte_identical": false,
+      "candidate_lines": 23447,
+      "candidate_sha256": "228f3b1fb5d52d8ab79104a227595bd318b36d76efeacbbf437e0f2c6b5018af",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "previous_sha256": "b257e3dfda079b454972b232f0f27f16f9810d1aea01fafba791b5e468426b50"
+    },
+    {
+      "byte_identical": true,
+      "candidate_lines": 676,
+      "candidate_sha256": "e120d5a8be4d56c6836ac6ea6d9b32d071c35b13fb6fc07ea829d9b29798ec11",
+      "path": "rust/apps/dsh-gpui/src/shortcuts.rs",
+      "previous_sha256": "e120d5a8be4d56c6836ac6ea6d9b32d071c35b13fb6fc07ea829d9b29798ec11"
+    },
+    {
+      "byte_identical": true,
+      "candidate_lines": 5,
+      "candidate_sha256": "4c4626df79ed21ae4b189a7bcf70e8a46d7748550f7f84235c042c8922afdb88",
+      "path": "rust/crates/client/ui-conversation/src/units/u121c/mod.rs",
+      "previous_sha256": "4c4626df79ed21ae4b189a7bcf70e8a46d7748550f7f84235c042c8922afdb88"
+    },
+    {
+      "byte_identical": true,
+      "candidate_lines": 202,
+      "candidate_sha256": "2b7e2c0ccb9ca60b603b1cdd9838f4033e5d5becda7e5918b543c2eee6dea931",
+      "path": "rust/crates/client/ui-conversation/src/units/u121c/stop.rs",
+      "previous_sha256": "2b7e2c0ccb9ca60b603b1cdd9838f4033e5d5becda7e5918b543c2eee6dea931"
+    },
+    {
+      "byte_identical": true,
+      "candidate_lines": 180,
+      "candidate_sha256": "de95fd3715c64ab1a3589456037cbd31807d39f7a8201db607162b69527a3398",
+      "path": "rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs",
+      "previous_sha256": "de95fd3715c64ab1a3589456037cbd31807d39f7a8201db607162b69527a3398"
+    },
+    {
+      "byte_identical": true,
+      "candidate_lines": 726,
+      "candidate_sha256": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547",
+      "path": "rust/crates/client/ui-conversation/src/units/u121a/apply.rs",
+      "previous_sha256": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547"
+    },
+    {
+      "byte_identical": true,
+      "candidate_lines": 71,
+      "candidate_sha256": "27024bfe9001acbe16e543274e99f7a111d9b6a7399d3224a2ad343b943fa60e",
+      "path": "rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs",
+      "previous_sha256": "27024bfe9001acbe16e543274e99f7a111d9b6a7399d3224a2ad343b943fa60e"
+    },
+    {
+      "byte_identical": true,
+      "candidate_lines": 782,
+      "candidate_sha256": "2a8a637e5d20a8ff446325e723c001f40207fc286a0310656c05996b8ca46444",
+      "path": "rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs",
+      "previous_sha256": "2a8a637e5d20a8ff446325e723c001f40207fc286a0310656c05996b8ca46444"
+    },
+    {
+      "byte_identical": true,
+      "candidate_lines": 36,
+      "candidate_sha256": "3d740da98e7da90f9e70efe18b65a712f6e0f4a620fc7cba6e3059e42f4db0c1",
+      "path": "rust/crates/client/shortcuts/src/units/u144a/mod.rs",
+      "previous_sha256": "3d740da98e7da90f9e70efe18b65a712f6e0f4a620fc7cba6e3059e42f4db0c1"
+    },
+    {
+      "byte_identical": true,
+      "candidate_lines": 1998,
+      "candidate_sha256": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+      "path": "rust/crates/api/session-controller/src/units/u003/session.rs",
+      "previous_sha256": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6"
+    }
+  ]
+}

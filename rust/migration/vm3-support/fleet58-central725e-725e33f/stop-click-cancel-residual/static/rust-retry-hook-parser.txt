@@ -1,0 +1,27 @@
+--- rust/crates/llm/llm-retry/src/units/u089a/mod.rs:190-215 at 725e33f29b3c3e336fa9aade145c7de68d95701b
+   190	    pub async fn recover<Fut>(
+   191	        &self,
+   192	        input: RequestErrorHookInput,
+   193	        downstream: Fut,
+   194	    ) -> Result<Option<RequestErrorAction>, Failure>
+   195	    where
+   196	        Fut: Future<Output = Result<Option<RequestErrorAction>, Failure>> + Send + 'static,
+   197	    {
+   198	        let mut downstream = Some(downstream);
+   199	        let Some(policy_value) = input.retry_policy.clone() else {
+   200	            return downstream.take().expect("request-error continuation").await;
+   201	        };
+   202	        let policy = resolve_retry_policy_json(Some(&policy_value), "retryPolicy")
+   203	            .map_err(|error| Failure::new("INVALID_RETRY_POLICY", error.to_string()))?;
+   204	        if input.signal.cause().is_some() {
+   205	            return Ok(None);
+   206	        }
+   207	
+   208	        if matches!(policy, ResolvedRetryPolicy::Always { .. }) {
+   209	            let downstream_task =
+   210	                tokio::spawn(downstream.take().expect("request-error continuation"));
+   211	            let downstream_outcome = tokio::select! {
+   212	                biased;
+   213	                _ = input.signal.cancelled() => return Ok(None),
+   214	                settled = downstream_task => settled,
+   215	            };

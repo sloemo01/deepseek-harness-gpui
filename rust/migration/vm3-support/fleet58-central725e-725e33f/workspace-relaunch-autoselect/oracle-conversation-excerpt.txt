@@ -1,0 +1,63 @@
+--- ConversationMainPanel.tsx:20-40 ---
+  const openState = session?.openState
+  const summaryBlank = useSessions(s => sessionId === undefined ? undefined : s.byId[sessionId]?.blank)
+
+  // While a session is still replaying (loading + blank) the hero/docked
+  // choice is unknowable — render the composer hidden instead of flashing
+  // the centered hero and snapping to the docked bar (or vice versa).
+  // Exemption: a session the list summary already proves blank can only
+  // land on the hero, so hiding would blank the column for the whole
+  // history round-trip (the startup auto-selection flash) for nothing.
+  // The exemption is deliberately open-state-wide, not loading-only: a
+  // summary-blank session is the hero before its open starts (`cold`) and
+  // after one fails (`error`) for the same reason — there is no history.
+  const settling = sessionId !== undefined && shellPhase === 'blank' && openState === 'loading' && summaryBlank !== true
+  const hero = sessionId === undefined
+    || (shellPhase === 'blank' && (openState === 'open' || summaryBlank === true))
+  const phase = settling ? 'settling' : hero ? 'hero' : 'active'
+
+  return (
+    <div className={css.root} data-phase={phase}>
+      {renderSlot('conversation.header', {})}
+      {renderFactorySlot('conversation.content', {
+--- ConversationContent.tsx:200-226 ---
+    </div>
+  )
+
+  return (
+    <div
+      ref={setBody}
+      className={clsx(css.body, props.variant === 'embedded' && css.embeddedBody)}
+      data-conversation-content=""
+      data-conversation-session={sessionId}
+      data-conversation-region="chat"
+      data-content-phase={phase}
+    >
+      {/* The frame wraps the scroll body in every phase, so leaving the home keeps the composer mounted. */}
+      {renderSlot('conversation.hero.frame', { hero: hero && props.variant !== 'embedded' }, {
+        children: (
+          <div className={css.scrollBody} data-conversation-scroll="">
+            {sessionId === undefined ? null : <Views />}
+            {composerSeat}
+          </div>
+        ),
+      })}
+      <WidthControls container={body} phase={phase} />
+    </div>
+  )
+}
+--- workspaces-service.client.spec.ts:355-368 ---
+    expect(b.sessions.create).not.toHaveBeenCalled()
+    expect(b.notify).not.toHaveBeenCalled()
+  })
+
+  it('requires explicit selection when the startup Session list contains history', async () => {
+    const b = bench({ workspaces: workspaceState(), sessions: sessionState([summary('history')]) })
+    await setImmediate()
+    expect(b.workspaces.initializeDefault).not.toHaveBeenCalled()
+    expect(b.sessions.create).not.toHaveBeenCalled()
+  })
+
+  it('publishes a startup directory failure once without creating a Session', async () => {
+    const b = bench({ workspaces: workspaceState(), sessions: sessionState(), configureWorkspaces: (workspaces) => {
+      workspaces.initializeDefault.mockRejectedValueOnce(new Error('denied'))

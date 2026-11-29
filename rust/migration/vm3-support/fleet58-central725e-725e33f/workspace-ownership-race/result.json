@@ -1,0 +1,338 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/workspace-ownership-race",
+  "artifacts": {
+    "backend_ownership_region_overlap": "backend-ownership-region-overlap.json",
+    "binary_verification": [
+      "binary-verification.json",
+      "binary-verification.txt"
+    ],
+    "build_manifest_copy": "build-manifest-copy.json",
+    "candidate_excerpts": "candidate-excerpts.txt",
+    "commands": "commands.txt",
+    "core_agent_activation_evidence": [
+      "core-agent-activation-evidence.json",
+      "core-agent-activation-excerpt.txt"
+    ],
+    "diff": "backend-fleet57-to-candidate.diff",
+    "diffstat": "relevant-diffstat-fleet57-to-candidate.txt",
+    "evidence": "evidence.md",
+    "host_logs": [
+      "host-a.stderr.log",
+      "host-b.stderr.log",
+      "host-c.stderr.log"
+    ],
+    "oracle_excerpts": "oracle-excerpts.txt",
+    "pass_fail_matrix": "pass-fail-matrix.json",
+    "rollback_storage_excerpt": "candidate-rollback-storage-excerpt.txt",
+    "runtime_assessment": "runtime-assessment.json",
+    "runtime_harness": "runtime_validate.py",
+    "runtime_result": "runtime-result.json",
+    "static_analysis": "static-analysis.json",
+    "static_validator": "static_validate.py"
+  },
+  "binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+  "binary_verification": {
+    "all_sha256_size_match": true,
+    "all_sha256_size_mtime_match": true,
+    "built_at": "2026-11-29T14:26:27.184922+00:00",
+    "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+    "commit_matches": true,
+    "files": {
+      "dsh": {
+        "all_match": true,
+        "manifest_mtime": "2026-11-29T14:26:26.971022+00:00",
+        "manifest_sha256": "2aa1f7631932042c4711bfa7c48a591510971c5f549df3a08cf832cda88dafcd",
+        "manifest_size": 62089632,
+        "mtime_epoch": 1795962386.971022,
+        "mtime_matches": true,
+        "mtime_utc": "2026-11-29T14:26:26.971022Z",
+        "path": "/Users/devin/dsh-fleet58-runtime/dsh",
+        "sha256": "2aa1f7631932042c4711bfa7c48a591510971c5f549df3a08cf832cda88dafcd",
+        "sha256_matches": true,
+        "size": 62089632,
+        "size_matches": true
+      },
+      "dsh-gpui": {
+        "all_match": true,
+        "manifest_mtime": "2026-11-29T14:26:27.045220+00:00",
+        "manifest_sha256": "fb7cb4cc59fa7c844358fdfc349efc51b2ca603557947d4196e1d37af945eeda",
+        "manifest_size": 60798768,
+        "mtime_epoch": 1795962387.04522,
+        "mtime_matches": true,
+        "mtime_utc": "2026-11-29T14:26:27.045220Z",
+        "path": "/Users/devin/dsh-fleet58-runtime/dsh-gpui",
+        "sha256": "fb7cb4cc59fa7c844358fdfc349efc51b2ca603557947d4196e1d37af945eeda",
+        "sha256_matches": true,
+        "size": 60798768,
+        "size_matches": true
+      }
+    },
+    "initial_verified_at_before_launch": "2026-11-29T14:31:07Z",
+    "manifest_path": "/Users/devin/dsh-fleet58-runtime/build-manifest.json",
+    "verification_note": "The same sha256/size/mtime verification first completed before runtime launch at initial_verified_at_before_launch; verified_at is a post-run repeat of the same byte-level check. Runtime-result.json records the harness pre-launch dsh verification at 2026-11-29T14:39:28Z.",
+    "verified_at": "2026-11-29T14:42:57Z"
+  },
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "central_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "defect_count": 5,
+  "defects": [
+    {
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:4309-4568",
+        "rust/apps/web/src/backend.rs:4531-4539",
+        "rust/apps/web/src/backend.rs:5852-5861",
+        "rust/apps/web/src/backend.rs:2741-2812",
+        "rust/crates/api/session-controller/src/units/u002/commands.rs:300-338",
+        "rust/crates/api/session-controller/src/units/u002/composition.rs:97-136",
+        "rust/crates/api/session-controller/src/units/u003/host.rs:33-42"
+      ],
+      "fleet45_overlap": "residual",
+      "fleet57_overlap": "residual",
+      "id": "WOR-CAND-001",
+      "mechanical_evidence": "Exact unary registration decodes session/create and awaits backend.session_create at backend.rs:5852-5861. The implementation resolves/reuses and then directly calls persistence create_session_with_seed plus flush_session at backend.rs:4309-4568, especially 4531-4539. The assembled controller exists and is installed at backend.rs:2741-2812, and commands.rs delegates to agents.create_session at commands.rs:313-322, but production create never uses it. Zero-context diff overlap analysis shows the ownership region unchanged from fleet57; controller/persistence files are byte-identical.",
+      "oracle_refs": [
+        "packages/api/session-controller/src/commands.ts:120-158",
+        "packages/api/session-controller/src/agent.ts:213-233",
+        "packages/api/session-controller/src/agent.ts:332-380"
+      ],
+      "reproduction": "Inspect the exact registration or invoke session/create: behavior remains the handwritten direct backend path rather than the ownership-aware command controller used by the oracle.",
+      "runtime_evidence": "No-fault create/duplicate probes pass externally through the direct path; they do not satisfy the oracle ownership-plane wiring.",
+      "severity": "high",
+      "status": "residual",
+      "title": "Production session/create still bypasses the assembled Agent-ownership command plane"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:3384-3417",
+        "rust/apps/web/src/backend.rs:4570-4601",
+        "rust/apps/web/src/backend.rs:5878-5887",
+        "rust/crates/api/session-controller/src/units/u002/commands.rs:395-414",
+        "rust/crates/api/session-controller/src/units/u002/agent.rs:751-762"
+      ],
+      "fleet45_overlap": "residual",
+      "fleet57_overlap": "residual",
+      "id": "WOR-CAND-002",
+      "mechanical_evidence": "Exact unary registration awaits backend.session_rename at backend.rs:5878-5887. That path appends through append_events at backend.rs:4592-4594; foreign writer acquisition failure from resume_session is mapped to session/unavailable at backend.rs:3386-3392. The assembled command plane first resolves the owner at commands.rs:397, and agent.rs maps AlreadyOwned to session/writer-held with sessionId at agent.rs:758-762.",
+      "oracle_refs": [
+        "packages/api/session-controller/src/commands.ts:202-210",
+        "packages/api/session-controller/src/agent.ts:194-201"
+      ],
+      "reproduction": "With Host A holding the named blank session writer, call session/rename from Host B. Oracle expects session/writer-held with sessionId and no commit; candidate returns session/unavailable even while its message says the session is already owned by an active write handle.",
+      "runtime_evidence": {
+        "__remote_error__": {
+          "code": "session/unavailable",
+          "details": {},
+          "message": "session \"wo-held-1795963258\" is already owned by an active write handle"
+        }
+      },
+      "severity": "high",
+      "status": "residual",
+      "title": "Production session/rename still bypasses owner resolution and returns the wrong writer-ownership error"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:4531-4539",
+        "rust/crates/session/session-persistence/src/runtime.rs:482-490",
+        "rust/crates/session/session-persistence/src/runtime.rs:534-540",
+        "rust/crates/session/session-persistence/src/runtime.rs:619-624",
+        "rust/crates/session/session-persistence-jsonl/src/units/u020c/storage.rs:674-731",
+        "rust/crates/session/session-persistence-jsonl/src/units/u020c/storage.rs:931-956",
+        "rust/crates/api/session-controller/src/units/u002/live.rs:852-905"
+      ],
+      "fleet45_overlap": "residual",
+      "fleet57_overlap": "residual",
+      "id": "WOR-CAND-003",
+      "mechanical_evidence": "session-persistence runtime.rs and JSONL storage.rs are byte-identical to the fleet57 candidate baseline. Registration failure still calls detach_without_close at runtime.rs:538 and 623; dropping the queue sender lets the worker exit without the close body, so close_body/release_handle at storage.rs:674-731 and 931-956 is bypassed. Direct create propagates flush failure after publication at backend.rs:4531-4539 without rollback.",
+      "oracle_refs": [
+        "packages/core/agent/src/index.ts:182-195",
+        "packages/session/session-persistence-jsonl/src/index.ts:514-557",
+        "packages/session/session-persistence-jsonl/src/lease.ts:118-134"
+      ],
+      "reproduction": "Interleave failure after writer acquisition/materialization but before ownership transfer: fail explicit flush after direct create, live registration, preset binding, or activation. The failure is visible while write-handle cleanup remains incomplete.",
+      "runtime_evidence": "Not forceable through no-fault public probes; exact-source static race/fault defect.",
+      "severity": "high",
+      "status": "residual",
+      "title": "Write-handle rollback remains incomplete on creation/resume/activation failure"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/api/session-controller/src/units/u002/agent.rs:582-602",
+        "rust/crates/api/session-controller/src/units/u002/live.rs:852-905",
+        "rust/crates/api/session-controller/src/units/u002/live.rs:1097-1120",
+        "rust/crates/core/agent/src/live.rs:1239-1254",
+        "rust/crates/core/agent/src/live.rs:1273-1282"
+      ],
+      "fleet45_overlap": "residual-latent",
+      "fleet57_overlap": "residual-latent",
+      "id": "WOR-CAND-004",
+      "mechanical_evidence": "u002/agent.rs, u002/live.rs, and core/agent live.rs are byte-identical to the fleet57 candidate baseline. claim awaits host.resume_agent at agent.rs:582-594 and only then checks host.is_blank at 597; LiveAgentHost resume activates through live.rs:1097-1120, and core live.rs:1273-1282 registers before returning (live.rs:1239-1254 publishes Created after insertion). Oracle performs the blankness veto inside pre-publication reuseSetup.",
+      "oracle_refs": [
+        "packages/api/session-controller/src/agent.ts:367-372",
+        "packages/api/session-controller/src/agent.ts:404-412"
+      ],
+      "reproduction": "Observe a blank cold session; before resume acquisition a prior owner appends turn/start and closes. Oracle vetoes inside pre-publication setup and rolls back. Rust activates/publishes first and only then mints a replacement, without explicit rollback of the wrongly activated Agent.",
+      "runtime_evidence": "Not forceable through the no-fault public probe; exact-source static race defect. Production create still bypasses this controller (WOR-CAND-001), so the create-surface exposure remains latent, while the assembled command plane itself still contains it.",
+      "severity": "medium-high",
+      "status": "residual-latent",
+      "title": "Blankness recheck still occurs after Agent activation/publication in the assembled Rust controller"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/api/session-controller/src/units/u002/agent.rs:275-303",
+        "rust/crates/api/session-controller/src/units/u002/agent.rs:751-762",
+        "rust/crates/api/session-controller/src/units/u002/composition.rs:180-206",
+        "rust/apps/web/src/backend.rs:4604-4621"
+      ],
+      "fleet45_overlap": "stale validation-merge evidence; residual at direct central",
+      "fleet57_overlap": "residual",
+      "id": "WOR-CAND-005",
+      "mechanical_evidence": "u002/agent.rs is byte-identical to the fleet57 candidate baseline. resolve_agent re-reads live_agent_result before resume and after success, but the error path at agent.rs:302 directly calls map_resume_error; map_resume_error at 758-762 maps AlreadyOwned to session/writer-held without the oracle error-path live-Agent re-read.",
+      "oracle_refs": [
+        "packages/api/session-controller/src/agent.ts:181-201"
+      ],
+      "reproduction": "Interleave a cold resolve with another same-process activation that publishes the session while the first resume is in flight. Oracle catches the failure, re-reads liveAgent and returns the winner before considering writer-held; exact Rust returns writer-held directly.",
+      "runtime_evidence": "Not forceable through the serialized no-fault loopback probe; exact-source static race defect. Prompt/selectModel do use the assembled command plane, so this is not hidden by the create/rename bypass.",
+      "severity": "high",
+      "status": "residual",
+      "title": "Resume failure still does not re-check for the concurrently published winning Agent before returning writer-held"
+    }
+  ],
+  "fixed_or_changed": [
+    {
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:3001-3012",
+        "rust/crates/session/session-projection/src/integration.rs:193-195",
+        "rust/crates/session/session-projection/src/integration.rs:264-270"
+      ],
+      "evidence": "The exact candidate allocates cold backend facade tokens and live facade tokens from SessionProjectionRuntime.allocate_facade_token. Runtime replacement projection title remained null and was not contaminated by the held session rename.",
+      "fleet45_overlap": "not applicable/fixed before immediate baseline",
+      "fleet57_overlap": "fixed remains fixed",
+      "id": "WOR-CAND-006",
+      "oracle_refs": [
+        "packages/session/session-title/src/index.ts:267-279",
+        "packages/session/session-title/tests/projection.spec.ts:35-39"
+      ],
+      "severity_at_fleet53": "high",
+      "status": "fixed",
+      "title": "Cold/live projection token-space collision"
+    }
+  ],
+  "generated_at": "2026-11-29T14:46:18Z",
+  "lane": "workspace-ownership-race",
+  "oracle": {
+    "head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "status_clean": true
+  },
+  "runtime": {
+    "binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+    "binary_verified_at": "2026-11-29T14:42:57Z",
+    "checks": {
+      "binary_freshness": "pass",
+      "cross_process_create_mints_replacement_while_writer_held": "pass",
+      "cross_process_rename_error_shape": "fail",
+      "foreign_rename_not_committed_owner_rename_committed_once": "pass",
+      "owner_rename_commits": "pass",
+      "recovery_after_abrupt_relaunch_reuses_prior_blank": "pass",
+      "relaunch_list_has_single_held_row": "pass",
+      "replacement_title_is_oracle_null": "pass",
+      "replacement_title_not_contaminated": "pass",
+      "same_process_concurrent_duplicate_prevention": "pass"
+    },
+    "failed_checks": [
+      "cross_process_rename_error_shape"
+    ],
+    "generated_at": "2026-11-29T14:46:18Z",
+    "launch_times": {
+      "launch_a": {
+        "launched_at": "2026-11-29T14:40:58Z",
+        "ready_at": "2026-11-29T14:41:12Z",
+        "url": "http://127.0.0.1:64033"
+      },
+      "launch_b": {
+        "launched_at": "2026-11-29T14:41:12Z",
+        "ready_at": "2026-11-29T14:41:14Z",
+        "url": "http://127.0.0.1:64043"
+      },
+      "launch_c": {
+        "launched_at": "2026-11-29T14:41:14Z",
+        "ready_at": "2026-11-29T14:41:16Z",
+        "url": "http://127.0.0.1:64066"
+      }
+    },
+    "lock": {
+      "acquired": true,
+      "checked_at": "2026-11-29T14:40:58Z",
+      "owner_observed_or_written": "lane=workspace-ownership-race\npid=53731\nacquired=2026-11-29T14:40:58Z\n",
+      "path": "/tmp/dsh58-runtime-lock",
+      "waited_seconds": 89.4356529712677
+    },
+    "observed": {
+      "cross_process_create_assessment": {
+        "error_code": null,
+        "is_error": false,
+        "minted_replacement_expected": true,
+        "returned_session_id": "session-e3159596-11ff-40b4-a728-ce639c8edb0c",
+        "reused_held_session": false
+      },
+      "cross_process_rename": {
+        "__remote_error__": {
+          "code": "session/unavailable",
+          "details": {},
+          "message": "session \"wo-held-1795963258\" is already owned by an active write handle"
+        }
+      },
+      "events_assessment": {
+        "cross_process_rename_occurrences": 0,
+        "owner_rename_occurrences": 1,
+        "turn_start_occurrences": 0
+      },
+      "initial_create": {
+        "agentPreset": "standard",
+        "sessionId": "wo-held-1795963258"
+      },
+      "owner_rename": {
+        "seq": 3,
+        "title": "owner rename"
+      },
+      "relaunch_reclaim_assessment": {
+        "error_code": null,
+        "is_error": false,
+        "returned_session_id": "wo-held-1795963258",
+        "reused_prior_blank": true
+      },
+      "same_process_concurrent_create": {
+        "all_initial_id": true,
+        "distinct_ids": [
+          "wo-held-1795963258"
+        ],
+        "errors": [],
+        "ids": [
+          "wo-held-1795963258",
+          "wo-held-1795963258",
+          "wo-held-1795963258",
+          "wo-held-1795963258",
+          "wo-held-1795963258",
+          "wo-held-1795963258",
+          "wo-held-1795963258",
+          "wo-held-1795963258"
+        ],
+        "response_count": 8
+      },
+      "session_list_assessment": {
+        "held_occurrences": 1,
+        "ids_containing_suffix": [
+          "wo-held-1795963258"
+        ]
+      }
+    },
+    "raw_result_file": "runtime-result.json",
+    "runtime_finished_at": "2026-11-29T14:41:16Z",
+    "runtime_started_at": "2026-11-29T14:39:28Z",
+    "runtime_status": "completed",
+    "screenshot_note": "not applicable: serialized loopback API/ownership probe, no GUI surface driven",
+    "screenshot_time": null,
+    "valid_for_behavior": true
+  },
+  "status": "fail",
+  "summary": "5 active ownership/write-handle defects remain residual at exact 725e33f2; the ownership regions of backend.rs are mechanically unchanged from fleet57 candidate 4265dca despite unrelated post-fleet57 backend edits, and all ownership controller/persistence files are byte-identical. Runtime duplicate prevention and abrupt-relaunch blank recovery pass, but cross-process rename still returns session/unavailable instead of oracle session/writer-held. The previously fixed projection token collision remains fixed."
+}

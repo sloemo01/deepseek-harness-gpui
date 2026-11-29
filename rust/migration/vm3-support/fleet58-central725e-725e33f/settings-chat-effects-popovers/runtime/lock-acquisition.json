@@ -1,0 +1,33 @@
+{
+ "lane": "settings-chat-effects-popovers",
+ "probe_at": "2026-11-29T14:37:02Z",
+ "lock": "/tmp/dsh58-runtime-lock",
+ "mkdir_attempted": true,
+ "acquired": false,
+ "owner": "lane=double-escape-cancel-residual\npid=68223\nacquired_at=2026-11-29T14:36:50.309977Z\n",
+ "note": "runtime launch/interaction blocked; mkdir lock held by another lane and was not stolen",
+ "attempts": [
+  {
+   "probe_at": "2026-11-29T14:32:27Z",
+   "acquired": false,
+   "owner": "lane=bash-jobs-lifecycle-residual fleet58\npid=58543\nacquired_at=2026-11-29T14:31:56.929396Z\n",
+   "method": "scripted mkdir probe after static generation"
+  },
+  {
+   "probe_at": "2026-11-29T14:37:02Z",
+   "method": "scripted mkdir probe before final report",
+   "acquired": false,
+   "owner": "lane=double-escape-cancel-residual\npid=68223\nacquired_at=2026-11-29T14:36:50.309977Z\n"
+  }
+ ],
+ "runtime_process_launched": false,
+ "lock_stolen": false,
+ "latest_probe": {
+  "probe_at": "2026-11-29T14:37:02Z",
+  "method": "scripted mkdir probe before final report",
+  "acquired": false,
+  "owner": "lane=double-escape-cancel-residual\npid=68223\nacquired_at=2026-11-29T14:36:50.309977Z\n"
+ },
+ "repeatedly_contended": true,
+ "additional_manual_probes": "manual mkdir probes before/after static generation also found the lock held by tool-rows-residual and right-sidebar-panels-residual; exact probe timestamps were not independently printed, so they are not represented as machine timestamps"
+}

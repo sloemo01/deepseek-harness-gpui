@@ -1,0 +1,34 @@
+=== production scan for dsh.sessions.current / client-local-storage in rust/apps rust/crates at 725e33f29b3c3e336fa9aade145c7de68d95701b ===
+(no matches)
+
+=== files containing restoration_plan/MainSelection in rust/crates rust/apps ===
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-core/src/workspace/navigation.rs
+
+=== FileKeyValueStorage instantiations in rust/apps/dsh-gpui ===
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs:21576:                                        let terminal_storage = terminal::FileKeyValueStorage::new(
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/terminal.rs:478:        let storage = FileKeyValueStorage::new(&path);
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/terminal.rs:481:        let storage = FileKeyValueStorage::new(&path);
+
+=== whole-file identity fleet57candidate..fleet58candidate ===
+rust/crates/client/ui-core/src/workspace/navigation.rs fleet57=7a153f3ea6ade26f255565e68d603f2c0cc4d8ddec0cf71ada4e772050f923e5 fleet58=7a153f3ea6ade26f255565e68d603f2c0cc4d8ddec0cf71ada4e772050f923e5 identical=yes
+rust/apps/dsh-gpui/src/terminal.rs fleet57=dea1cb83d37f235093abff2e9ba5fff89ed9e959ffd0d1a3fdf4d6ec1806e9ba fleet58=dea1cb83d37f235093abff2e9ba5fff89ed9e959ffd0d1a3fdf4d6ec1806e9ba identical=yes
+rust/apps/dsh-gpui/src/main.rs fleet57=b257e3dfda079b454972b232f0f27f16f9810d1aea01fafba791b5e468426b50 fleet58=228f3b1fb5d52d8ab79104a227595bd318b36d76efeacbbf437e0f2c6b5018af identical=no
+
+=== commits in fleet57candidate..fleet58candidate touching lane-relevant files ===
+725e33f29 Embed WebKit in the native Browser sidebar
+861c7eb2a Apply native streaming transcript updates incrementally
+
+=== all 13 commits in range ===
+725e33f29 Embed WebKit in the native Browser sidebar
+13770817c Match oracle ordering of model-facing tools
+2a2b8f4ce Project native DeepSeek auth into worker tool readiness
+c6581db4d Match native Think disclosure while streaming and scrolling
+6210fd371 Open recorded workspace diffs from changed-file cards
+f9dd80e8d Render recorded changed files in the Web transcript
+49280afc1 Wire native workspace changes to Web turns
+861c7eb2a Apply native streaming transcript updates incrementally
+acfaf0f45 Stop workspace account maintenance from redrawing idle GPUI
+fed1403f6 Preserve worker tool metadata and typed sandbox rejections
+2df35dd16 Show pending approvals in workspace session rows
+642f45c30 Install the native permission plane in standalone Web
+b2188a1ad Use the live profile model for desktop session turns

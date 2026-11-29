@@ -1,0 +1,24 @@
+{
+  "acquired": false,
+  "acquisition_window_utc": [
+    "2026-11-29T14:29:06.760075Z",
+    "2026-11-29T14:32:07.076397Z"
+  ],
+  "distinct_owner_sequence": [
+    "lane=memory-base-light; pid=44126; acquired=2026-11-29T14:28:15Z",
+    "lane=hero-session-list-visual pid=48650 token=1795962550346315000; acquired=2026-11-29T14:29:55.336983Z",
+    "lane=stop-click-cancel-residual; pid=49445; acquired_at=2026-11-29T14:30:19.009340Z",
+    "lane=runtime-smoke-version-preview; pid=54053; acquired_at=2026-11-29T14:30:53Z",
+    "lane=terminal-basic-lifecycle-residual; pid=57383; acquired=2026-11-29T14:31:32Z",
+    "lane=bash-jobs-lifecycle-residual fleet58; pid=58543; acquired_at=2026-11-29T14:31:56.929396Z"
+  ],
+  "final_action": {
+    "action": "runtime_lock_timeout",
+    "utc": "2026-11-29T14:32:07.076397Z"
+  },
+  "generated_at": "2026-11-29T14:34:50.362023Z",
+  "lock": "/tmp/dsh58-runtime-lock",
+  "never_stole_lock": true,
+  "processes_launched": 0,
+  "runtime_result_status": "blocked-lock"
+}

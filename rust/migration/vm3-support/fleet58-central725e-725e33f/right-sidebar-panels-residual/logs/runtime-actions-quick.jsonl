@@ -1,0 +1,15 @@
+{"action": "ui_lock_acquired", "utc": "2026-11-29T14:36:13Z", "wait_seconds": 0.0}
+{"action": "launch", "pid": 88513, "utc": "2026-11-29T14:36:13Z"}
+{"action": "backend_ready", "exit": null, "ready": true, "utc": "2026-11-29T14:36:29Z"}
+{"action": "key", "code": 38, "mods": ["command down"], "utc": "2026-11-29T14:36:35Z"}
+{"action": "dock_probe", "attempt": 1, "changed": true, "utc": "2026-11-29T14:36:36Z"}
+{"action": "screenshot", "attempt": 1, "bytes": 1529171, "captured_at": "2026-11-29T14:36:36Z", "file": "screenshots/10-quick-start-guide.png", "sha256": "bca50d2388ee398fe4c8ab89e051a7580614c0986bc8dfbb5417859896e4b85e", "utc": "2026-11-29T14:36:36Z"}
+{"action": "click", "name": "more-tools-card-unobstructed", "utc": "2026-11-29T14:36:36Z", "x": 1290.0, "y": 723.0}
+{"action": "screenshot", "bytes": 1542407, "captured_at": "2026-11-29T14:36:38Z", "file": "screenshots/11-quick-more-tools-menu.png", "sha256": "6e0d1ee967a74cfcf003224ed5a95bce32a5a25f60aa687680be1bc3f3af2447", "utc": "2026-11-29T14:36:38Z"}
+{"action": "click", "name": "outside-menu-dismiss", "utc": "2026-11-29T14:36:38Z", "x": 790.0, "y": 540.0}
+{"action": "key", "code": 50, "mods": ["control down"], "utc": "2026-11-29T14:36:38Z"}
+{"action": "screenshot", "bytes": 1508490, "captured_at": "2026-11-29T14:36:40Z", "file": "screenshots/12-quick-first-terminal.png", "sha256": "8b5fdec5a143dfd880302fb803c1339394f193c8125600c05fecc59c10621fa7", "utc": "2026-11-29T14:36:40Z"}
+{"action": "key", "code": 17, "mods": ["command down"], "utc": "2026-11-29T14:36:40Z"}
+{"action": "screenshot", "bytes": 1509386, "captured_at": "2026-11-29T14:36:45Z", "file": "screenshots/13-quick-cmd-t-after-5s.png", "sha256": "7b43df21cac9ceec425c9d856808fe84f460c371ded5a2198bf7f437e53aa477", "utc": "2026-11-29T14:36:45Z"}
+{"action": "ui_lock_released", "utc": "2026-11-29T14:36:50Z"}
+{"action": "finish", "exit": 0, "runtime_state_removed": true, "utc": "2026-11-29T14:36:50Z"}

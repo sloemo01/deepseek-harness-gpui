@@ -1,0 +1,116 @@
+{
+  "event_count": 25,
+  "event_kinds": [
+    "permission/preset",
+    "sandbox/mode",
+    "approval/policy",
+    "agent/inbox/spliced",
+    "turn/start",
+    "agent/inbox/spliced",
+    "step/start",
+    "system/message",
+    "user/message",
+    "session/title",
+    "request/header",
+    "request/context",
+    "session/title-llm-request",
+    "session/title-llm-request",
+    "assistant/attempt",
+    "step/end",
+    "turn/end",
+    "agent/inbox/spliced",
+    "turn/start",
+    "agent/inbox/spliced",
+    "step/start",
+    "user/message",
+    "assistant/attempt",
+    "step/end",
+    "turn/end"
+  ],
+  "terminal_main_observed": true,
+  "terminal_outside_observed": true,
+  "tool_event_count": 0,
+  "rwe_call_count": 0,
+  "rwe_result_count": 0,
+  "rwe_call_counts": {
+    "read": 0,
+    "write": 0,
+    "edit": 0
+  },
+  "rwe_pairs": [],
+  "rwe_result_meta_values": [],
+  "has_any_rwe_presentation_meta": false,
+  "first_system": {
+    "content_count": 0,
+    "sections": [],
+    "text_length": 0,
+    "has_read_guidance": false,
+    "has_write_guidance": false,
+    "has_edit_guidance": false,
+    "text_prefix": ""
+  },
+  "wire_schema_properties": {
+    "read": [
+      "file_path",
+      "limit",
+      "offset"
+    ],
+    "write": [
+      "content",
+      "file_path",
+      "justification",
+      "sandbox_permissions"
+    ],
+    "edit": [
+      "file_path",
+      "justification",
+      "new_string",
+      "old_string",
+      "replace_all",
+      "sandbox_permissions"
+    ],
+    "bash": [
+      "command",
+      "description",
+      "justification",
+      "run_in_background",
+      "sandbox_permissions",
+      "timeoutMs",
+      "workdir"
+    ]
+  },
+  "probe_file_exists": false,
+  "probe_file_content": null,
+  "expected_final_content": "omega\nbeta\ndelta\n",
+  "filesystem_effect_matches": false,
+  "capped_read_result": {
+    "pair_count": 0,
+    "isError": null,
+    "has_output_capped_footer": false,
+    "has_showing_lines": false,
+    "text_tail": ""
+  },
+  "big_read_result": {
+    "pair_count": 0,
+    "isError": null,
+    "has_fs_too_large": false,
+    "text_prefix": ""
+  },
+  "astral_read_result": {
+    "pair_count": 0,
+    "isError": null,
+    "contains_replacement_char": false,
+    "text_length": 0,
+    "text_tail": ""
+  },
+  "outside_write_result": {
+    "pair_count": 0,
+    "target": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/file-rwe-tools-residual/outside-workspace-probe.txt",
+    "isError": null,
+    "text_prefix": "",
+    "has_sandbox_denial": false,
+    "outside_file_exists": false,
+    "outside_file_content": null
+  },
+  "poll_page_count": 4
+}

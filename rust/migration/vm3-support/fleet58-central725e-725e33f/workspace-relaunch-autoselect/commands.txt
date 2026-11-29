@@ -1,0 +1,7 @@
+git -C /Users/devin/repos/deepseek-harness-gpui log/diff/show (read-only exact-candidate static inspection)
+git diff 4265dcae..725e33f2 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-core/src/workspace/navigation.rs rust/apps/dsh-gpui/src/terminal.rs
+git grep -n 'dsh.sessions.current|client-local-storage' 725e33f2 -- rust/apps rust/crates
+git grep -ln 'restoration_plan|MainSelection' 725e33f2 -- rust/crates rust/apps
+shasum -a 256 /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui
+python3 relaunch_runtime_rpc.py   # deterministic RPC-seeded two-round relaunch probe; acquires /tmp/dsh58-runtime-lock, releases after kill
+screencapture -x -o -l<window_id> (per screenshot, from driver)

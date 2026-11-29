@@ -1,0 +1,70 @@
+    74	  const collapsedLeading = previewChevron
+    75	    ? (
+    76	      <>
+    77	        <span className={css.iconIdle}>{icon}</span>
+    78	        <IconChevronDownOutlineRegular className={clsx(chevronClassName, css.chevronHover)} />
+    79	      </>
+    80	    )
+    81	    : icon
+    82	  const leading = open
+    83	    ? <IconChevronUpOutlineRegular className={chevronClassName} />
+    84	    : collapsedLeading
+    85	
+    86	  return (
+    87	    <div className={clsx(css.root, className)} data-open={open || undefined}>
+    88	      <div className={css.header} data-disclosure-header data-has-accessory={!!headerAccessory || undefined}>
+    89	        <div
+    90	          className={clsx(css.row, rowClassName)}
+    91	          data-disclosure-row
+    92	          data-expandable={rowExpands || undefined}
+    93	          role={rowExpands ? 'button' : undefined}
+    94	          tabIndex={rowExpands ? 0 : undefined}
+    95	          aria-expanded={rowExpands ? open : undefined}
+    96	          onClick={rowExpands ? onToggle : undefined}
+    97	          onKeyDown={rowExpands ? toggleFromKeyboard : undefined}
+    98	        >
+    99	          {expandable && !rowExpands ? (
+   100	            <button
+   101	              type="button"
+   102	              className={clsx(css.leading, leadingClassName)}
+   103	              aria-label={title}
+   104	              aria-expanded={open}
+   105	              onClick={toggleFromLeading}
+   106	            >
+   107	              {leading}
+   108	            </button>
+   109	          ) : (
+   110	            <span className={clsx(css.leading, leadingClassName)}>
+   111	              {leading}
+   112	            </span>
+   113	          )}
+   114	          <TextShimmer active={running} className={contentClassName} contentClassName={contentLayoutClassName}>
+   115	            <TextShimmer className={clsx(css.title, titleClassName)}>{title}</TextShimmer>
+   116	            {(keepContentWhenOpen || !open) && collapsedContent}
+   117	          </TextShimmer>
+   118	        </div>
+   119	        {headerAccessory}
+   120	      </div>
+
+    37	export const TextShimmer = memo(function TextShimmer({ children, active = false, className, contentClassName }: TextShimmerProps) {
+    38	  const decorative = useContext(DecorativeCopy)
+    39	  if (decorative !== undefined) return <TextContent className={className}>{children}</TextContent>
+    40	  const content = typeof children === 'string' ? <TextContent>{children}</TextContent> : children
+    41	  return (
+    42	    <span className={clsx(css.root, className)} data-shimmer={active || undefined}>
+    43	      <DecorativeCopy.Provider value={false}>
+    44	        <span className={clsx(css.content, contentClassName)}>{content}</span>
+    45	      </DecorativeCopy.Provider>
+    46	      {active && (
+    47	        // React 18 forwards inert as an empty string; a boolean is dropped.
+    48	        <span className={css.decoration} aria-hidden="true" {...{ inert: '' }}>
+    49	          <span className={css.sweep}>
+    50	            <DecorativeCopy.Provider value>
+    51	              <span className={clsx(css.content, css.highlight, contentClassName)}>{content}</span>
+    52	            </DecorativeCopy.Provider>
+    53	          </span>
+    54	        </span>
+    55	      )}
+    56	    </span>
+    57	  )
+    58	})

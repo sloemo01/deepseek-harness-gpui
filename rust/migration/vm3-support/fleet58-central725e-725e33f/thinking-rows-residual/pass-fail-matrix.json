@@ -1,0 +1,112 @@
+{
+  "lane": "thinking-rows-residual",
+  "candidate": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "generated_at": "2026-11-29T14:31:45.810122Z",
+  "rows": [
+    {
+      "id": "D1",
+      "surface": "streaming Think row running-state propagation",
+      "verdict": "pass",
+      "overlap": "fixed at 725e33f2",
+      "evidence": "Row::Reasoning now carries running; browser projection marks only trailing block of a running assistant; production render passes it into reasoning_row_model."
+    },
+    {
+      "id": "D2",
+      "surface": "Think row shimmer, streaming clipping, sticky/body chrome",
+      "verdict": "fail",
+      "overlap": "residual; materially changed/partially fixed since fleet57",
+      "evidence": "Running fade, custom sweep, and pinned expanded header were added, but shimmer still covers only the summary rather than the complete oracle header, is not the oracle 105deg masked/steps/delayed sweep, streaming fade is an opaque overlay rather than a mask, and expanded body still lacks 4px vertical padding."
+    },
+    {
+      "id": "D3",
+      "surface": "nested Think disclosure reset across parent Turn folding",
+      "verdict": "fail",
+      "overlap": "residual",
+      "evidence": "Production state remains manual process_open_rows VecDeque keys with no disclosureReset generation; reset-capable u126a/state.rs remains test-only/byte-identical."
+    },
+    {
+      "id": "D5",
+      "surface": "running status shimmer, numerals, divider visibility",
+      "verdict": "fail",
+      "overlap": "residual",
+      "evidence": "u126a/running.rs byte-identical to fleet57: unconditional divider, plain label, no TextShimmer, no tabular numerals, no divider transition/conditional visibility."
+    },
+    {
+      "id": "D6",
+      "surface": "elapsed freeze while disconnected/paused",
+      "verdict": "fail",
+      "overlap": "residual",
+      "evidence": "main.rs still renders wall-clock Utc::now and the tick loop observes only session_running; no paused/disconnected input reaches render_running_status."
+    },
+    {
+      "id": "D7",
+      "surface": "animated running whale",
+      "verdict": "fail",
+      "overlap": "residual",
+      "evidence": "u126a/running.rs byte-identical: img(RUNNING_WHALE_ASSET) has no frame playback or reduced-motion/static-vector selection; REST_PATH remains declaration-only."
+    },
+    {
+      "id": "D8",
+      "surface": "presentation policy consumption",
+      "verdict": "fail",
+      "overlap": "residual",
+      "evidence": "completed_process_rows still accepts only rows/turns/session/open/locale and folds by manual open state; collapseTiming/foldedReplies/work-detail policy remain settings-row state only."
+    },
+    {
+      "id": "D9",
+      "surface": "Turn footer micro-transitions and shimmer primitive",
+      "verdict": "fail",
+      "overlap": "residual",
+      "evidence": "u131b/controls.rs byte-identical; footer chevron/color changes remain instantaneous, and text_shimmer remains an opacity overlay with zero production uses."
+    },
+    {
+      "id": "P1",
+      "surface": "pure reasoning text/summary preparation and paragraph transitions",
+      "verdict": "pass",
+      "overlap": "unchanged pass, re-verified at candidate",
+      "evidence": "first_line and latest_completed_paragraph_first_line implement oracle rules; candidate tests cover physical first line, blank-line whitespace, CRLF separator indexing, bold removal, hidden signatures, and settled expansion."
+    },
+    {
+      "id": "P2",
+      "surface": "elapsed duration fragments and closed-turn label decision",
+      "verdict": "pass",
+      "overlap": "unchanged",
+      "evidence": "completed_turn_rows still chooses stopped/failed/worked/took and suppresses durations for stopped/error states as before."
+    },
+    {
+      "id": "P3",
+      "surface": "running whale source asset bytes / REST_PATH equality",
+      "verdict": "pass",
+      "overlap": "unchanged",
+      "evidence": "RUNNING_WHALE_REST_PATH string still exactly matches oracle REST_PATH."
+    },
+    {
+      "id": "P4",
+      "surface": "closed Turn footer numeric fragment shaping",
+      "verdict": "pass",
+      "overlap": "unchanged",
+      "evidence": "duration_label_styled_text still uses code family plus tnum for numeric fragments and text family for prose."
+    },
+    {
+      "id": "P5",
+      "surface": "fresh binary manifest and sha256 hashes",
+      "verdict": "pass",
+      "overlap": "current candidate verified",
+      "evidence": "fleet58 manifest candidate matches 725e33f2; dsh and dsh-gpui sha256/size match manifest."
+    },
+    {
+      "id": "P6",
+      "surface": "terminal stopped/failed Turn always-open invariant",
+      "verdict": "pass",
+      "overlap": "unchanged",
+      "evidence": "completed_process_rows always_open still includes Error, Aborted, and Interrupted."
+    },
+    {
+      "id": "P7",
+      "surface": "expanded Think header pinning while scrolling",
+      "verdict": "pass",
+      "overlap": "newly fixed/changed at 725e33f2",
+      "evidence": "PinnedReasoning lays out a spacer plus independently prepainted/painted header clamped to the content-mask top until the reasoning end, matching the oracle sticky-header behavior structurally."
+    }
+  ]
+}

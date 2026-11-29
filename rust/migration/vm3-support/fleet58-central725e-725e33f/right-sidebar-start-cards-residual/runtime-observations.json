@@ -1,0 +1,18 @@
+{
+  "binary_manifest_built_at": "2026-11-29T14:26:27.184922+00:00",
+  "binary_preflight_verified_at": "2026-11-29T14:38:29Z",
+  "crosslane_corroboration": "crosslane-runtime-provenance.json; not this lane's launch and not required for static defects",
+  "generated_at": "2026-11-29T14:43:55Z",
+  "last_observed_lock_owner": "lane=bash-foreground-env-cwd pid=57498 acquired_at=2026-11-29T14:43:10.667050Z",
+  "lock_wait_abandoned_at": "2026-11-29T14:43:10Z",
+  "lock_wait_started_at": "2026-11-29T14:38:29Z",
+  "never_acquired_lock": true,
+  "never_launched_candidate": true,
+  "observed_lock_owners_in_actions_log": [
+    "memory-payload-node-attribution",
+    "workspace-ownership-race",
+    "commands-goal-plan-permission-residual"
+  ],
+  "own_runtime_status": "blocked_before_launch_by_runtime_serialization_lock_then_abandoned",
+  "runtime_waiter_process": "terminated before finalization; no lock ownership, no candidate process, no temp runtime tree remained"
+}

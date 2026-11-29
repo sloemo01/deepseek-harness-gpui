@@ -1,0 +1,104 @@
+[
+  {
+    "classification": "still residual at central725e; cancellation surface unchanged from fleet57 despite unrelated main/composer changes; new regression relative to fleet45",
+    "exact_candidate_evidence": [
+      "rust/apps/dsh-gpui/src/main.rs:3359-3509 opens the host $events stream and forwards ordinary emits only as HostEvent method $events",
+      "rust/apps/dsh-gpui/src/main.rs:7119-7192 handles $events for model/settings/goal/plugin/web/credentials invalidation but has no api-session/* branch",
+      "git grep -E \"api-session/status|handle_session_status\" 725e33f2... -- rust/apps/dsh-gpui/src has no matches (static/negative-grep-status-consumer.txt)",
+      "rust/apps/dsh-gpui/src/remote.rs:1689-1800 starts/consumes only the session/control projection stream",
+      "rust/crates/api/session-controller/src/units/u003/manager.rs:847-862 implements handle_session_status, but no app caller exists",
+      "manager.rs:742-762 handles session/control frames only as projection values and never calls handle_running",
+      "manager.rs:573-580 can apply summary.running only from list state; manager.rs:901-902 starts refresh on connection generation, so later live agent/status transitions are still not relayed",
+      "central725e projection_publication.rs:214-216 says ownership of agent/running facts remains in the wrapped runtime adapter; the post-fleet57 title projection does not supply running",
+      "main.rs:18955-19005 reads snapshot.running and main.rs:19083 places it into InputBarFacts; because the running bit is never relayed live, input_bar.rs:175 cannot derive primary_stops",
+      "runtime streaming screenshot saturated-stop count=0; click screen [1258, 960], window-relative [1098, 770], RGB [179, 200, 245], inside pale control=True; pale control bbox [1084, 748, 1115, 779] center [1099.5, 763.6016042780749]",
+      "durable outcome: turn_start_count=1, turn_end_count=0, assistant_interrupted=False, queue_removed=False, queued_user_message=False, turn2_started=False, elapsed_after_click=8.6s"
+    ],
+    "fleet45_overlap": "new regression since fleet45: fleet45 live streaming Stop click, queue preservation, and UI reset passed, and fleet45 remote.rs forwarded api-session/status; central725e still does not",
+    "fleet57_overlap": "still residual; input/session/control/remote/cancel files are byte-identical to fleet57, and the main/composer diff has zero cancellation/running/prompt-error surface-token hits",
+    "id": "SCC-2",
+    "oracle_refs": [
+      "packages/api/session-controller/src/client/index.ts:127-128 subscribes api-session/status and calls sessions.handleSessionStatus",
+      "packages/api/session-controller/src/index.ts:210-212 emits api-session/status from agent/status",
+      "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:376 derives primaryStops from running",
+      "InputBar.tsx:395-398 invokes stopAction when primaryStops"
+    ],
+    "runtime_reproduction": [
+      "Launch exact verified dsh-gpui in an isolated profile.",
+      "Submit STOPTEST primary prompt and wait for streaming model output.",
+      "Submit STOPTEST queued prompt; it is durably inserted at seq16.",
+      "Observe the composer primary control remains a pale up-arrow Send circle rather than saturated square Stop.",
+      "Click the only circular control at screen [1258, 960] / window-relative [1098, 770].",
+      "Actual: output continues after the click; no turn/end or interrupted assistant event through final collection 8.6s later; turn2 never starts; queue remains unconsumed. Expected: Stop control, turn1 aborted/user, queued turn starts, then composer resets idle."
+    ],
+    "severity": "critical user-visible cancellation regression",
+    "status": "open",
+    "title": "GPUI never receives api-session/status, so a streaming composer stays in idle-send state and exposes no operative Stop control",
+    "validation": "proven live at exact candidate and statically tied to missing oracle api-session/status forwarding; no alternate central725e running-bit relay exists"
+  },
+  {
+    "classification": "residual",
+    "exact_candidate_evidence": [
+      "rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:55-74 ports oracle promptError copy",
+      "git grep -E \"prompt_error|promptError|PromptErrorToastMachine|prompt_error_text\" 725e33f2... -- rust/apps has no matches",
+      "rust/crates/api/session-controller/src/units/u003/session.rs:625-631 correctly stores prompt_error op Stop; session.rs:137,401 expose it, but GPUI never consumes it",
+      "rust/apps/dsh-gpui/src/main.rs:13590-13593 stores cancellation failure in runtime.error",
+      "rust/apps/dsh-gpui/src/main.rs:19123-19124 hardcodes InputBarFacts notice/toast to None",
+      "rust/apps/dsh-gpui/src/main.rs:20136-20141 appends runtime.error as transcript Row::Error",
+      "rust/crates/api/session-controller/src/units/u003/wire.rs:126-129 Display formats code: message, reverse of oracle message (code)"
+    ],
+    "fleet45_overlap": "residual from fleet45/fleet57; central725e post-fleet57 profile-model, workspace, transcript, and browser work did not touch this routing surface",
+    "fleet57_overlap": "still residual; relevant cancellation/failure-routing files are byte-identical to fleet57 or mechanically untouched in main, and rust/apps still has no prompt_error consumer",
+    "id": "SCC-1",
+    "oracle_refs": [
+      "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:71 reads session.promptError",
+      "InputBar.tsx:131-141 derives toast copy including writer-held recovery copy and ordinary message (code)",
+      "InputBar.tsx:439-447 renders keyed Toast",
+      "packages/client/ui-conversation/src/client/apply.ts:262-266 swallows cancel rejection because promptError is the surface",
+      "packages/client/ui-conversation/src/client/service.ts:553-558 documents queue preservation and promptError failure surfacing",
+      "packages/api/session-controller/src/client/sessions/session.ts:371-388 stores stop failure in promptError"
+    ],
+    "reproduction": [
+      "Start a live ordinary GPUI session turn.",
+      "Force cancellation failure/rejection at the host/object layer (for example writer-held/session-in-use or an injected cancellation error).",
+      "Click the composer Stop control in a build where it is exposed.",
+      "Oracle expected: transient composer toast uses promptError copy; writer-held uses localized session-in-use recovery copy; no shell-created transcript error row.",
+      "Candidate actual by exact-source routing: failure goes to runtime.error, appears as transcript Row::Error in code: message order, and cannot appear as a composer toast because facts always pass toast: None."
+    ],
+    "severity": "user-visible failure-reporting defect",
+    "status": "open",
+    "title": "Stop/cancel failures still bypass the InputBar promptError toast and are rendered as shell transcript error rows with reversed copy",
+    "validation": "proven statically at exact candidate; live runtime in this lane could not reach cancellation because SCC-2 prevents Stop exposure, so this defect concerns the independent failure branch"
+  },
+  {
+    "classification": "new at central725e; introduced/exposed by the post-fleet57 live profile-model path; no fleet45 overlap",
+    "exact_candidate_evidence": [
+      "rust/crates/core/agent-loop/src/contracts.rs:707-709 documents PreparedModel::retry_policy as the resolved request-error retry policy",
+      "rust/crates/api/session-controller/src/units/u002/composer/profile_model.rs:104-106 serializes call.retry_policy directly",
+      "rust/crates/llm/llm/src/units/u085b/retry_policy.rs:96-121 serializes ResolvedRetryPolicy with flat initialDelayMs/maxDelayMs/jitterRatio fields",
+      "rust/crates/llm/llm-retry/src/units/u089a/mod.rs:199-203 passes that hook payload through resolve_retry_policy_json",
+      "rust/crates/llm/llm/src/units/u085b/retry_policy.rs:241 permits only mode/maxRetries/retryableCodes/backoff at the top level and :461-468 validates those keys, so the flat resolved initialDelayMs key is rejected",
+      "missing-credential-retry-policy-probe/session-events-excerpt.txt seq14 assistant/attempt is MISSING_CREDENTIAL, but seq16 turn/end is INVALID_RETRY_POLICY retryPolicy: unknown key initialDelayMs",
+      "auth-retry-policy-probe/session-events-excerpt.txt seq14 assistant/attempt is AUTH HTTP 401, but seq16 turn/end is again INVALID_RETRY_POLICY retryPolicy: unknown key initialDelayMs"
+    ],
+    "fleet45_overlap": "new: fleet45 did not contain this Rust live profile-model retry-policy path",
+    "fleet57_overlap": "new/changed at candidate: fleet57 composed the legacy NVIDIA adapter path for the validated route; central725e adds composer/profile_model.rs and routes profile model calls through LlmRuntime PreparedLlmCall retry_policy",
+    "id": "SCC-3",
+    "oracle_refs": [
+      "packages/core/agent/src/runtime-types.ts:385-390 types agent/request-error retryPolicy as ResolvedRetryPolicy",
+      "packages/core/agent-loop/src/agent.ts:544 forwards preparedCall.retryPolicy",
+      "packages/llm/llm/src/retry-policy.ts:81-97 defines the flat resolved policy shape",
+      "packages/llm/llm-retry/src/index.ts:191-224 consumes policy.mode/retryableCodes/maxRetries/maxDelayMs directly without reparsing it as provider config"
+    ],
+    "runtime_reproduction": [
+      "Launch exact verified dsh-gpui with the default deepseek-official route and no valid DEEPSEEK_API_KEY credential.",
+      "Submit any prompt.",
+      "Actual: assistant/attempt records the real MISSING_CREDENTIAL or AUTH failure, recovery then fails while reparsing the resolved policy, and turn/end reports INVALID_RETRY_POLICY unknown key initialDelayMs instead of the original failure/recovery decision.",
+      "Expected oracle behavior: llm-retry consumes the ResolvedRetryPolicy directly; non-retryable MISSING_CREDENTIAL/AUTH remains the durable failure cause."
+    ],
+    "severity": "high model-failure reporting/recovery regression",
+    "status": "open",
+    "title": "ProfileModel returns the oracle resolved retry-policy shape, but llm-retry reparses it as unresolved config and masks request failures as INVALID_RETRY_POLICY",
+    "validation": "proven live twice at exact candidate in preserved probes and statically tied to the exact shape mismatch; the successful NVIDIA measurement avoided this only because its request did not error before the cancellation probe"
+  }
+]

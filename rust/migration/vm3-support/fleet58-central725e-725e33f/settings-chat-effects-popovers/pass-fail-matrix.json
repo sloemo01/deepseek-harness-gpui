@@ -1,0 +1,196 @@
+{
+ "generated_at": "2026-11-29T14:36:32Z",
+ "candidate": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+ "oracle": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+ "rows": [
+  {
+   "check": "binary freshness: manifest exact candidate and sha256/size for dsh,dsh-gpui",
+   "status": "pass",
+   "evidence": "runtime/binary-verification.json"
+  },
+  {
+   "check": "immutable exact-candidate/oracle inspection; no checkout mutation",
+   "status": "pass",
+   "evidence": "static/oracle-identity.json; generate_static.py"
+  },
+  {
+   "check": "chat settings copy parity across 8 locales",
+   "status": "pass",
+   "evidence": "copy-diff-summary.json chat-settings total_diffs=0"
+  },
+  {
+   "check": "theme copy parity across 8 locales",
+   "status": "pass",
+   "evidence": "copy-diff-summary.json theme total_diffs=0"
+  },
+  {
+   "check": "shortcuts copy parity across 8 locales",
+   "status": "pass",
+   "evidence": "copy-diff-summary.json shortcuts total_diffs=0"
+  },
+  {
+   "check": "action cards settings copy parity across 8 locales",
+   "status": "pass",
+   "evidence": "copy-diff-summary.json actioncards total_diffs=0"
+  },
+  {
+   "check": "session log settings copy parity across 8 locales",
+   "status": "pass",
+   "evidence": "copy-diff-summary.json sessionlog total_diffs=0"
+  },
+  {
+   "check": "permission settings copy parity across 8 locales",
+   "status": "pass",
+   "evidence": "copy-diff-summary.json permission total_diffs=0"
+  },
+  {
+   "check": "current-session permission access popup copy parity across 8 locales",
+   "status": "pass",
+   "evidence": "copy-diff-summary.json permission-access total_diffs=0"
+  },
+  {
+   "check": "Enter behavior settings copy parity across 8 locales",
+   "status": "pass",
+   "evidence": "copy-diff-summary.json enterbehavior total_diffs=0"
+  },
+  {
+   "check": "settings General dictionary exact parity",
+   "status": "fail",
+   "evidence": "locale-diff.json; 5 rust-only group keys/locale, 40 direct copy diffs",
+   "defect": "F58-SCE-D18"
+  },
+  {
+   "check": "settings General oracle slot/group order",
+   "status": "fail",
+   "evidence": "row-order.json; candidate visual order and rust-only groups diverge",
+   "defect": "F58-SCE-D19"
+  },
+  {
+   "check": "transcriptView setting affects production transcript grouping/filtering",
+   "status": "fail",
+   "evidence": "static/exact-refs.json; policy-aware u115a/view.rs unwired",
+   "defect": "F58-SCE-D1"
+  },
+  {
+   "check": "collapseTiming setting affects production transcript collapse behavior",
+   "status": "fail",
+   "evidence": "static/exact-refs.json; production row renderer has no policy input",
+   "defect": "F58-SCE-D2"
+  },
+  {
+   "check": "foldedReplies setting affects production transcript replies",
+   "status": "fail",
+   "evidence": "static/exact-refs.json; production row renderer has no policy input",
+   "defect": "F58-SCE-D3"
+  },
+  {
+   "check": "content font size affects user bubble and assistant outer row",
+   "status": "fail",
+   "evidence": "transcript.rs fixed 14/22 and 14/24 rows",
+   "defect": "F58-SCE-D4"
+  },
+  {
+   "check": "inline Markdown code uses configured code font size/family in normal inline flow",
+   "status": "fail",
+   "evidence": "markdown_view.rs inline highlight/top-level fallback and primitive fixed monospace sizes",
+   "defect": "F58-SCE-D5"
+  },
+  {
+   "check": "comma-separated font fallback lists survive to rendering",
+   "status": "fail",
+   "evidence": "main.rs configured_family split(\",\").next()",
+   "defect": "F58-SCE-D6"
+  },
+  {
+   "check": "linkOpening controls assistant Markdown link destination",
+   "status": "fail",
+   "evidence": "transcript.rs markdown_document(text, None, cx)",
+   "defect": "F58-SCE-D7"
+  },
+  {
+   "check": "transcript/link/performance/Enter writes publish oracle-optimistic shared values",
+   "status": "fail",
+   "evidence": "main.rs direct RPC/persist-only paths and authoritative composer read",
+   "defect": "F58-SCE-D8"
+  },
+  {
+   "check": "transcript and Enter mutations carry expectedRevision fencing",
+   "status": "fail",
+   "evidence": "main.rs positional two-argument RPCs omit revision",
+   "defect": "F58-SCE-D9"
+  },
+  {
+   "check": "/permission popupSelect command surface exists",
+   "status": "fail",
+   "evidence": "logs/static-grep.txt zero popupSelect/command.decorate matches",
+   "defect": "F58-SCE-D10"
+  },
+  {
+   "check": "permission risk confirmation has oracle modal autofocus/containment/restoration",
+   "status": "fail",
+   "evidence": "u147b/view.rs focuses same picker handle; no modal containment implementation",
+   "defect": "F58-SCE-D11"
+  },
+  {
+   "check": "permission compact narrow-composer mode can activate",
+   "status": "fail",
+   "evidence": "main.rs construction/projection passes compact:false",
+   "defect": "F58-SCE-D12"
+  },
+  {
+   "check": "settings permission errors replace row description as alert",
+   "status": "fail",
+   "evidence": "main.rs appends separate error child below picker",
+   "defect": "F58-SCE-D13"
+  },
+  {
+   "check": "linkOpening/performance rows expose oracle named-option popovers",
+   "status": "fail",
+   "evidence": "settings_button click-only cycles values",
+   "defect": "F58-SCE-D14"
+  },
+  {
+   "check": "language/transcript/Enter popovers implement oracle keyboard/focus semantics",
+   "status": "fail",
+   "evidence": "click/focus-only row implementations",
+   "defect": "F58-SCE-D15"
+  },
+  {
+   "check": "Enter behavior menu dismisses on outside pointer down",
+   "status": "fail",
+   "evidence": "enter_behavior.rs lacks on_mouse_down_out; transcript row contrast present",
+   "defect": "F58-SCE-D16"
+  },
+  {
+   "check": "font family rows are editable inputs with normalization/commit path",
+   "status": "fail",
+   "evidence": "u138a/rows.rs family_row static value/placeholder",
+   "defect": "F58-SCE-D17"
+  },
+  {
+   "check": "theme persistence helper revisioned and applies theme snapshot locally",
+   "status": "pass",
+   "evidence": "main.rs persist_settings_ops 7732-7744 and apply_theme_snapshot 7897-7914"
+  },
+  {
+   "check": "turn/reply copy feedback preserves oracle per-item active-copy guard",
+   "status": "pass",
+   "evidence": "main.rs copy turn 20291-20315; copy_question_reply 19431-19447"
+  },
+  {
+   "check": "fleet57\u2192fleet58 scoped delta introduces no additional settings/copy/popover regression",
+   "status": "pass",
+   "evidence": "static/fleet57-to-candidate-scoped.diff inspected; changes are streaming/reasoning/trajectory/browser-shell only"
+  },
+  {
+   "check": "runtime GUI launch/interaction",
+   "status": "blocked",
+   "evidence": "runtime/lock-acquisition.json; /tmp/dsh58-runtime-lock held by another lane; no process launched, no lock stolen"
+  }
+ ],
+ "counts": {
+  "pass": 13,
+  "fail": 19,
+  "blocked": 1
+ }
+}

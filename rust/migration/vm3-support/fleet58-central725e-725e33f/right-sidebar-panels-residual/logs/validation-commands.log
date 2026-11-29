@@ -1,0 +1,12 @@
+# exact high-level validation commands; driver scripts in driver/ contain the serialized subprocess/env details
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/right-sidebar-panels-residual/driver/static_validate.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/right-sidebar-panels-residual/driver/outer_run.py
+# outer_run.py executed, while holding /tmp/dsh58-runtime-lock:
+python3 driver/runtime_validate_inner.py
+python3 driver/postprocess_crops.py
+python3 driver/quick_more_terminal_probe_inner.py
+python3 driver/postprocess_quick_crops.py
+# binary launch inside the probe: /Users/devin/dsh-fleet58-runtime/dsh-gpui with HOME/DSH_HOME isolated under /tmp and DSH_DESKTOP_HOST=/Users/devin/dsh-fleet58-runtime/dsh
+# Browser right-panel crop commands:
+ffmpeg -y -loglevel error -i screenshots/04-browser-open-initial.png -vf crop=576:820:864:190 screenshots/04a-browser-initial-right576.png
+ffmpeg -y -loglevel error -i screenshots/04b-browser-example-after-5s.png -vf crop=576:820:864:190 screenshots/04c-browser-example-right576.png

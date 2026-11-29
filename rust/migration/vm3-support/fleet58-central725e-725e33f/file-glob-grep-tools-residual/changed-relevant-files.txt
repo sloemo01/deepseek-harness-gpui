@@ -1,0 +1,25 @@
+# Relevant files changed 4265dca..725e33f
+rust/apps/dsh/src/desktop_remote.rs
+rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs
+rust/crates/boot/app-boot/src/units/u093a/deepseek_auth_bridge.rs
+rust/crates/boot/app-boot/src/units/u093a/mod.rs
+rust/crates/cordis/src/js_bridge/mod.rs
+rust/crates/cordis/src/js_bridge/node_worker.rs
+rust/crates/core/tools/src/units/u022a/js_mirror.rs
+rust/crates/core/tools/src/units/u022a/mod.rs
+
+# Relevant files byte-identical
+CHANGED   rust/crates/cordis/src/js_bridge/node_worker.rs
+CHANGED   rust/crates/core/tools/src/units/u022a/js_mirror.rs
+CHANGED   rust/crates/core/tools/src/units/u022a/mod.rs
+UNCHANGED rust/crates/core/tools/src/units/u022b/pipeline.rs
+UNCHANGED rust/crates/core/tool-executor-native/src/units/u024a/mod.rs
+CHANGED   rust/apps/dsh/src/desktop_remote.rs
+UNCHANGED rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+CHANGED   rust/crates/boot/app-boot/src/units/u093a/mod.rs
+CHANGED   rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs
+UNCHANGED rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+UNCHANGED rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs
+UNCHANGED rust/crates/client/ui-tool/src/units/u127a/render.rs
+UNCHANGED rust/crates/client/ui-tool/src/units/u127a/cards.rs
+UNCHANGED rust/crates/session/working-directory/src/units/u030c/service.rs

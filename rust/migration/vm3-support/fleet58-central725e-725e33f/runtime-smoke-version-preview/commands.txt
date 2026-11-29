@@ -1,0 +1,27 @@
+# Exact commands/scripts used by this lane (artifact-relative paths unless absolute)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/runtime-smoke-version-preview
+cp /Users/devin/dsh-fleet58-runtime/build-manifest.json build-manifest-copy.json
+python3 static_validate.py > static-validate.stdout.json 2> static-validate.stderr.log
+# static_validate.py uses exact-source reads:
+git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:<path>
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 725e33f29b3c3e336fa9aade145c7de68d95701b:<path>
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+clang -O2 -o /tmp/dsh58-rsvp-lock-wrapper lock-wrapper.c
+/tmp/dsh58-rsvp-lock-wrapper > run-validation.stdout.log 2> run-validation.stderr.log
+# lock-wrapper.c atomically mkdirs /tmp/dsh58-runtime-lock, writes owner/pid, then execs run_validation_prelocked.py in the same pid.
+# run_validation_prelocked.py verifies sha256/size of /Users/devin/dsh-fleet58-runtime/dsh{,-gpui} while holding the already-acquired mkdir lock, then probes:
+/Users/devin/dsh-fleet58-runtime/dsh --version
+/Users/devin/dsh-fleet58-runtime/dsh -V
+/Users/devin/dsh-fleet58-runtime/dsh custom --version
+(cd isolated-version-project && /Users/devin/dsh-fleet58-runtime/dsh --version)
+DSH_RUNTIME_VERSION=9.9.9-oracle-mismatch-probe /Users/devin/dsh-fleet58-runtime/dsh --version
+# Authoritative GUI run: launch /Users/devin/dsh-fleet58-runtime/dsh-gpui from /Users/devin/dsh-central-baea (HEAD exactly 725e33f29b3c3e336fa9aade145c7de68d95701b) with fresh isolated HOME/profile/instance state and no shared legacy-plugin-payload cache; the payload materializes fresh inside lane temp and is removed afterward.
+python3 analyze_runtime.py > analyze-runtime.stdout.json 2> analyze-runtime.stderr.log
+python3 analyze_behavior.py
+python3 finalize58.py
+
+# Additional exact-source delta evidence:
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/crates/client/ui-settings-models/src/units/u155c rust/apps/dsh-gpui/src/main.rs rust/apps/dsh/src/config.rs rust/apps/dsh/src/main.rs rust/crates/boot/app-boot/src/units/u093a/compatibility.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/crates/client/ui-settings-models/src/units/u155c rust/apps/dsh-gpui/src/main.rs rust/apps/dsh/src/config.rs rust/apps/dsh/src/main.rs rust/crates/boot/app-boot/src/units/u093a/compatibility.rs
+git -C /Users/devin/dsh-central-baea rev-parse HEAD
+rm -f /tmp/dsh58-rsvp-lock-wrapper

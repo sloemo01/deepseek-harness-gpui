@@ -1,0 +1,80 @@
+   31	export function TurnUsagePanel({ usage, t }: TurnUsagePanelProps) {
+   32	  const { open, setOpen, rootRef, panelRef, anchorName } = useStatDialog()
+   33	
+   34	  const cacheHit = usage.cacheReadTokens === undefined
+   35	    ? null
+   36	    : formatCacheHitPercent(usage.cacheReadTokens, usage.totalTokens - usage.outputTokens, 1)
+   37	  const total = formatCompactCount(usage.totalTokens, t)
+   38	  const routes = usage.routes?.map(route => `${route.provider}/${route.model}`).join(', ') ?? ''
+   39	
+   40	  return (
+   41	    <span ref={rootRef} style={{ anchorName }} className={css.root}>
+   42	      <button
+   43	        type="button"
+   44	        className={css.trigger}
+   45	        aria-haspopup="dialog"
+   46	        aria-expanded={open}
+   47	        onClick={() => { setOpen(!open) }}
+   48	      >
+   49	        <IconDatabaseOutlineRegular />
+   50	        <span className={css.label}>{t('message.turnUsage.consumed', { total })}</span>
+   51	      </button>
+   52	      {open && createPortal(
+   53	        <div
+   54	          ref={panelRef}
+   55	          className={dialogCss.panel}
+   56	          role="dialog"
+   57	          aria-label={t('message.turnUsage.title')}
+   58	          style={{ positionAnchor: anchorName }}
+   59	        >
+   60	          <div className={dialogCss.title}>
+   61	            <span className={dialogCss.titleLabel}>
+   62	              <IconDatabaseOutlineRegular />
+   63	              {t('message.turnUsage.title')}
+   64	            </span>
+   65	            <span className={dialogCss.titleValue}>{formatExactCount(usage.totalTokens, t)}</span>
+   66	          </div>
+   67	          <div className={dialogCss.titleRule} aria-hidden />
+   68	          <dl className={dialogCss.details} data-turn-usage-details>
+   69	            {routes !== '' && (
+   70	              <>
+   71	                <dt>{t('message.turnUsage.model')}</dt>
+   72	                <dd className={dialogCss.route}>{routes}</dd>
+   73	              </>
+   74	            )}
+   75	            {cacheHit !== null && (
+   76	              <>
+   77	                <dt>{t('message.turnUsage.cacheHit')}</dt>
+   78	                <dd>{`${cacheHit}%`}</dd>
+   79	              </>
+   80	            )}
+   81	            <dt>{t('message.turnUsage.input')}</dt>
+   82	            <dd>{formatExactCount(usage.uncachedInputTokens, t)}</dd>
+   83	            {usage.cacheReadTokens !== undefined && (
+   84	              <>
+   85	                <dt>{t('message.turnUsage.cacheRead')}</dt>
+   86	                <dd>{formatExactCount(usage.cacheReadTokens, t)}</dd>
+   87	              </>
+   88	            )}
+   89	            {usage.cacheWriteTokens !== undefined && (
+   90	              <>
+   91	                <dt>{t('message.turnUsage.cacheWrite')}</dt>
+   92	                <dd>{formatExactCount(usage.cacheWriteTokens, t)}</dd>
+   93	              </>
+   94	            )}
+   95	            <dt>{t('message.turnUsage.output')}</dt>
+   96	            <dd>
+   97	              {formatExactCount(usage.outputTokens, t)}
+   98	              {usage.reasoningTokens !== undefined && (
+   99	                <span className={dialogCss.reasoning}>
+  100	                  {t('message.turnUsage.reasoning', { tokens: formatExactCount(usage.reasoningTokens, t) })}
+  101	                </span>
+  102	              )}
+  103	            </dd>
+  104	          </dl>
+  105	        </div>,
+  106	        document.body,
+  107	      )}
+  108	    </span>
+  109	  )
+  110	}

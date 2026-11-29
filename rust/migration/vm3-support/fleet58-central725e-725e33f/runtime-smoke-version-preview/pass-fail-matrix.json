@@ -1,0 +1,102 @@
+[
+  {
+    "check": "manifest candidate exact",
+    "evidence": "candidate_match=True built_at=2026-11-29T14:26:27.184922+00:00",
+    "result": "pass"
+  },
+  {
+    "check": "binary sha256/size freshness",
+    "evidence": "dsh sha256=2aa1f7631932\u2026 match=True; dsh-gpui sha256=fb7cb4cc59fa\u2026 match=True",
+    "result": "pass"
+  },
+  {
+    "check": "runtime serialization lock discipline",
+    "evidence": "lock_acquired=2026-11-29T14:30:53.503247Z; lock_released=2026-11-29T14:31:32.435540Z",
+    "result": "pass"
+  },
+  {
+    "check": "dsh --version exact oracle output",
+    "evidence": "{'exact_expected': True, 'exit_code': 0, 'stderr': '', 'stdout': '0.2.3-alpha.2\\n'}",
+    "result": "pass"
+  },
+  {
+    "check": "dsh -V exact oracle output",
+    "evidence": "{'exact_expected': True, 'exit_code': 0, 'stderr': '', 'stdout': '0.2.3-alpha.2\\n'}",
+    "result": "pass"
+  },
+  {
+    "check": "profile-shorthand launcher-position --version",
+    "evidence": "{'exact_expected': True, 'exit_code': 0, 'stderr': '', 'stdout': '0.2.3-alpha.2\\n'}",
+    "result": "pass"
+  },
+  {
+    "check": "--version does not load project .env",
+    "evidence": "{'exact_expected': True, 'exit_code': 0, 'stderr': '', 'stdout': '0.2.3-alpha.2\\n'}",
+    "result": "pass"
+  },
+  {
+    "check": "DSH_RUNTIME_VERSION oracle mismatch",
+    "evidence": "stdout='9.9.9-oracle-mismatch-probe\\n'; oracle expected '0.2.3-alpha.2\\n'",
+    "result": "fail"
+  },
+  {
+    "check": "GPUI launch/no crash/backend ready",
+    "evidence": "backend_ready_poll=False backend_ready_final_in_stderr=True panic=False launched=2026-11-29T14:30:53.603862Z",
+    "result": "pass"
+  },
+  {
+    "check": "window geometry",
+    "evidence": "{'h': 820, 'w': 1280, 'x': 160, 'y': 190}",
+    "result": "pass"
+  },
+  {
+    "check": "clean boot/first observable paint",
+    "evidence": "screenshots=15; early captures 00-03 plus settled series; final stderr has backend Ready=True",
+    "result": "pass"
+  },
+  {
+    "check": "startup session installation / preview modal presence",
+    "evidence": "modal_present_initial=True detected_from=screenshots/04w-03s-waiting-preview-modal.png",
+    "result": "pass"
+  },
+  {
+    "check": "preview modal atomicity/compositing",
+    "evidence": "initial mask_fraction=0.5832831554878048; one mask+dialog composited together in capture",
+    "result": "pass"
+  },
+  {
+    "check": "preview copy exactness in source and visible content",
+    "evidence": "static-analysis.json exact_literal_match for title/body/continue/error; screenshots show matching title/paragraphs/Continue",
+    "result": "pass"
+  },
+  {
+    "check": "preview modal initial content completeness",
+    "evidence": "initial_primary=False after_scroll_primary=True",
+    "result": "fail"
+  },
+  {
+    "check": "implicit dismissal blocked (Escape/backdrop)",
+    "evidence": "escape=True backdrop=True",
+    "result": "pass"
+  },
+  {
+    "check": "keyboard containment/inert underlay",
+    "evidence": "enter_changed_underlay=True modal_after_enter=True",
+    "result": "fail"
+  },
+  {
+    "check": "positive acknowledgement/dismissal path",
+    "evidence": "modal_gone_after_continue=True",
+    "result": "pass"
+  },
+  {
+    "check": "reduced-motion modal behavior",
+    "evidence": "reduce_motion hardcoded false at line 8692",
+    "result": "fail"
+  },
+  {
+    "check": "runtime cleanup",
+    "evidence": "runtime_state_removed=True final_exit=-15",
+    "result": "pass"
+  }
+]

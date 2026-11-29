@@ -1,0 +1,57 @@
+{
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "generated_at": "2026-11-29T14:35:31.760654Z",
+  "queries": {
+    "main_escape_refs": {
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -nE escape_key_down|close_drawer_surface|capture_key_down\\(cx\\.listener\\(Self::shortcut_key_down\\)\\)|on_key_down\\(cx\\.listener\\(Self::escape_key_down\\)\\) 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src/main.rs",
+      "exit_code": 0,
+      "lines": [
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs:9603:    fn escape_key_down(",
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs:9610:            self.close_drawer_surface(window, cx);",
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs:10716:        self.close_drawer_surface(window, cx);",
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs:10719:    fn close_drawer_surface(&mut self, window: &mut Window, cx: &mut Context<Self>) {",
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs:20900:            .capture_key_down(cx.listener(Self::shortcut_key_down))",
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs:20901:            .on_key_down(cx.listener(Self::escape_key_down))"
+      ],
+      "stderr": ""
+    },
+    "native_cancel_and_escape_symbols": {
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -nE cancel_session_prompt|session\\.cancel\\(\\)|\\.cancel\\(\\)\\.await|EscapeShortcut|StopSequence|response\\.stop 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui rust/crates/client",
+      "exit_code": 0,
+      "lines": [
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs:13590:            if let Err(error) = session.cancel().await {",
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs:17672:                                    .spawn(async move { connection.cancel().await });",
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/remote-connection/src/units/u134c/connection_controller.rs:436:        controller.cancel().await;",
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:397:        id: \"response.stop\",",
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:10:use super::stop::{StopSequence, StopTarget};",
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:75:pub struct EscapeShortcut {",
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:76:    sequence: StopSequence,",
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:80:impl EscapeShortcut {",
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:84:            sequence: StopSequence::new(Arc::new(move || interval_ms), Arc::new(|| {})),",
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:162:        let mut shortcut = EscapeShortcut::new(Duration::from_millis(800), Arc::new(Binding));",
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u121c/stop.rs:30:pub struct StopSequence {",
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u121c/stop.rs:36:impl StopSequence {",
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u121c/stop.rs:150:        let sequence = StopSequence::new(",
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u121c/stop.rs:174:        let sequence = StopSequence::new(",
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u121c/stop.rs:188:        let sequence = StopSequence::new(Arc::new(|| 100), Arc::new(|| {}));",
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-primitives/src/units/u146c/drag.rs:175:        session.cancel();",
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:59:/// `response.stop` stays after the other fixed input actions.",
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:62:        id == \"response.stop\",",
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/web/src/browser_app.rs:4120:async fn cancel_session_prompt(state: ShellState) {",
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/web/src/browser_app.rs:6371:                    wasm_bindgen_futures::spawn_local(cancel_session_prompt(key_state));",
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/web/src/browser_app.rs:8864:                    (\"response.stop\", \"conversation\", \"input.stop\", \"Esc Esc\"),"
+      ],
+      "stderr": ""
+    },
+    "native_fixed_input_observers": {
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -nE observeFixedInput|observe_fixed_input|fixed_stop_shortcut|stop_sequence_ms|data-conversation-session|data-conversation-region 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui rust/crates/client",
+      "exit_code": 0,
+      "lines": [
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/shortcuts/src/units/u144a/mod.rs:27:    pub stop_sequence_ms: u32,",
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/shortcuts/src/units/u144a/mod.rs:33:            stop_sequence_ms: 500,",
+        "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:395:pub fn fixed_stop_shortcut() -> FixedShortcutSpec {"
+      ],
+      "stderr": ""
+    }
+  }
+}

@@ -1,0 +1,15 @@
+$ mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/double-escape-cancel-residual
+$ cat /Users/devin/dsh-fleet58-runtime/build-manifest.json
+$ shasum -a 256 /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui
+$ stat -f '%N %Sm %z' /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui
+$ cp fleet57 helper scripts into lane artifact directory and mechanically rewrite lane/commit/runtime paths; no product source edited
+$ python3 static_validate.py
+$ python3 exact-source comparison generator (native/browser hunk hashes)
+$ python3 run-runtime.py  # NVIDIA_NIM_API_KEY bound as a secret in process environment; no secret written to artifacts
+$ git grep exact-candidate integration symbols (recorded in exact-source-integration-grep.json)
+$ cp invalid first runtime artifacts as invalid-retry-run1-* (model turn ended INVALID_RETRY_POLICY before probe)
+$ edit artifact-only run-runtime.py seed overlay to use explicit NVIDIA provider/default model; no product source edited
+$ python3 run-runtime.py  # corrected NVIDIA overlay; NVIDIA_NIM_API_KEY and NVIDIA_API_KEY secret-bound, no secret written
+$ python3 analyze_runtime.py
+$ python3 write_reports.py
+$ python3 - <<PY  # refresh artifact-hashes.json after evidence transparency note

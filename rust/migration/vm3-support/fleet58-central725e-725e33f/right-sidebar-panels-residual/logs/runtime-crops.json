@@ -1,0 +1,81 @@
+{
+  "window_metrics": {
+    "height": 820,
+    "width": 1280,
+    "x": 160,
+    "y": 190
+  },
+  "right_x": 864,
+  "entries": [
+    {
+      "file": "screenshots/02a-more-menu-right576.png",
+      "sha256": "b02358ee9b0db354011e83841a6c4e11464058c614741b18a04fea7cec97dc65",
+      "bytes": 49537,
+      "crop": [
+        864,
+        190,
+        1440,
+        1010
+      ],
+      "created_at": "2026-11-29T14:36:13Z"
+    },
+    {
+      "file": "screenshots/03a-shell-menu-right576.png",
+      "sha256": "9b4f552977c13120e8e31247e67783eb05a88d1ea14d84ae3d8cd931380c3005",
+      "bytes": 45568,
+      "crop": [
+        864,
+        190,
+        1440,
+        1010
+      ],
+      "created_at": "2026-11-29T14:36:13Z"
+    },
+    {
+      "file": "screenshots/06a-terminal-blank-right576.png",
+      "sha256": "9f658b6cbafbed21d8d7afa86ed17d505ecc9f58cf9dea83edc4c0beec66976d",
+      "bytes": 20808,
+      "crop": [
+        864,
+        190,
+        1440,
+        1010
+      ],
+      "created_at": "2026-11-29T14:36:13Z"
+    },
+    {
+      "file": "screenshots/07a-shell-echo-right576.png",
+      "sha256": "07c0fbcf1d851c029c067ea2f638ec5aa991bfd6569e8d7e41b6b599b660a9a7",
+      "bytes": 24629,
+      "crop": [
+        864,
+        190,
+        1440,
+        1010
+      ],
+      "created_at": "2026-11-29T14:36:13Z"
+    },
+    {
+      "file": "screenshots/08a-cmd-t-readonly-right576.png",
+      "sha256": "f475d6b37f4dc2a4b84ddaad0f05a05b7b8a521d3336bd09a54ea7b8a7b53fba",
+      "bytes": 26988,
+      "crop": [
+        864,
+        190,
+        1440,
+        1010
+      ],
+      "created_at": "2026-11-29T14:36:13Z"
+    },
+    {
+      "file": "screenshots/01a-start-guide-right576.png",
+      "sha256": "109882329b7a0cb3e6c158ff269afc9cdb1ceee0566ff44f994492c1ce1a5cc7",
+      "bytes": 40985
+    },
+    {
+      "file": "screenshots/01b-guide-cards-zoom.png",
+      "sha256": "42452b6ce08524423106655ee83038bfffcc7c2b64c5bfa54d8dc0d9c5dc2239",
+      "bytes": 25674
+    }
+  ]
+}

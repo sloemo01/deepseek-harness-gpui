@@ -1,0 +1,108 @@
+--- lines 729-753 ---
+  729	            self.props.variant == ConversationPresentation::Embedded,
+  730	        );
+  731	        let hero = self.props.variant == ConversationPresentation::Hero;
+  732	        let popover_viewport = PopoverViewport::new(
+  733	            f32::from(window.viewport_size().width),
+  734	            f32::from(window.viewport_size().height),
+  735	        );
+  736	        let placeholder = input_placeholder(&language, facts, &decision);
+  737	        let hint = claim_hint(&language, facts);
+  738	        let primary_label = l10n::t(&language, decision.primary_label_key, &[]);
+  739	        let stop_label = l10n::t(&language, "input.stop", &[]);
+  740	        let command_label = l10n::t(&language, "input.commands", &[]);
+  741	
+  742	        let composer_text = cx.theme().typography.composer();
+  743	        let mut root = div()
+  744	            .flex()
+  745	            .flex_col()
+  746	            .items_center()
+  747	            .w_full()
+  748	            .pb(px(if hero { 0.0 } else { 4.0 }))
+  749	            .px(px(axis.side_clearance))
+  750	            .text_size(px(composer_text.size))
+  751	            .line_height(px(composer_text.line_height))
+  752	            .text_color(palette.alias_label_primary)
+  753	            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+
+--- lines 872-896 ---
+  872	                        window.prevent_default();
+  873	                        cx.stop_propagation();
+  874	                        cx.emit(InputBarEvent::RequestWorkspace);
+  875	                    }
+  876	                }));
+  877	        } else {
+  878	            input = input.child(self.editor.clone());
+  879	        }
+  880	        if let Some(hint) = hint {
+  881	            input = input.child(div().text_color(palette.alias_label_caption).child(hint));
+  882	        }
+  883	
+  884	        let mut grow = div().relative().child(input);
+  885	        if let Some(placeholder_element) = placeholder_element {
+  886	            let mut placeholder_box = div()
+  887	                .absolute()
+  888	                .top(px(4.0))
+  889	                .right(px(8.0))
+  890	                .left(px(14.0))
+  891	                .text_color(palette.alias_label_caption)
+  892	                .overflow_hidden()
+  893	                .child(placeholder_element);
+  894	            placeholder_box = if hero {
+  895	                placeholder_box.max_h(px(composer_text.line_height * 2.0))
+  896	            } else {
+
+--- lines 1023-1047 ---
+ 1023	                InputBarSlot::Activity,
+ 1024	                decision.locked,
+ 1025	                popover_viewport,
+ 1026	                cx,
+ 1027	            )
+ 1028	        } else {
+ 1029	            None
+ 1030	        };
+ 1031	        let control_gap = if axis.composer_card_max_width <= 560.0 {
+ 1032	            8.0
+ 1033	        } else {
+ 1034	            composer_metrics::ROW_GAP
+ 1035	        };
+ 1036	
+ 1037	        let mut add = Self::circular_button(
+ 1038	            "composer-add",
+ 1039	            command_label,
+ 1040	            decision.locked,
+ 1041	            false,
+ 1042	            false,
+ 1043	            cx,
+ 1044	        )
+ 1045	        .child(icon("plus-outline").weight(IconWeight::Medium).size(14.0));
+ 1046	        if !decision.locked {
+ 1047	            add = add.on_click(cx.listener(|_, _, _, cx| {
+
+--- lines 1172-1196 ---
+ 1172	        card = card.child(control_row);
+ 1173	        root = root.child(card);
+ 1174	
+ 1175	        let dock = if self.props.variant == ConversationPresentation::Docked && input_present {
+ 1176	            self.render_slot(InputBarSlot::Dock, decision.locked, popover_viewport, cx)
+ 1177	        } else {
+ 1178	            None
+ 1179	        };
+ 1180	        let mut dock_row = div()
+ 1181	            .w_full()
+ 1182	            .max_w(px(axis.content_width))
+ 1183	            .mx_auto()
+ 1184	            .pt(px(4.0))
+ 1185	            .flex()
+ 1186	            .items_center()
+ 1187	            .justify_center()
+ 1188	            .gap(px(12.0))
+ 1189	            .min_h(px(22.0));
+ 1190	        if let Some(dock) = dock {
+ 1191	            dock_row = dock_row.child(dock);
+ 1192	        }
+ 1193	        if !facts.activity_expanded {
+ 1194	            let entity = cx.entity();
+ 1195	            let dispatch: ContextMeterDispatch = Rc::new(move |gesture, _, cx| {
+ 1196	                let _ = entity.update(cx, |this, cx| {
+

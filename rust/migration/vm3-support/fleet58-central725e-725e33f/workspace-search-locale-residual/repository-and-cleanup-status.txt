@@ -1,0 +1,8 @@
+{
+  "completed_at": "2026-11-29T14:34:50.366745Z",
+  "removed_temp": [
+    "/tmp/dsh58-wsl-src"
+  ],
+  "runtime_temp": "/tmp/dsh58-workspace-search-locale-residual-runtime absent/never created because lock was not acquired",
+  "repo_status": "no product source edits; validation artifacts only"
+}

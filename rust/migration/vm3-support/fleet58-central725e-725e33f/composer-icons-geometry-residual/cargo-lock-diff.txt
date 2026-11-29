@@ -1,0 +1,28 @@
+diff --git a/rust/Cargo.lock b/rust/Cargo.lock
+index ebb1f8a1e..5ccba8d67 100644
+--- a/rust/Cargo.lock
++++ b/rust/Cargo.lock
+@@ -2016,4 +2016,5 @@ dependencies = [
+  "dsh-core-tool-executor-native",
+  "dsh-core-tools",
++ "dsh-deliverables-workspace-changes",
+  "dsh-fs-fs",
+  "dsh-llm-llm",
+@@ -2229,4 +2230,5 @@ dependencies = [
+  "dsh-credentials-credentials",
+  "dsh-credentials-credentials-local",
++ "dsh-deliverables-workspace-changes",
+  "dsh-feedback-message-feedback",
+  "dsh-host",
+@@ -3317,6 +3319,11 @@ name = "dsh-client-ui-sidebar-browser"
+ version = "0.0.0"
+ dependencies = [
++ "async-channel 2.5.0",
++ "block",
++ "cocoa 0.26.0",
+  "dsh-prelude",
+  "dsh-ui-prelude",
++ "objc",
++ "raw-window-handle",
+  "serde",
+  "serde_json",

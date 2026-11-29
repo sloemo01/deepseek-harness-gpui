@@ -1,0 +1,35 @@
+{
+  "analyzed_at": "2026-11-29T14:49:09Z",
+  "duplicate_prompt_corrected": {
+    "request_id": "smc-rid-1795963663",
+    "message_id_occurrences": [
+      "7ad57577-533d-4133-948e-56eabbde9a52",
+      "7ad57577-533d-4133-948e-56eabbde9a52"
+    ],
+    "distinct_message_ids": [
+      "7ad57577-533d-4133-948e-56eabbde9a52"
+    ],
+    "distinct_message_id_count": 1,
+    "exactly_one_logical_prompt": true,
+    "why_raw_script_flags_false": "the same admitted user message appears first inside agent/inbox/spliced at seq 4 and later as user/message at seq 9, so counting request-id string occurrences or carrier seqs double-counts one logical prompt"
+  },
+  "cold_projection_corrected": {
+    "wrongly_inherits_live_a_title": false,
+    "wrongly_inherits_live_a_workingDirectory": false,
+    "correct_b_title": true,
+    "canonical_working_directory_correct": true,
+    "why_raw_script_flags_cwd_false": "macOS canonicalizes /tmp to /private/tmp; the expected value in the original probe was not canonicalized"
+  },
+  "positive_runtime_results": {
+    "two_control_baselines": true,
+    "two_follow_snapshots": true,
+    "rename_exactly_once_each_follow": true,
+    "rename_seq": 3,
+    "no_wrong_session_projection_frames_after_rename": true,
+    "no_wrong_session_projection_frames_after_prompt": true,
+    "malformed_rename_oracle_normalized": true,
+    "cold_projection_no_collision": true,
+    "control_projection_after_rename_both_clients_correct_session": true,
+    "control_projection_after_prompt_both_clients_correct_session": true
+  }
+}

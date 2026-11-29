@@ -1,0 +1,62 @@
+-- rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1964-1982 at 725e33f29b3c3e336fa9aade145c7de68d95701b; anchor '.text_size(px(14.0))' line 1970
+  1964	                                .px(px(12.0))
+  1965	                                .py(px(8.0))
+  1966	                                .rounded(px(dsh_ui_prelude::metrics::radius::LG))
+  1967	                                .border(px(0.5))
+  1968	                                .border_color(c.alias_border_l2)
+  1969	                                .bg(c.specific_input_major)
+  1970	                                .text_size(px(14.0))
+  1971	                                .line_height(px(22.0))
+  1972	                                .text_color(c.alias_label_primary)
+  1973	                                .child(attachment.clone())
+  1974	                        })),
+  1975	                );
+  1976	            }
+  1977	            if !text.is_empty() {
+  1978	                stack = stack.child(
+  1979	                    div()
+  1980	                        .max_w_full()
+  1981	                        .px(px(16.0))
+  1982	                        .py(px(10.0))
+
+-- rust/crates/client/ui-chat/src/units/u115a/transcript.rs:2027-2045 at 725e33f29b3c3e336fa9aade145c7de68d95701b; anchor 'markdown_document(text, None, cx)' line 2033
+  2027	            .flex_col()
+  2028	            .gap(px(16.0))
+  2029	            .min_w_0()
+  2030	            .text_color(c.alias_label_primary)
+  2031	            .text_size(px(14.0))
+  2032	            .line_height(px(24.0))
+  2033	            .child(markdown_document(text, None, cx))
+  2034	            .into_any_element(),
+  2035	        Row::Reasoning {
+  2036	            seq,
+  2037	            text,
+  2038	            language,
+  2039	            running,
+  2040	        } => reasoning_row(*seq, text, language, *running, process, cx),
+  2041	        Row::Process {
+  2042	            seq,
+  2043	            title,
+  2044	            running,
+  2045	            activity: process_activity,
+
+-- rust/crates/client/ui-chat/src/units/u115a/transcript.rs:283-301 at 725e33f29b3c3e336fa9aade145c7de68d95701b; anchor 'Row::Reasoning' line 289
+   283	    blocks: &[AssistantBlock],
+   284	    streaming: bool,
+   285	    lang: &str,
+   286	) {
+   287	    for (index, b) in blocks.iter().enumerate() {
+   288	        match b {
+   289	            AssistantBlock::Reasoning(r) if !r.trim().is_empty() => rows.push(Row::Reasoning {
+   290	                seq,
+   291	                text: r.clone(),
+   292	                language: lang.to_owned(),
+   293	                running: streaming && index + 1 == blocks.len(),
+   294	            }),
+   295	            AssistantBlock::Text(s) if !s.trim().is_empty() => rows.push(Row::Assistant {
+   296	                seq,
+   297	                text: s.clone(),
+   298	                streaming,
+   299	            }),
+   300	            _ => {}
+   301	        }

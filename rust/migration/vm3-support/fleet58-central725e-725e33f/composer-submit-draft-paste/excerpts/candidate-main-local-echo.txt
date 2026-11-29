@@ -1,0 +1,59 @@
+1684	    fn begin_text_submission(
+1685	        &mut self,
+1686	        text: String,
+1687	        mode: PromptMode,
+1688	        attachments: Vec<api::PendingSubmissionAttachment>,
+1689	        attachment_parts: Vec<NativePromptAttachmentPart>,
+1690	        on_accept: Option<api::session::AcceptCallback>,
+1691	    ) -> Option<ComposerPromptSubmission> {
+1692	        let Some(session) = self.session.clone() else {
+1693	            self.error = Some("Host session is not connected".into());
+1694	            return None;
+1695	        };
+1696	        let submission = session.begin_submission(BeginSubmissionInput {
+1697	            mode,
+1698	            text: text.clone(),
+1699	            attachments,
+1700	            on_accept,
+1701	            on_retire: None,
+1702	        });
+1703	        Some(ComposerPromptSubmission {
+1704	            session,
+1705	            request_id: submission.request_id,
+1706	            generation: self.session_generation,
+1707	            mode,
+1708	            text,
+1709	            attachment_parts,
+1710	        })
+1711	    }
+1712	}
+1713	
+1714	#[derive(Clone, Debug)]
+1715	enum NativePromptAttachmentPart {
+1716	    Receipt(String),
+1717	    InlineImage {
+1718	        path: std::path::PathBuf,
+1719	        media_type: String,
+1720	        name: Option<String>,
+1721	    },
+1722	}
+1723	
+1724	/// Identity and content for one composer prompt whose local echo has been
+1725	/// registered but whose Host admission round-trip has not completed yet.
+1726	struct ComposerPromptSubmission {
+1727	    session: Arc<api::Session>,
+1728	    request_id: api::SessionRequestId,
+1729	    generation: u64,
+1730	    mode: PromptMode,
+1731	    text: String,
+1732	    attachment_parts: Vec<NativePromptAttachmentPart>,
+1733	}
+1734	
+1735	/// Admit one registered composer echo through the same Session object operation
+1736	/// as the browser oracle: local echo first, Host prompt round-trip second.
+1737	async fn submit_composer_prompt(
+1738	    submission: &ComposerPromptSubmission,
+1739	) -> api::RemoteResult<api::SessionPromptValue> {
+1740	    let mut content = Vec::new();
+1741	    for attachment in &submission.attachment_parts {
+1742	        match attachment {

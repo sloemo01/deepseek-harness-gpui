@@ -1,0 +1,4 @@
+M	rust/apps/dsh/src/runtime_boot.rs
+M	rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs
+A	rust/crates/boot/app-boot/src/units/u093a/deepseek_auth_bridge.rs
+M	rust/crates/boot/app-boot/src/units/u093a/mod.rs

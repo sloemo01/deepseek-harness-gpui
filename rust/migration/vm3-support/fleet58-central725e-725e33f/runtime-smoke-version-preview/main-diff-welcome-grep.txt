@@ -1,0 +1,2 @@
+# git diff 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src/main.rs | grep -E "Welcome|welcome_view|shortcut_modal|reduce_motion|is_visible"
+(no matching diff lines)

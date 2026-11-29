@@ -1,0 +1,91 @@
+            });
+            return;
+        }
+        let files = paths
+            .iter()
+            .map(|path| {
+                let media = composer_image_media_type(path);
+                IntakeFile {
+                    media_type: media
+                        .map(|media| media.as_str().to_owned())
+                        .unwrap_or_else(|| "application/octet-stream".to_owned()),
+                    bytes: std::fs::metadata(path).map(|meta| meta.len()).unwrap_or(0),
+                    directory: path.is_dir(),
+                }
+            })
+            .collect::<Vec<_>>();
+        let continuable_child = self
+            .runtime
+            .read(cx)
+            .session
+            .as_ref()
+            .and_then(|session| session.snapshot().subagent)
+            .is_some_and(|address| address.mode == api::SubagentMode::Continuable);
+        let existing_images = self
+            .composer_attachments
+            .iter()
+            .filter(|attachment| attachment.image)
+            .collect::<Vec<_>>();
+        if let Some(rejection) = intake_rejection(
+            cx.global::<Catalog>().locale().code(),
+            &files,
+            existing_images.len(),
+            existing_images
+                .iter()
+                .map(|attachment| attachment.bytes)
+                .sum(),
+            continuable_child,
+            self.composer_image_limits(cx),
+        ) {
+            self.runtime.update(cx, |runtime, cx| {
+                runtime.error = Some(rejection);
+                cx.notify();
+            });
+            return;
+        }
+        let ordinary_session = self
+            .runtime
+            .read(cx)
+            .session
+            .as_ref()
+            .is_some_and(|session| session.snapshot().subagent.is_none());
+        for path in paths {
+            if path.is_dir() {
+                continue;
+            }
+            let name = path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or("file")
+                .to_owned();
+            let bytes = std::fs::metadata(path).map(|meta| meta.len()).unwrap_or(0);
+            let media = composer_image_media_type(path);
+            let id = uuid::Uuid::new_v4().to_string();
+            let inline = media.is_some() && !ordinary_session;
+            self.composer_attachments.push(NativeComposerAttachment {
+                id: id.clone(),
+                path: path.clone(),
+                name: name.clone(),
+                bytes,
+                media_type: media.map(|media| media.as_str().to_owned()),
+                image: media.is_some(),
+                receipt_id: None,
+                inline,
+                uploading: !inline,
+                progress: (!inline).then_some(0.0),
+                failure: None,
+            });
+            if !inline {
+                self.start_composer_attachment_upload(
+                    id,
+                    path.clone(),
+                    name,
+                    media,
+                    session_id.clone(),
+                    backend.clone(),
+                );
+            }
+        }
+        self.sync_composer_attachment_view(cx);
+        cx.notify();
+    }

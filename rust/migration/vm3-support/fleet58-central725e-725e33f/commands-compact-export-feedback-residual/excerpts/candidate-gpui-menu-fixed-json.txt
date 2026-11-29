@@ -1,0 +1,34 @@
+20545:                 let markdown = native_session_markdown(&snapshot);
+20546:                 let copy_close = close.clone();
+20547:                 rows = rows.child(native_header_menu_row(
+20548:                     "session-copy-markdown",
+20549:                     "copy-outline",
+20550:                     "Copy Session as Markdown",
+20551:                     move |_, _, cx| {
+20552:                         cx.write_to_clipboard(ClipboardItem::new_string(markdown.clone()));
+20553:                         copy_close(cx);
+20554:                     },
+20555:                     cx,
+20556:                 ));
+20557:                 let log = serde_json::to_string_pretty(&snapshot).unwrap_or_default();
+20558:                 let download_close = close.clone();
+20559:                 rows = rows.child(native_header_menu_row(
+20560:                     "session-download-log",
+20561:                     "download-outline",
+20562:                     "Download session log",
+20563:                     move |_, _, cx| {
+20564:                         let path = std::env::var("HOME")
+20565:                             .map(|home| format!("{home}/Downloads/dsh-session-log.json"))
+20566:                             .unwrap_or_else(|_| "dsh-session-log.json".to_owned());
+20567:                         let _ = std::fs::write(path, log.clone());
+20568:                         download_close(cx);
+20569:                     },
+20570:                     cx,
+20571:                 ));
+20572:                 rows = rows.child(div().h(px(1.0)).my(px(4.0)).bg(p.alias_border_l3));
+20573:                 let open_path = self.session_open_path_cell.borrow().clone();
+20574:                 let open_close = close.clone();
+20575:                 rows = rows.child(native_header_menu_row(
+20576:                     "session-open-in",
+20577:                     "folder-open-outline",
+20578:                     "Open in",

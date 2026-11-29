@@ -1,0 +1,287 @@
+--- exact candidate rust/apps/web/src/backend.rs lines 4403-4415
+ 4403	    async fn session_create(&self, request: SessionCreateRequest) -> Result<Value, RemoteFailure> {
+ 4404	        if request.workspace_id.is_some() && request.cwd.is_some() {
+ 4405	            return Err(bad_request(
+ 4406	                "session.create accepts workspaceId or cwd, not both",
+ 4407	            ));
+ 4408	        }
+ 4409	        let workspace = if let Some(workspace_id) = &request.workspace_id {
+ 4410	            let id =
+ 4411	                dsh_workspace_workspace::units::u036b::WorkspaceId::from(workspace_id.as_str());
+ 4412	            Some(
+ 4413	                self.workspace
+ 4414	                    .get(&id)
+ 4415	                    .ok_or_else(|| session_workspace_not_found(workspace_id.as_str()))?,
+--- exact candidate rust/apps/web/src/backend.rs lines 4530-4567
+ 4530	                .collect::<Result<Vec<_>, _>>()?;
+ 4531	            let session = self
+ 4532	                .runtime
+ 4533	                .create_session_with_seed(header.clone(), permission_seed, None, None)
+ 4534	                .await
+ 4535	                .map_err(|error| failure("session/create-failed", error.to_string()))?;
+ 4536	            self.runtime
+ 4537	                .flush_session(&session)
+ 4538	                .await
+ 4539	                .map_err(|error| failure("session/create-failed", error.to_string()))?;
+ 4540	            self.forward_live_session_events(id.as_str());
+ 4541	            self.remember_stored_header(&header);
+ 4542	        }
+ 4543	
+ 4544	        if let Some(workspace) = &workspace {
+ 4545	            workspace
+ 4546	                .attach_session(WorkspaceSessionId::from(id.as_str()))
+ 4547	                .await
+ 4548	                .map_err(|error| {
+ 4549	                    let mut details = serde_json::Map::new();
+ 4550	                    details.insert("sessionId".into(), json!(id.as_str()));
+ 4551	                    details.insert("workspaceId".into(), json!(workspace.id.as_str()));
+ 4552	                    RemoteFailure::with_details(
+ 4553	                        "session/workspace-attach-failed",
+ 4554	                        format!(
+ 4555	                            "session \"{}\" was created but could not attach to workspace \"{}\": {error}",
+ 4556	                            id.as_str(),
+ 4557	                            workspace.id.as_str()
+ 4558	                        ),
+ 4559	                        details,
+ 4560	                    )
+ 4561	                })?;
+ 4562	            self.emit_workspace_upsert(workspace);
+ 4563	        }
+ 4564	        encode(SessionCreateValue {
+ 4565	            session_id: id.as_str().into(),
+ 4566	            agent_preset: response_agent_preset,
+ 4567	        })
+--- exact candidate rust/apps/web/src/backend.rs lines 2952-2986
+ 2952	    async fn execute_slash_command(
+ 2953	        &self,
+ 2954	        agent_id: &str,
+ 2955	        line: &str,
+ 2956	        attachments: &[CommandSubmitAttachment],
+ 2957	        invocation: &GatewayInvocation,
+ 2958	    ) -> Result<Value, RemoteFailure> {
+ 2959	        self.agent_host.resolve_agent(agent_id).await.map_err(|error| {
+ 2960	            failure_with_details(&error.code, error.message, error.details)
+ 2961	        })?;
+ 2962	        let agent = self
+ 2963	            .agent_host
+ 2964	            .live_registry()
+ 2965	            .get(&CoreSessionId::from(agent_id))
+ 2966	            .ok_or_else(|| failure("session/not-found", "command target is no longer live"))?;
+ 2967	        self.forward_live_session_events(agent_id);
+ 2968	        let preset = self.command_preset_scope(&agent);
+ 2969	        let (controller, signal) = AbortController::new();
+ 2970	        let cancellation = invocation.signal.clone();
+ 2971	        if cancellation.is_cancelled() {
+ 2972	            controller.abort(cancellation.reason());
+ 2973	        }
+ 2974	        let forward = async {
+ 2975	            cancellation.wait().await;
+ 2976	            controller.abort(cancellation.reason());
+ 2977	        };
+ 2978	        let execution = self.command_runtime.execute(
+ 2979	            Arc::new(LiveSlashCommandAgent { agent, preset }),
+ 2980	            line,
+ 2981	            attachments,
+ 2982	            &signal,
+ 2983	        );
+ 2984	        tokio::pin!(execution);
+ 2985	        let result = tokio::select! {
+ 2986	            result = &mut execution => result,
+--- exact candidate rust/apps/web/src/backend.rs lines 5812-5827
+ 5812	    register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+ 5813	        let backend = backend.clone();
+ 5814	        Arc::new(move |args, _invocation| {
+ 5815	            let backend = backend.clone();
+ 5816	            Box::pin(async move {
+ 5817	                let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+ 5818	                let scope = ScopeKey::new(agent_id.as_str());
+ 5819	                let preset = backend
+ 5820	                    .agent_host
+ 5821	                    .live_registry()
+ 5822	                    .get(&CoreSessionId::from(agent_id.as_str()))
+ 5823	                    .and_then(|agent| backend.command_preset_scope(&agent));
+ 5824	                encode(backend.command_runtime().list_with_preset(Some(&scope), preset.as_ref()))
+ 5825	            })
+ 5826	        })
+ 5827	    });
+--- exact candidate rust/crates/api/session-controller/src/units/u002/agent.rs lines 275-303
+  275	    pub async fn resolve_agent(
+  276	        &self,
+  277	        session_id: &str,
+  278	    ) -> Result<Arc<dyn AgentFacade>, RemoteError> {
+  279	        if let Some(result) = self.live_agent_result(session_id) {
+  280	            return result;
+  281	        }
+  282	        if self
+  283	            .host
+  284	            .attached_header(session_id)
+  285	            .is_some_and(|header| has_api_session_subagent_owner(&header))
+  286	        {
+  287	            return Err(api_session_subagent_ownership_error(session_id));
+  288	        }
+  289	        let lock = self.claim_lock(session_id).await;
+  290	        let _guard = lock.lock().await;
+  291	        if let Some(result) = self.live_agent_result(session_id) {
+  292	            return result;
+  293	        }
+  294	        match self.resume(session_id, None).await {
+  295	            Ok(agent) => {
+  296	                if let Some(result) = self.live_agent_result(session_id) {
+  297	                    result
+  298	                } else {
+  299	                    Ok(agent)
+  300	                }
+  301	            }
+  302	            Err(error) => Err(self.map_resume_error(session_id, error)),
+  303	        }
+--- exact candidate rust/crates/api/session-controller/src/units/u002/live.rs lines 859-896
+  859	        if self.registry.get(&id).is_some() {
+  860	            return Err(writer_held(id.as_str()));
+  861	        }
+  862	        let inserted = self.attach_session(&session)?;
+  863	        self.attach_projection_drive(&session);
+  864	        let scope_key = ScopeKey::new();
+  865	        let tool_scopes = self
+  866	            .turn_composition
+  867	            .as_ref()
+  868	            .map(|services| services.tool_registry.scope_graph());
+  869	        let preset_binding = match &self.presets {
+  870	            Some(presets) => Some(
+  871	                presets
+  872	                    .bind_unpublished_scope(agent_preset, scope_key, tool_scopes.as_ref())
+  873	                    .await
+  874	                    .map_err(|error| {
+  875	                        self.detach_projection_drive(&session);
+  876	                        if inserted {
+  877	                            self.sessions.remove(&id);
+  878	                        }
+  879	                        AgentServiceFailure::Internal(error)
+  880	                    })?,
+  881	            ),
+  882	            None => None,
+  883	        };
+  884	        match self
+  885	            .registry
+  886	            .activate_with_scope(session.clone(), options, scope_key)
+  887	        {
+  888	            Ok(agent) => {
+  889	                if let (Some(presets), Some((_, owner))) = (&self.presets, preset_binding) {
+  890	                    presets.adopt_scope(id.as_str(), owner);
+  891	                }
+  892	                Ok(self.facade_for(agent))
+  893	            }
+  894	            Err(error) => {
+  895	                self.detach_projection_drive(&session);
+  896	                if inserted {
+--- TypeScript oracle packages/api/session-controller/src/agent.ts lines 230-274
+  230	  async createSession(request: ApiSessionCreateRequest): Promise<ApiSessionCreated> {
+  231	    const named = request.sessionId
+  232	    if (named === undefined) return this.created(await this.createMinted(request.cwd, await this.composeAgent(request.agentPreset)))
+  233	    return this.inOrder(named, async () => this.created(await this.claim(named, request)))
+  234	  }
+  235	
+  236	  /**
+  237	   * Read the current Agent preset from the Session projection.
+  238	   * @param session - live Session whose projection state is available.
+  239	   * @returns the current preset, or undefined without a preset service or recorded selection.
+  240	   */
+  241	  presetForSession(session: Session): string | undefined {
+  242	    return this.ctx.get('agentPresets')?.presetForSession(session) ?? undefined
+  243	  }
+  244	
+  245	  /**
+  246	   * Serialize image admission and model selection for one Agent.
+  247	   * @param agent - live Agent that owns the serialization chain.
+  248	   * @param operation - asynchronous operation admitted after prior work settles.
+  249	   * @returns the operation result or rejection.
+  250	   */
+  251	  serializeImageAdmission<Value>(agent: Agent, operation: () => Promise<Value>): Promise<Value> {
+  252	    const result = (this.imageAdmissionChains.get(agent) ?? Promise.resolve()).then(operation)
+  253	    this.imageAdmissionChains.set(agent, result.then(() => undefined, () => undefined))
+  254	    return result
+  255	  }
+  256	
+  257	  /**
+  258	   * Resolve the preset id and pre-publication Agent setup for a create or resume.
+  259	   * @param presetId - requested preset or the configured default when omitted.
+  260	   * @returns the resolved preset identity and Agent setup callback.
+  261	   */
+  262	  async composeAgent(presetId: string | undefined): Promise<ApiSessionComposition> {
+  263	    const presets = this.ctx.get('agentPresets')
+  264	    if (presets === undefined) {
+  265	      return { setup: (agentCtx) => { installModelSelection(agentCtx) } }
+  266	    }
+  267	    const resolvedId = (await presets.resolve(presetId)).id
+  268	    return {
+  269	      agentPreset: resolvedId,
+  270	      setup: async (agentCtx) => {
+  271	        installModelSelection(agentCtx)
+  272	        await presets.mount(agentCtx, resolvedId)
+  273	      },
+  274	    }
+--- TypeScript oracle packages/api/session-controller/src/agent.ts lines 437-451
+  437	  private async createAgent(sessionId: SessionId, cwd: string, composition: ApiSessionComposition): Promise<Agent> {
+  438	    try {
+  439	      await mkdir(cwd, { recursive: true })
+  440	    } catch (error: unknown) {
+  441	      throw new Error(`failed to ensure project directory "${cwd}": ${String(error)}`, { cause: error })
+  442	    }
+  443	    return (await this.ctx.agents.create({
+  444	      sessionId,
+  445	      agentOptions: this.agentOptions(),
+  446	      meta: {
+  447	        cwd: await this.canonical(cwd),
+  448	        ...(composition.agentPreset === undefined ? {} : { agentPreset: composition.agentPreset }),
+  449	      },
+  450	      setup: composition.setup,
+  451	    })).agent
+--- TypeScript oracle packages/api/session-controller/src/index.ts lines 274-282
+  274	  /**
+  275	   * Create one ordinary Session for a new conversation, reusing the named blank Session while it is reusable.
+  276	   * @param request - optional blank Session to reuse, location, and Agent preset.
+  277	   * @returns the created or reused Session identity and its preset when configured.
+  278	   */
+  279	  @Remote('create')
+  280	  create(request: SessionCreateRequest): Promise<SessionCreateValue> {
+  281	    return this.commands.create(request)
+  282	  }
+--- TypeScript oracle packages/api/session-controller/src/commands.ts lines 120-158
+  120	  async create(request: SessionCreateRequest): Promise<SessionCreateValue> {
+  121	    if (request.workspaceId !== undefined && request.cwd !== undefined) {
+  122	      throw new RemoteError('gateway/bad-request', 'session.create accepts workspaceId or cwd, not both', {})
+  123	    }
+  124	    let workspace: Workspace | undefined
+  125	    if (request.workspaceId !== undefined) {
+  126	      workspace = this.ctx.workspaceRegistry.get(request.workspaceId)
+  127	      if (workspace === undefined) {
+  128	        throw new RemoteError('workspace/not-found', `workspace "${request.workspaceId}" not found`, {
+  129	          workspaceId: request.workspaceId,
+  130	        })
+  131	      }
+  132	    }
+  133	    const cwd = workspace?.path ?? request.cwd ?? this.defaultCwd
+  134	    let created: ApiSessionCreated
+  135	    try {
+  136	      created = await this.agents.createSession({
+  137	        ...(request.sessionId === undefined ? {} : { sessionId: request.sessionId }),
+  138	        cwd,
+  139	        ...(request.agentPreset === undefined ? {} : { agentPreset: request.agentPreset }),
+  140	        reusable: sessionId => !this.ctx.workspaceRegistry.archivedSessionIds.includes(sessionId)
+  141	          && (workspace === undefined || workspace.sessionIds.includes(sessionId)),
+  142	      })
+  143	    } catch (error) {
+  144	      this.rejectCreation(error)
+  145	    }
+  146	    const sessionId = created.agent.id
+  147	    if (workspace !== undefined) {
+  148	      try {
+  149	        await workspace.attachSession(sessionId)
+  150	      } catch (error) {
+  151	        throw new RemoteError(
+  152	          'session/workspace-attach-failed',
+  153	          `session "${sessionId}" was created but could not attach to workspace "${workspace.id}": ${String(error)}`,
+  154	          { sessionId, workspaceId: workspace.id },
+  155	        )
+  156	      }
+  157	    }
+  158	    return { sessionId, ...(created.agentPreset === undefined ? {} : { agentPreset: created.agentPreset }) }

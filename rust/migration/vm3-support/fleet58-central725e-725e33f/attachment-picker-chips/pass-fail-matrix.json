@@ -1,0 +1,93 @@
+{
+ "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+ "generated_utc": "2026-11-29T14:31:21Z",
+ "rows": [
+  {
+   "surface": "File slash action / native picker row in composer menu",
+   "oracle": "File row mirrors mounted picker; opens native dialog",
+   "candidate": "absent; rows from remote commands/list + skills only; no picker binding",
+   "verdict": "fail",
+   "method": "static exact-candidate negative grep + import analysis"
+  },
+  {
+   "surface": "Pathful non-image file intake",
+   "oracle": "@ file-reference mention, no upload chip",
+   "candidate": "every non-directory path becomes an upload chip",
+   "verdict": "fail",
+   "method": "static byte-identical intake loop"
+  },
+  {
+   "surface": "Directory intake",
+   "oracle": "folder reference or visible refusal",
+   "candidate": "`if path.is_dir() { continue; }` silent drop",
+   "verdict": "fail",
+   "method": "static exact-candidate excerpt rust-intake-excerpt-725e.txt"
+  },
+  {
+   "surface": "Chip removal of in-flight upload",
+   "oracle": "dropUpload aborts AbortController",
+   "candidate": "retain-by-id only; spawn holds no token; upload continues",
+   "verdict": "fail",
+   "method": "static byte-identical removal/spawn fingerprint"
+  },
+  {
+   "surface": "Upload admission concurrency queue",
+   "oracle": "queued admission",
+   "candidate": "every upload starts immediately on intake",
+   "verdict": "fail",
+   "method": "static identical file-upload client.rs"
+  },
+  {
+   "surface": "Live locked/machine-busy/upload gate on external drops",
+   "oracle": "admission gated on live shell phase",
+   "candidate": "intake bypasses live gate",
+   "verdict": "fail",
+   "method": "static identical intake/service files"
+  },
+  {
+   "surface": "fileUploads/upload Session-scope access projection",
+   "oracle": "access projected and enforced in intake facts",
+   "candidate": "not projected",
+   "verdict": "fail",
+   "method": "static identical input_bar.rs/service.rs"
+  },
+  {
+   "surface": "Shared/free prompt+cancel access states in input bar",
+   "oracle": "states rendered",
+   "candidate": "hardcoded out",
+   "verdict": "fail",
+   "method": "static identical input_bar.rs"
+  },
+  {
+   "surface": "Refusal/failure explanation propagation to chips",
+   "oracle": "typed refusal, non-retryable where appropriate",
+   "candidate": "uniform retryable failure, no explanation",
+   "verdict": "fail",
+   "method": "static identical ui-attachment view.rs"
+  },
+  {
+   "surface": "Preview lightbox focus behavior",
+   "oracle": "close-control initial focus, Tab trap",
+   "candidate": "container focus, no trap",
+   "verdict": "fail",
+   "method": "static identical ui-attachment view.rs"
+  },
+  {
+   "surface": "File row presentation data",
+   "oracle": "localized input.file label + paperclip glyph",
+   "candidate": "incomplete/dead presentation data",
+   "verdict": "fail",
+   "method": "static identical ui-conversation chips"
+  },
+  {
+   "surface": "Attachment submission paint/retire lifecycle",
+   "oracle": "next-paint/onRetire settlement",
+   "candidate": "missing lifecycle; pre-prompt failure can strand echo",
+   "verdict": "fail",
+   "method": "static identical session.rs + main.rs fingerprint"
+  }
+ ],
+ "pass_count": 0,
+ "fail_count": 12,
+ "note": "12 lane surfaces checked; all fail at exact candidate 725e33f2, unchanged from fleet57. No new defects introduced by post-fleet57 changes (browser/trajectory/permission-plane work does not touch the lane surface)."
+}

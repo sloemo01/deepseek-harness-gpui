@@ -1,0 +1,69 @@
+{
+  "generated_at": "2026-11-29T14:32:56.342363Z",
+  "method": "mechanical source comparison; owner-fact projection names are mapped explicitly, not treated as runtime proof",
+  "mappings": {
+    "subagent === null": "!facts.subagent",
+    "continuable": "facts.continuable_subagent",
+    "blocked !== undefined": "facts.blocked",
+    "input.queue.length": "facts.queue_len",
+    "input.phase": "facts.phase",
+    "retry !== undefined": "facts.retry_available"
+  },
+  "expressions": [
+    {
+      "name": "primaryStops",
+      "oracle": "running && subagent === null && !sending && (empty || blocked !== undefined)",
+      "candidate": "facts.running && !facts.subagent && !sending && (empty || facts.blocked)",
+      "oracle_ref": "InputBar.tsx:376",
+      "candidate_ref": "input_bar.rs:175",
+      "pure_expression_match": true
+    },
+    {
+      "name": "primaryRetries",
+      "oracle": "!running && subagent === null && empty && retryableFailure !== undefined && !pendingHumanInput && historyOpen && !submissionPending && !disabled && input.queue.length === 0 && input.phase === 'plain' && retry !== undefined",
+      "candidate": "!facts.running && !facts.subagent && empty && facts.retryable_failure && facts.retry_available && !facts.pending_human_input && facts.history_open && !facts.submission_pending && !disabled && facts.queue_len == 0 && facts.phase == InputPhase::Plain",
+      "oracle_ref": "InputBar.tsx:377-379",
+      "candidate_ref": "input_bar.rs:176-186",
+      "pure_expression_match": true
+    },
+    {
+      "name": "primaryDisabled",
+      "oracle": "primaryStops ? stopAction === undefined : (!primaryRetries && empty) || disabled || machineBusy || uploadsPending",
+      "candidate": "if primary_stops { facts.cancel_denied } else { (!primary_retries && empty) || disabled || machine_busy || facts.uploads_pending }",
+      "oracle_ref": "InputBar.tsx:381-382",
+      "candidate_ref": "input_bar.rs:187-191",
+      "pure_expression_match": "shape-only caveat: native facts have no independent stop-action-availability bit; visible outcome is additionally corrupted by hardwired cancel_denied=false"
+    },
+    {
+      "name": "interruptible",
+      "oracle": "running && (continuable || (sending && subagent === null))",
+      "candidate": "facts.running && (facts.continuable_subagent || (sending && !facts.subagent))",
+      "oracle_ref": "InputBar.tsx:383",
+      "candidate_ref": "input_bar.rs:192-193",
+      "pure_expression_match": true
+    },
+    {
+      "name": "show/hide primary",
+      "oracle": "(primaryStops ? cancelDenied : promptDenied) ? null : control",
+      "candidate": "show_primary: !(if primary_stops { facts.cancel_denied } else { facts.prompt_denied })",
+      "oracle_ref": "InputBar.tsx:564",
+      "candidate_ref": "input_bar.rs:237-241",
+      "pure_expression_match": true,
+      "owner_fact_match": false
+    },
+    {
+      "name": "primarySubmitMode click gesture",
+      "oracle": "resolveSubmitMode(busyEnter, running, 'enter', steeringAvailable)",
+      "candidate": "resolve_submit_mode(facts.busy_enter, facts.running, false, steering_available)",
+      "oracle_ref": "InputBar.tsx:384; submission-policy.ts:30-39",
+      "candidate_ref": "input_bar.rs:134-150,194-195",
+      "pure_expression_match": true
+    }
+  ],
+  "owner_projection_blockers": [
+    "rust/apps/dsh-gpui/src/main.rs:19100 blocked:false",
+    "rust/apps/dsh-gpui/src/main.rs:19104 retry_available:false",
+    "rust/apps/dsh-gpui/src/main.rs:19117 prompt_denied:false",
+    "rust/apps/dsh-gpui/src/main.rs:19118 cancel_denied:false"
+  ]
+}

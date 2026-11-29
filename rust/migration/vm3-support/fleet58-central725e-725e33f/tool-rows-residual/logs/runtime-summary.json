@@ -1,0 +1,48 @@
+{
+  "backend_ready": true,
+  "backend_ready_at": "2026-11-29T14:28:01.385724Z",
+  "binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+  "exit": null,
+  "launched_at": "2026-11-29T14:27:46.178343Z",
+  "lock": "/tmp/dsh58-runtime-lock",
+  "note": "fresh binary launch, seeded transcript open, process/tool row click probes; exact row verdicts remain static-mechanical where interaction hydration is ambiguous",
+  "observed_at": "2026-11-29T14:28:15.547699Z",
+  "screenshots": [
+    {
+      "bytes": 184154,
+      "captured_at": "2026-11-29T14:28:03.378717Z",
+      "file": "screenshots/00-launch.png",
+      "sha256": "b98012f9270c892a87d4969c19b4e8325ad405e874dfce53eaeff2da2aab2137",
+      "window_id": "2641"
+    },
+    {
+      "bytes": 179554,
+      "captured_at": "2026-11-29T14:28:10.403772Z",
+      "file": "screenshots/01-seeded-session-open.png",
+      "sha256": "1606cf20634a220c77968e0835b6af916bca987cf4954d98b3bb82e7c2a73728",
+      "window_id": "2641"
+    },
+    {
+      "bytes": 179554,
+      "captured_at": "2026-11-29T14:28:12.236936Z",
+      "file": "screenshots/02-after-turn-process-click.png",
+      "sha256": "1606cf20634a220c77968e0835b6af916bca987cf4954d98b3bb82e7c2a73728",
+      "window_id": "2641"
+    },
+    {
+      "bytes": 179554,
+      "captured_at": "2026-11-29T14:28:13.886017Z",
+      "file": "screenshots/03-after-tool-row-probe.png",
+      "sha256": "1606cf20634a220c77968e0835b6af916bca987cf4954d98b3bb82e7c2a73728",
+      "window_id": "2641"
+    },
+    {
+      "bytes": 179554,
+      "captured_at": "2026-11-29T14:28:15.547509Z",
+      "file": "screenshots/04-after-second-tool-row-probe.png",
+      "sha256": "1606cf20634a220c77968e0835b6af916bca987cf4954d98b3bb82e7c2a73728",
+      "window_id": "2641"
+    }
+  ],
+  "status": "launched-interaction-probe"
+}

@@ -1,0 +1,6 @@
+{
+  "generated_at": "2026-11-29T14:35:54.734546Z",
+  "status": "not-run",
+  "reason": "Host wire runtime plus exact static integration absence evidence; no dsh-gpui GUI automation needed for this lane. Screenshot time therefore not applicable.",
+  "not_run_file": "screenshots/NOT-RUN.txt"
+}

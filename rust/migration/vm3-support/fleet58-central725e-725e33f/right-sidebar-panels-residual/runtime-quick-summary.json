@@ -1,0 +1,50 @@
+{
+  "backend_ready": true,
+  "binary": "/Users/devin/dsh-fleet58-runtime/dsh-gpui",
+  "central_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "finished_at": "2026-11-29T14:36:50Z",
+  "guide_opened": true,
+  "lane": "right-sidebar-panels-residual-quick",
+  "launched_at": "2026-11-29T14:36:13Z",
+  "lock": {
+    "owner_pid": 88497,
+    "path": "/tmp/dsh58-runtime-lock-inner-quick-rsp"
+  },
+  "lock_released_at": "2026-11-29T14:36:50Z",
+  "pid": 88513,
+  "process_exit": 0,
+  "runtime_state_removed": true,
+  "screenshots": [
+    {
+      "attempt": 1,
+      "bytes": 1529171,
+      "captured_at": "2026-11-29T14:36:36Z",
+      "file": "screenshots/10-quick-start-guide.png",
+      "sha256": "bca50d2388ee398fe4c8ab89e051a7580614c0986bc8dfbb5417859896e4b85e"
+    },
+    {
+      "bytes": 1542407,
+      "captured_at": "2026-11-29T14:36:38Z",
+      "file": "screenshots/11-quick-more-tools-menu.png",
+      "sha256": "6e0d1ee967a74cfcf003224ed5a95bce32a5a25f60aa687680be1bc3f3af2447"
+    },
+    {
+      "bytes": 1508490,
+      "captured_at": "2026-11-29T14:36:40Z",
+      "file": "screenshots/12-quick-first-terminal.png",
+      "sha256": "8b5fdec5a143dfd880302fb803c1339394f193c8125600c05fecc59c10621fa7"
+    },
+    {
+      "bytes": 1509386,
+      "captured_at": "2026-11-29T14:36:45Z",
+      "file": "screenshots/13-quick-cmd-t-after-5s.png",
+      "sha256": "7b43df21cac9ceec425c9d856808fe84f460c371ded5a2198bf7f437e53aa477"
+    }
+  ],
+  "window_metrics": {
+    "height": 820,
+    "width": 1280,
+    "x": 160,
+    "y": 190
+  }
+}

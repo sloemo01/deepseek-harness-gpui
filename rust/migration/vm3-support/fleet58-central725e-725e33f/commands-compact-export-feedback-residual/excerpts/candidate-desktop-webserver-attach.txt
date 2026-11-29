@@ -1,0 +1,20 @@
+282:     // Plugin routes registered on the composition's `webServer` service serve
+283:     // through the same listener, exactly as the oracle's single node server.
+284:     let host_webserver = runtime
+285:         .booted
+286:         .runtime
+287:         .get::<dsh_host_webserver::units::u007c::WebServer>("webServer");
+288:     let state = Arc::new(match host_webserver.clone() {
+289:         Some(webserver) => HostState::new(router).with_webserver(webserver),
+290:         None => HostState::new(router),
+291:     });
+292:     let (stop, stopped) = oneshot::channel::<()>();
+293:     let server = tokio::spawn(serve_until(
+294:         HostOptions::desktop(),
+295:         state.clone(),
+296:         async move {
+297:             let _ = stopped.await;
+298:         },
+299:     ));
+300:     let address = match state.lifecycle().ready().await {
+301:         Ok(address) => {

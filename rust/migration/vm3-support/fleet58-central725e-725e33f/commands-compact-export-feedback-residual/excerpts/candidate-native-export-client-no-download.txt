@@ -1,0 +1,58 @@
+65: pub struct MemoryClipboard(pub std::sync::Mutex<Option<String>>);
+66: #[async_trait]
+67: impl Clipboard for MemoryClipboard {
+68:     async fn write_text(&self, text: String) -> Result<(), String> {
+69:         *self.0.lock().expect("clipboard poisoned") = Some(text);
+70:         Ok(())
+71:     }
+72: }
+73: pub struct SessionLogExportController {
+74:     clipboard: Arc<dyn Clipboard>,
+75:     pub include_descendants: bool,
+76:     pub copy_state: CopyState,
+77:     last_events: Option<Vec<serde_json::Value>>,
+78:     last_source_path: Option<String>,
+79: }
+80: impl SessionLogExportController {
+81:     pub fn new(clipboard: Arc<dyn Clipboard>) -> Self {
+82:         Self {
+83:             clipboard,
+84:             include_descendants: false,
+85:             copy_state: CopyState::Idle,
+86:             last_events: None,
+87:             last_source_path: None,
+88:         }
+89:     }
+90:     pub fn open(&mut self, events: Vec<serde_json::Value>, source_path: Option<String>) {
+91:         self.last_events = Some(events);
+92:         self.last_source_path = source_path;
+93:         self.copy_state = CopyState::Idle;
+94:     }
+95:     pub fn close(&mut self) {
+96:         self.copy_state = CopyState::Idle;
+97:     }
+98:     pub fn toggle_include_descendants(&mut self) {
+99:         self.include_descendants = !self.include_descendants;
+100:     }
+101:     pub async fn copy_markdown(&mut self) -> Result<(), String> {
+102:         if self.copy_state == CopyState::Working {
+103:             return Ok(());
+104:         }
+105:         let events = self
+106:             .last_events
+107:             .clone()
+108:             .ok_or_else(|| "no session log is open".to_owned())?;
+109:         self.copy_state = CopyState::Working;
+110:         let markdown = format_session_markdown(&events, self.last_source_path.as_deref());
+111:         match self.clipboard.write_text(markdown).await {
+112:             Ok(()) => {
+113:                 self.copy_state = CopyState::Copied;
+114:                 Ok(())
+115:             }
+116:             Err(error) => {
+117:                 self.copy_state = CopyState::Failed(error.clone());
+118:                 Err(error)
+119:             }
+120:         }
+121:     }
+122: }

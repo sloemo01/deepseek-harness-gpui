@@ -1,0 +1,10 @@
+lock_present_before_static=yes
+total 16
+drwxr-xr-x    4 devin  wheel   128 Nov 29 06:28 .
+drwxrwxrwt  273 root   wheel  8736 Nov 29 06:29 ..
+-rw-r--r--    1 devin  wheel    63 Nov 29 06:28 owner
+-rw-r--r--    1 devin  wheel     6 Nov 29 06:28 pid
+lane=memory-base-light
+pid=44126
+acquired=2026-11-29T14:28:15Z
+44126

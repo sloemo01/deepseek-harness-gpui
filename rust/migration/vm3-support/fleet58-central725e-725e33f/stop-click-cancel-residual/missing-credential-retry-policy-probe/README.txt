@@ -1,0 +1,1 @@
+First runtime probe intentionally preserved: only NVIDIA_NIM_API_KEY was supplied; candidate defaulted to deepseek-official, logged MISSING_CREDENTIAL in assistant/attempt, then masked it as INVALID_RETRY_POLICY unknown key initialDelayMs. Main measurement rerun supplies DEEPSEEK_API_KEY as required by the selected route.

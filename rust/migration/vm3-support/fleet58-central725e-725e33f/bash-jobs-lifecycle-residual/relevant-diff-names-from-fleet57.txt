@@ -1,0 +1,6 @@
+rust/apps/dsh/src/desktop_remote.rs
+rust/apps/web/src/backend.rs
+rust/crates/api/session-controller/src/units/u002/composer.rs
+rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs
+rust/crates/boot/app-boot/src/units/u093a/deepseek_auth_bridge.rs
+rust/crates/boot/app-boot/src/units/u093a/mod.rs

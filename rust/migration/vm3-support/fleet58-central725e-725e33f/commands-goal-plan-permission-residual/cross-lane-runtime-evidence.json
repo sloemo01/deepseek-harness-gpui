@@ -1,0 +1,45 @@
+{
+  "note": "Distilled cross-lane corroboration from commands-compact-export-feedback-residual. That lane independently acquired /tmp/dsh58-runtime-lock, launched the exact same fleet58 manifest binary, measured, killed its process tree, and released the lock. This lane does not treat it as a substitute for its own goal/plan/permission probe, but it directly exercises the same shallow legacy JS command agent and commands/execute error mapper.",
+  "source_lane": "commands-compact-export-feedback-residual",
+  "source_artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/commands-compact-export-feedback-residual",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+  "binary_sha256": "2aa1f7631932042c4711bfa7c48a591510971c5f549df3a08cf832cda88dafcd",
+  "launch_at": "2026-11-29T14:33:55.675478Z",
+  "ready_at": "2026-11-29T14:34:12.176967Z",
+  "finished_at": "2026-11-29T14:34:12.299990Z",
+  "shutdown_returncode": 0,
+  "same_shallow_agent_symptom": {
+    "command": "/feedback fleet58 validation feedback",
+    "result": {
+      "ok": false,
+      "error": {
+        "code": "commands/execute-failed",
+        "message": "JS bridge transport error: command invocation failed: session.append is not a function",
+        "details": {}
+      }
+    },
+    "durable_feedback_event_kinds": [],
+    "why_relevant": "The legacy handler invoked through the common JS bridge received an object without session.append, exactly the shallow-agent failure mode predicted for legacy /goal and /plan."
+  },
+  "same_error_mapper_symptom": {
+    "wire_error_code": "commands/execute-failed",
+    "message": "JS bridge transport error: command invocation failed: session.append is not a function",
+    "why_relevant": "Runtime-confirms GPPR-F58-004: handler failure becomes commands/execute-failed rather than oracle gateway/internal/preserved RemoteError."
+  },
+  "commands_list_names_at_immediate_startup": [
+    "export",
+    "feedback",
+    "permission"
+  ],
+  "initial_event_kind_prefix": [
+    "permission/preset",
+    "sandbox/mode",
+    "approval/policy"
+  ],
+  "source_files": [
+    "runtime-summary.json",
+    "runtime-command-analysis.json",
+    "cef58-commands-list-response.json"
+  ]
+}

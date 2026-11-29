@@ -1,0 +1,11 @@
+{
+  "generated_at": "2026-11-29T14:38:50.845585Z",
+  "status": "blocked",
+  "reason": "runtime lock held for full driver wait; no process launched, so no websocket/settings/restart measurements exist",
+  "runtime_summary": {
+    "status": "blocked",
+    "reason": "runtime lock held",
+    "owner": "lane=commands-compact-export-feedback-residual\npid=51904\nacquired=2026-11-29T14:33:55Z\n",
+    "utc": "2026-11-29T14:34:04.146360Z"
+  }
+}

@@ -1,0 +1,124 @@
+{
+  "binaries": {
+    "dsh": {
+      "manifest_mtime": "2026-11-29T14:26:26.971022+00:00",
+      "mtime_epoch": 1795962386.971022,
+      "path": "/Users/devin/dsh-fleet58-runtime/dsh",
+      "sha256": "2aa1f7631932042c4711bfa7c48a591510971c5f549df3a08cf832cda88dafcd",
+      "sha256_matches": true,
+      "size": 62089632
+    },
+    "dsh-gpui": {
+      "manifest_mtime": "2026-11-29T14:26:27.045220+00:00",
+      "mtime_epoch": 1795962387.04522,
+      "path": "/Users/devin/dsh-fleet58-runtime/dsh-gpui",
+      "sha256": "fb7cb4cc59fa7c844358fdfc349efc51b2ca603557947d4196e1d37af945eeda",
+      "sha256_matches": true,
+      "size": 60798768
+    }
+  },
+  "binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "exact_payload_node_modules_symlinked": "/Users/devin/.dsh/legacy-plugin-payload/0fbfbaab0731e7a9442e6a3a/node_modules",
+  "finished_utc": "2026-11-29T14:53:27.489630Z",
+  "launch_timestamp": "2026-11-29T14:52:58.744957Z",
+  "manifest_candidate_matches": true,
+  "payload_cache_symlinked": true,
+  "screenshots": [],
+  "seed_events": [
+    {
+      "runId": "17c4595a-8085-43f5-835c-87c2e6053410",
+      "type": "starting"
+    },
+    {
+      "type": "ready",
+      "url": "http://127.0.0.1:64912"
+    }
+  ],
+  "seed_rpc": {
+    "session/create blank": {
+      "skipped": "blank hero left sessionless/inert"
+    },
+    "workspace/create alpha": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T14:52:58.475Z",
+            "path": "/private/tmp/dsh58-choose-workspace-picker-runtime/workspaces/alpha",
+            "sessionIds": [],
+            "title": "alpha",
+            "updatedAt": "2026-11-29T14:52:58.475Z",
+            "workspaceId": "1585a1fb-a6ef-48cf-aa56-431542720f7c"
+          }
+        }
+      },
+      "rpcId": "seed-alpha",
+      "type": "server-response"
+    },
+    "workspace/create beta": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T14:52:58.522Z",
+            "path": "/private/tmp/dsh58-choose-workspace-picker-runtime/workspaces/beta",
+            "sessionIds": [],
+            "title": "beta",
+            "updatedAt": "2026-11-29T14:52:58.522Z",
+            "workspaceId": "878756a5-1aef-40bd-8252-a73819ede255"
+          }
+        }
+      },
+      "rpcId": "seed-beta",
+      "type": "server-response"
+    },
+    "workspace/create one/Shared": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T14:52:58.528Z",
+            "path": "/private/tmp/dsh58-choose-workspace-picker-runtime/workspaces/one/Shared",
+            "sessionIds": [],
+            "title": "Shared",
+            "updatedAt": "2026-11-29T14:52:58.528Z",
+            "workspaceId": "99627dae-4092-4408-9ae2-0599e459633e"
+          }
+        }
+      },
+      "rpcId": "seed-one-Shared",
+      "type": "server-response"
+    },
+    "workspace/create two/Shared": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T14:52:58.532Z",
+            "path": "/private/tmp/dsh58-choose-workspace-picker-runtime/workspaces/two/Shared",
+            "sessionIds": [],
+            "title": "Shared",
+            "updatedAt": "2026-11-29T14:52:58.532Z",
+            "workspaceId": "d7149f94-ed99-4660-a0c1-62cecbaf8218"
+          }
+        }
+      },
+      "rpcId": "seed-two-Shared",
+      "type": "server-response"
+    }
+  },
+  "seed_status": "ok",
+  "seed_url": "http://127.0.0.1:64912",
+  "started_utc": "2026-11-29T14:51:20.689727Z",
+  "steps": {
+    "completed_interactions": true,
+    "exit_after_quit": 0,
+    "process_poll_after_10s": null
+  },
+  "temp_removed": true
+}

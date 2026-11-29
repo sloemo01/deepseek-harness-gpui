@@ -1,0 +1,525 @@
+--- packages/goal/goal/src/index.ts:455-635
+   455	    return [this.state(agent.session), this.runtimeState(agent.session)]
+   456	  }
+   457	
+   458	  /** Reject stale or missing current-state refs. */
+   459	  private expectCurrent(state: GoalProjection | null, ref: GoalRef): GoalProjection {
+   460	    if (state === null) throw new GoalError('no current goal', 'GOAL_NOT_FOUND')
+   461	    const current = state.goal
+   462	    if (ref.id !== current.id || ref.revision !== current.revision) {
+   463	      throw new GoalError(
+   464	        `stale goal ref "${ref.id}" revision ${ref.revision}; current is "${current.id}" revision ${current.revision}`,
+   465	        'GOAL_STALE_REVISION',
+   466	      )
+   467	    }
+   468	    return state
+   469	  }
+   470	
+   471	  /** Enforce exact live-agent identity rather than trusting a matching id. */
+   472	  private assertLive(agent: Agent): void {
+   473	    if (this.ctx.agents.get(agent.id) !== agent) {
+   474	      throw new GoalError(`agent "${agent.id}" is not live in this registry`, 'GOAL_AGENT_NOT_LIVE')
+   475	    }
+   476	  }
+   477	
+   478	  /** Read the current durable projection maintained by the registry. */
+   479	  private state(session: Session): GoalProjection | null {
+   480	    const state = this.goalProjectionHandle.stateOf(session)
+   481	    if (state.failure !== null) throw new GoalError(state.failure, 'GOAL_STATE_CORRUPT')
+   482	    return state.current
+   483	  }
+   484	
+   485	  /** Return the process-local activation state, initially disarmed. */
+   486	  private runtimeState(session: Session): GoalRuntimeState {
+   487	    let runtime = this.runtimeStates.get(session)
+   488	    if (runtime !== undefined) return runtime
+   489	    runtime = {
+   490	      activation: 'disarmed',
+   491	      pendingActivation: undefined,
+   492	    }
+   493	    this.runtimeStates.set(session, runtime)
+   494	    return runtime
+   495	  }
+   496	
+   497	  /** Publish one process-local activation edge when it actually changes. */
+   498	  private setActivation(session: Session, activation: GoalActivation): void {
+   499	    const runtime = this.runtimeState(session)
+   500	    if (runtime.activation === activation) return
+   501	    runtime.activation = activation
+   502	    const state = this.goalProjectionHandle.stateOf(session)
+   503	    if (state.failure !== null) return
+   504	    const goal = this.view(state.current, runtime)
+   505	    this.ctx.emit('goal/activation-changed', {
+   506	      sessionId: session.id,
+   507	      ...goal === undefined ? {} : {
+   508	        goal: {
+   509	          id: goal.id,
+   510	          revision: goal.revision,
+   511	          activation: goal.activation,
+   512	        },
+   513	      },
+   514	    })
+   515	  }
+   516	
+   517	  /** Build a new revision with one replacement phase. */
+   518	  private withPhase(current: GoalSnapshot, phase: GoalPhase): GoalSnapshot {
+   519	    return {
+   520	      id: current.id,
+   521	      revision: current.revision + 1,
+   522	      objective: current.objective,
+   523	      phase,
+   524	      maxGoalRounds: current.maxGoalRounds,
+   525	    }
+   526	  }
+   527	
+   528	  /** Shared validated phase transition. */
+   529	  private transition(
+   530	    agent: Agent,
+   531	    ref: GoalRef,
+   532	    operation: Exclude<GoalOperation, 'create' | 'edit' | 'clear'>,
+   533	    allowed: readonly GoalPhase[],
+   534	    phase: GoalPhase,
+   535	    activation: GoalActivation,
+   536	  ): GoalView {
+   537	    const [state, runtime] = this.prepareMutation(agent)
+   538	    const currentState = this.expectCurrent(state, ref)
+   539	    const current = currentState.goal
+   540	    if (!allowed.includes(current.phase)) throw this.transitionError(current, operation, allowed)
+   541	    return this.commitCurrent(agent, currentState, runtime, operation, this.withPhase(current, phase), activation)
+   542	  }
+   543	
+   544	  /** Render a stable invalid-transition error. */
+   545	  private transitionError(current: GoalSnapshot, operation: GoalOperation, allowed: readonly GoalPhase[]): GoalError {
+   546	    return new GoalError(
+   547	      `cannot ${operation} goal "${current.id}" from phase "${current.phase}"; expected ${allowed.join(' or ')}`,
+   548	      'GOAL_INVALID_TRANSITION',
+   549	    )
+   550	  }
+   551	
+   552	  /** Commit a mutation that retains the current goal's derived counters/times. */
+   553	  private commitCurrent(
+   554	    agent: Agent,
+   555	    state: GoalProjection,
+   556	    runtime: GoalRuntimeState,
+   557	    operation: Exclude<GoalOperation, 'create' | 'clear'>,
+   558	    goal: GoalSnapshot,
+   559	    activation: GoalActivation,
+   560	  ): GoalView {
+   561	    return this.commitSnapshot(
+   562	      agent,
+   563	      runtime,
+   564	      operation,
+   565	      goal,
+   566	      state.roundsStarted,
+   567	      state.createdAt,
+   568	      this.nextMutationTime(state),
+   569	      activation,
+   570	    )
+   571	  }
+   572	
+   573	  /** Clamp a current goal's next timestamp across backward wall-clock movement. */
+   574	  private nextMutationTime(state: GoalProjection): number {
+   575	    return Math.max(Date.now(), state.updatedAt)
+   576	  }
+   577	
+   578	  /** Build and commit one full-snapshot mutation. */
+   579	  private commitSnapshot(
+   580	    agent: Agent,
+   581	    runtime: GoalRuntimeState,
+   582	    operation: Exclude<GoalOperation, 'clear'>,
+   583	    goal: GoalSnapshot,
+   584	    roundsStarted: number,
+   585	    createdAt: number,
+   586	    updatedAt: number,
+   587	    activation: GoalActivation,
+   588	  ): GoalView {
+   589	    const change: GoalSnapshotChangeMeta = {
+   590	      kind: 'goal/change',
+   591	      version: GOAL_CHANGE_VERSION,
+   592	      operation,
+   593	      goal,
+   594	      roundsStarted,
+   595	      createdAt,
+   596	      updatedAt,
+   597	    }
+   598	    this.commit(agent, runtime, change, activation)
+   599	    return {
+   600	      ...goal,
+   601	      roundsStarted,
+   602	      createdAt,
+   603	      updatedAt,
+   604	      activation: runtime.activation,
+   605	    }
+   606	  }
+   607	
+   608	  /** Commit one mutation into the goal log and live event stream. */
+   609	  private commit(agent: Agent, runtime: GoalRuntimeState, change: GoalChangeMeta, activation: GoalActivation): void {
+   610	    const ref = goalChangeRef(change)
+   611	    runtime.pendingActivation = { offset: agent.session.seq, activation }
+   612	    try {
+   613	      const event = agent.session.append('goal/change', change)
+   614	      /* v8 ignore next -- Session.append returns the event committed at the pre-append seq. */
+   615	      if (SessionSeq(runtime.pendingActivation.offset) === event.seq) runtime.activation = activation
+   616	    } finally {
+   617	      runtime.pendingActivation = undefined
+   618	    }
+   619	    const goal = this.view(this.state(agent.session), runtime)
+   620	    const notification: GoalChanged = {
+   621	      operation: change.operation,
+   622	      ref: { ...ref },
+   623	      ...goal === undefined ? {} : { goal },
+   624	    }
+   625	    agentEvents(this.ctx, agent).emit('goal/changed', { change: notification })
+   626	  }
+   627	
+   628	  /** Build a detached current view. */
+   629	  private view(state: GoalProjection | null, runtime: GoalRuntimeState): GoalView | undefined {
+   630	    if (state === null) return undefined
+   631	    return {
+   632	      ...state.goal,
+   633	      roundsStarted: state.roundsStarted,
+   634	      createdAt: state.createdAt,
+   635	      updatedAt: state.updatedAt,
+--- packages/plan/plan-mode/src/index.ts:260-290,445-475
+   260	          if (message === 'off') {
+   261	            switch (this.set(agent, false)) {
+   262	              case 'committed':
+   263	                return { kind: 'success', text: 'Plan mode off.' }
+   264	              case 'queued':
+   265	                return { kind: 'success', text: 'Leaving plan mode (applies from the next step).' }
+   266	              case 'cancelled':
+   267	                return { kind: 'success', text: 'Plan mode entry cancelled.' }
+   268	              case 'noop':
+   269	                // Repeat the queued wording while an exit still awaits the
+   270	                // next accepted pre-step; only a truly inactive session reads
+   271	                // idempotent.
+   272	                return this.loggedActive(agent.session)
+   273	                  ? { kind: 'success', text: 'Leaving plan mode (applies from the next step).' }
+   274	                  : { kind: 'success', text: 'Plan mode is already inactive.' }
+   275	            }
+   276	          }
+   277	          const outcome = this.set(agent, true)
+   278	          if (message !== '' || attachments.length > 0) {
+   279	            agent.steer(createUserMessage({
+   280	              content: [
+   281	                ...attachments,
+   282	                ...(message === '' ? [] : [{ type: 'text' as const, text: message }]),
+   283	              ],
+   284	              source: { kind: 'user' },
+   285	            }))
+   286	          }
+   287	          return {
+   288	            kind: 'success',
+   289	            text: outcome === 'committed'
+   290	              ? 'Plan mode on. Use /plan off to leave.'
+   445	   *
+   446	   * @param agent The agent to switch.
+   447	   * @param active Whether plan mode should be active.
+   448	   * @returns what happened: `committed` (logged now), `queued` (awaiting the
+   449	   * next accepted in-turn pre-step), `cancelled` (an opposite pending selection
+   450	   * was cleared; the logged state already matches), or `noop` (already in that
+   451	   * state).
+   452	   */
+   453	  set(agent: Agent, active: boolean): 'committed' | 'queued' | 'cancelled' | 'noop' {
+   454	    const session = agent.session
+   455	    const pending = this.pendingIntents.get(session)
+   456	    const target = pending?.active ?? this.loggedActive(session)
+   457	    if (active === target) return 'noop'
+   458	    if (this.hasOpenTurn(session)) {
+   459	      this.pendingIntents.set(session, { active, narrate: true })
+   460	      return this.loggedActive(session) === active ? 'cancelled' : 'queued'
+   461	    }
+   462	    // No open turn: commit now. Delete only after append succeeds so a
+   463	    // failed durable write leaves the selection retryable, not dropped.
+   464	    if (active === this.loggedActive(session)) {
+   465	      this.pendingIntents.delete(session)
+   466	      return 'cancelled'
+   467	    }
+   468	    session.append('plan/mode', { active })
+   469	    this.pendingIntents.delete(session)
+   470	    agent.inject(this.narration(active))
+   471	    return 'committed'
+   472	  }
+   473	
+   474	  /** Commit a pending transition and return its notice for user selections. */
+   475	  private onBoundary(session: Session): UserMessage | undefined {
+--- packages/interaction/commands/src/index.ts:410-470
+   410	      }
+   411	      // Cancellation must be honored BEFORE the handler runs: admission may
+   412	      // await slow storage, and a handler entered after the caller cancelled
+   413	      // would mutate state the retrying caller then duplicates. (The committed
+   414	      // image objects stay unreferenced and are deferred-GC territory.)
+   415	      const cancelledDuringAdmission = cancellationOf(signal)
+   416	      if (cancelledDuringAdmission !== undefined) {
+   417	        this.settleThrown(agent.session, parsed.name, commandId, cancelledDuringAdmission)
+   418	        throw cancelledDuringAdmission
+   419	      }
+   420	    }
+   421	    const invocation = Object.freeze({ commandId, agent, rawInput: parsed.rawInput, attachments, signal })
+   422	    let result: CommandResult
+   423	    try {
+   424	      const output = command.definition.handler(invocation)
+   425	      result = normalizeResult(parsed.name, await withAbort(Promise.resolve(output), signal))
+   426	    } catch (error: unknown) {
+   427	      this.settleThrown(agent.session, parsed.name, commandId, error)
+   428	      throw error
+   429	    }
+   430	    return settle(result)
+   431	  }
+   432	
+   433	  /** Contained `command/done` error append for a thrown handler or admission failure. */
+   434	  private settleThrown(session: Session, command: string, commandId: CommandId, error: unknown): void {
+   435	    try {
+   436	      this.appendLifecycle(session, 'command/done', {
+   437	        commandId, kind: 'error',
+   438	        text: error instanceof Error ? error.message : renderThrown(error),
+   439	      })
+   440	    } catch (appendError: unknown) {
+   441	      this.ctx.logger.warn(`command "${command}": command/done append failed: ${renderThrown(appendError)}`)
+   442	    }
+   443	  }
+   444	
+   445	  /** Mint the next pairing id (monotonic; instance-token-prefixed so a resumed log never repeats one). */
+   446	  private mintCommandId(): CommandId {
+   447	    this.commandSeq += 1
+   448	    return brandString<CommandId>(`cmd-${this.instanceToken}-${this.commandSeq}`)
+   449	  }
+   450	
+   451	  /**
+   452	   * Append one log-only lifecycle event directly: no turn is opened for it and
+   453	   * no flush is forced — persistence observes the eager `session/event` path
+   454	   * and drains at ordinary checkpoints and teardown, like every other
+   455	   * standalone plugin event.
+   456	   */
+   457	  private appendLifecycle<T extends 'command/run' | 'command/done'>(
+   458	    session: Session,
+   459	    type: T,
+   460	    data: SessionEventMap[T],
+   461	  ): SessionEvent<T> {
+   462	    // Both admitted types are log-only (non-surface), but TypeScript does not
+   463	    // reduce Session.append's conditional rest parameter through a generic
+   464	    // type parameter. Preserve the proven two-argument call shape.
+   465	    const appendLogOnly = session.append.bind(session) as (eventType: T, eventData: SessionEventMap[T]) => SessionEvent<T>
+   466	    return appendLogOnly(type, data)
+   467	  }
+   468	
+   469	  /** Resolve global definitions followed by exact scoped shadows. */
+   470	  private view(agent: Agent): Map<string, RegisteredCommand> {
+--- packages/interaction/commands/src/index.ts:list
+315:  list(agent: Agent): readonly CommandDescriptor[] {
+476:    // Cordis emit uses Array.map: one synchronous throw starves later listeners,
+483:          this.ctx.logger.warn(`commands/change listener rejected: ${renderThrown(error)}`)
+486:        this.ctx.logger.warn(`commands/change listener threw: ${renderThrown(error)}`)
+--- packages/interaction/permission-presets/src/index.ts:260-372
+   260	    // popup contribution submits the picked preset as this line). The child
+   261	    // activates only when a command registry is composed.
+   262	    ctx.inject(['commands'], (commandCtx) => {
+   263	      commandCtx.commands.register({
+   264	        definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-permission-presets'),
+   265	        name: 'permission',
+   266	        description: 'Switch the permission preset (sandbox mode + approval policy)',
+   267	        input: { hint: '<preset>' },
+   268	        // No settlement text labels its value with this command's own name: a
+   269	        // surface that renders `name · text` (the web command row) would
+   270	        // otherwise read `permission · Permission preset: workspace-write.`
+   271	        handler: ({ agent, rawInput }) => {
+   272	          const name = rawInput.trim()
+   273	          if (name === '') {
+   274	            return { kind: 'success', text: `current preset ${this.current(agent.session)} (available: ${this.names.join(', ')})` }
+   275	          }
+   276	          if (!this.names.includes(name)) {
+   277	            return { kind: 'error', text: `unknown preset "${name}" (available: ${this.names.join(', ')})` }
+   278	          }
+   279	          this.apply(agent.session, name, (policy) => { this.ctx.approval.setPolicy(agent, policy) })
+   280	          return { kind: 'success', text: `preset ${name}` }
+   281	        },
+   282	      })
+   283	    })
+   284	  }
+   285	
+   286	  /**
+   287	   * The advertised preset names: configured entries in declaration order,
+   288	   * followed by Auto while its integration is live.
+   289	   * @returns every switchable preset name.
+   290	   */
+   291	  get names(): readonly string[] {
+   292	    return [...Object.keys(this.presets), ...(this.autoAdmit === undefined ? [] : [AUTO_PRESET])]
+   293	  }
+   294	
+   295	  /**
+   296	   * Read the complete process-level catalog exposed to current-session UI.
+   297	   * @returns every currently selectable preset in contribution order.
+   298	   */
+   299	  @Remote('catalog')
+   300	  catalog(): PermissionCatalog {
+   301	    return {
+   302	      options: this.names.map(name => this.optionOf(name)),
+   303	      defaultOptions: Object.keys(this.presets).map(name => this.optionOf(name)),
+   304	      defaultPreset: this.defaultSettings().defaultPreset,
+   305	    }
+   306	  }
+   307	
+   308	  /**
+   309	   * Switch one live Session to another preset, opened as a Remote call so a
+   310	   * caller's Session access is decided before any preset is resolved or any
+   311	   * knob is written. The call's `session` resource is the Session named by
+   312	   * `request.sessionId`, per {@link PermissionPresetSetRequest}; the session
+   313	   * controller's resolver names it.
+   314	   *
+   315	   * The switch appends `permission/preset` and the changed knob events to the
+   316	   * Session log, so persisted-only Sessions are refused: they have no live log
+   317	   * to append to.
+   318	   * @param request - live target Session and the preset name to switch to.
+   319	   * @returns the Session's current selection after the switch, read the way
+   320	   * the client reads it: the recorded preset while its bundle still matches,
+   321	   * otherwise the first preset whose bundle matches, otherwise `custom`.
+   322	   * @throws {RemoteError} `gateway/bad-request` for an unknown preset name or a
+   323	   * Session this process does not hold live; neither call writes.
+   324	   */
+   325	  @Remote({ name: 'set' })
+   326	  setPreset(request: PermissionPresetSetRequest): PermissionSelection {
+   327	    return this.switchPreset(request, (session, policy) => { setApprovalPolicy(session, policy) })
+   328	  }
+   329	
+   330	  /**
+   331	   * Apply one preset switch, letting the caller own the approval write.
+   332	   *
+   333	   * A Remote parameter cannot carry an Agent, so a caller that holds the
+   334	   * target's Agent supplies a setter routing the approval knob through the
+   335	   * approval service; that caller then keeps the model-visible policy notice
+   336	   * its own switch produces. {@link setPreset} writes the knob directly.
+   337	   * @param request - live target Session and the preset name to switch to.
+   338	   * @param setApproval - writes the approval policy on the resolved Session.
+   339	   * @returns the Session's current selection after the switch.
+   340	   * @throws {RemoteError} `gateway/bad-request` for an unknown preset name or a
+   341	   * Session this process does not hold live; neither call writes.
+   342	   */
+   343	  private switchPreset(
+   344	    request: PermissionPresetSetRequest,
+   345	    setApproval: (session: Session, policy: ApprovalPolicy) => void,
+   346	  ): PermissionSelection {
+   347	    const session = this.callSession(request.sessionId)
+   348	    try {
+   349	      this.apply(session, request.preset, (policy) => { setApproval(session, policy) })
+   350	    } catch (error: unknown) {
+   351	      /* v8 ignore next -- the setters and the log append only throw Error subclasses, so `String` has nothing to render. */
+   352	      const message = error instanceof Error ? error.message : String(error)
+   353	      throw new RemoteError('gateway/bad-request', message, {}, { cause: error })
+   354	    }
+   355	    return { currentValue: this.current(session) }
+   356	  }
+   357	
+   358	  /**
+   359	   * Read the live Session one Remote call names.
+   360	   * @param sessionId - id carried by the request.
+   361	   * @returns the live Session.
+   362	   * @throws {RemoteError} `gateway/bad-request` when no live Session carries the id.
+   363	   */
+   364	  private callSession(sessionId: PermissionPresetSetRequest['sessionId']): Session {
+   365	    const session = this.ctx.sessions.get(sessionId)
+   366	    if (session === undefined) {
+   367	      throw new RemoteError('gateway/bad-request', `permission: no live session "${sessionId}"`, {})
+   368	    }
+   369	    return session
+   370	  }
+   371	
+   372	  /**
+--- packages/api/gateway/src/index.ts:1493-1510
+  1493	function rpcFailure(error: unknown): ConnectionRpcResult {
+  1494	  const remote = remoteErrorOf(error)
+  1495	  if (remote !== undefined) {
+  1496	    return { ok: false, error: { code: remote.code, message: remote.message, details: remote.details } }
+  1497	  }
+  1498	  return {
+  1499	    ok: false,
+  1500	    error: {
+  1501	      code: 'gateway/internal',
+  1502	      message: error instanceof Error ? error.message : String(error),
+  1503	      details: {},
+  1504	    },
+  1505	  }
+  1506	}
+  1507	
+  1508	function rpcError(error: unknown): ConnectionRpcError & RemoteStreamFailure {
+  1509	  return (rpcFailure(error) as Extract<ConnectionRpcResult, { readonly ok: false }>).error
+  1510	}
+
+--- packages/api/session-controller/src/agent.ts:125-145,152-190
+   125	  /**
+   126	   * Configure Session and Agent lookups for Typert.
+   127	   */
+   128	  initialize(): void {
+   129	    const ctx = this.ctx
+   130	    ctx.typert.lookups.configure('agent', async (sessionId: SessionId) => {
+   131	      const found = await this.resolveAgent(sessionId)
+   132	      if ('error' in found) throw found.error
+   133	      return found.agent
+   134	    })
+   135	    ctx.typert.lookups.configure('session', async (sessionId: SessionId) => {
+   136	      const found = await this.resolveAgent(sessionId)
+   137	      if ('error' in found) throw found.error
+   138	      return found.agent.session
+   139	    })
+   140	    ctx.typert.contexts.configureHost('agent', async (sessionId: SessionId) => {
+   141	      const found = await this.resolveAgent(sessionId)
+   142	      if ('error' in found) throw found.error
+   143	      return found.agent.ctx
+   144	    })
+   145	  }
+   152	  async resolveAgent(sessionId: SessionId): Promise<ApiSessionAgentResult> {
+   153	    return this.resolve(sessionId)
+   154	  }
+   155	
+   156	  /**
+   157	   * Resolve one ordinary Session from an already-retained exact observation.
+   158	   * @param observation - Host-owned observation whose preparation stays pinned through setup.
+   159	   * @returns the live Agent or a stable Session-domain failure.
+   160	   */
+   161	  async resolveObservedAgent(observation: SessionObservation): Promise<ApiSessionAgentResult> {
+   162	    return this.resolve(observation.header.id, observation)
+   163	  }
+   164	
+   165	  private async resolve(
+   166	    sessionId: SessionId,
+   167	    observation?: SessionObservation,
+   168	  ): Promise<ApiSessionAgentResult> {
+   169	    const live = this.liveAgent(sessionId)
+   170	    if (live !== undefined) return live
+   171	    const attached = this.ctx.sessions.get(sessionId)
+   172	    if (attached !== undefined && hasApiSessionSubagentOwner(attached)) {
+   173	      return { error: apiSessionSubagentOwnershipError(sessionId) }
+   174	    }
+   175	
+   176	    let resume = this.resumes.get(sessionId)
+   177	    if (resume === undefined) {
+   178	      resume = this.resume(sessionId, observation).finally(() => { this.resumes.delete(sessionId) })
+   179	      this.resumes.set(sessionId, resume)
+   180	    }
+   181	    try {
+   182	      const agent = await resume
+   183	      // A shared resume can publish an identity that subagent routing adopts
+   184	      // before every waiter observes it; apply the live ownership policy again.
+   185	      const published = this.liveAgent(sessionId)
+   186	      return published ?? { agent }
+   187	    } catch (error: unknown) {
+   188	      if (error instanceof ApiSessionNotFound) {
+   189	        return { error: new RemoteError('session/not-found', error.message, { sessionId }) }
+   190	      }
+
+--- packages/plan/plan-mode/src/index.ts:405-420
+   405	  }
+   406	
+   407	  /** The state a proposed step presents: a pending selection, else the logged state. */
+   408	  private selectedActive(session: Session): boolean {
+   409	    return this.pendingIntents.get(session)?.active ?? this.loggedActive(session)
+   410	  }
+   411	
+   412	  private hasOpenTurn(session: Session): boolean {
+   413	    return this.ctx.agents.turnBoundaryOf(session).openTurnStartSeq !== null
+   414	  }
+   415	
+   416	  private planState(session: Session): PlanUnitState {
+   417	    if (this.planProjectionHandle === undefined) {
+   418	      throw new PlanModeError('plan mode is not ready; await plugin activation before running an agent', 'PLAN_STATE_UNAVAILABLE')
+   419	    }
+   420	    return this.planProjectionHandle.stateOf(session)

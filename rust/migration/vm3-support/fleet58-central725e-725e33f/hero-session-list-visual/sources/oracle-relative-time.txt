@@ -1,0 +1,36 @@
+     1	/**
+     2	 * Compact relative-time bucketing shared by every surface that dates a
+     3	 * session. Bucketing is here so two surfaces naming the same session agree;
+     4	 * the words stay in each plugin's own dictionary, per locale-owned copy.
+     5	 *
+     6	 * @module @deepseek-ai/dsh-client-ui-primitives/relative-time
+     7	 */
+     8	
+     9	/** Relative-time bucket of a dated row's trailing label. */
+    10	export type RelativeTimeUnit = 'now' | 'minutes' | 'hours' | 'days' | 'months' | 'years'
+    11	
+    12	/** Structured relative time: the bucket plus its magnitude (0 for 'now'). */
+    13	export interface RelativeTime {
+    14	  unit: RelativeTimeUnit
+    15	  n: number
+    16	}
+    17	
+    18	/**
+    19	 * Compact relative time, as a structured bucket the renderer localizes
+    20	 * ("now"/"5min"/"3h"/"2d"/"4mo"/"1y" in en).
+    21	 * @param at - epoch ms of the dated moment.
+    22	 * @param now - current epoch ms (injected for pure rendering).
+    23	 * @returns the row's trailing time bucket and magnitude.
+    24	 */
+    25	export function relativeTime(at: number, now: number): RelativeTime {
+    26	  const MIN = 60_000
+    27	  const HOUR = 3_600_000
+    28	  const DAY = 86_400_000
+    29	  const diff = Math.max(0, now - at)
+    30	  if (diff < MIN) return { unit: 'now', n: 0 }
+    31	  if (diff < HOUR) return { unit: 'minutes', n: Math.floor(diff / MIN) }
+    32	  if (diff < DAY) return { unit: 'hours', n: Math.floor(diff / HOUR) }
+    33	  if (diff < 30 * DAY) return { unit: 'days', n: Math.floor(diff / DAY) }
+    34	  if (diff < 365 * DAY) return { unit: 'months', n: Math.floor(diff / (30 * DAY)) }
+    35	  return { unit: 'years', n: Math.floor(diff / (365 * DAY)) }
+    36	}

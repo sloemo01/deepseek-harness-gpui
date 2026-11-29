@@ -1,0 +1,175 @@
+{
+  "old_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "comparisons": {
+    "js_mirror_shallow_agent_block": {
+      "file": "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs",
+      "old": {
+        "sha256": "3e338ec15e33b0a415d8744536a33ff6fc8bbe29a95335b60191e95b3992d2fa",
+        "bytes": 1320,
+        "line_start": 71,
+        "revalidated_sha256": "3e338ec15e33b0a415d8744536a33ff6fc8bbe29a95335b60191e95b3992d2fa",
+        "revalidated_bytes": 1320,
+        "revalidated_exact_match": true
+      },
+      "candidate": {
+        "sha256": "3e338ec15e33b0a415d8744536a33ff6fc8bbe29a95335b60191e95b3992d2fa",
+        "bytes": 1320,
+        "line_start": 71,
+        "revalidated_sha256": "3e338ec15e33b0a415d8744536a33ff6fc8bbe29a95335b60191e95b3992d2fa",
+        "revalidated_bytes": 1320,
+        "revalidated_exact_match": true
+      },
+      "byte_identical": true,
+      "revalidated_byte_identical": true
+    },
+    "node_worker_handleInvokeCommand_block": {
+      "file": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "old": {
+        "sha256": "65167705552e2bc873e41fae455ba26f4057b9e6b16348a3fe4ba432393e8c94",
+        "bytes": 1161,
+        "line_start": 6483,
+        "revalidated_sha256": "65167705552e2bc873e41fae455ba26f4057b9e6b16348a3fe4ba432393e8c94",
+        "revalidated_bytes": 1161,
+        "revalidated_exact_match": true
+      },
+      "candidate": {
+        "sha256": "65167705552e2bc873e41fae455ba26f4057b9e6b16348a3fe4ba432393e8c94",
+        "bytes": 1161,
+        "line_start": 6611,
+        "revalidated_sha256": "65167705552e2bc873e41fae455ba26f4057b9e6b16348a3fe4ba432393e8c94",
+        "revalidated_bytes": 1161,
+        "revalidated_exact_match": true
+      },
+      "byte_identical": true,
+      "revalidated_byte_identical": true
+    },
+    "backend_live_slash_command_agent_block": {
+      "file": "rust/apps/web/src/backend.rs",
+      "old": {
+        "sha256": "61595134568299b81e129312c029c5575ec1697c460018a016082af0f10106a1",
+        "bytes": 457,
+        "line_start": 1873,
+        "revalidated_sha256": "61595134568299b81e129312c029c5575ec1697c460018a016082af0f10106a1",
+        "revalidated_bytes": 457,
+        "revalidated_exact_match": true
+      },
+      "candidate": {
+        "sha256": "61595134568299b81e129312c029c5575ec1697c460018a016082af0f10106a1",
+        "bytes": 457,
+        "line_start": 1876,
+        "revalidated_sha256": "61595134568299b81e129312c029c5575ec1697c460018a016082af0f10106a1",
+        "revalidated_bytes": 457,
+        "revalidated_exact_match": true
+      },
+      "byte_identical": true,
+      "revalidated_byte_identical": true
+    },
+    "backend_execute_error_mapping_block": {
+      "file": "rust/apps/web/src/backend.rs",
+      "old": {
+        "sha256": "b6216d930b39c7e5aa8cc22000ec064ba715a405dd3292664ffbf99e02714024",
+        "bytes": 215,
+        "line_start": 2942,
+        "revalidated_sha256": "b6216d930b39c7e5aa8cc22000ec064ba715a405dd3292664ffbf99e02714024",
+        "revalidated_bytes": 215,
+        "revalidated_exact_match": true
+      },
+      "candidate": {
+        "sha256": "b6216d930b39c7e5aa8cc22000ec064ba715a405dd3292664ffbf99e02714024",
+        "bytes": 215,
+        "line_start": 2989,
+        "revalidated_sha256": "b6216d930b39c7e5aa8cc22000ec064ba715a405dd3292664ffbf99e02714024",
+        "revalidated_bytes": 215,
+        "revalidated_exact_match": true
+      },
+      "byte_identical": true,
+      "revalidated_byte_identical": true
+    },
+    "backend_commands_list_block": {
+      "file": "rust/apps/web/src/backend.rs",
+      "old": {
+        "sha256": "c96f0218b605ec73b83091d2c87bdf1547d8bacd79e292b7e9affddb444127b7",
+        "bytes": 761,
+        "line_start": 5685,
+        "revalidated_sha256": "c96f0218b605ec73b83091d2c87bdf1547d8bacd79e292b7e9affddb444127b7",
+        "revalidated_bytes": 761,
+        "revalidated_exact_match": true
+      },
+      "candidate": {
+        "sha256": "c96f0218b605ec73b83091d2c87bdf1547d8bacd79e292b7e9affddb444127b7",
+        "bytes": 761,
+        "line_start": 5812,
+        "revalidated_sha256": "c96f0218b605ec73b83091d2c87bdf1547d8bacd79e292b7e9affddb444127b7",
+        "revalidated_bytes": 761,
+        "revalidated_exact_match": true
+      },
+      "byte_identical": true,
+      "revalidated_byte_identical": true
+    },
+    "desktop_permission_registration_block": {
+      "file": "rust/apps/dsh/src/desktop_remote.rs",
+      "old": {
+        "sha256": "b12b610919565636b436437a06ec0f3f2c6698800e485934c46f1fb13a9b922d",
+        "bytes": 1137,
+        "line_start": 898,
+        "revalidated_sha256": "b12b610919565636b436437a06ec0f3f2c6698800e485934c46f1fb13a9b922d",
+        "revalidated_bytes": 1137,
+        "revalidated_exact_match": true
+      },
+      "candidate": {
+        "sha256": "b12b610919565636b436437a06ec0f3f2c6698800e485934c46f1fb13a9b922d",
+        "bytes": 1137,
+        "line_start": 895,
+        "revalidated_sha256": "b12b610919565636b436437a06ec0f3f2c6698800e485934c46f1fb13a9b922d",
+        "revalidated_bytes": 1137,
+        "revalidated_exact_match": true
+      },
+      "byte_identical": true,
+      "revalidated_byte_identical": true
+    },
+    "permission_handler_trim_block": {
+      "file": "rust/crates/interaction/permission-presets/src/units/u006b/service.rs",
+      "old": {
+        "sha256": "3097d125d5f6ae0c87d9acba9b2985067322256ff36e9156343838b994a5c343",
+        "bytes": 883,
+        "line_start": 633,
+        "revalidated_sha256": "3097d125d5f6ae0c87d9acba9b2985067322256ff36e9156343838b994a5c343",
+        "revalidated_bytes": 883,
+        "revalidated_exact_match": true
+      },
+      "candidate": {
+        "sha256": "3097d125d5f6ae0c87d9acba9b2985067322256ff36e9156343838b994a5c343",
+        "bytes": 883,
+        "line_start": 633,
+        "revalidated_sha256": "3097d125d5f6ae0c87d9acba9b2985067322256ff36e9156343838b994a5c343",
+        "revalidated_bytes": 883,
+        "revalidated_exact_match": true
+      },
+      "byte_identical": true,
+      "revalidated_byte_identical": true
+    },
+    "permission_set_remote_impl_block": {
+      "file": "rust/crates/interaction/permission-presets/src/units/u006b/service.rs",
+      "old": {
+        "sha256": "ce24719cafec3c06bab39726061a17fb0e11a713878d59ba41a2e30d3962eeec",
+        "bytes": 812,
+        "line_start": 697,
+        "revalidated_sha256": "ce24719cafec3c06bab39726061a17fb0e11a713878d59ba41a2e30d3962eeec",
+        "revalidated_bytes": 812,
+        "revalidated_exact_match": true
+      },
+      "candidate": {
+        "sha256": "ce24719cafec3c06bab39726061a17fb0e11a713878d59ba41a2e30d3962eeec",
+        "bytes": 812,
+        "line_start": 697,
+        "revalidated_sha256": "ce24719cafec3c06bab39726061a17fb0e11a713878d59ba41a2e30d3962eeec",
+        "revalidated_bytes": 812,
+        "revalidated_exact_match": true
+      },
+      "byte_identical": true,
+      "revalidated_byte_identical": true
+    }
+  },
+  "revalidated_at": "2026-11-29T14:38:00Z"
+}

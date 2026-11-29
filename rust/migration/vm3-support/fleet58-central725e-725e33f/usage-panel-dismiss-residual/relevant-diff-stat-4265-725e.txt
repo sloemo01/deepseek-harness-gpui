@@ -1,0 +1,3 @@
+ rust/apps/dsh-gpui/src/main.rs                     | 274 ++++++++++++++++++++-
+ .../client/ui-chat/src/units/u116b/reasoning.rs    | 249 ++++++++++++++++---
+ 2 files changed, 470 insertions(+), 53 deletions(-)

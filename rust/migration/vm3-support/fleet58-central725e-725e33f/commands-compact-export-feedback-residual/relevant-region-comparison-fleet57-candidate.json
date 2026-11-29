@@ -1,0 +1,142 @@
+{
+  "old": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "new": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "rows": [
+    {
+      "name": "backend-live-command-agent",
+      "path": "rust/apps/web/src/backend.rs",
+      "4265dcae": {
+        "start_found": true,
+        "end_found": true,
+        "sha256": "e2aae2fcbd9e479ff772016498b8b65ba9f31752aaf1581e35c2ccfcd7005258",
+        "length": 1402
+      },
+      "725e33f2": {
+        "start_found": true,
+        "end_found": true,
+        "sha256": "e2aae2fcbd9e479ff772016498b8b65ba9f31752aaf1581e35c2ccfcd7005258",
+        "length": 1402
+      },
+      "byte_identical_region": true
+    },
+    {
+      "name": "backend-execute-slash-command",
+      "path": "rust/apps/web/src/backend.rs",
+      "4265dcae": {
+        "start_found": true,
+        "end_found": true,
+        "sha256": "5a09dc8adda65a48071d937e5cb8dfa820ca8e20a2aaec0092950dc7e78e1405",
+        "length": 1651
+      },
+      "725e33f2": {
+        "start_found": true,
+        "end_found": true,
+        "sha256": "5a09dc8adda65a48071d937e5cb8dfa820ca8e20a2aaec0092950dc7e78e1405",
+        "length": 1651
+      },
+      "byte_identical_region": true
+    },
+    {
+      "name": "backend-commands-registration",
+      "path": "rust/apps/web/src/backend.rs",
+      "4265dcae": {
+        "start_found": true,
+        "end_found": true,
+        "sha256": "39c77ca55ba121274d060d77a473e883a768939b8bde48e06171ef718b96a44a",
+        "length": 1860
+      },
+      "725e33f2": {
+        "start_found": true,
+        "end_found": true,
+        "sha256": "39c77ca55ba121274d060d77a473e883a768939b8bde48e06171ef718b96a44a",
+        "length": 1860
+      },
+      "byte_identical_region": true
+    },
+    {
+      "name": "node-handle-invoke-command",
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "4265dcae": {
+        "start_found": true,
+        "end_found": true,
+        "sha256": "65167705552e2bc873e41fae455ba26f4057b9e6b16348a3fe4ba432393e8c94",
+        "length": 1161
+      },
+      "725e33f2": {
+        "start_found": true,
+        "end_found": true,
+        "sha256": "65167705552e2bc873e41fae455ba26f4057b9e6b16348a3fe4ba432393e8c94",
+        "length": 1161
+      },
+      "byte_identical_region": true
+    },
+    {
+      "name": "node-serialize-web-route-response",
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "4265dcae": {
+        "start_found": true,
+        "end_found": true,
+        "sha256": "ad79cc688f47383556e04961fbb409cf3b70adf3a59747f6b4eedcb9ae831854",
+        "length": 1027
+      },
+      "725e33f2": {
+        "start_found": true,
+        "end_found": true,
+        "sha256": "ad79cc688f47383556e04961fbb409cf3b70adf3a59747f6b4eedcb9ae831854",
+        "length": 1027
+      },
+      "byte_identical_region": true
+    },
+    {
+      "name": "gpui-execute-command-line",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "4265dcae": {
+        "start_found": true,
+        "end_found": true,
+        "sha256": "b3f653cbdd0b13927df7caa9389351110517d44bca4b097113127de67f54ff4f",
+        "length": 815
+      },
+      "725e33f2": {
+        "start_found": true,
+        "end_found": true,
+        "sha256": "b3f653cbdd0b13927df7caa9389351110517d44bca4b097113127de67f54ff4f",
+        "length": 815
+      },
+      "byte_identical_region": true
+    },
+    {
+      "name": "gpui-session-download-row",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "4265dcae": {
+        "start_found": true,
+        "end_found": true,
+        "sha256": "a0fe0dfff34ad07d1d1cd80fb7c24903ce592c8ebe3f58eb1751f545fc2f416c",
+        "length": 788
+      },
+      "725e33f2": {
+        "start_found": true,
+        "end_found": true,
+        "sha256": "a0fe0dfff34ad07d1d1cd80fb7c24903ce592c8ebe3f58eb1751f545fc2f416c",
+        "length": 788
+      },
+      "byte_identical_region": true
+    },
+    {
+      "name": "browser-execute-slash-command",
+      "path": "rust/crates/client/web/src/browser_app.rs",
+      "4265dcae": {
+        "start_found": true,
+        "end_found": true,
+        "sha256": "902996be7132224506c61191be1f9f9b00390ce6772e3f578451001c06da3e3e",
+        "length": 1487
+      },
+      "725e33f2": {
+        "start_found": true,
+        "end_found": true,
+        "sha256": "902996be7132224506c61191be1f9f9b00390ce6772e3f578451001c06da3e3e",
+        "length": 1487
+      },
+      "byte_identical_region": true
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+{"action": "runtime_lock_observed", "owner": "lane=memory-base-light\npid=44126\nacquired=2026-11-29T14:28:15Z\n", "utc": "2026-11-29T14:28:22.080480Z"}
+{"action": "runtime_lock_observed", "owner": "lane=hero-session-list-visual pid=48650 token=1795962550346315000\nacquired=2026-11-29T14:29:55.336983Z\n", "utc": "2026-11-29T14:29:55.454821Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stop-click-cancel-residual\npid=49445\nacquired_at=2026-11-29T14:30:19.009340Z\n", "utc": "2026-11-29T14:30:19.115153Z"}
+{"action": "runtime_lock_timeout", "observation_count": 3, "utc": "2026-11-29T14:30:22.162182Z"}

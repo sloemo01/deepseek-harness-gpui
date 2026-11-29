@@ -1,0 +1,322 @@
+{
+  "pass": 4,
+  "fail": 10,
+  "checks": [
+    {
+      "id": "icon-artwork-folder-chevron-actions",
+      "status": "pass",
+      "fleet45_overlap": "pass-unchanged",
+      "mechanical_evidence": {
+        "glyphs": {
+          "folder-close": {
+            "status": "pass",
+            "oracle_size": 16.0,
+            "rust_size": 16.0,
+            "regular_byte_identical": true,
+            "medium_byte_identical": true
+          },
+          "folder-open": {
+            "status": "pass",
+            "oracle_size": 16.0,
+            "rust_size": 16.0,
+            "regular_byte_identical": true,
+            "medium_byte_identical": true
+          },
+          "triangle-right-fill": {
+            "status": "pass",
+            "oracle_size": 14.0,
+            "rust_size": 14.0,
+            "regular_byte_identical": true,
+            "medium_byte_identical": true
+          },
+          "ellipsis-outline": {
+            "status": "pass",
+            "oracle_size": 16.0,
+            "rust_size": 16.0,
+            "regular_byte_identical": true,
+            "medium_byte_identical": true
+          },
+          "new-chat-outline": {
+            "status": "pass",
+            "oracle_size": 16.0,
+            "rust_size": 16.0,
+            "regular_byte_identical": true,
+            "medium_byte_identical": true
+          },
+          "pin-fill": {
+            "status": "pass",
+            "oracle_size": 16.0,
+            "rust_size": 16.0,
+            "regular_byte_identical": true,
+            "medium_byte_identical": true
+          },
+          "pin-outline": {
+            "status": "pass",
+            "oracle_size": 16.0,
+            "rust_size": 16.0,
+            "regular_byte_identical": true,
+            "medium_byte_identical": true
+          },
+          "archive-outline": {
+            "status": "pass",
+            "oracle_size": 20.0,
+            "rust_size": 20.0,
+            "regular_byte_identical": true,
+            "medium_byte_identical": true
+          },
+          "unarchive-outline": {
+            "status": "pass",
+            "oracle_size": 20.0,
+            "rust_size": 20.0,
+            "regular_byte_identical": true,
+            "medium_byte_identical": true
+          }
+        }
+      },
+      "oracle_refs": [
+        "packages/client/ui-primitives/src/icons/artwork.ts glyph entries"
+      ],
+      "rust_refs": [
+        "rust/crates/ui-prelude/src/generated/icons.rs glyph entries"
+      ],
+      "note": "All nine relevant row glyph SVGs/default sizes remain byte-identical in regular and medium weights."
+    },
+    {
+      "id": "folder-open-close-selection",
+      "status": "pass",
+      "fleet45_overlap": "pass-unchanged",
+      "mechanical_evidence": {
+        "oracle": "expanded ? IconFolderOpenRegular : IconFolderCloseRegular",
+        "rust_glyph_line": 1970
+      },
+      "oracle_refs": [
+        "Rows.tsx:228-230"
+      ],
+      "rust_refs": [
+        "rust-u165c-view.rs:1970"
+      ],
+      "note": "Expanded rows select folder-open and collapsed rows folder-close."
+    },
+    {
+      "id": "row-height-leading-slot",
+      "status": "pass",
+      "fleet45_overlap": "pass-unchanged",
+      "mechanical_evidence": {
+        "oracle": "32px row, 16x20 slot",
+        "rust": "ROW_HEIGHT 32 plus 16x20 slot"
+      },
+      "oracle_refs": [
+        "Rows.module.css:111-140"
+      ],
+      "rust_refs": [
+        "rust-u165c-view.rs:1303,1331-1332"
+      ],
+      "note": "Base 32px row and 16x20 leading slot dimensions match mechanically."
+    },
+    {
+      "id": "session-resting-time-pending-pin",
+      "status": "pass",
+      "fleet45_overlap": "pass-unchanged",
+      "mechanical_evidence": {
+        "rust": "trailing_label or sidebar_time_label(updated_at), one resting pin-fill"
+      },
+      "oracle_refs": [
+        "Rows.tsx:650-662"
+      ],
+      "rust_refs": [
+        "rust-u165c-view.rs:1347-1381"
+      ],
+      "note": "Time/pending trailing label and one resting pin indicator exist; slot composition remains separately defective."
+    },
+    {
+      "id": "folder-active-color-rule",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "mechanical_evidence": {
+        "oracle": "descendant || (expanded && direct)",
+        "rust": "direct || descendant",
+        "rust_line": 1975
+      },
+      "oracle_refs": [
+        "Rows.tsx:204"
+      ],
+      "rust_refs": [
+        "rust-u165c-view.rs:1975"
+      ],
+      "note": "Rust ignores expanded state for direct current containment, so a collapsed directly-containing workspace can remain active-blue."
+    },
+    {
+      "id": "workspace-action-glyph-geometry",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "mechanical_evidence": {
+        "oracle": "iconButton direct svg 14x14",
+        "rust_count_ellipsis_size16": 2,
+        "rust_lines": [
+          1435,
+          2083
+        ]
+      },
+      "oracle_refs": [
+        "Rows.module.css:438-458"
+      ],
+      "rust_refs": [
+        "rust-u165c-view.rs:1435,2083"
+      ],
+      "note": "Ellipsis is rendered at 16px in both session and workspace strips versus oracle direct SVG 14px inside the 24px button."
+    },
+    {
+      "id": "expanded-chevron-size-color-rotation-motion",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "mechanical_evidence": {
+        "oracle": "14px artwork, tertiary, rotate(90deg), 150ms",
+        "rust": "16px, caption, radians(90.0), no transition token",
+        "rust_lines": [
+          2002,
+          2010,
+          2012
+        ]
+      },
+      "oracle_refs": [
+        "Rows.module.css:132-140,164-171"
+      ],
+      "rust_refs": [
+        "rust-u165c-view.rs:2001-2013"
+      ],
+      "note": "Rust uses size 16/caption/raw radians(90.0)/no transition versus oracle 14px/tertiary/90deg/150ms. GPUI radians() takes radians, so 90 is not 90 degrees."
+    },
+    {
+      "id": "tree-indentation-first-section-spacing",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "mechanical_evidence": {
+        "oracle": "depth*12 on whole section; 4px only sibling sections",
+        "rust": "session depth+1; depth0 section always mt4",
+        "rust_lines": [
+          1763,
+          1818
+        ]
+      },
+      "oracle_refs": [
+        "WorkspaceBrowser.tsx:520",
+        "WorkspaceBrowser.module.css:463-469"
+      ],
+      "rust_refs": [
+        "rust-u165c-view.rs:1763,1818,1838"
+      ],
+      "note": "The first depth-0 section gets a 4px top margin and own sessions are indented one extra depth level."
+    },
+    {
+      "id": "session-row-base-paint-padding-geometry",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "mechanical_evidence": {
+        "oracle": "3px transparent border + background-clip + padding subtraction",
+        "rust": "view_ring_inset=focus ring width, no PAINT_INSET usage",
+        "rust_lines": [
+          1310,
+          3124
+        ]
+      },
+      "oracle_refs": [
+        "Rows.module.css:1-16"
+      ],
+      "rust_refs": [
+        "rust-u165c-view.rs:1309-1312,3122-3126"
+      ],
+      "note": "Rust has no 3px transparent paint-inset border/background-clip equivalent and subtracts the 2px focus-ring width instead."
+    },
+    {
+      "id": "oracle-row-slot-composition",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "mechanical_evidence": {
+        "oracle": "leading/trailing/action slots",
+        "rust": "slot ids absent; hardcoded activity/archive/pin"
+      },
+      "oracle_refs": [
+        "Rows.tsx:628,660,675"
+      ],
+      "rust_refs": [
+        "rust-u165c-view.rs:1324-1540"
+      ],
+      "note": "Extensible leading/trailing/action slot seats are absent, so plugin contributions cannot project into rows."
+    },
+    {
+      "id": "session-hover-action-strip-display",
+      "status": "fail",
+      "fleet45_overlap": "residual-critical",
+      "mechanical_evidence": {
+        "rust": "display:none base plus visibility-only hover refinement",
+        "oracle": ".sessionRow:hover .rowActions display:inline-flex",
+        "rust_line": 1394
+      },
+      "oracle_refs": [
+        "Rows.module.css:254-264,303-318"
+      ],
+      "rust_refs": [
+        "rust-u165c-view.rs:1386-1398"
+      ],
+      "note": "GPUI hidden() is display:none while the hover refinement only changes visibility; the session action strip can never be restored on hover."
+    },
+    {
+      "id": "workspace-hover-folder-chevron-action-reveal",
+      "status": "fail",
+      "fleet45_overlap": "new-regression-changed",
+      "mechanical_evidence": {
+        "oracle": "projectRow hover sets chevron and rowActions display:inline-flex",
+        "rust": "chevron and workspace actions use hidden()/display:none base with visibility-only group_hover refinement",
+        "rust_lines": [
+          2001,
+          2040
+        ]
+      },
+      "oracle_refs": [
+        "Rows.module.css:156-162,254-270"
+      ],
+      "rust_refs": [
+        "rust-u165c-view.rs:2001-2006,2038-2044"
+      ],
+      "note": "Relative to fleet45 this remains a changed regression first observed in direct central c9ff5b75 and still residual at exact candidate 4265dcaee0524760e053106a80a1dab890e3831f: chevron and action strip are mounted with display:none and hover only sets visibility, so neither can appear. The folder hide half can disappear, worsening the row."
+    },
+    {
+      "id": "search-result-row-geometry",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "mechanical_evidence": {
+        "oracle": "column row, radius-lg, metadata line",
+        "rust": "outer row, radius-sm, workspace on title line",
+        "rust_lines": [
+          2870,
+          2874,
+          2914
+        ]
+      },
+      "oracle_refs": [
+        "Rows.module.css:32-48,60-109",
+        "Rows.tsx:430-483"
+      ],
+      "rust_refs": [
+        "rust-u165c-view.rs:2865-2929"
+      ],
+      "note": "Search rows use center row/radius-sm/workspace beside title rather than oracle column/two-line radius-lg geometry and metadata styling."
+    },
+    {
+      "id": "drag-insert-marker-chevrons",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "mechanical_evidence": {
+        "oracle": "55deg+125deg chevron strokes plus rule",
+        "rust": "2px bar only"
+      },
+      "oracle_refs": [
+        "Rows.module.css:354-394"
+      ],
+      "rust_refs": [
+        "rust-u165c-view.rs:1705-1720"
+      ],
+      "note": "Rust paints only the 2px rule; oracle requires the two diagonal chevron strokes joined to the rule."
+    }
+  ]
+}

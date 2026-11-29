@@ -1,0 +1,26 @@
+# Exact principal commands executed for this lane (all read-only against product checkouts).
+# Times are UTC where recorded in referenced JSON artifacts.
+
+mkdir -p "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/settings-chat-effects-popovers"
+ls -la "/Users/devin/dsh-fleet58-runtime/build-manifest.json"
+ls -la /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+stat -f '%N %Sm %z' /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 725e33f29b3c3e336fa9aade145c7de68d95701b
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %ci %s' 725e33f29b3c3e336fa9aade145c7de68d95701b
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+
+python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/settings-chat-effects-popovers/generate_static.py"
+# generate_static.py internally uses only exact immutable reads of the form:
+#   git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:<path>
+#   git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:<path>
+#   git grep -n -E <pattern> 725e33f29b3c3e336fa9aade145c7de68d95701b -- <scoped paths>
+
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui rust/crates/client/ui-chat rust/crates/client/ui-primitives rust/crates/client/ui-permission-presets rust/crates/client/ui-conversation rust/crates/client/ui-settings-general rust/crates/client/ui-theme rust/crates/client/ui-shortcuts rust/crates/client/ui-action-cards rust/crates/client/ui-settings-session-log
+
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=3 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src/browser.rs rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-chat/src/units/u116b/reasoning.rs rust/crates/client/ui-chat/src/units/u120d/assistant.rs rust/crates/client/ui-chat/src/units/u120d/turn_process.rs > "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/settings-chat-effects-popovers/static/fleet57-to-candidate-scoped.diff"
+
+# Runtime serialization probes (never acquired; no process launched):
+#   mkdir /tmp/dsh58-runtime-lock
+# Exact final scripted probe is recorded in runtime/lock-acquisition.json at 2026-11-29T14:37:02Z.

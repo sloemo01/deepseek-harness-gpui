@@ -1,0 +1,122 @@
+{
+  "blocked_rows": [],
+  "failed_rows": [
+    "cross-process rename writer ownership error shape",
+    "production create command-plane wiring",
+    "production rename command-plane wiring",
+    "write-handle rollback",
+    "blankness veto ordering",
+    "resume failure winner recheck"
+  ],
+  "generated_at": "2026-11-29T14:46:18Z",
+  "passed_rows": [
+    "binary freshness exact candidate 725e33f2",
+    "same-process concurrent duplicate prevention",
+    "cross-process create mints replacement while writer held",
+    "owner rename commits",
+    "recovery after abrupt relaunch reuses prior blank",
+    "foreign rename not committed; owner rename committed once",
+    "relaunch list has single held row",
+    "replacement title is oracle null",
+    "replacement title not contaminated by held rename",
+    "cold/live projection token-space collision"
+  ],
+  "rows": [
+    {
+      "check": "binary freshness exact candidate 725e33f2",
+      "evidence": "manifest commit/sha256/size/mtime matched for dsh and dsh-gpui",
+      "result": "pass",
+      "surface": "runtime"
+    },
+    {
+      "check": "same-process concurrent duplicate prevention",
+      "evidence": "8 concurrent creates; distinct ids ['wo-held-1795963258']; errors 0",
+      "result": "pass",
+      "surface": "runtime"
+    },
+    {
+      "check": "cross-process create mints replacement while writer held",
+      "evidence": "{\"error_code\": null, \"is_error\": false, \"minted_replacement_expected\": true, \"returned_session_id\": \"session-e3159596-11ff-40b4-a728-ce639c8edb0c\", \"reused_held_session\": false}",
+      "result": "pass",
+      "surface": "runtime"
+    },
+    {
+      "check": "cross-process rename writer ownership error shape",
+      "evidence": "{\"__remote_error__\": {\"code\": \"session/unavailable\", \"details\": {}, \"message\": \"session \\\"wo-held-1795963258\\\" is already owned by an active write handle\"}}; oracle expects session/writer-held with sessionId",
+      "result": "fail",
+      "surface": "runtime"
+    },
+    {
+      "check": "owner rename commits",
+      "evidence": "{\"seq\": 3, \"title\": \"owner rename\"}",
+      "result": "pass",
+      "surface": "runtime"
+    },
+    {
+      "check": "recovery after abrupt relaunch reuses prior blank",
+      "evidence": "{\"error_code\": null, \"is_error\": false, \"returned_session_id\": \"wo-held-1795963258\", \"reused_prior_blank\": true}",
+      "result": "pass",
+      "surface": "runtime"
+    },
+    {
+      "check": "foreign rename not committed; owner rename committed once",
+      "evidence": "{\"cross_process_rename_occurrences\": 0, \"owner_rename_occurrences\": 1, \"turn_start_occurrences\": 0}",
+      "result": "pass",
+      "surface": "runtime"
+    },
+    {
+      "check": "relaunch list has single held row",
+      "evidence": "{\"held_occurrences\": 1, \"ids_containing_suffix\": [\"wo-held-1795963258\"]}",
+      "result": "pass",
+      "surface": "runtime"
+    },
+    {
+      "check": "replacement title is oracle null",
+      "evidence": "replacement session-e3159596-11ff-40b4-a728-ce639c8edb0c title None, asOfSeq 2",
+      "result": "pass",
+      "surface": "runtime"
+    },
+    {
+      "check": "replacement title not contaminated by held rename",
+      "evidence": "replacement title None; held title 'owner rename'",
+      "result": "pass",
+      "surface": "runtime"
+    },
+    {
+      "check": "production create command-plane wiring",
+      "evidence": "session/create registration calls backend.session_create; implementation uses persistence create_session_with_seed/flush directly rather than the assembled ownership-aware command controller",
+      "result": "fail",
+      "surface": "static oracle wiring"
+    },
+    {
+      "check": "production rename command-plane wiring",
+      "evidence": "session/rename registration calls backend.session_rename; implementation uses append_events and maps writer acquisition failure to session/unavailable rather than resolving the owner and returning session/writer-held",
+      "result": "fail",
+      "surface": "static oracle wiring"
+    },
+    {
+      "check": "write-handle rollback",
+      "evidence": "detach_without_close bypasses handle.close; direct flush failure after publication has no rollback; persistence files are byte-identical to the fleet57 candidate baseline",
+      "result": "fail",
+      "surface": "static oracle race/fault"
+    },
+    {
+      "check": "blankness veto ordering",
+      "evidence": "claim checks is_blank only after host.resume_agent returns; LiveAgentHost activates/publishes first, unlike oracle pre-publication reuseSetup",
+      "result": "fail",
+      "surface": "static oracle race"
+    },
+    {
+      "check": "resume failure winner recheck",
+      "evidence": "error path directly maps AlreadyOwned to writer-held without the oracle live-Agent winner re-read",
+      "result": "fail",
+      "surface": "static oracle race"
+    },
+    {
+      "check": "cold/live projection token-space collision",
+      "evidence": "central allocator used by cold and live facades; replacement title remained null/uncontaminated",
+      "result": "pass",
+      "surface": "static+runtime"
+    }
+  ]
+}

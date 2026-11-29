@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/file-rwe-tools-residual/runtime_probe.py", line 334, in <module>
+    try: sys.exit(main())
+                  ^^^^^^
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/file-rwe-tools-residual/runtime_probe.py", line 158, in main
+    r,_,_=select.select([parent],[],[],1)
+          ^^^^^^
+UnboundLocalError: cannot access local variable 'select' where it is not associated with a value

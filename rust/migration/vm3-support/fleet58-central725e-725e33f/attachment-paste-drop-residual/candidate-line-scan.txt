@@ -1,0 +1,31 @@
+# candidate 725e33f29b3c3e336fa9aade145c7de68d95701b key line scan
+--- AP-1 composer paste (composer_view.rs)
+204:                    if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+--- AP-3 drop handlers in main.rs
+19934:                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+19937:                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+20493:                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+20496:                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+--- AP-4 is_dir skip
+13152:                    directory: path.is_dir(),
+13192:            if path.is_dir() {
+--- AP-8 can_accept_drop gate in main.rs (expect 0)
+0
+--- AP-9 failure/echo lines
+1372:    failure: Option<String>,
+1481:        Ok(Err(error)) => Err(error.message),
+1482:        Err(error) => Err(error.to_string()),
+2363:        .map_err(|error| error.to_string())?;
+2632:                    GoalActivationRead::Rejected(error.message)
+2636:                    message: error.message,
+2679:                    message: error.message,
+3118:            .map_err(|error| CompactionEventsFailure(error.message))?;
+3557:        .map_err(|error| HostRpcError::transport(error.to_string()))?;
+3588:        .map_err(|error| error.to_string())?;
+--- AP-2 ComposerFileIntake/PasteEvent production wiring (expect no matches)
+--- classify_file_intake call sites in production (expect only definition)
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u121a/apply.rs
+--- AP-6 publish_object excerpt md5 vs fleet57 baseline 1c80b63ef9a3aca95031112eef8fa15d
+1c80b63ef9a3aca95031112eef8fa15d
+--- AP-7 wheel rail delta_y special-case
+1299:                    let step = if delta_y == 0. && delta_x != 0. {

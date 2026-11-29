@@ -1,0 +1,72 @@
+{
+  "generated_at": "2026-11-29T14:31:27.361199+00:00",
+  "candidate": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "matrix": [
+    {
+      "case": "paste.image.focused-composer",
+      "expected": "image/file payload enters intake and chip appears",
+      "status": "fail",
+      "defect": "AP-1"
+    },
+    {
+      "case": "paste.file.focused-composer",
+      "expected": "clipboard file enters intake and chip/reference appears",
+      "status": "fail",
+      "defect": "AP-1"
+    },
+    {
+      "case": "paste.document-route",
+      "expected": "non-editable paste routes to main/most-recent accepting composer",
+      "status": "fail",
+      "defect": "AP-2"
+    },
+    {
+      "case": "drop.document-overlay",
+      "expected": "document-wide drag recognition and accept/blocked overlay",
+      "status": "fail",
+      "defect": "AP-3"
+    },
+    {
+      "case": "drop.path-classification",
+      "expected": "host path file/folder references; directories visible or refused",
+      "status": "fail",
+      "defect": "AP-4"
+    },
+    {
+      "case": "chip.refusal-pinning",
+      "expected": "refusal explanation click/tap pins open",
+      "status": "fail",
+      "defect": "AP-5"
+    },
+    {
+      "case": "dedup.integrity-durability",
+      "expected": "digest-verified immutable durable object dedup",
+      "status": "fail",
+      "defect": "AP-6"
+    },
+    {
+      "case": "chip.rail-horizontal-wheel",
+      "expected": "pure horizontal pan remains native at rail edge",
+      "status": "fail",
+      "defect": "AP-7"
+    },
+    {
+      "case": "drop.machine-busy-gate",
+      "expected": "drop refuses while input machine busy/upload denied",
+      "status": "fail",
+      "defect": "AP-8"
+    },
+    {
+      "case": "failure.typed-reason-copy",
+      "expected": "coded refusal copy and file.uploadFailed for ordinary failure",
+      "status": "fail",
+      "defect": "AP-9"
+    },
+    {
+      "case": "submit.echo-durable-ref",
+      "expected": "echo uses durable returned file reference, not receipt id",
+      "status": "fail",
+      "defect": "AP-10"
+    }
+  ]
+}

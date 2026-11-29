@@ -1,0 +1,11 @@
+{
+  "generated_at": "2026-11-29T14:35:54.734546Z",
+  "payload_key": "d1d6fde956ba7769e3b77646",
+  "seed_source": "/private/tmp/dsh58-memlight-profile/home/.dsh/legacy-plugin-payload/d1d6fde956ba7769e3b77646 clone-copied to /tmp/dsh58-terminal-basic-lifecycle-payload-seed before runtime because the original fleet57 seed had been cleaned",
+  "host_supervisor_seed_event": {
+    "method": "symlinked clonefile generation plus path-rewritten marker",
+    "shared": "/tmp/dsh58-terminal-basic-lifecycle-payload-seed/d1d6fde956ba7769e3b77646",
+    "lane": "/tmp/dsh58-terminal-basic-lifecycle-host/home/legacy-plugin-payload/d1d6fde956ba7769e3b77646"
+  },
+  "artifact_note": "Payload cache/node_modules were never copied into the artifact directory; only this small metadata JSON records the launch shape. Temp payload/runtime state is cleaned after validation."
+}

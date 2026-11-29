@@ -1,0 +1,37 @@
+# oracle /Users/devin/repos/deepseek-harness/packages/client/ui-model-selection/src/client/service.ts
+# oracle worktree HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 dirty=False
+
+# lines 43-75
+    43	  /**
+    44	   * @param ctx - owning root context (the service registers itself as `models`).
+    45	   */
+    46	  constructor(ctx: Context) {
+    47	    super(ctx, 'modelDirectories')
+    48	    this.catalog = new ModelCatalogDirectory(ctx)
+    49	    void this.catalog.load().catch(() => { /* selectors expose the shared error */ })
+    50	    ctx.on('connection/reset', () => {
+    51	      this.catalog.resetGeneration()
+    52	      for (const directory of this.live.directories.values) directory.resetConnected()
+    53	    })
+    54	    ctx.remote.$on('llm/adapters-updated', () => { this.catalog.refresh() })
+    55	    ctx.remote.$on('llm/models-updated', () => { this.catalog.refresh() })
+    56	    ctx.remote.$on('settings/document-updated', () => { this.catalog.refresh() })
+    57	    ctx.remote.$on('credentials/record-updated', () => { this.catalog.refresh() })
+    58	    ctx.remote.$on('credentials/reference-updated', () => { this.catalog.refresh() })
+    59	  }
+    60	
+    61	  /**
+    62	   * Resolve the per-session shared directory (lazy; the scope disposer
+    63	   * removes and disposes it). Unknown sessions fail loud.
+    64	   * @param sessionId - the owning session.
+    65	   * @returns the resident directory both entries share.
+    66	   */
+    67	  directoryFor(sessionId: SessionId): ModelDirectory {
+    68	    const { live } = this
+    69	    const sessions = this.ctx.sessions
+    70	    const actx = sessions.scope(sessionId)
+    71	    if (actx === undefined) throw new Error(`ui-model-selection: session "${String(sessionId)}" resolved no scope`)
+    72	    const binding = sessions.binding(sessionId)
+    73	    if (binding === undefined) throw new Error(`ui-model-selection: session "${String(sessionId)}" resolved no binding`)
+    74	    const existing = live.directories.get(binding)
+    75	    if (existing !== undefined) return existing

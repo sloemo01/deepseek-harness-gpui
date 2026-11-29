@@ -1,0 +1,5 @@
+{
+  "status": "none-captured",
+  "reason": "runtime lock never acquired; lane never launched dsh/dsh-gpui and never stole another lane lock",
+  "generated_at": "2026-11-29T14:34:50.362023Z"
+}

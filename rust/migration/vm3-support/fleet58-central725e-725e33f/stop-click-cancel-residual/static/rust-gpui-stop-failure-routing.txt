@@ -1,0 +1,372 @@
+--- rust/apps/dsh-gpui/src/main.rs:3359-3509 at 725e33f29b3c3e336fa9aade145c7de68d95701b
+  3359	async fn host_event_generation(
+  3360	    bridge: &HostBridge,
+  3361	    events: &mpsc::Sender<HostEvent>,
+  3362	    invalidation_pending: &Arc<AtomicBool>,
+  3363	    settings_invalidation_pending: &Arc<AtomicBool>,
+  3364	) -> Result<(), HostRpcError> {
+  3365	    use tokio_tungstenite::tungstenite::Message;
+  3366	
+  3367	    let backend = bridge
+  3368	        .backend
+  3369	        .clone()
+  3370	        .ok_or_else(|| HostRpcError::transport("desktop backend is unavailable"))?;
+  3371	    let (base_url, cookie) = host_ready_metadata(&backend).await?;
+  3372	    let request = remote::mux_request(&base_url, &cookie).map_err(|error| {
+  3373	        HostRpcError::transport(format!("Remote event request failed: {error}"))
+  3374	    })?;
+  3375	    let socket_config = tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default()
+  3376	        .read_buffer_size(16 * 1024)
+  3377	        .write_buffer_size(8 * 1024)
+  3378	        .max_write_buffer_size(64 * 1024)
+  3379	        .max_message_size(Some(64 * 1024))
+  3380	        .max_frame_size(Some(16 * 1024));
+  3381	    let (socket, _) =
+  3382	        tokio_tungstenite::connect_async_with_config(request, Some(socket_config), false)
+  3383	            .await
+  3384	            .map_err(|error| {
+  3385	                HostRpcError::transport(format!("Remote event socket failed: {error}"))
+  3386	            })?;
+  3387	    let (mut writer, mut reader) = socket.split();
+  3388	    let stream_id = uuid::Uuid::new_v4().to_string();
+  3389	    let open = json!({
+  3390	        "type": "open",
+  3391	        "streamId": stream_id,
+  3392	        "endpoint": "$events",
+  3393	        "payload": { "args": {} },
+  3394	    });
+  3395	    writer
+  3396	        .send(Message::Text(open.to_string().into()))
+  3397	        .await
+  3398	        .map_err(|error| HostRpcError::transport(format!("Remote event open failed: {error}")))?;
+  3399	    let mut ready = false;
+  3400	    while let Some(message) = reader.next().await {
+  3401	        let message = message.map_err(|error| {
+  3402	            HostRpcError::transport(format!("Remote event read failed: {error}"))
+  3403	        })?;
+  3404	        let Message::Text(text) = message else {
+  3405	            if matches!(message, Message::Close(_)) {
+  3406	                break;
+  3407	            }
+  3408	            continue;
+  3409	        };
+  3410	        let frame: Value = serde_json::from_str(&text).map_err(|error| {
+  3411	            HostRpcError::transport(format!("Remote event frame was invalid JSON: {error}"))
+  3412	        })?;
+  3413	        if frame.get("streamId").and_then(Value::as_str) != Some(stream_id.as_str()) {
+  3414	            continue;
+  3415	        }
+  3416	        match frame.get("type").and_then(Value::as_str) {
+  3417	            Some("item") => {
+  3418	                let value = frame.get("value").cloned().unwrap_or(Value::Null);
+  3419	                use dsh_client_ui_core::interaction::{
+  3420	                    RemoteEventDownlink, parse_remote_event_downlink,
+  3421	                };
+  3422	                let Ok(downlink) = parse_remote_event_downlink(&value) else {
+  3423	                    continue;
+  3424	                };
+  3425	                if matches!(downlink, RemoteEventDownlink::Ready { .. }) {
+  3426	                    ready = true;
+  3427	                    let _ = events.send(HostEvent {
+  3428	                        method: "questions/events",
+  3429	                        result: Ok(value),
+  3430	                    });
+  3431	                    for (name, args) in [
+  3432	                        ("plugin-manager/changed", json!([{ "reason": "connection-replaced" }])),
+  3433	                        ("connection/reset", json!([])),
+  3434	                    ] {
+  3435	                        let _ = events.send(HostEvent {
+  3436	                            method: "$events",
+  3437	                            result: Ok(json!({ "event": name, "args": args })),
+  3438	                        });
+  3439	                    }
+  3440	                    let _ = events.send(HostEvent {
+  3441	                        method: "permissionPresets/events-ready",
+  3442	                        result: Ok(Value::Null),
+  3443	                    });
+  3444	                    continue;
+  3445	                }
+  3446	                if !ready {
+  3447	                    return Err(HostRpcError::transport(
+  3448	                        "Remote event stream did not begin with ready",
+  3449	                    ));
+  3450	                }
+  3451	                if matches!(
+  3452	                    downlink,
+  3453	                    RemoteEventDownlink::Waterfall(_) | RemoteEventDownlink::Cancel { .. }
+  3454	                ) {
+  3455	                    let _ = events.send(HostEvent {
+  3456	                        method: "questions/events",
+  3457	                        result: Ok(value),
+  3458	                    });
+  3459	                } else if let RemoteEventDownlink::Emit { event, args } = downlink {
+  3460	                    let (method, pending) = match event.as_str() {
+  3461	                        "permission-presets/catalog-changed" => {
+  3462	                            ("permission-presets/catalog-changed", invalidation_pending)
+  3463	                        }
+  3464	                        "settings/document-updated" => {
+  3465	                            ("settings/document-updated", settings_invalidation_pending)
+  3466	                        }
+  3467	                        _ => {
+  3468	                            let _ = events.send(HostEvent {
+  3469	                                method: "$events",
+  3470	                                result: Ok(json!({ "event": event, "args": args })),
+  3471	                            });
+  3472	                            continue;
+  3473	                        }
+  3474	                    };
+  3475	                    if !pending.swap(true, Ordering::SeqCst)
+  3476	                        && events
+  3477	                            .send(HostEvent {
+  3478	                                method,
+  3479	                                result: Ok(Value::Null),
+  3480	                            })
+  3481	                            .is_err()
+  3482	                    {
+  3483	                        pending.store(false, Ordering::SeqCst);
+  3484	                        return Err(HostRpcError::transport(
+  3485	                            "Remote event listener receiver is closed",
+  3486	                        ));
+  3487	                    }
+  3488	                }
+  3489	            }
+  3490	            Some("error") => {
+  3491	                let message = frame
+  3492	                    .get("error")
+  3493	                    .and_then(|error| error.get("message"))
+  3494	                    .and_then(Value::as_str)
+  3495	                    .unwrap_or("Remote event stream failed");
+  3496	                return Err(HostRpcError::transport(message.to_owned()));
+  3497	            }
+  3498	            Some("end") => {
+  3499	                return Err(HostRpcError::transport(
+  3500	                    "Remote event stream ended unexpectedly",
+  3501	                ));
+  3502	            }
+  3503	            _ => {}
+  3504	        }
+  3505	    }
+  3506	    Err(HostRpcError::transport(
+  3507	        "Remote event stream carrier disconnected",
+  3508	    ))
+  3509	}
+
+--- rust/apps/dsh-gpui/src/main.rs:5105-5118 at 725e33f29b3c3e336fa9aade145c7de68d95701b
+  5105	                InputBarEvent::SteerQueue => this.steer_composer_queue(cx),
+  5106	                InputBarEvent::UploadsHeld(text) => {
+  5107	                    let text = text.to_string();
+  5108	                    this.runtime.update(cx, |runtime, cx| {
+  5109	                        runtime.error = Some(text);
+  5110	                        cx.notify();
+  5111	                    });
+  5112	                }
+  5113	                InputBarEvent::Stop => this.stop_composer(cx),
+  5114	                InputBarEvent::RetryContinuation => this.retry_composer_continuation(cx),
+  5115	                InputBarEvent::ToggleCommandMenu => {
+  5116	                    let focus = this.composer.read(cx).editor().read(cx).focus_handle(cx);
+  5117	                    window.focus(&focus);
+  5118	                    this.toggle_composer_command_menu(cx);
+
+--- rust/apps/dsh-gpui/src/main.rs:7119-7192 at 725e33f29b3c3e336fa9aade145c7de68d95701b
+  7119	    fn apply_host_event(&mut self, event: HostEvent, cx: &mut Context<Self>) {
+  7120	        if event.method == "questions/events" {
+  7121	            if let Ok(value) = event.result {
+  7122	                questions::apply(self, value, cx);
+  7123	            }
+  7124	            return;
+  7125	        }
+  7126	        if event.method == "$events" {
+  7127	            if let Ok(value) = event.result {
+  7128	                let name = value.get("event").and_then(Value::as_str).unwrap_or("");
+  7129	                let args = value.get("args").cloned().unwrap_or(Value::Null);
+  7130	                if matches!(
+  7131	                    name,
+  7132	                    "llm/adapters-updated"
+  7133	                        | "llm/models-updated"
+  7134	                        | "settings/document-updated"
+  7135	                        | "credentials/record-updated"
+  7136	                        | "credentials/reference-updated"
+  7137	                ) {
+  7138	                    self.refresh_model_catalog(cx);
+  7139	                }
+  7140	                if name == "goal/activation-changed" {
+  7141	                    let event = args.as_array().and_then(|args| args.first());
+  7142	                    let session_matches = event
+  7143	                        .and_then(|event| event.get("sessionId"))
+  7144	                        .and_then(Value::as_str)
+  7145	                        .is_some_and(|session_id| {
+  7146	                            session_id == self.goal_session_id.borrow().as_str()
+  7147	                        });
+  7148	                    if session_matches {
+  7149	                        let activation = event
+  7150	                            .and_then(|event| event.get("goal"))
+  7151	                            .filter(|goal| !goal.is_null())
+  7152	                            .and_then(|goal| {
+  7153	                                Some(GoalLiveActivation {
+  7154	                                    id: goal.get("id")?.as_str()?.to_owned(),
+  7155	                                    revision: goal.get("revision")?.as_u64()?,
+  7156	                                    activation: serde_json::from_value(
+  7157	                                        goal.get("activation")?.clone(),
+  7158	                                    )
+  7159	                                    .ok()?,
+  7160	                                })
+  7161	                            });
+  7162	                        self.goal_activation_bus.notify_activation(activation);
+  7163	                    }
+  7164	                } else if name == "connection/reset" {
+  7165	                    self.goal_activation_bus.notify_reset();
+  7166	                } else if name.starts_with("plugin-manager/") {
+  7167	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7168	                        surface.host_event(name, &args, cx);
+  7169	                    });
+  7170	                } else if name == "web/providers-changed" {
+  7171	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7172	                        surface.web_providers_changed(cx);
+  7173	                    });
+  7174	                } else if name == "credentials/reference-updated" {
+  7175	                    let reference = args
+  7176	                        .as_array()
+  7177	                        .and_then(|args| args.first())
+  7178	                        .and_then(Value::as_str)
+  7179	                        .or_else(|| args.as_str())
+  7180	                        .unwrap_or("")
+  7181	                        .to_owned();
+  7182	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7183	                        surface.web_credential_changed(&reference, cx);
+  7184	                    });
+  7185	                } else if matches!(name, "llm/adapters-updated" | "settings/document-updated") {
+  7186	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7187	                        surface.subagent_catalog_changed(cx);
+  7188	                    });
+  7189	                }
+  7190	            }
+  7191	            return;
+  7192	        }
+
+--- rust/apps/dsh-gpui/src/main.rs:13584-13598 at 725e33f29b3c3e336fa9aade145c7de68d95701b
+ 13584	    fn stop_composer(&mut self, cx: &mut Context<Self>) {
+ 13585	        let Some(session) = self.runtime.read(cx).session.clone() else {
+ 13586	            return;
+ 13587	        };
+ 13588	        let runtime_entity = self.runtime.clone();
+ 13589	        cx.spawn(async move |_, cx| {
+ 13590	            if let Err(error) = session.cancel().await {
+ 13591	                let _ = runtime_entity.update(cx, |runtime, cx| {
+ 13592	                    runtime.error = Some(error.to_string());
+ 13593	                    cx.notify();
+ 13594	                });
+ 13595	            }
+ 13596	        })
+ 13597	        .detach();
+ 13598	    }
+
+--- rust/apps/dsh-gpui/src/main.rs:18955-19005 at 725e33f29b3c3e336fa9aade145c7de68d95701b
+ 18955	            let session_facts = runtime.session.as_ref().map(|session| {
+ 18956	                let snapshot = session.snapshot();
+ 18957	                let inbox = session
+ 18958	                    .projections
+ 18959	                    .get("inbox")
+ 18960	                    .map(|inbox| decode_inbox_projection(&inbox));
+ 18961	                let plan_active = session
+ 18962	                    .projections
+ 18963	                    .get("plan")
+ 18964	                    .and_then(|plan| {
+ 18965	                        let active = plan.get("active").and_then(Value::as_bool)?;
+ 18966	                        let pending = plan
+ 18967	                            .get("pending")
+ 18968	                            .and_then(Value::as_bool)
+ 18969	                            .unwrap_or(false);
+ 18970	                        Some(if pending { !active } else { active })
+ 18971	                    })
+ 18972	                    .unwrap_or(false);
+ 18973	                (
+ 18974	                    snapshot.running,
+ 18975	                    snapshot.subagent,
+ 18976	                    snapshot.removed,
+ 18977	                    Some(snapshot.open_state),
+ 18978	                    !snapshot.pending_submissions.is_empty(),
+ 18979	                    inbox.as_ref().map_or(0, |inbox| inbox.next_turn.len()),
+ 18980	                    inbox.as_ref().is_some_and(|inbox| {
+ 18981	                        inbox.next_step.iter().any(HubQueuedMessage::is_user_source)
+ 18982	                    }),
+ 18983	                    session
+ 18984	                        .projections
+ 18985	                        .get("conversationContinuation")
+ 18986	                        .is_some(),
+ 18987	                    plan_active,
+ 18988	                    session
+ 18989	                        .projections
+ 18990	                        .get("goal")
+ 18991	                        .is_some_and(|goal| !goal.is_null()),
+ 18992	                )
+ 18993	            });
+ 18994	            match session_facts {
+ 18995	                Some((
+ 18996	                    running,
+ 18997	                    subagent,
+ 18998	                    removed,
+ 18999	                    open_state,
+ 19000	                    submission_pending,
+ 19001	                    queue_len,
+ 19002	                    pending_human_input,
+ 19003	                    retryable_failure,
+ 19004	                    plan_active,
+ 19005	                    has_goal,
+
+--- rust/apps/dsh-gpui/src/main.rs:19083-19130 at 725e33f29b3c3e336fa9aade145c7de68d95701b
+ 19083	        let facts = InputBarFacts {
+ 19084	            live_input: session_present,
+ 19085	            live_keyboard: session_present,
+ 19086	            live_actions: session_present,
+ 19087	            draft: draft.clone(),
+ 19088	            draft_rev: 0,
+ 19089	            attachment_count: composer_attachment_count,
+ 19090	            queue_len,
+ 19091	            phase: if self.composer_submitting {
+ 19092	                InputPhase::Sending
+ 19093	            } else if command_claim.is_some() {
+ 19094	                InputPhase::Claimed
+ 19095	            } else {
+ 19096	                InputPhase::Plain
+ 19097	            },
+ 19098	            claim: command_claim,
+ 19099	            inert: !session_present,
+ 19100	            blocked: false,
+ 19101	            removed,
+ 19102	            running,
+ 19103	            retryable_failure,
+ 19104	            retry_available: false,
+ 19105	            pending_human_input,
+ 19106	            history_open: open_state == Some(api::OpenState::Open),
+ 19107	            submission_pending: pending_submissions,
+ 19108	            subagent: subagent.is_some(),
+ 19109	            continuable_subagent,
+ 19110	            plan_active,
+ 19111	            has_goal,
+ 19112	            command_menu_open: slash_trigger_open || reference_trigger_open,
+ 19113	            enter_claimed: slash_trigger_open || reference_trigger_open,
+ 19114	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+ 19115	            workspace_trigger_available: true,
+ 19116	            workspace_picker_open: self.workspace_picker_open,
+ 19117	            prompt_denied: false,
+ 19118	            cancel_denied: false,
+ 19119	            upload_denied: !session_present || (subagent.is_some() && !continuable_subagent),
+ 19120	            file_intake_available: session_present && (!subagent.is_some() || continuable_subagent),
+ 19121	            uploads_pending: composer_uploads_pending,
+ 19122	            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+ 19123	            notice: None,
+ 19124	            toast: None,
+ 19125	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+ 19126	            session_present,
+ 19127	            column_width: column,
+ 19128	            user_width: None,
+ 19129	            activity_expanded: false,
+ 19130	            context_pressure: projections.context_pressure,
+
+--- rust/apps/dsh-gpui/src/main.rs:20136-20141 at 725e33f29b3c3e336fa9aade145c7de68d95701b
+ 20136	            if let Some(error) = runtime_error {
+ 20137	                transcript_rows.push(Row::Error {
+ 20138	                    seq: 0,
+ 20139	                    text: error,
+ 20140	                });
+ 20141	                compaction_bindings.push(None);

@@ -1,0 +1,9 @@
+manifest candidate_commit: 725e33f29b3c3e336fa9aade145c7de68d95701b
+manifest built_at: 2026-11-29T14:26:27.184922+00:00
+dsh sha256: 2aa1f7631932042c4711bfa7c48a591510971c5f549df3a08cf832cda88dafcd
+dsh mtime: Nov 29 06:26:26 2026
+dsh size: 62089632
+dsh-gpui sha256: fb7cb4cc59fa7c844358fdfc349efc51b2ca603557947d4196e1d37af945eeda
+dsh-gpui mtime: Nov 29 06:26:27 2026
+dsh-gpui size: 60798768
+verified_at: 2026-11-29T14:31:25Z

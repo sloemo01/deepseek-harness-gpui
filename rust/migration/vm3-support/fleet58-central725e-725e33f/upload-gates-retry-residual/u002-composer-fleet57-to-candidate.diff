@@ -1,0 +1,343 @@
+diff --git a/rust/crates/api/session-controller/src/units/u002/composer.rs b/rust/crates/api/session-controller/src/units/u002/composer.rs
+index 9ec739e71..e3e4feea7 100644
+--- a/rust/crates/api/session-controller/src/units/u002/composer.rs
++++ b/rust/crates/api/session-controller/src/units/u002/composer.rs
+@@ -40,6 +40,7 @@ use dsh_core_tools::units::u022b::{
+     ToolBatchLog, ToolBatchResult, ToolCallBlock, ToolExecutionInput, ToolExecutionResult,
+     ToolSignal,
+ };
++use dsh_deliverables_workspace_changes::units::u040a::WorkspaceChangesRegistry;
+ use dsh_llm_llm::chat_completions::{
+     ChatApiKey, ChatCompletions, ChatConfig, ChatEvent, FinishReason as ChatFinishReason,
+     ProviderError, ProviderErrorKind, RetryPolicy,
+@@ -53,6 +54,8 @@ use dsh_prelude::tokio;
+ use dsh_prelude::uuid::Uuid;
+ use tokio_util::sync::CancellationToken;
+ 
++mod profile_model;
++
+ fn failure(code: impl Into<String>, message: impl Into<String>) -> Failure {
+     Failure::new(code, message)
+ }
+@@ -1011,6 +1014,7 @@ pub struct LiveAgentTurnSession {
+     system_prompt: Arc<SystemPrompt>,
+     js_runtime_context: bool,
+     prompt_capture: Mutex<Option<PromptCapture>>,
++    workspace_changes: Option<Arc<WorkspaceChangesRegistry>>,
+ }
+ 
+ struct PromptCapture {
+@@ -1033,6 +1037,7 @@ impl LiveAgentTurnSession {
+             system_prompt,
+             js_runtime_context: false,
+             prompt_capture: Mutex::new(None),
++            workspace_changes: None,
+         }
+     }
+ 
+@@ -1440,6 +1445,11 @@ impl TurnSession for LiveAgentTurnSession {
+             self.agent.append_event(&kind, data)
+         }
+         .map_err(session_failure)?;
++        if matches!(event, TurnEvent::TurnStart { .. })
++            && let Some(changes) = &self.workspace_changes
++        {
++            changes.settle_session(self.agent.id().as_str()).await;
++        }
+         Ok(committed.seq)
+     }
+ 
+@@ -2165,7 +2175,7 @@ impl ToolResolver for CanonicalToolResolver {
+             visible.retain(|definition| !unavailable.contains(&definition.name));
+         }
+         let tool_set = ResolvedToolSet::for_owner(visible.iter().cloned(), scope);
+-        let definitions = visible
++        let mut definitions: Vec<_> = visible
+             .iter()
+             .map(|definition| {
+                 let schema = definition.schema();
+@@ -2177,6 +2187,7 @@ impl ToolResolver for CanonicalToolResolver {
+                 }
+             })
+             .collect();
++        definitions.sort_by(|left, right| left.name.encode_utf16().cmp(right.name.encode_utf16()));
+         Ok(Box::new(CanonicalStepTools {
+             agent: self.agent.clone(),
+             registry: self.registry.clone(),
+@@ -2425,9 +2436,37 @@ pub struct TurnCompositionServices {
+     default_executor: Option<Arc<ToolExecutorRegistration>>,
+     js_bridge: Option<Arc<dyn JsBridge>>,
+     preset_registry: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
++    workspace_changes: Option<Arc<WorkspaceChangesRegistry>>,
++}
++
++struct WorkspaceTurnStopping {
++    changes: Arc<WorkspaceChangesRegistry>,
++    session_id: dsh_core::ids::SessionId,
++}
++
++#[async_trait]
++impl TurnStoppingListener for WorkspaceTurnStopping {
++    async fn call(&self, input: TurnStoppingHookInput) -> Result<(), Failure> {
++        self.changes.turn_stopping(self.session_id.as_str(), input.turn).await;
++        Ok(())
++    }
+ }
+ 
+ impl TurnCompositionServices {
++    pub fn with_llm_runtime(
++        runtime: Arc<LlmRuntime>,
++        tool_registry: Arc<ToolRegistry>,
++        resolver: Arc<dyn ModelApiKeyResolver>,
++    ) -> Self {
++        let legacy_nim = OpenAiCompletionsModelAdapter::nvidia_nim()
++            .with_api_key_resolver(resolver)
++            .with_model_catalog(runtime.clone());
++        Self::new(
++            Arc::new(profile_model::ProfileModel { runtime, legacy_nim }),
++            tool_registry,
++        )
++    }
++
+     pub fn new(model: Arc<dyn ModelAdapter>, tool_registry: Arc<ToolRegistry>) -> Self {
+         let default_executor =
+             dsh_core_tool_executor_native::units::u024a::apply(&tool_registry, None)
+@@ -2440,9 +2479,15 @@ impl TurnCompositionServices {
+             default_executor,
+             js_bridge: None,
+             preset_registry: None,
++            workspace_changes: None,
+         }
+     }
+ 
++    pub fn with_workspace_changes(mut self, changes: Arc<WorkspaceChangesRegistry>) -> Self {
++        self.workspace_changes = Some(changes);
++        self
++    }
++
+     /// Attach the production JavaScript compatibility plane. Legacy oracle
+     /// plugins own context-injection listeners until their native factories
+     /// are complete; this seam invokes those listeners without letting the
+@@ -2510,6 +2555,7 @@ pub struct AgentTurnComposer {
+     hooks: Arc<AgentHookDispatcher>,
+     _retry_registration: HookRegistration,
+     _js_pre_step_registration: Option<HookRegistration>,
++    _workspace_stopping_registration: Option<HookRegistration>,
+     _default_executor: Option<Arc<ToolExecutorRegistration>>,
+     driving: AtomicBool,
+     last_error: Mutex<Option<String>>,
+@@ -2524,6 +2570,7 @@ impl AgentTurnComposer {
+             services.system_prompt.clone(),
+         );
+         session.js_runtime_context = services.js_bridge.is_some();
++        session.workspace_changes = services.workspace_changes.clone();
+         let session = Arc::new(session);
+         let mut tools = CanonicalToolResolver::new(agent.clone(), services.tool_registry);
+         tools.bridge = services.js_bridge.clone();
+@@ -2552,6 +2599,12 @@ impl AgentTurnComposer {
+             )
+         });
+         let last_turn = agent.turn_boundary().last_turn;
++        let workspace_stopping_registration = services.workspace_changes.map(|changes| {
++            hooks.register_turn_stopping(
++                Some(agent.scope_key()),
++                Arc::new(WorkspaceTurnStopping { changes, session_id: agent.id() }),
++            )
++        });
+         let driver = Arc::new(AgentLoop::new_with_hooks(
+             agent.id(),
+             last_turn,
+@@ -2567,6 +2620,7 @@ impl AgentTurnComposer {
+             hooks,
+             _retry_registration: retry_registration,
+             _js_pre_step_registration: js_pre_step_registration,
++            _workspace_stopping_registration: workspace_stopping_registration,
+             _default_executor: services.default_executor,
+             driving: AtomicBool::new(false),
+             last_error: Mutex::new(None),
+diff --git a/rust/crates/api/session-controller/src/units/u002/composer/profile_model.rs b/rust/crates/api/session-controller/src/units/u002/composer/profile_model.rs
+new file mode 100644
+index 000000000..595f9c719
+--- /dev/null
++++ b/rust/crates/api/session-controller/src/units/u002/composer/profile_model.rs
+@@ -0,0 +1,180 @@
++use std::sync::Arc;
++
++use dsh_core_agent_loop::ModelMessage;
++use dsh_llm_llm::units::u085b::{
++    message::RequestMessage,
++    types::{GenerateOptions, LlmCallConfig, ToolSchema},
++};
++use dsh_llm_llm::units::u085c::{error::LlmError, runtime::PreparedLlmCall};
++
++use super::*;
++
++pub(super) struct ProfileModel {
++    pub(super) runtime: Arc<LlmRuntime>,
++    pub(super) legacy_nim: OpenAiCompletionsModelAdapter,
++}
++
++struct PreparedProfileModel {
++    route: ModelRoute,
++    call: PreparedLlmCall,
++}
++
++fn provider_failure(error: LlmError) -> Failure {
++    let error = error.failure;
++    let mut failure = Failure::new(error.code, error.message);
++    failure.provider.status = error.status.map(|status| status as u16);
++    failure.provider.provider_retry_after_ms = error.provider_retry_after_ms.map(|ms| ms as u64);
++    failure.provider.request_id = error.request_id;
++    failure.provider.offload_images = error.offload_images.map(|count| count as u64);
++    failure
++}
++
++#[async_trait]
++impl ModelAdapter for ProfileModel {
++    async fn prepare(
++        &self,
++        route: &ModelRoute,
++        signal: &Cancellation,
++    ) -> Result<Box<dyn PreparedModel>, Failure> {
++        if route.provider == "nvidia-nim"
++            && !self
++                .runtime
++                .list_providers()
++                .iter()
++                .any(|provider| provider.id == route.provider)
++        {
++            return self.legacy_nim.prepare(route, signal).await;
++        }
++        if signal.cause().is_some() {
++            return Err(failure("ABORTED", "model preparation was cancelled"));
++        }
++        let token = CancellationToken::new();
++        let prepare = self.runtime.prepare_call(
++            LlmCallConfig {
++                provider: route.provider.clone(),
++                model: route.model.clone(),
++                reasoning_effort: route.reasoning_effort.clone(),
++                max_tokens: route.max_tokens.map(|tokens| tokens as f64),
++                ..Default::default()
++            },
++            Some(token.clone()),
++        );
++        tokio::pin!(prepare);
++        let call = tokio::select! {
++            prepared = &mut prepare => prepared,
++            _ = signal.cancelled() => {
++                token.cancel();
++                let _ = prepare.await;
++                return Err(failure("ABORTED", "model preparation was cancelled"));
++            }
++        }
++        .map_err(provider_failure)?;
++        let route = ModelRoute {
++            provider: call.config.provider.clone(),
++            model: call.config.model.clone(),
++            reasoning_effort: call.config.reasoning_effort.clone(),
++            max_tokens: call.config.max_tokens.map(|tokens| tokens as u64),
++        };
++        Ok(Box::new(PreparedProfileModel { route, call }))
++    }
++}
++
++fn request_message(message: ModelMessage) -> Result<RequestMessage, Failure> {
++    let mut value = canonical_loop_message(&message.message);
++    if let Some(call_id) = message.tool_call_id {
++        value["toolCallId"] = call_id.as_str().into();
++        value["isError"] = message.is_error.into();
++    }
++    dsh_prelude::serde_json::from_value(value)
++        .map_err(|error| failure("INVALID_SESSION_HISTORY", error.to_string()))
++}
++
++impl PreparedModel for PreparedProfileModel {
++    fn route(&self) -> &ModelRoute {
++        &self.route
++    }
++
++    fn context_window(&self) -> Option<u64> {
++        self.call
++            .context
++            .as_ref()
++            .map(|context| context.context_window as u64)
++    }
++
++    fn retry_policy(&self) -> Option<Value> {
++        dsh_prelude::serde_json::to_value(&self.call.retry_policy).ok()
++    }
++
++    fn stream(
++        self: Box<Self>,
++        request: ModelRequest,
++        signal: Cancellation,
++    ) -> Result<ModelStream, Failure> {
++        let messages = request
++            .messages
++            .into_iter()
++            .map(request_message)
++            .collect::<Result<_, _>>()?;
++        let tools = request
++            .header
++            .tools
++            .into_iter()
++            .map(|tool| {
++                let parameters = match tool.parameters {
++                    Value::Object(parameters) => parameters,
++                    _ => {
++                        return Err(failure(
++                            "INVALID_TOOL_SCHEMA",
++                            format!("{} has non-object parameters", tool.name),
++                        ));
++                    }
++                };
++                Ok(ToolSchema {
++                    name: tool.name,
++                    description: tool.description,
++                    parameters,
++                    defer_loading: tool.defer_loading,
++                })
++            })
++            .collect::<Result<Vec<_>, _>>()?;
++        let token = CancellationToken::new();
++        let config = &self.call.config;
++        let stream = self
++            .call
++            .stream(GenerateOptions {
++                provider: config.provider.clone(),
++                model: config.model.clone(),
++                reasoning_effort: config.reasoning_effort.clone(),
++                max_tokens: config.max_tokens,
++                temperature: config.temperature,
++                stop: config.stop.clone(),
++                messages,
++                system: None,
++                tools: Some(tools),
++                tool_history: None,
++                signal: Some(token.clone()),
++                session_id: Some(request.session_id.as_str().into()),
++                purpose: None,
++            })
++            .map_err(provider_failure)?;
++        let cancel = tokio::spawn(async move {
++            signal.cancelled().await;
++            token.cancel();
++        });
++        struct AbortOnDrop(tokio::task::JoinHandle<()>);
++        impl Drop for AbortOnDrop {
++            fn drop(&mut self) {
++                self.0.abort();
++            }
++        }
++        let cancel = AbortOnDrop(cancel);
++        Ok(Box::pin(stream.map(move |chunk| {
++            let _cancel = &cancel;
++            let chunk = chunk.map_err(provider_failure)?;
++            let wire = dsh_prelude::serde_json::to_value(chunk)
++                .map_err(|error| failure("INVALID_MODEL_STREAM", error.to_string()))?;
++            dsh_prelude::serde_json::from_value(wire)
++                .map_err(|error| failure("INVALID_MODEL_STREAM", error.to_string()))
++        })))
++    }
++}

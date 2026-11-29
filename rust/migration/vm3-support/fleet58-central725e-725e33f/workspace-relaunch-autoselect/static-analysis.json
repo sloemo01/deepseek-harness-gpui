@@ -1,0 +1,50 @@
+{
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "commits_touching_lane_files_in_range": [
+    "725e33f29 Embed WebKit in the native Browser sidebar",
+    "861c7eb2a Apply native streaming transcript updates incrementally"
+  ],
+  "file_identity_fleet57_to_fleet58": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "fleet57": "b257e3dfda079b454972b232f0f27f16f9810d1aea01fafba791b5e468426b50",
+      "fleet58": "228f3b1fb5d52d8ab79104a227595bd318b36d76efeacbbf437e0f2c6b5018af",
+      "identical": false
+    },
+    "rust/apps/dsh-gpui/src/terminal.rs": {
+      "identical": true,
+      "sha256": "dea1cb83d37f235093abff2e9ba5fff89ed9e959ffd0d1a3fdf4d6ec1806e9ba"
+    },
+    "rust/crates/client/ui-core/src/workspace/navigation.rs": {
+      "identical": true,
+      "sha256": "7a153f3ea6ade26f255565e68d603f2c0cc4d8ddec0cf71ada4e772050f923e5"
+    }
+  },
+  "generated_at": "2026-11-29T14:31:44.191388Z",
+  "install_session_runtime_change": "streaming transcript updates now incremental via update_since/apply_window_update (861c7eb2a); no selection-persistence change",
+  "line_references": {
+    "forced_blank": "rust/apps/dsh-gpui/src/main.rs:1853-1862",
+    "manual_row_select_no_write": "rust/apps/dsh-gpui/src/main.rs:11997-12020",
+    "startup_block": "rust/apps/dsh-gpui/src/main.rs:21586-21648",
+    "terminal_only_storage": "rust/apps/dsh-gpui/src/main.rs:21575-21579"
+  },
+  "oracle": {
+    "checkout": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "persist": "packages/client/ui-workspace/src/client/navigation.ts:175-176",
+    "replaceMain": "navigation.ts:533-554",
+    "restoreSelection": "navigation.ts:474-503",
+    "watcher_retry": "navigation.ts:440-461"
+  },
+  "production_scan": {
+    "client_local_storage_in_rust_apps_crates": "no matches",
+    "dsh_sessions_current_in_rust_apps_crates": "no matches",
+    "file_key_value_storage_instantiations": "terminal-only terminal-client.json at rust/apps/dsh-gpui/src/main.rs:21576-21577",
+    "restoration_plan_MainSelection_files": [
+      "rust/crates/client/ui-core/src/workspace/navigation.rs"
+    ]
+  },
+  "region_identity_fleet57_to_fleet58": {
+    "active_session_blank_forced_blank": "byte-identical",
+    "select_workspace_session": "byte-identical",
+    "startup_readiness_default_recent_create_block": "byte-identical"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "generated_at": "2026-11-29T14:46:14.148809Z",
+  "keyboard_geometry": {
+    "plus_reachability": {
+      "oracle": "Menu.tsx:101-103 enumerates all enabled buttons in active row group and :559-568 includes pinned footer Add workspace",
+      "parity": "fail",
+      "rust": "u163a/view.rs:627-666 footer outside NavigationList; navigation.rs:381-391 wraps only WorkspaceChoice rows"
+    },
+    "row_focus_subset": {
+      "oracle": "Menu.tsx:482-497 Arrow/Home/End row traversal and activation",
+      "parity": "subset pass",
+      "rust": "navigation.rs:250-276 row-focused key handling; :381-392 wraparound Up/Down, Home/End, Enter/Space activation, Escape dismissal"
+    },
+    "search_focus_contract": {
+      "oracle": "Menu.tsx:405-420 Enter activates first enabled row and Escape closes/refocuses; :431-497 Tab and search arrow traversal",
+      "parity": "fail",
+      "rust": "u163a/view.rs:582-587 only DraftChanged; composer_view.rs:89-116 consumes Enter and :141-156 uses Up/Down for caret movement"
+    }
+  },
+  "mouse_geometry": {
+    "popover_placement": {
+      "oracle": "Menu.module.css:28-65 min/max width, fixed anchor position, 12px viewport margins, top/bottom fallback",
+      "parity": "fail",
+      "rust": "main.rs:19923-19926 absolute top 30px left 20px inside hero row; composer later sibling at :19943; panel.rs:62-88 no width/clamp/portal/fallback"
+    },
+    "rows": {
+      "oracle": "Menu.module.css:204-225 row geometry; :284-298 icons/checks 14x14; WorkspacePicker.module.css:23-41 suffix cap 75%",
+      "parity": "geometry fail",
+      "rust": "navigation.rs:25-26 leading/trailing slots 16x20; :499-520 always trailing slot, 14px check, suffix cap 50%"
+    },
+    "search_footer": {
+      "oracle": "SearchField.module.css:1-17 bottom-hairline row-height+3.5, 6px gap, 14px icon; Menu.module.css:147-198 hairline footer and one-row no-match status",
+      "parity": "fail",
+      "rust": "u163a/view.rs:718-747 32px rounded bordered inset search and centered 72px empty state; :635-665 36px footer with -4px margins/12px padding/8px gap"
+    },
+    "six_row_scroll": {
+      "oracle": "WorkspacePicker.tsx:234 and Menu.module.css:147-155",
+      "parity": "pass",
+      "rust": "navigation.rs:22-23 height 34 and visible count 6; :331-335 min(row count,6)*34"
+    },
+    "workspace_chip": {
+      "oracle": "HeroShell.module.css:152-176 min-height 28px, gap 4px, horizontal padding 8px, 13/20 medium text, max-width 360px, hover/open fill",
+      "parity": "base pass; hover fail",
+      "rust": "u117c/hero.rs:36-80 same base box/icons/open fill but no hover style at :53-55"
+    }
+  },
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+}

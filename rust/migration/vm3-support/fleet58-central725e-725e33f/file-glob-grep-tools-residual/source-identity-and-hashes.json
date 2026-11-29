@@ -1,0 +1,80 @@
+{
+  "generated_at": "2026-11-29T14:32:07.033801Z",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "fleet57_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "candidate_subject": "725e33f29b3c3e336fa9aade145c7de68d95701b 2026-11-29T06:16:54-08:00 Embed WebKit in the native Browser sidebar",
+  "oracle_subject": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96 2026-11-22T16:50:28+08:00 Merge pull request #8961 from deepseek-harness/worktree-release-dsh-0.2.3-alpha.2",
+  "files": {
+    "rust/crates/cordis/src/js_bridge/node_worker.rs": {
+      "candidate_blob": "d6f423a26ec3f2b830c9689f8c3c74e9527abc7f",
+      "fleet57_blob": "b65bc63a4a35c49ad3cf4e8d32f286431436943c",
+      "unchanged_since_fleet57": false
+    },
+    "rust/crates/core/tools/src/units/u022a/js_mirror.rs": {
+      "candidate_blob": "e3fb66e9f9bb3ddfd53c7f6687f618f143c09b46",
+      "fleet57_blob": "8aa82fb88fca020b1e3113b00d0467c0b8fa6b2d",
+      "unchanged_since_fleet57": false
+    },
+    "rust/crates/core/tools/src/units/u022a/mod.rs": {
+      "candidate_blob": "ab214de67d33182c0df14af613c467b47118ba4b",
+      "fleet57_blob": "fce939b3c17d68548419ad6584c8d078be431bec",
+      "unchanged_since_fleet57": false
+    },
+    "rust/crates/core/tools/src/units/u022b/pipeline.rs": {
+      "candidate_blob": "68bd60e5fa7cf8b1e4b2df02fb8e4a513a06cd97",
+      "fleet57_blob": "68bd60e5fa7cf8b1e4b2df02fb8e4a513a06cd97",
+      "unchanged_since_fleet57": true
+    },
+    "rust/crates/core/tool-executor-native/src/units/u024a/mod.rs": {
+      "candidate_blob": "dc328fd34526ae0fbfb555960a3826f2b4ffd0dc",
+      "fleet57_blob": "dc328fd34526ae0fbfb555960a3826f2b4ffd0dc",
+      "unchanged_since_fleet57": true
+    },
+    "rust/apps/dsh/src/desktop_remote.rs": {
+      "candidate_blob": "8f580412e00fe4395433bff08607661027e18364",
+      "fleet57_blob": "476e1bda67845c861416b0bf687790cd0eebe43d",
+      "unchanged_since_fleet57": false
+    },
+    "rust/crates/boot/app-boot/src/units/u093a/inventory.rs": {
+      "candidate_blob": "3609c66c0e2363490e758e8fa64d07b22d054415",
+      "fleet57_blob": "3609c66c0e2363490e758e8fa64d07b22d054415",
+      "unchanged_since_fleet57": true
+    },
+    "rust/crates/boot/app-boot/src/units/u093a/mod.rs": {
+      "candidate_blob": "4158cb44ee3b03b36828fffd5f45b16e245622c5",
+      "fleet57_blob": "9a7843f7a421453ee69c423bcfdf1d6989815a1f",
+      "unchanged_since_fleet57": false
+    },
+    "rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs": {
+      "candidate_blob": "105e96a7ba4b6e87af8b44d0c74f709c91329f28",
+      "fleet57_blob": "93594be99804f0448f3ee173c9483b4432cdb953",
+      "unchanged_since_fleet57": false
+    },
+    "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs": {
+      "candidate_blob": "92171bf61b917ebd007d7259f3cea9c9af332c10",
+      "fleet57_blob": "92171bf61b917ebd007d7259f3cea9c9af332c10",
+      "unchanged_since_fleet57": true
+    },
+    "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs": {
+      "candidate_blob": "071b0beaf00a7d29a86fc021cf8fe7856546860f",
+      "fleet57_blob": "071b0beaf00a7d29a86fc021cf8fe7856546860f",
+      "unchanged_since_fleet57": true
+    },
+    "rust/crates/client/ui-tool/src/units/u127a/render.rs": {
+      "candidate_blob": "8404ff2b6bb341f859d0077da33a8e22e4cbf93e",
+      "fleet57_blob": "8404ff2b6bb341f859d0077da33a8e22e4cbf93e",
+      "unchanged_since_fleet57": true
+    },
+    "rust/crates/client/ui-tool/src/units/u127a/cards.rs": {
+      "candidate_blob": "f76c2a1e617f1fbacaa08d06a2d1231bfa0c32f6",
+      "fleet57_blob": "f76c2a1e617f1fbacaa08d06a2d1231bfa0c32f6",
+      "unchanged_since_fleet57": true
+    },
+    "rust/crates/session/working-directory/src/units/u030c/service.rs": {
+      "candidate_blob": "7f28005ca24b1ee04ea4405f5af4606e76723aad",
+      "fleet57_blob": "7f28005ca24b1ee04ea4405f5af4606e76723aad",
+      "unchanged_since_fleet57": true
+    }
+  }
+}

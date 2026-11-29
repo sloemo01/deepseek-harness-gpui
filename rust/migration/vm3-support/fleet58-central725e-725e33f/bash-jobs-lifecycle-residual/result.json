@@ -1,0 +1,64 @@
+{
+  "lane": "bash-jobs-lifecycle-residual",
+  "status": "fail",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+  "binary_verification": "exact sha256/size match for dsh and dsh-gpui; see binary-verification.json",
+  "runtime_window": {
+    "lock_acquired_at": "2026-11-29T14:31:56.929396Z",
+    "headless_launch_at": "2026-11-29T14:31:56.930038Z",
+    "desktop_probe_launch_at": "2026-11-29T14:32:40.365698Z",
+    "lock_released_at": "2026-11-29T14:33:01.810417Z"
+  },
+  "defect_count": 12,
+  "defect_ids": [
+    "HEADLESS-PROFILE-TOOLS-ABSENT",
+    "JOBS-OWNER-REGISTRY-CAPTURE",
+    "BASH-SCHEMA-RESIDUAL-MISMATCH",
+    "BASH-BG-ACK-TEXT",
+    "BASH-CWD-PROJECTION",
+    "BASH-ENV-BUILTINS",
+    "BASH-SPILL-LOSS",
+    "JOBS-OUTPUT-CONCURRENCY",
+    "JOBS-WAITER-LEAK",
+    "JOBS-ERROR-IDENTITY",
+    "JOBS-COMPLETION-BUSY-CLASSIFICATION",
+    "PROC-KILL-ESCALATION"
+  ],
+  "runtime_summary": {
+    "headless": "fail: request/header had no tools key, zero tool events, final answer produced from memory",
+    "desktop_tool_admission": "pass: request/header had 41 tools including bash/job_output/job_list/job_kill and exact timeout/background descriptions",
+    "desktop_lifecycle_dynamic": "not completed: first controlled turn hit DeepSeek HTTP 401 before any tool call; NVIDIA-pinned rerun could not acquire contended runtime lock before report finalization",
+    "process_tree_dynamic": "not proven in this candidate runtime; static SIGTERM escalation defect exact-source confirmed"
+  },
+  "changed_since_fleet57": {
+    "implementation_files_unchanged": [
+      "sandbox_factories.rs",
+      "jobs_factories.rs",
+      "tool-jobs execute/schema/render/controller",
+      "jobs-local registry",
+      "subprocess-local local.rs",
+      "bash-sandbox mod.rs",
+      "headless runner"
+    ],
+    "composition_files_changed": [
+      "rust/crates/api/session-controller/src/units/u002/composer.rs",
+      "rust/apps/dsh/src/desktop_remote.rs",
+      "rust/apps/web/src/backend.rs"
+    ],
+    "observed_behavior": "desktop now selects live profile default deepseek-official/deepseek-flash; headless NVIDIA-patched run still exposes no tools"
+  },
+  "artifacts": {
+    "evidence": "evidence.md",
+    "matrix": "matrix.json",
+    "defects": "defects.json",
+    "schema_comparison": "schema-comparison.json",
+    "fleet45_overlap": "fleet45-overlap-classification.json",
+    "exact_commands": "exact-commands.txt"
+  },
+  "notes": "Validation only; no product source modifications. Overall fail because 12 exact-source/fresh-runtime defects remain. Dynamic job lifecycle rows are not counted as passes.",
+  "central_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/bash-jobs-lifecycle-residual",
+  "summary": "Fail: 12 residual/changed exact-candidate defects. Fresh exact-binary headless still exposes no model-visible tools; controlled desktop admits bash/jobs tools with exact timeout/background schema copy, but lifecycle tool execution was not dynamically completed because the first run hit DeepSeek 401 and an NVIDIA-pinned rerun could not acquire the contended runtime lock. Static exact-source comparison confirms schema residual, ack text, cwd/env/spill, owner capture, concurrency, waiter leak, error identity, completion classification, and SIGTERM escalation defects."
+}

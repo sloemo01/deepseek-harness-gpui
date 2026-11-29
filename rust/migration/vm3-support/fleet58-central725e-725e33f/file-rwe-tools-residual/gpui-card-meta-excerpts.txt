@@ -1,0 +1,196 @@
+## u127a GPUI tool cards (rust/crates/client/ui-tool/src/units/u127a/cards.rs)
+   153	fn applied_diffs(meta: Option<&Value>) -> Option<AppliedDiffs> {
+   154	    let record = meta?.as_object()?;
+   155	    let diffs = record.get("diffs")?;
+   156	    let array = diffs.as_array()?;
+   157	    if array.is_empty() {
+   158	        return Some(AppliedDiffs::Empty);
+   159	    }
+   160	    narrow_diffs(diffs).map(AppliedDiffs::Diffs)
+   161	}
+   162	
+   163	/// Derive running or applied file-mutation diffs.
+   164	pub fn diff_card_model(block: &ToolCallBlock) -> Option<DiffCardModel> {
+   165	    if block.parent_call_id().is_some() {
+   166	        return None;
+   167	    }
+   168	    let intended = intended_diff(block);
+   169	    if intended.is_none() {
+   170	        let result = block.result()?;
+   171	        if result.is_error {
+   172	            return None;
+   173	        }
+   174	        return match applied_diffs(result.meta.as_ref()) {
+   175	            Some(AppliedDiffs::Diffs(diffs)) => Some(DiffCardModel {
+   176	                card: DiffCardProps { diffs },
+   177	            }),
+   178	            _ => None,
+   179	        };
+   180	    }
+   181	    let intended = intended?;
+   182	    if !block.is_result() {
+   183	        return Some(DiffCardModel {
+   184	            card: DiffCardProps {
+   185	                diffs: vec![intended.diff],
+   186	            },
+   187	        });
+   188	    }
+   189	    if intended.tool == "str_replace_editor" {
+   190	        return None;
+   191	    }
+   192	    let result = block.result()?;
+   193	    if result.is_error {
+   194	        return None;
+   195	    }
+   196	    match applied_diffs(result.meta.as_ref()) {
+   197	        None | Some(AppliedDiffs::Empty) => {
+   198	            if intended.tool == "write" {
+   199	                Some(DiffCardModel {
+   200	                    card: DiffCardProps {
+   201	                        diffs: vec![intended.diff],
+   202	                    },
+   203	                })
+   204	            } else {
+   205	                None
+   206	            }
+   207	        }
+   208	        Some(AppliedDiffs::Diffs(diffs)) => {
+   209	            let recorded = recorded_absolute_path(result.meta.as_ref(), "path");
+   210	            Some(DiffCardModel {
+   211	                card: DiffCardProps {
+   212	                    diffs: diffs
+   213	                        .into_iter()
+   214	                        .map(|mut diff| {
+   215	                            if Some(&diff.path) == recorded.as_ref() {
+   216	                                diff.path = intended.diff.path.clone();
+   217	                            }
+   218	                            diff
+   219	                        })
+   220	                        .collect(),
+   221	                },
+   222	            })
+   223	        }
+   224	    }
+   225	}
+   276	fn read_meta(meta: Option<&Value>) -> Option<ReadMeta> {
+   277	    let record = meta?.as_object()?;
+   278	    let path = record.get("path")?.as_str()?.to_string();
+   279	    let offset = positive_integer(record.get("offset")?)?;
+   280	    let total_lines = record.get("totalLines")?.as_u64()? as usize;
+   281	    let lines_value = record.get("lines")?.as_array()?;
+   282	    let lang = match record.get("lang") {
+   283	        None => None,
+   284	        Some(value) => Some(value.as_str()?.to_string()),
+   285	    };
+   286	    let mut narrowed = Vec::new();
+   287	    let mut previous = offset - 1;
+   288	    for line in lines_value {
+   289	        let object = line.as_object()?;
+   290	        let number = positive_integer(object.get("number")?)?;
+   291	        if number <= previous || number > total_lines {
+   292	            return None;
+   293	        }
+   294	        let text = object.get("text")?.as_str()?.to_string();
+   295	        previous = number;
+   296	        narrowed.push(ReadBlockLine { number, text });
+   297	    }
+   298	    Some(ReadMeta {
+   299	        path,
+   300	        offset,
+   301	        lines: narrowed,
+   302	        total_lines,
+   303	        lang,
+   304	    })
+   305	}
+   306	
+   307	/// The one-based line one `read` call was about, from its arguments.
+   308	pub fn read_call_line(block: &ToolCallBlock) -> Option<usize> {
+   309	    if !valid_read_call(block) {
+   310	        return None;
+   311	    }
+   312	    let (_, args) = parsed_tool_call(block)?;
+   313	    positive_integer(args.get("offset")?)
+   314	}
+   315	
+   316	/// Derive a settled root read card after validating persisted metadata.
+   317	pub fn read_card_model(
+   318	    block: &ToolCallBlock,
+   319	    session_cwd: Option<&str>,
+   320	    home: Option<&str>,
+   321	) -> Option<ReadCardModel> {
+   322	    if block.parent_call_id().is_some() {
+   323	        return None;
+   324	    }
+   325	    let result = block.result()?;
+   326	    if result.is_error || !valid_read_call(block) {
+   327	        return None;
+   328	    }
+   329	    let meta = read_meta(result.meta.as_ref())?;
+   330	    let text = single_result_text(result)?;
+   331	    let pattern =
+   332	        Regex::new(r"^<path>[^\n]*</path>\n<type>file</type>\n<content>\n([\s\S]*)\n</content>$")
+   333	            .ok()?;
+   334	    let body = pattern.captures(text)?.get(1)?.as_str();
+   335	    let _ = body;
+   336	    let _ = meta.offset;
+   337	    Some(ReadCardModel {
+   338	        label: display_workspace_path(&meta.path, session_cwd, home),
+   339	        lines: meta.lines,
+   340	        total_lines: meta.total_lines,
+
+## u127b browser/web tool cards (rust/crates/client/ui-tool/src/units/u127b/cards.rs)
+    73	/// Derive a settled root read card after validating persisted metadata and the
+    74	/// model-facing read envelope.
+    75	pub fn read_card_model(
+    76	    block: &ToolCallBlock,
+    77	    session_cwd: Option<&str>,
+    78	    home: Option<&str>,
+    79	) -> Option<ReadCardModel> {
+    80	    let ToolCallBlock::Result(result) = block else {
+    81	        return None;
+    82	    };
+    83	    if result.parent_call_id.is_some() || result.is_error || valid_read_call(block).is_none() {
+    84	        return None;
+    85	    }
+    86	    let meta = result.meta.as_ref()?.as_object()?;
+    87	    let path = meta.get("path")?.as_str()?;
+    88	    let offset = positive_integer(meta.get("offset")?)?;
+    89	    let total_lines_value = meta.get("totalLines")?;
+    90	    let total_lines_number = total_lines_value.as_f64()?;
+    91	    if total_lines_number.fract() != 0.0 || total_lines_number < 0.0 {
+    92	        return None;
+    93	    }
+    94	    let total_lines = total_lines_number as usize;
+    95	    let lines_value = meta.get("lines")?.as_array()?;
+    96	    if let Some(lang) = meta.get("lang")
+    97	        && !lang.is_string()
+    98	    {
+    99	        return None;
+   100	    }
+   101	    let mut lines = Vec::new();
+   102	    let mut previous = offset.saturating_sub(1);
+   103	    for line in lines_value {
+   104	        let line = line.as_object()?;
+   105	        let number = positive_integer(line.get("number")?)?;
+   106	        if number <= previous || number > total_lines {
+   107	            return None;
+   108	        }
+   109	        previous = number;
+   110	        lines.push(ReadBlockLine {
+   111	            number,
+   112	            text: line.get("text")?.as_str()?.to_string(),
+   113	        });
+   114	    }
+   115	    let text = u127a::single_result_text(result)?;
+   116	    let envelope = Regex::new(
+   117	        r"(?u)^<path>[^\n]*</path>\n<type>file</type>\n<content>\n([\s\S]*)\n</content>$",
+   118	    )
+   119	    .ok()?;
+   120	    envelope.captures(text)?;
+   121	    Some(ReadCardModel {
+   122	        label: display_path(path, session_cwd, home),
+   123	        lines,
+   124	        total_lines,
+   125	        lang: meta.get("lang").and_then(Value::as_str).map(str::to_string),
+   126	    })
+   127	}

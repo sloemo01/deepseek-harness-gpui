@@ -1,0 +1,1 @@
+static excerpts generated 2026-11-29T14:40:09.729507Z by generate_static.py using exact git show/git grep at 725e33f29b3c3e336fa9aade145c7de68d95701b; oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96; no mutable Rust working-tree bytes used

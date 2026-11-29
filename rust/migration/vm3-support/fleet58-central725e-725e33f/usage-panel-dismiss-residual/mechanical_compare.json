@@ -1,0 +1,136 @@
+{
+  "behavior_facts": {
+    "candidate_escape_clears_usage": false,
+    "candidate_keyboard_nonheld_enter_space": true,
+    "candidate_panel_has_viewport_clamp_or_scroll": false,
+    "candidate_root_mouse_clears_usage": false,
+    "candidate_stats_escape_clears_usage": false,
+    "candidate_trigger_click_only": true,
+    "candidate_usage_after_closing_gate": true,
+    "candidate_usage_module_has_outside_handler": false,
+    "oracle_capture_click_sibling_close": true,
+    "oracle_clamp_flip_scroll": true,
+    "oracle_escape_any_keydown": true,
+    "oracle_outside_pointerdown": true
+  },
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "candidate_lines": {
+    "close_drawer_surface": 10719,
+    "close_stats_popover_on_escape": 7677,
+    "detailed_usage": 20156,
+    "escape_key_down": 9603,
+    "panel_absolute_bottom_left": 247,
+    "render_turn_usage_panel_start": 198,
+    "root_on_mouse_down": 20908,
+    "usage_detail_rows_start": 40,
+    "usage_dialog_start": 113,
+    "usage_open_clear_contexts": [
+      {
+        "context": "        draft_prompt: Option<String>,\n        cx: &mut Context<Self>,\n    ) {\n        self.sidebar_state.active_panel_id = None;\n        self.usage_open_turns.clear();\n        self.copied_turn = None;\n        self.copied_question_replies.clear();\n        let previous_draft = if draft_prompt.is_some() {",
+        "line": 10821
+      },
+      {
+        "context": "    }\n\n    fn select_workspace_session(&mut self, session: &str, cx: &mut Context<Self>) {\n        self.composer_stats_open = ComposerStatsOpen::default();\n        self.usage_open_turns.clear();\n        self.copied_turn = None;\n        self.copied_question_replies.clear();\n        self.publish_workspace_snapshot(cx);",
+        "line": 11998
+      },
+      {
+        "context": "                self.workflow_panels.clear();\n                // The oracle remounts dock pills per session, so an open\n                // statistics dialog never survives a session switch.\n                self.composer_stats_open = ComposerStatsOpen::default();\n                self.usage_open_turns.clear();\n                self.copied_turn = None;\n                self.copied_question_replies.clear();\n            }",
+        "line": 20764
+      }
+    ],
+    "usage_open_lines": [
+      4630,
+      6265,
+      10821,
+      11998,
+      20162,
+      20322,
+      20323,
+      20325,
+      20327,
+      20329,
+      20352,
+      20764
+    ],
+    "usage_open_passed_to_view": 20352,
+    "usage_open_turns_type": 4630,
+    "usage_toggle_insert": 20322,
+    "usage_toggle_remove": 20323
+  },
+  "file_continuity": {
+    "controls": {
+      "baseline_sha256": "97efbdc5f3e07e69ea52587f4de3e0194c1389c9b738645893f646305020448b",
+      "byte_identical_to_fleet57_candidate": true,
+      "candidate_sha256": "97efbdc5f3e07e69ea52587f4de3e0194c1389c9b738645893f646305020448b",
+      "path": "rust/crates/client/ui-chat/src/units/u116b/controls.rs"
+    },
+    "format": {
+      "baseline_sha256": "5eaa0e9fb7f62554d54497f0df891ac6038c23b69fbf40516145008d105a6397",
+      "byte_identical_to_fleet57_candidate": true,
+      "candidate_sha256": "5eaa0e9fb7f62554d54497f0df891ac6038c23b69fbf40516145008d105a6397",
+      "path": "rust/crates/client/ui-core/src/chat/format.rs"
+    },
+    "main": {
+      "baseline_sha256": "b257e3dfda079b454972b232f0f27f16f9810d1aea01fafba791b5e468426b50",
+      "byte_identical_to_fleet57_candidate": false,
+      "candidate_sha256": "228f3b1fb5d52d8ab79104a227595bd318b36d76efeacbbf437e0f2c6b5018af",
+      "path": "rust/apps/dsh-gpui/src/main.rs"
+    },
+    "turn_tail": {
+      "baseline_sha256": "2fa5f63666704b60e5c832076d462abdcf886451cb56b86eaccaa87231643960",
+      "byte_identical_to_fleet57_candidate": true,
+      "candidate_sha256": "2fa5f63666704b60e5c832076d462abdcf886451cb56b86eaccaa87231643960",
+      "path": "rust/crates/client/ui-chat/src/units/u116b/turn_tail.rs"
+    },
+    "usage": {
+      "baseline_sha256": "8d326c48faecfce8c923ed44b8667c12396ed7fe6beca441810b0ab2b831d51d",
+      "byte_identical_to_fleet57_candidate": true,
+      "candidate_sha256": "8d326c48faecfce8c923ed44b8667c12396ed7fe6beca441810b0ab2b831d51d",
+      "path": "rust/crates/client/ui-chat/src/units/u116b/usage.rs"
+    },
+    "view115a": {
+      "baseline_sha256": "abba64ee0d2d2e036553fcf9bd6048a1e4e1ab401fb5cc69b576d37d1dce9c0f",
+      "byte_identical_to_fleet57_candidate": true,
+      "candidate_sha256": "abba64ee0d2d2e036553fcf9bd6048a1e4e1ab401fb5cc69b576d37d1dce9c0f",
+      "path": "rust/crates/client/ui-chat/src/units/u115a/view.rs"
+    }
+  },
+  "fleet57_baseline_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "main_function_continuity": {
+    "close_drawer_surface": {
+      "baseline_sha256": "63ed77baa4b31b40d2f3aacaf6dce87035200f5e582c48547ac79dc046181fdf",
+      "byte_identical_to_fleet57_candidate": true,
+      "candidate_sha256": "63ed77baa4b31b40d2f3aacaf6dce87035200f5e582c48547ac79dc046181fdf",
+      "mentions_usage_open_turns": false
+    },
+    "close_stats_popover_on_escape": {
+      "baseline_sha256": "f2e015b0cb2a8af76a38d5c1e4d6fe3ab8a461535f93e2b40109e6a994137261",
+      "byte_identical_to_fleet57_candidate": true,
+      "candidate_sha256": "f2e015b0cb2a8af76a38d5c1e4d6fe3ab8a461535f93e2b40109e6a994137261",
+      "mentions_usage_open_turns": false
+    },
+    "escape_key_down": {
+      "baseline_sha256": "f3dd4b3d718b25b1d285ea51986cfba6d8c42807269d365fee8e82f42bdd168a",
+      "byte_identical_to_fleet57_candidate": true,
+      "candidate_sha256": "f3dd4b3d718b25b1d285ea51986cfba6d8c42807269d365fee8e82f42bdd168a",
+      "mentions_usage_open_turns": false
+    }
+  },
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "root_mouse_key_block": {
+    "baseline_sha256": "99d3a12d85bcd02d908cf0b4669617addbb100ebf81e468bc964af52d4f9f6af",
+    "byte_identical_to_fleet57_candidate": true,
+    "candidate_sha256": "99d3a12d85bcd02d908cf0b4669617addbb100ebf81e468bc964af52d4f9f6af",
+    "closes_language_menu_only": true,
+    "mentions_usage_open_turns": false
+  },
+  "usage_toggle_block": {
+    "baseline_sha256": "4670a310a00fb26a298b21a8813a68544cb5034e0381593781c9c85a25fb3ce7",
+    "byte_identical_to_fleet57_candidate": true,
+    "candidate_sha256": "4670a310a00fb26a298b21a8813a68544cb5034e0381593781c9c85a25fb3ce7",
+    "capacity_eviction_present": true,
+    "clears_siblings_before_insert": false,
+    "uses_multi_member_btree_set_insert_remove": true
+  },
+  "written_at": "2026-11-29T14:30:26.014286+00:00"
+}

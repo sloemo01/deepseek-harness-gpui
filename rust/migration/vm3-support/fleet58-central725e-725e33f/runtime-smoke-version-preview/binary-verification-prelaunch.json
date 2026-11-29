@@ -1,0 +1,30 @@
+{
+  "checked_at": "2026-11-29T14:31:20.713684+00:00",
+  "manifest_candidate": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "files": {
+    "dsh": {
+      "path": "/Users/devin/dsh-fleet58-runtime/dsh",
+      "sha256": "2aa1f7631932042c4711bfa7c48a591510971c5f549df3a08cf832cda88dafcd",
+      "size": 62089632,
+      "mtime_epoch": 1795962386.971022,
+      "mtime_local": "2026-11-29T06:26:26.971022",
+      "expected_sha256": "2aa1f7631932042c4711bfa7c48a591510971c5f549df3a08cf832cda88dafcd",
+      "expected_size": 62089632,
+      "expected_mtime": "2026-11-29T14:26:26.971022+00:00",
+      "sha256_match": true,
+      "size_match": true
+    },
+    "dsh-gpui": {
+      "path": "/Users/devin/dsh-fleet58-runtime/dsh-gpui",
+      "sha256": "fb7cb4cc59fa7c844358fdfc349efc51b2ca603557947d4196e1d37af945eeda",
+      "size": 60798768,
+      "mtime_epoch": 1795962387.04522,
+      "mtime_local": "2026-11-29T06:26:27.045220",
+      "expected_sha256": "fb7cb4cc59fa7c844358fdfc349efc51b2ca603557947d4196e1d37af945eeda",
+      "expected_size": 60798768,
+      "expected_mtime": "2026-11-29T14:26:27.045220+00:00",
+      "sha256_match": true,
+      "size_match": true
+    }
+  }
+}

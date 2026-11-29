@@ -1,0 +1,26 @@
+# Exact validation commands/environment (evidence-only)
+
+Binary verification:
+  shasum -a 256 /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui
+  stat -f '%N size=%z mtime=%Sm' /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui
+
+Static extraction (read-only exact commit):
+  python3 generate_static.py
+  # internally uses git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:<path>
+  # and exact-revision git diff/grep commands recorded in generated evidence files.
+
+Runtime serialized launch wrapper:
+  run_measurement_locked.sh
+  # waits for mkdir /tmp/dsh58-runtime-lock without stealing; writes owner/pid inside; removes lock only after cleanup.
+  python3 measure_memory.py --shell /Users/devin/dsh-fleet58-runtime/dsh-gpui \
+    --artifact /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/memory-payload-node-attribution \
+    --isolated /tmp/dsh58-memory-payload-node-attribution-profile --duration 105 --interval 1
+
+Runtime environment inside measure_memory.py:
+  HOME=/tmp/dsh58-memory-payload-node-attribution-profile/os-home
+  DSH_HOME=/tmp/dsh58-memory-payload-node-attribution-profile/dsh-home
+  DSH_DESKTOP_INSTANCE_DIR=/tmp/dsh58-memory-payload-node-attribution-profile/instance
+  NPM_CONFIG_CACHE=/tmp/dsh58-memory-payload-node-attribution-profile/npm-cache
+  DSH_REPORT_JS_RESIDENCY=1
+  RUST_LOG=info
+  cwd=/tmp

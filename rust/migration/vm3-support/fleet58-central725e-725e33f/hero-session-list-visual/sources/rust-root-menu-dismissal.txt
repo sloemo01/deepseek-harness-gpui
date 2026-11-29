@@ -1,0 +1,38 @@
+  3336	                    }
+  3337	                }),
+  3338	            );
+  3339	        // Any press outside the row menu dismisses it; the row secondary
+  3340	        // handler stops propagation so reopening never self-dismisses.
+  3341	        root = root
+  3342	            .on_mouse_down(
+  3343	                MouseButton::Left,
+  3344	                cx.listener(|this, _, _, cx| {
+  3345	                    let session = this.session_menu.take().is_some();
+  3346	                    let workspace = this.workspace_menu.take().is_some();
+  3347	                    if session || workspace {
+  3348	                        cx.notify();
+  3349	                    }
+  3350	                }),
+  3351	            )
+  3352	            .on_mouse_down(
+  3353	                MouseButton::Right,
+  3354	                cx.listener(|this, _, _, cx| {
+  3355	                    let session = this.session_menu.take().is_some();
+  3356	                    let workspace = this.workspace_menu.take().is_some();
+  3357	                    if session || workspace {
+  3358	                        cx.notify();
+  3359	                    }
+  3360	                }),
+  3361	            );
+  3362	        root = root.child(self.render_section_header(cx));
+  3363	        if !wide {
+  3364	            root = root.child(self.render_rail_search(cx));
+  3365	        }
+  3366	        // The list area: search results replace the list while the query is
+  3367	        // non-empty; otherwise flat or grouped by the selected grouping.
+  3368	        let body = if !wide {
+  3369	            None
+  3370	        } else if searching {
+  3371	            Some(self.render_search_body(cx))
+  3372	        } else if self.snapshot.group_by == SessionGroupBy::Flat {
+  3373	            Some(self.render_flat_body(cx))

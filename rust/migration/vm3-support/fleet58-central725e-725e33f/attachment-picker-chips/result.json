@@ -1,0 +1,20 @@
+{
+  "lane": "attachment-picker-chips",
+  "status": "fail",
+  "central_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "prior_candidate_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "defect_count": 11,
+  "defect_ids": ["APC-001","APC-002","APC-005","APC-007","APC-008","APC-009","APC-010","APC-011","APC-012","APC-014","APC-015"],
+  "fleet45_overlap": {"fixed": 0, "residual": 11, "stale": 0, "new": 0},
+  "binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+  "binary_verified": true,
+  "binary_sha256": "fb7cb4cc59fa7c844358fdfc349efc51b2ca603557947d4196e1d37af945eeda",
+  "runtime_launch": null,
+  "runtime_status": "blocked-shared-runtime-lock-continuously-owned",
+  "verification_method": "exact-candidate static: per-file sha256 byte-identity of all lane crates across 4265dcae..725e33f2, hunk-level proof main.rs changes are browser/trajectory-only, whitespace-normalized function fingerprint identity, negative picker greps, oracle head unchanged",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/attachment-picker-chips",
+  "generated_utc": "2026-11-29T14:32:07Z",
+  "summary": "Fail: all 11 fleet57 attachment picker/chip/upload-admission defects residual at exact 725e33f2; none fixed, none new. Lane-relevant Rust files byte-identical across candidates; main.rs delta confined to WebKit browser sidebar and streaming trajectory. No File picker row/binding, pathful files upload instead of @ mentions, directories silently vanish, removal does not cancel in-flight uploads, concurrency/live-admission/access gates absent. GUI runtime blocked by continuously owned shared lock; binaries hash-verified but never launched."
+}

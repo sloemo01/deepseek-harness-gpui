@@ -1,0 +1,206 @@
+packages/boot/plugin-manager/src/index.ts:688-724 listVersions
+688:   async listVersions(name: string, options?: ListVersionsOptions, signal?: AbortSignal): Promise<PluginVersionList> {
+689:     const target = updateRefusal((await this.listBundles()).find(bundle => bundle.name === name), name)
+690:     if (typeof target === 'string') return { status: 'refused', problem: 'not-updatable', reason: target, attempts: [] }
+691:     if (target.kind === 'git') return { status: 'refused', problem: 'not-updatable', reason: `${name} is installed from Git, which lists no versions`, attempts: [] }
+692:     const plan = registryPlan(this.registryFor(name, options?.registry), await this.registries())
+693:     const listing = await this.askRegistries(name, VERSION_LIST_FIELDS, plan, target.parsed, signal)
+694:     if (listing.status === 'refused') return listing
+695:     let newer
+696:     try { newer = newerVersions(listing.answer, target.installed) }
+697:     catch (error) { return { status: 'refused', problem: 'unknown', reason: messageOf(error), attempts: listing.attempts } }
+698:     const listed = newer.slice(0, this.versionListLimit)
+699:     const exemptions = readProfileVersionExemptions(this.profile.dir)
+700:     const looked = await mapConcurrent(listed, this.versionLookupConcurrency, async (published) => {
+701:       const spec = `${name}@${published.version}`
+702:       const answer = await this.askRegistries(spec, VERSION_FIELDS, [listing.registry], { kind: 'registry', spec, name }, signal)
+703:       if (answer.status === 'refused') return answer
+704:       const facts = versionFacts(answer.answer, name, published.version)
+705:       let compatibility
+706:       try { compatibility = evaluatePluginCompatibility(facts.manifest, exemptions) }
+707:       catch (error) { return { status: 'refused' as const, problem: 'unknown' as const, reason: messageOf(error), attempts: answer.attempts } }
+708:       const version: PluginVersion = {
+709:         ...published, bundle: facts.bundle, ...facts.deprecated === undefined ? {} : { deprecated: facts.deprecated },
+710:         ...compatibility === undefined || compatibility.exempted ? {} : { incompatible: incompatiblePlugin(compatibility) },
+711:       }
+712:       return { status: 'read' as const, version }
+713:     }, answer => answer.status === 'refused')
+714:     const versions: PluginVersion[] = []
+715:     for (const answer of looked) {
+716:       /* v8 ignore next -- a lookup stops the rest only by refusing, which returns below */
+717:       if (answer === undefined) continue
+718:       if (answer.status === 'refused') return { ...answer, attempts: [...listing.attempts.slice(0, -1), ...answer.attempts] }
+719:       versions.push(answer.version)
+720:     }
+721:     return {
+722:       status: 'listed', installed: target.installed, registry: listing.registry, attempts: listing.attempts,
+723:       versions, omitted: newer.length - listed.length,
+724:     }
+
+packages/boot/plugin-manager/src/index.ts:746-807 updateBundle
+746:   async updateBundle(name: string, version: string, options?: UpdateBundleOptions): Promise<PluginUpdateResult> {
+747:     const requestId = options?.requestId
+748:     const announce = (step: PluginUpdateStep): void => {
+749:       if (requestId !== undefined) this.ownerContext.emit('plugin-manager/update-state', { requestId, step })
+750:     }
+751:     announce('checking')
+752:     const target = updateRefusal((await this.listBundles()).find(item => item.name === name), name)
+753:     const from = typeof target === 'string' ? '' : target.installed
+754:     const refusedBefore = (error: ManagementError): PluginUpdateResult => ({
+755:       from, to: version, step: 'check',
+756:       result: { changed: false, application: 'failed', stage: 'install', target: name, error },
+757:     })
+758:     if (typeof target === 'string') return refusedBefore({ code: 'invalid-spec', diagnostic: target })
+759:     const { bundle } = target
+760:     if (semver.valid(version) === null || !semver.gt(version, from)) {
+761:       return refusedBefore({ code: 'invalid-spec', diagnostic: `${version} is not a version newer than the installed ${from}` })
+762:     }
+763:     const planned = target.kind === 'git'
+764:       ? this.planGitUpdate(name, target.origin, options)
+765:       : await this.checkRegistryUpdate(name, version, options)
+766:     if ('code' in planned) return refusedBefore(planned)
+767:     const { spec, registry, saveExact } = planned
+768:     const { enabled } = bundle
+769:     // A lock timeout or disposal rejects instead of reporting; it reads as the failed step it is.
+770:     const settled = (stage: ChangeResult['stage'], target: string, operation: Promise<ChangeResult>): Promise<ChangeResult> =>
+771:       operation.catch((error: unknown) => ({ changed: false, application: 'failed', stage, target, error: managementError(error) }))
+772:     const installTarget = (): Promise<ChangeResult> => settled('install', spec, this.installBundle(spec, {
+773:       saveExact, enabled, expected: { name, version },
+774:       ...registry === undefined ? {} : { registry }, ...requestId === undefined ? {} : { requestId },
+775:     }))
+776:     if (this.ownerContext.get('hmr') === undefined) {
+777:       announce('installing')
+778:       return { from, to: version, step: 'install', result: await installTarget() }
+779:     }
+780:     // A Git host that cannot be reached would fail the target and the reinstallation alike, so nothing is removed.
+781:     const unreachable = target.kind === 'git' ? await this.gitHostUnreachable(spec) : undefined
+782:     if (unreachable !== undefined) {
+783:       return {
+784:         from, to: version, step: 'check',
+785:         result: {
+786:           changed: false, application: 'failed', stage: 'install', target: name, failedAt: 'spec-host', packageResult: unreachable,
+787:           error: { code: 'operation-error', diagnostic: unreachable.output },
+788:         },
+789:       }
+790:     }
+791:     // The removed version is installed again where it came from, else over the configured plan, as its removal asks.
+792:     const previousRegistry = this.installedFrom.get(name)
+793:     announce('removing')
+794:     const removal = await settled('remove', name, this.removeBundle(name))
+795:     if (removal.application === 'failed' || removal.application === 'cancelled') return { from, to: version, step: 'remove', result: removal }
+796:     announce('installing')
+797:     const result = await installTarget()
+798:     if (result.application !== 'failed' && result.application !== 'cancelled') return { from, to: version, step: 'install', result }
+799:     announce('restoring')
+800:     // A target that installed but failed to start is still a dependency; it goes before the removed version returns.
+801:     if (result.stage === 'enable') await settled('remove', name, this.removeBundle(name))
+802:     // The reinstallation carries no request id, so cancelling the update cannot leave the package removed.
+803:     const previous = target.kind === 'git' ? target.source : `${name}@${from}`
+804:     const restore = await settled('install', previous, this.installBundle(previous, {
+805:       saveExact, enabled, ...previousRegistry === undefined ? {} : { registry: previousRegistry },
+806:     }))
+807:     return { from, to: version, step: 'install', result, restore }
+
+packages/boot/plugin-manager/src/index.ts:937-946 setPluginEnabled
+937:   setPluginEnabled(id: PluginEntryId, enabled: boolean): Promise<ChangeResult> {
+938:     return this.change(result => this.configure(async () => {
+939:       const row = (await this.listPlugins()).find(item => item.entryId === id)
+940:       if (row === undefined) throw new ManagementFailure('unknown-plugin')
+941:       if (row.readOnlyReason !== undefined) throw new ManagementFailure(row.readOnlyReason)
+942:       await writePluginEnabled(this.profile, row.patchId, row.moduleName, enabled)
+943:       Object.assign(result, await this.reload(enabled ? [row.patchId] : []))
+944:       const current = (await this.listPlugins()).find(item => item.entryId === id)
+945:       return current?.enabled !== enabled && this.ownerContext.get('hmr') !== undefined ? 'overridden' : undefined
+946:     }), { stage: 'enable', target: id, enabled }, 'plugin')
+
+packages/boot/plugin-manager/src/index.ts:1223-1238 runPnpm
+1223:   /** Run one pnpm command in the profile, streaming its output as install-log chunks; `expected` is the package an `add` must install. */
+1224:   private async runPnpm(
+1225:     args: readonly string[], signal?: AbortSignal, requestId?: PluginInstallRequestId, expected?: InstallBundleOptions['expected'],
+1226:   ): Promise<PackageResult> {
+1227:     const jobId = randomUUID()
+1228:     const argv = ['pnpm', ...args]
+1229:     const cwd = this.profile.dir
+1230:     const identity = requestId === undefined ? {} : { requestId }
+1231:     const task = runProfilePnpm({ ...this.profile, profile: this.profile.name }, args, {
+1232:       execution: 'service', ...this.profile.packageManager ?? { command: this.pnpmCommand },
+1233:       signal: signal === undefined ? this.abort.signal : AbortSignal.any([this.abort.signal, signal]),
+1234:       outputBytes: this.outputBytes, activateNewBundles: false, idleTimeoutMs: this.idleTimeoutMs,
+1235:       lookupTimeoutMs: this.inspectTimeoutMs, ...expected === undefined ? {} : { expected },
+1236:       onOutput: (text, stream) => {
+1237:         this.ownerContext.emit('plugin-manager/install-log', { ...identity, jobId, argv, cwd, stream, text })
+1238:       },
+
+packages/boot/plugin-manager/src/index.ts:1278-1349 select/protect/refresh/publish
+1278:   private async selectBundle(name: string, enabled: boolean): Promise<void> {
+1279:     const manifest = readProfileManifest('dsh', this.profile.dir)
+1280:     const previous = bundleSelection(manifest)
+1281:     if (enabled || !previous.includes(name)) {
+1282:       const metadata = bundleManifest(name, this.profile.dir, this.profile.installAnchor)
+1283:       if (metadata === undefined) throw new ManagementFailure('not-bundle')
+1284:       if (enabled) {
+1285:         assertBundlePlatform(metadata.dsh?.bundle?.platforms, process.platform)
+1286:         const compatibility = evaluatePluginCompatibility(metadata, readProfileVersionExemptions(this.profile.dir))
+1287:         if (compatibility !== undefined && !compatibility.exempted) throw new ManagementFailure('incompatible-version', [incompatiblePlugin(compatibility)])
+1288:         this.bundleRows(name)
+1289:       }
+1290:     }
+1291:     if (!enabled && previous.includes(name)) {
+1292:       if (this.protectsManager(name)) throw new ManagementFailure('management-required')
+1293:     }
+1294:     const bundles = enabled ? [...previous, ...previous.includes(name) ? [] : [name]] : previous.filter(item => item !== name)
+1295:     if (JSON.stringify(previous) === JSON.stringify(bundles)) return
+1296:     manifest.dsh = { ...manifest.dsh, profile: { ...manifest.dsh?.profile, bundles } }
+1297:     await saveManifest(this.profile.dir, manifest)
+1298:     if (enabled) this.protectsManager(name)
+1299:   }
+1300: 
+1301:   private bundleRows(name: string): EntryOptions[] {
+1302:     const info = bundleManifest(name, this.profile.dir, this.profile.installAnchor)
+1303:     if (info?.dsh?.bundle === undefined) return []
+1304:     const dir = resolveBundleDir('dsh', name, this.profile.installAnchor, this.profile.dir)
+1305:     return flatten(composeEntries([bundlePatchPaths(dir, info.dsh.bundle).flatMap(file => loadOverlayPatches('dsh', file))]))
+1306:   }
+1307: 
+1308:   private protectsManager(name: string): boolean {
+1309:     if (this.managementBundles.has(name)) return true
+1310:     let rows: EntryOptions[]
+1311:     try { rows = this.bundleRows(name) } catch (_error) {
+1312:       // Unreadable bundles contribute no new rows; listBundles reports their diagnostics.
+1313:       return false
+1314:     }
+1315:     const protectedBundle = rows.some(row => PROTECTED_PLUGINS.has(row.name) || `include:${row.id}` === this.ownerEntryId)
+1316:     if (protectedBundle) this.managementBundles.add(name)
+1317:     return protectedBundle
+1318:   }
+1319: 
+1320:   private configure<T>(operation: () => Promise<T>): Promise<T> {
+1321:     const hmr = this.ownerContext.get('hmr')
+1322:     const apply = () => { this.abort.signal.throwIfAborted(); return operation() }
+1323:     return hmr === undefined ? apply() : hmr.runExclusive(apply)
+1324:   }
+1325: 
+1326:   /**
+1327:    * Publish the profile's runtime resolution without HMR, unless a deselected startup bundle still runs and needs the
+1328:    * current table. A publication that needs a restart waits for the restart the result already reports.
+1329:    */
+1330:   private async refreshPackages(): Promise<void> {
+1331:     const selected = bundleSelection(readProfileManifest('dsh', this.profile.dir))
+1332:     if (this.profile.startedBundles.some(name => !selected.includes(name))) return
+1333:     try {
+1334:       const packages = this.ownerContext.get('pluginPackages')
+1335:       // A dropped mapping's bundle is not running: the guard above keeps the table while a deselected startup bundle runs.
+1336:       if (packages?.resolution !== undefined) await packages.refresh()
+1337:     } catch (error) {
+1338:       if (!(error instanceof ResolutionRestartRequired)) throw error
+1339:     }
+1340:   }
+1341: 
+1342:   /**
+1343:    * Apply a package change: without HMR, publish the runtime resolution when that is safe, then {@link reload}.
+1344:    * @param requiredIds Entry ids that must start.
+1345:    * @returns The reload's outcome.
+1346:    */
+1347:   private async publishAndReload(requiredIds: readonly string[] = []): Promise<Reload> {
+1348:     if (this.ownerContext.get('hmr') === undefined) await this.refreshPackages()
+1349:     return this.reload(requiredIds)

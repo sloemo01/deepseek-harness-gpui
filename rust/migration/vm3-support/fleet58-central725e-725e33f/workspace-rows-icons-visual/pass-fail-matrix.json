@@ -1,0 +1,95 @@
+{
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "generated_at": "2026-11-29T14:28:54.628554+00:00",
+  "rows": [
+    {
+      "check": "icon-artwork-folder-chevron-actions",
+      "status": "pass",
+      "fleet45_overlap": "pass-unchanged",
+      "note": "All nine relevant row glyph SVGs/default sizes remain byte-identical in regular and medium weights."
+    },
+    {
+      "check": "folder-open-close-selection",
+      "status": "pass",
+      "fleet45_overlap": "pass-unchanged",
+      "note": "Expanded rows select folder-open and collapsed rows folder-close."
+    },
+    {
+      "check": "row-height-leading-slot",
+      "status": "pass",
+      "fleet45_overlap": "pass-unchanged",
+      "note": "Base 32px row and 16x20 leading slot dimensions match mechanically."
+    },
+    {
+      "check": "session-resting-time-pending-pin",
+      "status": "pass",
+      "fleet45_overlap": "pass-unchanged",
+      "note": "Time/pending trailing label and one resting pin indicator exist; slot composition remains separately defective."
+    },
+    {
+      "check": "folder-active-color-rule",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "note": "Rust ignores expanded state for direct current containment, so a collapsed directly-containing workspace can remain active-blue."
+    },
+    {
+      "check": "workspace-action-glyph-geometry",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "note": "Ellipsis is rendered at 16px in both session and workspace strips versus oracle direct SVG 14px inside the 24px button."
+    },
+    {
+      "check": "expanded-chevron-size-color-rotation-motion",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "note": "Rust uses size 16/caption/raw radians(90.0)/no transition versus oracle 14px/tertiary/90deg/150ms. GPUI radians() takes radians, so 90 is not 90 degrees."
+    },
+    {
+      "check": "tree-indentation-first-section-spacing",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "note": "The first depth-0 section gets a 4px top margin and own sessions are indented one extra depth level."
+    },
+    {
+      "check": "session-row-base-paint-padding-geometry",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "note": "Rust has no 3px transparent paint-inset border/background-clip equivalent and subtracts the 2px focus-ring width instead."
+    },
+    {
+      "check": "oracle-row-slot-composition",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "note": "Extensible leading/trailing/action slot seats are absent, so plugin contributions cannot project into rows."
+    },
+    {
+      "check": "session-hover-action-strip-display",
+      "status": "fail",
+      "fleet45_overlap": "residual-critical",
+      "note": "GPUI hidden() is display:none while the hover refinement only changes visibility; the session action strip can never be restored on hover."
+    },
+    {
+      "check": "workspace-hover-folder-chevron-action-reveal",
+      "status": "fail",
+      "fleet45_overlap": "new-regression-changed",
+      "note": "Relative to fleet45 this remains a changed regression first observed in direct central c9ff5b75 and still residual at exact candidate 4265dcaee0524760e053106a80a1dab890e3831f: chevron and action strip are mounted with display:none and hover only sets visibility, so neither can appear. The folder hide half can disappear, worsening the row."
+    },
+    {
+      "check": "search-result-row-geometry",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "note": "Search rows use center row/radius-sm/workspace beside title rather than oracle column/two-line radius-lg geometry and metadata styling."
+    },
+    {
+      "check": "drag-insert-marker-chevrons",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "note": "Rust paints only the 2px rule; oracle requires the two diagonal chevron strokes joined to the rule."
+    }
+  ],
+  "summary": {
+    "pass": 4,
+    "fail": 10
+  }
+}

@@ -1,0 +1,670 @@
+diff --git a/rust/crates/client/ui-chat/src/browser.rs b/rust/crates/client/ui-chat/src/browser.rs
+index 06e195906..0568f3c40 100644
+--- a/rust/crates/client/ui-chat/src/browser.rs
++++ b/rust/crates/client/ui-chat/src/browser.rs
+@@ -971,29 +971,35 @@ impl BrowserTranscriptAssembler {
+         }
+         let context = self
+             .assistant_contexts
+             .get_mut(&id)
+             .expect("existence checked");
+         if context.context.state.is_none() {
+             // Stateless partial-window contexts accumulate evidence only;
+             // fallback_state projects them. The oracle never synthesizes a
+             // start state from an update event.
+             push_context_match(&mut context.context.matches, conversation_match);
+             return;
+         }
+-        let state = context.context.state.clone();
+-        if let Some(state) = state {
+-            let mut update_context = context.context.clone();
+-            update_context.state = Some(state);
+-            context.context.state = Some(assistant::update(&update_context, &conversation_match));
++        if exact.event_type == "assistant/live-chunk" {
++            if let Some(chunk) = exact.stream_chunk() {
++                assistant::apply_chunk(
++                    context.context.state.as_mut().expect("state checked above"),
++                    &chunk,
++                    exact.seq,
++                    exact.time,
++                );
++            }
++        } else {
++            context.context.state = Some(assistant::update(&context.context, &conversation_match));
+         }
+         push_context_match(&mut context.context.matches, conversation_match);
+     }
+ 
+     fn fold_tool(&mut self, event: &BrowserEvent) {
+         let exact = event.exact_event();
+         let Some(result) = tool::match_event(&exact) else {
+             return;
+         };
+         let id = result.id.clone();
+         let role = result.role;
+         let conversation_match = self.exact_match(&exact, role);
+@@ -1012,28 +1018,25 @@ impl BrowserTranscriptAssembler {
+             // start. Retaining it lets tool::fallback_state reconstruct the
+             // result with its exact absent call head instead of using the
+             // lossy generic surface fallback.
+             push_context_match(&mut context.context.matches, conversation_match);
+             self.tool_contexts.insert(id, context);
+             return;
+         }
+         let context = self.tool_contexts.get_mut(&id).expect("existence checked");
+         if context.context.state.is_none() {
+             push_context_match(&mut context.context.matches, conversation_match);
+             return;
+         }
+-        let state = context.context.state.clone().unwrap_or_default();
+-        let mut update_context = context.context.clone();
+-        update_context.state = Some(state);
+-        context.context.state = Some(tool::update(&update_context, &conversation_match));
++        context.context.state = Some(tool::update(&context.context, &conversation_match));
+         push_context_match(&mut context.context.matches, conversation_match);
+     }
+ 
+     fn fold_turn_process(&mut self, event: &BrowserEvent) {
+         let exact = event.exact_event();
+         let Some(result) = turn_process::match_event(&exact) else {
+             return;
+         };
+         let id = result.id.clone();
+         let role = result.role;
+         let conversation_match = self.exact_match(&exact, role);
+         if !self.turn_contexts.contains_key(&id) {
+@@ -1049,32 +1052,28 @@ impl BrowserTranscriptAssembler {
+             }
+             // Partial windows retain update evidence statelessly just like the
+             // oracle assembler; fallback_state rebuilds counts from it.
+             push_context_match(&mut context.context.matches, conversation_match);
+             self.turn_contexts.insert(id, context);
+             return;
+         }
+         let context = self.turn_contexts.get_mut(&id).expect("existence checked");
+         if context.context.state.is_none() {
+             push_context_match(&mut context.context.matches, conversation_match);
+             return;
+         }
+-        let state = context
+-            .context
+-            .state
+-            .clone()
+-            .unwrap_or_else(|| turn_process::initial_turn_process_state(0));
+-        let mut update_context = context.context.clone();
+-        update_context.state = Some(state);
+-        context.context.state = Some(turn_process::update(&update_context, &conversation_match));
++        turn_process::apply_process_event(
++            context.context.state.as_mut().expect("state checked above"),
++            &conversation_match.event,
++        );
+         push_context_match(&mut context.context.matches, conversation_match);
+     }
+ 
+     fn turn_with_assistant_data(&self, turn: &ExactTurnLocation) -> ExactTurnLocation {
+         let mut turn = turn.clone();
+         for context in self.assistant_contexts.values() {
+             let Some(projection) = assistant::project_assistant(&context.context) else {
+                 continue;
+             };
+             let data = projection.data;
+             if data.turn != turn.turn {
+                 continue;
+diff --git a/rust/crates/client/ui-chat/src/units/u115a/transcript.rs b/rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+index fcd7ac2e0..28ddb5e8d 100644
+--- a/rust/crates/client/ui-chat/src/units/u115a/transcript.rs
++++ b/rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+@@ -97,24 +97,25 @@ pub enum Row {
+         seq: u64,
+         data: Box<QuestionReplyData>,
+     },
+     Assistant {
+         seq: u64,
+         text: String,
+         streaming: bool,
+     },
+     Reasoning {
+         seq: u64,
+         text: String,
+         language: String,
++        running: bool,
+     },
+     Process {
+         seq: u64,
+         title: String,
+         running: Option<String>,
+         calls: usize,
+         activity: ProcessActivity,
+     },
+     Tool {
+         seq: u64,
+         call_id: String,
+         name: String,
+@@ -274,30 +275,31 @@ impl<'a> Group<'a> {
+         self.calls.clear();
+         self.contexts = 0;
+     }
+ }
+ 
+ fn push_blocks(
+     rows: &mut Vec<Row>,
+     seq: u64,
+     blocks: &[AssistantBlock],
+     streaming: bool,
+     lang: &str,
+ ) {
+-    for b in blocks {
++    for (index, b) in blocks.iter().enumerate() {
+         match b {
+             AssistantBlock::Reasoning(r) if !r.trim().is_empty() => rows.push(Row::Reasoning {
+                 seq,
+                 text: r.clone(),
+                 language: lang.to_owned(),
++                running: streaming && index + 1 == blocks.len(),
+             }),
+             AssistantBlock::Text(s) if !s.trim().is_empty() => rows.push(Row::Assistant {
+                 seq,
+                 text: s.clone(),
+                 streaming,
+             }),
+             _ => {}
+         }
+     }
+ }
+ 
+ /// Project a snapshot into display rows in durable event order.
+@@ -575,38 +577,39 @@ fn compaction_progress(value: Option<&serde_json::Value>) -> Option<CompactionPr
+         }),
+         _ => None,
+     }
+ }
+ 
+ /// Project the lossless browser transcript into native display rows. Unlike
+ /// [`rows`], this path does not collapse tool calls into process summaries.
+ /// Assistant request/provider/usage/timing facts stay in typed statistics,
+ /// turn-tail, and running-status surfaces rather than transcript text.
+ fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang: &str) {
+     match row {
+         BrowserTranscriptRow::Assistant(row) => {
+-            for block in &row.blocks {
++            for (index, block) in row.blocks.iter().enumerate() {
+                 match block {
+                     BrowserAssistantBlock::Text { text } if !text.trim().is_empty() => {
+                         out(Row::Assistant {
+                             seq: browser_seq(row.anchor_seq),
+                             text: text.clone(),
+                             streaming: row.status == "running",
+                         });
+                     }
+                     BrowserAssistantBlock::Reasoning { text } if !text.trim().is_empty() => {
+                         out(Row::Reasoning {
+                             seq: browser_seq(row.anchor_seq),
+                             text: text.clone(),
+                             language: lang.to_owned(),
++                            running: row.status == "running" && index + 1 == row.blocks.len(),
+                         });
+                     }
+                     _ => {}
+                 }
+             }
+         }
+         BrowserTranscriptRow::Tool(row) => push_browser_tool(out, &row.call, 0),
+         // Turn chrome is composed by the shell from exact turn evidence so it
+         // can coalesce open/holding/closed states without emitting a second
+         // footer from the lossless row mirror. Browser SSR renders this row
+         // directly through `leptos::turn_component_locale`.
+         BrowserTranscriptRow::Turn(_) => {}
+@@ -1696,36 +1699,36 @@ fn translate_conversation<'a>(cx: &'a App) -> impl Fn(&str, &[(&str, String)]) -
+         MessageCatalog::new(locale).text_with("conversation", key, &pairs)
+     }
+ }
+ 
+ fn translate_skill(cx: &App, key: &str) -> String {
+     MessageCatalog::new(render_locale(cx)).text("skill", key)
+ }
+ 
+ fn reasoning_row(
+     seq: u64,
+     text: &str,
+     language: &str,
++    running: bool,
+     interaction: Option<&ProcessRowInteraction>,
+     cx: &App,
+ ) -> gpui::AnyElement {
+     let open = interaction.is_some_and(|state| state.open);
+     let noop: RowCallback = Rc::new(|_, _| {});
+     let toggle = interaction.map_or(noop.clone(), |state| state.toggle.clone());
+-    let model = reasoning_row_model(text, false, open, true);
++    let model = reasoning_row_model(text, running, open, true);
+     let locale = Locale::from_tag(language).unwrap_or_default();
+     render_reasoning_row(
+         &format!("flat-{seq}"),
+         &model,
+-        false,
+         None,
+         toggle,
+         locale,
+         cx,
+     )
+ }
+ 
+ fn skill_row(
+     seq: u64,
+     name: &str,
+     args_raw: &str,
+     result_text: &str,
+@@ -2024,26 +2027,26 @@ fn render_row_impl(
+             .flex_col()
+             .gap(px(16.0))
+             .min_w_0()
+             .text_color(c.alias_label_primary)
+             .text_size(px(14.0))
+             .line_height(px(24.0))
+             .child(markdown_document(text, None, cx))
+             .into_any_element(),
+         Row::Reasoning {
+             seq,
+             text,
+             language,
+-            ..
+-        } => reasoning_row(*seq, text, language, process, cx),
++            running,
++        } => reasoning_row(*seq, text, language, *running, process, cx),
+         Row::Process {
+             seq,
+             title,
+             running,
+             activity: process_activity,
+             ..
+         } => {
+             if let Some(state) = process {
+                 return disclosure_process_row(
+                     format!("group-{seq}"),
+                     process_icon(*process_activity),
+                     running.as_ref().unwrap_or(title).clone(),
+@@ -2264,24 +2267,49 @@ pub fn render_transcript(snapshot: &ConversationSnapshot, lang: &str, cx: &App)
+         .w_full()
+         .max_w(px(760.))
+         .children(rows(snapshot, lang).iter().map(|r| render_row(r, None, cx)))
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+     use crate::browser::{BrowserEvent, BrowserTranscriptAssembler};
+     use dsh_client_ui_conversation::units::u117a::assembler::{ConversationAssembler, Event};
+     use dsh_ui_prelude::serde_json::json;
+ 
++    #[test]
++    fn only_the_trailing_reasoning_block_shimmers_while_streaming() {
++        let mut rows = Vec::new();
++        let blocks = [
++            AssistantBlock::Reasoning("first".into()),
++            AssistantBlock::Reasoning("second".into()),
++        ];
++        push_blocks(&mut rows, 1, &blocks, true, "en");
++        assert!(matches!(
++            rows.as_slice(),
++            [
++                Row::Reasoning { running: false, .. },
++                Row::Reasoning { running: true, .. }
++            ]
++        ));
++        rows.clear();
++        push_blocks(&mut rows, 1, &blocks, false, "en");
++        assert!(matches!(
++            rows.as_slice(),
++            [
++                Row::Reasoning { running: false, .. },
++                Row::Reasoning { running: false, .. }
++            ]
++        ));
++    }
+     #[test]
+     fn answered_ask_has_a_separate_reply_at_the_result() {
+         let mut assembler = BrowserTranscriptAssembler::new();
+         let arguments = serde_json::json!({
+             "questions": [{"id":"label","header":"Label selection","question":"Which label?"}]
+         });
+         let append = |kind, seq, data| BrowserEvent {
+             surface_op: Some(json!("append")),
+             ..BrowserEvent::durable(kind, seq, seq * 10.0, data)
+         };
+         assembler.apply(append(
+             "tool/call",
+diff --git a/rust/crates/client/ui-chat/src/units/u116b/reasoning.rs b/rust/crates/client/ui-chat/src/units/u116b/reasoning.rs
+index ede3480e2..07210198b 100644
+--- a/rust/crates/client/ui-chat/src/units/u116b/reasoning.rs
++++ b/rust/crates/client/ui-chat/src/units/u116b/reasoning.rs
+@@ -1,20 +1,26 @@
+ //! Assistant reasoning disclosure from `ReasoningRow.tsx`.
+ 
++use std::time::Duration;
++
+ use dsh_client_ui_primitives::units::u130c::{
+     MarkdownCodeLabels, MarkdownLabels, MarkdownRenderOptions, MarkdownVariant, markdown_document,
+ };
+ use dsh_client_ui_primitives::units::u131a::CodeToolbarLabels;
+ use dsh_ui_prelude::gpui::prelude::*;
+-use dsh_ui_prelude::gpui::{AnyElement, App, ElementId, div, px};
++use dsh_ui_prelude::gpui::{
++    Animation, AnimationExt, AnyElement, App, AvailableSpace, Bounds, Element, ElementId,
++    GlobalElementId, InspectorElementId, LayoutId, Pixels, Rgba, Window, div, linear_color_stop,
++    linear_gradient, point, px, relative, size,
++};
+ use dsh_ui_prelude::{ActiveTheme, FluentBuilder, Locale, icon};
+ 
+ use crate::units::u115a::format::reasoning_text;
+ use crate::units::u115a::locale::t;
+ use crate::units::u116b::controls::{RowCallback, action_control};
+ use crate::units::u126a::markdown::markdown_labels;
+ 
+ /// First physical line, without trimming.
+ pub fn first_line(text: &str) -> &str {
+     match text.find('\n') {
+         Some(newline) => &text[..newline],
+         None => text,
+@@ -140,25 +146,24 @@ pub fn reasoning_row_model(
+         hidden,
+         summary,
+         preview,
+     }
+ }
+ 
+ /// Render the reasoning disclosure. `expanded_body` is the already-composed
+ /// reasoning body slot; when absent and the row is expanded, the unit falls
+ /// back to the package's native Markdown projection of the prepared text.
+ pub fn render_reasoning_row(
+     key: &str,
+     model: &ReasoningRowModel,
+-    _text_interaction_source: bool,
+     expanded_body: Option<AnyElement>,
+     toggle: RowCallback,
+     locale: Locale,
+     cx: &App,
+ ) -> AnyElement {
+     if model.hidden {
+         return div().into_any_element();
+     }
+     let palette = cx.theme().palette;
+     // `DisclosureRow.module.css` keeps one tertiary row color in every state;
+     // the running state reads through the shimmer rather than a hue change.
+     let header_color = palette.alias_label_tertiary;
+@@ -214,75 +219,239 @@ pub fn render_reasoning_row(
+                 .child(t(locale, "message.think")),
+         );
+     if model.preview {
+         header = header
+             .child(
+                 div()
+                     .flex_none()
+                     .size(px(2.0))
+                     .mx(px(8.0))
+                     .rounded(px(1.0))
+                     .bg(palette.alias_label_caption),
+             )
+-            .child(
+-                div()
++            .child({
++                let line_height = px(7.0 + cx.theme().typography.secondary_size());
++                let mut summary = div()
++                    .relative()
+                     .flex_1()
+                     .min_w_0()
+-                    .truncate()
+-                    .line_height(px(7.0 + cx.theme().typography.secondary_size()))
+-                    .text_color(palette.alias_label_tertiary)
+-                    .when(model.running, |element| {
+-                        element.text_color(palette.alias_label_shimmer)
+-                    })
+-                    .child(model.summary.clone()),
+-            );
++                    .h(line_height)
++                    .line_height(line_height)
++                    .overflow_hidden()
++                    .text_color(header_color)
++                    .child(
++                        div()
++                            .absolute()
++                            .inset_0()
++                            .whitespace_nowrap()
++                            .when(!model.running, |line| line.text_ellipsis())
++                            .child(model.summary.clone()),
++                    );
++                if model.running {
++                    let text = model.summary.clone();
++                    summary = summary.child(div().absolute().inset_0().with_animation(
++                        ElementId::Name(format!("{group}-shimmer").into()),
++                        Animation::new(Duration::from_millis(1500)).repeat(),
++                        move |mut overlay, progress| {
++                            if progress < 2.0 / 3.0 {
++                                let sweep = (progress * 48.0).floor() / 32.0 * 1.3 - 0.3;
++                                for (band, opacity) in
++                                    [0.25, 0.55, 1.0, 0.55, 0.25].into_iter().enumerate()
++                                {
++                                    const BAND_WIDTH: f32 = 0.06;
++                                    let left = sweep + band as f32 * BAND_WIDTH;
++                                    overlay = overlay.child(
++                                        div()
++                                            .absolute()
++                                            .top_0()
++                                            .h_full()
++                                            .left(relative(left))
++                                            .w(relative(BAND_WIDTH))
++                                            .overflow_hidden()
++                                            .child(
++                                                div()
++                                                    .absolute()
++                                                    .top_0()
++                                                    .left(relative(-left / BAND_WIDTH))
++                                                    .whitespace_nowrap()
++                                                    .text_color(Rgba {
++                                                        a: palette.alias_label_shimmer.a * opacity,
++                                                        ..palette.alias_label_shimmer
++                                                    })
++                                                    .child(text.clone()),
++                                            ),
++                                    );
++                                }
++                            }
++                            overlay
++                        },
++                    ));
++                    summary = summary.child(
++                        div()
++                            .absolute()
++                            .top_0()
++                            .right_0()
++                            .bottom_0()
++                            .w(px(48.0))
++                            .bg(linear_gradient(
++                                90.0,
++                                linear_color_stop(
++                                    Rgba {
++                                        a: 0.0,
++                                        ..palette.alias_bg_base
++                                    },
++                                    0.0,
++                                ),
++                                linear_color_stop(palette.alias_bg_base, 1.0),
++                            )),
++                    );
++                }
++                summary
++            });
++    }
++    if model.expanded {
++        header = header.bg(palette.alias_bg_base);
+     }
+     let header = action_control(ElementId::Name(group.into()), header, toggle, cx);
+-    let mut root = div().flex().flex_col().min_w_0().child(header);
++    let header_height = px(24.0 + delta);
++    let root = div().flex().flex_col().min_w_0();
+     if !model.expanded {
+-        root = root.h(px(24.0 + delta));
++        return root.h(header_height).child(header).into_any_element();
+     }
+-    if model.expanded {
+-        let body = expanded_body.unwrap_or_else(|| {
+-            let labels = markdown_labels(locale);
+-            markdown_document(
+-                &model.text,
+-                &MarkdownRenderOptions {
+-                    variant: MarkdownVariant::Compact,
+-                    labels: Some(MarkdownLabels {
+-                        code: MarkdownCodeLabels {
+-                            copy_label: labels.code.copy_label,
+-                            copied_label: labels.code.copied_label,
+-                            toolbar_labels: Some(CodeToolbarLabels {
+-                                code_label: labels.code.toolbar_labels.code_label,
+-                                wrap_label: labels.code.toolbar_labels.wrap_label,
+-                                unwrap_label: labels.code.toolbar_labels.unwrap_label,
+-                            }),
+-                        },
+-                        footnotes: labels.footnotes,
+-                    }),
+-                    ..Default::default()
+-                },
+-                cx,
+-            )
+-        });
+-        root = root.child(div().min_w_0().pl(px(22.0 + delta)).child(body));
++    let body = expanded_body.unwrap_or_else(|| {
++        let labels = markdown_labels(locale);
++        markdown_document(
++            &model.text,
++            &MarkdownRenderOptions {
++                variant: MarkdownVariant::Compact,
++                labels: Some(MarkdownLabels {
++                    code: MarkdownCodeLabels {
++                        copy_label: labels.code.copy_label,
++                        copied_label: labels.code.copied_label,
++                        toolbar_labels: Some(CodeToolbarLabels {
++                            code_label: labels.code.toolbar_labels.code_label,
++                            wrap_label: labels.code.toolbar_labels.wrap_label,
++                            unwrap_label: labels.code.toolbar_labels.unwrap_label,
++                        }),
++                    },
++                    footnotes: labels.footnotes,
++                }),
++                ..Default::default()
++            },
++            cx,
++        )
++    });
++    PinnedReasoning {
++        body: root
++            .child(div().flex_none().h(header_height))
++            .child(div().min_w_0().pl(px(22.0 + delta)).child(body))
++            .into_any_element(),
++        header: header.w_full().into_any_element(),
++    }
++    .into_any_element()
++}
++
++struct PinnedReasoning {
++    body: AnyElement,
++    header: AnyElement,
++}
++
++impl IntoElement for PinnedReasoning {
++    type Element = Self;
++
++    fn into_element(self) -> Self {
++        self
++    }
++}
++
++fn pinned_header_top(bounds: Bounds<Pixels>, clip_top: Pixels, height: Pixels) -> Pixels {
++    clip_top.clamp(bounds.top(), (bounds.bottom() - height).max(bounds.top()))
++}
++
++impl Element for PinnedReasoning {
++    type RequestLayoutState = ();
++    type PrepaintState = ();
++
++    fn id(&self) -> Option<ElementId> {
++        None
++    }
++
++    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
++        None
++    }
++
++    fn request_layout(
++        &mut self,
++        _: Option<&GlobalElementId>,
++        _: Option<&InspectorElementId>,
++        window: &mut Window,
++        cx: &mut App,
++    ) -> (LayoutId, ()) {
++        (self.body.request_layout(window, cx), ())
++    }
++
++    fn prepaint(
++        &mut self,
++        _: Option<&GlobalElementId>,
++        _: Option<&InspectorElementId>,
++        bounds: Bounds<Pixels>,
++        _: &mut (),
++        window: &mut Window,
++        cx: &mut App,
++    ) {
++        self.body.prepaint(window, cx);
++        let header_size = self.header.layout_as_root(
++            size(
++                AvailableSpace::Definite(bounds.size.width),
++                AvailableSpace::MinContent,
++            ),
++            window,
++            cx,
++        );
++        let top = pinned_header_top(
++            bounds,
++            window.content_mask().bounds.top(),
++            header_size.height,
++        );
++        self.header
++            .prepaint_at(point(bounds.left(), top), window, cx);
++    }
++
++    fn paint(
++        &mut self,
++        _: Option<&GlobalElementId>,
++        _: Option<&InspectorElementId>,
++        _: Bounds<Pixels>,
++        _: &mut (),
++        _: &mut (),
++        window: &mut Window,
++        cx: &mut App,
++    ) {
++        self.body.paint(window, cx);
++        self.header.paint(window, cx);
+     }
+-    root.into_any_element()
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+ 
++    #[test]
++    fn expanded_header_sticks_to_the_clip_until_the_reasoning_ends() {
++        let bounds = Bounds::from_corners(point(px(0.0), px(10.0)), point(px(100.0), px(200.0)));
++        assert_eq!(pinned_header_top(bounds, px(0.0), px(24.0)), px(10.0));
++        assert_eq!(pinned_header_top(bounds, px(60.0), px(24.0)), px(60.0));
++        assert_eq!(pinned_header_top(bounds, px(190.0), px(24.0)), px(176.0));
++    }
++
+     #[test]
+     fn first_line_is_physical() {
+         assert_eq!(first_line("abc\ndef"), "abc");
+         assert_eq!(first_line("abc"), "abc");
+         assert_eq!(first_line("\nabc"), "");
+     }
+ 
+     #[test]
+     fn streaming_preview_uses_latest_completed_paragraph() {
+         assert_eq!(latest_completed_paragraph_first_line("one\nrest"), "one");
+         assert_eq!(
+             latest_completed_paragraph_first_line("one\n\nsecond\npartial"),

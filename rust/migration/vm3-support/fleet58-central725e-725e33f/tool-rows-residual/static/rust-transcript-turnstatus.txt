@@ -1,0 +1,79 @@
+  2156	            now_ms,
+  2157	            holding,
+  2158	        } => render_running_status(*start_time_ms, *now_ms, *holding, render_locale(cx), cx),
+  2159	        Row::TurnStatus {
+  2160	            seq,
+  2161	            label,
+  2162	            duration,
+  2163	            message_count,
+  2164	            tool_call_count,
+  2165	            subagent_count,
+  2166	            ..
+  2167	        } => {
+  2168	            let delta = cx.theme().typography.delta();
+  2169	            let locale = render_locale(cx);
+  2170	            let replacement_status = label == &locale_t(locale, "message.stopped")
+  2171	                || label == &locale_t(locale, "message.turnProcess.failed");
+  2172	            let disclosure = if replacement_status { None } else { process };
+  2173	            let mut content = div()
+  2174	                .flex()
+  2175	                .flex_row()
+  2176	                .items_center()
+  2177	                .min_w_0()
+  2178	                .overflow_hidden()
+  2179	                .whitespace_nowrap()
+  2180	                .text_ellipsis()
+  2181	                .child(duration_label_styled_text(
+  2182	                    label,
+  2183	                    duration,
+  2184	                    c.alias_label_tertiary.into(),
+  2185	                    cx,
+  2186	                ));
+  2187	            if let Some(state) = disclosure {
+  2188	                let chevron = dsh_ui_prelude::gpui::svg()
+  2189	                    .path(dsh_ui_prelude::icons::icon_asset_path(
+  2190	                        "chevron-down-outline",
+  2191	                        dsh_ui_prelude::icons::IconWeight::Regular,
+  2192	                    ))
+  2193	                    .size(px(14.0))
+  2194	                    .text_color(c.alias_label_tertiary)
+  2195	                    .with_transformation(dsh_ui_prelude::gpui::Transformation::rotate(
+  2196	                        dsh_ui_prelude::gpui::radians(if state.open {
+  2197	                            std::f32::consts::PI
+  2198	                        } else {
+  2199	                            0.0
+  2200	                        }),
+  2201	                    ));
+  2202	                content = content.child(div().flex_none().ml(px(4.0)).child(chevron));
+  2203	            }
+  2204	            let mut root = div()
+  2205	                .id(("turn-process-row", *seq))
+  2206	                .w_full()
+  2207	                .h(px(33. + delta))
+  2208	                .pb(px(8.))
+  2209	                .border_b(px(0.5))
+  2210	                .border_color(c.alias_border_l2)
+  2211	                .text_size(px(cx.theme().typography.content_font_size))
+  2212	                .line_height(px(24. + delta))
+  2213	                .text_color(c.alias_label_tertiary)
+  2214	                .child(content);
+  2215	            if let (Some(messages), Some(tool_calls), Some(subagents)) =
+  2216	                (*message_count, *tool_call_count, *subagent_count)
+  2217	            {
+  2218	                root = root.debug_selector(move || {
+  2219	                    format!(
+  2220	                        "turn-process messages={messages} tool-calls={tool_calls} subagents={subagents}"
+  2221	                    )
+  2222	                    .into()
+  2223	                });
+  2224	            }
+  2225	            if let Some(state) = disclosure {
+  2226	                let toggle = state.toggle.clone();
+  2227	                root = root
+  2228	                    .cursor_pointer()
+  2229	                    .focusable()
+  2230	                    .tab_index(0)
+  2231	                    .focus_ring(cx)
+  2232	                    .hover(|style| style.text_color(c.alias_label_secondary))
+  2233	                    .on_click(move |_, window, cx| toggle(window, cx))
+  2234	                    .on_key_down(process_toggle_key(state.toggle.clone()));

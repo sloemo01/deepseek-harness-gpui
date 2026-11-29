@@ -1,0 +1,153 @@
+{
+  "generated_at": "2026-11-29T14:32:12.213713Z",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "candidate_commit_object_type": "commit",
+  "fleet57_baseline_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_relevant_status_output": "",
+  "blob_hashes": {
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": {
+      "fleet57": "d67826f2835d1f931b8c7fb269f8bd44b3f5a34f",
+      "candidate": "d67826f2835d1f931b8c7fb269f8bd44b3f5a34f",
+      "unchanged_from_fleet57": true
+    },
+    "rust/crates/ui-prelude/src/generated/icons.rs": {
+      "fleet57": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d",
+      "candidate": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d",
+      "unchanged_from_fleet57": true
+    },
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "fleet57": "bd5a11265314dd28a65e25232b4d83d58767f31b",
+      "candidate": "fd8296071068865400081060cf29e35ec0fa032a",
+      "unchanged_from_fleet57": false
+    },
+    "rust/crates/client/ui-conversation/src/units/u121a/apply.rs": {
+      "fleet57": "d767caee7ea06b8b19dc7bc1cae1fb119c7b230e",
+      "candidate": "d767caee7ea06b8b19dc7bc1cae1fb119c7b230e",
+      "unchanged_from_fleet57": true
+    },
+    "rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs": {
+      "fleet57": "480d28d3ffc2fcef4ad9abc635f6c869016dd613",
+      "candidate": "480d28d3ffc2fcef4ad9abc635f6c869016dd613",
+      "unchanged_from_fleet57": true
+    },
+    "rust/crates/client/ui-conversation/src/units/u121c/mod.rs": {
+      "fleet57": "5f47b8913ff55c7815759afc2b836d6f3d37fdf2",
+      "candidate": "5f47b8913ff55c7815759afc2b836d6f3d37fdf2",
+      "unchanged_from_fleet57": true
+    },
+    "rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs": {
+      "fleet57": "51e26b1e0c35df23a39aa596af458d489095f899",
+      "candidate": "51e26b1e0c35df23a39aa596af458d489095f899",
+      "unchanged_from_fleet57": true
+    }
+  },
+  "input_bar": {
+    "stop_fill_lines": [
+      1110,
+      1117
+    ],
+    "composer_stop_exact_occurrences": 0,
+    "composer_tooltip_struct_lines": [
+      520
+    ],
+    "composer_tooltip_keylike_terms": [],
+    "circular_button_lines": [
+      654
+    ],
+    "circular_button_focus_key_aria_terms": [],
+    "hidden_label_lines": [
+      703
+    ],
+    "primary_stops_lines": [
+      175
+    ],
+    "primary_disabled_lines": [
+      187
+    ],
+    "interruptible_lines": [
+      192
+    ],
+    "show_primary_lines": [
+      123,
+      237
+    ],
+    "independent_stop_click_lines": [
+      641,
+      1111
+    ],
+    "on_mouse_down_lines": [
+      930
+    ],
+    "escape_term_count": 1
+  },
+  "icons": {
+    "stop_fill_lines": [
+      337
+    ],
+    "stop_fill_exact_rect": false,
+    "composer_stop_exact_lines": [
+      785
+    ],
+    "composer_stop_exact_svg_exact": true
+  },
+  "main": {
+    "facts_constructor_lines": [
+      19083
+    ],
+    "blocked_false_lines": [
+      19100
+    ],
+    "retry_available_false_lines": [
+      19104
+    ],
+    "prompt_denied_false_lines": [
+      19117
+    ],
+    "cancel_denied_false_lines": [
+      19118
+    ],
+    "escape_key_down_lines": [
+      9603
+    ],
+    "escape_close_drawer_lines": [
+      9610,
+      10716
+    ],
+    "escape_registration_lines": [
+      20901
+    ],
+    "input_bar_stop_event_lines": [
+      5113
+    ],
+    "session_prompt_access_mentions": [],
+    "session_cancel_access_mentions": []
+  },
+  "integration_negative": {
+    "escape_shortcut_in_gpui_or_u121c_mod": {
+      "count": 0,
+      "output": "",
+      "exit": 1
+    },
+    "fixed_stop_shortcut_production_refs": {
+      "count": 1,
+      "output": "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:395:pub fn fixed_stop_shortcut() -> FixedShortcutSpec {\n",
+      "exit": 0
+    },
+    "response_stop_in_gpui": {
+      "count": 0,
+      "output": "",
+      "exit": 1
+    }
+  },
+  "u121a_fixed_stop_lines": [
+    395
+  ],
+  "u121c_mod_lines": [
+    "//! `u121c` \u2014 context-meter projection wire contracts and selectors.",
+    "",
+    "pub mod contracts;",
+    "",
+    "pub use contracts::*;"
+  ]
+}

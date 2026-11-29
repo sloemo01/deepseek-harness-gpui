@@ -1,0 +1,47 @@
+fleet57 4265dcaee0524760e053106a80a1dab890e3831f -> candidate 725e33f29b3c3e336fa9aade145c7de68d95701b mechanical sync-surface analysis
+generated_at 2026-11-29T14:38:23Z
+
+Implicated changed paths (from fleet57-to-candidate-name-status.txt):
+  M	rust/apps/dsh-gpui/src/main.rs
+  M	rust/apps/web/src/backend.rs
+  M	rust/crates/api/session-controller/Cargo.toml
+  M	rust/crates/api/session-controller/src/units/u002/composer.rs
+  A	rust/crates/api/session-controller/src/units/u002/composer/profile_model.rs
+  M	rust/crates/api/session-controller/src/units/u003/events.rs
+  M	rust/crates/api/session-controller/src/units/u003/mod.rs
+  M	rust/crates/api/session-controller/tests/composer_smoke.rs
+
+Core ownership/admission methods with byte-identical extracted bodies:
+  rust/apps/web/src/backend.rs :: fn forward_live_session_events sha256=af57924fe92a3d13c2705b6d0602df4d1139fa32a65475acf1cd33dac1926b63
+  rust/apps/web/src/backend.rs :: fn observe_live_session sha256=dc288b6e9cb9128c4521d7876f36fb4e97d4fb89f5156c2075325484a2ee6a2d
+  rust/apps/web/src/backend.rs :: async fn session_rename sha256=81551edabac81130f207fca2bcfc99455b096ce9b172a4d267818c06f7bfe8b9
+  rust/apps/web/src/backend.rs :: async fn session_projections sha256=79465a2e7ecff074a68990c5f3aebb94cef0784bf2f6b02b2be0fbf71e3ea650
+  rust/apps/web/src/backend.rs :: async fn session_prompt sha256=9855908d4e8e5fe1a5455073809eb7ef7534d410a223ee63695a33b12d2c3b0e
+  rust/apps/web/src/backend.rs :: async fn session_events sha256=97adcd1c487ef2a9498384938ee119001171e33e629a6f4851256580c9c6bd0d
+  rust/apps/web/src/backend.rs :: async fn session_follow sha256=b48aec91d482428e2d8193c17e38aabc4f44a06a407e765daa88c3e6967719c7
+  rust/apps/web/src/backend.rs :: async fn session_control_stream sha256=9b92061f1ec2408c8a48b682c903dc4a72016db67559231abb5d36aaca5f6109
+  rust/apps/web/src/backend.rs :: fn projection_facade sha256=c732d55ca8d0c07fb31c2551b77b38161cb805dc26948efa7874dc7cfbec5a0e
+  rust/apps/web/src/backend.rs :: fn projection_hints_for_session sha256=5ea394c36b854a2e7b2c92dc21ba6b0596311a984e2a9928fc1bb602a5a54516
+  rust/apps/web/src/title_plane.rs :: impl ServiceTitleFacade sha256=e6ff1b1aa7b1314f3ca97fb06e5b303295a1ba9b50aaec87a1d145f5fedea169
+  rust/crates/session/session-title/src/units/u037c/mod.rs :: pub fn rename sha256=4ef20bfcc0b5f411c14f328062f8dba5229e3d064d5f087fc943664c62bd887c
+
+Unchanged complete files implicated in residual defects:
+  rust/apps/dsh-gpui/src/remote.rs lines=1818 sha256=228669a9eda7456caee63f969319809677e76e28ded5c278052bbd099df2e6b8
+  rust/apps/web/src/title_plane.rs lines=868 sha256=ebf736efdc550c27100ac525a466df8cec227d466855033b8d6fe7f616b6b801
+  rust/crates/api/session-controller/src/units/u002/commands.rs lines=1045 sha256=d2901a16417cd9bb83c6982b6a05fd1ad986d07034b638cfe42b6efdc3639a0a
+  rust/crates/api/session-controller/src/units/u003/manager.rs lines=1226 sha256=1d8a43446eba10eabcef2dc46f8b8cf5a174d8664e7d2370362a42b458d1a97a
+  rust/crates/api/session-controller/src/units/u003/projections.rs lines=246 sha256=7aff42f80af1febb3536f29620c2c130ecd3b6f23d3ee0e175de1f9c0ef2976c
+  rust/crates/api/session-controller/src/units/u003/service.rs lines=1014 sha256=0595a37565cf3fbd31763f6ab0080ccb861f7f4132a49e09fc78bd9bbea7793a
+  rust/crates/api/session-controller/src/units/u003/session.rs lines=1998 sha256=1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6
+  rust/crates/session/session-projection/src/integration.rs lines=1345 sha256=a4187e3f44c93d0cb203b657d6c048050b512b9c74bc74b0ed3c2c15c172aeb4
+  rust/crates/session/session-projection/src/units/u038a/mod.rs lines=1574 sha256=ade4ddb05a179c894a1c4d2f11721a04d468e128ed649776dce20c1a24f682ca
+  rust/crates/session/session-title/src/units/u037c/mod.rs lines=1164 sha256=50ccb2b6e2b7c179905107bc99a2c445ef8a5a9cede5ad38c82a20da0ed6f6a3
+
+Changed files requiring lane review:
+  rust/apps/web/src/backend.rs: same=False fleet57_lines=10666 candidate_lines=10870
+  rust/apps/dsh-gpui/src/main.rs: same=False fleet57_lines=23199 candidate_lines=23447
+  rust/crates/api/session-controller/src/units/u003/events.rs: same=False fleet57_lines=263 candidate_lines=343
+  rust/crates/api/session-controller/src/units/u002/composer.rs: same=False fleet57_lines=2865 candidate_lines=2919
+  rust/crates/api/session-controller/src/units/u002/composer/profile_model.rs: same=False fleet57_lines=0 candidate_lines=180
+
+Review result: backend session_prompt/session_events/session_follow/session_control_stream/session_rename/projection methods are byte-identical despite backend.rs surrounding permission/workspace/model changes. remote.rs, manager.rs, projections.rs, service.rs, title_plane.rs, session-title, integration.rs, and commands.rs are byte-identical complete files. The only lane-visible changed synchronization mechanism is incremental native transcript publication: events.rs update_since returns Unchanged at the current revision, a transient suffix only when the caller revision is at/after the last non-transient revision, and a complete Snapshot after replace/prepend/durable append/settlement; main.rs applies that suffix only to the transcript assembler and uses a live resync for trajectory tail rows. Exact evidence: supplementary-exact-excerpts.txt main.rs:1638-1682, main.rs:1880-1980, events.rs:126-190 and 242-282; regression tests at events.rs:312-342 and main.rs:22016-22055. No new defect was found in that mechanism by static inspection. Composer/profile_model changes affect model composition/order, while the prompt admission and publication functions compared above remain byte-identical.

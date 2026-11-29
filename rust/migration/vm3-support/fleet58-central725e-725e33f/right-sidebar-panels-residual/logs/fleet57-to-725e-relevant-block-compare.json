@@ -1,0 +1,54 @@
+{
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "commit_count": 13,
+  "commits": [
+    "725e33f29b3c3e336fa9aade145c7de68d95701b Embed WebKit in the native Browser sidebar",
+    "13770817c8eddb4c5a932c6d41221d27b3de4edf Match oracle ordering of model-facing tools",
+    "2a2b8f4ce0570f44f14ab4b58db839e2de53f4eb Project native DeepSeek auth into worker tool readiness",
+    "c6581db4d144d4574d45f839be15bf9be72964cd Match native Think disclosure while streaming and scrolling",
+    "6210fd371069309435865953353acf0b891587b9 Open recorded workspace diffs from changed-file cards",
+    "f9dd80e8d86c7ed637a992045294929853485ac8 Render recorded changed files in the Web transcript",
+    "49280afc13f3f4e8cdee35d1c1c539dbc869ae61 Wire native workspace changes to Web turns",
+    "861c7eb2a85e5f2393ac6d911a9209ec37b8be4e Apply native streaming transcript updates incrementally",
+    "acfaf0f4511ced0f5d066596d1a9e7b143099fc0 Stop workspace account maintenance from redrawing idle GPUI",
+    "fed1403f6026b3e2b0e1ab8b0a330b96acd2c42c Preserve worker tool metadata and typed sandbox rejections",
+    "2df35dd1690bff38f51833d21a8125b7ad982e43 Show pending approvals in workspace session rows",
+    "642f45c3017ba11fe2d422d0ec9bb554aa6731a6 Install the native permission plane in standalone Web",
+    "b2188a1ad2e3e4b83284ab38daf710c443934aa7 Use the live profile model for desktop session turns"
+  ],
+  "fleet57_baseline": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "generated_at": "2026-11-29T14:36:13Z",
+  "main_blocks": {
+    "browser_branch_and_guide": {
+      "candidate_sha256": "f46dbb33fbb51e3462dd905965b5303067afe3c43c35a19a71bf3932e3d63239",
+      "candidate_start_line": 16299,
+      "fleet57_sha256": "abdfcf630cdd6c8256fa9b823d6a7d91cb1e58c3e39193541ee49bf0a4ef99c2",
+      "identical": false
+    },
+    "integrated_terminal_render_before_files": {
+      "candidate_sha256": "c7603f45730a203b6ce48c8d7c9024310421e048935851f9ebf3f6e427d85907",
+      "candidate_start_line": 15915,
+      "fleet57_sha256": "c7603f45730a203b6ce48c8d7c9024310421e048935851f9ebf3f6e427d85907",
+      "identical": true
+    },
+    "open_browser_page_method": {
+      "candidate_sha256": "a17ee6d7a096f2d5dc3f83afc234449b3ae2f8b90a0e97c61da19553f4f8af20",
+      "candidate_start_line": 13989,
+      "fleet57_sha256": "aaa5d2b8025a33d0aaddb89cd7dcc8dffeea6db062b59f226e9d29e1df225efa",
+      "identical": false
+    },
+    "open_dock_page_method": {
+      "candidate_sha256": "6609c6a8ddbc8894716e7f87234082d849dfdf83c3c2ff358b75412a50c6c495",
+      "candidate_start_line": 13950,
+      "fleet57_sha256": "6609c6a8ddbc8894716e7f87234082d849dfdf83c3c2ff358b75412a50c6c495",
+      "identical": true
+    },
+    "shell_key_bindings_function": {
+      "candidate_sha256": "33e9d30ac5033003fc7f44f59460ada22cc1f80979bf70eeb455fa480f837e59",
+      "candidate_start_line": 21415,
+      "fleet57_sha256": "33e9d30ac5033003fc7f44f59460ada22cc1f80979bf70eeb455fa480f837e59",
+      "identical": true
+    }
+  },
+  "note": "Only main.rs/browser view/controller/webkit/Cargo metadata changed in lane-relevant Browser surface; terminal/layout/shortcut ordering support blobs remain byte-identical."
+}

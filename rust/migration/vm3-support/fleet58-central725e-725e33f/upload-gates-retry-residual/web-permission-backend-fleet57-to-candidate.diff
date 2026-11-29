@@ -1,0 +1,503 @@
+diff --git a/rust/apps/web/src/backend.rs b/rust/apps/web/src/backend.rs
+index d1c21a5aa..21e9b0558 100644
+--- a/rust/apps/web/src/backend.rs
++++ b/rust/apps/web/src/backend.rs
+@@ -35,6 +35,7 @@ use dsh_api_session_controller::units::u002::composer::{
+ use dsh_api_session_controller::units::u002::live::{LiveAgentHost, StaticDefaultModel};
+ use dsh_api_session_controller::units::u002::wire::ModelSelection as AgentModelSelection;
+ use dsh_api_session_controller::units::u002::wire::{ModelReasoningEffort, ModelSelection};
++use dsh_api_session_controller::units::u002::commands::LlmCommandFacade;
+ use dsh_api_session_controller::units::u003::host::SessionCommandServing;
+ use dsh_api_session_controller::units::u003::wire::{
+     AssistantStreamOutcome, LlmAttemptId, SESSION_SEARCH_RESULT_LIMIT,
+@@ -108,7 +109,7 @@ use dsh_interaction_commands::units::u007c::{
+     AbortController, CommandAgent, CommandDoneEvent, CommandLogError, CommandRunEvent,
+     CommandRuntime, CommandSessionLog, CommandSubmitAttachment, ScopeKey,
+ };
+-use dsh_llm_llm::units::u085b::types::LlmModelDiscoveryRequest;
++use dsh_llm_llm::units::u085b::types::{LlmCallConfig, LlmModelDiscoveryRequest};
+ use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
+ use dsh_session_session_persistence::{
+     SessionPersistence, SessionPersistenceRuntime, SessionPersistenceRuntimeError,
+@@ -1835,6 +1836,7 @@ pub struct BrowserBackendOptions {
+     pub legacy_tools: Option<LegacyToolingConfig>,
+     pub profile_tooling: Option<ProfileTooling>,
+     pub profile_llm: Option<Arc<LlmRuntime>>,
++    pub profile_default_model: Option<Arc<dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig>>,
+     pub command_runtime: Option<Arc<CommandRuntime>>,
+     pub profile_settings: Option<(
+         &'static [&'static str],
+@@ -1856,6 +1858,7 @@ impl Default for BrowserBackendOptions {
+             legacy_tools: None,
+             profile_tooling: None,
+             profile_llm: None,
++            profile_default_model: None,
+             command_runtime: None,
+             profile_settings: None,
+             compose_plugin_manager: true,
+@@ -2330,6 +2333,8 @@ pub struct BrowserBackend {
+     documents_lookup_timeout: Duration,
+     workspace_file_max_entries: usize,
+     projections: Arc<SessionProjectionRuntime>,
++    workspace_changes: Option<Arc<dsh_deliverables_workspace_changes::units::u040a::WorkspaceChangesRegistry>>,
++    workspace_changes_observers: SyncMutex<HashMap<CoreSessionId, u64>>,
+     permissions: SyncMutex<Option<crate::permission_plane::PermissionPlane>>,
+     projection_tokens: SyncMutex<HashMap<String, u64>>,
+     projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>>,
+@@ -2669,11 +2674,33 @@ impl BrowserBackend {
+         let profile_llm = options
+             .profile_llm
+             .or_else(|| profile.as_ref().and_then(|(profile, _)| profile.get::<LlmRuntime>("llm")));
+-        let mut turn_composition = TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+-            tool_registry,
+-            api_key_resolver.clone(),
+-            profile_llm.clone(),
+-        );
++        let profile_default_model = options.profile_default_model.or_else(|| {
++            profile.as_ref().and_then(|(profile, _)| profile.get("agentDefaultModel"))
++        });
++        let profile_models = profile_llm.as_ref().map(|runtime| {
++            let models = Arc::new(RuntimeLlmRegistryFacade { runtime: runtime.clone() });
++            (
++                models.clone() as Arc<dyn LlmRegistryFacade>,
++                models as Arc<dyn LlmCommandFacade>,
++            )
++        });
++        let workspace_changes = profile.as_ref().and_then(|(profile, _)| profile.get("workspaceChanges"));
++        if let Some(changes) = &workspace_changes {
++            crate::workspace_changes::install_worker_intents(&tool_registry, Arc::clone(changes));
++        }
++        let mut turn_composition = match &profile_llm {
++            Some(runtime) => TurnCompositionServices::with_llm_runtime(
++                runtime.clone(),
++                tool_registry,
++                api_key_resolver.clone(),
++            ),
++            None => TurnCompositionServices::nvidia_nim_with_api_key_resolver(
++                tool_registry, api_key_resolver.clone(), None,
++            ),
++        };
++        if let Some(changes) = &workspace_changes {
++            turn_composition = turn_composition.with_workspace_changes(Arc::clone(changes));
++        }
+         let profile_commands = profile.as_ref().and_then(|(profile, _)| profile.get("commands"));
+         let profile_plugin_manager = profile
+             .as_ref()
+@@ -2703,10 +2730,9 @@ impl BrowserBackend {
+             attachments,
+             runtime.clone(),
+             turn_composition,
+-            crate::command_plane::ComposedModelRoute {
+-                provider: default_model.provider.clone(),
+-                model: default_model.model.clone(),
+-            },
++            default_model.clone(),
++            profile_default_model,
++            profile_models,
+             cwd.clone(),
+             Some(titles),
+         );
+@@ -2750,6 +2776,8 @@ impl BrowserBackend {
+             documents_lookup_timeout: options.documents_lookup_timeout,
+             workspace_file_max_entries: options.workspace_file_max_entries,
+             projections,
++            workspace_changes,
++            workspace_changes_observers: SyncMutex::new(HashMap::new()),
+             permissions: SyncMutex::new(None),
+             projection_tokens: SyncMutex::new(HashMap::new()),
+             projection_session_ids,
+@@ -2784,10 +2812,29 @@ impl BrowserBackend {
+         backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
+         let weak = Arc::downgrade(&backend);
+         backend.agent_host.live_registry().observe_lifecycle(move |agent, edge| {
+-            if edge == dsh_core_agent::AgentLifecycleEdge::Created
+-                && let Some(backend) = weak.upgrade()
+-            {
+-                backend.observe_live_session(agent.session());
++            if let Some(backend) = weak.upgrade() {
++                match edge {
++                    dsh_core_agent::AgentLifecycleEdge::Created => {
++                        backend.observe_live_session(agent.session());
++                        if let Some(changes) = &backend.workspace_changes {
++                            let session = agent.session();
++                            let current_cwd = backend.projected_working_directory(
++                                agent.id().as_str(), &session.header(), session.events(),
++                            );
++                            let observer = crate::workspace_changes::observe_session(changes.clone(), agent, &session, current_cwd);
++                            backend.workspace_changes_observers.lock().expect("workspace observers poisoned")
++                                .insert(agent.id(), observer);
++                        }
++                    }
++                    dsh_core_agent::AgentLifecycleEdge::Disposed => {
++                        if let Some(changes) = &backend.workspace_changes {
++                            if let Some(observer) = backend.workspace_changes_observers.lock().expect("workspace observers poisoned").remove(&agent.id()) {
++                                agent.session().unobserve(observer);
++                            }
++                            tokio::spawn(changes.dispose_session(agent.id().as_str()));
++                        }
++                    }
++                }
+             }
+         });
+         Ok(backend)
+@@ -4999,6 +5046,18 @@ struct RuntimeLlmRegistryFacade {
+     runtime: Arc<LlmRuntime>,
+ }
+ 
++#[async_trait]
++impl LlmCommandFacade for RuntimeLlmRegistryFacade {
++    async fn resolve_call_config(&self, selection: &ModelSelection) -> Result<(), String> {
++        self.runtime.resolve_call_config(LlmCallConfig {
++            provider: selection.provider.clone(),
++            model: selection.model.clone(),
++            reasoning_effort: selection.reasoning_effort.clone(),
++            ..Default::default()
++        }, None).await.map(|_| ()).map_err(|error| error.failure.message)
++    }
++}
++
+ #[async_trait]
+ impl LlmRegistryFacade for RuntimeLlmRegistryFacade {
+     fn list_providers(
+@@ -5095,13 +5154,14 @@ pub async fn compose_dispatcher_for_host(
+     bind_host: &str,
+     allows_remote_authorities: bool,
+ ) -> Result<(TypertGatewayDispatcher, Arc<BrowserBackend>), String> {
+-    compose_dispatcher_for_profile_host(bind_host, allows_remote_authorities, None).await
++    compose_dispatcher_for_profile_host(bind_host, allows_remote_authorities, None, None).await
+ }
+ 
+ pub async fn compose_dispatcher_for_profile_host(
+     bind_host: &str,
+     allows_remote_authorities: bool,
+     profile: Option<&dsh_cordis::Runtime>,
++    permissions: Option<dsh_interaction_permission_presets::units::u006b::service::PermissionPresetsConfigFile>,
+ ) -> Result<(TypertGatewayDispatcher, Arc<BrowserBackend>), String> {
+     let environment = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
+     let facts = sample_host_facts(
+@@ -5121,20 +5181,89 @@ pub async fn compose_dispatcher_for_profile_host(
+         profile.map(|profile| (profile, &mut dispatcher)),
+     )
+     .await?;
+-    let dispatcher = finish_dispatcher(dispatcher, backend.clone(), None, None);
++    if let Some(file) = permissions {
++        use dsh_cordis::js_bridge::JsServiceValue;
++        use dsh_interaction_permission_presets::units::u006b::{
++            PermissionPresetService, PermissionPresetsConfig, SandboxMode,
++        };
++        use dsh_interaction_user_approval::units::u009c::ApprovalService;
++
++        let profile = profile.ok_or("permission presets need a mounted profile")?;
++        let approval = profile
++            .get::<ApprovalService>("approval")
++            .ok_or("permission presets need native approval")?;
++        let sandbox = profile
++            .get::<JsServiceValue>("sandboxPolicyDefaults")
++            .ok_or("permission presets need native sandbox policy")?;
++        let mode: SandboxMode =
++            serde_json::from_value(sandbox.0["mode"].clone()).map_err(|error| error.to_string())?;
++        let policy = approval.config().policy
++            .map(serde_json::to_value)
++            .transpose()
++            .map_err(|error| error.to_string())?
++            .map(serde_json::from_value)
++            .transpose()
++            .map_err(|error| error.to_string())?;
++        let configured_default = file.default_preset.clone();
++        let live = Arc::downgrade(&backend);
++        let default_source = live.clone();
++        let config = PermissionPresetsConfig::from_file(file).with_volatile_default(Arc::new(move || {
++            default_source.upgrade()
++                .and_then(|backend| backend.permission_default_preset())
++                .or_else(|| configured_default.clone())
++        }));
++        let service = Arc::new(
++            PermissionPresetService::new(
++                config,
++                Some(mode),
++                policy,
++                Arc::new(crate::permission_plane::BackendLiveSessions(live)),
++            )
++            .map_err(|error| error.to_string())?,
++        );
++        backend.install_session_permissions(service.clone(), approval)?;
++        register_unary(&mut dispatcher, "permissionPresets", "catalog", vec![], Arc::new(move |_, _| {
++            let service = service.clone();
++            Box::pin(async move {
++                let catalog = service.catalog().map_err(|error| bad_request(error.to_string()))?;
++                serde_json::to_value(catalog).map_err(|error| failure("gateway/internal", error.to_string()))
++            })
++        }));
++    }
++    if let Some(changes) = &backend.workspace_changes {
++        let summary_changes = changes.clone();
++        register_unary(&mut dispatcher, "workspaceChanges", "summary", vec!["sessionId", "seq"], Arc::new(move |args, _| {
++            let changes = summary_changes.clone();
++            Box::pin(async move {
++                let session = args.first().and_then(Value::as_str).ok_or_else(|| bad_request("expected session id"))?;
++                let seq = args.get(1).and_then(Value::as_u64).ok_or_else(|| bad_request("expected workspace changes sequence"))?;
++                changes.settle_session(session).await;
++                let mut summary = changes.summary(session, seq);
++                if let Some(summary) = &mut summary {
++                    summary.snapshot = None;
++                }
++                encode(summary)
++            })
++        }));
++        let diff_changes = changes.clone();
++        register_unary(&mut dispatcher, "workspaceChanges", "diff", vec!["sessionId", "seq", "index"], Arc::new(move |args, _| {
++            let changes = diff_changes.clone();
++            Box::pin(async move {
++                let session = args.first().and_then(Value::as_str).ok_or_else(|| bad_request("expected session id"))?;
++                let seq = args.get(1).and_then(Value::as_u64).ok_or_else(|| bad_request("expected workspace changes sequence"))?;
++                let index = args.get(2).and_then(Value::as_u64).and_then(|index| usize::try_from(index).ok()).ok_or_else(|| bad_request("expected changed file index"))?;
++                let signal = dsh_deliverables_workspace_changes::units::u040a::Cancellation::default();
++                let diff = changes.diff(session, seq, index, &signal).await.map_err(|error| internal(error.to_string()))?;
++                encode(diff)
++            })
++        }));
++    }
++    let dispatcher = finish_dispatcher(dispatcher, backend.clone());
+     Ok((dispatcher, backend))
+ }
+ 
+ pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGatewayDispatcher {
+-    compose_dispatcher_with_backend_and_llm(backend, None, None)
+-}
+-
+-pub fn compose_dispatcher_with_backend_and_llm(
+-    backend: Arc<BrowserBackend>,
+-    llm: Option<Arc<LlmRuntime>>,
+-    default_model: Option<Arc<dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig>>,
+-) -> TypertGatewayDispatcher {
+-    finish_dispatcher(TypertGatewayDispatcher::new(), backend, llm, default_model)
++    finish_dispatcher(TypertGatewayDispatcher::new(), backend)
+ }
+ 
+ fn native_models_settings(
+@@ -5212,8 +5341,6 @@ impl settings_controller::SettingsFormsPort for ProfileSettingsRouter {
+ fn finish_dispatcher(
+     mut dispatcher: TypertGatewayDispatcher,
+     backend: Arc<BrowserBackend>,
+-    llm: Option<Arc<LlmRuntime>>,
+-    default_model: Option<Arc<dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig>>,
+ ) -> TypertGatewayDispatcher {
+     let settings_provider: Arc<dyn settings_controller::SettingsFormsPort> =
+         match &backend.profile_settings {
+@@ -6198,7 +6325,7 @@ fn finish_dispatcher(
+         },
+     );
+ 
+-    let settings_llm = llm.clone().or_else(|| backend.profile_llm.clone());
++    let settings_llm = backend.profile_llm.clone();
+     register_unary(&mut dispatcher, "llm", "listProviders", vec![], {
+         let llm = settings_llm.clone();
+         Arc::new(move |_args, _invocation| {
+@@ -6298,27 +6425,13 @@ fn finish_dispatcher(
+         })
+     });
+     register_unary(&mut dispatcher, "session", "modelCatalog", vec![], {
+-        let model_registry: Arc<dyn LlmRegistryFacade> = match llm.clone() {
+-            Some(runtime) => Arc::new(RuntimeLlmRegistryFacade { runtime }),
+-            None => backend.model_registry.clone(),
+-        };
++        let model_registry = backend.model_registry.clone();
+         let browser_default_model = backend.default_model_service.clone();
+         Arc::new(move |_args, _invocation| {
+             let model_registry = model_registry.clone();
+-            let default_model = default_model.clone();
+             let browser_default_model = browser_default_model.clone();
+             Box::pin(async move {
+-                let default = match default_model {
+-                    Some(config) => {
+-                        let current = config.current_selection();
+-                        ModelSelection {
+-                            provider: current.provider,
+-                            model: current.model,
+-                            reasoning_effort: current.reasoning_effort,
+-                        }
+-                    }
+-                    None => browser_default_model.current_model(),
+-                };
++                let default = browser_default_model.current_model();
+                 encode(build_model_catalog(model_registry.as_ref(), &default).await)
+             })
+         })
+@@ -10194,9 +10307,24 @@ mod tests {
+ 
+         fn stream(
+             &self,
+-            _options: dsh_llm_llm::units::u085b::types::GenerateOptions,
++            options: dsh_llm_llm::units::u085b::types::GenerateOptions,
+         ) -> dsh_llm_llm::units::u085c::runtime::LlmStream {
+-            panic!("catalog test never streams")
++            use dsh_llm_llm::units::u085b::types::{ContentBlock, FinishReason, StreamChunk};
++
++            assert_eq!(options.provider, "fixture");
++            assert_eq!(options.model, "fixture-model");
++            Box::pin(dsh_prelude::futures::stream::iter([
++                Ok(StreamChunk::BlockStart { index: 0.0, block_type: "reasoning".into() }),
++                Ok(StreamChunk::ReasoningDelta { index: 0.0, text: "reasoning fixture".into() }),
++                Ok(StreamChunk::BlockEnd {
++                    index: 0.0,
++                    block: ContentBlock::Reasoning {
++                        text: "reasoning fixture".into(),
++                        extra: Default::default(),
++                    },
++                }),
++                Ok(StreamChunk::Finish { reason: FinishReason::Stop, replay_state: None }),
++            ]))
+         }
+     }
+ 
+@@ -10222,7 +10350,6 @@ mod tests {
+     #[tokio::test]
+     async fn model_catalog_reads_live_default_and_projects_real_provider_data() {
+         let root = labeled_root("model-catalog-live-default");
+-        let backend = browse_backend(&root.join("state"), None).await;
+         let llm = Arc::new(LlmRuntime::new());
+         let adapter_handle = llm
+             .register_adapter(&["fixture".into()], Arc::new(CatalogAdapter))
+@@ -10233,11 +10360,15 @@ mod tests {
+             )
+             .expect("default model is valid"),
+         );
+-        let dispatcher = compose_dispatcher_with_backend_and_llm(
+-            backend,
+-            Some(llm),
+-            Some(default_model.clone()),
+-        );
++        let backend = BrowserBackend::open_with_options(
++            &root.join("state"),
++            BrowserBackendOptions {
++                profile_llm: Some(llm),
++                profile_default_model: Some(default_model.clone()),
++                ..Default::default()
++            },
++        ).await.unwrap();
++        let dispatcher = compose_dispatcher_with_backend(backend);
+ 
+         let first = invoke(&dispatcher, "session", "modelCatalog", json!({}))
+             .await
+@@ -10280,10 +10411,76 @@ mod tests {
+         std::fs::remove_dir_all(root).unwrap();
+     }
+ 
++    #[tokio::test]
++    async fn catalog_selection_routes_the_live_agent_and_persisted_request() {
++        let root = labeled_root("model-catalog-turn");
++        let llm = Arc::new(LlmRuntime::new());
++        let _adapter = llm
++            .register_adapter(&["fixture".into()], Arc::new(CatalogAdapter))
++            .unwrap();
++        let default = dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig::new(
++            "fixture", "alpha", None, None,
++        ).unwrap();
++        let backend = BrowserBackend::open_with_options(
++            &root.join("state"),
++            BrowserBackendOptions {
++                profile_llm: Some(llm),
++                profile_default_model: Some(Arc::new(default)),
++                ..Default::default()
++            },
++        ).await.unwrap();
++        let dispatcher = compose_dispatcher_with_backend(backend.clone());
++        let session = invoke(&dispatcher, "session", "create", json!({
++            "request": {"cwd": root.display().to_string()},
++        })).await.unwrap();
++        let session_id = session["sessionId"].as_str().unwrap();
++        let agent = CommandAgentResolver::resolve_agent(&backend.agent_host, session_id)
++            .await.unwrap();
++        let projection = || async {
++            backend.session_projections(SessionProjectionsRequest {
++                session_id: session_id.into(),
++            }).await.unwrap()["values"]["modelSelection"].clone()
++        };
++        let catalog = invoke(&dispatcher, "session", "modelCatalog", json!({})).await.unwrap();
++        assert_eq!(agent.current_model().unwrap().model, catalog["default"]["model"]);
++        let selection = invoke(&dispatcher, "session", "selectModel", json!({
++            "request": {
++                "sessionId": session_id,
++                "provider": "fixture",
++                "model": "fixture-model",
++            }
++        })).await.unwrap();
++        assert_eq!(projection().await["next"], selection["selected"]);
++
++        backend.session_prompt(SessionPromptRequest {
++            request_id: "request-model-selection".into(),
++            session_id: session_id.into(),
++            mode: dsh_api_session_controller::units::u003::wire::PromptMode::Queue,
++            content: vec![dsh_api_session_controller::units::u003::wire::PromptContentPart::Text {
++                text: "Use the selected model.".into(),
++            }],
++            client_time_zone: None,
++        }, None).await.unwrap();
++        let events = tokio::time::timeout(std::time::Duration::from_secs(5), async {
++            loop {
++                let (_, events) = backend.read_session(session_id).await.unwrap();
++                if events.iter().any(|event| event.kind == "turn/end") {
++                    break events;
++                }
++                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
++            }
++        }).await.expect("turn settled");
++        let context = events.iter().find(|event| event.kind == "request/context").unwrap();
++        assert_eq!(context.data["provider"], selection["selected"]["provider"]);
++        assert_eq!(context.data["model"], selection["selected"]["model"]);
++        assert!(events.iter().any(|event| event.kind == "assistant/message"
++            && event.data["message"]["content"][0]["text"] == "reasoning fixture"));
++        std::fs::remove_dir_all(root).unwrap();
++    }
++
+     #[tokio::test]
+     async fn discover_models_bridges_cancellation_and_uses_oracle_error_details() {
+         let root = labeled_root("model-catalog-discovery");
+-        let backend = browse_backend(&root.join("state"), None).await;
+         let llm = Arc::new(LlmRuntime::new());
+         let saw_cancelled = Arc::new(std::sync::atomic::AtomicBool::new(false));
+         let discover: dsh_llm_llm::units::u085c::runtime::ModelDiscoveryFn = {
+@@ -10311,7 +10508,14 @@ mod tests {
+         let discovery_handle = llm
+             .register_model_discovery("fixture-settings", discover)
+             .expect("discovery registers");
+-        let dispatcher = compose_dispatcher_with_backend_and_llm(backend, Some(llm), None);
++        let backend = BrowserBackend::open_with_options(
++            &root.join("state"),
++            BrowserBackendOptions {
++                profile_llm: Some(llm),
++                ..Default::default()
++            },
++        ).await.unwrap();
++        let dispatcher = compose_dispatcher_with_backend(backend);
+ 
+         let cancelled = dispatcher
+             .invoke(InvokeRemoteRequest {
+diff --git a/rust/apps/web/src/permission_plane.rs b/rust/apps/web/src/permission_plane.rs
+index 1c23e2bf9..f888e376d 100644
+--- a/rust/apps/web/src/permission_plane.rs
++++ b/rust/apps/web/src/permission_plane.rs
+@@ -12,7 +12,7 @@ use dsh_interaction_permission_presets::units::u006b::types::{
+     PERMISSIONS_STATE_VERSION,
+ };
+ use dsh_interaction_permission_presets::units::u006b::{
+-    ApprovalPolicy, CommandOutcome, MemorySession, PermissionPresetService,
++    ApprovalPolicy, CommandOutcome, LiveSessions, MemorySession, PermissionPresetService,
+     PermissionProjectionState, PermissionSession, SessionEventView, apply_permission_event,
+     wire_view,
+ };
+@@ -24,6 +24,14 @@ use dsh_prelude::serde_json::{self, Value};
+ use dsh_session_session_projection::integration::SessionProjectionRuntime;
+ use dsh_session_session_projection::units::u038a::{ProjectionEvent, SessionProjection};
+ 
++pub(crate) struct BackendLiveSessions(pub std::sync::Weak<crate::backend::BrowserBackend>);
++
++impl LiveSessions for BackendLiveSessions {
++    fn get(&self, id: &SessionId) -> Option<Arc<dyn PermissionSession>> {
++        self.0.upgrade()?.live_permission_session(id)
++    }
++}
++
+ pub(crate) struct LivePermissionSession {
+     session: LiveSession,
+     projections: Arc<SessionProjectionRuntime>,

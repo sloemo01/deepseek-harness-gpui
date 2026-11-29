@@ -1,0 +1,26 @@
+6489:   return await runDisposers(activation);
+6490: }
+6491: 
+6492: // ---------------------------------------------------------------------------
+6493: // Tool callback invocation (Rust -> JS direction).
+6494: // ---------------------------------------------------------------------------
+6495: 
+6496: const activeInvocations = new Map();
+6497: 
+6498: async function handleInvokeCordisInspect({ invocationId, request }) {
+6499:   const inspect = serviceRegistry.cordisInspect;
+6500:   if (!inspect) throw new Error('Cordis inspection is unavailable');
+6501:   if (request.kind === 'list') return { data: sanitizeJson(inspect.list()) };
+6502:   if (request.kind !== 'query') throw new Error('unknown Cordis inspection operation');
+6503:   const controller = new AbortController();
+6504:   activeInvocations.set(invocationId, controller);
+6505:   try {
+6506:     const { platform, provider, method, input, agent } = request;
+6507:     const result = await inspect.query(platform, provider, method, input, agent, controller.signal);
+6508:     return { data: sanitizeJson(result) };
+6509:   } catch (error) {
+6510:     return { error: { message: error?.message ?? String(error), code: error?.code, name: error?.name } };
+6511:   } finally {
+6512:     activeInvocations.delete(invocationId);
+6513:   }
+6514: }

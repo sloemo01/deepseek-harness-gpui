@@ -1,0 +1,199 @@
+--- native goal/plan registrations and uses
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/web/src/backend.rs:1929:/// their `ctx.tools.register` calls mirror into the command plane's native
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/web/src/backend.rs:2536:            .register_projection(Arc::new(crate::command_plane::ContinuationProjectionUnit))
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/web/src/backend.rs:2539:            .register_projection(Arc::new(crate::command_plane::ModelSelectionProjectionUnit))
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/bundle/base/oracle/cordis.patch.yml:351:              You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/bundle/base/oracle/cordis.patch.yml:355:              The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/bundle/base/oracle/cordis.patch.yml:361:              When ready, call exit_plan_mode with the complete plan markdown, starting with a # title. Make exit_plan_mode the only and final tool call in that assistant response: it presents the plan for approval, and implementation begins only in a later step after approval. Do not paste the final plan as a plain reply or ask "should I proceed?" through prose or ask_user_question. If review rejects it, incorporate the feedback and present again. If the review channel is unavailable or aborted, stay in plan mode and ask the user to switch modes manually; do not proceed with implementation.
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/bundle/web-app/oracle/presets/cordis.patch.yml:57:                    You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/bundle/web-app/oracle/presets/cordis.patch.yml:61:                    The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/bundle/web-app/oracle/presets/cordis.patch.yml:67:                    When ready, call exit_plan_mode with the complete plan markdown, starting with a # title. Make exit_plan_mode the only and final tool call in that assistant response: it presents the plan for approval, and implementation begins only in a later step after approval. Do not paste the final plan as a plain reply or ask "should I proceed?" through prose or ask_user_question. If review rejects it, incorporate the feedback and present again. If the review channel is unavailable or aborted, stay in plan mode and ask the user to switch modes manually; do not proceed with implementation.
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/bundle/web-app/oracle/presets/ptc.patch.yml:61:                    You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/bundle/web-app/oracle/presets/ptc.patch.yml:65:                    The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/bundle/web-app/oracle/presets/ptc.patch.yml:71:                    When ready, call exit_plan_mode with the complete plan markdown, starting with a # title. Make exit_plan_mode the only and final tool call in that assistant response: it presents the plan for approval, and implementation begins only in a later step after approval. Do not paste the final plan as a plain reply or ask "should I proceed?" through prose or ask_user_question. If review rejects it, incorporate the feedback and present again. If the review channel is unavailable or aborted, stay in plan mode and ask the user to switch modes manually; do not proceed with implementation.
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:60:                    You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:64:                    The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:70:                    When ready, call exit_plan_mode with the complete plan markdown, starting with a # title. Make exit_plan_mode the only and final tool call in that assistant response: it presents the plan for approval, and implementation begins only in a later step after approval. Do not paste the final plan as a plain reply or ask "should I proceed?" through prose or ask_user_question. If review rejects it, incorporate the feedback and present again. If the review channel is unavailable or aborted, stay in plan mode and ask the user to switch modes manually; do not proceed with implementation.
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/goal-round-driver/src/units/u029b/driver.rs:88:pub trait GoalService: Send + Sync {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/goal-round-driver/src/units/u029b/driver.rs:137:    pub goals: Arc<dyn GoalService>,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/goal-round-driver/src/units/u029b/driver.rs:147:        goals: Arc<dyn GoalService>,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/goal-round-driver/src/units/u029b/tests.rs:178:impl GoalService for TestGoals {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/goal/src/units/u039b/mod.rs:16:    GoalAgent, GoalAgentRegistry, GoalProjectionStore, GoalService, GoalServiceConfig,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/goal/src/units/u039b/service.rs:86:pub struct GoalServiceConfig {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/goal/src/units/u039b/service.rs:91:impl Default for GoalServiceConfig {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/goal/src/units/u039b/service.rs:112:pub struct GoalService {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/goal/src/units/u039b/service.rs:113:    config: GoalServiceConfig,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/goal/src/units/u039b/service.rs:124:impl GoalService {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/goal/goal/src/units/u039b/service.rs:126:        config: GoalServiceConfig,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/README.md:11:- **Configuration:** exact `PlanModeConfig` validation and diagnostics for missing/non-string/blank `section` and
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/README.md:16:- **`exit_plan_mode`:** exact constants, markdown validation, parameters/output schema shapes, review-question
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/README.md:20:- **Errors:** `PlanModeError` with the four oracle codes and stable `PlanModeError` name; distinct local failure
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/README.md:35:| registration glue | commands/tools/system-prompt/session-projection lanes | Register `/plan`, `exit_plan_mode`, prompt sections, and `PLAN_PROJECTION_DEFINITION`; call `mark_projection_ready` only after projection registration completes, invoke `on_boundary` only for accepted in-turn pre-step decisions, and call `dispose` with the plugin fiber. |
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:1://! Plan-mode controller state machine and the conditional `exit_plan_mode` tool.
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:17:use super::error::{PlanModeError, PlanModeErrorCode};
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:24:pub const EXIT_PLAN_MODE: &str = "exit_plan_mode";
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:82:/// The providers are the controller's oracle-exact [`PlanModeController::policy_text`]
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:83:/// and [`PlanModeController::status_text`] composed with the host's per-assembly
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:167:pub struct PlanModeConfig {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:173:pub fn resolve_config(config: &PlanModeConfig) -> Result<PlanModeConfig, String> {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:175:        return Err("PlanModeConfig needs a non-empty `section`".to_owned());
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:183:pub fn resolve_config_value(config: &Value) -> Result<PlanModeConfig, String> {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:185:        return Err("PlanModeConfig needs a string `section`".to_owned());
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:189:        _ => return Err("PlanModeConfig needs a string `section`".to_owned()),
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:192:        return Err("PlanModeConfig needs a non-empty `section`".to_owned());
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:201:            "PlanModeConfig has unknown key(s) {} — config is {{ section }}",
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:205:    Ok(PlanModeConfig { section })
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:257:/// must preserve the oracle's ordering: `append_plan_mode` is the durable
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:264:    fn append_plan_mode(&mut self, active: bool) -> anyhow::Result<()>;
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:272:pub enum PlanModeSetOutcome {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:286:pub struct PlanModeGet {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:310:pub struct PlanModeController {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:317:impl PlanModeController {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:318:    pub fn new(config: PlanModeConfig) -> Result<Self, String> {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:350:            return Err(PlanModeError::new(
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:352:                PlanModeErrorCode::StateUnavailable,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:373:    pub fn get(&self, session: &dyn PlanSessionFacade) -> anyhow::Result<PlanModeGet> {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:379:        Ok(PlanModeGet { active, pending })
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:391:            PlanMessageSource::PlanMode {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:405:    ) -> anyhow::Result<PlanModeSetOutcome> {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:413:            return Ok(PlanModeSetOutcome::Noop);
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:424:                PlanModeSetOutcome::Cancelled
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:426:                PlanModeSetOutcome::Queued
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:432:            return Ok(PlanModeSetOutcome::Cancelled);
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:434:        session.append_plan_mode(active)?;
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:439:        Ok(PlanModeSetOutcome::Committed)
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:476:        session.append_plan_mode(pending.active)?;
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:523:    /// Whether `exit_plan_mode` is admitted. Admission follows the selected
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:545:                PlanModeSetOutcome::Committed => PlanCommandResult::Success {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:548:                PlanModeSetOutcome::Queued => PlanCommandResult::Success {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:551:                PlanModeSetOutcome::Cancelled => PlanCommandResult::Success {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:554:                PlanModeSetOutcome::Noop => {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:580:            text: if outcome == PlanModeSetOutcome::Committed {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:589:    /// Execute the review portion of `exit_plan_mode`. Tool admission is owned
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:592:    pub async fn execute_exit_plan_mode(
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:595:        args: &ExitPlanModeArgs,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:599:    ) -> Result<ExitPlanModeResult, ExitPlanModeFailure> {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:601:            return Err(ExitPlanModeFailure::ToolContextUnavailable(format!(
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:607:            .map_err(ExitPlanModeFailure::runtime)?
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:609:            return Err(PlanModeError::new(
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:611:                PlanModeErrorCode::NotActive,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:617:            return Err(ExitPlanModeFailure::ToolContextUnavailable(
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:629:                return Ok(ExitPlanModeResult {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:634:            Err(error) => return Err(ExitPlanModeFailure::UserQuestion(error)),
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:638:            return Err(PlanModeError::new(
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:640:                PlanModeErrorCode::ReviewInterrupted,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:663:            return Err(PlanModeError::new(
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:670:                PlanModeErrorCode::RevisionRequested,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:682:        Ok(ExitPlanModeResult {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:692:pub struct ExitPlanModeArgs {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:697:impl ExitPlanModeArgs {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:730:pub fn validate_exit_plan_args(args: &ExitPlanModeArgs) -> Result<(), ExitPlanModeFailure> {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:734:        Err(ExitPlanModeFailure::ToolArgs(vec![format!(
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:742:/// [`PlanModeController`] and the free functions below.
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:745:pub struct ExitPlanModeToolSpec {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:753:pub fn exit_plan_mode_tool_spec() -> ExitPlanModeToolSpec {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:754:    ExitPlanModeToolSpec {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:757:        parameters: exit_plan_mode_parameters_schema(),
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:758:        output_schema: exit_plan_mode_output_schema(),
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:763:pub fn exit_plan_mode_parameters_schema() -> Value {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:774:pub fn exit_plan_mode_output_schema() -> Value {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:840:pub struct ExitPlanModeResult {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:845:/// Failure of `execute_exit_plan_mode`, preserving the oracle's distinct
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:846:/// `ToolArgsError`, `ToolContextUnavailableError`, `PlanModeError`, cancellation,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:849:pub enum ExitPlanModeFailure {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:851:    PlanMode(#[from] PlanModeError),
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:862:impl ExitPlanModeFailure {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:870:            Self::PlanMode(_) => "PlanModeError",
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:881:            Self::PlanMode(error) => Some(error.code().as_str().to_owned()),
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:890:pub fn exit_plan_mode_output_value(result: ExitPlanModeResult) -> Value {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:895:pub fn exit_plan_mode_rendered_output(approved: bool) -> &'static str {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:906:pub struct ExitPlanModeCallPresentation {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:914:pub fn present_exit_plan_mode_call(args: &ExitPlanModeArgs) -> ExitPlanModeCallPresentation {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:915:    ExitPlanModeCallPresentation {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:925:pub fn present_exit_plan_mode_result(content: Vec<PlanContentBlock>) -> Value {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:933:impl fmt::Debug for PlanModeController {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:935:        f.debug_struct("PlanModeController")
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/error.rs:10:pub enum PlanModeErrorCode {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/error.rs:25:impl PlanModeErrorCode {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/error.rs:37:/// Typed plan-mode failure; `code` is one [`PlanModeErrorCode`].
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/error.rs:39:pub struct PlanModeError {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/error.rs:41:    code: PlanModeErrorCode,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/error.rs:45:impl PlanModeError {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/error.rs:47:    pub fn new(message: impl Into<String>, code: PlanModeErrorCode) -> Self {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/error.rs:58:        code: PlanModeErrorCode,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/error.rs:69:    pub fn code(&self) -> PlanModeErrorCode {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/error.rs:75:        "PlanModeError"
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/error.rs:79:impl fmt::Display for PlanModeError {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/error.rs:85:impl Error for PlanModeError {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/mod.rs:6://! `exit_plan_mode` review flow. Cross-lane runtime seams are intentionally
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/mod.rs:15:    APPROVE_LABEL, EXIT_DESCRIPTION, EXIT_PLAN_MODE, ExitPlanModeArgs,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/mod.rs:16:    ExitPlanModeCallPresentation, ExitPlanModeFailure, ExitPlanModeResult, ExitPlanModeToolSpec,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/mod.rs:19:    PlanCommandResult, PlanCommandSpec, PlanModeConfig, PlanModeController, PlanModeGet,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/mod.rs:20:    PlanModeSetOutcome, PlanPromptSectionSpec, PlanReviewChannel, PlanReviewOption,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/mod.rs:22:    UserQuestionFailure, exit_plan_mode_output_schema, exit_plan_mode_output_value,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/mod.rs:23:    exit_plan_mode_parameters_schema, exit_plan_mode_rendered_output, exit_plan_mode_tool_spec,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/mod.rs:24:    first_heading, present_exit_plan_mode_call, present_exit_plan_mode_result,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/mod.rs:28:pub use error::{PlanModeError, PlanModeErrorCode};
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/mod.rs:32:    apply_plan_projection, decode_projection_event, fold_plan_events, fold_plan_mode,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/mod.rs:33:    parse_plan_projection, parse_plan_unit_state, plan_mode_event_data, plan_projection_view,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/projection.rs:50:    PlanMode {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/projection.rs:74:struct PlanModeData {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/projection.rs:79:pub fn plan_mode_event_data(active: bool) -> Value {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/projection.rs:105:        "plan/mode" => serde_json::from_value::<PlanModeData>(data.clone()).map(|event| {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/projection.rs:106:            PlanProjectionEvent::PlanMode {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/projection.rs:158:        PlanProjectionEvent::PlanMode { active } => PlanUnitState {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/projection.rs:240:pub fn fold_plan_mode(events: &[PlanProjectionEvent], end: Option<usize>) -> bool {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/projection.rs:245:            PlanProjectionEvent::PlanMode { active } => Some(*active),
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:28:    PlanProjectionEvent::PlanMode { active }
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:136:fn fold_plan_mode_takes_last_value_and_prefix_end() {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:138:    assert!(fold_plan_mode(&events, None));
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:139:    assert!(!fold_plan_mode(&events, Some(2)));
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:140:    assert!(fold_plan_mode(&events, Some(1)));
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:141:    assert!(!fold_plan_mode(&events, Some(0)));
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:176:        "PlanModeConfig needs a string `section`"
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:180:        "PlanModeConfig needs a string `section`"
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:184:        "PlanModeConfig needs a non-empty `section`"
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:188:        "PlanModeConfig has unknown key(s) tools — config is { section }"
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:192:        PlanModeConfig {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:240:    fn append_plan_mode(&mut self, active: bool) -> dsh_prelude::anyhow::Result<()> {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:261:fn controller() -> PlanModeController {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:262:    let mut controller = PlanModeController::new(PlanModeConfig {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:276:        PlanModeSetOutcome::Committed
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:280:        PlanModeSetOutcome::Committed
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:313:        PlanModeSetOutcome::Queued
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:317:        PlanModeGet {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:339:        PlanModeSetOutcome::Cancelled
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:349:        PlanModeGet {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:455:fn exit_plan_mode_approval_queues_silent_exit_and_declares_review_intent() {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:463:    let result = block_on(controller.execute_exit_plan_mode(
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:465:        &ExitPlanModeArgs {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:475:        ExitPlanModeResult {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:482:        PlanModeGet {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:499:fn exit_plan_mode_revision_feedback_and_validation_are_exact() {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:507:    let error = block_on(controller.execute_exit_plan_mode(
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:509:        &ExitPlanModeArgs {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:517:    let ExitPlanModeFailure::PlanMode(error) = error else {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:520:    assert_eq!(error.code(), PlanModeErrorCode::RevisionRequested);
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:526:    let error = validate_exit_plan_args(&ExitPlanModeArgs {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:532:        "exit_plan_mode requires a non-empty markdown plan starting with a # heading"
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:540:    let error = block_on(controller.execute_exit_plan_mode(
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:542:        &ExitPlanModeArgs {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:555:    assert_eq!(error.to_string(), "exit_plan_mode requires a calling agent");
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:563:    let result = block_on(controller.execute_exit_plan_mode(
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:565:        &ExitPlanModeArgs {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:575:        ExitPlanModeResult {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:595:    let presentation = present_exit_plan_mode_call(&ExitPlanModeArgs {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:606:        exit_plan_mode_output_schema(),
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:617:    let controller = PlanModeController::new(PlanModeConfig {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:623:    let plan_error = error.downcast_ref::<PlanModeError>().unwrap();
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:624:    assert_eq!(plan_error.code(), PlanModeErrorCode::StateUnavailable);
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:655:        controller: Arc<Mutex<PlanModeController>>,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:701:        let mut controller = PlanModeController::new(PlanModeConfig {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/plan/plan-mode/src/units/u032b/types.rs:169:    PlanMode { form: String, summary: String },
+--- inventory decisive diff old..new
+--- backend permission plane relevant diff old..new summary
+ rust/apps/dsh/src/desktop_remote.rs             |  16 +-
+ rust/apps/web/src/backend.rs                    | 312 ++++++++++++++++++++----
+ rust/apps/web/src/permission_plane.rs           |  10 +-
+ rust/crates/cordis/src/js_bridge/node_worker.rs | 163 ++++++++++++-
+ 4 files changed, 431 insertions(+), 70 deletions(-)

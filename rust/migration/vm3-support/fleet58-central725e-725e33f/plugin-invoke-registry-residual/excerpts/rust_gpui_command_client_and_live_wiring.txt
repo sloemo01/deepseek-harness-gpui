@@ -1,0 +1,56 @@
+--- exact candidate rust/apps/dsh-gpui/src/remote.rs lines 323-358
+  323	impl CommandsNamespace for NativeCommandsNamespace {
+  324	    async fn execute(
+  325	        &self,
+  326	        session_id: SessionId,
+  327	        line: String,
+  328	        args: Vec<Value>,
+  329	    ) -> RemoteResult<Option<Value>> {
+  330	        #[derive(Serialize)]
+  331	        struct CommandRequest {
+  332	            #[serde(rename = "agentId")]
+  333	            agent_id: SessionId,
+  334	            line: String,
+  335	            #[serde(rename = "submittedAttachments")]
+  336	            submitted_attachments: Vec<Value>,
+  337	        }
+  338	        #[derive(serde::Deserialize)]
+  339	        struct Positional {
+  340	            #[serde(rename = "agentId")]
+  341	            agent_id: SessionId,
+  342	            line: String,
+  343	            #[serde(rename = "submittedAttachments")]
+  344	            submitted_attachments: Vec<Value>,
+  345	        }
+  346	        // The generated positional wire object names each argument directly; it
+  347	        // is not nested beneath a `request` key.  A tiny local wrapper keeps the
+  348	        // generic unary helper object-shaped without changing the wire contract.
+  349	        let rpc_id = uuid::Uuid::new_v4().to_string();
+  350	        let endpoint = "commands/execute";
+  351	        let body = json!({
+  352	            "type": "client-request",
+  353	            "rpcId": rpc_id,
+  354	            "method": endpoint,
+  355	            "payload": { "args": {
+  356	                "agentId": session_id,
+  357	                "line": line,
+  358	                "submittedAttachments": args,
+--- exact candidate rust/apps/dsh-gpui/src/main.rs lines 20388-20405
+20388	                                        this.copy_question_reply(&call_id, &text, cx);
+20389	                                    });
+20390	                                }),
+20391	                            })
+20392	                        } else {
+20393	                            None
+20394	                        };
+20395	                        render_row_with_interactions(
+20396	                            &transcript_rows[index],
+20397	                            compaction_bindings[index].as_ref(),
+20398	                            turn_tail_interaction.as_ref(),
+20399	                            system_prompt_interaction.as_ref(),
+20400	                            process_interaction.as_ref(),
+20401	                            question_reply_interaction.as_ref(),
+20402	                            cx,
+20403	                        )
+20404	                    }
+20405	                } else if index - chat_row_count < workflow_row_count {

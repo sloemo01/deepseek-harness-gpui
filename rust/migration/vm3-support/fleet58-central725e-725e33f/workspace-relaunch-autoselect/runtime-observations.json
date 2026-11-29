@@ -1,0 +1,36 @@
+{
+  "round1": {
+    "backend_ready_at": "2026-11-29T14:33:26.416672Z",
+    "blank_created": "session-cdacb498-d1ab-4614-8266-9955a5f0a7e9",
+    "launched_at": "2026-11-29T14:33:24.367921Z",
+    "manual_hydration_visible": true,
+    "selection_file_written_after_correct_row_click": false
+  },
+  "round2": {
+    "additional_blank_created": false,
+    "backend_ready_at": "2026-11-29T14:33:34.997379Z",
+    "launched_at": "2026-11-29T14:33:33.034649Z",
+    "manual_hydration_visible": true,
+    "oracle_shaped_selection_seeded": {
+      "exists": true,
+      "parsed": {
+        "sessionId": "session-0af9a1d3-0388-4930-8894-6cda7e497c04"
+      },
+      "path": "/tmp/dsh58-workspace-relaunch-rpc-runtime/instance/client-local-storage.json",
+      "raw": {
+        "dsh.sessions.current": "{\"sessionId\":\"session-0af9a1d3-0388-4930-8894-6cda7e497c04\"}"
+      }
+    },
+    "seeded_early_and_settled_screenshots_identical": true,
+    "seeded_selection_consumed": false,
+    "session_count_after_both_rounds": 2
+  },
+  "runtime_state_removed": true,
+  "status": "runtime-complete",
+  "target_session": {
+    "contains_probe": true,
+    "event_lines": 16,
+    "id": "session-0af9a1d3-0388-4930-8894-6cda7e497c04",
+    "sha256": "9181fdfbc4bca73fe7182a5c61fd2400285caef7e4bf4f3c26342e415772b061"
+  }
+}

@@ -1,0 +1,532 @@
+# exact candidate 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs
+
+# lines 3448-3488
+  3448	                        "Remote event stream did not begin with ready",
+  3449	                    ));
+  3450	                }
+  3451	                if matches!(
+  3452	                    downlink,
+  3453	                    RemoteEventDownlink::Waterfall(_) | RemoteEventDownlink::Cancel { .. }
+  3454	                ) {
+  3455	                    let _ = events.send(HostEvent {
+  3456	                        method: "questions/events",
+  3457	                        result: Ok(value),
+  3458	                    });
+  3459	                } else if let RemoteEventDownlink::Emit { event, args } = downlink {
+  3460	                    let (method, pending) = match event.as_str() {
+  3461	                        "permission-presets/catalog-changed" => {
+  3462	                            ("permission-presets/catalog-changed", invalidation_pending)
+  3463	                        }
+  3464	                        "settings/document-updated" => {
+  3465	                            ("settings/document-updated", settings_invalidation_pending)
+  3466	                        }
+  3467	                        _ => {
+  3468	                            let _ = events.send(HostEvent {
+  3469	                                method: "$events",
+  3470	                                result: Ok(json!({ "event": event, "args": args })),
+  3471	                            });
+  3472	                            continue;
+  3473	                        }
+  3474	                    };
+  3475	                    if !pending.swap(true, Ordering::SeqCst)
+  3476	                        && events
+  3477	                            .send(HostEvent {
+  3478	                                method,
+  3479	                                result: Ok(Value::Null),
+  3480	                            })
+  3481	                            .is_err()
+  3482	                    {
+  3483	                        pending.store(false, Ordering::SeqCst);
+  3484	                        return Err(HostRpcError::transport(
+  3485	                            "Remote event listener receiver is closed",
+  3486	                        ));
+  3487	                    }
+  3488	                }
+
+# lines 5628-5650
+  5628	            cx.notify();
+  5629	        });
+  5630	        let launcher_notices = notice_stack.clone();
+  5631	        account_ui.update(cx, |ui, cx| {
+  5632	            ui.set_notifications(
+  5633	                Box::new(move |_| launcher_notices.clone().into_any_element()),
+  5634	                cx,
+  5635	            );
+  5636	        });
+  5637	        let models_store = ModelsSettingsStore::new(
+  5638	            NativeModelsHost::new(host_bridge.clone()),
+  5639	            NativeSettingsSchema::new(),
+  5640	        );
+  5641	        let settings_sections = SettingsSectionRegistry::new();
+  5642	        let settings_section_registrations = register_product_settings_sections(&settings_sections);
+  5643	
+  5644	        let models_section = cx.new(|cx| NativeModelsSection::new(host_bridge.clone(), window, cx));
+  5645	        let browser_settings_report = activate_static_settings_manifest();
+  5646	        let manual_workspace = WorkspaceBackend::current();
+  5647	        let (workspace, workspace_error) = match &manual_workspace {
+  5648	            Ok(workspace) => (Some(workspace.clone()), None),
+  5649	            Err(error) => (None, Some(error.clone())),
+  5650	        };
+
+# lines 6848-6938
+  6848	    fn project_model_picker(&mut self, locked: bool, cx: &mut Context<Self>) {
+  6849	        let state = self.model_directory_state(cx);
+  6850	        let locale = cx.global::<Catalog>().locale();
+  6851	        self.model_picker.update(cx, |picker, cx| {
+  6852	            picker.project(state, locked, locale, cx);
+  6853	        });
+  6854	    }
+  6855	
+  6856	    fn refresh_model_catalog(&mut self, cx: &mut Context<Self>) {
+  6857	        self.model_catalog = None;
+  6858	        self.model_catalog_status = ModelDirectoryStatus::Idle;
+  6859	        self.request_model_catalog(cx);
+  6860	    }
+  6861	
+  6862	    fn request_model_catalog(&mut self, cx: &mut Context<Self>) {
+  6863	        if self.model_catalog.is_some() || self.model_catalog_status == ModelDirectoryStatus::Loading {
+  6864	            return;
+  6865	        }
+  6866	        self.model_catalog_generation = self.model_catalog_generation.saturating_add(1);
+  6867	        let generation = self.model_catalog_generation;
+  6868	        self.model_catalog_status = ModelDirectoryStatus::Loading;
+  6869	        self.model_catalog_error = None;
+  6870	        let bridge = self.host_bridge.clone();
+  6871	        cx.spawn(async move |entity, cx| {
+  6872	            let result = bridge
+  6873	                .rpc_local_object("session/modelCatalog", json!({}))
+  6874	                .await
+  6875	                .map_err(|error| format!("{}: {}", error.code, error.message))
+  6876	                .and_then(|value| {
+  6877	                    serde_json::from_value::<ModelCatalog>(value)
+  6878	                        .map_err(|error| format!("invalid model catalog: {error}"))
+  6879	                });
+  6880	            let _ = entity.update(cx, |this, cx| {
+  6881	                if generation != this.model_catalog_generation {
+  6882	                    return;
+  6883	                }
+  6884	                match result {
+  6885	                    Ok(catalog) => {
+  6886	                        this.model_catalog = Some(catalog);
+  6887	                        this.model_catalog_status = ModelDirectoryStatus::Ready;
+  6888	                        this.model_catalog_error = None;
+  6889	                    }
+  6890	                    Err(error) => {
+  6891	                        this.model_catalog_status = ModelDirectoryStatus::Error;
+  6892	                        this.model_catalog_error = Some(error);
+  6893	                    }
+  6894	                }
+  6895	                this.project_model_picker(false, cx);
+  6896	                cx.notify();
+  6897	            });
+  6898	        })
+  6899	        .detach();
+  6900	    }
+  6901	
+  6902	    fn select_model(&mut self, selection: ModelSelection, cx: &mut Context<Self>) {
+  6903	        let Some(session_id) = self.runtime.read(cx).active_session_id.clone() else {
+  6904	            return;
+  6905	        };
+  6906	        self.model_selection_generation = self.model_selection_generation.saturating_add(1);
+  6907	        let generation = self.model_selection_generation;
+  6908	        self.model_selection_pending = Some(selection.clone());
+  6909	        self.project_model_picker(false, cx);
+  6910	        let bridge = self.host_bridge.clone();
+  6911	        cx.spawn(async move |entity, cx| {
+  6912	            let result = bridge
+  6913	                .rpc_local_object(
+  6914	                    "session/selectModel",
+  6915	                    json!({
+  6916	                        "sessionId": session_id.as_str(),
+  6917	                        "provider": selection.provider,
+  6918	                        "model": selection.model,
+  6919	                        "reasoningEffort": selection.reasoning_effort,
+  6920	                    }),
+  6921	                )
+  6922	                .await
+  6923	                .map_err(|error| format!("{}: {}", error.code, error.message));
+  6924	            let _ = entity.update(cx, |this, cx| {
+  6925	                if generation != this.model_selection_generation {
+  6926	                    return;
+  6927	                }
+  6928	                this.model_selection_pending = None;
+  6929	                if let Err(error) = result {
+  6930	                    this.model_catalog_error = Some(error);
+  6931	                } else {
+  6932	                    this.model_catalog_error = None;
+  6933	                }
+  6934	                this.project_model_picker(false, cx);
+  6935	                cx.notify();
+  6936	            });
+  6937	        })
+  6938	        .detach();
+
+# lines 7108-7195
+  7108	            });
+  7109	        });
+  7110	        cx.notify();
+  7111	    }
+  7112	
+  7113	    fn wire_json_measure(value: &Value) -> Option<(usize, usize)> {
+  7114	        let mut nodes = 0usize;
+  7115	        let mut text = 0usize;
+  7116	        Self::wire_json_within_budget(value, &mut nodes, &mut text).then_some((nodes, text))
+  7117	    }
+  7118	
+  7119	    fn apply_host_event(&mut self, event: HostEvent, cx: &mut Context<Self>) {
+  7120	        if event.method == "questions/events" {
+  7121	            if let Ok(value) = event.result {
+  7122	                questions::apply(self, value, cx);
+  7123	            }
+  7124	            return;
+  7125	        }
+  7126	        if event.method == "$events" {
+  7127	            if let Ok(value) = event.result {
+  7128	                let name = value.get("event").and_then(Value::as_str).unwrap_or("");
+  7129	                let args = value.get("args").cloned().unwrap_or(Value::Null);
+  7130	                if matches!(
+  7131	                    name,
+  7132	                    "llm/adapters-updated"
+  7133	                        | "llm/models-updated"
+  7134	                        | "settings/document-updated"
+  7135	                        | "credentials/record-updated"
+  7136	                        | "credentials/reference-updated"
+  7137	                ) {
+  7138	                    self.refresh_model_catalog(cx);
+  7139	                }
+  7140	                if name == "goal/activation-changed" {
+  7141	                    let event = args.as_array().and_then(|args| args.first());
+  7142	                    let session_matches = event
+  7143	                        .and_then(|event| event.get("sessionId"))
+  7144	                        .and_then(Value::as_str)
+  7145	                        .is_some_and(|session_id| {
+  7146	                            session_id == self.goal_session_id.borrow().as_str()
+  7147	                        });
+  7148	                    if session_matches {
+  7149	                        let activation = event
+  7150	                            .and_then(|event| event.get("goal"))
+  7151	                            .filter(|goal| !goal.is_null())
+  7152	                            .and_then(|goal| {
+  7153	                                Some(GoalLiveActivation {
+  7154	                                    id: goal.get("id")?.as_str()?.to_owned(),
+  7155	                                    revision: goal.get("revision")?.as_u64()?,
+  7156	                                    activation: serde_json::from_value(
+  7157	                                        goal.get("activation")?.clone(),
+  7158	                                    )
+  7159	                                    .ok()?,
+  7160	                                })
+  7161	                            });
+  7162	                        self.goal_activation_bus.notify_activation(activation);
+  7163	                    }
+  7164	                } else if name == "connection/reset" {
+  7165	                    self.goal_activation_bus.notify_reset();
+  7166	                } else if name.starts_with("plugin-manager/") {
+  7167	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7168	                        surface.host_event(name, &args, cx);
+  7169	                    });
+  7170	                } else if name == "web/providers-changed" {
+  7171	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7172	                        surface.web_providers_changed(cx);
+  7173	                    });
+  7174	                } else if name == "credentials/reference-updated" {
+  7175	                    let reference = args
+  7176	                        .as_array()
+  7177	                        .and_then(|args| args.first())
+  7178	                        .and_then(Value::as_str)
+  7179	                        .or_else(|| args.as_str())
+  7180	                        .unwrap_or("")
+  7181	                        .to_owned();
+  7182	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7183	                        surface.web_credential_changed(&reference, cx);
+  7184	                    });
+  7185	                } else if matches!(name, "llm/adapters-updated" | "settings/document-updated") {
+  7186	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7187	                        surface.subagent_catalog_changed(cx);
+  7188	                    });
+  7189	                }
+  7190	            }
+  7191	            return;
+  7192	        }
+  7193	        match event.method {
+  7194	            "goal/activation-source" => {
+  7195	                cx.notify();
+
+# lines 7288-7320
+  7288	                    self.settings_error = Some(error);
+  7289	                    self.request_settings_describe(cx);
+  7290	                }
+  7291	            },
+  7292	            "settings/update" => self.settle_onboarding_write(event.result, cx),
+  7293	            "permissionPresets/events-ready" => {
+  7294	                self.permission_connection_generation =
+  7295	                    self.permission_connection_generation.saturating_add(1);
+  7296	                self.request_permission_catalog(cx);
+  7297	                self.request_settings_describe(cx);
+  7298	            }
+  7299	            "permission-presets/catalog-changed" => {
+  7300	                self.permission_invalidation_pending
+  7301	                    .store(false, Ordering::SeqCst);
+  7302	                self.refresh_permission_catalog(cx);
+  7303	            }
+  7304	            "settings/document-updated" => {
+  7305	                self.settings_invalidation_pending
+  7306	                    .store(false, Ordering::SeqCst);
+  7307	                self.request_settings_describe(cx);
+  7308	            }
+  7309	            "settings/openSettingsDocument" => {
+  7310	                self.settings_document
+  7311	                    .finish_open(event.result.err().map(Into::into));
+  7312	            }
+  7313	            "shell/hostBootProbe" => {
+  7314	                if let Ok(value) = event.result {
+  7315	                    let release = if value.is_null() {
+  7316	                        None
+  7317	                    } else {
+  7318	                        value
+  7319	                            .get("version")
+  7320	                            .and_then(Value::as_str)
+
+# lines 8688-8930
+  8688	                            )),
+  8689	                            frame_chrome_top: px(desktop_shell::views::frame_chrome_top(
+  8690	                                platform, fullscreen,
+  8691	                            )),
+  8692	                            reduce_motion: false,
+  8693	                        },
+  8694	                        move |_, cx| {
+  8695	                            let _ = shell.update(cx, |this, cx| {
+  8696	                                this.complete_settings_onboarding("welcome-notice", cx);
+  8697	                            });
+  8698	                        },
+  8699	                        |error| {
+  8700	                            eprintln!("dsh-gpui: preview notice acknowledgement failed: {error}")
+  8701	                        },
+  8702	                        window,
+  8703	                        cx,
+  8704	                    )
+  8705	                });
+  8706	                Some(SettingsOnboardingMount::Welcome { entity })
+  8707	            }
+  8708	            "deepseek-official" => {
+  8709	                let host = Rc::new(NativeCredentialOnboardingHost {
+  8710	                    bridge: self.host_bridge.clone(),
+  8711	                    store: self.models_store.clone(),
+  8712	                    account: self.account_ui.clone(),
+  8713	                    use_api_key: self.onboarding_use_api_key.clone(),
+  8714	                });
+  8715	                let automatic = !explicit && self.credential_onboarding_automatic();
+  8716	                let entity = cx
+  8717	                    .new(|cx| DeepSeekOnboardingDialog::new(host, automatic, explicit, window, cx));
+  8718	                let subscription = cx.subscribe(&entity, |this, _, _: &OnboardingComplete, cx| {
+  8719	                    this.complete_settings_onboarding("deepseek-official", cx);
+  8720	                });
+  8721	                Some(SettingsOnboardingMount::DeepSeek {
+  8722	                    entity,
+  8723	                    _subscription: subscription,
+  8724	                })
+  8725	            }
+  8726	            _ => None,
+  8727	        }
+  8728	    }
+  8729	
+  8730	    fn complete_settings_onboarding(&mut self, id: &str, cx: &mut Context<Self>) {
+  8731	        self.settings_state.complete_onboarding(id);
+  8732	        if self
+  8733	            .onboarding_mount
+  8734	            .as_ref()
+  8735	            .map(SettingsOnboardingMount::id)
+  8736	            == Some(id)
+  8737	        {
+  8738	            self.onboarding_mount = None;
+  8739	        }
+  8740	        if id == "deepseek-official" {
+  8741	            *self.onboarding_use_api_key.borrow_mut() = None;
+  8742	            self.account_ui.update(cx, |ui, cx| {
+  8743	                ui.set_model_onboarding(false, cx);
+  8744	            });
+  8745	        }
+  8746	        cx.notify();
+  8747	    }
+  8748	
+  8749	    fn sync_account_model_onboarding(&mut self, active: bool, cx: &mut Context<Self>) {
+  8750	        let current = self.account_ui.read(cx).signed_in();
+  8751	        let _ = current;
+  8752	        self.account_ui.update(cx, |ui, cx| {
+  8753	            ui.set_model_onboarding(active, cx);
+  8754	        });
+  8755	    }
+  8756	
+  8757	    fn deepseek_onboarding_snapshot(
+  8758	        &self,
+  8759	    ) -> (
+  8760	        dsh_client_ui_settings_models::units::u155b::ModelsStatus,
+  8761	        dsh_client_ui_settings_models::units::u155b::OnboardingReadiness,
+  8762	        Option<OfficialCredentialTarget>,
+  8763	    ) {
+  8764	        use dsh_client_ui_settings_models::units::u155b::{
+  8765	            ModelsStatus as StepStatus, OnboardingReadiness as StepReadiness,
+  8766	        };
+  8767	        let state = self.models_store.snapshot();
+  8768	        let status = match state.status {
+  8769	            ModelsStatus::Idle => StepStatus::Idle,
+  8770	            ModelsStatus::Loading => StepStatus::Loading,
+  8771	            ModelsStatus::Ready => StepStatus::Ready,
+  8772	            ModelsStatus::Error => StepStatus::Error,
+  8773	        };
+  8774	        let readiness = match models_join::onboarding_readiness(&state) {
+  8775	            models_join::OnboardingReadiness::Loading => StepReadiness::Loading,
+  8776	            models_join::OnboardingReadiness::AdapterAbsent => StepReadiness::AdapterAbsent,
+  8777	            models_join::OnboardingReadiness::ProviderReady => StepReadiness::ProviderReady,
+  8778	            models_join::OnboardingReadiness::CredentialMissing => StepReadiness::CredentialMissing,
+  8779	            models_join::OnboardingReadiness::Unavailable(reason) => match reason {
+  8780	                models_join::OnboardingUnavailability::LoadFailed => StepReadiness::LoadFailed,
+  8781	                models_join::OnboardingUnavailability::ProviderInactive => {
+  8782	                    StepReadiness::ProviderInactive
+  8783	                }
+  8784	                models_join::OnboardingUnavailability::CredentialsUnavailable => {
+  8785	                    StepReadiness::CredentialsUnavailable
+  8786	                }
+  8787	                models_join::OnboardingUnavailability::SettingsReadOnly => {
+  8788	                    StepReadiness::SettingsReadOnly
+  8789	                }
+  8790	                models_join::OnboardingUnavailability::CredentialReadOnly => {
+  8791	                    StepReadiness::CredentialReadOnly
+  8792	                }
+  8793	            },
+  8794	        };
+  8795	        let target = state
+  8796	            .rows
+  8797	            .iter()
+  8798	            .find(|row| {
+  8799	                let route = &row.entry.declaration;
+  8800	                route.provider == "deepseek-official"
+  8801	                    && route.settings_ns == "llm-deepseek"
+  8802	                    && route.settings_path.is_empty()
+  8803	            })
+  8804	            .and_then(|row| {
+  8805	                let namespace = state.namespaces.get("llm-deepseek")?;
+  8806	                let credential = row.credential.as_ref().or(row.derived_credential.as_ref());
+  8807	                let reference = row.api_key_env.clone().unwrap_or_else(|| {
+  8808	                    models_join::derive_key_ref(&row.entry.declaration.provider)
+  8809	                });
+  8810	                Some(OfficialCredentialTarget {
+  8811	                    reference,
+  8812	                    auth_hints: row
+  8813	                        .entry
+  8814	                        .declaration
+  8815	                        .native_auth
+  8816	                        .as_ref()
+  8817	                        .map(|auth| auth.env.clone())
+  8818	                        .unwrap_or_default(),
+  8819	                    saved: credential.and_then(|credential| {
+  8820	                        credential.configured.then(|| {
+  8821	                            (
+  8822	                                credential.masked.clone().unwrap_or_default(),
+  8823	                                credential.writable,
+  8824	                            )
+  8825	                        })
+  8826	                    }),
+  8827	                    schema_path_resolved: !namespace.schema.is_null(),
+  8828	                    retry_failure: None,
+  8829	                })
+  8830	            });
+  8831	        (status, readiness, target)
+  8832	    }
+  8833	
+  8834	    fn coordinate_settings_onboarding(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+  8835	        let sessions = self.runtime.read(cx).sessions.clone();
+  8836	        let onboarding_active = sessions.as_ref().is_some_and(|sessions| {
+  8837	            let list = sessions.list_snapshot();
+  8838	            let main = list
+  8839	                .by_id
+  8840	                .values()
+  8841	                .find(|summary| summary.retained_by.get("mainView").copied().unwrap_or(0) > 0);
+  8842	            settings_shell::blank_hero_onboarding_active(
+  8843	                list.phase == api::SessionListPhase::Ready,
+  8844	                main.map(|summary| summary.blank),
+  8845	            )
+  8846	        });
+  8847	        let steps = self.settings_onboarding_registry.steps();
+  8848	        let step = self
+  8849	            .settings_state
+  8850	            .coordinate_onboarding(&steps, onboarding_active)
+  8851	            .map(|step| {
+  8852	                (
+  8853	                    step.id.clone(),
+  8854	                    self.settings_state.requested_onboarding.is_some(),
+  8855	                )
+  8856	            });
+  8857	        if self.onboarding_api_key_requested {
+  8858	            self.onboarding_api_key_requested = false;
+  8859	            let callback = self.onboarding_use_api_key.borrow().clone();
+  8860	            if let Some(callback) = callback {
+  8861	                callback(window, cx);
+  8862	            }
+  8863	        }
+  8864	        match (
+  8865	            step,
+  8866	            self.onboarding_mount
+  8867	                .as_ref()
+  8868	                .map(SettingsOnboardingMount::id),
+  8869	        ) {
+  8870	            (Some((id, _explicit)), Some(mounted)) if mounted == id => {
+  8871	                let deepseek_entity = match self.onboarding_mount.as_ref() {
+  8872	                    Some(SettingsOnboardingMount::DeepSeek { entity, .. }) => Some(entity.clone()),
+  8873	                    _ => None,
+  8874	                };
+  8875	                if let Some(entity) = deepseek_entity {
+  8876	                    let (status, readiness, target) = self.deepseek_onboarding_snapshot();
+  8877	                    entity.update(cx, |dialog, cx| {
+  8878	                        dialog.update_snapshot(status, readiness, target, window, cx);
+  8879	                    });
+  8880	                }
+  8881	            }
+  8882	            (Some((id, explicit)), _) => {
+  8883	                self.onboarding_mount = self.mount_settings_onboarding(&id, explicit, window, cx);
+  8884	                if id == "deepseek-official" && self.onboarding_mount.is_some() {
+  8885	                    self.sync_account_model_onboarding(true, cx);
+  8886	                }
+  8887	            }
+  8888	            (None, _) => {
+  8889	                if self
+  8890	                    .onboarding_mount
+  8891	                    .as_ref()
+  8892	                    .is_some_and(|mount| mount.id() == "deepseek-official")
+  8893	                {
+  8894	                    self.sync_account_model_onboarding(false, cx);
+  8895	                }
+  8896	                self.onboarding_mount = None;
+  8897	                *self.onboarding_use_api_key.borrow_mut() = None;
+  8898	            }
+  8899	        }
+  8900	    }
+  8901	
+  8902	    fn ensure_models_loaded(&mut self, cx: &mut Context<Self>) {
+  8903	        if self.models_store.snapshot().status != ModelsStatus::Idle {
+  8904	            return;
+  8905	        }
+  8906	        let load = self.models_store.load();
+  8907	        cx.spawn(async move |this, cx| {
+  8908	            load.refresh.await;
+  8909	            let _ = load.completion.await;
+  8910	            let _ = this.update(cx, |_, cx| cx.notify());
+  8911	        })
+  8912	        .detach();
+  8913	    }
+  8914	
+  8915	    fn request_section_data(&mut self, section: &str, cx: &mut Context<Self>) {
+  8916	        match section {
+  8917	            "account" => self.refresh_account_data(cx),
+  8918	            "models" => {
+  8919	                self.ensure_models_loaded(cx);
+  8920	                self.models_section.update(cx, |section, cx| section.ensure_loaded(cx));
+  8921	            }
+  8922	            "agent-presets" if self.agent_presets.is_none() => self.host_bridge.spawn_rpc_named(
+  8923	                "agentPresets/list",
+  8924	                json!({}),
+  8925	                self.host_events.clone(),
+  8926	            ),
+  8927	            "plugins" if self.plugin_bundles.is_none() => self.host_bridge.spawn_rpc_named(
+  8928	                "pluginManager/listBundles",
+  8929	                json!({}),
+  8930	                self.host_events.clone(),

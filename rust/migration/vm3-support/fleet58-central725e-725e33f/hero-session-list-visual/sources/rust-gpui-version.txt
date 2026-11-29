@@ -1,0 +1,5 @@
+  8073	name = "gpui"
+  8074	version = "0.2.2"
+  8075	source = "registry+https://github.com/rust-lang/crates.io-index"
+  8076	checksum = "979b45cfa6ec723b6f42330915a1b3769b930d02b2d505f9697f8ca602bee707"
+  8077	dependencies = [

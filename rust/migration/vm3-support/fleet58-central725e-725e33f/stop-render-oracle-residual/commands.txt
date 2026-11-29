@@ -1,0 +1,27 @@
+# Exact command/evidence collection record (all candidate source reads used git show/grep at 725e33f29b3c3e336fa9aade145c7de68d95701b; no branch switch, no product edits)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/stop-render-oracle-residual
+cat /Users/devin/dsh-fleet58-runtime/build-manifest.json
+ls -la /Users/devin/dsh-fleet58-runtime
+shasum -a 256 /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui
+if mkdir /tmp/dsh58-runtime-lock; then ...; else ls -la /tmp/dsh58-runtime-lock; cat /tmp/dsh58-runtime-lock/owner; cat /tmp/dsh58-runtime-lock/pid; fi
+# lock was occupied by another fleet58 lane; it was not stolen and no runtime process was launched
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 725e33f29b3c3e336fa9aade145c7de68d95701b
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 4265dcaee0524760e053106a80a1dab890e3831f
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 4265dcaee0524760e053106a80a1dab890e3831f:<lane-file>
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 725e33f29b3c3e336fa9aade145c7de68d95701b:<lane-file>
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=20 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src/main.rs > relevant-diff-fleet57-to-candidate.txt
+git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/ui-prelude/src/generated/icons.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u121a/apply.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u121c/mod.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n EscapeShortcut 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui rust/crates/client/ui-conversation/src/units/u121c/mod.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n fixed_stop_shortcut 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui rust/crates/client
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n response.stop 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/apply.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/Tooltip.tsx
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness status --short -- packages/client/ui-conversation/src/client/skeleton/InputBar.tsx packages/client/ui-conversation/src/client/apply.ts packages/client/ui-primitives/src/Tooltip.tsx
+python3 <artifact static extraction script heredoc>  # wrote static-analysis.json, candidate-static-excerpts.txt, oracle-static-excerpts.txt
+python3 <artifact matrix generation heredoc>         # wrote pass-fail-matrix.json and primary-expression-comparison.json

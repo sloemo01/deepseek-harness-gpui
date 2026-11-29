@@ -1,0 +1,57 @@
+# Exact commands and command shapes, commands-goal-plan-permission-residual, fleet58 central725e
+# Timestamps UTC. Validation/evidence only; no product source edited.
+
+Artifact directory creation:
+mkdir -p "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/commands-goal-plan-permission-residual"
+
+Commit/oracle verification:
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 725e33f29b3c3e336fa9aade145c7de68d95701b
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H %cI %s' 725e33f29b3c3e336fa9aade145c7de68d95701b
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+# Oracle HEAD observed: 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+Binary freshness verification (2026-11-29T14:27:09Z):
+cat /Users/devin/dsh-fleet58-runtime/build-manifest.json
+ls -l /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+stat -f 'mtime_epoch=%m mtime=%Sm size=%z' /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+shasum -a 256 /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui
+# Recorded in logs/binary-verification.log. Copied runtime binary hashes match manifest exactly.
+
+Exact-source static inspection (never the mutable parent checkout):
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- <lane files>
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n <patterns> 725e33f29b3c3e336fa9aade145c7de68d95701b -- <paths>
+git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:<path> | nl -ba | sed -n <ranges>
+# Outputs: lane-relevant-diff-names.txt, src/candidate-decisive-excerpts.txt, src/candidate-grep-and-diff.txt, src/native-registration-grep.txt, src/candidate-validation-contract-excerpt.txt, src/webhost-excerpts.txt
+
+Mechanical equality:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/commands-goal-plan-permission-residual/revalidate_mechanical.py
+# revalidate_mechanical.py is the exact reproducible extractor: it uses only git show at fleet57 4265dcaee0524760e053106a80a1dab890e3831f and candidate 725e33f29b3c3e336fa9aade145c7de68d95701b, extracts by recorded line/byte positions, hashes the bytes, and rewrites src/mechanical-equality.json with revalidated_exact_match/revalidated_byte_identical. All eight decisive blocks revalidated byte-identical despite line movement and unrelated file diffs.
+
+Oracle excerpts:
+nl -ba /Users/devin/repos/deepseek-harness/packages/goal/goal/src/index.ts | sed -n '455,635p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/plan/plan-mode/src/index.ts | sed -n '260,290p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/plan/plan-mode/src/index.ts | sed -n '445,475p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/interaction/commands/src/index.ts | sed -n '300,470p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/interaction/permission-presets/src/index.ts | sed -n '260,372p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/api/gateway/src/index.ts | sed -n '1493,1510p'
+# Output: src/oracle-decisive-excerpts.txt
+
+Whitespace semantics probe:
+node -e 'const s="\ufeff"; console.log(JSON.stringify({feffTrimLength:s.trim().length,editRegex:/^edit(?=\s)/iu.test("edit\ufeffx"),permissionEmpty:"\ufeff".trim()===""}))'
+# Output: logs/js-whitespace-check.log => {"feffTrimLength":0,"editRegex":true,"permissionEmpty":true}
+
+Runtime lock/process discipline:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/commands-goal-plan-permission-residual/run_when_lock_free.py > logs/runner-second.nohup.log 2>&1 &
+# The runner never steals a foreign lock and executes validate_runtime.py only after successful mkdir ownership. It uses short non-stealing mutex acquisition attempts because the fleet once-per-minute ceiling applies to absent/stale build-manifest polling, not this already-fresh manifest's runtime mutex.
+# validate_runtime.py exact process shape: /Users/devin/dsh-fleet58-runtime/dsh desktop-host /Users/devin/dsh-central-baea <isolated-project>; fd-3 desktop-auth control; isolated DSH_HOME under /tmp/dsh58-gpp-runtime-*; canonical unary POST /api/<endpoint> client-request envelopes.
+# Final runtime: verified 2026-11-29T14:43:26.551932Z; launch 14:43:26.574482Z; ready 14:43:39.835325Z; finished 14:43:39.851202Z; shutdown return code 0; runner released lock 14:43:42Z.
+# No cargo builds, test suites, dependency installs, extra worktrees, branch switches, commits, pushes, or PRs.
+
+TypeScript oracle mechanical parity:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/commands-goal-plan-permission-residual/compare_oracle_ts.py
+# For each of the six lane-relevant packages, the script ran git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:<path> and compared bytes/sha256 against /Users/devin/repos/deepseek-harness/<path>. All six are byte-identical; exact hashes are in src/typescript-oracle-equality.json.
+
+Agents projection supplementary mechanical comparison:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/commands-goal-plan-permission-residual/compare_agents_projection.py
+# Extracted text from `function makeAgentsProjection() {` through immediately before `function makeSubagentsProjection()` using git show at fleet57/candidate. The exact hashes, byte equality, line starts, and absence of turnBoundaryOf are machine-recorded in src/agents-projection-equality.json; full excerpt is src/node-worker-agents-projection.txt.

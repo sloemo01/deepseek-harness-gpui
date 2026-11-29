@@ -1,0 +1,19 @@
+{
+  "actions": "logs/runtime-actions.jsonl",
+  "app_process_launched_by_this_lane": false,
+  "distinct_lock_owners_observed": [
+    "lane=right-sidebar-panels-residual; pid=57308; acquired_at=2026-11-29T14:35:10Z",
+    "lane=double-escape-cancel-residual; pid=68223; acquired_at=2026-11-29T14:36:50.309977Z",
+    "lane=stop-click-cancel-residual; pid=10182; acquired_at=2026-11-29T14:37:44.667123Z",
+    "lane=commands-catalog-residual; pid=34800; acquired=2026-11-29T14:38:19.355237Z; token=34800-commands-catalog",
+    "lane=memory-payload-node-attribution; pid=68603; acquired=2026-11-29T14:38:38Z"
+  ],
+  "lock_acquired_by_this_lane": false,
+  "lock_observation_count": 47,
+  "preflight": "logs/runtime-preflight.json",
+  "probe_started_utc": "2026-11-29T14:35:43.418147Z",
+  "probe_terminated_at_utc": "2026-11-29T14:39:54.685624Z",
+  "reason": "/tmp/dsh58-runtime-lock remained occupied by other fleet58 lanes; this lane did not steal or bypass the lock. Exact-candidate serialized runtime evidence from stop-click-cancel-residual supplied direct visual corroboration, so the waiting probe was terminated before any dsh/dsh-gpui launch.",
+  "status": "not-launched-by-this-lane",
+  "temp_state_created_by_this_lane": false
+}

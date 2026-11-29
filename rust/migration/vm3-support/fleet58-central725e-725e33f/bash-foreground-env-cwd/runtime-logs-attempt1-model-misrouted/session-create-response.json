@@ -1,0 +1,19 @@
+{
+  "endpoint": "session/create",
+  "rpcId": "bash58-create",
+  "started_at": "2026-11-29T14:40:56.133536Z",
+  "finished_at": "2026-11-29T14:40:56.139841Z",
+  "http_status": 200,
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"bash58-create\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"session-612b96a3-cfe9-4a1c-843c-a191f7273983\",\"agentPreset\":\"standard\"}}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "bash58-create",
+    "result": {
+      "ok": true,
+      "value": {
+        "sessionId": "session-612b96a3-cfe9-4a1c-843c-a191f7273983",
+        "agentPreset": "standard"
+      }
+    }
+  }
+}

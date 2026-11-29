@@ -1,0 +1,12 @@
+{
+  "counts": {
+    "fixed_remains_pass": 10,
+    "post_fleet45_regression_residual": 1,
+    "residual": 10,
+    "residual_changed": 1,
+    "unchanged_pass": 3
+  },
+  "defect_count": 12,
+  "fact_failures": [],
+  "pass_count": 13
+}

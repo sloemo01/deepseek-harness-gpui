@@ -1,0 +1,14 @@
+--- rust/crates/core/agent-loop/src/contracts.rs:698-710 at 725e33f29b3c3e336fa9aade145c7de68d95701b
+   698	pub trait PreparedModel: Send + Sync {
+   699	    /// Effective route and resolved controls for the request header.
+   700	    fn route(&self) -> &ModelRoute;
+   701	
+   702	    /// Capacity of the prepared route, when the adapter advertises one.
+   703	    fn context_window(&self) -> Option<u64> {
+   704	        None
+   705	    }
+   706	
+   707	    /// Resolved request-error retry policy supplied by the adapter, when any.
+   708	    fn retry_policy(&self) -> Option<Value> {
+   709	        None
+   710	    }

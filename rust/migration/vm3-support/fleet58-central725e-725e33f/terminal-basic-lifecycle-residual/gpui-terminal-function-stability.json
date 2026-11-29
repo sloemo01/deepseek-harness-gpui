@@ -1,0 +1,56 @@
+{
+  "generated_at": "2026-11-29T14:31:14.929505Z",
+  "path": "rust/apps/dsh-gpui/src/main.rs",
+  "old_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "functions": {
+    "fn open_terminal": {
+      "fleet57_sha256": "0b8e5a1cd803301e1f79833c5e06ff0cdb5a7963024ecc298d78e0e5e659e818",
+      "candidate_sha256": "0b8e5a1cd803301e1f79833c5e06ff0cdb5a7963024ecc298d78e0e5e659e818",
+      "byte_identical_after_line_shift": true,
+      "fleet57_lines": 50,
+      "candidate_lines": 50,
+      "candidate_start_line": 13642
+    },
+    "fn terminal_key": {
+      "fleet57_sha256": "fb14f75dcb70f3e40b97df7a02e1f7e807e25f92d60bc6d0b3bf5439da2d7faa",
+      "candidate_sha256": "fb14f75dcb70f3e40b97df7a02e1f7e807e25f92d60bc6d0b3bf5439da2d7faa",
+      "byte_identical_after_line_shift": true,
+      "fleet57_lines": 48,
+      "candidate_lines": 48,
+      "candidate_start_line": 14180
+    },
+    "fn close_key_in_layout": {
+      "fleet57_sha256": "c7060f185eb4eb6225e5584ef0632332b97ac9ade94ab14edeac8eeb66560d47",
+      "candidate_sha256": "c7060f185eb4eb6225e5584ef0632332b97ac9ade94ab14edeac8eeb66560d47",
+      "byte_identical_after_line_shift": true,
+      "fleet57_lines": 19,
+      "candidate_lines": 19,
+      "candidate_start_line": 14229
+    },
+    "fn apply_terminal_roster": {
+      "fleet57_sha256": "efd83c4a6f860b018d7791e05584ebd02e4a577d2ed349f5b68c42e0fa6aa590",
+      "candidate_sha256": "efd83c4a6f860b018d7791e05584ebd02e4a577d2ed349f5b68c42e0fa6aa590",
+      "byte_identical_after_line_shift": true,
+      "fleet57_lines": 86,
+      "candidate_lines": 86,
+      "candidate_start_line": 14259
+    },
+    "fn ensure_terminal_watch": {
+      "fleet57_sha256": "1fbc0f3c285efa3917a74242f92079c6dda8f0eab2a4125f0bdbfbe710bdac48",
+      "candidate_sha256": "1fbc0f3c285efa3917a74242f92079c6dda8f0eab2a4125f0bdbfbe710bdac48",
+      "byte_identical_after_line_shift": true,
+      "fleet57_lines": 19,
+      "candidate_lines": 19,
+      "candidate_start_line": 14346
+    },
+    "fn sync_terminal_retention": {
+      "fleet57_sha256": "9951adf9ad20ec71c564bf596e1f1b3aed5e9eb6e14c476c8f9e2e16c3f5e32e",
+      "candidate_sha256": "9951adf9ad20ec71c564bf596e1f1b3aed5e9eb6e14c476c8f9e2e16c3f5e32e",
+      "byte_identical_after_line_shift": true,
+      "fleet57_lines": 32,
+      "candidate_lines": 32,
+      "candidate_start_line": 14366
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "ok": true,
+  "defect_entailment": {
+    "BASH-CWD-PROJECTION": true,
+    "BASH-ENV-BUILTINS": true,
+    "BASH-SPILL-LOSS": true,
+    "BASH-TIMEOUT-SCHEMA-TEXT": true,
+    "BASH-NULL-EXIT-TEXT": true
+  }
+}

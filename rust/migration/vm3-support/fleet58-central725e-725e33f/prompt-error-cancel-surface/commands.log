@@ -1,0 +1,32 @@
+# Commands run (validation lane prompt-error-cancel-surface)
+# All candidate source inspection used git show/git grep at exact commit 725e33f29b3c3e336fa9aade145c7de68d95701b.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/prompt-error-cancel-surface
+ls -la /Users/devin/dsh-fleet58-runtime/build-manifest.json /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca
+cat /Users/devin/dsh-fleet58-runtime/build-manifest.json
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 725e33f29b3c3e336fa9aade145c7de68d95701b
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%ci%n%s' 725e33f29b3c3e336fa9aade145c7de68d95701b
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+date -u +%Y-%m-%dT%H:%M:%SZ
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'prompt_error|PromptError|promptError' 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps rust/crates
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'ComposerProjectionValues|notice: None|toast: None|toast: Some|fn stop_composer|stop_composer|Row::Error|runtime\.error|runtime_error' 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '925,970p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '13570,13605p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '19080,19132p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '20125,20148p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/api/session-controller/src/units/u003/session.rs | nl -ba | sed -n '108,142p;392,406p;520,536p;600,640p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/api/session-controller/src/units/u003/wire.rs | nl -ba | sed -n '118,135p'
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'prompt_error|PromptError|promptError|prompt_error_toast_text' 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'prompt_error_toast_text|prompt_error_text|PromptErrorSurface' 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps rust/crates/client
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-core/src/states.rs rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs rust/crates/api/session-controller/src/units/u003/session.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff -U3 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-core/src/states.rs rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs rust/crates/api/session-controller/src/units/u003/session.rs | grep -n -E 'prompt_error|PromptError|toast|notice:|stop_composer|runtime\.error|Row::Error'
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh-gpui /tmp/dshcentralrel-target/release/dsh
+stat -f '%N size=%z mtime=%Sm' -t '%Y-%m-%dT%H:%M:%SZ' /tmp/dshcentralrel-target/release/dsh-gpui /tmp/dshcentralrel-target/release/dsh
+for f in /tmp/dshcentralrel-target/release/dsh-gpui /tmp/dshcentralrel-target/release/dsh; do stat -f 'epoch=%m size=%z' "$f"; date -u -r $(stat -f %m "$f") +%Y-%m-%dT%H:%M:%SZ; done
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx | sed -n '60,150p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/apply.ts | sed -n '250,275p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/api/session-controller/src/client/sessions/session.ts | sed -n '365,395p'
+git -C /Users/devin/repos/deepseek-harness status --short -- packages/client/ui-conversation/src/client/skeleton/InputBar.tsx packages/client/ui-conversation/src/client/apply.ts packages/api/session-controller/src/client/sessions/session.ts
+
+# Artifact generation used embedded python3 scripts that only wrote JSON/Markdown/text evidence under the assigned artifact directory.
+# No dsh/dsh-gpui/app process was launched; no runtime lock was acquired; no temp cleanup is required.

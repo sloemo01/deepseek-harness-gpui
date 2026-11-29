@@ -1,0 +1,42 @@
+{
+  "runtime_status": "completed",
+  "started_at": "2026-11-29T14:32:40.407826Z",
+  "ready_at": "2026-11-29T14:32:52.680157Z",
+  "finished_at": "2026-11-29T14:33:01.794459Z",
+  "session_create_http_status": 200,
+  "session_id": "session-8e65d16e-2fca-4049-9233-5473ddefe887",
+  "tool_call_count": 0,
+  "tool_result_count": 0,
+  "event_count": 17,
+  "request_header": {
+    "seq": 10,
+    "type": "request/header",
+    "tool_count": 41,
+    "required_tools_present": {
+      "bash": true,
+      "job_output": true,
+      "job_list": true,
+      "job_kill": true
+    },
+    "bash_timeout_description": "Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed.",
+    "bash_run_in_background_description": "Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies."
+  },
+  "tool_pairs": [],
+  "background_start_results": [],
+  "background_start_owner_not_live_count": 0,
+  "job_list_texts": [],
+  "unknown_job_error_texts": [],
+  "parallel_job_control_call_pairs": [],
+  "completion_notice_events": [],
+  "process_tree_probe_before_shutdown": {
+    "at": "2026-11-29T14:32:58.714275Z",
+    "ps_sleep_987654": ""
+  },
+  "interpretation": {
+    "desktop_tools_admitted": "pass",
+    "background_job_admission": "pass-or-mixed: inspect tool_pairs",
+    "schema_copy": "pass-or-changed: inspect exact descriptions",
+    "job_output_concurrency": "no adjacent job-control batch observed",
+    "process_tree_probe": "inspect ps output"
+  }
+}

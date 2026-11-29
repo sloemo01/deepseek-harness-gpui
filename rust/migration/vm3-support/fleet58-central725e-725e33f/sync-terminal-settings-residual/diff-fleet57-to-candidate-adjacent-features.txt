@@ -1,0 +1,1616 @@
+diff --git a/rust/apps/dsh/src/desktop_remote.rs b/rust/apps/dsh/src/desktop_remote.rs
+index 476e1bda6..8f580412e 100644
+--- a/rust/apps/dsh/src/desktop_remote.rs
++++ b/rust/apps/dsh/src/desktop_remote.rs
+@@ -839,21 +839,22 @@ pub async fn install_desktop_remote(
+                 presets,
+                 agents: profile.agents.clone(),
+             })
+         })
+         .transpose()?;
+     let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+         state_root,
+         dsh_app_web::backend::BrowserBackendOptions {
+             compose_plugin_manager: false,
+             profile_tooling,
+-            profile_llm: llm_runtime.clone(),
++            profile_llm: llm_runtime,
++            profile_default_model: default_model,
+             command_runtime: profile.as_ref().map(|profile| profile.commands.clone()),
+             profile_settings: profile
+                 .as_ref()
+                 .and_then(|profile| profile.provider_settings.clone())
+                 .map(|forms| {
+                     (
+                         crate::settings_profile::PROVIDER_NAMESPACES,
+                         Arc::new(forms)
+                             as Arc<
+                                 dyn dsh_api_settings_controller::units::u006b::SettingsFormsPort,
+@@ -866,25 +867,21 @@ pub async fn install_desktop_remote(
+     .await
+     .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+     if let Some(manager) = plugin_manager {
+         backend.install_plugin_manager(manager);
+     }
+     let events = profile
+         .as_ref()
+         .and_then(|profile| profile.event_broker.clone())
+         .unwrap_or_default();
+     backend.install_settings_event_broker(events.clone());
+-    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+-        backend.clone(),
+-        llm_runtime,
+-        default_model,
+-    );
++    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend(backend.clone());
+     let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
+     let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
+ 
+     if let Some(registry) = agent_presets {
+         register(
+             router,
+             "agentPresets/list",
+             Arc::new(AgentPresetListEndpoint {
+                 registry: registry.clone(),
+             }),
+@@ -1253,34 +1250,31 @@ mod tests {
+             name: "desktop".into(),
+             home: root.path().into(),
+             overlays: Vec::new(),
+         }
+         .forms(&boot.runtime, &JsCompatFacade::new(bridge), &scope)
+         .await
+         .unwrap();
+         let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+             root.path(),
+             dsh_app_web::backend::BrowserBackendOptions {
++                profile_llm: Some(llm.clone()),
+                 profile_settings: Some((
+                     crate::settings_profile::PROVIDER_NAMESPACES,
+                     Arc::new(forms),
+                 )),
+                 ..Default::default()
+             },
+         )
+         .await
+         .unwrap();
+-        let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+-            backend,
+-            Some(llm.clone()),
+-            None,
+-        );
++        let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend(backend);
+         let endpoints = dispatcher.unary_endpoints();
+         let gateway = Arc::new(TypertGatewayRuntime::new(
+             dispatcher,
+             profile_gateway.remote_event_broker(),
+         ));
+         let mut router = RpcRouter::new(Arc::new(Admit));
+         for endpoint in endpoints {
+             register(
+                 &mut router,
+                 &endpoint,
+diff --git a/rust/apps/web/src/backend.rs b/rust/apps/web/src/backend.rs
+index d1c21a5aa..21e9b0558 100644
+--- a/rust/apps/web/src/backend.rs
++++ b/rust/apps/web/src/backend.rs
+@@ -28,20 +28,21 @@ use dsh_api_session_controller::units::u002::catalog::{
+     LlmModelListEntry, LlmRegistryFacade, LlmResolvedModel, LlmResolvedReasoning,
+     build_model_catalog,
+ };
+ use dsh_api_session_controller::units::u002::commands::CommandAgentResolver;
+ use dsh_api_session_controller::units::u002::composer::{
+     ModelApiKeyResolver, TurnCompositionServices,
+ };
+ use dsh_api_session_controller::units::u002::live::{LiveAgentHost, StaticDefaultModel};
+ use dsh_api_session_controller::units::u002::wire::ModelSelection as AgentModelSelection;
+ use dsh_api_session_controller::units::u002::wire::{ModelReasoningEffort, ModelSelection};
++use dsh_api_session_controller::units::u002::commands::LlmCommandFacade;
+ use dsh_api_session_controller::units::u003::host::SessionCommandServing;
+ use dsh_api_session_controller::units::u003::wire::{
+     AssistantStreamOutcome, LlmAttemptId, SESSION_SEARCH_RESULT_LIMIT,
+     SESSION_SEARCH_SNIPPET_MAX_CODE_POINTS, SessionAddress, SessionAssistantStreamFrame,
+     SessionControlBaseline, SessionControlFrame, SessionCreateRequest, SessionCreateValue,
+     SessionFollowFrame, SessionFollowRequest, SessionId as WireSessionId, SessionListValue,
+     SessionProjectionBaseline, SessionProjectionChangeValue, SessionProjectionHints,
+     SessionProjectionHintsKind, SessionProjectionsRequest, SessionProjectionsValue,
+     SessionPromptRequest, SessionRenameRequest, SessionRenameValue, SessionSearchItem,
+     SessionSearchRequest, SessionSearchValue, SessionSelectModelRequest, SessionSummary,
+@@ -101,21 +102,21 @@ use dsh_host_directory_picker_browse::units::u005c::{
+     AbortSignal as BrowseAbortSignal, BrowseDirectoryPicker, BrowseFailure,
+     DirectoryPickerBrowseCapability, DirectoryPickerErrorCode,
+ };
+ use dsh_host_directory_picker_native::units::u008c::{
+     DirectoryPickerNativeCapability, NativeDirectoryPicker,
+ };
+ use dsh_interaction_commands::units::u007c::{
+     AbortController, CommandAgent, CommandDoneEvent, CommandLogError, CommandRunEvent,
+     CommandRuntime, CommandSessionLog, CommandSubmitAttachment, ScopeKey,
+ };
+-use dsh_llm_llm::units::u085b::types::LlmModelDiscoveryRequest;
++use dsh_llm_llm::units::u085b::types::{LlmCallConfig, LlmModelDiscoveryRequest};
+ use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
+ use dsh_session_session_persistence::{
+     SessionPersistence, SessionPersistenceRuntime, SessionPersistenceRuntimeError,
+ };
+ use dsh_session_session_persistence_jsonl::JsonlCompression;
+ use dsh_session_session_persistence_jsonl::units::u020b::JsonlSessionPersistence;
+ use dsh_session_session_projection::integration::{SessionProjectionRuntime, projection_event};
+ use dsh_session_session_projection::units::u038a::{ProjectionEvent, ProjectionSession};
+ use dsh_session_session_title::units::u037c::normalize::normalize_session_title;
+ use dsh_util_native_command::units::u082c::NativeCommandSignal;
+@@ -1828,20 +1829,21 @@ impl ComposedDirectoryPicker {
+ 
+ /// Explicit backend-composition choices that the oracle exposes as Workspace
+ /// controller and directory-picker configuration.
+ pub struct BrowserBackendOptions {
+     pub documents_directory: Option<String>,
+     pub documents_lookup_timeout: Duration,
+     pub directory_picker: DirectoryPickerBackendKind,
+     pub legacy_tools: Option<LegacyToolingConfig>,
+     pub profile_tooling: Option<ProfileTooling>,
+     pub profile_llm: Option<Arc<LlmRuntime>>,
++    pub profile_default_model: Option<Arc<dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig>>,
+     pub command_runtime: Option<Arc<CommandRuntime>>,
+     pub profile_settings: Option<(
+         &'static [&'static str],
+         Arc<dyn settings_controller::SettingsFormsPort>,
+     )>,
+     /// Compose the standalone Web profile's persistent manager. Desktop Hosts
+     /// set this false and inject the booted profile's manager instead.
+     pub compose_plugin_manager: bool,
+     /// Deployment cap matching the oracle workspace-files `maxEntries` config.
+     pub workspace_file_max_entries: usize,
+@@ -1849,20 +1851,21 @@ pub struct BrowserBackendOptions {
+ 
+ impl Default for BrowserBackendOptions {
+     fn default() -> Self {
+         Self {
+             documents_directory: None,
+             documents_lookup_timeout: Duration::from_secs(10),
+             directory_picker: DirectoryPickerBackendKind::Browse,
+             legacy_tools: None,
+             profile_tooling: None,
+             profile_llm: None,
++            profile_default_model: None,
+             command_runtime: None,
+             profile_settings: None,
+             compose_plugin_manager: true,
+             workspace_file_max_entries: crate::workspace_files::DEFAULT_MAX_ENTRIES,
+         }
+     }
+ }
+ 
+ pub struct ProfileTooling {
+     pub tools: Arc<ToolRegistry>,
+@@ -2323,20 +2326,22 @@ pub struct BrowserBackend {
+     terminals: Arc<TerminalController<LocalTerminalRuntime>>,
+     workspace_events: broadcast::Sender<WorkspaceFollowFrame>,
+     session_events: broadcast::Sender<(String, SessionWireEvent)>,
+     control_events: broadcast::Sender<SessionControlFrame>,
+     workspace_mutations: Mutex<()>,
+     directory_picker: ComposedDirectoryPicker,
+     documents_directory: Option<String>,
+     documents_lookup_timeout: Duration,
+     workspace_file_max_entries: usize,
+     projections: Arc<SessionProjectionRuntime>,
++    workspace_changes: Option<Arc<dsh_deliverables_workspace_changes::units::u040a::WorkspaceChangesRegistry>>,
++    workspace_changes_observers: SyncMutex<HashMap<CoreSessionId, u64>>,
+     permissions: SyncMutex<Option<crate::permission_plane::PermissionPlane>>,
+     projection_tokens: SyncMutex<HashMap<String, u64>>,
+     projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>>,
+     session_create_lock: AsyncMutex<()>,
+     command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
+     /// Canonical slash-command registry owning the `commands/list` Remote
+     /// surface. Command plugins register into this one runtime as their
+     /// migration units land; the endpoint reads the live registry, so the
+     /// catalog is never a second handwritten copy.
+     command_runtime: Arc<CommandRuntime>,
+@@ -2662,25 +2667,47 @@ impl BrowserBackend {
+             runtime.agents(),
+             api_key_resolver.clone(),
+         )?;
+         let titles = Arc::new(crate::title_plane::ServiceTitleFacade::new(
+             title_plane.service(),
+             runtime.agents(),
+         ));
+         let profile_llm = options
+             .profile_llm
+             .or_else(|| profile.as_ref().and_then(|(profile, _)| profile.get::<LlmRuntime>("llm")));
+-        let mut turn_composition = TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+-            tool_registry,
+-            api_key_resolver.clone(),
+-            profile_llm.clone(),
+-        );
++        let profile_default_model = options.profile_default_model.or_else(|| {
++            profile.as_ref().and_then(|(profile, _)| profile.get("agentDefaultModel"))
++        });
++        let profile_models = profile_llm.as_ref().map(|runtime| {
++            let models = Arc::new(RuntimeLlmRegistryFacade { runtime: runtime.clone() });
++            (
++                models.clone() as Arc<dyn LlmRegistryFacade>,
++                models as Arc<dyn LlmCommandFacade>,
++            )
++        });
++        let workspace_changes = profile.as_ref().and_then(|(profile, _)| profile.get("workspaceChanges"));
++        if let Some(changes) = &workspace_changes {
++            crate::workspace_changes::install_worker_intents(&tool_registry, Arc::clone(changes));
++        }
++        let mut turn_composition = match &profile_llm {
++            Some(runtime) => TurnCompositionServices::with_llm_runtime(
++                runtime.clone(),
++                tool_registry,
++                api_key_resolver.clone(),
++            ),
++            None => TurnCompositionServices::nvidia_nim_with_api_key_resolver(
++                tool_registry, api_key_resolver.clone(), None,
++            ),
++        };
++        if let Some(changes) = &workspace_changes {
++            turn_composition = turn_composition.with_workspace_changes(Arc::clone(changes));
++        }
+         let profile_commands = profile.as_ref().and_then(|(profile, _)| profile.get("commands"));
+         let profile_plugin_manager = profile
+             .as_ref()
+             .and_then(|(profile, _)| profile.get::<PluginManager>("pluginManager"));
+         let preset_dispatcher = if let Some((profile, dispatcher)) = profile {
+             let system_prompt = profile.get::<SystemPrompt>("systemPrompt").ok_or("web profile has no systemPrompt service")?;
+             turn_composition = turn_composition.with_system_prompt(system_prompt);
+             let bridge = profile.get::<dsh_cordis::js_bridge::JsCompatFacade>(dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY)
+                 .ok_or("web profile has no JS compatibility bridge")?;
+             turn_composition = turn_composition.with_js_bridge(bridge.bridge().clone());
+@@ -2696,24 +2723,23 @@ impl BrowserBackend {
+         };
+         let (services, shared) = crate::command_plane::command_plane_services(
+             workspace.clone(),
+             catalog.clone(),
+             projections.clone(),
+             settings.clone(),
+             api_key_resolver.clone(),
+             attachments,
+             runtime.clone(),
+             turn_composition,
+-            crate::command_plane::ComposedModelRoute {
+-                provider: default_model.provider.clone(),
+-                model: default_model.model.clone(),
+-            },
++            default_model.clone(),
++            profile_default_model,
++            profile_models,
+             cwd.clone(),
+             Some(titles),
+         );
+         runtime.install_projection_runtime(projections.clone());
+         let model_registry = services.llm.clone();
+         let composition =
+             dsh_api_session_controller::units::u002::composition::NativeSessionComposition::compose_with_preset_binding(
+                 services,
+                 |agents| live_presets.clone().map(|registry| match preset_dispatcher {
+                     Some(dispatcher) => dsh_api_session_controller::units::u002::presets::register_live_agent_preset_remote(dispatcher, registry, agents),
+@@ -2743,20 +2769,22 @@ impl BrowserBackend {
+             terminals,
+             workspace_events,
+             session_events,
+             control_events,
+             workspace_mutations: Mutex::new(()),
+             directory_picker,
+             documents_directory: options.documents_directory,
+             documents_lookup_timeout: options.documents_lookup_timeout,
+             workspace_file_max_entries: options.workspace_file_max_entries,
+             projections,
++            workspace_changes,
++            workspace_changes_observers: SyncMutex::new(HashMap::new()),
+             permissions: SyncMutex::new(None),
+             projection_tokens: SyncMutex::new(HashMap::new()),
+             projection_session_ids,
+             session_create_lock: AsyncMutex::new(()),
+             command_serving: SyncMutex::new(None),
+             skills: crate::skills::BrowserSkills::new()?,
+             command_runtime: options
+                 .command_runtime
+                 .or(profile_commands)
+                 .unwrap_or_default(),
+@@ -2777,24 +2805,43 @@ impl BrowserBackend {
+             credentials,
+             home,
+             cwd,
+             _builtin_tool_registrations: builtin_tool_registrations,
+             _legacy_runtime: legacy_runtime,
+             _title_plane: title_plane,
+         });
+         backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
+         let weak = Arc::downgrade(&backend);
+         backend.agent_host.live_registry().observe_lifecycle(move |agent, edge| {
+-            if edge == dsh_core_agent::AgentLifecycleEdge::Created
+-                && let Some(backend) = weak.upgrade()
+-            {
+-                backend.observe_live_session(agent.session());
++            if let Some(backend) = weak.upgrade() {
++                match edge {
++                    dsh_core_agent::AgentLifecycleEdge::Created => {
++                        backend.observe_live_session(agent.session());
++                        if let Some(changes) = &backend.workspace_changes {
++                            let session = agent.session();
++                            let current_cwd = backend.projected_working_directory(
++                                agent.id().as_str(), &session.header(), session.events(),
++                            );
++                            let observer = crate::workspace_changes::observe_session(changes.clone(), agent, &session, current_cwd);
++                            backend.workspace_changes_observers.lock().expect("workspace observers poisoned")
++                                .insert(agent.id(), observer);
++                        }
++                    }
++                    dsh_core_agent::AgentLifecycleEdge::Disposed => {
++                        if let Some(changes) = &backend.workspace_changes {
++                            if let Some(observer) = backend.workspace_changes_observers.lock().expect("workspace observers poisoned").remove(&agent.id()) {
++                                agent.session().unobserve(observer);
++                            }
++                            tokio::spawn(changes.dispose_session(agent.id().as_str()));
++                        }
++                    }
++                }
+             }
+         });
+         Ok(backend)
+     }
+ 
+     /// Install the production Session command-plane serving adapter. When a
+     /// full command plane is present it owns the oracle command semantics;
+     /// otherwise this backend still executes prompt and cancel through the
+     /// directly composed live agent host while fork, attachment, and queued
+     /// update operations fail loudly rather than fabricating those writes.
+@@ -4992,20 +5039,32 @@ impl LookupProvider for WorkspaceFileScopeLookup {
+             .workspace_file_scope(session_id)
+             .await?
+             .map(|scope| serde_json::to_value(scope).unwrap_or(Value::Null)))
+     }
+ }
+ 
+ struct RuntimeLlmRegistryFacade {
+     runtime: Arc<LlmRuntime>,
+ }
+ 
++#[async_trait]
++impl LlmCommandFacade for RuntimeLlmRegistryFacade {
++    async fn resolve_call_config(&self, selection: &ModelSelection) -> Result<(), String> {
++        self.runtime.resolve_call_config(LlmCallConfig {
++            provider: selection.provider.clone(),
++            model: selection.model.clone(),
++            reasoning_effort: selection.reasoning_effort.clone(),
++            ..Default::default()
++        }, None).await.map(|_| ()).map_err(|error| error.failure.message)
++    }
++}
++
+ #[async_trait]
+ impl LlmRegistryFacade for RuntimeLlmRegistryFacade {
+     fn list_providers(
+         &self,
+     ) -> Vec<dsh_api_session_controller::units::u002::catalog::LlmProviderInfo> {
+         self.runtime
+             .list_providers()
+             .into_iter()
+             .map(
+                 |provider| dsh_api_session_controller::units::u002::catalog::LlmProviderInfo {
+@@ -5088,60 +5147,130 @@ pub async fn compose_dispatcher() -> Result<(TypertGatewayDispatcher, Arc<Browse
+ {
+     compose_dispatcher_for_host("127.0.0.1", false).await
+ }
+ 
+ /// Compose the product backend with the same boot-stable directory-picker
+ /// decision the oracle's adaptive plugin makes.
+ pub async fn compose_dispatcher_for_host(
+     bind_host: &str,
+     allows_remote_authorities: bool,
+ ) -> Result<(TypertGatewayDispatcher, Arc<BrowserBackend>), String> {
+-    compose_dispatcher_for_profile_host(bind_host, allows_remote_authorities, None).await
++    compose_dispatcher_for_profile_host(bind_host, allows_remote_authorities, None, None).await
+ }
+ 
+ pub async fn compose_dispatcher_for_profile_host(
+     bind_host: &str,
+     allows_remote_authorities: bool,
+     profile: Option<&dsh_cordis::Runtime>,
++    permissions: Option<dsh_interaction_permission_presets::units::u006b::service::PermissionPresetsConfigFile>,
+ ) -> Result<(TypertGatewayDispatcher, Arc<BrowserBackend>), String> {
+     let environment = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
+     let facts = sample_host_facts(
+         bind_host,
+         allows_remote_authorities,
+         environment,
+         environment,
+     );
+     let state_root = state_root();
+     let mut dispatcher = TypertGatewayDispatcher::new();
+     let backend = BrowserBackend::open_with_profile(
+         &state_root,
+         BrowserBackendOptions {
+             directory_picker: resolve_directory_picker_backend(&facts),
+             ..BrowserBackendOptions::default()
+         },
+         profile.map(|profile| (profile, &mut dispatcher)),
+     )
+     .await?;
+-    let dispatcher = finish_dispatcher(dispatcher, backend.clone(), None, None);
++    if let Some(file) = permissions {
++        use dsh_cordis::js_bridge::JsServiceValue;
++        use dsh_interaction_permission_presets::units::u006b::{
++            PermissionPresetService, PermissionPresetsConfig, SandboxMode,
++        };
++        use dsh_interaction_user_approval::units::u009c::ApprovalService;
++
++        let profile = profile.ok_or("permission presets need a mounted profile")?;
++        let approval = profile
++            .get::<ApprovalService>("approval")
++            .ok_or("permission presets need native approval")?;
++        let sandbox = profile
++            .get::<JsServiceValue>("sandboxPolicyDefaults")
++            .ok_or("permission presets need native sandbox policy")?;
++        let mode: SandboxMode =
++            serde_json::from_value(sandbox.0["mode"].clone()).map_err(|error| error.to_string())?;
++        let policy = approval.config().policy
++            .map(serde_json::to_value)
++            .transpose()
++            .map_err(|error| error.to_string())?
++            .map(serde_json::from_value)
++            .transpose()
++            .map_err(|error| error.to_string())?;
++        let configured_default = file.default_preset.clone();
++        let live = Arc::downgrade(&backend);
++        let default_source = live.clone();
++        let config = PermissionPresetsConfig::from_file(file).with_volatile_default(Arc::new(move || {
++            default_source.upgrade()
++                .and_then(|backend| backend.permission_default_preset())
++                .or_else(|| configured_default.clone())
++        }));
++        let service = Arc::new(
++            PermissionPresetService::new(
++                config,
++                Some(mode),
++                policy,
++                Arc::new(crate::permission_plane::BackendLiveSessions(live)),
++            )
++            .map_err(|error| error.to_string())?,
++        );
++        backend.install_session_permissions(service.clone(), approval)?;
++        register_unary(&mut dispatcher, "permissionPresets", "catalog", vec![], Arc::new(move |_, _| {
++            let service = service.clone();
++            Box::pin(async move {
++                let catalog = service.catalog().map_err(|error| bad_request(error.to_string()))?;
++                serde_json::to_value(catalog).map_err(|error| failure("gateway/internal", error.to_string()))
++            })
++        }));
++    }
++    if let Some(changes) = &backend.workspace_changes {
++        let summary_changes = changes.clone();
++        register_unary(&mut dispatcher, "workspaceChanges", "summary", vec!["sessionId", "seq"], Arc::new(move |args, _| {
++            let changes = summary_changes.clone();
++            Box::pin(async move {
++                let session = args.first().and_then(Value::as_str).ok_or_else(|| bad_request("expected session id"))?;
++                let seq = args.get(1).and_then(Value::as_u64).ok_or_else(|| bad_request("expected workspace changes sequence"))?;
++                changes.settle_session(session).await;
++                let mut summary = changes.summary(session, seq);
++                if let Some(summary) = &mut summary {
++                    summary.snapshot = None;
++                }
++                encode(summary)
++            })
++        }));
++        let diff_changes = changes.clone();
++        register_unary(&mut dispatcher, "workspaceChanges", "diff", vec!["sessionId", "seq", "index"], Arc::new(move |args, _| {
++            let changes = diff_changes.clone();
++            Box::pin(async move {
++                let session = args.first().and_then(Value::as_str).ok_or_else(|| bad_request("expected session id"))?;
++                let seq = args.get(1).and_then(Value::as_u64).ok_or_else(|| bad_request("expected workspace changes sequence"))?;
++                let index = args.get(2).and_then(Value::as_u64).and_then(|index| usize::try_from(index).ok()).ok_or_else(|| bad_request("expected changed file index"))?;
++                let signal = dsh_deliverables_workspace_changes::units::u040a::Cancellation::default();
++                let diff = changes.diff(session, seq, index, &signal).await.map_err(|error| internal(error.to_string()))?;
++                encode(diff)
++            })
++        }));
++    }
++    let dispatcher = finish_dispatcher(dispatcher, backend.clone());
+     Ok((dispatcher, backend))
+ }
+ 
+ pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGatewayDispatcher {
+-    compose_dispatcher_with_backend_and_llm(backend, None, None)
+-}
+-
+-pub fn compose_dispatcher_with_backend_and_llm(
+-    backend: Arc<BrowserBackend>,
+-    llm: Option<Arc<LlmRuntime>>,
+-    default_model: Option<Arc<dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig>>,
+-) -> TypertGatewayDispatcher {
+-    finish_dispatcher(TypertGatewayDispatcher::new(), backend, llm, default_model)
++    finish_dispatcher(TypertGatewayDispatcher::new(), backend)
+ }
+ 
+ fn native_models_settings(
+     runtime: &dsh_cordis::Runtime,
+ ) -> Option<(Vec<String>, Arc<dyn settings_controller::SettingsFormsPort>)> {
+     let settings = runtime.get::<crate::profile_settings::ProfileModelsSettings>(
+         crate::profile_settings::PROFILE_MODELS_SETTINGS,
+     )?;
+     let owner = settings_controller::SettingsFormsAdapter::new(settings.forms.clone());
+     Some((settings.namespaces.clone(), Arc::new(owner)))
+@@ -5205,22 +5334,20 @@ impl settings_controller::SettingsFormsPort for ProfileSettingsRouter {
+     }
+ 
+     async fn prepare_document(&self) -> Result<String, String> {
+         self.live.prepare_document().await
+     }
+ }
+ 
+ fn finish_dispatcher(
+     mut dispatcher: TypertGatewayDispatcher,
+     backend: Arc<BrowserBackend>,
+-    llm: Option<Arc<LlmRuntime>>,
+-    default_model: Option<Arc<dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig>>,
+ ) -> TypertGatewayDispatcher {
+     let settings_provider: Arc<dyn settings_controller::SettingsFormsPort> =
+         match &backend.profile_settings {
+             Some((namespaces, live)) => Arc::new(ProfileSettingsRouter {
+                 namespaces: namespaces.clone(),
+                 live: live.clone(),
+                 local: backend.settings.clone(),
+             }),
+             None => Arc::new(backend.settings.clone()),
+         };
+@@ -6191,21 +6318,21 @@ fn finish_dispatcher(
+                     let session = decode(&args, 0, "terminal/attach agentId")?;
+                     let id = decode(&args, 1, "terminal/attach id")?;
+                     backend
+                         .terminal_attach_stream(session, id, invocation)
+                         .await
+                 })
+             })
+         },
+     );
+ 
+-    let settings_llm = llm.clone().or_else(|| backend.profile_llm.clone());
++    let settings_llm = backend.profile_llm.clone();
+     register_unary(&mut dispatcher, "llm", "listProviders", vec![], {
+         let llm = settings_llm.clone();
+         Arc::new(move |_args, _invocation| {
+             let llm = llm.clone();
+             Box::pin(async move {
+                 let llm = llm.ok_or_else(|| internal("llm runtime is unavailable"))?;
+                 encode(llm.list_providers())
+             })
+         })
+     });
+@@ -6291,41 +6418,27 @@ fn finish_dispatcher(
+                 let session: String = decode(&args, 0, "skills/list sessionId")?;
+                 tokio::select! {
+                     biased;
+                     _ = invocation.signal.wait() => Err(failure("gateway/cancelled", "skill listing cancelled")),
+                     result = backend.list_skills(&session) => result,
+                 }
+             })
+         })
+     });
+     register_unary(&mut dispatcher, "session", "modelCatalog", vec![], {
+-        let model_registry: Arc<dyn LlmRegistryFacade> = match llm.clone() {
+-            Some(runtime) => Arc::new(RuntimeLlmRegistryFacade { runtime }),
+-            None => backend.model_registry.clone(),
+-        };
++        let model_registry = backend.model_registry.clone();
+         let browser_default_model = backend.default_model_service.clone();
+         Arc::new(move |_args, _invocation| {
+             let model_registry = model_registry.clone();
+-            let default_model = default_model.clone();
+             let browser_default_model = browser_default_model.clone();
+             Box::pin(async move {
+-                let default = match default_model {
+-                    Some(config) => {
+-                        let current = config.current_selection();
+-                        ModelSelection {
+-                            provider: current.provider,
+-                            model: current.model,
+-                            reasoning_effort: current.reasoning_effort,
+-                        }
+-                    }
+-                    None => browser_default_model.current_model(),
+-                };
++                let default = browser_default_model.current_model();
+                 encode(build_model_catalog(model_registry.as_ref(), &default).await)
+             })
+         })
+     });
+ 
+     register_unary(&mut dispatcher, "account", "getState", vec![], {
+         let backend = backend.clone();
+         Arc::new(move |_args, _invocation| {
+             let backend = backend.clone();
+             Box::pin(async move { backend.account.get_state().await.map_err(|e| internal(e)) })
+@@ -10187,23 +10300,38 @@ mod tests {
+                     text: dsh_llm_llm::units::u085b::types::LocalizedText::Literal(
+                         "fixture".into(),
+                     ),
+                     tone: dsh_llm_llm::units::u085b::types::LlmModelBadgeTone::Info,
+                 }),
+             }])
+         }
+ 
+         fn stream(
+             &self,
+-            _options: dsh_llm_llm::units::u085b::types::GenerateOptions,
++            options: dsh_llm_llm::units::u085b::types::GenerateOptions,
+         ) -> dsh_llm_llm::units::u085c::runtime::LlmStream {
+-            panic!("catalog test never streams")
++            use dsh_llm_llm::units::u085b::types::{ContentBlock, FinishReason, StreamChunk};
++
++            assert_eq!(options.provider, "fixture");
++            assert_eq!(options.model, "fixture-model");
++            Box::pin(dsh_prelude::futures::stream::iter([
++                Ok(StreamChunk::BlockStart { index: 0.0, block_type: "reasoning".into() }),
++                Ok(StreamChunk::ReasoningDelta { index: 0.0, text: "reasoning fixture".into() }),
++                Ok(StreamChunk::BlockEnd {
++                    index: 0.0,
++                    block: ContentBlock::Reasoning {
++                        text: "reasoning fixture".into(),
++                        extra: Default::default(),
++                    },
++                }),
++                Ok(StreamChunk::Finish { reason: FinishReason::Stop, replay_state: None }),
++            ]))
+         }
+     }
+ 
+     #[tokio::test]
+     async fn model_catalog_exposes_the_browser_hosts_executable_route() {
+         let root = labeled_root("model-catalog-browser-route");
+         let backend = browse_backend(&root.join("state"), None).await;
+         let route = backend.default_model.clone();
+         let dispatcher = compose_dispatcher_with_backend(backend);
+         let catalog = invoke(&dispatcher, "session", "modelCatalog", json!({}))
+@@ -10215,36 +10343,39 @@ mod tests {
+         assert_eq!(catalog["routableProviders"], json!([route.provider]));
+         assert_eq!(catalog["groups"][0]["models"][0]["id"], json!(route.model));
+         assert_eq!(catalog["failures"], json!([]));
+ 
+         std::fs::remove_dir_all(root).unwrap();
+     }
+ 
+     #[tokio::test]
+     async fn model_catalog_reads_live_default_and_projects_real_provider_data() {
+         let root = labeled_root("model-catalog-live-default");
+-        let backend = browse_backend(&root.join("state"), None).await;
+         let llm = Arc::new(LlmRuntime::new());
+         let adapter_handle = llm
+             .register_adapter(&["fixture".into()], Arc::new(CatalogAdapter))
+             .expect("fixture adapter registers");
+         let default_model = Arc::new(
+             dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig::new(
+                 "fixture", "alpha", None, None,
+             )
+             .expect("default model is valid"),
+         );
+-        let dispatcher = compose_dispatcher_with_backend_and_llm(
+-            backend,
+-            Some(llm),
+-            Some(default_model.clone()),
+-        );
++        let backend = BrowserBackend::open_with_options(
++            &root.join("state"),
++            BrowserBackendOptions {
++                profile_llm: Some(llm),
++                profile_default_model: Some(default_model.clone()),
++                ..Default::default()
++            },
++        ).await.unwrap();
++        let dispatcher = compose_dispatcher_with_backend(backend);
+ 
+         let first = invoke(&dispatcher, "session", "modelCatalog", json!({}))
+             .await
+             .expect("first catalog succeeds");
+         assert_eq!(first["default"]["model"], json!("alpha"));
+         assert_eq!(first["routableProviders"], json!(["fixture"]));
+         assert_eq!(first["groups"][0]["name"], json!("Fixture provider"));
+         assert_eq!(
+             first["groups"][0]["models"][0]["id"],
+             json!("fixture-model")
+@@ -10273,24 +10404,90 @@ mod tests {
+         let second = invoke(&dispatcher, "session", "modelCatalog", json!({}))
+             .await
+             .expect("second catalog succeeds");
+         assert_eq!(second["default"]["model"], json!("beta"));
+         assert_eq!(second["default"]["reasoningEffort"], json!("high"));
+ 
+         drop(adapter_handle);
+         std::fs::remove_dir_all(root).unwrap();
+     }
+ 
++    #[tokio::test]
++    async fn catalog_selection_routes_the_live_agent_and_persisted_request() {
++        let root = labeled_root("model-catalog-turn");
++        let llm = Arc::new(LlmRuntime::new());
++        let _adapter = llm
++            .register_adapter(&["fixture".into()], Arc::new(CatalogAdapter))
++            .unwrap();
++        let default = dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig::new(
++            "fixture", "alpha", None, None,
++        ).unwrap();
++        let backend = BrowserBackend::open_with_options(
++            &root.join("state"),
++            BrowserBackendOptions {
++                profile_llm: Some(llm),
++                profile_default_model: Some(Arc::new(default)),
++                ..Default::default()
++            },
++        ).await.unwrap();
++        let dispatcher = compose_dispatcher_with_backend(backend.clone());
++        let session = invoke(&dispatcher, "session", "create", json!({
++            "request": {"cwd": root.display().to_string()},
++        })).await.unwrap();
++        let session_id = session["sessionId"].as_str().unwrap();
++        let agent = CommandAgentResolver::resolve_agent(&backend.agent_host, session_id)
++            .await.unwrap();
++        let projection = || async {
++            backend.session_projections(SessionProjectionsRequest {
++                session_id: session_id.into(),
++            }).await.unwrap()["values"]["modelSelection"].clone()
++        };
++        let catalog = invoke(&dispatcher, "session", "modelCatalog", json!({})).await.unwrap();
++        assert_eq!(agent.current_model().unwrap().model, catalog["default"]["model"]);
++        let selection = invoke(&dispatcher, "session", "selectModel", json!({
++            "request": {
++                "sessionId": session_id,
++                "provider": "fixture",
++                "model": "fixture-model",
++            }
++        })).await.unwrap();
++        assert_eq!(projection().await["next"], selection["selected"]);
++
++        backend.session_prompt(SessionPromptRequest {
++            request_id: "request-model-selection".into(),
++            session_id: session_id.into(),
++            mode: dsh_api_session_controller::units::u003::wire::PromptMode::Queue,
++            content: vec![dsh_api_session_controller::units::u003::wire::PromptContentPart::Text {
++                text: "Use the selected model.".into(),
++            }],
++            client_time_zone: None,
++        }, None).await.unwrap();
++        let events = tokio::time::timeout(std::time::Duration::from_secs(5), async {
++            loop {
++                let (_, events) = backend.read_session(session_id).await.unwrap();
++                if events.iter().any(|event| event.kind == "turn/end") {
++                    break events;
++                }
++                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
++            }
++        }).await.expect("turn settled");
++        let context = events.iter().find(|event| event.kind == "request/context").unwrap();
++        assert_eq!(context.data["provider"], selection["selected"]["provider"]);
++        assert_eq!(context.data["model"], selection["selected"]["model"]);
++        assert!(events.iter().any(|event| event.kind == "assistant/message"
++            && event.data["message"]["content"][0]["text"] == "reasoning fixture"));
++        std::fs::remove_dir_all(root).unwrap();
++    }
++
+     #[tokio::test]
+     async fn discover_models_bridges_cancellation_and_uses_oracle_error_details() {
+         let root = labeled_root("model-catalog-discovery");
+-        let backend = browse_backend(&root.join("state"), None).await;
+         let llm = Arc::new(LlmRuntime::new());
+         let saw_cancelled = Arc::new(std::sync::atomic::AtomicBool::new(false));
+         let discover: dsh_llm_llm::units::u085c::runtime::ModelDiscoveryFn = {
+             let saw_cancelled = saw_cancelled.clone();
+             Arc::new(move |_request, signal| {
+                 let saw_cancelled = saw_cancelled.clone();
+                 Box::pin(async move {
+                     let cancelled = signal
+                         .as_ref()
+                         .map(|signal| signal.is_cancelled())
+@@ -10304,21 +10501,28 @@ mod tests {
+                     Err(dsh_llm_llm::units::u085c::error::LlmError::new(
+                         "discovery exploded",
+                         "DISCOVERY",
+                     ))
+                 })
+             })
+         };
+         let discovery_handle = llm
+             .register_model_discovery("fixture-settings", discover)
+             .expect("discovery registers");
+-        let dispatcher = compose_dispatcher_with_backend_and_llm(backend, Some(llm), None);
++        let backend = BrowserBackend::open_with_options(
++            &root.join("state"),
++            BrowserBackendOptions {
++                profile_llm: Some(llm),
++                ..Default::default()
++            },
++        ).await.unwrap();
++        let dispatcher = compose_dispatcher_with_backend(backend);
+ 
+         let cancelled = dispatcher
+             .invoke(InvokeRemoteRequest {
+                 namespace: "llm".into(),
+                 method: "discoverModels".into(),
+                 args: object(json!({
+                     "settingsNs": "fixture-settings",
+                     "request": {"provider": "fixture"}
+                 })),
+                 uplink_window: None,
+diff --git a/rust/apps/web/src/permission_plane.rs b/rust/apps/web/src/permission_plane.rs
+index 1c23e2bf9..f888e376d 100644
+--- a/rust/apps/web/src/permission_plane.rs
++++ b/rust/apps/web/src/permission_plane.rs
+@@ -5,32 +5,40 @@ use dsh_core_agent::LiveAgentRegistry;
+ use dsh_core_session::units::u023a::{LiveSession, SessionEventInput};
+ use dsh_interaction_commands::units::u007c::{
+     CommandDefinition, CommandDefinitionId, CommandHandler, CommandInputDescriptor,
+     CommandInvocation, CommandRegistration, CommandResult, CommandRuntime,
+ };
+ use dsh_interaction_permission_presets::units::u006b::types::{
+     PERMISSION_COMMAND_DEFINITION_ID, PERMISSION_COMMAND_NAME, PERMISSIONS_PROJECTION_KEY,
+     PERMISSIONS_STATE_VERSION,
+ };
+ use dsh_interaction_permission_presets::units::u006b::{
+-    ApprovalPolicy, CommandOutcome, MemorySession, PermissionPresetService,
++    ApprovalPolicy, CommandOutcome, LiveSessions, MemorySession, PermissionPresetService,
+     PermissionProjectionState, PermissionSession, SessionEventView, apply_permission_event,
+     wire_view,
+ };
+ use dsh_interaction_user_approval::units::u009c::{
+     ApprovalAgent, ApprovalPolicy as LiveApprovalPolicy, ApprovalService,
+ };
+ use dsh_prelude::async_trait;
+ use dsh_prelude::serde_json::{self, Value};
+ use dsh_session_session_projection::integration::SessionProjectionRuntime;
+ use dsh_session_session_projection::units::u038a::{ProjectionEvent, SessionProjection};
+ 
++pub(crate) struct BackendLiveSessions(pub std::sync::Weak<crate::backend::BrowserBackend>);
++
++impl LiveSessions for BackendLiveSessions {
++    fn get(&self, id: &SessionId) -> Option<Arc<dyn PermissionSession>> {
++        self.0.upgrade()?.live_permission_session(id)
++    }
++}
++
+ pub(crate) struct LivePermissionSession {
+     session: LiveSession,
+     projections: Arc<SessionProjectionRuntime>,
+ }
+ 
+ impl LivePermissionSession {
+     pub(crate) fn new(session: LiveSession, projections: Arc<SessionProjectionRuntime>) -> Self {
+         Self {
+             session,
+             projections,
+diff --git a/rust/apps/web/src/workspace_changes.rs b/rust/apps/web/src/workspace_changes.rs
+new file mode 100644
+index 000000000..a729bb8de
+--- /dev/null
++++ b/rust/apps/web/src/workspace_changes.rs
+@@ -0,0 +1,149 @@
++use std::sync::{Arc, Weak};
++
++use dsh_cordis::{Context, Plugin};
++use dsh_core_agent::Agent;
++use dsh_core_session::units::u023a::LiveSession;
++use dsh_core_tools::units::u022a::ToolRegistry;
++use dsh_deliverables_workspace_changes::units::u040a::plugin::ApplyDependencies;
++use dsh_deliverables_workspace_changes::units::u040a::{
++    Cancellation, Config, SessionHeaderFacts, WORKSPACE_CHANGES_EVENT, WorkspaceChangeEmitter,
++    WorkspaceChangesRegistry, apply, validate_config,
++};
++use dsh_prelude::{
++    anyhow::{Result, anyhow},
++    async_trait,
++    serde_json::{Value, from_value, json},
++};
++use dsh_vendor_loader::units::u101b::NativeFactory;
++
++pub struct WorkspaceChangesFactory;
++
++impl NativeFactory for WorkspaceChangesFactory {
++    fn required_services(&self) -> &[String] {
++        &[]
++    }
++
++    fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
++        let config = if config.is_null() {
++            Config::default()
++        } else {
++            from_value(config)?
++        };
++        validate_config(&config).map_err(|error| anyhow!(error))?;
++        Ok(Arc::new(WorkspaceChangesPlugin(config)))
++    }
++}
++
++struct WorkspaceChangesPlugin(Config);
++
++#[async_trait]
++impl Plugin for WorkspaceChangesPlugin {
++    fn name(&self) -> &'static str {
++        "workspace-changes"
++    }
++
++    async fn apply(&self, ctx: &Context) -> Result<()> {
++        let lifetime = Cancellation::default();
++        let registry = Arc::new(
++            apply(
++                &self.0,
++                ApplyDependencies {
++                    temp_root: std::env::temp_dir().to_string_lossy().into_owned(),
++                    warn: Arc::new(|message| tracing::warn!("{message}")),
++                    info: Arc::new(|message| tracing::info!("{message}")),
++                },
++                &lifetime,
++            )
++            .await
++            .map_err(|error| anyhow!(error))?,
++        );
++        ctx.provide("workspaceChanges", registry.clone())?;
++        ctx.effect(move || async move {
++            lifetime.cancel();
++            registry.dispose_all().await;
++        })?;
++        Ok(())
++    }
++}
++
++struct SessionEmitter(Weak<Agent>);
++
++#[async_trait]
++impl WorkspaceChangeEmitter for SessionEmitter {
++    async fn append_workspace_changes(&self, turn: u64) -> Option<u64> {
++        let agent = self.0.upgrade()?;
++        match agent.append_event(WORKSPACE_CHANGES_EVENT, json!({ "turn": turn })) {
++            Ok(event) => Some(event.seq.get()),
++            Err(error) => {
++                tracing::warn!(%error, "workspace change announcement failed");
++                None
++            }
++        }
++    }
++}
++
++pub(crate) fn observe_session(
++    registry: Arc<WorkspaceChangesRegistry>,
++    agent: &Arc<Agent>,
++    session: &LiveSession,
++    current_cwd: String,
++) -> u64 {
++    let header = session.header();
++    let id = header.id;
++    let facts = SessionHeaderFacts {
++        cwd: header.cwd,
++        origin: header.origin.map(|_| "subagent".to_owned()),
++        delegation_depth: header.delegation_depth,
++    };
++    let emitter = Arc::new(SessionEmitter(Arc::downgrade(agent)));
++    let cwd = std::sync::Mutex::new(current_cwd);
++    session.observe(Arc::new(move |event| {
++        let turn = || event.data.get("turn").and_then(Value::as_u64);
++        match event.kind.as_str() {
++            "turn/start" => {
++                if let Some(turn) = turn() {
++                    registry.turn_start(
++                        id.as_str(),
++                        &facts,
++                        Some(cwd.lock().expect("workspace cwd poisoned").clone()),
++                        turn,
++                        emitter.clone(),
++                    );
++                }
++            }
++            "workspace-root/change" => {
++                if let Some(path) = event.data.get("cwd").and_then(Value::as_str) {
++                    *cwd.lock().expect("workspace cwd poisoned") = path.to_owned();
++                    registry.workspace_root_changed(id.as_str(), path);
++                }
++            }
++            "tool/result" => {
++                if let Some(turn) = turn() {
++                    registry.observe_tool_result(id.as_str(), turn, event.seq.get() as i64);
++                }
++            }
++            "turn/end" => {
++                if let Some(turn) = turn() {
++                    registry.turn_end(id.as_str(), turn);
++                }
++            }
++            _ => {}
++        }
++    }))
++}
++
++pub(crate) fn install_worker_intents(
++    tools: &ToolRegistry,
++    registry: Arc<WorkspaceChangesRegistry>,
++) {
++    tools.install_mirrored_file_intent_handler(Arc::new(move |agent, path| {
++        let registry = registry.clone();
++        Box::pin(async move {
++            if std::path::Path::new(&path).is_absolute() {
++                registry
++                    .capture_session_intent(agent.id().as_str(), path)
++                    .await;
++            }
++        })
++    }));
++}
+diff --git a/rust/crates/client/web/src/browser_app.rs b/rust/crates/client/web/src/browser_app.rs
+index 92dbfe45a..5dfb7958b 100644
+--- a/rust/crates/client/web/src/browser_app.rs
++++ b/rust/crates/client/web/src/browser_app.rs
+@@ -1216,30 +1216,32 @@ struct SidebarBrowserState {
+ /// surface as a keyed contribution to `sidebar.right.pane.tab`; the browser shell
+ /// keeps the same closed surface set as a typed enum rather than loose strings.
+ #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+ enum RightDockTabKind {
+     #[default]
+     Guide,
+     Files,
+     Terminal,
+     Browser,
+     Plan,
++    ChangesReview,
+ }
+ 
+ impl RightDockTabKind {
+     fn as_str(self) -> &'static str {
+         match self {
+             RightDockTabKind::Guide => "guide",
+             RightDockTabKind::Files => "files",
+             RightDockTabKind::Terminal => "terminal",
+             RightDockTabKind::Browser => "browser",
+             RightDockTabKind::Plan => "plan",
++            RightDockTabKind::ChangesReview => "changes-review",
+         }
+     }
+ }
+ 
+ /// Read-only plan document opened in the right dock. Oracle PlanPreview resolves
+ /// the submitted plan through the `plan` resource or the temporary review params;
+ /// the browser shell carries the already projected markdown on the tab itself.
+ #[derive(Clone, Debug, Default, PartialEq, Eq)]
+ struct SidebarPlanState {
+     /// Stable seam identity: `call:<callId>` for logged plans, `review:<key>` for
+@@ -1253,20 +1255,29 @@ struct SidebarPlanState {
+ struct RightSidebarTab {
+     id: String,
+     kind: RightDockTabKind,
+     /// Docked column: 0 is the root pane, 1 the split pane to its right.
+     pane: u8,
+     title: String,
+     files: Option<SidebarFilesState>,
+     terminal: Option<SidebarTerminalState>,
+     browser: Option<SidebarBrowserState>,
+     plan: Option<SidebarPlanState>,
++    changes_review: Option<SidebarChangesReview>,
++}
++
++#[derive(Clone, Debug, PartialEq, Eq)]
++struct SidebarChangesReview {
++    session: String,
++    seq: i64,
++    summary: std::sync::Arc<Value>,
++    index: usize,
+ }
+ 
+ /// Pointer-opened tab menu state. The oracle context-menu service resolves the
+ /// same three row identities (`close`, `others`, `right`) against the pane the
+ /// gesture came from.
+ #[derive(Clone, Debug, PartialEq)]
+ struct RightbarTabMenuState {
+     tab_id: String,
+     pane: u8,
+     x: f64,
+@@ -5296,20 +5307,27 @@ fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
+             let title_session = session.clone();
+             let display_title = session_display_title(&title_session, &locale.get_untracked());
+             let context_title = display_title.clone();
+             let rename_title = display_title.clone();
+             let action_title = display_title.clone();
+             let blank = session.blank;
+             let running = session.running;
+             let updated_at = session.updated_at;
+             let archived = archived_ids.iter().any(|id| id == &session.id);
+             let pinned = pinned_ids.iter().any(|id| id == &session.id);
++            let approval_session = session.id.clone();
++            let awaiting_approval = Memo::new(move |_| {
++                !archived && state.pending_interactions.with(|items| items.iter().any(|item| {
++                    matches!(item, BrowserPendingInteraction::Approval(approval)
++                        if approval.agent_id == approval_session)
++                }))
++            });
+             view! {
+               <div class=move || {
+                   let selected = state.session_id.get().as_deref() == Some(selected_id.as_str());
+                   let menu_open = state.session_menu.get().is_some_and(|menu| menu.session_id == selected_id);
+                   match (selected, menu_open, archived) {
+                     (true, true, true) => "wr-sessionRow wr-selected wr-menuOpen wr-archived",
+                     (true, true, false) => "wr-sessionRow wr-selected wr-menuOpen",
+                     (true, false, true) => "wr-sessionRow wr-selected wr-archived",
+                     (true, false, false) => "wr-sessionRow wr-selected",
+                     (false, true, true) => "wr-sessionRow wr-menuOpen wr-archived",
+@@ -5337,35 +5355,45 @@ fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
+                 on:keydown=move |event| {
+                   if (event.key() == "Enter" || event.key() == " ") && !key_session.is_empty() {
+                     event.prevent_default();
+                     if archived {
+                       state.notice.set(Some(copy_value(&state.locale.get_untracked(), "workspace:toast.archivedNotOpenable")));
+                     } else {
+                       select_session(state, key_session.clone());
+                     }
+                   }
+                 }>
+-                <span class="wr-slot">{(!archived && running).then(|| state_dot("ongoing"))}</span>
++                <span class="wr-slot" aria-label=move || awaiting_approval.get().then(|| copy_value(&locale.get(), "workspace:status.waitingApproval"))>
++                  {move || if awaiting_approval.get() {
++                    Some(state_dot("warning"))
++                  } else {
++                    (!archived && running).then(|| state_dot("ongoing"))
++                  }}
++                </span>
+                 <span class="wr-title" on:dblclick=move |event| {
+                   if blank || archived {
+                     return;
+                   }
+                   event.stop_propagation();
+                   state.rename_dialog.set(Some(RenameDialogState {
+                     session_id: rename_id.clone(),
+                     draft: rename_title.clone(),
+                     busy: false,
+                     error: None,
+                   }));
+                 }>{display_title.clone()}</span>
+                 {(!blank).then(|| view! {
+-                  <span class="wr-rowResting"><span class="wr-time wr-timestamp">{move || relative_time_label(updated_at, &locale.get())}</span>{(pinned && !archived).then(|| view! { <span class="wr-pinIndicator" role="img" aria-label=move || copy_value(&locale.get(), "workspace:row.pinned") title=move || copy_value(&locale.get(), "workspace:row.pinned")>{pin_icon(14)}</span> })}</span>
++                  <span class="wr-rowResting"><span class=move || if awaiting_approval.get() { "wr-time" } else { "wr-time wr-timestamp" } aria-hidden=move || awaiting_approval.get().then_some("true")>{move || if awaiting_approval.get() {
++                    copy_value(&locale.get(), "workspace:status.compact.approval")
++                  } else {
++                    relative_time_label(updated_at, &locale.get())
++                  }}</span>{(pinned && !archived).then(|| view! { <span class="wr-pinIndicator" role="img" aria-label=move || copy_value(&locale.get(), "workspace:row.pinned") title=move || copy_value(&locale.get(), "workspace:row.pinned")>{pin_icon(14)}</span> })}</span>
+                   <span class="wr-rowActions" on:click=move |event| event.stop_propagation()><button type="button" class="wr-iconButton" aria-label=move || copy_value(&locale.get(), "workspace:actions.session.aria") aria-haspopup="menu" on:click=move |event| {
+                     event.stop_propagation();
+                     if action_id.is_empty() {
+                       return;
+                     }
+                     let title = action_title.clone();
+                     if state.session_menu.get_untracked().is_some_and(|menu| menu.session_id == action_id) {
+                       state.session_menu.set(None);
+                     } else {
+                       open_session_menu(state, action_id.clone(), title, f64::from(event.client_x()), f64::from(event.client_y()) + 12.0);
+@@ -7663,20 +7691,216 @@ fn bash_tool_row_view(state: ShellState, call: BrowserToolRow, locale: &str) ->
+         vec![
+             ("data-tool", call.name.clone()),
+             ("data-state", row_state.to_owned()),
+             ("data-variant", "bash".to_owned()),
+         ],
+         expandable,
+         build_body,
+     ))
+ }
+ 
++#[component]
++fn WorkspaceFileDiff(session: String, seq: i64, index: usize, locale: Locale, preview: bool) -> impl IntoView {
++    let diff = LocalResource::new(move || {
++        let session = session.clone();
++        async move { unary_call("workspaceChanges/diff", json!({ "sessionId": session, "seq": seq, "index": index })).await }
++    });
++    let label = move |key| MessageCatalog::new(locale).text("deliverables", key);
++    move || {
++        let notice = |key| view! { <p class="tm-diffNotice">{label(key)}</p> }.into_any();
++        let data = match diff.get() {
++            None => return notice("diff.loading"),
++            Some(Err(_)) => return notice("diff.error"),
++            Some(Ok(data)) => data,
++        };
++        match data.get("kind").and_then(Value::as_str) {
++            Some("binary") => return notice("diff.binary"),
++            Some("oversized") => return notice("diff.oversized"),
++            Some("text") => {}
++            _ => return notice("diff.missing"),
++        }
++        let status = if data["before"] == false { Some("diff.created") }
++            else if data["after"] == false { Some("diff.deleted") }
++            else if data["coarse"] == true { Some("diff.coarse") }
++            else { None };
++        let mut rows = Vec::new();
++        let max_lines = if preview { 60 } else { 5_000 };
++        for hunk in data["hunks"].as_array().into_iter().flatten() {
++            let mut old = hunk["oldStart"].as_u64().unwrap_or_default();
++            let mut new = hunk["newStart"].as_u64().unwrap_or_default();
++            for line in hunk["lines"].as_array().into_iter().flatten().filter_map(Value::as_str) {
++                if rows.len() > max_lines { break; }
++                let (left, right, kind) = match line.as_bytes().first() {
++                    Some(b'+') => { new += 1; (None, Some(new - 1), "added") }
++                    Some(b'-') => { old += 1; (Some(old - 1), None, "deleted") }
++                    _ => { old += 1; new += 1; (Some(old - 1), Some(new - 1), "context") }
++                };
++                rows.push(view! {
++                    <div class="tm-diffLine" data-diff-kind=kind>
++                        <span>{left}</span><span>{right}</span><code>{line.to_owned()}</code>
++                    </div>
++                });
++            }
++            if rows.len() > max_lines { break; }
++        }
++        let truncated = rows.len() > max_lines;
++        rows.truncate(max_lines);
++        view! {
++            {(!preview).then(|| status.map(notice)).flatten()}
++            {rows.is_empty().then(|| notice("diff.unchanged"))}
++            <div class="tm-diffLines">{rows}</div>
++            {truncated.then(|| view! { <p class="tm-diffNotice">{label("diff.truncated").replace("{count}", &max_lines.to_string())}</p> })}
++        }.into_any()
++    }
++}
++
++#[component]
++fn WorkspaceChangesTarget(
++    state: ShellState,
++    locale: Locale,
++    review: SidebarChangesReview,
++    title: String,
++    aria_label: String,
++    #[prop(optional)] header: bool,
++    preview_path: Option<String>,
++    children: Children,
++) -> impl IntoView {
++    let generation = RwSignal::new(0_u64);
++    let position = RwSignal::new(None::<(f64, f64, f64)>);
++    let dismiss = move || {
++        generation.update(|value| *value += 1);
++        position.set(None);
++    };
++    let session = review.session.clone();
++    let seq = review.seq;
++    let index = review.index;
++    let can_preview = preview_path.is_some();
++    view! {
++        <button
++            type="button"
++            class=if header { "tm-changesHeader" } else { "tm-changesRow" }
++            data-diff-previewable=can_preview.then_some("")
++            aria-label=aria_label
++            on:mouseenter=move |event: web_sys::MouseEvent| {
++                if !can_preview { return; }
++                let Some(anchor) = event.current_target().and_then(|target| target.dyn_into::<web_sys::Element>().ok()) else { return };
++                let token = generation.get_untracked().wrapping_add(1);
++                generation.set(token);
++                wasm_bindgen_futures::spawn_local(async move {
++                    gloo_timers::future::TimeoutFuture::new(500).await;
++                    if generation.try_get_untracked() != Some(token) { return; }
++                    let Some(window) = web_sys::window() else { return };
++                    let rect = anchor.get_bounding_client_rect();
++                    let width = window.inner_width().ok().and_then(|value| value.as_f64()).unwrap_or(0.0);
++                    let height = window.inner_height().ok().and_then(|value| value.as_f64()).unwrap_or(0.0);
++                    let below = rect.bottom() + 6.0;
++                    let top = if height - below < 265.0 && rect.top() > 271.0 { rect.top() - 271.0 } else { below.min((height - 265.0).max(8.0)) };
++                    position.set(Some((rect.left().max(8.0), top, rect.width().min((width - rect.left() - 8.0).max(0.0)))));
++                });
++            }
++            on:mouseleave=move |_| dismiss()
++            on:keydown=move |event: web_sys::KeyboardEvent| { if event.key() == "Escape" { dismiss(); } }
++            on:click=move |_| { dismiss(); open_changes_review(state, title.clone(), review.clone()); }
++        >{children()}</button>
++        {move || position.get().map(|(left, top, width)| {
++            let path = preview_path.clone();
++            let session = session.clone();
++            view! { <Portal>
++                <div class="tm-changesPreview" data-changes-diff-preview="" style:left=format!("{left}px") style:top=format!("{top}px") style:width=format!("{width}px")>
++                    <div class="tm-diffPath">{path.clone()}</div>
++                    <WorkspaceFileDiff session=session.clone() seq=seq index=index locale=locale preview=true/>
++                </div>
++            </Portal> }
++        })}
++    }
++}
++
++#[component]
++fn WorkspaceChangesCard(state: ShellState, turn: u64, sequence: i64, locale: Locale) -> impl IntoView {
++    let coordinate = Memo::new(move |_| {
++        let session = state.session_id.get()?;
++        let last_assistant = state.browser_transcript.with(|projection| projection.rows.iter().rev().find_map(|row| {
++            match row {
++                BrowserChatRow::Assistant(row) if row.turn == turn && !row.streaming => Some(row.seq as i64),
++                _ => None,
++            }
++        }));
++        if last_assistant != Some(sequence) {
++            return None;
++        }
++        state.transcript_events.with(|events| events.iter().rev()
++            .find(|event| event.event_type == "workspace/changes"
++                && event.data.get("turn").and_then(Value::as_u64) == Some(turn))
++            .map(|event| (session, event.seq)))
++    });
++    let summary = LocalResource::new(move || {
++        let coordinate = coordinate.get();
++        async move {
++            let (session, seq) = coordinate?;
++            unary_call("workspaceChanges/summary", json!({ "sessionId": session, "seq": seq })).await.ok()
++        }
++    });
++    move || {
++        let (session, seq) = coordinate.get()?;
++        let summary = summary.get()?.filter(|summary| summary.get("total").and_then(Value::as_u64).is_some_and(|count| count > 0))?;
++        let catalog = MessageCatalog::new(locale);
++        let count = summary.get("total").and_then(Value::as_u64).unwrap_or_default();
++        let single = (count == 1).then(|| summary.pointer("/files/0/display").and_then(Value::as_str).map(str::to_owned)).flatten();
++        let title = if count == 1 {
++            let path = summary.pointer("/files/0/path").and_then(Value::as_str)?;
++            let basename = path.rsplit(['/', '\\']).next().unwrap_or(path);
++            catalog.text("deliverables", "changes.singleTitle").replace("{name}", basename)
++        } else {
++            catalog.text("deliverables", "changes.title").replace("{count}", &count.to_string())
++        };
++        let added = summary.get("added").and_then(Value::as_u64).unwrap_or_default();
++        let deleted = summary.get("deleted").and_then(Value::as_u64).unwrap_or_default();
++        let added = catalog.text("deliverables", "changes.added").replace("{count}", &added.to_string());
++        let deleted = catalog.text("deliverables", "changes.deleted").replace("{count}", &deleted.to_string());
++        let review_title = catalog.text("deliverables", "review.title").replace("{turn}", &turn.to_string());
++        let aria_label = single.as_ref().map_or_else(
++            || catalog.text("deliverables", "changes.openReview"),
++            |display| catalog.text("deliverables", "changes.viewDiff").replace("{name}", display),
++        );
++        let preview_hint = catalog.text("deliverables", "presented.preview");
++        let review = SidebarChangesReview { session, seq, summary: std::sync::Arc::new(summary), index: 0 };
++        let header_review = review.clone();
++        let rows = if single.is_none() {
++            review.summary["files"].as_array().into_iter().flatten().enumerate().filter_map(|(index, file)| {
++                let display = file["display"].as_str()?.to_owned();
++                let aria_label = catalog.text("deliverables", "changes.viewDiff").replace("{name}", &display);
++                let review = SidebarChangesReview { index, ..review.clone() };
++                let plus = catalog.text("deliverables", "changes.added").replace("{count}", &file["added"].to_string());
++                let minus = catalog.text("deliverables", "changes.deleted").replace("{count}", &file["deleted"].to_string());
++                Some(view! {
++                    <WorkspaceChangesTarget state=state locale=locale review=review title=review_title.clone() aria_label=aria_label preview_path=Some(display.clone())>
++                        <span class="tm-changesTitle">{display}</span><span class="tm-changesCounts"><span>{plus}</span><span>{minus}</span></span>
++                    </WorkspaceChangesTarget>
++                })
++            }).collect::<Vec<_>>()
++        } else { Vec::new() };
++        Some(view! {
++            <div class="tm-changesCard" data-workspace-changes="">
++                <WorkspaceChangesTarget state=state locale=locale review=header_review title=review_title aria_label=aria_label header=true preview_path=single>
++                    <span class="tm-changesIcon" aria-hidden="true">{file_icon(18)}</span>
++                    <span class="tm-changesText">
++                        <span class="tm-changesTitle">{title}</span>
++                        <span class="tm-changesCounts"><span>{added}</span><span>{deleted}</span></span>
++                        <span class="tm-changesPreviewHint">{preview_hint}</span>
++                    </span>
++                </WorkspaceChangesTarget>
++                {rows}
++            </div>
++        })
++    }
++}
++
+ #[component]
+ fn BrowserChatRowView(
+     state: ShellState,
+     row: BrowserChatRow,
+     locale: Locale,
+     detailed_usage: bool,
+     #[prop(default = Vec::new())] turn_plans: Vec<(String, String, String)>,
+ ) -> impl IntoView {
+     match row {
+         BrowserChatRow::User(row) => {
+@@ -7725,20 +7949,21 @@ fn BrowserChatRowView(
+                             true,
+                             build_body,
+                         );
+                         let think_turn = row.turn;
+                         view! {
+                             <div hidden=move || state.collapsed_turns.get().contains(&think_turn)>{disclosure}</div>
+                         }
+                     })}
+                     <div class="tm-assistantText"><Markdown source=row.text.clone()/></div>
+                     {interrupted.then(|| view! { <span class="tm-stopped">{chat_t(locale, "message.stopped")}</span> })}
++                    {sequence.map(|sequence| view! { <WorkspaceChangesCard state=state turn=turn sequence=sequence locale=locale/> })}
+                     <div class="tm-assistantActionRow">{move || {
+                         view! { <BrowserMessageActions state=state text=row.text.clone() time_ms=row.time_ms assistant=true locale=locale sequence=sequence branch=branch.get()/> }
+                     }}</div>
+                     {usage.and_then(|usage| detailed_usage.then(|| view! { <div class="tt-actions"><BrowserUsagePanel usage=usage locale=locale/></div> }))}
+                 </div>
+             }.into_any()
+         }
+         BrowserChatRow::Tool(row) => {
+             let question_call = (row.name == "ask_user_question").then(|| row.call_id.clone());
+             let tool_row = generic_tool_row_view(state, row.clone(), &locale.code());
+@@ -12057,20 +12282,21 @@ fn focus_model_menu() {
+ fn guide_sidebar_tab(locale: &str, pane: u8) -> RightSidebarTab {
+     RightSidebarTab {
+         id: format!("guide-{}", Uuid::new_v4()),
+         kind: RightDockTabKind::Guide,
+         pane,
+         title: copy_value(locale, "sidebarRight:tab.guide.title"),
+         files: None,
+         terminal: None,
+         browser: None,
+         plan: None,
++        changes_review: None,
+     }
+ }
+ 
+ fn seed_rightbar_if_empty(state: ShellState) {
+     if state
+         .rightbar_tabs
+         .get_untracked()
+         .iter()
+         .all(|tab| tab.pane != 0)
+     {
+@@ -12967,20 +13193,21 @@ fn open_sidebar_kind(state: ShellState, kind: RightDockTabKind) {
+             status: "loading".to_owned(),
+             title: copy_value(&locale, "sidebarTerminal:title"),
+             ..SidebarTerminalState::default()
+         }),
+         browser: (kind == RightDockTabKind::Browser).then(|| SidebarBrowserState {
+             status: "start".to_owned(),
+             sandboxed: true,
+             ..SidebarBrowserState::default()
+         }),
+         plan: None,
++        changes_review: None,
+     };
+     let active = active_id_for_pane(state, pane);
+     state.rightbar_tabs.update(|tabs| {
+         let replacement = active.as_ref().and_then(|active_id| {
+             tabs.iter().position(|tab| {
+                 tab.id == *active_id && tab.pane == pane && tab.kind == RightDockTabKind::Guide
+             })
+         });
+         if let Some(index) = replacement {
+             tabs[index] = tab.clone();
+@@ -13028,38 +13255,109 @@ fn open_plan_preview(state: ShellState, identity: String, title: String, markdow
+         },
+         title: title.clone(),
+         files: None,
+         terminal: None,
+         browser: None,
+         plan: Some(SidebarPlanState {
+             identity,
+             title,
+             markdown,
+         }),
++        changes_review: None,
+     };
+     let pane = tab.pane;
+     let active = active_id_for_pane(state, pane);
+     state.rightbar_tabs.update(|tabs| {
+         let replacement = active.as_ref().and_then(|active_id| {
+             tabs.iter().position(|tab| {
+                 tab.id == *active_id && tab.pane == pane && tab.kind == RightDockTabKind::Guide
+             })
+         });
+         if let Some(index) = replacement {
+             tabs[index] = tab.clone();
+         } else if tabs.len() < MAX_SIDEBAR_TABS {
+             tabs.push(tab.clone());
+         }
+     });
+     set_active_tab(state, pane, Some(id));
+ }
+ 
++fn open_changes_review(state: ShellState, title: String, review: SidebarChangesReview) {
++    expand_rightbar(state);
++    if let Some(existing) = state.rightbar_tabs.get_untracked().into_iter().find(|tab| {
++        tab.changes_review.as_ref().is_some_and(|open| open.session == review.session && open.seq == review.seq)
++    }) {
++        update_rightbar_tab(state, &existing.id, |tab| tab.changes_review = Some(review));
++        set_active_tab(state, existing.pane, Some(existing.id));
++        return;
++    }
++    let pane = if state.rightbar_split.get_untracked() { state.rightbar_focused_pane.get_untracked() } else { 0 };
++    let id = format!("changes-review-{}", Uuid::new_v4());
++    let tab = RightSidebarTab {
++        id: id.clone(),
++        kind: RightDockTabKind::ChangesReview,
++        pane,
++        title,
++        files: None,
++        terminal: None,
++        browser: None,
++        plan: None,
++        changes_review: Some(review),
++    };
++    let active = active_id_for_pane(state, pane);
++    state.rightbar_tabs.update(|tabs| {
++        let replacement = tabs.iter().position(|tab| {
++            active.as_ref() == Some(&tab.id) && tab.pane == pane && tab.kind == RightDockTabKind::Guide
++        });
++        if let Some(index) = replacement { tabs[index] = tab; }
++        else if tabs.len() < MAX_SIDEBAR_TABS { tabs.push(tab); }
++    });
++    if state.rightbar_tabs.with_untracked(|tabs| tabs.iter().any(|tab| tab.id == id)) {
++        set_active_tab(state, pane, Some(id));
++    }
++}
++
++#[component]
++fn RightbarChangesReview(state: ShellState, tab_id: String) -> impl IntoView {
++    let current_id = tab_id.clone();
++    let review = Memo::new(move |_| state.rightbar_tabs.with(|tabs| {
++        tabs.iter().find(|tab| tab.id == current_id)?.changes_review.clone()
++    }));
++    move || {
++        let review = review.get()?;
++        let locale = Locale::from_tag(&state.locale.get()).unwrap_or_default();
++        let label = MessageCatalog::new(locale).text("deliverables", "review.selectFile");
++        let entries = review.summary["files"].as_array()?;
++        let selected = review.index;
++        let select_id = tab_id.clone();
++        let options = entries.iter().enumerate().filter_map(|(index, file)| {
++            let display = file["display"].as_str()?.to_owned();
++            Some(view! { <option value=index.to_string() selected=index == selected>{display}</option> })
++        }).collect::<Vec<_>>();
++        Some(view! {
++            <div class="tm-changesReview" data-changes-review="">
++                <div class="tm-changesReviewHeader">
++                    {file_icon(16)}
++                    <select aria-label=label on:change=move |event| {
++                        if let Ok(index) = event_target_value(&event).parse() {
++                            update_rightbar_tab(state, &select_id, |tab| {
++                                if let Some(review) = &mut tab.changes_review { review.index = index; }
++                            });
++                        }
++                    }>{options}</select>
++                </div>
++                <WorkspaceFileDiff session=review.session seq=review.seq index=selected locale=locale preview=false/>
++            </div>
++        })
++    }
++}
++
+ fn strip_terminal_ansi(input: &str) -> String {
+     let mut output = String::with_capacity(input.len());
+     let mut chars = input.chars().peekable();
+     while let Some(ch) = chars.next() {
+         if ch != '\u{1b}' {
+             output.push(ch);
+             continue;
+         }
+         match chars.next() {
+             Some('[') => {
+@@ -14467,21 +14765,21 @@ fn RightSidebarTabButton(state: ShellState, tab: RightSidebarTab) -> impl IntoVi
+         }
+         on:keydown=move |event: web_sys::KeyboardEvent| rightbar_tab_keydown(state, pane, key_id.clone(), event)
+         on:auxclick=move |event: web_sys::MouseEvent| {
+           if event.button() == 1 {
+             event.prevent_default();
+             event.stop_propagation();
+             close_rightbar_tab(state, aux_id.clone());
+           }
+         }
+       >
+-        <div class="rs-tabTitle"><span class="rs-tabIcon">{match tab.kind { RightDockTabKind::Guide => compass_icon(15, "rs-tabCompass").into_any(), RightDockTabKind::Files => folder_icon(15).into_any(), RightDockTabKind::Terminal => api_variant_icon(16).into_any(), RightDockTabKind::Browser => guide_browser_artwork(15).into_any(), RightDockTabKind::Plan => plan_file_icon(15).into_any() }}</span>{move || {
++        <div class="rs-tabTitle"><span class="rs-tabIcon">{match tab.kind { RightDockTabKind::Guide => compass_icon(15, "rs-tabCompass").into_any(), RightDockTabKind::Files => folder_icon(15).into_any(), RightDockTabKind::Terminal => api_variant_icon(16).into_any(), RightDockTabKind::Browser => guide_browser_artwork(15).into_any(), RightDockTabKind::Plan => plan_file_icon(15).into_any(), RightDockTabKind::ChangesReview => file_icon(15).into_any() }}</span>{move || {
+           let current = state.rightbar_tabs.get().into_iter().find(|candidate| candidate.id == title_tab_id).unwrap_or_else(|| title_tab.clone());
+           if current.kind != RightDockTabKind::Terminal {
+             return view! { <span class="rs-tabTitleText">{current.title.clone()}</span> }.into_any();
+           }
+           let terminal = current.terminal.clone().unwrap_or_default();
+           let agent_control = terminal.origin == "agent" && terminal.control == "agent";
+           let sandbox_hint = terminal.sandbox_mode.as_deref().and_then(|mode| match mode {
+             "read-only" => Some(copy_value(&locale.get(), "sidebarTerminal:badge.readOnlyHint")),
+             "workspace-write" => Some(copy_value(&locale.get(), "sidebarTerminal:badge.workspaceWriteHint")),
+             _ => None,
+@@ -14546,20 +14844,21 @@ fn rightbar_body(state: ShellState, tab: RightSidebarTab) -> AnyView {
+         RightDockTabKind::Files => {
+             view! { <RightbarFiles state=state tab_id=tab.id.clone()/> }.into_any()
+         }
+         RightDockTabKind::Terminal => {
+             view! { <RightbarTerminal state=state tab_id=tab.id.clone()/> }.into_any()
+         }
+         RightDockTabKind::Browser => {
+             view! { <RightbarBrowser state=state tab_id=tab.id.clone()/> }.into_any()
+         }
+         RightDockTabKind::Plan => view! { <RightbarPlan state=state tab=tab.clone()/> }.into_any(),
++        RightDockTabKind::ChangesReview => view! { <RightbarChangesReview state=state tab_id=tab.id/> }.into_any(),
+     }
+ }
+ 
+ #[component]
+ fn RightSidebarPane(state: ShellState, pane: u8) -> impl IntoView {
+     let locale = state.locale;
+     let pane_tabs = move || {
+         state
+             .rightbar_tabs
+             .get()

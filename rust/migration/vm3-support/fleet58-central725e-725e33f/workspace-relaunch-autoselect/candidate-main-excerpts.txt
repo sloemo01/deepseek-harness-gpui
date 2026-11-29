@@ -1,0 +1,111 @@
+### Exact-candidate line references (git show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs)
+
+--- select_workspace_session (manual sidebar row selection; no selection write) main.rs:11997-12020 ---
+        self.composer_stats_open = ComposerStatsOpen::default();
+        self.usage_open_turns.clear();
+        self.copied_turn = None;
+        self.copied_question_replies.clear();
+        self.publish_workspace_snapshot(cx);
+        let runtime_state = self.runtime.read(cx);
+        let Some((sessions, terminals)) = runtime_state
+            .sessions
+            .clone()
+            .zip(runtime_state.terminals.clone())
+        else {
+            return;
+        };
+        let runtime_entity = self.runtime.clone();
+        let session_id = api::SessionId::new(session);
+        cx.spawn(async move |_, cx| {
+            let _ = cx.update(|cx| {
+                install_session_runtime(runtime_entity, sessions, terminals, session_id, None, cx)
+            });
+        })
+        .detach();
+    }
+
+    fn new_session(&mut self, _: &NewSession, window: &mut Window, cx: &mut Context<Self>) {
+
+--- install_session_runtime forced blank main.rs:1853-1862 ---
+        runtime.active_session_blank = if workspace_hint.is_some() {
+            Some(true)
+        } else {
+            sessions
+                .list_snapshot()
+                .by_id
+                .get(&session_id)
+                .map(|summary| summary.blank)
+        };
+        runtime.session = None;
+
+--- startup readiness/default/recent/create block main.rs:21586-21648 ---
+                                        for _ in 0..16 {
+                                            let workspace_ready = matches!(
+                                                workspaces.snapshot().phase,
+                                                WorkspaceListPhase::Ready
+                                            );
+                                            let sessions_ready = matches!(
+                                                sessions.list_snapshot().phase,
+                                                api::SessionListPhase::Ready
+                                            );
+                                            if workspace_ready && sessions_ready {
+                                                break;
+                                            }
+                                            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                                        }
+                                        let mut snapshot = workspaces.snapshot();
+                                        let session_list = sessions.list_snapshot();
+                                        if snapshot.items.is_empty() && session_list.ids.is_empty() {
+                                            let initialized = workspaces.initialize_default(None).await;
+                                            if let workspace_api::RemoteResult::Err(error) = initialized {
+                                                Err(format!("{}: {}", error.code, error.message))?
+                                            }
+                                            snapshot = workspaces.snapshot();
+                                        }
+                                        let target = recent_workspace_id(&snapshot.items, &session_list);
+                                        let (id, hint) = if let Some(target) = target {
+                                            let hint = connect_workspace_session(
+                                                sessions.clone(),
+                                                workspaces.clone(),
+                                                target,
+                                                None,
+                                            )
+                                            .await?;
+                                            (hint.session_id.clone(), Some(hint))
+                                        } else {
+                                            let cwd = std::env::current_dir()
+                                                .ok()
+                                                .map(|path| path.display().to_string());
+                                            let id = sessions
+                                                .create(api::SessionCreateRequest {
+                                                    workspace_id: None,
+                                                    cwd,
+                                                    session_id: None,
+                                                    agent_preset: None,
+                                                })
+                                                .await
+                                                .map_err(|error| error.to_string())?;
+                                            (id, None)
+                                        };
+                                        Ok::<_, String>((
+                                            sessions,
+                                            workspaces,
+                                            follow,
+                                            session_control,
+                                            workspace_subscription,
+                                            id,
+                                            terminals,
+                                            client,
+                                            hint,
+                                            tokio::runtime::Handle::current(),
+                                        ))
+                                    }
+                                    .await;
+                                    let _ = tx.send(result);
+
+--- terminal-only FileKeyValueStorage instantiation main.rs:21575-21579 ---
+                                        let terminal_remote = Arc::new(remote::NativeTerminalRemote::new(client.clone()));
+                                        let terminal_storage = terminal::FileKeyValueStorage::new(
+                                            launch::instance_directory().join("terminal-client.json"),
+                                        );
+                                        let terminals = ClientTerminals::start(terminal_remote, terminal_storage);

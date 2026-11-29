@@ -1,0 +1,7 @@
+{"utc":"2026-11-29T14:36:40.157719Z","owner":"lane=right-sidebar-panels-residual pid=57308 acquired_at=2026-11-29T14:35:10Z "}
+{"utc":"2026-11-29T14:36:51.266282Z","owner":"lane=double-escape-cancel-residual pid=68223 acquired_at=2026-11-29T14:36:50.309977Z "}
+{"utc":"2026-11-29T14:37:44.725711Z","owner":"lane=stop-click-cancel-residual pid=10182 acquired_at=2026-11-29T14:37:44.667123Z "}
+{"utc":"2026-11-29T14:38:20.058890Z","owner":"lane=commands-catalog-residual pid=34800 acquired=2026-11-29T14:38:19.355237Z token=34800-commands-catalog "}
+{"utc":"2026-11-29T14:38:38.269450Z","owner":"lane=memory-payload-node-attribution pid=68603 acquired=2026-11-29T14:38:38Z "}
+{"utc":"2026-11-29T14:40:43.751313Z","owner":"lane=bash-foreground-env-cwd pid=54024 acquired_at=2026-11-29T14:40:42.742145Z "}
+{"utc":"2026-11-29T14:40:58.987787Z","owner":"lane=workspace-ownership-race pid=53731 acquired=2026-11-29T14:40:58Z "}

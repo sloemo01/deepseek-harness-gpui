@@ -1,0 +1,48 @@
+--- rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:56-69 carrier-neutral render request contract
+56: /// One generation-tagged request the carrier must render.
+57: #[derive(Clone, Debug, PartialEq, Eq)]
+58: pub struct BrowserRenderRequest {
+59:     pub target: BrowserTarget,
+60:     pub revision: u64,
+61:     pub sandboxed: bool,
+62: }
+63: 
+64: /// In-memory implementation of the iframe provider semantics.
+65: ///
+66: /// It deliberately does not render web content. Native carrier integrations
+67: /// consume `pending_requests` and report `handle_loaded` / `handle_load_failed`
+68: /// with the generation they actually committed. All history, retry, sandbox
+69: /// and unknown-address behavior is implemented here and testable without a DOM.
+--- rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:121-123 pending requests
+121:     pub fn pending_requests(&self) -> &[BrowserRenderRequest] {
+122:         &self.pending_requests
+123:     }
+--- rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:176-203 load completion and failure
+176:     /// Record a controlled load or a later navigation to an unreadable address.
+177:     pub fn handle_loaded(&mut self, revision: u64) {
+178:         if self.disposed {
+179:             return;
+180:         }
+181:         self.navigation.frame_loaded(revision);
+182:     }
+183: 
+184:     /// Publish a failure only for the current document generation.
+185:     pub fn handle_load_failed(
+186:         &mut self,
+187:         revision: u64,
+188:         code: Option<i32>,
+189:         description: Option<String>,
+190:     ) {
+191:         if self.disposed
+192:             || self
+193:                 .navigation
+194:                 .snapshot()
+195:                 .request
+196:                 .as_ref()
+197:                 .map(|request| request.revision)
+198:                 != Some(revision)
+199:         {
+200:             return;
+201:         }
+202:         self.error = Some(BrowserLoadError { code, description });
+203:     }

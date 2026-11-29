@@ -1,0 +1,285 @@
+{
+  "lane": "bash-foreground-env-cwd",
+  "status": "fail",
+  "central_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "generated_at": "2026-11-29T14:45:29.125978Z",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/bash-foreground-env-cwd",
+  "defect_count": 5,
+  "binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+  "summary": "FAIL: all five foreground-bash lane defects remain present at exact candidate 725e33f2. Exact-source mechanical comparison shows the decisive sandbox_factories.rs and production bash-sandbox/subprocess/shell-env blobs are byte-identical to fleet57; changed adjacent files only add DeepSeek auth bridge wiring. Exact-binary runtime completed with NVIDIA NIM and observed one Bash call: it confirmed oracle-matching promotion/run_in_background request text and no top-level additionalProperties, canonical initial cwd, only DSH_HOME/DSH_SESSION_ID/DSH_SHELL managed facts, and truncation ending full output: (unavailable). Static residuals remain cwd projection/ensure omission, missing profile/install/Node facts, spill loss, exitCode number|null versus integer|null plus static jobs registration, and null exitCode rendered as 0.",
+  "fleet45_classification": {
+    "BASH-CWD-PROJECTION": "residual",
+    "BASH-ENV-BUILTINS": "residual/runtime-confirmed",
+    "BASH-SPILL-LOSS": "residual/runtime-confirmed",
+    "BASH-TIMEOUT-SCHEMA-TEXT": "partially fixed before fleet57; residual narrowed and unchanged",
+    "BASH-NULL-EXIT-TEXT": "residual"
+  },
+  "fixed_or_changed_subitems": [
+    "runtime request/header proves timeoutMs uses the oracle promotion sentence in the jobs composition",
+    "runtime request/header proves Bash run_in_background uses the exact oracle sentence",
+    "runtime request/header has no top-level additionalProperties",
+    "run_in_background remains present in the jobs-composed runtime shape and is omitted in the initial no-jobs static construction",
+    "no lane-decisive source changed from fleet57; only lane-adjacent deepseekAuth wiring changed"
+  ],
+  "runtime": {
+    "runtime_status": "completed",
+    "binary_verification": {
+      "binary": "/Users/devin/dsh-fleet58-runtime/dsh",
+      "manifest": "/Users/devin/dsh-fleet58-runtime/build-manifest.json",
+      "verified_at": "2026-11-29T14:42:52.692750Z",
+      "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+      "commit_matches": true,
+      "built_at": "2026-11-29T14:26:27.184922+00:00",
+      "mtime_utc": "2026-11-29T14:26:26.971022Z",
+      "size": 62089632,
+      "size_matches": true,
+      "sha256": "2aa1f7631932042c4711bfa7c48a591510971c5f549df3a08cf832cda88dafcd",
+      "sha256_matches": true
+    },
+    "runtime_lock": {
+      "path": "/tmp/dsh58-runtime-lock",
+      "acquired": true,
+      "waited_seconds": 17.974289178848267,
+      "acquired_at": "2026-11-29T14:43:10.667050Z",
+      "owner": "lane=bash-foreground-env-cwd\npid=57498\nacquired_at=2026-11-29T14:43:10.667050Z\n",
+      "observations": [
+        {
+          "at": "2026-11-29T14:42:52.693066Z",
+          "waited_seconds": 0.0,
+          "owner": "lane=double-escape-cancel-residual\npid=55738\nacquired_at=2026-11-29T14:42:39.376171Z\n"
+        },
+        {
+          "at": "2026-11-29T14:42:53.193109Z",
+          "waited_seconds": 0.5,
+          "owner": "lane=double-escape-cancel-residual\npid=55738\nacquired_at=2026-11-29T14:42:39.376171Z\n"
+        },
+        {
+          "at": "2026-11-29T14:42:53.693127Z",
+          "waited_seconds": 1.0,
+          "owner": "lane=double-escape-cancel-residual\npid=55738\nacquired_at=2026-11-29T14:42:39.376171Z\n"
+        },
+        {
+          "at": "2026-11-29T14:42:54.193132Z",
+          "waited_seconds": 1.5,
+          "owner": "lane=double-escape-cancel-residual\npid=55738\nacquired_at=2026-11-29T14:42:39.376171Z\n"
+        },
+        {
+          "at": "2026-11-29T14:42:54.693189Z",
+          "waited_seconds": 2.0,
+          "owner": "lane=double-escape-cancel-residual\npid=55738\nacquired_at=2026-11-29T14:42:39.376171Z\n"
+        },
+        {
+          "at": "2026-11-29T14:42:55.193119Z",
+          "waited_seconds": 2.5,
+          "owner": "lane=double-escape-cancel-residual\npid=55738\nacquired_at=2026-11-29T14:42:39.376171Z\n"
+        },
+        {
+          "at": "2026-11-29T14:42:55.693120Z",
+          "waited_seconds": 3.0,
+          "owner": "lane=double-escape-cancel-residual\npid=55738\nacquired_at=2026-11-29T14:42:39.376171Z\n"
+        },
+        {
+          "at": "2026-11-29T14:42:56.193148Z",
+          "waited_seconds": 3.5,
+          "owner": "lane=double-escape-cancel-residual\npid=55738\nacquired_at=2026-11-29T14:42:39.376171Z\n"
+        },
+        {
+          "at": "2026-11-29T14:42:56.693151Z",
+          "waited_seconds": 4.0,
+          "owner": "lane=double-escape-cancel-residual\npid=55738\nacquired_at=2026-11-29T14:42:39.376171Z\n"
+        },
+        {
+          "at": "2026-11-29T14:42:57.193139Z",
+          "waited_seconds": 4.5,
+          "owner": "lane=double-escape-cancel-residual\npid=55738\nacquired_at=2026-11-29T14:42:39.376171Z\n"
+        },
+        {
+          "at": "2026-11-29T14:42:57.693117Z",
+          "waited_seconds": 5.0,
+          "owner": "lane=double-escape-cancel-residual\npid=55738\nacquired_at=2026-11-29T14:42:39.376171Z\n"
+        },
+        {
+          "at": "2026-11-29T14:42:58.193161Z",
+          "waited_seconds": 5.5,
+          "owner": "lane=double-escape-cancel-residual\npid=55738\nacquired_at=2026-11-29T14:42:39.376171Z\n"
+        },
+        {
+          "at": "2026-11-29T14:42:58.693177Z",
+          "waited_seconds": 6.0,
+          "owner": "lane=double-escape-cancel-residual\npid=55738\nacquired_at=2026-11-29T14:42:39.376171Z\n"
+        },
+        {
+          "at": "2026-11-29T14:42:59.193160Z",
+          "waited_seconds": 6.5,
+          "owner": "lane=double-escape-cancel-residual\npid=55738\nacquired_at=2026-11-29T14:42:39.376171Z\n"
+        },
+        {
+          "at": "2026-11-29T14:42:59.693162Z",
+          "waited_seconds": 7.0,
+          "owner": "lane=double-escape-cancel-residual\npid=55738\nacquired_at=2026-11-29T14:42:39.376171Z\n"
+        },
+        {
+          "at": "2026-11-29T14:43:00.193198Z",
+          "waited_seconds": 7.5,
+          "owner": "lane=double-escape-cancel-residual\npid=55738\nacquired_at=2026-11-29T14:42:39.376171Z\n"
+        },
+        {
+          "at": "2026-11-29T14:43:00.693160Z",
+          "waited_seconds": 8.0,
+          "owner": "lane=double-escape-cancel-residual\npid=55738\nacquired_at=2026-11-29T14:42:39.376171Z\n"
+        },
+        {
+          "at": "2026-11-29T14:43:01.193157Z",
+          "waited_seconds": 8.5,
+          "owner": "lane=double-escape-cancel-residual\npid=55738\nacquired_at=2026-11-29T14:42:39.376171Z\n"
+        },
+        {
+          "at": "2026-11-29T14:43:01.693201Z",
+          "waited_seconds": 9.0,
+          "owner": "lane=double-escape-cancel-residual\npid=55738\nacquired_at=2026-11-29T14:42:39.376171Z\n"
+        },
+        {
+          "at": "2026-11-29T14:43:02.193182Z",
+          "waited_seconds": 9.5,
+          "owner": "lane=double-escape-cancel-residual\npid=55738\nacquired_at=2026-11-29T14:42:39.376171Z\n"
+        }
+      ]
+    },
+    "launch": {
+      "at": "2026-11-29T14:43:10.668163Z",
+      "argv": [
+        "/Users/devin/dsh-fleet58-runtime/dsh",
+        "desktop-host",
+        "/Users/devin/dsh-central-baea",
+        "/tmp/dsh58-bashprobe-ewe1ee73/home/profiles/desktop"
+      ],
+      "pid": 57731,
+      "cwd": "/tmp/dsh58-bashprobe-ewe1ee73/workspace",
+      "screenshot_time": null,
+      "screenshot_note": "headless desktop-host RPC probe; no GUI driven"
+    },
+    "ready_at": "2026-11-29T14:43:22.344312Z",
+    "collection_finished_at": "2026-11-29T14:43:26.367272Z",
+    "screenshot_time": null,
+    "screenshot_note": "headless desktop-host RPC probe; no GUI driven",
+    "tool_events": {
+      "bash_call_count": 1,
+      "tool_result_count": 1,
+      "bash_inputs": [
+        {
+          "command": "python3 -c 'print(\"X\"*2100,end=\"\")'; printf '\\nMARKERS\\nPWD='; pwd; printf '\\nDSH_ENV_BEGIN\\n'; env | grep '^DSH_' | sort; printf 'DSH_ENV_END\\n'",
+          "description": "Probe shell environment and truncation"
+        }
+      ]
+    },
+    "schema_checks": {
+      "runtime_schema_present": true,
+      "top_level_additionalProperties_present": false,
+      "timeoutMs_description": "Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed.",
+      "timeout_promote_oracle_exact": true,
+      "run_in_background_present": true,
+      "run_in_background_oracle_exact": true
+    },
+    "postanalysis": {
+      "generated_at": "2026-11-29T14:44:15.406348Z",
+      "runtime_status": "completed",
+      "binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+      "binary_verified_at": "2026-11-29T14:42:52.692750Z",
+      "lock_acquired_at": "2026-11-29T14:43:10.667050Z",
+      "lock_waited_seconds": 17.974289178848267,
+      "launch_at": "2026-11-29T14:43:10.668163Z",
+      "ready_at": "2026-11-29T14:43:22.344312Z",
+      "collection_finished_at": "2026-11-29T14:43:26.367272Z",
+      "finished_at": "2026-11-29T14:43:26.486324Z",
+      "screenshot_time": null,
+      "screenshot_note": "headless desktop-host RPC probe; no GUI driven, so no screenshot",
+      "bash_call_count": 1,
+      "tool_result_count": 1,
+      "request_config": {
+        "provider": "nvidia-nim",
+        "model": "nvidia/nemotron-3.5-bolt-e4b"
+      },
+      "schema_checks": {
+        "runtime_schema_present": true,
+        "top_level_additionalProperties_present": false,
+        "timeoutMs_description": "Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed.",
+        "timeout_promote_oracle_exact": true,
+        "run_in_background_present": true,
+        "run_in_background_oracle_exact": true
+      },
+      "pwd_raw": "/private/tmp/dsh58-bashprobe-ewe1ee73/workspace",
+      "launch_cwd_raw": "/tmp/dsh58-bashprobe-ewe1ee73/workspace",
+      "pwd_matches_launch_workspace_after_macos_private_tmp_canonicalization": true,
+      "canonicalization_note": "macOS /tmp is a symlink to /private/tmp; the shell reports the canonical /private/tmp path.",
+      "dsh_vars": {
+        "DSH_HOME": "/tmp/dsh58-bashprobe-ewe1ee73/home",
+        "DSH_SESSION_ID": "session-a477ca69-51f3-4b14-974f-c1978e933b06",
+        "DSH_SHELL": "1"
+      },
+      "managed_fact_presence": {
+        "has_DSH_HOME": true,
+        "has_DSH_SHELL": true,
+        "has_DSH_SESSION_ID": true,
+        "has_DSH_PROFILE": false,
+        "has_DSH_PROFILE_DIR": false,
+        "has_DSH_INSTALL_DIR": false,
+        "has_DSH_NODE_EXECUTABLE": false
+      },
+      "truncation": {
+        "notice_present": true,
+        "notice_unavailable": true,
+        "spill_path_present": false,
+        "exact_notice": "[output truncated; full output: (unavailable)]"
+      },
+      "runtime_confirmations": {
+        "BASH-ENV-BUILTINS": "runtime-confirmed-missing",
+        "BASH-SPILL-LOSS": "runtime-confirmed-unavailable"
+      },
+      "initial_attempt_note": "runtime-logs-attempt1-model-misrouted preserves an initial probe that did not override agent-default-model; it reached exact-candidate schema capture but deepseek-official lacked a lane credential. The final probe uses the same fleet57 model overlay and completed successfully.",
+      "cleanup": {
+        "host_pid_absent_after_probe": true,
+        "temp_root_removed": true,
+        "lock_released_by_probe": true,
+        "foreign_lock_not_stolen": true
+      }
+    },
+    "errors": [],
+    "credential_preflight": "nvidia-credential-preflight.json status 200",
+    "initial_attempt_note": "runtime-logs-attempt1-model-misrouted preserves an initial exact-binary attempt without agent-default-model override; it did not execute Bash because deepseek-official lacked a lane credential. Final corrected probe completed."
+  },
+  "non_lane_runtime_observations": [
+    {
+      "surface": "initial probe model route",
+      "note": "without a profile agent-default-model override the exact candidate routed to deepseek-official, as expected for the base profile; the lane had only NVIDIA credentials, so that attempt could not execute the model task. Raw events also contain INVALID_RETRY_POLICY after MISSING_CREDENTIAL; retained in runtime-logs-attempt1-model-misrouted for other lanes, not counted as a foreground-bash defect here."
+    }
+  ],
+  "primary_files": {
+    "evidence": "evidence.md",
+    "defects": "defects.json",
+    "matrix": "matrix.json",
+    "static_analysis": "static-analysis.json",
+    "mechanical_oracle_comparison": "mechanical-oracle-comparison.json",
+    "schema_comparison": "oracle-schema-comparison.json",
+    "runtime_result": "runtime-logs/runtime-result.json",
+    "runtime_postanalysis": "runtime-postanalysis.json",
+    "runtime_schema": "runtime-logs/bash-tool-runtime-schema.json",
+    "runtime_calls_results": "runtime-logs/bash-calls-results.json",
+    "commands": "commands.log",
+    "timestamps": "timestamps.txt",
+    "candidate_commit": "candidate-commit.txt",
+    "oracle_commit": "oracle-commit.txt"
+  },
+  "validation_constraints_observed": [
+    "no product-source edits",
+    "no commits/pushes/PRs",
+    "no branch switches",
+    "no cargo builds",
+    "no broad test suites",
+    "no dependency installs",
+    "no extra worktrees",
+    "artifact contains no binaries,node_modules,payload caches,target dirs,or large runtime state",
+    "foreign runtime locks were not stolen or removed",
+    "lane temp state cleaned and product process tree absent"
+  ]
+}

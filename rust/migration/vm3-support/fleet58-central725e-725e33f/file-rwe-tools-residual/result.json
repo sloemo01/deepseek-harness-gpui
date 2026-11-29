@@ -1,0 +1,58 @@
+{
+  "generated_at": "2026-11-29T14:54:23.966610Z",
+  "lane": "file-rwe-tools-residual",
+  "status": "fail",
+  "central_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/file-rwe-tools-residual",
+  "defect_count": 5,
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "summary": "Five direct read/write/edit defects remain mechanically residual at exact candidate: presenters and read concurrency cannot cross JS bridge; lone-surrogate frames can be silently dropped; general error identity/text is transport-wrapped; desktop system prompt guidance is absent and runtime-confirmed empty. presentationMeta projection is materially changed/likely fixed statically, but dynamic tool execution and durable effects are unproven because runtime turns fail before any tool call with INVALID_RETRY_POLICY initialDelayMs and NVIDIA model selection is unavailable.",
+  "runtime": {
+    "binary_sha256": "2aa1f7631932042c4711bfa7c48a591510971c5f549df3a08cf832cda88dafcd",
+    "launch_at": "2026-11-29T14:50:26.114850Z",
+    "ready_at": "2026-11-29T14:50:38.200956Z",
+    "collection_finished_at": "2026-11-29T14:50:42.366019Z",
+    "screenshot_at": null,
+    "screenshot_reason": "headless desktop-host JSON-RPC probe; no GUI window launched",
+    "tool_event_count": 0,
+    "rwe_call_count": 0,
+    "rwe_result_count": 0,
+    "turn_error": {
+      "code": "INVALID_RETRY_POLICY",
+      "message": "retryPolicy: unknown key \"initialDelayMs\""
+    },
+    "first_system": {
+      "content_count": 0,
+      "sections": [],
+      "text_length": 0
+    }
+  },
+  "defect_ids": [
+    "RWE-03-presenters",
+    "RWE-NEW-02",
+    "RWE-NEW-03",
+    "RWE-NEW-05",
+    "RWE-04"
+  ],
+  "changed_or_fixed": [
+    {
+      "id": "RWE-03-metadata",
+      "status": "changed-likely-fixed-static-runtime-unproven"
+    }
+  ],
+  "not_counted_adjacent": [
+    "RWE-ADJ-01 apply_patch exposure drift",
+    "runtime INVALID_RETRY_POLICY/model-unavailable blocker"
+  ],
+  "key_files": [
+    "evidence.md",
+    "pass-fail-matrix.json",
+    "static-analysis.json",
+    "runtime-postprocess.json",
+    "runtime-wire-schemas.json",
+    "runtime-event-analysis.json",
+    "binary-verification.json",
+    "commands.log"
+  ]
+}

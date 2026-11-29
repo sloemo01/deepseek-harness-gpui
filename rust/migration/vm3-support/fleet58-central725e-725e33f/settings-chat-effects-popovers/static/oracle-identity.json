@@ -1,0 +1,12 @@
+{
+ "generated_at": "2026-11-29T14:30:45Z",
+ "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+ "relevant_status": [],
+ "candidate": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+ "candidate_object": {
+  "cmd": "git cat-file -t 725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "returncode": 0,
+  "stdout": "commit\n",
+  "stderr": ""
+ }
+}

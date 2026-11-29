@@ -1,0 +1,28 @@
+{
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "oracle_refs": [
+    "packages/shell/tool-bash/src/index.ts:426-435",
+    "packages/shell/tool-bash/src/index.ts:449-520",
+    "packages/core/tools/src/schema.ts:450-459",
+    "packages/core/tools/tests/tools.spec.ts:2847-2850"
+  ],
+  "candidate_refs": [
+    "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:784-830",
+    "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:849-904",
+    "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:2169-2199"
+  ],
+  "mechanical_exact_strings": {
+    "oracle_promoted_timeout_copy_present": true,
+    "oracle_background_copy_present": true,
+    "conditional_background_projection_present": true,
+    "exitcode_number_not_integer": true,
+    "closed_validation_object_still_used": true,
+    "advertised_projection_omits_additional_properties": true
+  },
+  "fleet57_to_fleet58_change": {
+    "bash_schema_file_changed": false
+  },
+  "assessment": "unchanged residual schema mismatch at exact candidate: oracle timeout/background descriptions and conditional/open advertised parameter root remain present, but output exitCode remains number-or-null rather than integer-or-null and execution validates against the closed pre-projection parameter object unlike oracle implicit-open parameter roots.",
+  "oracle_test_evidence": "validateArgs allows extra keys because parameter roots omit additionalProperties:false (packages/core/tools/tests/tools.spec.ts:2847-2850).",
+  "runtime_confirmation": null
+}

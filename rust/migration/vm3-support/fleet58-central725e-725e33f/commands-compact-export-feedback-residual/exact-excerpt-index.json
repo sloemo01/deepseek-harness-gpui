@@ -1,0 +1,262 @@
+{
+  "generated_at": "2026-11-29T14:34:16.830178Z",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "rows": [
+    {
+      "file": "candidate-backend-live-command-agent.txt",
+      "path": "rust/apps/web/src/backend.rs",
+      "start": 1876,
+      "end": 1921,
+      "sha256": "0677ff7efc695abcc932f994d226f1c08710f25ab7a5fd5ee6619907dea522ff",
+      "oracle": false
+    },
+    {
+      "file": "candidate-backend-execute-slash-command.txt",
+      "path": "rust/apps/web/src/backend.rs",
+      "start": 2952,
+      "end": 2998,
+      "sha256": "1ebd22527f1de616927716d3c0617fafaa106544eb6bece020224fd5a08ad949",
+      "oracle": false
+    },
+    {
+      "file": "candidate-backend-commands-registration.txt",
+      "path": "rust/apps/web/src/backend.rs",
+      "start": 5812,
+      "end": 5858,
+      "sha256": "3a620330c2b9100033f4825b8b12f2f7eeedde2eaa794ef2002a397eebaef11e",
+      "oracle": false
+    },
+    {
+      "file": "candidate-command-js-mirror-agent-projection.txt",
+      "path": "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs",
+      "start": 64,
+      "end": 113,
+      "sha256": "b753f466344d63c0936329e9264944aad747c95261f59e6b37dfb303806d5951",
+      "oracle": false
+    },
+    {
+      "file": "candidate-worker-handle-invoke-command.txt",
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "start": 6611,
+      "end": 6643,
+      "sha256": "321aaf44727a5bcaa8a338bf1e16b488acc23fe49fb206b6697776e3460d4356",
+      "oracle": false
+    },
+    {
+      "file": "candidate-worker-route-response-buffering.txt",
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "start": 6651,
+      "end": 6679,
+      "sha256": "96bfa651a21c202b64f365f1ba662aa6abdca58624b725636e9ecf97e9f17ef8",
+      "oracle": false
+    },
+    {
+      "file": "candidate-worker-buffered-body-write.txt",
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "start": 7118,
+      "end": 7148,
+      "sha256": "073e9d41dd3879c8ced36d8163f68a0556c3c2379b564f755808124d71888d1a",
+      "oracle": false
+    },
+    {
+      "file": "candidate-gpui-command-drop.txt",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "start": 12188,
+      "end": 12213,
+      "sha256": "389c890442efa90fc7396ec330e08496e53369435b15ee977a829993f85b2e6e",
+      "oracle": false
+    },
+    {
+      "file": "candidate-gpui-menu-fixed-json.txt",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "start": 20545,
+      "end": 20578,
+      "sha256": "d062aa21ff22f0affd37bb564797f953dda9d37abcdd7ac7fa8b4da3956d99fe",
+      "oracle": false
+    },
+    {
+      "file": "candidate-session-command-bool.txt",
+      "path": "rust/crates/api/session-controller/src/units/u003/session.rs",
+      "start": 648,
+      "end": 671,
+      "sha256": "80cff7abba014de990edf6778cdbe896ed9b2b923e67ca3a4eb475b1f395ff0d",
+      "oracle": false
+    },
+    {
+      "file": "candidate-ui-commands-unmatched-mapper.txt",
+      "path": "rust/crates/client/ui-commands/src/units/u144b/surface.rs",
+      "start": 607,
+      "end": 624,
+      "sha256": "2caa5f80a80f4a0fcd40a7939d8fd1526feb4afaf4e31ab56eec22d9fa4a7dda",
+      "oracle": false
+    },
+    {
+      "file": "candidate-browser-unmatched-copy.txt",
+      "path": "rust/crates/client/web/src/browser_app.rs",
+      "start": 4147,
+      "end": 4194,
+      "sha256": "d65782e3d3e07ab328ce16d3aa712a5da367aa8a279edbf23f052efcba8121e2",
+      "oracle": false
+    },
+    {
+      "file": "candidate-native-archive-header.txt",
+      "path": "rust/crates/session-query/session-log-export/src/units/u030b/archive.rs",
+      "start": 1,
+      "end": 12,
+      "sha256": "6f471210c8328e0a18904a07bbeae21678a0c86b926ea816c56041055c60dce0",
+      "oracle": false
+    },
+    {
+      "file": "candidate-native-archive-writezip.txt",
+      "path": "rust/crates/session-query/session-log-export/src/units/u030b/archive.rs",
+      "start": 246,
+      "end": 307,
+      "sha256": "5ec3b7f70ba75a7108e19d7d8c3566685fdd84b6fdb50c322261ccc6e1c5bc9a",
+      "oracle": false
+    },
+    {
+      "file": "candidate-native-export-client-no-download.txt",
+      "path": "rust/crates/session-query/session-log-export/src/units/u030b/client.rs",
+      "start": 65,
+      "end": 122,
+      "sha256": "7a986800172e0c5418e0711404d4128a3c212ff5b1b1b966c24ffa7ea18f82cc",
+      "oracle": false
+    },
+    {
+      "file": "candidate-desktop-admission-webserver-composition.txt",
+      "path": "rust/apps/dsh/src/desktop.rs",
+      "start": 160,
+      "end": 176,
+      "sha256": "abe72d940da887f2fee25105e58d7d51378e56d49da55e306f6a07395a2f73ee",
+      "oracle": false
+    },
+    {
+      "file": "candidate-desktop-webserver-attach.txt",
+      "path": "rust/apps/dsh/src/desktop.rs",
+      "start": 282,
+      "end": 301,
+      "sha256": "0ce788cbfe0388658c934e840e56609b7702f5b6e4bd39ec3a935da0084a1f01",
+      "oracle": false
+    },
+    {
+      "file": "candidate-webserver-authorize.txt",
+      "path": "rust/crates/host/webserver/src/units/u007c/server.rs",
+      "start": 1108,
+      "end": 1168,
+      "sha256": "900220a24d4e5f859349247601ca3f94dab71bfbd4dfcc609dd02d7fd36ec494",
+      "oracle": false
+    },
+    {
+      "file": "candidate-desktop-auth-provider.txt",
+      "path": "rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs",
+      "start": 96,
+      "end": 149,
+      "sha256": "9d0e470c8e14c86ca88be27dad8ef26cbbf6ff30044e751c9c63a91c46c0dd31",
+      "oracle": false
+    },
+    {
+      "file": "candidate-desktop-auth-apply.txt",
+      "path": "rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs",
+      "start": 189,
+      "end": 209,
+      "sha256": "01d29e2c57f30075393e1f777abdc7f74304dffea2819ed4d49173a1658dbaee",
+      "oracle": false
+    },
+    {
+      "file": "oracle-compact.txt",
+      "path": "packages/compaction/command-compact/src/index.ts",
+      "start": 60,
+      "end": 108,
+      "sha256": "6b5de0a043af7c3443319538e425fc39e0da330ac5639b618b1883bac3541224",
+      "oracle": true
+    },
+    {
+      "file": "oracle-compaction-basic-maintenance-busy.txt",
+      "path": "packages/compaction/compaction-basic/src/index.ts",
+      "start": 425,
+      "end": 473,
+      "sha256": "e5d8174e560cfddd2823482b64559f6c6cfd526051c1488020f034302b114626",
+      "oracle": true
+    },
+    {
+      "file": "oracle-feedback.txt",
+      "path": "packages/feedback/command-feedback/src/index.ts",
+      "start": 55,
+      "end": 128,
+      "sha256": "b9ec2f3f2acab350e1c833f743097255a98f58501b37fee6bc340878eae9c98a",
+      "oracle": true
+    },
+    {
+      "file": "oracle-client-commands-execute.txt",
+      "path": "packages/client/ui-commands/src/client/service.ts",
+      "start": 420,
+      "end": 478,
+      "sha256": "49938e11a2debb6154841d1169d9a2a0771a5759ddd725002203fa1e83074905",
+      "oracle": true
+    },
+    {
+      "file": "oracle-export-command.txt",
+      "path": "packages/session-query/session-log-export/src/index.ts",
+      "start": 62,
+      "end": 101,
+      "sha256": "37ca83109fa0f8a995155830fc7b7feb32cf4cd975cf4ee1d0c49d4127e725c6",
+      "oracle": true
+    },
+    {
+      "file": "oracle-export-route.txt",
+      "path": "packages/session-query/session-log-export/src/index.ts",
+      "start": 173,
+      "end": 234,
+      "sha256": "b17efde0731827e8ea0f5042420e3e097c23c2d92021b9665ad787f7005bd86a",
+      "oracle": true
+    },
+    {
+      "file": "oracle-export-client-hook.txt",
+      "path": "packages/session-query/session-log-export/src/client/index.ts",
+      "start": 62,
+      "end": 84,
+      "sha256": "869e497d6bbc14f5c58b4dcabe4b1a4f44a594584a76a711e37df5d8247e4ff9",
+      "oracle": true
+    },
+    {
+      "file": "oracle-export-controller-download.txt",
+      "path": "packages/session-query/session-log-export/src/client/controller.ts",
+      "start": 32,
+      "end": 49,
+      "sha256": "df4e4324c6083892e0ea3e5f1194aeb336e6c23a2ab0076cabe116cae9a6b507",
+      "oracle": true
+    },
+    {
+      "file": "oracle-export-controller-head.txt",
+      "path": "packages/session-query/session-log-export/src/client/controller.ts",
+      "start": 113,
+      "end": 126,
+      "sha256": "6a625f664a56867ed8460669af9921f1c7ab211b80e190cfd6271a8ff8032a22",
+      "oracle": true
+    },
+    {
+      "file": "oracle-archive-streaming.txt",
+      "path": "packages/session-query/session-log-export/src/archive.ts",
+      "start": 496,
+      "end": 673,
+      "sha256": "6883a918e476f9757d93124081d444da56f7db57f0aba2ca79c0f66069ec60ce",
+      "oracle": true
+    },
+    {
+      "file": "oracle-desktop-auth-compose.txt",
+      "path": "apps/desktop-host/src/index.ts",
+      "start": 150,
+      "end": 170,
+      "sha256": "6acbc53c72c8244e2f0698d428942b7af477f30f48f643cb7d6d50ec52a21ca0",
+      "oracle": true
+    },
+    {
+      "file": "oracle-desktop-auth-provider.txt",
+      "path": "packages/host/authentication-desktop/src/index.ts",
+      "start": 23,
+      "end": 42,
+      "sha256": "2f004633092b5f8b4153d142f395d1780697d985959a8416fe4a7b12c0a8ee35",
+      "oracle": true
+    }
+  ]
+}

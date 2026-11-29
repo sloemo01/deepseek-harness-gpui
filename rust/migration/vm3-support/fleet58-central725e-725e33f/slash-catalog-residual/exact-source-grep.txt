@@ -1,0 +1,12 @@
+## client_file_or_model_rows: count=0
+## commands_change_or_preset_selected: count=0
+## connection_reset: count=2
+3433:                         ("connection/reset", json!([])),
+7164:                 } else if name == "connection/reset" {
+## definition_identity: count=0
+## hardcoded_exact_command_names: count=4
+5083:                                 "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+12290:                 "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+12822:                     "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+19064:                             "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+## popup_integration: count=0

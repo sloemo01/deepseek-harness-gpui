@@ -1,0 +1,39 @@
+{
+  "endpoint": "commands/execute",
+  "request_body": {
+    "type": "client-request",
+    "rpcId": "cef58-compact-bare",
+    "method": "commands/execute",
+    "payload": {
+      "args": {
+        "agentId": "session-0e50b38f-630c-4207-83c7-5119ccc56795",
+        "line": "/compact",
+        "submittedAttachments": []
+      }
+    }
+  },
+  "started_at": "2026-11-29T14:34:12.184992Z",
+  "finished_at": "2026-11-29T14:34:12.186787Z",
+  "http_status": 200,
+  "http_reason": "OK",
+  "headers": {
+    "content-type": "application/json",
+    "content-length": "249",
+    "date": "Sun, 29 Nov 2026 14:34:12 GMT"
+  },
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"cef58-compact-bare\",\"result\":{\"ok\":true,\"value\":{\"commandId\":\"cmd-46770510-1\",\"result\":{\"kind\":\"error\",\"text\":\"Compaction is unavailable because this process has an active compaction, or the agent is not idle.\"}}}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "cef58-compact-bare",
+    "result": {
+      "ok": true,
+      "value": {
+        "commandId": "cmd-46770510-1",
+        "result": {
+          "kind": "error",
+          "text": "Compaction is unavailable because this process has an active compaction, or the agent is not idle."
+        }
+      }
+    }
+  }
+}

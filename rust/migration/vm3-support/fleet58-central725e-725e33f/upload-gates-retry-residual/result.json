@@ -1,0 +1,10 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/upload-gates-retry-residual",
+  "binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+  "central_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "defect_count": 10,
+  "generated_at": "2026-11-29T14:38:20.562391Z",
+  "lane": "upload-gates-retry-residual",
+  "status": "fail",
+  "summary": "10 oracle-visible upload/retry/prompt-acceptance defects remain residual at exact candidate 725e33f2; owner-local GPUI permission classification remains stale/pass. Runtime GUI probe blocked by externally owned fleet lock; no process launched."
+}

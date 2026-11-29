@@ -1,0 +1,49 @@
+{
+  "lane": "plugin-invoke-registry-residual",
+  "status": "fail",
+  "central_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "baseline_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "generated_at": "2026-11-29T14:43:48.533501Z",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/plugin-invoke-registry-residual",
+  "defect_count": 9,
+  "defect_ids": [
+    "F58-PIR-D1",
+    "F58-PIR-D2",
+    "F58-PIR-D3",
+    "F58-PIR-D4",
+    "F58-PIR-D5",
+    "F58-PIR-D6",
+    "F58-PIR-D7",
+    "F58-PIR-D8",
+    "F58-PIR-D9"
+  ],
+  "binary_built_at": "",
+  "binary_manifest_verified_at": "2026-11-29T14:28:56.782629Z",
+  "runtime": {
+    "performed": false,
+    "blocked_by": "/tmp/dsh58-runtime-lock continuously owned by other fleet58 lanes for the full 480-second serialized wait",
+    "lock_never_acquired": true,
+    "lock_wait_seconds": 480,
+    "mkdir_attempts": 2279,
+    "unserialized_processes_launched": 0,
+    "runtime_processes_launched": 0,
+    "launch_at": "",
+    "screenshot_at": "",
+    "details": "runtime-lock-attempts.json"
+  },
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "primary_files": [
+    "evidence.md",
+    "defects.json",
+    "pass-fail-matrix.json",
+    "static-analysis.json",
+    "supplemental-static-analysis.json",
+    "candidate-vs-fleet57-file-hashes.json",
+    "relevant-candidate-diff.txt",
+    "runtime-lock-attempts.json",
+    "COMMANDS_AND_TIMESTAMPS.txt"
+  ],
+  "summary": "FAIL: 9 open defects exact-static at 725e33f2. Fleet57 residual defects persist for plugin_manager authorization, command live-Agent authority, command-row disclosure, Standard apply_patch drift, dropped tool effects/facets, missing attachment-store wiring, absent post-activation live tool/command mirroring, and lazy session/create first catalog incompleteness. Exact snippet hashes show handleInvokeCommand, activation capture serialization, render_command_status_row, and session_create are byte-identical to fleet57. Post-fleet57 changes genuinely add presentationMeta mirroring and typed sandbox rejection propagation but do not close the residual defects. Fresh runtime was not launched because the mandated runtime lock stayed owned by other lanes for the full 480s wait; no unserialized process was started.",
+  "oracle_clean": true,
+  "binary_manifest_built_at_verified_but_runtime_not_launched": "2026-11-29T14:26:27.184922+00:00"
+}

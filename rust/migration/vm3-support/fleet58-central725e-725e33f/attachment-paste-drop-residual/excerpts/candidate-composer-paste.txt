@@ -1,0 +1,21 @@
+                            self.draft.text()[selection].to_owned(),
+                        ));
+                        if key == "x" {
+                            changed = self.draft.delete(Motion::Left);
+                        }
+                    }
+                    false
+                }
+                "v" if shortcut && !mods.alt && !mods.shift => {
+                    if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+                        changed = self.draft.insert(&text);
+                    }
+                    false
+                }
+                _ => return,
+            };
+            if !vertical {
+                self.edited(changed, cx);
+            }
+        }
+        window.prevent_default();

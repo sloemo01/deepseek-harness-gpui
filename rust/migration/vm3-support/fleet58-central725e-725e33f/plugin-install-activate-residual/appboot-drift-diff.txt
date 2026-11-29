@@ -1,0 +1,240 @@
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs b/rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs
+index 93594be99..105e96a7b 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs
+@@ -1,4 +1,5 @@
+ use super::subagent_service::NativeSubagentService;
++use dsh_account_deepseek_auth::units::u004a::DeepSeekAuth;
+ use dsh_cordis::js_bridge::NodeJsBridge;
+ use dsh_core_agent::LiveAgentRegistry;
+ use dsh_credentials_credentials::units::u007a::{CredentialKey, CredentialProvider, CredentialRef};
+@@ -33,6 +34,7 @@ struct JsAgentPlaneServiceHandler {
+     agents: LiveAgentRegistry,
+     subagents: Arc<NativeSubagentService>,
+     credentials: Option<Arc<HarnessCredentialService>>,
++    deepseek_auth: Option<Arc<DeepSeekAuth>>,
+     sandbox_policy: Option<Arc<SandboxPolicyService>>,
+ }
+ 
+@@ -68,6 +70,12 @@ impl dsh_cordis::js_bridge::JsHostServiceHandler for JsAgentPlaneServiceHandler
+         if service.strip_prefix("credentials/").is_some() {
+             return self.call_credentials(service, params).await;
+         }
++        if let Some(method) = service.strip_prefix("deepseekAuth/") {
++            return match &self.deepseek_auth {
++                Some(auth) => super::deepseek_auth_bridge::call(auth, method, params).await,
++                None => Ok(None),
++            };
++        }
+         if service == "sandboxPolicy/toolSnapshot" {
+             let Some(policy) = &self.sandbox_policy else {
+                 return Ok(None);
+@@ -357,12 +365,14 @@ pub fn install_agent_plane_bridge(
+     agents: LiveAgentRegistry,
+     subagents: Arc<NativeSubagentService>,
+     credentials: Option<Arc<HarnessCredentialService>>,
++    deepseek_auth: Option<Arc<DeepSeekAuth>>,
+     sandbox_policy: Option<Arc<SandboxPolicyService>>,
+ ) {
+     node_bridge.set_host_service_handler(Some(Arc::new(JsAgentPlaneServiceHandler {
+         agents: agents.clone(),
+         subagents: subagents.clone(),
+         credentials,
++        deepseek_auth,
+         sandbox_policy,
+     })));
+     let initial_agents = agent_roster_facts(&agents);
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/deepseek_auth_bridge.rs b/rust/crates/boot/app-boot/src/units/u093a/deepseek_auth_bridge.rs
+new file mode 100644
+index 000000000..7a291c314
+--- /dev/null
++++ b/rust/crates/boot/app-boot/src/units/u093a/deepseek_auth_bridge.rs
+@@ -0,0 +1,293 @@
++use dsh_account_deepseek_auth::units::u004a::{
++    AuthorizeFailure, CredentialRef, DeepSeekApiKeyHeader, DeepSeekAuth, DeepSeekAuthBilling,
++    DeepSeekAuthCandidateResolution, DeepSeekAuthConnection, DeepSeekAuthDestination,
++    DeepSeekAuthKind, DeepSeekAuthRequest, DeepSeekAuthorization,
++};
++use dsh_prelude::serde::Deserialize;
++use dsh_prelude::serde_json::{Map, Value, json};
++use std::collections::BTreeMap;
++
++#[derive(Clone, Copy, Deserialize, Eq, Ord, PartialEq, PartialOrd)]
++#[serde(crate = "dsh_prelude::serde", rename_all = "kebab-case")]
++enum Kind {
++    ApiKey,
++    Account,
++}
++
++impl From<Kind> for DeepSeekAuthKind {
++    fn from(kind: Kind) -> Self {
++        match kind {
++            Kind::ApiKey => Self::ApiKey,
++            Kind::Account => Self::Account,
++        }
++    }
++}
++
++#[derive(Deserialize)]
++#[serde(crate = "dsh_prelude::serde", rename_all = "kebab-case")]
++enum Billing {
++    Auto,
++    ApiKey,
++    Account,
++}
++
++#[derive(Deserialize)]
++#[serde(crate = "dsh_prelude::serde", rename_all = "kebab-case")]
++enum Header {
++    Authorization,
++    XApiKey,
++}
++
++#[derive(Deserialize)]
++#[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
++struct Connection {
++    #[serde(rename = "baseURL")]
++    base_url: String,
++    reference: Option<String>,
++    owner: Option<String>,
++}
++
++#[derive(Deserialize)]
++#[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
++enum Destination {
++    Path(String),
++    Url(String),
++}
++
++#[derive(Deserialize)]
++#[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
++struct Request {
++    consumer: String,
++    accepts: Vec<Kind>,
++    billing: Option<Billing>,
++    route: Option<String>,
++    destination: Destination,
++    #[serde(default)]
++    connections: BTreeMap<Kind, Connection>,
++    api_key_headers: Option<Vec<Header>>,
++}
++
++impl TryFrom<Request> for DeepSeekAuthRequest {
++    type Error = String;
++
++    fn try_from(request: Request) -> Result<Self, Self::Error> {
++        let mut connections = BTreeMap::new();
++        for (kind, connection) in request.connections {
++            let reference = connection
++                .reference
++                .as_deref()
++                .map(CredentialRef::new)
++                .transpose()
++                .map_err(|_| "invalid DeepSeek credential reference".to_owned())?;
++            connections.insert(
++                kind.into(),
++                DeepSeekAuthConnection {
++                    base_url: connection.base_url,
++                    reference,
++                    owner: connection.owner,
++                },
++            );
++        }
++        Ok(Self {
++            consumer: request.consumer,
++            accepts: request.accepts.into_iter().map(Into::into).collect(),
++            billing: request.billing.map(|value| match value {
++                Billing::Auto => DeepSeekAuthBilling::Auto,
++                Billing::ApiKey => DeepSeekAuthBilling::ApiKey,
++                Billing::Account => DeepSeekAuthBilling::Account,
++            }),
++            route: request.route,
++            destination: match request.destination {
++                Destination::Path(path) => DeepSeekAuthDestination::Path(path),
++                Destination::Url(url) => DeepSeekAuthDestination::Url(url),
++            },
++            connections,
++            api_key_headers: request.api_key_headers.map(|headers| {
++                headers
++                    .into_iter()
++                    .map(|value| match value {
++                        Header::Authorization => DeepSeekApiKeyHeader::Authorization,
++                        Header::XApiKey => DeepSeekApiKeyHeader::XApiKey,
++                    })
++                    .collect()
++            }),
++        })
++    }
++}
++
++fn snapshot(auth: &DeepSeekAuth, route: Option<&str>) -> Value {
++    let mut bindings = Map::new();
++    for (kind, billing) in [
++        (DeepSeekAuthKind::ApiKey, DeepSeekAuthBilling::ApiKey),
++        (DeepSeekAuthKind::Account, DeepSeekAuthBilling::Account),
++    ] {
++        let request = DeepSeekAuthRequest {
++            consumer: "deepseek-auth".into(),
++            accepts: vec![kind],
++            billing: Some(billing),
++            route: route.map(str::to_owned),
++            destination: DeepSeekAuthDestination::Path("/".into()),
++            connections: BTreeMap::new(),
++            api_key_headers: None,
++        };
++        let binding = match auth.candidates(&request).into_iter().next() {
++            Some(DeepSeekAuthCandidateResolution::Candidate(candidate)) => json!({
++                "origin": candidate.endpoint().strip_suffix('/').unwrap_or(candidate.endpoint()),
++                "reference": candidate.reference().map(CredentialRef::as_str),
++            }),
++            Some(DeepSeekAuthCandidateResolution::Unresolved(unresolved)) => json!({
++                "unresolved": unresolved.unresolved.as_str(),
++                "error": unresolved.error.to_string(),
++            }),
++            None => continue,
++        };
++        bindings.insert(kind.as_str().to_owned(), binding);
++    }
++    json!({ "route": route, "kind": auth.route_kind(route).map(DeepSeekAuthKind::as_str), "bindings": bindings })
++}
++
++fn authorization(value: Option<DeepSeekAuthorization>) -> Value {
++    value.map_or(Value::Null, |authorization| {
++        json!({
++            "kind": authorization.kind.as_str(),
++            "endpoint": authorization.endpoint,
++            "headers": authorization.headers.into_iter().collect::<BTreeMap<_, _>>(),
++            "reference": authorization.reference.as_ref().map(CredentialRef::as_str),
++        })
++    })
++}
++
++fn auth_error(error: AuthorizeFailure) -> String {
++    error.to_string()
++}
++
++pub(super) async fn call(
++    auth: &DeepSeekAuth,
++    method: &str,
++    params: Value,
++) -> Result<Option<Value>, String> {
++    if method == "snapshot" {
++        return Ok(Some(snapshot(auth, params["route"].as_str())));
++    }
++    if !matches!(method, "authorize" | "configured" | "resolve") {
++        return Ok(None);
++    }
++    let request: Request = dsh_prelude::serde_json::from_value(params["request"].clone())
++        .map_err(|_| "invalid DeepSeek auth request".to_owned())?;
++    let request = request.try_into()?;
++    if method == "authorize" {
++        return auth
++            .authorize(&request, None)
++            .await
++            .map(|value| Some(authorization(value)))
++            .map_err(auth_error);
++    }
++    let Some(DeepSeekAuthCandidateResolution::Candidate(candidate)) = auth
++        .candidates(&request)
++        .into_iter()
++        .find(|candidate| match candidate {

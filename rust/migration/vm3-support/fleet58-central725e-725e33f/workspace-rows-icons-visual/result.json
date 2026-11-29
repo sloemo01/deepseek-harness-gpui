@@ -1,0 +1,61 @@
+{
+  "lane": "workspace-rows-icons-visual",
+  "status": "fail",
+  "summary": "FAIL: exact-source mechanical comparison at candidate 725e33f2 shows 4 passes and 10 residual workspace/session row defects, all unchanged from fleet57. The only ui-workspace diff since fleet57 candidate 4265dcae is account-key retention logic at lines 3131+ (non-visual); icons.rs and u163b styles.rs are blob-identical. Defect predicates rerun against exact git blobs: folder active color ignores expanded state, ellipsis 16px vs oracle 14px, chevron 16px/caption/radians(90.0)/no transition vs oracle 14px/tertiary/90deg/150ms, tree indentation/first-section spacing, missing 3px paint-inset border, absent row slot composition, session action strip display:none unrecoverable on hover, workspace chevron+actions hidden()/visibility-only hover, search row geometry, drag marker missing chevron strokes. Runtime visual confirmation blocked by fleet-wide lock contention (600s timeout, owners logged); no stale binary used \u2014 manifest-verified binaries (sha256 match, built 2026-11-29T14:26:27Z) were the only candidates.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/workspace-rows-icons-visual",
+  "defect_count": 10,
+  "central_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "launch_timestamp": "",
+  "first_screenshot_at": "",
+  "last_screenshot_at": "",
+  "runtime": {
+    "status": "blocked-lock",
+    "results_file": "logs/runtime-results.json",
+    "lock_observations": "logs/runtime-actions.jsonl",
+    "binary_sha256_verified": true,
+    "note": "40-lane fleet contention; lock owners rotated through bash-jobs-lifecycle-residual, workspace-relaunch-autoselect-rpc, right-sidebar-panels-residual, double-escape-cancel-residual, stop-click-cancel-residual, memory-payload-node-attribution during 14:32-14:39Z window"
+  },
+  "source_exactness": {
+    "generated_at": "2026-11-29T14:40:30.847623+00:00",
+    "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+    "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "exact_candidate_source_used": true,
+    "mutable_parent_checkout_used_for_candidate_predicates": false,
+    "object_identity_fleet57_to_fleet58": {
+      "rust/crates/client/ui-workspace/src/units/u165c/view.rs": "CHANGED (559bbfd94b... vs cd08d0ce1d...) but diff confined to lines 3131+ account_keys_to_retain logic + test; zero row-rendering impact",
+      "rust/crates/ui-prelude/src/generated/icons.rs": "IDENTICAL (7b83d0d96e...)",
+      "rust/crates/client/ui-workspace/src/units/u163b/styles.rs": "IDENTICAL (cb4335c797...)"
+    },
+    "diff_evidence": "source-freshness.txt",
+    "binary_verification": "binary-verification.json"
+  },
+  "counts": {
+    "pass": 4,
+    "fail": 10
+  },
+  "classification_counts": {
+    "fixed": 0,
+    "residual": 10,
+    "new": 0,
+    "stale": 0,
+    "unchanged_pass": 4
+  },
+  "defects": [
+    "folder-active-color-rule",
+    "workspace-action-glyph-geometry",
+    "expanded-chevron-size-color-rotation-motion",
+    "tree-indentation-first-section-spacing",
+    "session-row-base-paint-padding-geometry",
+    "oracle-row-slot-composition",
+    "session-hover-action-strip-display",
+    "workspace-hover-folder-chevron-action-reveal",
+    "search-result-row-geometry",
+    "drag-insert-marker-chevrons"
+  ],
+  "pass_fail_matrix_file": "pass-fail-matrix.json",
+  "defect_details_file": "defects.json",
+  "generated_at": "2026-11-29T14:40:30.847623+00:00"
+}

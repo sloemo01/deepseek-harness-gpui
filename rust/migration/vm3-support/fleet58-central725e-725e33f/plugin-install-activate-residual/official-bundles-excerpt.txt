@@ -1,0 +1,88 @@
+    80	
+    81	/// The bundle list a `dsh plugin` init uses for a name with no shipped template.
+    82	pub const DEFAULT_PROFILE_BUNDLES: &[&str] = &["@deepseek-ai/dsh-base"];
+    83	
+    84	/// Bundles shipped for a person to switch on.
+    85	pub const OPTIONAL_BUNDLES: &[&str] = &[
+    86	    "@deepseek-ai/dsh-cua-bundle",
+    87	    "@deepseek-ai/dsh-cua-mcp",
+    88	    "@deepseek-ai/dsh-timeline",
+    89	    "@deepseek-ai/dsh-experimental-session-search",
+    90	    "@deepseek-ai/dsh-experimental-ralph-bundle",
+    91	    "@deepseek-ai/dsh-experimental-terminal-bundle",
+    92	    "@deepseek-ai/dsh-experimental-badge-skill-bundle",
+    93	    "@deepseek-ai/dsh-experimental-session-titles-bundle",
+    94	    "@deepseek-ai/dsh-experimental-voice-input-bundle",
+    95	    "@deepseek-ai/dsh-read-aloud-bundle",
+    96	    "@deepseek-ai/dsh-experimental-cot-translation-bundle",
+    97	    "@deepseek-ai/dsh-experimental-auto-review",
+    98	    "@deepseek-ai/dsh-experimental-inspector-profile",
+    99	    "@deepseek-ai/dsh-experimental-liveshare",
+   100	    "@deepseek-ai/dsh-experimental-plugin-market-bundle",
+   101	    "@deepseek-ai/dsh-experimental-tool-worktree",
+   102	    "@deepseek-ai/dsh-experimental-forge-bundle",
+   103	    "@deepseek-ai/dsh-deepseek-chat-import",
+   104	    "@deepseek-ai/dsh-client-ui-connectors",
+   105	];
+   106	
+   107	/// Public DSH release members available through the ordinary on-demand bundle installer.
+   108	pub const ON_DEMAND_BUNDLES: &[&str] = &[
+   109	    "@deepseek-ai/dsh-subagent-claude-code",
+   110	    "@deepseek-ai/dsh-subagent-codex",
+   111	];
+   112	
+   140	    "@deepseek-ai/dsh-sdk-minimal",
+   141	    "@deepseek-ai/dsh-experimental-tool-worktree",
+   142	    "@deepseek-ai/dsh-cua-mcp",
+   143	];
+   144	
+   145	/// Optional bundles the plugin manager main and More lists rank first.
+   146	pub const EXTENSION_BUNDLES: &[&str] = &[
+   147	    "@deepseek-ai/dsh-experimental-voice-input-bundle",
+   148	    "@deepseek-ai/dsh-read-aloud-bundle",
+   149	    "@deepseek-ai/dsh-experimental-plugin-market-bundle",
+   150	    "@deepseek-ai/dsh-experimental-auto-review",
+   151	];
+   152	
+   153	/// Optional bundles excluded from the main list until enabled; More ranks them last in this order.
+   154	pub const MORE_BUNDLES: &[&str] = &[
+   155	    "@deepseek-ai/dsh-experimental-inspector-profile",
+   156	    "@deepseek-ai/dsh-cua-bundle",
+   157	    "@deepseek-ai/dsh-timeline",
+   158	    "@deepseek-ai/dsh-experimental-terminal-bundle",
+   159	    "@deepseek-ai/dsh-experimental-cot-translation-bundle",
+   160	    "@deepseek-ai/dsh-experimental-session-search",
+   161	    "@deepseek-ai/dsh-experimental-session-titles-bundle",
+   162	    "@deepseek-ai/dsh-experimental-badge-skill-bundle",
+   163	    "@deepseek-ai/dsh-experimental-ralph-bundle",
+   164	    "@deepseek-ai/dsh-deepseek-chat-import",
+   165	    "@deepseek-ai/dsh-subagent-codex",
+   166	    "@deepseek-ai/dsh-subagent-claude-code",
+   167	];
+   168	
+   169	/// Official bundles the plugin manager marks with the Experimental badge.
+   170	pub const EXPERIMENTAL_BUNDLES: &[&str] = &[
+   171	    "@deepseek-ai/dsh-cua-bundle",
+   172	    "@deepseek-ai/dsh-cua-mcp",
+   173	    "@deepseek-ai/dsh-timeline",
+   174	    "@deepseek-ai/dsh-experimental-terminal-bundle",
+   175	    "@deepseek-ai/dsh-experimental-voice-input-bundle",
+   176	    "@deepseek-ai/dsh-read-aloud-bundle",
+   177	    "@deepseek-ai/dsh-experimental-auto-review",
+   178	    "@deepseek-ai/dsh-experimental-inspector-profile",
+   179	    "@deepseek-ai/dsh-experimental-forge-bundle",
+   180	    "@deepseek-ai/dsh-experimental-tool-worktree",
+   181	    "@deepseek-ai/dsh-experimental-cot-translation-bundle",
+   182	    "@deepseek-ai/dsh-experimental-session-search",
+   183	    "@deepseek-ai/dsh-experimental-session-titles-bundle",
+   184	    "@deepseek-ai/dsh-experimental-badge-skill-bundle",
+   185	    "@deepseek-ai/dsh-experimental-ralph-bundle",
+   186	    "@deepseek-ai/dsh-experimental-plugin-market-bundle",
+   187	    "@deepseek-ai/dsh-experimental-liveshare",
+   188	    "@deepseek-ai/dsh-deepseek-chat-import",
+   189	    "@deepseek-ai/dsh-client-ui-connectors",
+   190	];
+   191	
+   192	pub fn protected_plugin_set() -> HashSet<&'static str> {
+   193	    PROTECTED_PLUGINS.iter().copied().collect()
+   194	}

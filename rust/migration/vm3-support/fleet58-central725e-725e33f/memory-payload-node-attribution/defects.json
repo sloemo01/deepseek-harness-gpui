@@ -1,0 +1,44 @@
+[
+  {
+    "id": "DEFECT-1",
+    "severity": "high",
+    "fleet45_overlap": "residual_mechanism_still_present_at_725e33f2",
+    "title": "First-launch legacy payload materialization still uses system node/npm, peaks at 975.0 MiB process-tree RSS, and writes 633.6 MiB logical payload bytes into DSH_HOME (911.7 MiB logical cold isolated footprint including npm cache)",
+    "reproduction": "Launch candidate dsh-gpui with fresh HOME/DSH_HOME/DSH_DESKTOP_INSTANCE_DIR/NPM_CONFIG_CACHE exactly as in exact-commands.txt and sample the process tree for 105 seconds.",
+    "evidence": [
+      "analysis.json",
+      "rss-samples.jsonl",
+      "payload-summary.json",
+      "process-summary.json",
+      "static-oracle-comparison.md",
+      "static-source-excerpts.txt"
+    ]
+  },
+  {
+    "id": "DEFECT-2",
+    "severity": "high",
+    "fleet45_overlap": "residual_still_worse_than_fleet45",
+    "title": "Retained Node compatibility worker still dominates steady-state memory at 202.9 MiB (55.1% of a 368.0 MiB tree) with no heap bound",
+    "reproduction": "Same isolated launch; inspect samples after materialization completes. Worker pid(s) [53148] remain through measurement end.",
+    "evidence": [
+      "analysis.json",
+      "rss-samples.jsonl",
+      "processes-seen.json",
+      "process-summary.json",
+      "admission-diff.json",
+      "static-oracle-comparison.md"
+    ]
+  },
+  {
+    "id": "DEFECT-3",
+    "severity": "medium",
+    "fleet45_overlap": "new_in_fleet53_relative_to_fleet45_still_residual_at_725e33f2",
+    "title": "Payload report transport still sends the complete report JSON over Node stdout instead of fleet45's small durable-file envelope",
+    "reproduction": "Compare exact candidate legacy-payload-materializer.mjs:347-350/:496 and profile_resolution.rs:323-330 with fleet45 runtime_boot.rs:388-408; static diff is sufficient.",
+    "evidence": [
+      "static-oracle-comparison.md",
+      "static-source-excerpts.txt",
+      "fleet45-report-envelope-excerpt.txt"
+    ]
+  }
+]

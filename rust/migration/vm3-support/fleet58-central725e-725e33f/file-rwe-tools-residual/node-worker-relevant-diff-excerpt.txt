@@ -1,0 +1,240 @@
+7-     }
+8- }
+9- 
+10- impl NodeJsBridge {
+11-+    async fn deepseek_auth_snapshot(&self, route: Option<&Value>) -> Result<Option<Value>, JsBridgeError> {
+12-+        let owner = self.host_service_handler.lock()
+13-+            .expect("host service handler poisoned").clone();
+14-+        match owner {
+15:+            Some(owner) => owner.call("deepseekAuth/snapshot", json!({ "route": route }))
+16-+                .await.map_err(|message| JsBridgeError::RuntimeTransport { message }),
+17-+            None => Ok(None),
+18-+        }
+19-+    }
+20-+
+21-     pub fn new(config: NodeJsBridgeConfig) -> Self {
+22-         Self {
+23-             config,
+24-             worker: Mutex::new(None),
+25-             next_id: AtomicU64::new(1),
+26-@@ -886,17 +896,19 @@ impl JsBridge for NodeJsBridge {
+27-         &self,
+28-         agent_id: &str,
+29-         routing_key: Option<u64>,
+30-         model_selection: Value,
+31-     ) -> Result<Vec<String>, JsBridgeError> {
+32-+        let deepseek_auth = self.deepseek_auth_snapshot(model_selection.get("provider")).await?;
+33-         let response = self
+34-             .call_worker(
+35-                 "resolveAgentTools",
+36-                 json!({
+37-                     "agentId": agent_id,
+38-                     "routingKey": routing_key,
+39-                     "modelSelection": model_selection,
+40:+                    "deepseekAuth": deepseek_auth,
+41-                 }),
+42-             )
+43-             .await?;
+44-         if !response.ok {
+45-             return Err(JsBridgeError::RuntimeTransport {
+46-@@ -981,10 +993,12 @@ impl JsBridge for NodeJsBridge {
+47-     ) -> Result<JsToolInvokeOutcome, JsBridgeError> {
+48-         // Tool bodies legitimately outrun the control-plane timeout; size the
+49-         // budget from the captured timeoutMs facet where available, bounded
+50-         // well above the oracle default tool budget.
+51-         let timeout = Duration::from_secs(300);
+52-+        let deepseek_auth = self.deepseek_auth_snapshot(facts.agent.as_ref()
+53-+            .and_then(|agent| agent.pointer("/session/requestContext/provider"))).await?;
+54-         let policy_owner = self.host_service_handler.lock()
+55-             .expect("host service handler poisoned").clone();
+56-         let sandbox_policy = if let Some(owner) = policy_owner {
+57-             let agent = facts.agent.as_ref();
+58-             owner.call("sandboxPolicy/toolSnapshot", json!({
+59-@@ -1008,10 +1022,11 @@ impl JsBridge for NodeJsBridge {
+60-                     "invocationId": invocation_id,
+61-                     "kind": "execute",
+62-                     "args": args,
+63-                     "exec": facts,
+64-                     "sandboxPolicy": sandbox_policy,
+65:+                    "deepseekAuth": deepseek_auth,
+66-                 }),
+67-                 timeout,
+68-             )
+69-             .await;
+70-         self.invocation_hosts.lock().await.remove(invocation_id);
+71-@@ -1251,10 +1266,32 @@ impl JsBridge for NodeJsBridge {
+72-             .get("content")
+73-             .cloned()
+74-             .unwrap_or(Value::Null))
+75-     }
+76- 
+77-+    async fn project_tool_meta(
+78-+        &self,
+79-+        callback_id: &str,
+80-+        args: Value,
+81-+        value: Value,
+82-+    ) -> Result<Value, JsBridgeError> {
+83-+        let response = self.call_worker("invoke", json!({
+84-+            "callbackId": callback_id,
+85:+            "kind": "presentationMeta",
+86-+            "args": args,
+87-+            "value": value,
+88-+        })).await?;
+89-+        if response.ok {
+90-+            Ok(response.result)
+91-+        } else {
+92-+            Err(JsBridgeError::RuntimeTransport {
+93-+                message: response.error.map(|error| error.message)
+94-+                    .unwrap_or_else(|| "unknown tool metadata projection failure".to_owned()),
+95-+            })
+96-+        }
+97-+    }
+98-+
+99-     async fn invoke_llm_adapter(
+100-         &self,
+101-         callback_id: &str,
+102-         operation: &str,
+103-         payload: Value,
+104-@@ -2404,10 +2441,17 @@ const workerEvents = {
+105-         called = true;
+106-         return dispatch();
+107-       };
+108-       return Reflect.apply(callback, thisArg, [...args, next]);
+109-     };
+110:+    if (invocation?.captureFileIntents && args[1] === invocation.exec
+111-+        && (name === 'fs/write-intent' || name === 'fs/edit-intent' || name === 'fs/delete-intent')) {
+112-+      return Promise.resolve(dispatch()).then(async intent => {
+113-+        await hostInvoke('filesystem', 'captureIntent', serviceRegistry.fs.processPath(request));
+114-+        return intent;
+115-+      });
+116-+    }
+117-     return dispatch();
+118-   },
+119-   on(name, listener, options) {
+120-     const dispose = registerEventListener(name, listener, options, activationContext.getStore()?.ctx ?? null);
+121-     if (activationContext.getStore()) activationContext.getStore().disposers.push(dispose);
+122-@@ -3095,19 +3139,19 @@ function makeToolsProjection() {
+123-     if (!record?.executor) throw new Error('Tool executor is unavailable');
+124-     return record.executor;
+125-   };
+126-   return {
+127-     __bridgeProjection: 'tools',
+128--    async resolveRoute(agent, modelSelection) {
+129:+    async resolveRoute(agent, modelSelection, deepseekAuth) {
+130-       const readiness = new Map();
+131-       currentChecks.set(agent, readiness);
+132-       const conditional = [...registered(agent)].filter(([, record]) => record.when !== undefined);
+133-       const decisions = await Promise.all(conditional.map(async ([name, record]) => {
+134-         let available = false;
+135-         try {
+136-           available = await invocationContext.run(
+137--            { agentId: agent.id, requestContext: modelSelection },
+138:+            { agentId: agent.id, requestContext: modelSelection, deepseekAuth },
+139-             () => record.when({ agent, modelSelection }),
+140-           ) === true;
+141-         } catch (error) {
+142-           console.error(`cannot resolve availability of ${name} on ${modelSelection.provider}`, error);
+143-         }
+144-@@ -3149,10 +3193,11 @@ function makeToolsProjection() {
+145-           parameters: sanitizeJson(definition.parameters ?? {}),
+146-           outputSchema: sanitizeJson(definition.output?.schema ?? {}),
+147-           timeoutMs: typeof definition.timeoutMs === 'number' ? definition.timeoutMs : undefined,
+148-           deferLoading: definition.deferLoading === true ? true : undefined,
+149-           hasRender: typeof definition.output?.render === 'function',
+150:+          hasPresentationMeta: typeof definition.output?.presentationMeta === 'function',
+151-         });
+152-         activation.disposers.push(dispose);
+153-       }
+154-       return dispose;
+155-     },
+156-@@ -4781,10 +4826,77 @@ function makeWebServerProjection(scope) {
+157-       return applyCapturedIndexTaps(String(html));
+158-     },
+159-   };
+160- }
+161- 
+162-+function makeDeepSeekAuthProjection() {
+163-+  const snapshot = () => {
+164:+    const facts = invocationContext.getStore()?.deepseekAuth;
+165-+    if (!facts) throw new Error('native DeepSeek auth snapshot is unavailable for this operation');
+166-+    return facts;
+167-+  };
+168-+  const routeKind = route => {
+169-+    const facts = snapshot();
+170-+    return route !== undefined && route === facts.route ? (facts.kind ?? undefined) : undefined;
+171-+  };
+172-+  const kinds = request => {
+173-+    if (request.billing && request.billing !== 'auto') return [request.billing];
+174-+    const route = routeKind(request.route);
+175-+    if (route === 'account') return ['account', 'api-key'];
+176-+    if (route === 'api-key') return ['api-key'];
+177-+    return ['api-key', 'account'];
+178-+  };
+179-+  const authCall = async (method, params, signal) => {
+180-+    signal?.throwIfAborted();
+181:+    const result = await hostServiceCall('deepseekAuth/' + method, params);
+182-+    signal?.throwIfAborted();
+183-+    if (result == null) return undefined;
+184-+    if (method !== 'configured' && result.reference === null) delete result.reference;
+185-+    return result;
+186-+  };
+187-+  return {
+188:+    __bridgeProjection: 'deepseekAuth',
+189-+    routeKind,
+190-+    candidates(request) {
+191-+      const { bindings } = snapshot();
+192-+      return kinds(request).filter(kind => request.accepts.includes(kind)).flatMap(kind => {
+193-+        const override = request.connections?.[kind];
+194-+        const binding = bindings[kind];
+195-+        if (!override && binding?.unresolved) {
+196-+          return [{ kind, unresolved: binding.unresolved, error: new Error(binding.error) }];
+197-+        }
+198-+        try {
+199-+          const origin = override ? new URL(override.baseURL).origin : binding?.origin;
+200-+          if (origin === undefined) return [];
+201-+          let endpoint;
+202-+          if ('path' in request.destination) {
+203-+            endpoint = origin + request.destination.path;
+204-+          } else {
+205-+            const destination = new URL(request.destination.url);
+206-+            if (origin !== destination.origin || destination.username || destination.password) return [];
+207-+            endpoint = request.destination.url;
+208-+          }
+209-+          const reference = kind === 'api-key'
+210-+            ? (override ? override.reference ?? 'DEEPSEEK_API_KEY' : binding.reference ?? undefined)
+211-+            : undefined;
+212-+          const params = { request, kind, endpoint, reference };
+213-+          return [{
+--
+232-     __bridgeProjection: 'credentials',
+233-     resolve(ref) {
+234-@@ -5222,10 +5334,14 @@ function installBridgeProjections(scope, scopeServices) {
+235-   }
+236-   if (names.includes('credentials') && serviceRegistry.credentials === undefined) {
+237-     serviceRegistry.credentials = makeCredentialsProjection();
+238-     serviceOwners.set('credentials', 'bridge-projection');
+239-   }
+240:+  if (names.includes('deepseekAuth') && serviceRegistry.deepseekAuth === undefined) {
+241:+    serviceRegistry.deepseekAuth = makeDeepSeekAuthProjection();
+242:+    serviceOwners.set('deepseekAuth', 'bridge-projection');
+243-+  }
+244-   if (names.includes('loader') && serviceRegistry.loader === undefined) {
+245-     serviceRegistry.loader = getWorkerRootContext().loader;
+246-     serviceOwners.set('loader', 'bridge-projection');
+247-   }
+248-   if (names.includes('agents') && serviceRegistry.agents === undefined) {
+249-@@ -6407,10 +6523,13 @@ async function handleInvoke(params) {
+250-       return { content: null };
+251-     }
+252-     const content = definition.output.render(args, value);
+253-     return { content: sanitizeJson(content) };
+254-   }
+255:+  if (kind === 'presentationMeta') {
+256:+    return sanitizeJson(definition.output?.presentationMeta?.(args, value)) ?? null;
+257-+  }
+258-   if (typeof definition.execute !== 'function') {
+259-     throw new Error(`tool callback ${callbackId} has no execute body`);
+260-   }
+261-   const controller = new AbortController();
+262-   if (invocationId) {
+263-@@ -6434,10 +6553,11 @@ async function handleInvoke(params) {

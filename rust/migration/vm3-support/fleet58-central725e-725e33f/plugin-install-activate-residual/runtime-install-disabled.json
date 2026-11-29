@@ -1,0 +1,54 @@
+{
+  "endpoint": "pluginManager/installBundle",
+  "request_body": {
+    "type": "client-request",
+    "rpcId": "a-install-disabled",
+    "method": "pluginManager/installBundle",
+    "payload": {
+      "args": {
+        "spec": "/tmp/dsh58-plugin-runtime-hzdek1pe/fixture-bundle",
+        "options": {
+          "enabled": false,
+          "saveExact": true,
+          "requestId": "fleet58-install-disabled"
+        }
+      }
+    }
+  },
+  "started_at": "2026-11-29T14:35:02.938049Z",
+  "finished_at": "2026-11-29T14:35:03.101376Z",
+  "http_status": 200,
+  "http_reason": "OK",
+  "headers": {
+    "content-type": "application/json",
+    "content-length": "825",
+    "date": "Sun, 29 Nov 2026 14:35:03 GMT"
+  },
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"a-install-disabled\",\"result\":{\"ok\":true,\"value\":{\"changed\":true,\"application\":\"restart-required\",\"restartReason\":\"no-hmr\",\"stage\":\"enable\",\"target\":\"@fleet58-validation/empty-bundle\",\"enabled\":false,\"packageResult\":{\"exitCode\":0,\"output\":\"Already up to date\\n\\ndependencies:\\n+ @fleet58-validation/empty-bundle link:../../../../tmp/dsh58-plugin-runtime-hzdek1pe/fixture-bundle\\n\\nUpdate available! 12.8.1 → 12.23.0.\\nChangelog: https://pnpm.io/v/12.23.0\\nTo update, run: curl -fsSL https://get.pnpm.io/install.sh | sh -\\nDone in 147ms using pnpm v12.8.1\\n\",\"truncated\":false,\"logPath\":\"/tmp/dsh58-plugin-runtime-hzdek1pe/project/.plugin-manager/logs/operation-523ec4aea1ff41818fb014763748deb6/pnpm.log\"},\"bundle\":\"@fleet58-validation/empty-bundle\",\"version\":\"0.0.1\",\"registries\":[null]}}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "a-install-disabled",
+    "result": {
+      "ok": true,
+      "value": {
+        "changed": true,
+        "application": "restart-required",
+        "restartReason": "no-hmr",
+        "stage": "enable",
+        "target": "@fleet58-validation/empty-bundle",
+        "enabled": false,
+        "packageResult": {
+          "exitCode": 0,
+          "output": "Already up to date\n\ndependencies:\n+ @fleet58-validation/empty-bundle link:../../../../tmp/dsh58-plugin-runtime-hzdek1pe/fixture-bundle\n\nUpdate available! 12.8.1 → 12.23.0.\nChangelog: https://pnpm.io/v/12.23.0\nTo update, run: curl -fsSL https://get.pnpm.io/install.sh | sh -\nDone in 147ms using pnpm v12.8.1\n",
+          "truncated": false,
+          "logPath": "/tmp/dsh58-plugin-runtime-hzdek1pe/project/.plugin-manager/logs/operation-523ec4aea1ff41818fb014763748deb6/pnpm.log"
+        },
+        "bundle": "@fleet58-validation/empty-bundle",
+        "version": "0.0.1",
+        "registries": [
+          null
+        ]
+      }
+    }
+  }
+}

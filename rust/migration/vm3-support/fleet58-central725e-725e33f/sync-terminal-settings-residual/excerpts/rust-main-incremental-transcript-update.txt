@@ -1,0 +1,281 @@
+# exact candidate 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs
+
+# lines 1631-1685
+  1631	            .as_ref()
+  1632	            .is_some_and(|owner| owner.generation == generation)
+  1633	    }
+  1634	
+  1635	    fn snapshot(&self) -> BrowserTranscriptSnapshot {
+  1636	        self.assembler.snapshot()
+  1637	    }
+  1638	
+  1639	    /// Replace the contiguous window while retaining no duplicate raw event
+  1640	    /// vector. Browser rows own transcript state; central workflow events are
+  1641	    /// held only until the shell consumes them once.
+  1642	    fn replace_window(
+  1643	        &mut self,
+  1644	        entries: Vec<api::SessionEventLikeEntry>,
+  1645	        composer_projections: ComposerProjectionValues,
+  1646	    ) {
+  1647	        self.running_turn_start_ms = running_turn_start_ms(&entries);
+  1648	        self.turn_statuses = completed_turn_evidence(&entries);
+  1649	        self.turn_tail_rows = project_turn_tail_rows(&entries);
+  1650	        let central_events = entries.iter().map(runtime_central_event).collect();
+  1651	        self.assembler.replace(entries.iter().map(runtime_event));
+  1652	        self.pending_central_events = Some(central_events);
+  1653	        self.pending_trajectory_tail = false;
+  1654	        self.composer_projections = composer_projections;
+  1655	        self.revision = self.revision.saturating_add(1);
+  1656	    }
+  1657	
+  1658	    fn take_central_events(&mut self) -> Option<Vec<CentralEvent>> {
+  1659	        self.pending_central_events.take()
+  1660	    }
+  1661	
+  1662	    fn apply_window_update(
+  1663	        &mut self,
+  1664	        update: api::SessionEventWindowUpdate,
+  1665	        projections: ComposerProjectionValues,
+  1666	    ) {
+  1667	        match update {
+  1668	            api::SessionEventWindowUpdate::Snapshot(window) => {
+  1669	                self.replace_window(window.entries, projections);
+  1670	                return;
+  1671	            }
+  1672	            api::SessionEventWindowUpdate::TransientTail { entries, .. } => {
+  1673	                for entry in &entries {
+  1674	                    self.assembler.apply(runtime_event(entry));
+  1675	                }
+  1676	                self.pending_trajectory_tail = true;
+  1677	                self.revision = self.revision.saturating_add(1);
+  1678	            }
+  1679	            api::SessionEventWindowUpdate::Unchanged => {}
+  1680	        }
+  1681	        self.composer_projections = projections;
+  1682	    }
+  1683	
+  1684	    fn begin_text_submission(
+  1685	        &mut self,
+
+# lines 1866-1975
+  1866	            || runtime
+  1867	                .active_workspace_hint
+  1868	                .as_ref()
+  1869	                .map(|hint| &hint.session_id)
+  1870	                != Some(&session_id);
+  1871	        if replace_hint {
+  1872	            runtime.active_workspace_hint = workspace_hint;
+  1873	        }
+  1874	        runtime.error = None;
+  1875	        runtime.replace_window(Vec::new(), ComposerProjectionValues::default());
+  1876	        cx.notify();
+  1877	        generation
+  1878	    });
+  1879	
+  1880	    let weak = entity.downgrade();
+  1881	    let ready_reference = Arc::clone(&reference);
+  1882	    let task = cx.spawn(async move |cx| match ready_reference.ready().await {
+  1883	        Ok(binding) => {
+  1884	            let source = binding.event_source.clone();
+  1885	            let initial_window = source.snapshot();
+  1886	            let initial_revision = initial_window.revision;
+  1887	            let initial_entries = initial_window.entries;
+  1888	            let initial_projections = composer_projection_values(&binding.session);
+  1889	            let Some(entity) = weak.upgrade() else {
+  1890	                return;
+  1891	            };
+  1892	            let published = entity
+  1893	                .update(cx, |runtime, cx| {
+  1894	                    if !runtime.owns_session_generation(generation) {
+  1895	                        return false;
+  1896	                    }
+  1897	                    runtime.session = Some(binding.session.clone());
+  1898	                    runtime.sessions = Some(sessions.clone());
+  1899	                    runtime.terminals = Some(terminals.clone());
+  1900	                    runtime.replace_window(initial_entries, initial_projections.clone());
+  1901	                    cx.notify();
+  1902	                    true
+  1903	                })
+  1904	                .unwrap_or(false);
+  1905	            if !published {
+  1906	                return;
+  1907	            }
+  1908	            drop(entity);
+  1909	
+  1910	            let session = binding.session.clone();
+  1911	            cx.spawn(async move |cx| {
+  1912	                // Coalesce synchronous event/projection publication into one
+  1913	                // bounded notification. The latest window is reread once per
+  1914	                // generation instead of cloning it on a fixed polling timer.
+  1915	                let (notice_tx, mut notice_rx) = tokio::sync::mpsc::channel::<()>(1);
+  1916	                let event_notice = notice_tx.clone();
+  1917	                let unsubscribe_events = source.subscribe(Arc::new(move || {
+  1918	                    let _ = event_notice.try_send(());
+  1919	                }));
+  1920	                let projection_notice = notice_tx.clone();
+  1921	                let unsubscribe_projections =
+  1922	                    session.projections.subscribe_any(Arc::new(move || {
+  1923	                        let _ = projection_notice.try_send(());
+  1924	                    }));
+  1925	                let _ = notice_tx.try_send(());
+  1926	                drop(notice_tx);
+  1927	                let mut revision = initial_revision;
+  1928	                let mut last_projections = Some(initial_projections);
+  1929	                loop {
+  1930	                    tokio::select! {
+  1931	                        notice = notice_rx.recv() => {
+  1932	                            if notice.is_none() {
+  1933	                                break;
+  1934	                            }
+  1935	                            gpui::Timer::after(Duration::from_millis(16)).await;
+  1936	                        }
+  1937	                        _ = gpui::Timer::after(std::time::Duration::from_secs(1)) => {}
+  1938	                    }
+  1939	                    while notice_rx.try_recv().is_ok() {}
+  1940	                    let Some(entity) = weak.upgrade() else {
+  1941	                        break;
+  1942	                    };
+  1943	                    let session_still_active = entity
+  1944	                        .update(cx, |runtime, _| runtime.owns_session_generation(generation))
+  1945	                        .unwrap_or(false);
+  1946	                    if !session_still_active {
+  1947	                        break;
+  1948	                    }
+  1949	                    let update = source.update_since(revision);
+  1950	                    let projections = composer_projection_values(&session);
+  1951	                    let projections_changed = last_projections.as_ref() != Some(&projections);
+  1952	                    if matches!(update, api::SessionEventWindowUpdate::Unchanged)
+  1953	                        && !projections_changed
+  1954	                    {
+  1955	                        continue;
+  1956	                    }
+  1957	                    revision = match &update {
+  1958	                        api::SessionEventWindowUpdate::Unchanged => revision,
+  1959	                        api::SessionEventWindowUpdate::TransientTail { revision, .. } => *revision,
+  1960	                        api::SessionEventWindowUpdate::Snapshot(window) => window.revision,
+  1961	                    };
+  1962	                    last_projections = Some(projections.clone());
+  1963	                    let keep_watching = entity
+  1964	                        .update(cx, |runtime, cx| {
+  1965	                            if !runtime.owns_session_generation(generation) {
+  1966	                                return false;
+  1967	                            }
+  1968	                            runtime.apply_window_update(update, projections);
+  1969	                            cx.notify();
+  1970	                            true
+  1971	                        })
+  1972	                        .unwrap_or(false);
+  1973	                    if !keep_watching {
+  1974	                        break;
+  1975	                    }
+
+# lines 5155-5195
+  5155	        let workspace_snapshot = BrowserSnapshot {
+  5156	            wide: true,
+  5157	            group_by: SessionGroupBy::Workspace,
+  5158	            order_by: workspace_view_store.state().order_by,
+  5159	            archived_filter: workspace_view_store.state().archived_filter,
+  5160	            directory_flow_available: true,
+  5161	            search_result_limit: api::SESSION_SEARCH_RESULT_LIMIT,
+  5162	            ..BrowserSnapshot::default()
+  5163	        };
+  5164	        let workspace_browser = cx.new(|cx| WorkspaceBrowser::new(workspace_snapshot.clone(), cx));
+  5165	        let mut right_controller = SidebarRightController::new("local-session");
+  5166	        right_controller.hide();
+  5167	        let initial_backend_revision = runtime.read(cx).backend_revision;
+  5168	        let launch_backend_error = host_bridge.backend_error.clone();
+  5169	        let runtime_subscription = cx.observe(&runtime, |this, runtime, cx| {
+  5170	            let (projections, central_events, trajectory_tail, revision, state) =
+  5171	                runtime.update(cx, |runtime, _| {
+  5172	                    (
+  5173	                        runtime.composer_projections.clone(),
+  5174	                        runtime.take_central_events(),
+  5175	                        std::mem::take(&mut runtime.pending_trajectory_tail),
+  5176	                        runtime.backend_revision,
+  5177	                        runtime.backend_state.clone(),
+  5178	                    )
+  5179	                });
+  5180	            if let Some(events) = central_events {
+  5181	                this.sync_trajectory_events(&events, cx);
+  5182	                if let Err(error) = this
+  5183	                    .central_engine
+  5184	                    .replace_window(events.into_iter().filter(|event| !event.transient))
+  5185	                {
+  5186	                    eprintln!("dsh-gpui: conversation engine rejected window: {error}");
+  5187	                }
+  5188	            }
+  5189	            if trajectory_tail && this.session_view == NativeSessionView::Trajectory {
+  5190	                this.sync_live_trajectory(cx);
+  5191	            }
+  5192	            if revision != this.backend_revision {
+  5193	                this.backend_revision = revision;
+  5194	                this.apply_backend_state(state, cx);
+  5195	            }
+
+# lines 9673-9738
+  9673	                cx.notify();
+  9674	            }
+  9675	            Ok(false) => {}
+  9676	            Err(error) => {
+  9677	                eprintln!("dsh-gpui: conversation engine rejected event: {error}");
+  9678	            }
+  9679	        }
+  9680	    }
+  9681	
+  9682	    /// Oracle-equivalent cross-view inspect handoff: activate Trajectory and
+  9683	    /// hand the opaque call identity to the inspection-capable view. The
+  9684	    /// trajectory view acknowledges application through `InspectApplied`.
+  9685	    fn open_trajectory_inspect(&mut self, call_id: impl Into<String>, cx: &mut Context<Self>) {
+  9686	        self.pending_trajectory_inspect_call_id = Some(call_id.into());
+  9687	        self.session_view = NativeSessionView::Trajectory;
+  9688	        self.sync_live_trajectory(cx);
+  9689	        self.trajectory_table.update(cx, |table, cx| {
+  9690	            let mut snapshot = table.snapshot().clone();
+  9691	            snapshot.inspect_call_id = self.pending_trajectory_inspect_call_id.clone();
+  9692	            table.update_snapshot(snapshot, cx);
+  9693	        });
+  9694	        cx.notify();
+  9695	    }
+  9696	
+  9697	    fn sync_trajectory_events(&mut self, events: &[CentralEvent], cx: &mut Context<Self>) {
+  9698	        let locale = cx
+  9699	            .try_global::<Catalog>()
+  9700	            .map_or(Locale::En, |catalog| catalog.locale());
+  9701	        let turns = native_trajectory_turns(events, locale);
+  9702	        self.trajectory_table.update(cx, |table, cx| {
+  9703	            table.update_snapshot(
+  9704	                TrajectoryTableSnapshot {
+  9705	                    turns,
+  9706	                    inspect_call_id: self.pending_trajectory_inspect_call_id.clone(),
+  9707	                    string_wrapping_default: true,
+  9708	                    ..TrajectoryTableSnapshot::default()
+  9709	                },
+  9710	                cx,
+  9711	            );
+  9712	        });
+  9713	    }
+  9714	
+  9715	    fn sync_live_trajectory(&mut self, cx: &mut Context<Self>) {
+  9716	        let Some(session) = self.runtime.read(cx).session.clone() else {
+  9717	            return;
+  9718	        };
+  9719	        let events: Vec<_> = session
+  9720	            .event_source
+  9721	            .snapshot()
+  9722	            .entries
+  9723	            .iter()
+  9724	            .map(runtime_central_event)
+  9725	            .collect();
+  9726	        self.sync_trajectory_events(&events, cx);
+  9727	    }
+  9728	
+  9729	    fn sync_workflow_panels(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+  9730	        let nodes = self.central_engine.view_nodes("chat");
+  9731	        let mut live = std::collections::HashSet::new();
+  9732	        for node in &nodes {
+  9733	            let Some(plan) = dsh_client_central_workflows::WorkflowChatNodePlan::from_node(node)
+  9734	            else {
+  9735	                continue;
+  9736	            };
+  9737	            live.insert(plan.node_key.clone());
+  9738	            if let Some(entity) = self.workflow_panels.get(&plan.node_key) {

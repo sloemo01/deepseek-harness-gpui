@@ -1,0 +1,190 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/runtime-smoke-version-preview",
+  "binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "central_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "defect_count": 4,
+  "defects": [
+    {
+      "actual": "Directly re-reached at central725e. The initial settled modal has no detectable primary Continue control; after explicit mouse-wheel scrolling the same detector finds the primary button. Exact candidate source is byte-identical to fleet57 for welcome_view.rs and still uses a 600px card with an internal overflow-y-scroll child.",
+      "evidence": [
+        "screenshots/04-settled-preview-modal.png",
+        "screenshots/09-after-modal-scroll.png",
+        "runtime-behavior-analysis.json",
+        "excerpts/rust-welcome-view-110-330.txt",
+        "excerpts/oracle-WelcomeNotice.tsx.txt",
+        "static-analysis.json"
+      ],
+      "expected": "Oracle renders both newline-separated welcomeBody paragraphs and the primary Continue button inside width min(600px,100%); at 1280x820 the complete notice is initially visible without scrolling.",
+      "fleet45_overlap": "residual",
+      "id": "RSVP-001",
+      "oracle_refs": [
+        "packages/client/ui-settings-models/src/client/WelcomeNotice.tsx:57-75",
+        "packages/client/ui-settings-models/src/client/locales.ts:168-171",
+        "packages/client/ui-settings-models/src/client/OnboardingModal.module.css:1-14"
+      ],
+      "reproduction": [
+        "Use the exact manifest-verified dsh-gpui binary and a fresh isolated unacknowledged profile with freshly materialized payload.",
+        "Launch from the exact central-baea checkout and wait for backend Ready plus the Preview Notice.",
+        "At the initial settled 1280x820 window, inspect the modal before scrolling: the second paragraph and Continue are clipped. Scroll inside the modal: they become visible."
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:241-293",
+        "rust/crates/client/ui-settings-models/src/units/u155c/copy.rs:316-325"
+      ],
+      "severity": "high",
+      "title": "Preview notice initially clips the second paragraph and Continue button at the oracle default 1280x820 geometry"
+    },
+    {
+      "actual": "Directly revalidated at central725e. Escape and backdrop click do not dismiss the modal, but pressing Enter changes the underlying shell sidebar (objective pixel probes at x=80/150 move from sidebar dark to masked content colors) while the modal remains present. Exact source still has zero shell WelcomeNotice.is_visible uses and shortcut_modal omits the welcome notice.",
+      "evidence": [
+        "screenshots/04-settled-preview-modal.png",
+        "screenshots/05-after-escape.png",
+        "screenshots/06-after-backdrop-click.png",
+        "screenshots/07-after-tab.png",
+        "screenshots/08-after-enter.png",
+        "runtime-behavior-analysis.json",
+        "logs/runtime-actions.jsonl",
+        "excerpts/rust-main-shortcut-modal.txt",
+        "excerpts/rust-welcome-view-110-330.txt",
+        "excerpts/oracle-OnboardingModal.tsx.txt",
+        "excerpts/oracle-useModalLayer.ts.txt",
+        "static-analysis.json"
+      ],
+      "expected": "Oracle OnboardingModal marks the application root inert while mounted and useModalLayer owns Escape/Tab traversal, keeping keyboard interaction inside the blocking dialog until Continue is activated.",
+      "fleet45_overlap": "residual",
+      "id": "RSVP-002",
+      "oracle_refs": [
+        "packages/client/ui-settings-models/src/client/OnboardingModal.tsx:26-50",
+        "packages/client/ui-primitives/src/useModalLayer.ts:73-95",
+        "packages/client/ui-settings-models/src/client/WelcomeNotice.tsx:59-75"
+      ],
+      "reproduction": [
+        "Open the unacknowledged Preview Notice as in RSVP-001.",
+        "Press Escape and click outside the dialog; the modal correctly remains.",
+        "Press Tab, then Enter. Observe that Continue is not activated and the underlying left rail collapses while the modal remains."
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:95-101",
+        "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:150-190",
+        "rust/apps/dsh-gpui/src/main.rs:9382-9387"
+      ],
+      "severity": "high",
+      "title": "Blocking preview modal does not implement the oracle keyboard-focus/inert-underlay contract"
+    },
+    {
+      "actual": "Exact candidate rust/apps/dsh-gpui/src/main.rs:8692 constructs WelcomeOverlay with reduce_motion: false unconditionally; welcome_view.rs:300-314 therefore always takes the opacity animation path. The welcome-view implementation is byte-identical to fleet57; main.rs shifted only because unrelated post-fleet57 features were inserted.",
+      "evidence": [
+        "rust-refs.txt",
+        "excerpts/rust-main-welcome-mount.txt",
+        "excerpts/rust-welcome-view-110-330.txt",
+        "excerpts/oracle-Modal-reduced-motion.css.txt",
+        "static-analysis.json"
+      ],
+      "expected": "Oracle ui-primitives Modal.module.css:55-57 removes mask/dialog animation under prefers-reduced-motion: reduce. The Rust unit integration contract requires the system reduced-motion setting.",
+      "fleet45_overlap": "residual",
+      "id": "RSVP-003",
+      "oracle_refs": [
+        "packages/client/ui-primitives/src/Modal.module.css:55-57"
+      ],
+      "reproduction": [
+        "Enable the operating-system Reduce Motion preference.",
+        "Launch an unacknowledged first-run profile and open the Preview Notice.",
+        "Observe or inspect the enter opacity animation; exact source guarantees the non-reduced path because reduce_motion is hardcoded false."
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:8692",
+        "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:300-314",
+        "rust/crates/client/ui-settings-models/src/units/u155c/README.md:10"
+      ],
+      "severity": "medium",
+      "title": "Reduced-motion users still get the preview notice opacity animation because the shell hardcodes reduce_motion=false"
+    },
+    {
+      "actual": "Exact candidate compatibility.rs reads DSH_RUNTIME_VERSION and uses any non-empty value. Runtime probe with DSH_RUNTIME_VERSION=9.9.9-oracle-mismatch-probe printed the override instead of 0.2.3-alpha.2. Ordinary unset-environment output is correct, so this is an environment-dependent oracle mismatch.",
+      "evidence": [
+        "logs/dsh-version-runtime-env-override.stdout",
+        "logs/dsh-version-runtime-env-override.stderr",
+        "runtime-summary.json",
+        "runtime-behavior-analysis.json",
+        "excerpts/rust-runtime-version-env.txt",
+        "excerpts/oracle-getDshRuntimeVersion.txt",
+        "static-analysis.json"
+      ],
+      "expected": "TypeScript oracle getDshRuntimeVersion reads only packages/boot/app-boot/package.json and validates that manifest version; the process environment cannot change dsh --version output.",
+      "fleet45_overlap": "new",
+      "id": "RSVP-006",
+      "oracle_refs": [
+        "packages/boot/app-boot/src/plugin-compatibility.ts:38-51",
+        "apps/cli/src/bin.ts:26-29",
+        "apps/cli/src/args.ts:146-155"
+      ],
+      "reproduction": [
+        "Run DSH_RUNTIME_VERSION=9.9.9-oracle-mismatch-probe /Users/devin/dsh-fleet58-runtime/dsh --version.",
+        "Compare stdout with oracle behavior: the oracle package-manifest source would still print 0.2.3-alpha.2."
+      ],
+      "rust_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/compatibility.rs:184-189",
+        "rust/apps/dsh/src/main.rs:49-51"
+      ],
+      "severity": "low",
+      "title": "dsh --version honors a DSH_RUNTIME_VERSION environment override that the oracle version source does not read"
+    }
+  ],
+  "fleet45_disposition": {
+    "RSVP-001": "residual",
+    "RSVP-002": "residual",
+    "RSVP-003": "residual",
+    "RSVP-004": "fixed",
+    "RSVP-005": "fixed",
+    "RSVP-006": "new",
+    "fixed_defects": [
+      "RSVP-004",
+      "RSVP-005"
+    ],
+    "new_defects": [
+      "RSVP-006"
+    ]
+  },
+  "fleet57_comparison": {
+    "RSVP-001": "residual-unchanged-runtime-reproduced",
+    "RSVP-002": "residual-unchanged-runtime-reproduced",
+    "RSVP-003": "residual-unchanged-static-source-line-shifted-only-by-unrelated-main-rs-insertions",
+    "RSVP-004": "fixed-remains-fixed-runtime-reproduced",
+    "RSVP-005": "fixed-remains-fixed-runtime-reproduced",
+    "RSVP-006": "residual-unchanged-oracle-mismatch-runtime-reproduced; still new relative to fleet45 taxonomy",
+    "baseline_artifact": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/runtime-smoke-version-preview",
+    "baseline_candidate": "4265dcaee0524760e053106a80a1dab890e3831f",
+    "main_rs_diff": "274-line post-fleet57 diff contains no Welcome/welcome_view/shortcut_modal/reduce_motion/is_visible matching lines; see main-diff-welcome-grep.txt",
+    "not_copied_forward": "fresh sha256-verified central725e runtime screenshots/cli probes plus exact git-show static comparison are the evidence of record"
+  },
+  "lane": "runtime-smoke-version-preview",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_fail_matrix": "pass-fail-matrix.json",
+  "runtime": {
+    "backdrop_screenshot_at": "2026-11-29T14:31:19.431782Z",
+    "backend_ready_detected_within_poll": false,
+    "backend_ready_final_in_stderr": true,
+    "backend_ready_poll_ended_at": "2026-11-29T14:31:13.704248Z",
+    "binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+    "binary_mtime_dsh": "2026-11-29T14:26:26.971022+00:00",
+    "binary_mtime_dsh_gpui": "2026-11-29T14:26:27.045220+00:00",
+    "cli_probe_at": "2026-11-29T14:30:53.558436Z",
+    "continue_click_at": "2026-11-29T14:31:24.870713Z",
+    "enter_screenshot_at": "2026-11-29T14:31:22.188387Z",
+    "escape_screenshot_at": "2026-11-29T14:31:18.328605Z",
+    "final_screenshot_at": "2026-11-29T14:31:28.281053Z",
+    "finished_at": "2026-11-29T14:31:32.435522Z",
+    "first_window_screenshot_at": "2026-11-29T14:30:54.125137Z",
+    "gui_launched_at": "2026-11-29T14:30:53.603862Z",
+    "lock_acquired_at": "2026-11-29T14:30:53.503247Z",
+    "lock_released_at": "2026-11-29T14:31:32.435540Z",
+    "post_continue_screenshot_at": "2026-11-29T14:31:26.736382Z",
+    "runtime_state_removed": true,
+    "scrolled_modal_screenshot_at": "2026-11-29T14:31:24.237658Z",
+    "settled_modal_screenshot_at": "2026-11-29T14:31:16.778391Z",
+    "tab_screenshot_at": "2026-11-29T14:31:20.212549Z"
+  },
+  "status": "fail",
+  "summary": "FAIL: exact candidate central725e runtime validation completed with 4 defect(s). Ordinary dsh version probes exact=True; boot/backend ready final=True; modal present=True; implicit dismissal blocked=True."
+}

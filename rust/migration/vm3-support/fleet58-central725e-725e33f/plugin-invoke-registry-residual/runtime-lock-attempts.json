@@ -1,0 +1,56 @@
+{
+  "lane": "plugin-invoke-registry-residual",
+  "lock": "/tmp/dsh58-runtime-lock",
+  "wrapper_pid": 54507,
+  "started_at": "2026-11-29T14:30:45Z",
+  "finished_at": "2026-11-29T14:38:45Z",
+  "outcome": "lock_wait_timeout",
+  "wait_seconds": 480,
+  "mkdir_attempts": 2279,
+  "lock_acquired": false,
+  "unserialized_processes_launched": 0,
+  "runtime_processes_launched": 0,
+  "sampled_owners_not_a_complete_log": [
+    {
+      "at": "2026-11-29T14:27:46Z",
+      "lane": "tool-rows-residual",
+      "pid": 42986
+    },
+    {
+      "at": "2026-11-29T14:31:32Z",
+      "lane": "terminal-basic-lifecycle-residual",
+      "pid": 57383
+    },
+    {
+      "at": "2026-11-29T14:31:56Z",
+      "lane": "bash-jobs-lifecycle-residual",
+      "pid": 58543
+    },
+    {
+      "at": "2026-11-29T14:34:14Z",
+      "lane": "stop-click-cancel-residual",
+      "pid": 62307
+    },
+    {
+      "at": "2026-11-29T14:35:10Z",
+      "lane": "right-sidebar-panels-residual",
+      "pid": 57308
+    },
+    {
+      "at": "2026-11-29T14:36:50Z",
+      "lane": "double-escape-cancel-residual",
+      "pid": 68223
+    },
+    {
+      "at": "2026-11-29T14:37:44Z",
+      "lane": "stop-click-cancel-residual",
+      "pid": 10182
+    },
+    {
+      "at": "2026-11-29T14:38:38Z",
+      "lane": "memory-payload-node-attribution",
+      "pid": 68603
+    }
+  ],
+  "note": "mkdir lock was continuously owned by other fleet58 lanes; this lane never acquired it and never launched dsh/dsh-gpui/app."
+}

@@ -1,0 +1,14 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/tool-rows-residual",
+  "binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+  "central_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "defect_count": 14,
+  "evidence": "evidence.md",
+  "generated_at": "2026-11-29T14:38:59.444292Z",
+  "lane": "tool-rows-residual",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_fail_matrix": "pass-fail-matrix.json",
+  "runtime_status": "pass1-launched-backend-ready-fresh-binary-verified; pass2-blocked-lock-contention; static-verdict-conclusive",
+  "status": "fail",
+  "summary": "Exact central 725e33f2 fails tool/activity-row oracle parity: all 14 fleet57 defects remain residual. Unlike fleet57, four lane files changed after 4265dcae, but exact diffs are confined to incremental streaming window application, idle redraw reduction, WebKit sidebar hosting, and reasoning-row streaming shimmer; every tool-row implementation file (u127a render/cards/assembly/row/ask, u126a, u123b, u115a view, ui-core process) is byte-identical to fleet57 and every failing exact-source mechanical predicate regenerates at 725e33f2: flattened nested rows, discarded nested identity, missing hover chevron/running tool-row shimmer, whole-row error coloring, mutable expansion keys, absent oracle process/activity composition, no inner disclosure reset, explicit-null/nonzero terminal mishandling, missing single-file/Auto Review suppression, input-starved ask rows. Runtime pass 1 launched the fresh manifest-verified binary (backend ready) and revealed tightened seed validation rejecting empty tools arrays; runtime pass 2 with fixed seed was blocked by /tmp/dsh58-runtime-lock contention across fleet58 lanes. Exact-source evidence is conclusive."
+}

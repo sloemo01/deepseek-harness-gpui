@@ -1,0 +1,10 @@
+git show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs | grep -n missingTerminal: NO MATCH
+git show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs | grep -n terminal-new-missing: NO MATCH
+git show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs | grep -n TerminalBodyView: NO MATCH
+git show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs | grep -n evaluate_terminal_key: NO MATCH
+git show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs | grep -n terminal_paste_data: NO MATCH
+git show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs | grep -n terminal_selection_text: NO MATCH
+git show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs | grep -n terminal_cell_in_selection: NO MATCH
+git show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs | grep -n terminal_word_selection: NO MATCH
+backend.rs token TerminalController<LocalTerminalRuntime>: lines [2326]
+backend.rs token attachment.detach().await: lines [3737]

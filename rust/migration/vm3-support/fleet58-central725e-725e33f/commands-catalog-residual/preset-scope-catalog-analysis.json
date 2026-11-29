@@ -1,0 +1,136 @@
+{
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "command_preset_membership_evidence": {
+    "@deepseek-ai/dsh-command-goal": {
+      "file": "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml",
+      "lines": [
+        47
+      ],
+      "excerpts": [
+        "42:               customSkillDirs:\n43:                 - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')\n44:           - id: tool-skill\n45:             name: '@deepseek-ai/dsh-tool-skill'\n46:           - id: command-goal\n47:             name: '@deepseek-ai/dsh-command-goal'\n48:           - id: tool-goal\n49:             name: '@deepseek-ai/dsh-tool-goal'\n50:           - id: planning\n51:             name: cordis:group\n52:             group: true"
+      ],
+      "host_plane_patch": {
+        "file": "rust/crates/bundle/web-app/oracle/cordis.patch.yml",
+        "id_row": "- id: command-goal",
+        "lines": [
+          597
+        ],
+        "excerpts": [
+          "593: \n594: # The goal service and session driver stay on the host plane, where Gateway\n595: # remotes resolve them. Presets own the human command and model-facing tool.\n596: \n597: - id: command-goal\n598:   disabled: true\n599: \n600: - id: tool-goal\n601:   disabled: true\n602: \n603: - id: plan-mode"
+        ]
+      }
+    },
+    "@deepseek-ai/dsh-plan-mode": {
+      "file": "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml",
+      "lines": [
+        57
+      ],
+      "excerpts": [
+        "52:             group: true\n53:             isolate:\n54:               planMode: true\n55:             config:\n56:               - id: plan-mode\n57:                 name: '@deepseek-ai/dsh-plan-mode'\n58:                 config:\n59:                   section: |\n60:                     You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement \u2014 including an answer confirming something you asked \u2014 approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.\n61: \n62:                     Explore first. Use non-mutating reads, searches, static analysis, and checks to ground the plan in the actual repository. Do not edit or write files, change configuration, run formatters or code generation that rewrites tracked files, commit, or otherwise carry out the plan. Prefer existing functions and patterns over new machinery."
+      ],
+      "host_plane_patch": {
+        "file": "rust/crates/bundle/web-app/oracle/cordis.patch.yml",
+        "id_row": "- id: plan-mode",
+        "lines": [
+          603
+        ],
+        "excerpts": [
+          "599: \n600: - id: tool-goal\n601:   disabled: true\n602: \n603: - id: plan-mode\n604:   disabled: true\n605: \n606: # The token METER stays on the host plane; only the compaction backend that\n607: # reads it moves. It owns the context-meter projection units, and that table is\n608: # process-wide, so preset ownership would make the meter a function of which\n609: # presets happen to be mounted rather than a per-session fact. Same criterion as"
+        ]
+      }
+    },
+    "@deepseek-ai/dsh-command-compact": {
+      "file": "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml",
+      "lines": [
+        81
+      ],
+      "excerpts": [
+        "76:               toolResultPruner: true\n77:             config:\n78:               - id: compaction-basic\n79:                 name: '@deepseek-ai/dsh-compaction-basic'\n80:               - id: command-compact\n81:                 name: '@deepseek-ai/dsh-command-compact'\n82:               - id: tool-result-pruner\n83:                 name: '@deepseek-ai/dsh-compaction-tool-result-pruner'\n84:                 config:\n85:                   thresholdChars: 8192\n86:                   headChars: 4096"
+      ],
+      "host_plane_patch": {
+        "file": "rust/crates/bundle/web-app/oracle/cordis.patch.yml",
+        "id_row": "- id: command-compact",
+        "lines": [
+          616
+        ],
+        "excerpts": [
+          "612: \n613: - id: compaction-basic\n614:   disabled: true\n615: \n616: - id: command-compact\n617:   disabled: true\n618: \n619: - id: tool-result-pruner\n620:   disabled: true\n621: \n622: # The subagent registry and its backends belong in the host composition: browser"
+        ]
+      }
+    }
+  },
+  "crossing_evidence": {
+    "preset_scope_service": {
+      "file": "rust/crates/boot/app-boot/src/units/u093a/presets.rs",
+      "needle": "PRESET_REGISTRATION_SCOPE_SERVICE",
+      "lines": [
+        6,
+        29,
+        274
+      ],
+      "excerpts": [
+        "2: use dsh_cordis::{\n3:     Context, Plugin, Runtime,\n4:     js_bridge::{EvalScope, JsBridge},\n5: };\n6: use dsh_core_scope::units::u041a::{PRESET_REGISTRATION_SCOPE_SERVICE, ScopeKey};\n7: use dsh_prelude::{\n8:     anyhow::{Result, anyhow},\n9:     async_trait,\n10:     serde_json::Value,\n11: };\n12: use dsh_preset_agent_preset::units::u102a as declaration;\n13: use dsh_preset_agent_preset_registry::units::u103b::{"
+      ]
+    },
+    "preset_activate_scoped_with": {
+      "file": "rust/crates/boot/app-boot/src/units/u093a/presets.rs",
+      "needle": "activate_scoped_with",
+      "lines": [
+        280
+      ],
+      "excerpts": [
+        "276:         );\n277:         if let Some(service) = ctx.get::<NativeSubagentService>(\"subagents.runtime\") {\n278:             scope = scope.with_service(\"subagentSnapshot\", service.mirror_snapshot());\n279:         }\n280:         let booted = dsh_vendor_loader::units::u101b::activate_scoped_with(\n281:             rows,\n282:             &self.registry,\n283:             self.bridge.clone(),\n284:             scope,\n285:             &[],\n286:             &[&routing_provider, &snapshot],\n287:         )"
+      ]
+    },
+    "worker_activation_command_scope": {
+      "file": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "needle": "commandScope: scope?.services?.agentPresetRoutingScope",
+      "lines": [
+        5722
+      ],
+      "excerpts": [
+        "5718:     !scoped || (Object.hasOwn(isolationRealms, key) && isolationLabel(ctx, key) === isolationRealms[key])\n5719:     || (presetScopeOf(ctx) !== undefined && !hasIsolationBoundary(ctx, key) && !serviceNames.has(key));\n5720:   const activation = {\n5721:     disposers: [],\n5722:     commandScope: scope?.services?.agentPresetRoutingScope,\n5723:     logs: [],\n5724:     active: true,\n5725:     toolCaptures: [],\n5726:     commandCaptures: [],\n5727:     promptSectionCaptures: [],\n5728:     webRouteCaptures: [],\n5729:     committed: false,"
+      ]
+    },
+    "worker_command_capture_routing_key": {
+      "file": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "needle": "const routingKey = activation?.commandScope;",
+      "lines": [
+        3297
+      ],
+      "excerpts": [
+        "3293:       if (typeof definition.handler !== 'function') {\n3294:         throw new TypeError(`command \"${definition.name}\" handler must be a function`);\n3295:       }\n3296:       const activation = activationContext.getStore();\n3297:       const routingKey = activation?.commandScope;\n3298:       const registrations = routingKey === undefined ? global : scoped.get(routingKey) ?? new Map();\n3299:       if (registrations.has(definition.name)) {\n3300:         if (routingKey !== undefined) throw new Error(`command \"${definition.name}\" is already registered in this scope`);\n3301:         throw new Error(`command \"${definition.name}\" is already registered (for a per-agent variant, mount a command-injected plugin under that agent's \\`agent.ctx\\`)`);\n3302:       }\n3303:       const callbackId = `command-cb-${nextCallbackId++}`;\n3304:       commandCallbacks.set(callbackId, { definition, activation });"
+      ]
+    },
+    "mirror_registers_scoped_capture": {
+      "file": "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs",
+      "needle": ".register(definition, capture.routing_key.map(ScopeKey::preset))",
+      "lines": [
+        149
+      ],
+      "excerpts": [
+        "145:             }),\n146:         };\n147:         let registration = self\n148:             .runtime\n149:             .register(definition, capture.routing_key.map(ScopeKey::preset))\n150:             .map_err(|error| error.to_string())?;\n151:         Ok(Box::new(move || drop(registration)))\n152:     }\n153: }\n154: \n155: #[cfg(test)]\n156: mod tests {"
+      ]
+    },
+    "backend_command_preset_scope": {
+      "file": "rust/apps/web/src/backend.rs",
+      "needle": "fn command_preset_scope",
+      "lines": [
+        2945
+      ],
+      "excerpts": [
+        "2941:             self.projections.clone(),\n2942:         )))\n2943:     }\n2944: \n2945:     fn command_preset_scope(&self, agent: &dsh_core_agent::Agent) -> Option<ScopeKey> {\n2946:         self.agent_presets\n2947:             .as_ref()?\n2948:             .generation_key_for_scope(agent.scope_key().id())\n2949:             .map(ScopeKey::preset)\n2950:     }\n2951: \n2952:     async fn execute_slash_command("
+      ]
+    },
+    "backend_endpoint": {
+      "file": "rust/apps/web/src/backend.rs",
+      "needle": "register_unary(&mut dispatcher, \"commands\", \"list\", vec![\"agentId\"]",
+      "lines": [
+        5812
+      ],
+      "excerpts": [
+        "5808:     });\n5809:     // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` \u2014\n5810:     // name-sorted effective descriptors of the receiving agent's scope after\n5811:     // scoped shadowing, read live from the one backend-owned registry.\n5812:     register_unary(&mut dispatcher, \"commands\", \"list\", vec![\"agentId\"], {\n5813:         let backend = backend.clone();\n5814:         Arc::new(move |args, _invocation| {\n5815:             let backend = backend.clone();\n5816:             Box::pin(async move {\n5817:                 let agent_id: String = decode(&args, 0, \"commands/list agentId\")?;\n5818:                 let scope = ScopeKey::new(agent_id.as_str());\n5819:                 let preset = backend"
+      ]
+    }
+  }
+}

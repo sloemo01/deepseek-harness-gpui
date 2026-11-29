@@ -1,0 +1,8 @@
+captured_at=2026-11-29T14:41:08.759696Z
+pid=52727 class=dsh-gpui alive=False
+pid=52734 class=dsh-host alive=False
+pid=52742 class=node-materializer alive=False
+pid=52801 class=npm-install alive=False
+pid=53148 class=node-worker alive=False
+isolated_root_exists=no
+any_observed_process_alive=false

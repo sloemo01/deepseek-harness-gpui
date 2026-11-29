@@ -1,0 +1,7 @@
+# Principal exact commands (lane tool-rows-residual, fleet58)
+git -C /Users/devin/repos/deepseek-harness-gpui log --format='%h %s' 4265dcae..725e33f2
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only 4265dcae 725e33f2 -- rust/apps/dsh-gpui rust/crates/client/ui-chat rust/crates/client/ui-tool rust/crates/client/ui-core/src/chat rust/crates/client/ui-user-questions
+python3 validate_static.py            # exact-commit excerpts/predicates via git show 725e33f2:<path>; oracle re-read at 4b399c39
+python3 build_matrix.py               # pass-fail matrix assembly
+python3 scripts/runtime_interaction.py  # verifies manifest sha256/size/mtime, acquires /tmp/dsh58-runtime-lock, launches /Users/devin/dsh-fleet58-runtime/dsh-gpui with isolated DSH_HOME, screenshot probes, kills process group, releases lock, removes /tmp/dsh58-tool-rows-runtime
+# binary verification: sha256 of /Users/devin/dsh-fleet58-runtime/dsh-gpui == manifest files.dsh-gpui.sha256 (fb7cb4cc...945eeda), size 60798768, mtime 2026-11-29T14:26:27Z

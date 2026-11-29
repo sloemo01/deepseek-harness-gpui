@@ -1,0 +1,295 @@
+===== packages/client/ui-conversation/src/client/stop-sequence.ts:1-52 =====
+    1: /** Two independent Escape presses addressed to one Conversation occurrence and live turn. */
+    2: import type { SessionId } from '@deepseek-ai/dsh-session/types'
+    3: 
+    4: /** Freshly resolved cancellation target; occurrence and region preserve focus ownership. */
+    5: export interface StopTarget {
+    6:   readonly sessionId: SessionId
+    7:   readonly turn: number
+    8:   /** Materialized Session binding identity; replacement invalidates an earlier press. */
+    9:   readonly generation: object
+   10:   readonly region: Element
+   11:   readonly cancel: () => void
+   12: }
+   13: 
+   14: /** One short-lived first press, cleared before an accepted cancellation runs. */
+   15: export class StopSequence {
+   16:   private first: { target: StopTarget; deadline: number } | undefined
+   17:   private timer: ReturnType<typeof setTimeout> | undefined
+   18: 
+   19:   /**
+   20:    * @param intervalMs - reads the current validated maximum time between independent presses; each first press reads it.
+   21:    * @param release - releases observations retained by the pending first press.
+   22:    */
+   23:   constructor(private readonly intervalMs: () => number, private readonly release: () => void) {}
+   24: 
+   25:   /** Clear the first press and its expiry timer. */
+   26:   reset(): void {
+   27:     this.first = undefined
+   28:     clearTimeout(this.timer)
+   29:     this.timer = undefined
+   30:     this.release()
+   31:   }
+   32: 
+   33:   /**
+   34:    * Accept one eligible, non-repeated Escape against freshly resolved current state.
+   35:    * @param target - live turn and actual focused input region.
+   36:    * @returns whether this press requested cancellation.
+   37:    */
+   38:   press(target: StopTarget): boolean {
+   39:     const first = this.first
+   40:     this.reset()
+   41:     if (first !== undefined && performance.now() <= first.deadline
+   42:       && first.target.sessionId === target.sessionId
+   43:       && first.target.turn === target.turn && first.target.generation === target.generation
+   44:       && first.target.region === target.region) {
+   45:       target.cancel()
+   46:       return true
+   47:     }
+   48:     const intervalMs = this.intervalMs()
+   49:     this.first = { target, deadline: performance.now() + intervalMs }
+   50:     this.timer = setTimeout(() => { this.reset() }, intervalMs + 1)
+   51:     return false
+   52:   }
+
+===== packages/client/ui-conversation/src/client/stop-shortcut.ts:18-64 =====
+   18: export function installStopShortcut(
+   19:   shortcuts: Shortcuts,
+   20:   sessions: ISessions,
+   21:   openTurn: (binding: SessionBinding) => ObservableSnapshot<number | undefined>,
+   22:   uiSession: UiSession,
+   23:   cancel: (sessionId: SessionId) => void,
+   24: ): () => void {
+   25:   let unwatch = (): void => {}
+   26:   const sequence = new StopSequence(() => shortcuts.stopSequenceMs, () => {
+   27:     unwatch()
+   28:     unwatch = () => {}
+   29:   })
+   30:   const reset = (): void => { sequence.reset() }
+   31:   const off = shortcuts.observeFixedInput((input) => {
+   32:     if (input.type === 'reset') { reset(); return }
+   33:     const { gesture, context } = input
+   34:     if (gesture.code !== 'Escape' || gesture.repeat || gesture.composing || gesture.defaultPrevented
+   35:       || gesture.control || gesture.alt || gesture.shift || gesture.meta || context.modal !== null
+   36:       || context.region === 'terminal' || context.target === null) { reset(); return }
+   37:     const target = context.target
+   38:     const occurrence = target.closest<HTMLElement>('[data-conversation-session]')
+   39:     const region = target.closest('[data-conversation-region]')
+   40:     if (occurrence === null || region === null || !occurrence.contains(region)
+   41:       || target.closest('[data-approval-key], iframe, .xterm, [inert]') !== null) { reset(); return }
+   42:     const sessionId = occurrence.dataset.conversationSession as SessionId
+   43:     const binding = sessions.binding(sessionId)
+   44:     if (binding === undefined) { reset(); return }
+   45:     const turnSource = openTurn(binding)
+   46:     const currentTurn = (): number | undefined => {
+   47:       const session = binding.session.getSnapshot()
+   48:       if (!session.running || session.removed
+   49:         || (session.subagent !== null && session.subagent.address.mode !== 'continuable')
+   50:         || uiSession.pendingInteractions.getSnapshot().get(sessionId) !== undefined) return undefined
+   51:       return turnSource.getSnapshot()
+   52:     }
+   53:     const turn = currentTurn()
+   54:     if (turn === undefined) { reset(); return }
+   55:     input.consume()
+   56:     const stopped = sequence.press({ sessionId, turn, generation: binding, region, cancel: () => { cancel(sessionId) } })
+   57:     if (stopped) return
+   58:     const changed = (): void => {
+   59:       if (sessions.binding(sessionId) !== binding || currentTurn() !== turn) reset()
+   60:     }
+   61:     const disposers = [turnSource.subscribe(changed), binding.session.subscribe(changed), uiSession.pendingInteractions.subscribe(changed)]
+   62:     unwatch = () => { for (const dispose of disposers) dispose() }
+   63:   })
+   64:   return () => { off(); reset() }
+
+===== packages/client/shortcuts/src/client/dom.ts:31-101 =====
+   31: export function installKeyboard(window: Window, shortcuts: Pick<ShortcutRegistry, 'dispatch' | 'runtime' | 'platform'>,
+   32:   fixed?: (input: ShortcutFixedInput) => void, native = false): () => void {
+   33:   const document = window.document
+   34:   const composition = observeComposition(document)
+   35:   let pending = false
+   36:   let pendingTimer: number | undefined
+   37:   const reset = (): void => { fixed?.({ type: 'reset' }) }
+   38:   let deadKey = false
+   39:   let dialogs: NodeListOf<HTMLElement> | undefined
+   40:   const blur = (): void => { deadKey = false; reset() }
+   41:   const containsModal = (node: Node): boolean => node instanceof Element
+   42:     && (node.matches(modalSelector) || node.querySelector(modalSelector) !== null)
+   43:   const changedModals = (records: MutationRecord[]): void => {
+   44:     if (records.length > 0) dialogs = undefined
+   45:     if (records.some(record => record.type === 'attributes'
+   46:       ? record.attributeName === 'data-menu-popup' || record.oldValue === 'dialog' || record.oldValue === 'true' || containsModal(record.target)
+   47:       : [...record.addedNodes, ...record.removedNodes].some(containsModal))) reset()
+   48:   }
+   49:   const observer = new MutationObserver(changedModals)
+   50:   observer.observe(document.documentElement, { childList: true, subtree: true,
+   51:     attributes: true, attributeFilter: ['role', 'aria-modal', 'data-menu-popup'], attributeOldValue: true })
+   52:   const capture = (): void => {
+   53:     if (pending) reset()
+   54:     window.clearTimeout(pendingTimer)
+   55:     changedModals(observer.takeRecords())
+   56:     pending = true
+   57:     // Native event listeners can yield a microtask checkpoint before bubbling.
+   58:     pendingTimer = window.setTimeout(() => {
+   59:       pending = false
+   60:       pendingTimer = undefined
+   61:       reset()
+   62:     }, 0)
+   63:   }
+   64:   const keydown = (event: KeyboardEvent): void => {
+   65:     window.clearTimeout(pendingTimer)
+   66:     pendingTimer = undefined
+   67:     pending = false
+   68:     const target = event.composedPath().find(value => value instanceof Element)
+   69:     const element = target instanceof Element ? target : document.activeElement
+   70:     const region = element?.closest('.xterm') ? 'terminal'
+   71:       : element?.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]') ? 'editable' : 'page'
+   72:     // Local handlers can change modals before MutationObserver delivers its records.
+   73:     changedModals(observer.takeRecords())
+   74:     dialogs ??= document.querySelectorAll<HTMLElement>(modalSelector)
+   75:     const top = dialogs[dialogs.length - 1]
+   76:     const context: ShortcutContext = { region, modal: top === undefined ? null : top.dataset.shortcutModal ?? 'other', target: element }
+   77:     const guarded = composition.guards(event) || deadKey
+   78:       || event.getModifierState('AltGraph')
+   79:     const isDead = event.key === 'Dead'
+   80:     // macOS can report Option+Command+N as Dead outside input-method composition.
+   81:     const commandDeadKey = isDead && shortcuts.runtime === 'web' && shortcuts.platform === 'macos'
+   82:       && event.code === 'KeyN' && event.metaKey && event.altKey && !event.ctrlKey && !event.shiftKey
+   83:     deadKey = isDead
+   84:     const gesture = { code: event.code, control: event.ctrlKey, alt: event.altKey, shift: event.shiftKey,
+   85:       meta: event.metaKey, repeat: event.repeat, composing: guarded || isDead, defaultPrevented: event.defaultPrevented }
+   86:     const consume = (): void => {
+   87:       event.preventDefault()
+   88:       if (commandDeadKey) deadKey = false
+   89:     }
+   90:     fixed?.({ type: 'keydown', gesture, context, consume })
+   91:     if (native) return
+   92:     shortcuts.dispatch({ ...gesture, composing: guarded || (isDead && !commandDeadKey),
+   93:       defaultPrevented: event.defaultPrevented }, context, consume)
+   94:   }
+   95:   document.addEventListener('compositionstart', reset, true)
+   96:   document.addEventListener('compositionend', reset, true)
+   97:   document.addEventListener('focusin', reset, true)
+   98:   document.addEventListener('pointerdown', reset, true)
+   99:   window.addEventListener('keydown', capture, true)
+  100:   window.addEventListener('keydown', keydown)
+  101:   window.addEventListener('blur', blur)
+
+===== packages/client/shortcuts/src/index.ts:9-12 =====
+    9: /** Sequence timing synced to the browser; the upper bound keeps expiry within the browser timer limit. */
+   10: export const Config = z.object({
+   11:   stopSequenceMs: z.natural().min(1).max(2_147_483_646).default(500).volatile(),
+   12: })
+
+===== packages/client/shortcuts/src/client/index.ts:27-30 =====
+   27: /** Double-Escape interval while the Host sends none; equals the Host schema default. */
+   28: const ABSENT_STOP_SEQUENCE_MS = 500
+   29: 
+   30: /** Cordis keyboard provider; Desktop startup requires its native keyboard bridge. */
+
+===== packages/client/shortcuts/src/client/index.ts:46-60 =====
+   46:   /**
+   47:    * @param ctx - plugin-owned Client context.
+   48:    * @param config - Host-synced sequence timing, read whenever `stopSequenceMs` is read.
+   49:    */
+   50:   constructor(ctx: Context, config: SyncedConfig<ShortcutsConfig>) {
+   51:     const environment = detectEnvironment(document, navigator)
+   52:     const keyboard = environment.runtime === 'desktop'
+   53:       ? (window as Window & { dshDesktop?: { keyboard?: DesktopKeyboardApi } }).dshDesktop?.keyboard : undefined
+   54:     if (environment.runtime === 'desktop' && keyboard === undefined) throw new Error('Desktop keyboard bridge unavailable')
+   55:     super(ctx, 'shortcuts')
+   56:     this.keyboard = keyboard
+   57:     this.runtime = environment.runtime
+   58:     this.platform = environment.platform
+   59:     this.stopSequence = config.stopSequenceMs
+   60:     this.registry = new ShortcutRegistry(this.runtime, this.platform, initialShortcutConfig())
+
+===== packages/client/shortcuts/src/client/index.ts:76-86 =====
+   76:     ctx.effect(() => {
+   77:       const off = installKeyboard(window, this.registry, (input) => { this.fixedInput(input) },
+   78:         keyboard !== undefined && (this.platform === 'macos' || this.platform === 'windows'))
+   79:       return () => { off(); this.fixedListeners.clear() }
+   80:     }, 'shortcuts: keyboard')
+   81:     ctx.effect(() => ctx.locale.subscribe(() => { this.registry.refreshLabels() }), 'shortcuts: locale')
+   82:   }
+   83: 
+   84:   get stopSequenceMs(): number {
+   85:     return this.stopSequence.get() ?? ABSENT_STOP_SEQUENCE_MS
+   86:   }
+
+===== packages/client/ui-conversation/src/client/apply.ts:262-296 =====
+  262:   const stop = (sessionId: SessionId): void => {
+  263:     scopedConversation(sessions, sessionId).cancel().catch((_error: unknown) => {
+  264:       // Stop failure is published through Session promptError.
+  265:     })
+  266:   }
+  267:   const stopShortcut = createSnapshotStore<readonly string[]>([])
+  268:   ctx.inject(['shortcuts'], (scope) => {
+  269:     const fixedInputs: readonly ShortcutFixedCommand[] = [
+  270:       { id: 'fixed.send' as ShortcutCommandId, label: () => t('input.send'), keys: ['Enter'],
+  271:         bindings: [{ code: 'Enter', modifiers: [] }], group: 'input' },
+  272:       { id: 'fixed.newline' as ShortcutCommandId, label: () => t('shortcut.newline'),
+  273:         keys: scope.shortcuts.describeBinding({ code: 'Enter', modifiers: ['shift'] }).keys,
+  274:         bindings: [{ code: 'Enter', modifiers: ['shift'] }], group: 'input' },
+  275:       { id: 'fixed.complementary' as ShortcutCommandId, label: () => t('shortcut.complementary'),
+  276:         keys: scope.shortcuts.describeBinding({ code: 'Enter', modifiers: ['primary'] }).keys,
+  277:         bindings: [{ code: 'Enter', modifiers: ['control'] }, { code: 'Enter', modifiers: ['meta'] }], group: 'input' },
+  278:       { id: 'fixed.slash' as ShortcutCommandId, label: () => t('shortcut.slash'), keys: ['/'],
+  279:         bindings: [{ code: 'Slash', modifiers: [] }], group: 'input' },
+  280:       { id: 'fixed.mention' as ShortcutCommandId, label: () => t('shortcut.mention'), keys: ['@'],
+  281:         bindings: [{ code: 'Digit2', modifiers: ['shift'] }], group: 'input' },
+  282:     ]
+  283:     for (const command of fixedInputs) {
+  284:       scope.effect(() => scope.shortcuts.registerFixed(command), `ui-conversation: ${command.id}`)
+  285:     }
+  286:     scope.effect(() => installStopShortcut(
+  287:       scope.shortcuts, sessions, binding => uiConversation.binding(binding).openTurn, ctx.uiSession, stop,
+  288:     ), 'ui-conversation: fixed stop input')
+  289:     scope.effect(() => {
+  290:       const command: ShortcutFixedCommand = {
+  291:         id: 'response.stop' as ShortcutCommandId, label: () => t('input.stop'), keys: ['Esc', 'Esc'], bindings: [{ code: 'Escape', modifiers: [] }], group: 'input',
+  292:       }
+  293:       const dispose = scope.shortcuts.registerFixed(command)
+  294:       stopShortcut.set(command.keys)
+  295:       return () => { stopShortcut.set([]); dispose() }
+  296:     }, 'ui-conversation: fixed stop reference')
+
+===== packages/api/session-controller/src/client/sessions/session.ts:371-388 =====
+  371:   /**
+  372:    * Stop the active turn while the Host preserves pending inbox work; failures
+  373:    * land in promptError (same error-strip display slot). A subagent address
+  374:    * routes through `subagents.interruptByUser`, authorized on the target Session
+  375:    * without requiring a live parent Agent.
+  376:    * @returns the cancel result.
+  377:    */
+  378:   async cancel(): Promise<RemoteResult<{ accepted: true }>> {
+  379:     const address = this.address
+  380:     const result = address !== undefined
+  381:       ? await this.remote.subagents.interruptByUser(address.childSessionId)
+  382:       : await this.remote.session.cancel({ sessionId: this.sessionId })
+  383:     if (!result.ok) {
+  384:       this.promptError = { op: 'stop', error: result.error }
+  385:       this.notifier.markDirty()
+  386:     }
+  387:     return result
+  388:   }
+
+===== packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:123-141 =====
+  123:   // Prompt failures are ordinary failures (no create/attach transaction exists
+  124:   // anymore): the toast announces promptError, the draft stays in the machine,
+  125:   // and the user resubmits. A remount over a session whose machine still holds
+  126:   // an unresolved promptError deliberately re-announces it once — the failure
+  127:   // is still pending, and a transient banner is its only surface. Attachment
+  128:   // rejections show product copy keyed by the wire reason — whichever domain
+  129:   // refused them. Writer contention has localized recovery guidance; other
+  130:   // failures retain the diagnostic message and code.
+  131:   useEffect(() => {
+  132:     if (promptError === null) return
+  133:     const { error } = promptError
+  134:     if (error.code === 'session/writer-held') {
+  135:       showToast(t('error.sessionInUse'))
+  136:       return
+  137:     }
+  138:     showToast(error.code === 'session/attachment-invalid' || error.code === 'subagent/attachment-invalid'
+  139:       ? attachmentErrorText(t, error.details.reason, imageLimits)
+  140:       : `${error.message} (${error.code})`)
+  141:   }, [promptError, showToast, t, imageLimits])

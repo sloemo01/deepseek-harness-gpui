@@ -1,0 +1,81 @@
+oracle packages/sandbox/sandbox/src/roots.ts:93-106
+    93	/**
+    94	 * The roots one confined execution may WRITE under — the mode's meaning as a
+    95	 * canonical, deduplicated allow-list. `read-only` allows nothing;
+    96	 * `workspace-write` allows the policy's workspace root, its explicit extra
+    97	 * directories, the host `/tmp`, and the per-user platform temp dir
+    98	 * (`os.tmpdir()` — the real temp area for mkstemp-family tools; omitting it
+    99	 * would deny what the mode promises).
+   100	 * @param policy - the file-effect policy to derive the allow-list from.
+   101	 * @returns the canonical writable roots; empty exactly under `read-only`.
+   102	 */
+   103	export function writableRoots(policy: SandboxExecutionPolicy): string[] {
+   104	  if (policy.mode !== 'workspace-write') return []
+   105	  return [...new Set([...workspaceWritableRoots(policy), canonicalPath('/tmp'), canonicalPath(tmpdir())])]
+   106	}
+
+oracle packages/fs/fs-sandbox/src/index.ts:145-177
+   145	  /**
+   146	   * Enforce the per-call policy against `target` and return the EXACT target the
+   147	   * mutation must use, so the checked identity is the mutated one (no
+   148	   * check-here-write-there TOCTOU). `read-only` denies; `workspace-write`
+   149	   * re-canonicalizes NOW (`resolve` realpaths the deepest existing ancestor,
+   150	   * reflecting a concurrently swapped symlink), requires containment under a
+   151	   * writable root, and returns THAT fresh target; `danger-full-access` returns
+   152	   * the caller's target unfenced. Throws the structured `FS_SANDBOX_DENIED` on
+   153	   * refusal — the tool layer maps it to the model-facing `[sandbox: …]` marker
+   154	   * and the escalation hint.
+   155	   */
+   156	  private async checkedTarget(target: FsTarget, sandboxPolicy?: SandboxExecutionPolicy): Promise<FsTarget> {
+   157	    const policy = sandboxPolicy ?? this.ctx.sandboxPolicy.resolve()
+   158	    const { mode } = policy
+   159	    if (mode === 'danger-full-access') return target
+   160	    if (mode === 'read-only') {
+   161	      throw new FsError(`cannot write "${target.displayPath}": file access denied under read-only mode`, 'FS_SANDBOX_DENIED')
+   162	    }
+   163	    // workspace-write: containment on the FRESH canonical path (catches a
+   164	    // symlink ancestor swapped since the tool resolved this target), and the
+   165	    // mutation delegates with THIS fresh target — never the stale one.
+   166	    const fresh = await this.resolve(target.displayPath)
+   167	    let contained = false
+   168	    for (const root of writableRoots(policy)) {
+   169	      if (await isPathUnder(fresh.targetKey, root)) {
+   170	        contained = true
+   171	        break
+   172	      }
+   173	    }
+   174	    if (!contained) {
+   175	      throw new FsError(`cannot write "${target.displayPath}": file access denied under workspace-write mode`, 'FS_SANDBOX_DENIED')
+   176	    }
+   177	    return fresh
+
+oracle packages/fs/tool-fs/src/sandbox.ts:117-145
+   117	  /**
+   118	   * Map a thrown provider error for the model: a `FS_SANDBOX_DENIED` becomes a
+   119	   * `FsError` whose text is the shared `[sandbox: …]` denial marker plus the
+   120	   * same-turn escalation hint, so a policy denial reads identically to bash's
+   121	   * WHILE keeping the structured `FS_SANDBOX_DENIED` code — `ToolRuntime`
+   122	   * populates `result.error` only for `HarnessError` instances, so a plain
+   123	   * `Error` would strip the code retry/observers key off. Any other error
+   124	   * passes through unchanged. A `FS_SANDBOX_DENIED` only arises under a
+   125	   * confining backend, which always advertises the escalation fields, so the
+   126	   * hint always applies here.
+   127	   * @param error - the error thrown by the mutation.
+   128	   * @param policy - the policy stamped onto the call (names the mode in the marker).
+   129	   * @returns the error to throw — the marker `FsError` for a sandbox denial, else the original.
+   130	   */
+   131	  mapError(error: FsError, policy: SandboxExecutionPolicy | undefined): FsError
+   132	  /**
+   133	   * Map a caught value, preserving failures other than sandbox denials.
+   134	   * @param error - value thrown by a mutation.
+   135	   * @param policy - policy stamped onto the call, when applicable.
+   136	   * @returns the denial marker error, or the unchanged caught value.
+   137	   */
+   138	  mapError(error: unknown, policy: SandboxExecutionPolicy | undefined): unknown
+   139	  mapError(error: unknown, policy: SandboxExecutionPolicy | undefined): unknown {
+   140	    if (!(error instanceof FsError) || error.code !== 'FS_SANDBOX_DENIED') return error
+   141	    // A FS_SANDBOX_DENIED only arises under a confining backend, whose tool
+   142	    // path always resolves a policy before mutation.
+   143	    const mode = (policy as SandboxExecutionPolicy).mode
+   144	    return new FsError(`${sandboxDenialMarker(mode)}\n${escalationHintMarker('operation')}`, 'FS_SANDBOX_DENIED', { cause: error })
+   145	  }

@@ -1,0 +1,6 @@
+{
+  "status": "blocked",
+  "reason": "runtime lock held",
+  "owner": "lane=commands-compact-export-feedback-residual\npid=51904\nacquired=2026-11-29T14:33:55Z\n",
+  "utc": "2026-11-29T14:34:04.146360Z"
+}

@@ -1,0 +1,53 @@
+{
+  "lane": "prompt-error-cancel-surface",
+  "status": "fail",
+  "central_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+  "validated_at": "2026-11-29T14:31:31.498205Z",
+  "verdict": "PE-CANCEL-1 remains residual at exact candidate 725e33f2. Post-fleet57 changes do not touch the promptError routing terms in the relevant files; the composer toast remains structurally unwired and cancel failure remains transcript-routed.",
+  "defect_count": 1,
+  "defects": [
+    {
+      "id": "PE-CANCEL-1",
+      "classification": "residual",
+      "fleet45_overlap": "residual",
+      "fleet57_overlap": "residual",
+      "severity": "user-visible error-routing/copy defect",
+      "status": "open",
+      "summary": "GPUI never wires Session.prompt_error into the composer toast; stop/cancel failure is written to runtime.error and rendered as a transcript Row::Error with reversed code/message copy.",
+      "reproduction": [
+        "Open a GPUI session with a running turn.",
+        "Force session/cancel or subagents/interruptByUser to return a business/transport failure (for example disconnect the host mid-cancel).",
+        "Activate the composer Stop control.",
+        "Oracle expectation: transient composer toast `<message> (<code>)` (or localized writer/attachment copy); no transcript error row.",
+        "Candidate exact-source behavior: no composer toast can appear because facts hardcode toast: None and nothing in rust/apps reads prompt_error; the failure string `<code>: <message>` is stored in runtime.error and rendered as transcript Row::Error."
+      ],
+      "evidence": [
+        "source-excerpts.txt",
+        "grep-evidence.txt",
+        "pass-fail-matrix.json"
+      ]
+    }
+  ],
+  "runtime": {
+    "launched": false,
+    "lock_acquired": false,
+    "launch_time": null,
+    "screenshot_time": null,
+    "reason": "structural wiring absence is sufficient proof; runtime execution cannot produce a surface for which the production owner never supplies facts"
+  },
+  "oracle": {
+    "repo": "/Users/devin/repos/deepseek-harness",
+    "head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "files_clean_for_refs": true
+  },
+  "artifacts": [
+    "result.json",
+    "evidence.md",
+    "commands.log",
+    "binary-verification.json",
+    "pass-fail-matrix.json",
+    "grep-evidence.txt",
+    "source-excerpts.txt"
+  ]
+}

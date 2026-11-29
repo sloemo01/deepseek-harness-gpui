@@ -1,0 +1,51 @@
+python_waiter_start=2026-11-29T14:30:47.296310Z lane=plugin-install-activate-residual pid=54591 note=fast_atomic_mkdir_retry_no_foreign_removal
+waiting_at=2026-11-29T14:30:47.296696Z owner=lane=stop-click-cancel-residual pid=49445 acquired_at=2026-11-29T14:30:19.009340Z
+waiting_at=2026-11-29T14:30:52.297567Z owner=lane=stop-click-cancel-residual pid=49445 acquired_at=2026-11-29T14:30:19.009340Z
+waiting_at=2026-11-29T14:30:57.298103Z owner=lane=runtime-smoke-version-preview pid=54053 acquired_at=2026-11-29T14:30:53Z
+waiting_at=2026-11-29T14:31:02.298647Z owner=lane=runtime-smoke-version-preview pid=54053 acquired_at=2026-11-29T14:30:53Z
+waiting_at=2026-11-29T14:31:07.299639Z owner=lane=runtime-smoke-version-preview pid=54053 acquired_at=2026-11-29T14:30:53Z
+waiting_at=2026-11-29T14:31:12.300849Z owner=lane=runtime-smoke-version-preview pid=54053 acquired_at=2026-11-29T14:30:53Z
+waiting_at=2026-11-29T14:31:17.302067Z owner=lane=runtime-smoke-version-preview pid=54053 acquired_at=2026-11-29T14:30:53Z
+waiting_at=2026-11-29T14:31:22.302930Z owner=lane=runtime-smoke-version-preview pid=54053 acquired_at=2026-11-29T14:30:53Z
+waiting_at=2026-11-29T14:31:27.303886Z owner=lane=runtime-smoke-version-preview pid=54053 acquired_at=2026-11-29T14:30:53Z
+waiting_at=2026-11-29T14:31:32.305098Z owner=lane=runtime-smoke-version-preview pid=54053 acquired_at=2026-11-29T14:30:53Z
+waiting_at=2026-11-29T14:31:37.306093Z owner=lane=terminal-basic-lifecycle-residual pid=57383 acquired=2026-11-29T14:31:32Z
+waiting_at=2026-11-29T14:31:42.306193Z owner=lane=terminal-basic-lifecycle-residual pid=57383 acquired=2026-11-29T14:31:32Z
+waiting_at=2026-11-29T14:31:47.306185Z owner=lane=terminal-basic-lifecycle-residual pid=57383 acquired=2026-11-29T14:31:32Z
+waiting_at=2026-11-29T14:31:52.307282Z owner=lane=terminal-basic-lifecycle-residual pid=57383 acquired=2026-11-29T14:31:32Z
+waiting_at=2026-11-29T14:31:57.307946Z owner=lane=bash-jobs-lifecycle-residual fleet58 pid=58543 acquired_at=2026-11-29T14:31:56.929396Z
+waiting_at=2026-11-29T14:32:02.309314Z owner=lane=bash-jobs-lifecycle-residual fleet58 pid=58543 acquired_at=2026-11-29T14:31:56.929396Z
+waiting_at=2026-11-29T14:32:07.310242Z owner=lane=bash-jobs-lifecycle-residual fleet58 pid=58543 acquired_at=2026-11-29T14:31:56.929396Z
+waiting_at=2026-11-29T14:32:12.311243Z owner=lane=bash-jobs-lifecycle-residual fleet58 pid=58543 acquired_at=2026-11-29T14:31:56.929396Z
+waiting_at=2026-11-29T14:32:17.311386Z owner=lane=bash-jobs-lifecycle-residual fleet58 pid=58543 acquired_at=2026-11-29T14:31:56.929396Z
+waiting_at=2026-11-29T14:32:22.312879Z owner=lane=bash-jobs-lifecycle-residual fleet58 pid=58543 acquired_at=2026-11-29T14:31:56.929396Z
+waiting_at=2026-11-29T14:32:27.314395Z owner=lane=bash-jobs-lifecycle-residual fleet58 pid=58543 acquired_at=2026-11-29T14:31:56.929396Z
+waiting_at=2026-11-29T14:32:32.314568Z owner=lane=bash-jobs-lifecycle-residual fleet58 pid=58543 acquired_at=2026-11-29T14:31:56.929396Z
+waiting_at=2026-11-29T14:32:37.315668Z owner=lane=bash-jobs-lifecycle-residual fleet58 pid=58543 acquired_at=2026-11-29T14:31:56.929396Z
+waiting_at=2026-11-29T14:32:42.316072Z owner=lane=bash-jobs-lifecycle-residual fleet58 pid=58543 acquired_at=2026-11-29T14:31:56.929396Z
+waiting_at=2026-11-29T14:32:47.317144Z owner=lane=bash-jobs-lifecycle-residual fleet58 pid=58543 acquired_at=2026-11-29T14:31:56.929396Z
+waiting_at=2026-11-29T14:32:52.317723Z owner=lane=bash-jobs-lifecycle-residual fleet58 pid=58543 acquired_at=2026-11-29T14:31:56.929396Z
+waiting_at=2026-11-29T14:32:57.318986Z owner=lane=bash-jobs-lifecycle-residual fleet58 pid=58543 acquired_at=2026-11-29T14:31:56.929396Z
+waiting_at=2026-11-29T14:33:02.319623Z owner=lane=workspace-relaunch-autoselect-rpc pid=50708 acquired=2026-11-29T14:33:01.811204Z
+waiting_at=2026-11-29T14:33:07.319632Z owner=lane=workspace-relaunch-autoselect-rpc pid=50708 acquired=2026-11-29T14:33:01.811204Z
+waiting_at=2026-11-29T14:33:12.320418Z owner=lane=workspace-relaunch-autoselect-rpc pid=50708 acquired=2026-11-29T14:33:01.811204Z
+waiting_at=2026-11-29T14:33:17.321061Z owner=lane=workspace-relaunch-autoselect-rpc pid=50708 acquired=2026-11-29T14:33:01.811204Z
+waiting_at=2026-11-29T14:33:22.322890Z owner=lane=workspace-relaunch-autoselect-rpc pid=50708 acquired=2026-11-29T14:33:01.811204Z
+waiting_at=2026-11-29T14:33:27.324091Z owner=lane=workspace-relaunch-autoselect-rpc pid=50708 acquired=2026-11-29T14:33:01.811204Z
+waiting_at=2026-11-29T14:33:32.325144Z owner=lane=workspace-relaunch-autoselect-rpc pid=50708 acquired=2026-11-29T14:33:01.811204Z
+waiting_at=2026-11-29T14:33:37.326083Z owner=lane=workspace-relaunch-autoselect-rpc pid=50708 acquired=2026-11-29T14:33:01.811204Z
+waiting_at=2026-11-29T14:33:42.326270Z owner=lane=workspace-relaunch-autoselect-rpc pid=50708 acquired=2026-11-29T14:33:01.811204Z
+waiting_at=2026-11-29T14:33:47.326411Z owner=lane=workspace-relaunch-autoselect-rpc pid=50708 acquired=2026-11-29T14:33:01.811204Z
+waiting_at=2026-11-29T14:33:52.326700Z owner=lane=workspace-relaunch-autoselect-rpc pid=50708 acquired=2026-11-29T14:33:01.811204Z
+waiting_at=2026-11-29T14:33:57.327838Z owner=lane=commands-compact-export-feedback-residual pid=51904 acquired=2026-11-29T14:33:55Z
+waiting_at=2026-11-29T14:34:02.328185Z owner=lane=commands-compact-export-feedback-residual pid=51904 acquired=2026-11-29T14:33:55Z
+waiting_at=2026-11-29T14:34:07.329521Z owner=lane=commands-compact-export-feedback-residual pid=51904 acquired=2026-11-29T14:33:55Z
+waiting_at=2026-11-29T14:34:12.330327Z owner=lane=commands-compact-export-feedback-residual pid=51904 acquired=2026-11-29T14:33:55Z
+waiting_at=2026-11-29T14:34:17.330584Z owner=lane=stop-click-cancel-residual pid=62307 acquired_at=2026-11-29T14:34:14.780448Z
+waiting_at=2026-11-29T14:34:22.331825Z owner=lane=stop-click-cancel-residual pid=62307 acquired_at=2026-11-29T14:34:14.780448Z
+waiting_at=2026-11-29T14:34:27.332298Z owner=lane=stop-click-cancel-residual pid=62307 acquired_at=2026-11-29T14:34:14.780448Z
+waiting_at=2026-11-29T14:34:32.332927Z owner=lane=stop-click-cancel-residual pid=62307 acquired_at=2026-11-29T14:34:14.780448Z
+waiting_at=2026-11-29T14:34:37.334180Z owner=lane=stop-click-cancel-residual pid=62307 acquired_at=2026-11-29T14:34:14.780448Z
+waiting_at=2026-11-29T14:34:42.335852Z owner=lane=stop-click-cancel-residual pid=62307 acquired_at=2026-11-29T14:34:14.780448Z
+acquired_at=2026-11-29T14:34:46.434018Z pid=54591 token=1795962886433667000
+validation_exit=2 finished_at=2026-11-29T14:35:10.906733Z

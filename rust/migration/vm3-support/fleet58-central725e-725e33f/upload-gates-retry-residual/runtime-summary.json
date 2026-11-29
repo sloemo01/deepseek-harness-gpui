@@ -1,0 +1,32 @@
+{
+  "binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+  "binary_verified_at": "2026-11-29T14:33:53.502234Z",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "launch_time": null,
+  "lock_probes": [
+    {
+      "acquired": false,
+      "owner": "lane=runtime-smoke-version-preview;pid=54053;acquired_at=2026-11-29T14:30:53Z;",
+      "pid": "54053",
+      "probe_at": "2026-11-29T14:30:55Z",
+      "probe_file": "lock-probe.json"
+    },
+    {
+      "acquired": false,
+      "owner": "lane=workspace-relaunch-autoselect-rpc;pid=50708;acquired=2026-11-29T14:33:01.811204Z;",
+      "pid": "",
+      "probe_at": "2026-11-29T14:33:28.328443Z",
+      "probe_file": "lock-probe-second.json"
+    },
+    {
+      "acquired": false,
+      "owner": "lane=stop-click-cancel-residual;pid=62307;acquired_at=2026-11-29T14:34:14.780448Z;",
+      "pid": "",
+      "probe_at": "2026-11-29T14:34:38.434865Z",
+      "probe_file": "lock-probe-third.json"
+    }
+  ],
+  "note": "No dsh/dsh-gpui/app process launched by this lane; runtime lock externally owned at three atomic mkdir probes. No foreign lock was stolen or removed. Static exact-candidate evidence remains decisive.",
+  "runtime_outcome": "blocked-lock-contention",
+  "screenshot_time": null
+}

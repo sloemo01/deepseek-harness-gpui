@@ -1,0 +1,410 @@
+{
+  "blob_comparison": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "candidate_blob": "fd8296071068865400081060cf29e35ec0fa032a",
+      "fleet57_blob": "bd5a11265314dd28a65e25232b4d83d58767f31b",
+      "unchanged_since_fleet57": false
+    },
+    "rust/crates/client/ui-conversation/src/units/u117c/hero.rs": {
+      "candidate_blob": "6a17c58f2f0738b3ff8c61d2a3ef3a274d9da2bc",
+      "fleet57_blob": "6a17c58f2f0738b3ff8c61d2a3ef3a274d9da2bc",
+      "unchanged_since_fleet57": true
+    },
+    "rust/crates/client/ui-conversation/src/units/u117c/session.rs": {
+      "candidate_blob": "43b407ee7a66ee8a5ef27914f17a683d08f0eecb",
+      "fleet57_blob": "43b407ee7a66ee8a5ef27914f17a683d08f0eecb",
+      "unchanged_since_fleet57": true
+    },
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": {
+      "candidate_blob": "d67826f2835d1f931b8c7fb269f8bd44b3f5a34f",
+      "fleet57_blob": "d67826f2835d1f931b8c7fb269f8bd44b3f5a34f",
+      "unchanged_since_fleet57": true
+    },
+    "rust/crates/client/ui-core/src/states.rs": {
+      "candidate_blob": "9138a82dd590dc2c634334ea80e83a341e51c821",
+      "fleet57_blob": "9138a82dd590dc2c634334ea80e83a341e51c821",
+      "unchanged_since_fleet57": true
+    },
+    "rust/crates/client/ui-core/src/workspace/text_search.rs": {
+      "candidate_blob": "b68119dc3fb65566640fd478e5db4dca8271cae1",
+      "fleet57_blob": "b68119dc3fb65566640fd478e5db4dca8271cae1",
+      "unchanged_since_fleet57": true
+    },
+    "rust/crates/client/ui-workspace/src/units/u163a/locales.rs": {
+      "candidate_blob": "3a892bbd4526c3e41197886e93deae707f86836b",
+      "fleet57_blob": "3a892bbd4526c3e41197886e93deae707f86836b",
+      "unchanged_since_fleet57": true
+    },
+    "rust/crates/client/ui-workspace/src/units/u163a/view.rs": {
+      "candidate_blob": "2fc8418d629c5e866d0bcc63c4ebd3d4c1fe992a",
+      "fleet57_blob": "2fc8418d629c5e866d0bcc63c4ebd3d4c1fe992a",
+      "unchanged_since_fleet57": true
+    },
+    "rust/crates/ui-prelude/src/composer_view.rs": {
+      "candidate_blob": "1c8d16c3946a7db9afbdc426e721d3910e07ed6b",
+      "fleet57_blob": "1c8d16c3946a7db9afbdc426e721d3910e07ed6b",
+      "unchanged_since_fleet57": true
+    },
+    "rust/crates/ui-prelude/src/navigation.rs": {
+      "candidate_blob": "74ffeddb8bebb34a75403b87e900a8ca5deb8d1e",
+      "fleet57_blob": "74ffeddb8bebb34a75403b87e900a8ca5deb8d1e",
+      "unchanged_since_fleet57": true
+    },
+    "rust/crates/ui-prelude/src/panel.rs": {
+      "candidate_blob": "8a16a2bda5afa08add0d8384ff4b63e741e58674",
+      "fleet57_blob": "8a16a2bda5afa08add0d8384ff4b63e741e58674",
+      "unchanged_since_fleet57": true
+    }
+  },
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "generated_at": "2026-11-29T14:28:34.029000+00:00",
+  "grep_evidence": {
+    "all main on_mouse_down_out sites": {
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E on_mouse_down_out 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src/main.rs",
+      "exit": 0,
+      "stderr": "",
+      "stdout": "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs:14907:                    .on_mouse_down_out(move |_, window, cx| {\n725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs:15787:                                        .on_mouse_down_out(cx.listener(|this, _, window, cx| {\n725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs:16481:                        .on_mouse_down_out(cx.listener(|this, _, _, cx| {\n725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs:16794:                        .on_mouse_down_out(cx.listener(|this, _, _, cx| {\n725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs:19392:            .on_mouse_down_out(cx.listener(|this, _, _, cx| {\n"
+    },
+    "main derive/display helper references": {
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'hero_workspace_chip_title|workspace_display_title|derive_workspace_picker' 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src/main.rs",
+      "exit": 1,
+      "stderr": "",
+      "stdout": ""
+    },
+    "pending workspace id references": {
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E pending_workspace_id 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src/main.rs",
+      "exit": 0,
+      "stderr": "",
+      "stdout": "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs:4572:    pending_workspace_id: Option<String>,\n725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs:6207:            pending_workspace_id: None,\n725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs:10974:        let selected = self.pending_workspace_id.clone().or_else(|| {\n725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs:11013:                    this.pending_workspace_id = Some(workspace_id.clone());\n"
+    },
+    "placeholder workspace or chip resolver in main": {
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'placeholder\\.workspace|resolve_workspace_chip_title' 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src/main.rs",
+      "exit": 1,
+      "stderr": "",
+      "stdout": ""
+    },
+    "production set_add_busy callers": {
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'set_add_busy\\s*\\(' 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-workspace/src/units/u163a/view.rs rust/crates/client/ui-workspace/src/units/u163a/locales.rs rust/crates/client/ui-core/src/states.rs rust/crates/client/ui-core/src/workspace/text_search.rs rust/crates/ui-prelude/src/composer_view.rs rust/crates/ui-prelude/src/navigation.rs rust/crates/ui-prelude/src/panel.rs rust/crates/client/ui-conversation/src/units/u117c/hero.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/crates/client/ui-conversation/src/units/u117c/session.rs",
+      "exit": 0,
+      "stderr": "",
+      "stdout": "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-workspace/src/units/u163a/view.rs:607:    pub fn set_add_busy(&mut self, busy: bool, cx: &mut Context<Self>) {\n"
+    },
+    "replace_choices references": {
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E replace_choices 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust",
+      "exit": 0,
+      "stderr": "",
+      "stdout": "725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-workspace/src/units/u163a/view.rs:612:    pub fn replace_choices(&mut self, choices: Vec<WorkspaceChoice>, cx: &mut Context<Self>) {\n"
+    },
+    "workspace picker outside close": {
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'workspace_picker[^\\n]*on_mouse_down_out|on_mouse_down_out[^\\n]*workspace_picker' 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-workspace/src/units/u163a/view.rs",
+      "exit": 1,
+      "stderr": "",
+      "stdout": ""
+    }
+  },
+  "input_bar_diff": "",
+  "main_diff_hunk_count": 30,
+  "main_diff_hunks": [
+    {
+      "header": "@@ -251,0 +252 @@ use dsh_client_ui_sidebar::units::u168b::official_entry;",
+      "new_count": 1,
+      "new_start": 252,
+      "old_count": 0,
+      "old_start": 251
+    },
+    {
+      "header": "@@ -1520,0 +1522 @@ struct ChatRuntime {",
+      "new_count": 1,
+      "new_start": 1522,
+      "old_count": 0,
+      "old_start": 1520
+    },
+    {
+      "header": "@@ -1650,0 +1653 @@ impl ChatRuntime {",
+      "new_count": 1,
+      "new_start": 1653,
+      "old_count": 0,
+      "old_start": 1650
+    },
+    {
+      "header": "@@ -1658,0 +1662,22 @@ impl ChatRuntime {",
+      "new_count": 22,
+      "new_start": 1662,
+      "old_count": 0,
+      "old_start": 1658
+    },
+    {
+      "header": "@@ -1886 +1910,0 @@ fn install_session_runtime(",
+      "new_count": 0,
+      "new_start": 1910,
+      "old_count": 1,
+      "old_start": 1886
+    },
+    {
+      "header": "@@ -1910,0 +1935 @@ fn install_session_runtime(",
+      "new_count": 1,
+      "new_start": 1935,
+      "old_count": 0,
+      "old_start": 1910
+    },
+    {
+      "header": "@@ -1924 +1949 @@ fn install_session_runtime(",
+      "new_count": 1,
+      "new_start": 1949,
+      "old_count": 1,
+      "old_start": 1924
+    },
+    {
+      "header": "@@ -1926 +1950,0 @@ fn install_session_runtime(",
+      "new_count": 0,
+      "new_start": 1950,
+      "old_count": 1,
+      "old_start": 1926
+    },
+    {
+      "header": "@@ -1928 +1952,3 @@ fn install_session_runtime(",
+      "new_count": 3,
+      "new_start": 1952,
+      "old_count": 1,
+      "old_start": 1928
+    },
+    {
+      "header": "@@ -1931 +1957,5 @@ fn install_session_runtime(",
+      "new_count": 5,
+      "new_start": 1957,
+      "old_count": 1,
+      "old_start": 1931
+    },
+    {
+      "header": "@@ -1933 +1962,0 @@ fn install_session_runtime(",
+      "new_count": 0,
+      "new_start": 1962,
+      "old_count": 1,
+      "old_start": 1933
+    },
+    {
+      "header": "@@ -1939 +1968 @@ fn install_session_runtime(",
+      "new_count": 1,
+      "new_start": 1968,
+      "old_count": 1,
+      "old_start": 1939
+    },
+    {
+      "header": "@@ -4587,0 +4617,2 @@ struct HarnessShell {",
+      "new_count": 2,
+      "new_start": 4617,
+      "old_count": 0,
+      "old_start": 4587
+    },
+    {
+      "header": "@@ -5139 +5170 @@ impl HarnessShell {",
+      "new_count": 1,
+      "new_start": 5170,
+      "old_count": 1,
+      "old_start": 5139
+    },
+    {
+      "header": "@@ -5143,0 +5175 @@ impl HarnessShell {",
+      "new_count": 1,
+      "new_start": 5175,
+      "old_count": 0,
+      "old_start": 5143
+    },
+    {
+      "header": "@@ -5149,2 +5181,5 @@ impl HarnessShell {",
+      "new_count": 5,
+      "new_start": 5181,
+      "old_count": 2,
+      "old_start": 5149
+    },
+    {
+      "header": "@@ -5153 +5188,3 @@ impl HarnessShell {",
+      "new_count": 3,
+      "new_start": 5188,
+      "old_count": 1,
+      "old_start": 5153
+    },
+    {
+      "header": "@@ -6214,0 +6252,2 @@ impl HarnessShell {",
+      "new_count": 2,
+      "new_start": 6252,
+      "old_count": 0,
+      "old_start": 6214
+    },
+    {
+      "header": "@@ -9648,0 +9688 @@ impl HarnessShell {",
+      "new_count": 1,
+      "new_start": 9688,
+      "old_count": 0,
+      "old_start": 9648
+    },
+    {
+      "header": "@@ -9674,0 +9715,14 @@ impl HarnessShell {",
+      "new_count": 14,
+      "new_start": 9715,
+      "old_count": 0,
+      "old_start": 9674
+    },
+    {
+      "header": "@@ -13936 +13990,16 @@ impl HarnessShell {",
+      "new_count": 16,
+      "new_start": 13990,
+      "old_count": 1,
+      "old_start": 13936
+    },
+    {
+      "header": "@@ -13950,0 +14020,23 @@ impl HarnessShell {",
+      "new_count": 23,
+      "new_start": 14020,
+      "old_count": 0,
+      "old_start": 13950
+    },
+    {
+      "header": "@@ -13954,0 +14047,36 @@ impl HarnessShell {",
+      "new_count": 36,
+      "new_start": 14047,
+      "old_count": 0,
+      "old_start": 13954
+    },
+    {
+      "header": "@@ -15499,0 +15628,12 @@ impl HarnessShell {",
+      "new_count": 12,
+      "new_start": 15628,
+      "old_count": 0,
+      "old_start": 15499
+    },
+    {
+      "header": "@@ -16160 +16300,5 @@ impl HarnessShell {",
+      "new_count": 5,
+      "new_start": 16300,
+      "old_count": 1,
+      "old_start": 16160
+    },
+    {
+      "header": "@@ -16481,0 +16626,54 @@ impl HarnessShell {",
+      "new_count": 54,
+      "new_start": 16626,
+      "old_count": 0,
+      "old_start": 16481
+    },
+    {
+      "header": "@@ -19533,0 +19732,3 @@ impl HarnessShell {",
+      "new_count": 3,
+      "new_start": 19732,
+      "old_count": 0,
+      "old_start": 19533
+    },
+    {
+      "header": "@@ -20574,0 +20776,2 @@ impl Render for HarnessShell {",
+      "new_count": 2,
+      "new_start": 20776,
+      "old_count": 0,
+      "old_start": 20574
+    },
+    {
+      "header": "@@ -20638,0 +20842,2 @@ impl Render for HarnessShell {",
+      "new_count": 2,
+      "new_start": 20842,
+      "old_count": 0,
+      "old_start": 20638
+    },
+    {
+      "header": "@@ -21809,0 +22015,43 @@ mod tests {",
+      "new_count": 43,
+      "new_start": 22015,
+      "old_count": 0,
+      "old_start": 21809
+    }
+  ],
+  "main_diff_workspace_or_picker_changed_lines": [],
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "prior_fleet57_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "semantic_block_comparison": {
+    "add_workspace": {
+      "bytes_candidate": 7438,
+      "bytes_fleet57": 7438,
+      "identical_text": true,
+      "sha256_candidate": "a014207417cf44b113fb27c16adf151277e8c23dbe5897bb11c50bcb0d597b3b",
+      "sha256_fleet57": "a014207417cf44b113fb27c16adf151277e8c23dbe5897bb11c50bcb0d597b3b"
+    },
+    "close_workspace_picker": {
+      "bytes_candidate": 227,
+      "bytes_fleet57": 227,
+      "identical_text": true,
+      "sha256_candidate": "c594b2b16e6e4139ead5caebaa24a391897058390e69a58b30abafbee564457c",
+      "sha256_fleet57": "c594b2b16e6e4139ead5caebaa24a391897058390e69a58b30abafbee564457c"
+    },
+    "show_workspace_message": {
+      "bytes_candidate": 689,
+      "bytes_fleet57": 689,
+      "identical_text": true,
+      "sha256_candidate": "b1a48706f3525e120ca99903fb21200305cde401fee55c32542de491b3a09776",
+      "sha256_fleet57": "b1a48706f3525e120ca99903fb21200305cde401fee55c32542de491b3a09776"
+    },
+    "toggle_workspace_picker": {
+      "bytes_candidate": 1321,
+      "bytes_fleet57": 1321,
+      "identical_text": true,
+      "sha256_candidate": "000d2ecf1f47e21ee4ad630140c5ea7185d19691aaf72cc116c55b44ec849570",
+      "sha256_fleet57": "000d2ecf1f47e21ee4ad630140c5ea7185d19691aaf72cc116c55b44ec849570"
+    },
+    "workspace_choice_projection": {
+      "bytes_candidate": 1416,
+      "bytes_fleet57": 1416,
+      "identical_text": true,
+      "sha256_candidate": "c8ee510d37d45aba5a6c11c60fb138724c6c2ea7b11f0d8fd249a9888874b776",
+      "sha256_fleet57": "c8ee510d37d45aba5a6c11c60fb138724c6c2ea7b11f0d8fd249a9888874b776"
+    }
+  },
+  "workspace_relevant_main_regions": {
+    "composer_placeholder_inert": {
+      "fleet57_line_range": [
+        18842,
+        18929
+      ],
+      "overlapping_diff_hunks": [],
+      "unchanged_by_diff_hunk_overlap": true
+    },
+    "hero_workspace_composition": {
+      "fleet57_line_range": [
+        19620,
+        19705
+      ],
+      "overlapping_diff_hunks": [],
+      "unchanged_by_diff_hunk_overlap": true
+    },
+    "root_mouse_handlers": {
+      "fleet57_line_range": [
+        20635,
+        20667
+      ],
+      "overlapping_diff_hunks": [
+        {
+          "header": "@@ -20638,0 +20842,2 @@ impl Render for HarnessShell {",
+          "new_count": 2,
+          "new_start": 20842,
+          "old_count": 0,
+          "old_start": 20638
+        }
+      ],
+      "unchanged_by_diff_hunk_overlap": false
+    },
+    "workspace_notice": {
+      "fleet57_line_range": [
+        11164,
+        11182
+      ],
+      "overlapping_diff_hunks": [],
+      "unchanged_by_diff_hunk_overlap": true
+    },
+    "workspace_picker_close_project_toggle_add": {
+      "fleet57_line_range": [
+        10904,
+        11014
+      ],
+      "overlapping_diff_hunks": [],
+      "unchanged_by_diff_hunk_overlap": true
+    }
+  }
+}

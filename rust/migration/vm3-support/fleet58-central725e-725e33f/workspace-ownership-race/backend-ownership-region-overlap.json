@@ -1,0 +1,218 @@
+{
+  "file": "rust/apps/web/src/backend.rs",
+  "new_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "old_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "overlap_rule": "only non-empty new-side zero-context diff ranges can overlap candidate line regions; deletion-only hunks have empty_in_new=true",
+  "ownership_regions": {
+    "append_events_writer_error_mapping": {
+      "byte_content_changed": false,
+      "new_lines": [
+        3384,
+        3417
+      ],
+      "overlapping_zero_context_hunks": []
+    },
+    "cold_projection_token_allocator": {
+      "byte_content_changed": false,
+      "new_lines": [
+        3001,
+        3012
+      ],
+      "overlapping_zero_context_hunks": []
+    },
+    "direct_session_rename": {
+      "byte_content_changed": false,
+      "new_lines": [
+        4570,
+        4601
+      ],
+      "overlapping_zero_context_hunks": []
+    },
+    "production_create_registration": {
+      "byte_content_changed": false,
+      "new_lines": [
+        5852,
+        5861
+      ],
+      "overlapping_zero_context_hunks": []
+    },
+    "production_rename_registration": {
+      "byte_content_changed": false,
+      "new_lines": [
+        5878,
+        5887
+      ],
+      "overlapping_zero_context_hunks": []
+    },
+    "resolve_session_create_and_direct_create": {
+      "byte_content_changed": false,
+      "new_lines": [
+        4309,
+        4568
+      ],
+      "overlapping_zero_context_hunks": []
+    }
+  },
+  "zero_context_hunks": [
+    {
+      "header": "@@ -37,0 +38 @@ use dsh_api_session_controller::units::u002::wire::{ModelReasoningEffort, ModelS",
+      "new_count": 1,
+      "new_end": 38,
+      "new_start": 38
+    },
+    {
+      "header": "@@ -111 +112 @@ use dsh_interaction_commands::units::u007c::{",
+      "new_count": 1,
+      "new_end": 112,
+      "new_start": 112
+    },
+    {
+      "header": "@@ -1837,0 +1839 @@ pub struct BrowserBackendOptions {",
+      "new_count": 1,
+      "new_end": 1839,
+      "new_start": 1839
+    },
+    {
+      "header": "@@ -1858,0 +1861 @@ impl Default for BrowserBackendOptions {",
+      "new_count": 1,
+      "new_end": 1861,
+      "new_start": 1861
+    },
+    {
+      "header": "@@ -2332,0 +2336,2 @@ pub struct BrowserBackend {",
+      "new_count": 2,
+      "new_end": 2337,
+      "new_start": 2336
+    },
+    {
+      "header": "@@ -2672,5 +2677,27 @@ impl BrowserBackend {",
+      "new_count": 27,
+      "new_end": 2703,
+      "new_start": 2677
+    },
+    {
+      "header": "@@ -2706,4 +2733,3 @@ impl BrowserBackend {",
+      "new_count": 3,
+      "new_end": 2735,
+      "new_start": 2733
+    },
+    {
+      "header": "@@ -2752,0 +2779,2 @@ impl BrowserBackend {",
+      "new_count": 2,
+      "new_end": 2780,
+      "new_start": 2779
+    },
+    {
+      "header": "@@ -2787,4 +2815,23 @@ impl BrowserBackend {",
+      "new_count": 23,
+      "new_end": 2837,
+      "new_start": 2815
+    },
+    {
+      "header": "@@ -5001,0 +5049,12 @@ struct RuntimeLlmRegistryFacade {",
+      "new_count": 12,
+      "new_end": 5060,
+      "new_start": 5049
+    },
+    {
+      "header": "@@ -5098 +5157 @@ pub async fn compose_dispatcher_for_host(",
+      "new_count": 1,
+      "new_end": 5157,
+      "new_start": 5157
+    },
+    {
+      "header": "@@ -5104,0 +5164 @@ pub async fn compose_dispatcher_for_profile_host(",
+      "new_count": 1,
+      "new_end": 5164,
+      "new_start": 5164
+    },
+    {
+      "header": "@@ -5124 +5184,78 @@ pub async fn compose_dispatcher_for_profile_host(",
+      "new_count": 78,
+      "new_end": 5261,
+      "new_start": 5184
+    },
+    {
+      "header": "@@ -5129,9 +5266 @@ pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGa",
+      "new_count": 1,
+      "new_end": 5266,
+      "new_start": 5266
+    },
+    {
+      "empty_in_new": true,
+      "header": "@@ -5215,2 +5343,0 @@ fn finish_dispatcher(",
+      "new_count": 0,
+      "new_end": 5342,
+      "new_start": 5343
+    },
+    {
+      "header": "@@ -6201 +6328 @@ fn finish_dispatcher(",
+      "new_count": 1,
+      "new_end": 6328,
+      "new_start": 6328
+    },
+    {
+      "header": "@@ -6301,4 +6428 @@ fn finish_dispatcher(",
+      "new_count": 1,
+      "new_end": 6428,
+      "new_start": 6428
+    },
+    {
+      "empty_in_new": true,
+      "header": "@@ -6308 +6431,0 @@ fn finish_dispatcher(",
+      "new_count": 0,
+      "new_end": 6430,
+      "new_start": 6431
+    },
+    {
+      "header": "@@ -6311,11 +6434 @@ fn finish_dispatcher(",
+      "new_count": 1,
+      "new_end": 6434,
+      "new_start": 6434
+    },
+    {
+      "header": "@@ -10197 +10310 @@ mod tests {",
+      "new_count": 1,
+      "new_end": 10310,
+      "new_start": 10310
+    },
+    {
+      "header": "@@ -10199 +10312,16 @@ mod tests {",
+      "new_count": 16,
+      "new_end": 10327,
+      "new_start": 10312
+    },
+    {
+      "empty_in_new": true,
+      "header": "@@ -10225 +10352,0 @@ mod tests {",
+      "new_count": 0,
+      "new_end": 10351,
+      "new_start": 10352
+    },
+    {
+      "header": "@@ -10236,5 +10363,9 @@ mod tests {",
+      "new_count": 9,
+      "new_end": 10371,
+      "new_start": 10363
+    },
+    {
+      "header": "@@ -10282,0 +10414,67 @@ mod tests {",
+      "new_count": 67,
+      "new_end": 10480,
+      "new_start": 10414
+    },
+    {
+      "empty_in_new": true,
+      "header": "@@ -10286 +10483,0 @@ mod tests {",
+      "new_count": 0,
+      "new_end": 10482,
+      "new_start": 10483
+    },
+    {
+      "header": "@@ -10314 +10511,8 @@ mod tests {",
+      "new_count": 8,
+      "new_end": 10518,
+      "new_start": 10511
+    }
+  ]
+}

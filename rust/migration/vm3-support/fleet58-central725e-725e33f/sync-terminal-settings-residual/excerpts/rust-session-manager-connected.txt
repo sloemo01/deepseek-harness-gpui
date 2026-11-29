@@ -1,0 +1,32 @@
+# exact candidate 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/api/session-controller/src/units/u003/manager.rs
+
+# lines 879-907
+   879	    /// Repair one re-established Host-event generation with queryable baselines.
+   880	    pub fn handle_connected(self: &Arc<Self>) {
+   881	        let parents = {
+   882	            let mut state = self.lock();
+   883	            for store in state.projection_stores.values() {
+   884	                store.clear();
+   885	            }
+   886	            state.list_mutations = None;
+   887	            state.list_generation += 1;
+   888	            for token in state.projection_cancel.values() {
+   889	                token.cancel();
+   890	            }
+   891	            state.projection_cancel.clear();
+   892	            let mut parents: HashSet<SessionId> = state.projection_loads.keys().cloned().collect();
+   893	            for id in state.sessions.keys() {
+   894	                if let Some(address) = state.addresses.get(id) {
+   895	                    parents.insert(address.parent_session_id.clone());
+   896	                }
+   897	            }
+   898	            state.projection_loads.clear();
+   899	            parents.into_iter().collect::<Vec<_>>()
+   900	        };
+   901	        let manager = Arc::clone(self);
+   902	        tokio::spawn(async move { manager.refresh_list().await });
+   903	        for parent in parents {
+   904	            let manager = Arc::clone(self);
+   905	            tokio::spawn(async move { manager.refresh_projections(parent).await });
+   906	        }
+   907	    }

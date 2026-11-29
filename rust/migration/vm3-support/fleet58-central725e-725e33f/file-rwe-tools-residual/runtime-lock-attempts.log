@@ -1,0 +1,12 @@
+2026-11-29T14:40:14Z attempt=1
+2026-11-29T14:41:14Z attempt=1 rc=143
+2026-11-29T14:41:34Z attempt=1
+2026-11-29T14:44:27Z attempt=1 rc=143
+2026-11-29T14:44:36Z attempt=1
+2026-11-29T14:46:47Z attempt=1 rc=0
+2026-11-29T14:48:28Z attempt=2-select-model
+2026-11-29T14:48:37Z attempt=2-select-model rc=1
+2026-11-29T14:49:17Z attempt=3-select-model-fixed
+2026-11-29T14:49:54Z attempt=3-select-model-fixed rc=0
+2026-11-29T14:50:26Z attempt=4-nvidia-catalog
+2026-11-29T14:50:44Z attempt=4-nvidia-catalog rc=0

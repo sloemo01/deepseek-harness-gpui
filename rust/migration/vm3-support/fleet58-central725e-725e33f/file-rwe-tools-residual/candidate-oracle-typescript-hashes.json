@@ -1,0 +1,86 @@
+{
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "rows": [
+    {
+      "path": "packages/fs/tool-fs/src/read.ts",
+      "candidate_exists": true,
+      "oracle_exists": true,
+      "same_bytes": true,
+      "candidate_sha256": "0a4735887e6cce4f6aed6ac497dd24220b358c7bb8e9a7a93188f167e51e4528",
+      "oracle_sha256": "0a4735887e6cce4f6aed6ac497dd24220b358c7bb8e9a7a93188f167e51e4528"
+    },
+    {
+      "path": "packages/fs/tool-fs/src/write.ts",
+      "candidate_exists": true,
+      "oracle_exists": true,
+      "same_bytes": true,
+      "candidate_sha256": "14192052c665696e651c702dd8f600ef9817ce58e28cd5c49dd4057f19001bf1",
+      "oracle_sha256": "14192052c665696e651c702dd8f600ef9817ce58e28cd5c49dd4057f19001bf1"
+    },
+    {
+      "path": "packages/fs/tool-fs/src/edit.ts",
+      "candidate_exists": true,
+      "oracle_exists": true,
+      "same_bytes": true,
+      "candidate_sha256": "7d9772a172c2807c8eb8ff2dfe42ace76d4626074cae4005d8172861d272e860",
+      "oracle_sha256": "7d9772a172c2807c8eb8ff2dfe42ace76d4626074cae4005d8172861d272e860"
+    },
+    {
+      "path": "packages/fs/tool-fs/src/sandbox.ts",
+      "candidate_exists": true,
+      "oracle_exists": true,
+      "same_bytes": true,
+      "candidate_sha256": "74a2b43fb58f84701abca1a23228e12ab1c98bcb48c017381fc4f9902d3783ba",
+      "oracle_sha256": "74a2b43fb58f84701abca1a23228e12ab1c98bcb48c017381fc4f9902d3783ba"
+    },
+    {
+      "path": "packages/fs/tool-fs/src/read-render.ts",
+      "candidate_exists": true,
+      "oracle_exists": true,
+      "same_bytes": true,
+      "candidate_sha256": "7f21b881641e4aa58570e874c9c88e47cb3a1485f60134b353b1857be7a2e890",
+      "oracle_sha256": "7f21b881641e4aa58570e874c9c88e47cb3a1485f60134b353b1857be7a2e890"
+    },
+    {
+      "path": "packages/core/tools/src/schema.ts",
+      "candidate_exists": true,
+      "oracle_exists": true,
+      "same_bytes": true,
+      "candidate_sha256": "140a8eab0fc1ea95b29d04f0535ad05ac1d491704cf4a72915728ed01cd867a0",
+      "oracle_sha256": "140a8eab0fc1ea95b29d04f0535ad05ac1d491704cf4a72915728ed01cd867a0"
+    },
+    {
+      "path": "packages/core/tools/src/pipeline.ts",
+      "candidate_exists": true,
+      "oracle_exists": true,
+      "same_bytes": true,
+      "candidate_sha256": "9ae322a5771cac6f5badad9b66d02b157543659858df630bfb0fb4236ad4667e",
+      "oracle_sha256": "9ae322a5771cac6f5badad9b66d02b157543659858df630bfb0fb4236ad4667e"
+    },
+    {
+      "path": "packages/sandbox/sandbox/src/escalation.ts",
+      "candidate_exists": true,
+      "oracle_exists": true,
+      "same_bytes": true,
+      "candidate_sha256": "b8c37ed627919df05028a070e4bd23e052e6360b9454637603c440bbc27c3766",
+      "oracle_sha256": "b8c37ed627919df05028a070e4bd23e052e6360b9454637603c440bbc27c3766"
+    },
+    {
+      "path": "packages/bundle/web-app/presets/standard.patch.yml",
+      "candidate_exists": true,
+      "oracle_exists": true,
+      "same_bytes": true,
+      "candidate_sha256": "57c14c305f18f2882cf2ca3f5de70a167c9733fcd88c9137b5b8011a27bc13a0",
+      "oracle_sha256": "57c14c305f18f2882cf2ca3f5de70a167c9733fcd88c9137b5b8011a27bc13a0"
+    },
+    {
+      "path": "packages/bundle/base/cordis.patch.yml",
+      "candidate_exists": true,
+      "oracle_exists": true,
+      "same_bytes": true,
+      "candidate_sha256": "cae6aef58a73612e27761348d1a2d4e2e32250951790c521ff7333469e7eaabf",
+      "oracle_sha256": "cae6aef58a73612e27761348d1a2d4e2e32250951790c521ff7333469e7eaabf"
+    }
+  ]
+}

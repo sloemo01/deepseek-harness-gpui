@@ -1,0 +1,256 @@
+{
+  "compact": {
+    "http_status": 200,
+    "remote_result": {
+      "ok": true,
+      "value": {
+        "commandId": "cmd-46770510-1",
+        "result": {
+          "kind": "error",
+          "text": "Compaction is unavailable because this process has an active compaction, or the agent is not idle."
+        }
+      }
+    },
+    "decoded_value": {
+      "commandId": "cmd-46770510-1",
+      "result": {
+        "kind": "error",
+        "text": "Compaction is unavailable because this process has an active compaction, or the agent is not idle."
+      }
+    },
+    "oracle_expected_fresh_session": "success text `No compactable history yet.`",
+    "unsupported_fallback_observed": false,
+    "passes_oracle": false
+  },
+  "export_bare": {
+    "decoded_value": {
+      "commandId": "cmd-46770510-2",
+      "result": {
+        "kind": "success",
+        "text": "Session log download requested."
+      }
+    },
+    "exact_oracle_success_copy": true
+  },
+  "export_args": {
+    "decoded_value": {
+      "commandId": "cmd-46770510-3",
+      "result": {
+        "kind": "error",
+        "text": "The Web /export command does not accept a path."
+      }
+    },
+    "exact_oracle_error_copy": true
+  },
+  "feedback_empty": {
+    "decoded_value": {
+      "commandId": "cmd-46770510-4",
+      "result": {
+        "kind": "error",
+        "text": "Feedback text is required. Usage: /feedback <text>"
+      }
+    },
+    "exact_oracle_usage_error": true
+  },
+  "feedback_text": {
+    "decoded_value": null,
+    "durable_feedback_kinds": [],
+    "feedback_events": [],
+    "oracle_requires_kind": "feedback/record",
+    "oracle_requires_no_source_event_seq_on_result": true,
+    "uses_hardcoded_anonymous": false,
+    "result_has_source_event_seq": false,
+    "event_kind_matches_oracle": false
+  },
+  "unmatched": {
+    "remote_result": {
+      "ok": true,
+      "value": null
+    },
+    "decoded_value": null,
+    "host_admission_none_or_null": true
+  },
+  "commands_list": {
+    "http_status": 200,
+    "names": [
+      "export",
+      "feedback",
+      "permission"
+    ],
+    "count": 3,
+    "has_compact": false,
+    "has_export": true,
+    "has_feedback": true
+  },
+  "export_route": {
+    "head": {
+      "method": "HEAD",
+      "path": "/api/session.export?sessionId=session-0e50b38f-630c-4207-83c7-5119ccc56795&includeDescendants=true",
+      "started_at": "2026-11-29T14:34:12.192377Z",
+      "finished_at": "2026-11-29T14:34:12.192621Z",
+      "http_status": 401,
+      "http_reason": "Unauthorized",
+      "headers": {
+        "cache-control": "no-store",
+        "content-length": "12",
+        "date": "Sun, 29 Nov 2026 14:34:12 GMT"
+      },
+      "body_length": 0,
+      "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "body_prefix_hex": ""
+    },
+    "get": {
+      "method": "GET",
+      "path": "/api/session.export?sessionId=session-0e50b38f-630c-4207-83c7-5119ccc56795&includeDescendants=true",
+      "started_at": "2026-11-29T14:34:12.192691Z",
+      "finished_at": "2026-11-29T14:34:12.192860Z",
+      "http_status": 401,
+      "http_reason": "Unauthorized",
+      "headers": {
+        "cache-control": "no-store",
+        "content-length": "12",
+        "date": "Sun, 29 Nov 2026 14:34:12 GMT"
+      },
+      "body_length": 12,
+      "body_sha256": "e9d83f01c9aff03af6380e341aad90a5547d378ef54582383c6c9a35c53181af",
+      "body_prefix_hex": "756e617574686f72697a6564",
+      "body_omitted": true
+    },
+    "zip_magic": false,
+    "zip_valid": false,
+    "zip_entries": [],
+    "zip_error": null
+  },
+  "event_kinds": [
+    "permission/preset",
+    "sandbox/mode",
+    "approval/policy",
+    "command/run",
+    "command/done",
+    "command/run",
+    "command/done",
+    "command/run",
+    "command/done",
+    "command/run",
+    "command/done",
+    "command/run",
+    "command/done"
+  ],
+  "command_run_events": [
+    {
+      "type": "command/run",
+      "seq": 3,
+      "time": 1795962852185,
+      "data": {
+        "commandId": "cmd-46770510-1",
+        "name": "compact",
+        "args": "",
+        "source": {
+          "kind": "user"
+        }
+      }
+    },
+    {
+      "type": "command/run",
+      "seq": 5,
+      "time": 1795962852187,
+      "data": {
+        "commandId": "cmd-46770510-2",
+        "name": "export",
+        "args": "",
+        "source": {
+          "kind": "user"
+        }
+      }
+    },
+    {
+      "type": "command/run",
+      "seq": 7,
+      "time": 1795962852188,
+      "data": {
+        "commandId": "cmd-46770510-3",
+        "name": "export",
+        "args": " anywhere",
+        "source": {
+          "kind": "user"
+        }
+      }
+    },
+    {
+      "type": "command/run",
+      "seq": 9,
+      "time": 1795962852189,
+      "data": {
+        "commandId": "cmd-46770510-4",
+        "name": "feedback",
+        "source": {
+          "kind": "user"
+        }
+      }
+    },
+    {
+      "type": "command/run",
+      "seq": 11,
+      "time": 1795962852190,
+      "data": {
+        "commandId": "cmd-46770510-5",
+        "name": "feedback",
+        "source": {
+          "kind": "user"
+        }
+      }
+    }
+  ],
+  "command_done_events": [
+    {
+      "type": "command/done",
+      "seq": 4,
+      "time": 1795962852186,
+      "data": {
+        "commandId": "cmd-46770510-1",
+        "kind": "error",
+        "text": "Compaction is unavailable because this process has an active compaction, or the agent is not idle."
+      }
+    },
+    {
+      "type": "command/done",
+      "seq": 6,
+      "time": 1795962852187,
+      "data": {
+        "commandId": "cmd-46770510-2",
+        "kind": "success",
+        "text": "Session log download requested."
+      }
+    },
+    {
+      "type": "command/done",
+      "seq": 8,
+      "time": 1795962852188,
+      "data": {
+        "commandId": "cmd-46770510-3",
+        "kind": "error",
+        "text": "The Web /export command does not accept a path."
+      }
+    },
+    {
+      "type": "command/done",
+      "seq": 10,
+      "time": 1795962852189,
+      "data": {
+        "commandId": "cmd-46770510-4",
+        "kind": "error",
+        "text": "Feedback text is required. Usage: /feedback <text>"
+      }
+    },
+    {
+      "type": "command/done",
+      "seq": 12,
+      "time": 1795962852190,
+      "data": {
+        "commandId": "cmd-46770510-5",
+        "kind": "error",
+        "text": "JS bridge transport error: command invocation failed: session.append is not a function"
+      }
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+$ git diff --stat 4265dcaee0524760e053106a80a1dab890e3831f..725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/crates/client/ui-chat rust/apps/dsh-gpui/src/main.rs rust/Cargo.lock
+ rust/Cargo.lock                                    |   7 +
+ rust/apps/dsh-gpui/src/main.rs                     | 274 ++++++++++++++++++++-
+ rust/crates/client/ui-chat/src/browser.rs          |  33 ++-
+ .../client/ui-chat/src/units/u115a/assistant.rs    |   1 -
+ .../client/ui-chat/src/units/u115a/transcript.rs   |  40 ++-
+ .../client/ui-chat/src/units/u116b/reasoning.rs    | 249 ++++++++++++++++---
+ .../client/ui-chat/src/units/u120d/assistant.rs    |  90 ++++---
+ .../client/ui-chat/src/units/u120d/turn_process.rs |  18 +-
+ 8 files changed, 581 insertions(+), 131 deletions(-)
+
+$ git diff --name-only ...
+rust/Cargo.lock
+rust/apps/dsh-gpui/src/main.rs
+rust/crates/client/ui-chat/src/browser.rs
+rust/crates/client/ui-chat/src/units/u115a/assistant.rs
+rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+rust/crates/client/ui-chat/src/units/u116b/reasoning.rs
+rust/crates/client/ui-chat/src/units/u120d/assistant.rs
+rust/crates/client/ui-chat/src/units/u120d/turn_process.rs
+
+$ git diff -U0 ... main.rs | grep scroll decisive lines
+NONE: decisive scroll lines unchanged
+
+$ git diff -U0 ... transcript.rs | grep assistant/markdown decisive lines
++                running: streaming && index + 1 == blocks.len(),
++    fn only_the_trailing_reasoning_block_shimmers_while_streaming() {
+
+$ candidate rust/Cargo.lock gpui package
+8072-[[package]]
+8073:name = "gpui"
+8074-version = "0.2.2"
+8075-source = "registry+https://github.com/rust-lang/crates.io-index"
+8076-checksum = "979b45cfa6ec723b6f42330915a1b3769b930d02b2d505f9697f8ca602bee707"
+8077-dependencies = [
+8078- "anyhow",

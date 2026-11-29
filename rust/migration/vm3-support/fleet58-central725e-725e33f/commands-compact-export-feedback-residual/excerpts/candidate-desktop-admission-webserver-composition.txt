@@ -1,0 +1,17 @@
+160:     let mut runtime = match wait_for_boot(boot, &mut reader, &events, &mut signals).await? {
+161:         Ok(runtime) => runtime,
+162:         Err(code) => return Ok(code),
+163:     };
+164:     for warning in &runtime.warnings {
+165:         tracing::warn!("{warning}");
+166:     }
+167:     runtime.log_composition_diff();
+168: 
+169:     let admission = DesktopAdmission::new(secret, DESKTOP_PEER.into());
+170:     let mut router = RpcRouter::new(Arc::new(admission));
+171:     let llm_runtime = runtime.booted.runtime.get::<LlmRuntime>("llm");
+172:     let default_model = runtime
+173:         .booted
+174:         .runtime
+175:         .get::<AgentDefaultModelConfig>("agentDefaultModel");
+176:     let agent_presets =

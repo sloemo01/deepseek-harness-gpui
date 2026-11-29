@@ -1,0 +1,44 @@
+--- oracle managed environment builtins and contributors lines 159-200 ---
+   159	  /**
+   160	   * Build the trusted `DSH_*` snapshot for one shell tool execution.
+   161	   * @param execution - the current tool execution.
+   162	   * @returns an immutable environment overlay containing built-ins and current contributions.
+   163	   */
+   164	  collect(execution: ToolExecution): DshEnvironment {
+   165	    const values: Record<DshEnvironmentKey, string> = {
+   166	      [DSH_HOME_ENV]: this.dshHome,
+   167	      [DSH_SHELL_KEY]: '1',
+   168	    }
+   169	    // A single-executable application runs its embedded entry instead of a script argument. The
+   170	    // browser worker image answers no `node:sea`, so the module is looked up at run time.
+   171	    const sea = process.getBuiltinModule('node:sea') as typeof import('node:sea') | undefined
+   172	    if (sea === undefined || !sea.isSea()) values[DSH_NODE_EXECUTABLE_KEY] = process.execPath
+   173	    if (execution.agent !== undefined) {
+   174	      values[DSH_SESSION_ID_KEY] = execution.agent.session.header.id
+   175	    }
+   176	    const profile = this.ctx.get('profileContext')
+   177	    if (profile !== undefined) {
+   178	      values[DSH_PROFILE_KEY] = profile.name
+   179	      values[DSH_PROFILE_DIR_KEY] = profile.dir
+   180	      values[DSH_INSTALL_DIR_KEY] = dirname(profile.installAnchor)
+   181	    }
+   182	
+   183	    for (const contributor of [...this.contributors.values()].sort((left, right) => left.name.localeCompare(right.name))) {
+   184	      const resolved = contributor.resolve(execution)
+   185	      for (const [rawKey, value] of Object.entries(resolved)) {
+   186	        const key = rawKey as DshEnvironmentKey
+   187	        if (!Object.hasOwn(contributor.variables, key)) {
+   188	          throw new ShellEnvError(`bash env contributor "${contributor.name}" returned undeclared key "${key}"`, 'SHELL_ENV_CONTRIBUTION_INVALID')
+   189	        }
+   190	        if (typeof value !== 'string') {
+   191	          throw new ShellEnvError(
+   192	            `bash env contributor "${contributor.name}" returned a non-string value for "${key}"`,
+   193	            'SHELL_ENV_CONTRIBUTION_INVALID',
+   194	          )
+   195	        }
+   196	        values[key] = value
+   197	      }
+   198	    }
+   199	
+   200	    return Object.freeze(Object.fromEntries(Object.entries(values).sort(([left], [right]) => left.localeCompare(right))))
+

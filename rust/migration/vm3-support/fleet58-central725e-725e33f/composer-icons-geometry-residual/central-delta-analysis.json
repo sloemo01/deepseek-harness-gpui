@@ -1,0 +1,254 @@
+{
+  "cargo_lock_composer_relevance": "Cargo.lock delta adds workspace-change/WebKit dependency edges only; no gpui/rendering/toolkit dependency version changed. See cargo-lock-diff.txt.",
+  "changed_rust_file_count": 40,
+  "conclusion": "No direct native composer implementation file changed. main.rs changed, but all focused composer visual host regions are byte-identical after line-shift normalization; session-controller composer changes are data projection/profile-model logic rather than geometry. Therefore fleet57 composer icon/geometry residuals remain mechanically residual unless runtime data projection altered visibility.",
+  "direct_composer_file_change_count": 0,
+  "direct_composer_files_changed": [],
+  "files": [
+    {
+      "composer_lane_impact": "dependency-graph-only",
+      "path": "rust/Cargo.lock",
+      "reason": "workspace-change and WebKit dependency edges added; no gpui/rendering/toolkit dependency version changed",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "native-shell-composer-host-changed-but-focused-visual-regions-identical",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "reason": "main.rs changed for streaming/trajectory/browser host behavior; exact composer render_slot closure, hero workspace/agent rows, and permission compact blocks are byte-identical after line-shift normalization (focused-main-inputbar-stability.json)",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/apps/dsh/src/runtime_boot.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/apps/web/Cargo.toml",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/apps/web/src/backend.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/apps/web/src/bin/dsh-web.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/apps/web/src/command_plane.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/apps/web/src/lib.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/apps/web/src/permission_plane.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/apps/web/src/workspace_changes.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "A"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/api/session-controller/Cargo.toml",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "composer-data-projection-not-native-visual-geometry",
+      "path": "rust/crates/api/session-controller/src/units/u002/composer.rs",
+      "reason": "session composer/profile-model projection change can alter model data availability but contains no native icon, button, spacing, alignment, or mode-row layout code",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "composer-data-projection-not-native-visual-geometry",
+      "path": "rust/crates/api/session-controller/src/units/u002/composer/profile_model.rs",
+      "reason": "session composer/profile-model projection change can alter model data availability but contains no native icon, button, spacing, alignment, or mode-row layout code",
+      "status": "A"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/api/session-controller/src/units/u003/events.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/api/session-controller/src/units/u003/mod.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/api/session-controller/tests/composer_smoke.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/boot/app-boot/src/units/u093a/deepseek_auth_bridge.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "A"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/boot/app-boot/src/units/u093a/mod.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/client/ui-chat/src/browser.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/client/ui-chat/src/units/u115a/assistant.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/client/ui-chat/src/units/u120d/assistant.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/client/ui-chat/src/units/u120d/turn_process.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/client/ui-sidebar-browser/Cargo.toml",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/client/ui-sidebar-browser/src/units/u169b/mod.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/client/ui-sidebar-browser/src/units/u169b/webkit.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "A"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "adjacent-web-composer-not-native-gpui",
+      "path": "rust/crates/client/web/src/browser_app.rs",
+      "reason": "Web surface changed for workspace-change cards/permission plane; not the native GPUI InputBar implementation",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "adjacent-web-composer-not-native-gpui",
+      "path": "rust/crates/client/web/src/browser_shell.css",
+      "reason": "Web surface changed for workspace-change cards/permission plane; not the native GPUI InputBar implementation",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/cordis/src/js_bridge/mod.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/core/tools/src/units/u022a/js_mirror.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/core/tools/src/units/u022a/mod.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/deliverables/workspace-changes/src/units/u040a/plugin.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/deliverables/workspace-changes/src/units/u040a/recorder.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no behavioral repair path for tracked defects identified",
+      "status": "M"
+    }
+  ],
+  "focused_visual_regions_identical_to_fleet57": true,
+  "generated_at": "2026-11-29T14:33:53.350630Z",
+  "native_shell_file_changed": true,
+  "new_candidate": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "old_fleet57_central": "4265dcaee0524760e053106a80a1dab890e3831f"
+}

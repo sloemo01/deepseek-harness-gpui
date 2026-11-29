@@ -1,0 +1,36 @@
+# Exact command invocations used by lane slash-enter-execution-residual
+# All source inspection was read-only. No product source was edited, committed, pushed, or branch-switched.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/slash-enter-execution-residual/logs /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/slash-enter-execution-residual/screenshots
+cat /Users/devin/dsh-fleet58-runtime/build-manifest.json
+ls -la /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+stat -f '%N %m %Sm' /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+# result: 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+cp /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/slash-enter-execution-residual/collect_static.py /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/slash-enter-execution-residual/collect_static.py
+cp /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet57-central4265-4265dca/slash-enter-execution-residual/runtime_backend_probe.py /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/slash-enter-execution-residual/runtime_backend_probe.py
+# mechanical artifact-local edits only: candidate commit, fleet57 baseline commit, fleet58 artifact/temp/manifest/lock paths, rpc id prefixes, and explanatory strings; no validation logic altered
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/slash-enter-execution-residual/collect_static.py > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/slash-enter-execution-residual/logs/collect-static.stdout.json 2> /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/slash-enter-execution-residual/logs/collect-static.stderr
+
+# collect_static.py internally uses only exact immutable objects:
+git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:<path>
+git -C /Users/devin/repos/deepseek-harness-gpui show 4265dcaee0524760e053106a80a1dab890e3831f:<path>
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:<path>
+
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/slash-enter-execution-residual/extract_focused.py
+
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/remote.rs rust/crates/api/session-controller/src/units/u003/session.rs rust/crates/api/session-controller/src/units/u003/remote.rs rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/crates/ui-prelude/src/composer_view.rs rust/crates/client/ui-core/src/composer/draft_state.rs rust/apps/web/src/backend.rs rust/apps/dsh/src/desktop.rs rust/apps/dsh/src/desktop_remote.rs rust/crates/boot/app-boot/src/units/u093a/factories.rs rust/crates/interaction/commands/src/units/u007c/runtime.rs rust/migration/validation/gpui-desktop-backend-contract.md
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=4 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src/main.rs rust/apps/web/src/backend.rs rust/apps/dsh/src/desktop_remote.rs
+
+git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/Cargo.toml | grep -n '^gpui'
+git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/Cargo.lock | grep -n -A3 '^name = "gpui"'
+
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/slash-enter-execution-residual/runtime_backend_probe.py > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/slash-enter-execution-residual/logs/runtime-backend-probe.stdout.json 2> /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/slash-enter-execution-residual/logs/runtime-backend-probe.stderr.txt
+# The probe never acquired /tmp/dsh58-runtime-lock and was terminated before launching any dsh process. PIDs 43660/43657 were the lane's own waiting probe shell/python processes.
+kill 43660 43657
+rm -rf /tmp/dsh58-slash-enter-runtime
+
+# JSON/Markdown finalization was performed with artifact-local Python heredocs equivalent to the logic visible in result.json, pass-fail-matrix.json, runtime-results.json, and evidence.md.

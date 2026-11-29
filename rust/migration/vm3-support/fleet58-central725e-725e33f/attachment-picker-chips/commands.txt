@@ -1,0 +1,13 @@
+mkdir -p <artifact_dir>
+cat /Users/devin/dsh-fleet58-runtime/build-manifest.json
+ls -la /tmp/dshcentralrel-target/release/dsh{,-gpui}; shasum -a 256 /tmp/dshcentralrel-target/release/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui ls-tree -r 725e33f29b3c3e336fa9aade145c7de68d95701b --name-only | grep -iE attach/picker/chip/composer
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 4265dcae..725e33f2 -- <lane files>
+git -C /Users/devin/repos/deepseek-harness-gpui diff 4265dcae..725e33f2 -- rust/apps/dsh-gpui/src/main.rs  (21 hunks, all browser/trajectory/streaming)
+per-file sha256 equality checks of lane-referenced files across the two commits (all IDENTICAL except main.rs)
+python function-fingerprint comparison of upload_composer_path/start_composer_attachment_upload/remove_composer_attachment/retry_composer_attachment/intake_rejection/pick_command_candidate/clear_ready_composer_attachments/composer_uploads_pending -> identical hash 41140ca211e14442
+python whitespace-normalized marker-window fingerprint around is_dir/intake_rejection/composer_image_limits/AttachmentEvent::Remove/Retry/commands/list/registerFileIntake/file_picker/FilePicker -> identical hash 309ae8f42fac5521
+grep -nE 'prompt_for_paths|pick_files|bind_file_picker|ReferenceInsert|browser_app' main.rs@725e33f2 -> no matches
+grep usage of u117b view_binding in dsh-gpui -> submit gesture only; picker faces unbound
+mkdir /tmp/dsh58-runtime-lock (twice) -> held by other lanes both times
+oracle /Users/devin/repos/deepseek-harness at 4b399c39a6 (unchanged since fleet57): apply.ts addFiles lines 498-530, InputBar.tsx file intake wiring

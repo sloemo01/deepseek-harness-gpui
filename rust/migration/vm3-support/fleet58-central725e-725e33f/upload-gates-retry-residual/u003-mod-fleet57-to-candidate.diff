@@ -1,0 +1,13 @@
+diff --git a/rust/crates/api/session-controller/src/units/u003/mod.rs b/rust/crates/api/session-controller/src/units/u003/mod.rs
+index 15e10969d..d8c062f43 100644
+--- a/rust/crates/api/session-controller/src/units/u003/mod.rs
++++ b/rust/crates/api/session-controller/src/units/u003/mod.rs
+@@ -17,7 +17,7 @@ pub mod wire;
+ 
+ pub use events::{
+     AssistantLiveChunkEvent, MutableSessionEventSource, SessionEventChange, SessionEventLikeEntry,
+-    SessionEventWindow,
++    SessionEventWindow, SessionEventWindowUpdate,
+ };
+ pub use host::{
+     HostFileManager, HostSessionController, HostSessionPorts, NativeDesktopPort, PromptSource,

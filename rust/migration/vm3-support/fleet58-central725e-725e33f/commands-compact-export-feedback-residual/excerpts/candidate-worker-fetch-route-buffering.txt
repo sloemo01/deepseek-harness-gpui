@@ -1,0 +1,19 @@
+4650:     __bridgeProjection: 'connection',
+4651:     admit(request) {
+4652:       // The webserver authorization listener is connection.admit in the
+4653:       // oracle composition. Mirrored routes therefore carry the peer fact only
+4654:       // after exactly that decision; reusing it preserves the synchronous
+4655:       // oracle shape without a second credential verification. The contract
+4656:       // ConnectionTrustRequest shape is {headers}: plugins re-present the
+4657:       // admitted request's own headers object, which carries the same
+4658:       // annotation, so the re-check consults both.
+4659:       const peer = request?.[BRIDGE_WEB_PEER] ?? request?.headers?.[BRIDGE_WEB_PEER];
+4660:       if (!peer || typeof peer.id !== 'string' || peer.id.length === 0) {
+4661:         return { rejection: 401 };
+4662:       }
+4663:       return { peer };
+4664:     },
+4665:     fetch: {
+4666:       register(route) {
+4667:         // Mirrors packages/client/connection/src/rpc-host.ts assertFetchRoute:
+4668:         // exact routes live below /api, own a non-repeating non-empty method

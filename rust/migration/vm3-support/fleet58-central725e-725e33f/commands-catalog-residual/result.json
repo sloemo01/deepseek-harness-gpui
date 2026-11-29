@@ -1,0 +1,395 @@
+{
+  "lane": "commands-catalog-residual",
+  "status": "fail",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "central_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "oracle_repo_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/commands-catalog-residual",
+  "generated_at": "2026-11-29T14:45:39.884999Z",
+  "binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+  "defect_count": 1,
+  "summary": "Fresh exact-candidate runtime `commands/list` returned HTTP 200 with `result.ok=true` (no 404), but exact oracle equality is `false`: actual names are `['export', 'feedback', 'permission']`; preset-scoped `compact`, `goal`, and `plan` are missing.",
+  "runtime": {
+    "status": "fail",
+    "binary_facts": {
+      "path": "/Users/devin/dsh-fleet58-runtime/dsh",
+      "manifest_path": "/Users/devin/dsh-fleet58-runtime/build-manifest.json",
+      "manifest_candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+      "manifest_built_at": "2026-11-29T14:26:27.184922+00:00",
+      "manifest_dsh_sha256": "2aa1f7631932042c4711bfa7c48a591510971c5f549df3a08cf832cda88dafcd",
+      "manifest_dsh_size": 62089632,
+      "manifest_dsh_mtime": "2026-11-29T14:26:26.971022+00:00",
+      "actual_sha256": "2aa1f7631932042c4711bfa7c48a591510971c5f549df3a08cf832cda88dafcd",
+      "actual_size": 62089632,
+      "actual_mtime_epoch": 1795962386.971022,
+      "verified_exact_manifest_match": true,
+      "runtime_source_root": "/Users/devin/dsh-central-baea",
+      "runtime_source_root_head": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+      "runtime_source_root_clean": true
+    },
+    "launch_at": "2026-11-29T14:38:20.033719Z",
+    "ready_at": "2026-11-29T14:38:31.934328Z",
+    "session_create_status": 200,
+    "session_create_result_ok": true,
+    "session_id_source": "session/create",
+    "commands_list_status": 200,
+    "commands_list_result_ok": true,
+    "exact_oracle_catalog_equal": false,
+    "session_id_redacted": true,
+    "shutdown_returncode": 0,
+    "finished_at": "2026-11-29T14:38:34.558168Z"
+  },
+  "static": {
+    "oracle_catalog_exactly_six": true,
+    "oracle_order_is_name_sorted": true,
+    "embedded_oracle_payloads_byte_identical": true,
+    "candidate_runtime_sorts_by_name": true,
+    "candidate_wire_omits_absent_optional_fields": true,
+    "candidate_endpoint_implemented": true,
+    "desktop_registers_dispatcher_inventory": true,
+    "host_returns_404_only_for_unregistered_endpoint": true,
+    "gpui_calls_commands_list": true,
+    "profile_legacy_command_plugins_are_composed": true,
+    "js_mirror_registers_into_profile_commands_runtime": true,
+    "desktop_extracts_commands_service": true,
+    "desktop_remote_accepts_commands_input": true,
+    "desktop_remote_injects_commands_into_backend": true,
+    "backend_prefers_injected_or_profile_commands": true,
+    "endpoint_reads_live_injected_registry": true,
+    "static_no_404_control_flow": true,
+    "profile_registry_statically_reachable_from_endpoint": true,
+    "fleet54_disconnected_empty_registry_defect_statically_fixed": true
+  },
+  "oracle_expected_catalog": [
+    {
+      "definitionId": "@deepseek-ai/dsh-command-compact",
+      "name": "compact",
+      "description": "Compact older conversation history"
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-session-log-export",
+      "name": "export",
+      "description": "Download this Session log as a ZIP archive"
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-command-feedback",
+      "name": "feedback",
+      "description": "Record feedback about this session",
+      "input": {
+        "hint": "<text>"
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-command-goal",
+      "name": "goal",
+      "description": "Set or view the goal for a long-running task",
+      "input": {
+        "hint": "[<objective>|clear|edit <objective>|pause|resume]",
+        "attachments": true
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-permission-presets",
+      "name": "permission",
+      "description": "Switch the permission preset (sandbox mode + approval policy)",
+      "input": {
+        "hint": "<preset>"
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-plan-mode",
+      "name": "plan",
+      "description": "Enter or leave plan mode",
+      "input": {
+        "hint": "[off|message]",
+        "attachments": true
+      }
+    }
+  ],
+  "commands_list_comparison": {
+    "http_status": 200,
+    "not_404": true,
+    "http_success": true,
+    "result_ok": true,
+    "value_present": true,
+    "exact_oracle_catalog_equal": false,
+    "actual_value": [
+      {
+        "definitionId": "@deepseek-ai/dsh-session-log-export",
+        "name": "export",
+        "description": "Download this Session log as a ZIP archive"
+      },
+      {
+        "definitionId": "@deepseek-ai/dsh-command-feedback",
+        "name": "feedback",
+        "description": "Record feedback about this session",
+        "input": {
+          "hint": "<text>"
+        }
+      },
+      {
+        "definitionId": "@deepseek-ai/dsh-permission-presets",
+        "name": "permission",
+        "description": "Switch the permission preset (sandbox mode + approval policy)",
+        "input": {
+          "hint": "<preset>"
+        }
+      }
+    ],
+    "expected_value": [
+      {
+        "definitionId": "@deepseek-ai/dsh-command-compact",
+        "name": "compact",
+        "description": "Compact older conversation history"
+      },
+      {
+        "definitionId": "@deepseek-ai/dsh-session-log-export",
+        "name": "export",
+        "description": "Download this Session log as a ZIP archive"
+      },
+      {
+        "definitionId": "@deepseek-ai/dsh-command-feedback",
+        "name": "feedback",
+        "description": "Record feedback about this session",
+        "input": {
+          "hint": "<text>"
+        }
+      },
+      {
+        "definitionId": "@deepseek-ai/dsh-command-goal",
+        "name": "goal",
+        "description": "Set or view the goal for a long-running task",
+        "input": {
+          "hint": "[<objective>|clear|edit <objective>|pause|resume]",
+          "attachments": true
+        }
+      },
+      {
+        "definitionId": "@deepseek-ai/dsh-permission-presets",
+        "name": "permission",
+        "description": "Switch the permission preset (sandbox mode + approval policy)",
+        "input": {
+          "hint": "<preset>"
+        }
+      },
+      {
+        "definitionId": "@deepseek-ai/dsh-plan-mode",
+        "name": "plan",
+        "description": "Enter or leave plan mode",
+        "input": {
+          "hint": "[off|message]",
+          "attachments": true
+        }
+      }
+    ],
+    "actual_names": [
+      "export",
+      "feedback",
+      "permission"
+    ],
+    "expected_names": [
+      "compact",
+      "export",
+      "feedback",
+      "goal",
+      "permission",
+      "plan"
+    ],
+    "request_started_at": "2026-11-29T14:38:31.942132Z",
+    "response_finished_at": "2026-11-29T14:38:31.942479Z"
+  },
+  "commands_list_probes": {
+    "note": "canonical verdict uses commands-list-comparison.json immediate first response; these probes only characterize races",
+    "probes": [
+      {
+        "probe_rpc": "commands-catalog-list-probe-500ms",
+        "http_status": 200,
+        "result_ok": true,
+        "exact_oracle_catalog_equal": false,
+        "actual_names": [
+          "export",
+          "feedback",
+          "permission"
+        ],
+        "request_started_at": "2026-11-29T14:38:32.448361Z",
+        "response_finished_at": "2026-11-29T14:38:32.449323Z"
+      },
+      {
+        "probe_rpc": "commands-catalog-list-probe-2s",
+        "http_status": 200,
+        "result_ok": true,
+        "exact_oracle_catalog_equal": false,
+        "actual_names": [
+          "export",
+          "feedback",
+          "permission"
+        ],
+        "request_started_at": "2026-11-29T14:38:34.455510Z",
+        "response_finished_at": "2026-11-29T14:38:34.456038Z"
+      }
+    ]
+  },
+  "pass_fail_matrix": [
+    {
+      "surface": "Binary freshness",
+      "expected": "manifest candidate exact and sha256/size match for dsh/dsh-gpui; runtime source root exact clean candidate",
+      "actual": "built_at=2026-11-29T14:26:27.184922+00:00; source HEAD=725e33f29b3c3e336fa9aade145c7de68d95701b; clean=True",
+      "status": "pass",
+      "evidence": "binary-verification.json; build-manifest-copy.json"
+    },
+    {
+      "surface": "Oracle catalog metadata",
+      "expected": "exact six name-sorted registrations compact/export/feedback/goal/permission/plan with oracle input normalization",
+      "actual": "oracle_repo_head=4b399c39a6d1479cd84ca591b4d7c88e24d38a96; exact six validated",
+      "status": "pass",
+      "evidence": "oracle-catalog.expected.json; oracle-source-excerpts.txt; static-analysis.json oracle_references"
+    },
+    {
+      "surface": "Embedded oracle payloads",
+      "expected": "candidate embedded TS payload sources byte-identical to oracle for six plugins, registry, and bundle patches",
+      "actual": "9/9 byte-identical",
+      "status": "pass",
+      "evidence": "candidate-oracle-file-comparison.json"
+    },
+    {
+      "surface": "Candidate descriptor sort/wire shape",
+      "expected": "name sorting and camelCase optional-field omission mirror oracle",
+      "actual": "CommandRuntime.list_with_preset sorts by name; optional descriptor/input fields omit absent values",
+      "status": "pass",
+      "evidence": "candidate-source-excerpts.txt; static-analysis.json rust_references"
+    },
+    {
+      "surface": "commands/list no-404 control flow",
+      "expected": "dispatcher implements commands/list and desktop router derives routes from dispatcher inventory",
+      "actual": "endpoint implemented at rust/apps/web/src/backend.rs:5812-5825; inventory-derived route registration at rust/apps/dsh/src/desktop_remote.rs:930-938; host 404 only when endpoint absent",
+      "status": "pass",
+      "evidence": "static-analysis.json; candidate-source-excerpts.txt"
+    },
+    {
+      "surface": "fleet54 disconnected registry seam",
+      "expected": "desktop extracts booted profile commands service and injects it into BrowserBackend; endpoint reads that live registry",
+      "actual": "exact candidate has extraction at rust/apps/dsh/src/desktop.rs:203-204, rust/apps/dsh/src/desktop_remote.rs:813 carries the profile runtime and line 851 injects it, backend selection at rust/apps/web/src/backend.rs:2788-2790, endpoint read at rust/apps/web/src/backend.rs:5812-5825",
+      "status": "pass",
+      "evidence": "static-analysis.json; candidate-source-excerpts.txt"
+    },
+    {
+      "surface": "fleet57 command-seam drift review",
+      "expected": "post-fleet57 changes must not alter command capture, scoping, endpoint, sorting, injection, or inventory route snippets",
+      "actual": "11/16 relevant files byte-identical; 11/12 focused windows byte-identical; all decisive needles present=True; changed files=['rust/apps/web/src/backend.rs', 'rust/apps/dsh/src/desktop_remote.rs', 'rust/apps/dsh-gpui/src/main.rs', 'rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs', 'rust/crates/cordis/src/js_bridge/node_worker.rs']",
+      "status": "pass",
+      "evidence": "fleet57-to-fleet58-relevant-file-comparison.json; fleet57-to-fleet58-command-seam-snippet-comparison.json; fleet57-to-fleet58-relevant.diff"
+    },
+    {
+      "surface": "session/create prerequisite",
+      "expected": "HTTP 2xx result.ok=true live session",
+      "actual": "status=200; result_ok=True; agentPreset=standard; id_source=session/create",
+      "status": "pass",
+      "evidence": "session-create-response.json; runtime-summary.json"
+    },
+    {
+      "surface": "commands/list runtime no-404",
+      "expected": "fresh runtime status is not 404 (ideally HTTP 200)",
+      "actual": "status=200",
+      "status": "pass",
+      "evidence": "commands-list-response.json; commands-list-comparison.json"
+    },
+    {
+      "surface": "commands/list exact six-command catalog",
+      "expected": "decoded result.value exactly equals oracle-catalog.expected.json",
+      "actual": "equal=False; actual_names=['export', 'feedback', 'permission']; missing=['compact', 'goal', 'plan']; unexpected=[]",
+      "status": "fail",
+      "evidence": "commands-list-comparison.json; commands-list-response.json"
+    },
+    {
+      "surface": "commands/list ordering",
+      "expected": "rows exactly name-sorted compact/export/feedback/goal/permission/plan",
+      "actual": "actual_names=['export', 'feedback', 'permission']",
+      "status": "fail",
+      "evidence": "commands-list-comparison.json"
+    },
+    {
+      "surface": "commands/list metadata",
+      "expected": "definitionId/description/input metadata exactly matches oracle, with attachments present only when true",
+      "actual": "exact row metadata equality=False; missing=['compact', 'goal', 'plan']; unexpected=[]",
+      "status": "fail",
+      "evidence": "commands-list-comparison.json; commands-list-row-comparison.json; oracle-catalog.expected.json"
+    }
+  ],
+  "defects": [
+    {
+      "id": "commands-list-catalog-mismatch",
+      "status": "residual",
+      "severity": "high",
+      "surface": "Remote unary commands/list exact catalog",
+      "classification": "residual exact-catalog failure from fleet57 (and fleet55/fleet56) in effectively unchanged form: the fleet54 disconnected-registry seam is statically fixed and the route no longer 404s, but preset-scoped compact/goal/plan remain absent; no fleet45 overlap because fleet45 passed exact catalog/no-404",
+      "expected": "HTTP 200 result.ok=true and result.value exactly equal to oracle-catalog.expected.json: six name-sorted descriptors compact/export/feedback/goal/permission/plan with oracle metadata; input.attachments present only when true.",
+      "actual": "commands/list returned HTTP 200 result.ok=True with names ['export', 'feedback', 'permission']; missing ['compact', 'goal', 'plan']; unexpected []. session/create returned agentPreset=standard. The returned export/feedback/permission rows individually match oracle metadata, but the catalog is not the exact six-row oracle catalog.",
+      "response_body": "{\"type\":\"server-response\",\"rpcId\":\"commands-catalog-list-1\",\"result\":{\"ok\":true,\"value\":[{\"definitionId\":\"@deepseek-ai/dsh-session-log-export\",\"name\":\"export\",\"description\":\"Download this Session log as a ZIP archive\"},{\"definitionId\":\"@deepseek-ai/dsh-command-feedback\",\"name\":\"feedback\",\"description\":\"Record feedback about this session\",\"input\":{\"hint\":\"<text>\"}},{\"definitionId\":\"@deepseek-ai/dsh-permission-presets\",\"name\":\"permission\",\"description\":\"Switch the permission preset (sandbox mode + approval policy)\",\"input\":{\"hint\":\"<preset>\"}}]}}",
+      "oracle_refs": [
+        "packages/interaction/commands/src/index.ts:315-319 list returns name-sorted effective descriptors after scoped shadowing",
+        "packages/interaction/commands/src/index.ts:195-218 input normalization serializes attachments only when exactly true / descriptor projection",
+        "packages/compaction/command-compact/src/index.ts:104-105 compact metadata",
+        "packages/session-query/session-log-export/src/index.ts:83-84 export metadata",
+        "packages/feedback/command-feedback/src/index.ts:122-123 feedback metadata",
+        "packages/goal/command-goal/src/index.ts:195-196 goal metadata",
+        "packages/interaction/permission-presets/src/index.ts:265-266 permission metadata",
+        "packages/plan/plan-mode/src/index.ts:252-253 plan metadata"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh/src/desktop.rs:203-204 extracts booted profile commands service",
+        "rust/apps/dsh/src/desktop_remote.rs:813 carries the profile runtime and line 851 injects it into BrowserBackendOptions",
+        "rust/apps/web/src/backend.rs:2788-2790 selects injected/profile registry before fallback",
+        "rust/apps/web/src/backend.rs:5812-5825 implements commands/list and calls list_with_preset",
+        "rust/apps/web/src/backend.rs:2945-2950 maps the live agent scope to its preset generation key",
+        "rust/crates/boot/app-boot/src/units/u093a/factories.rs:1219-1221 provides commands service and binds JS mirror to same runtime",
+        "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:147-151 registers captured legacy command definitions into that runtime",
+        "rust/crates/interaction/commands/src/units/u007c/runtime.rs:676-688 produces name-sorted descriptors",
+        "rust/crates/boot/app-boot/src/units/u093a/presets.rs:269-280 creates the preset routing scope",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:5722 reads agentPresetRoutingScope into activation.commandScope and lines 3296-3320 capture command registrations with that routing key"
+      ],
+      "reproduction": [
+        "Acquire /tmp/dsh58-runtime-lock without stealing ownership.",
+        "Verify /Users/devin/dsh-fleet58-runtime/build-manifest.json candidate and binary sha256/size.",
+        "Run python3 run_when_locked.py; it launches /Users/devin/dsh-fleet58-runtime/dsh desktop-host /Users/devin/dsh-central-baea <temp-project> through validate_runtime.py with fd-3 control socket.",
+        "POST /api/session/create with {\"request\":{\"cwd\":\"<temp workspace>\"}}.",
+        "POST /api/commands/list with {\"agentId\":\"<sessionId>\"}.",
+        "Compare decoded result.value exactly with oracle-catalog.expected.json."
+      ]
+    }
+  ],
+  "fleet57_baseline_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "fleet57_to_fleet58_comparison": {
+    "unchanged_files": [
+      "rust/apps/dsh/src/desktop.rs",
+      "rust/crates/interaction/commands/src/units/u007c/runtime.rs",
+      "rust/crates/interaction/commands/src/units/u007c/types.rs",
+      "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs",
+      "rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+      "rust/crates/boot/app-boot/src/units/u093a/presets.rs",
+      "rust/crates/boot/app-boot/src/units/u093a/inventory.rs",
+      "rust/crates/host/src/rpc.rs",
+      "rust/crates/bundle/base/oracle/cordis.patch.yml",
+      "rust/crates/bundle/web-app/oracle/cordis.patch.yml",
+      "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml"
+    ],
+    "changed_files": [
+      "rust/apps/web/src/backend.rs",
+      "rust/apps/dsh/src/desktop_remote.rs",
+      "rust/apps/dsh-gpui/src/main.rs",
+      "rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs",
+      "rust/crates/cordis/src/js_bridge/node_worker.rs"
+    ],
+    "focused_snippet_windows_identical": 11,
+    "focused_snippet_windows_total": 12
+  },
+  "fleet45_fleet57_overlap_classification": "residual exact-catalog failure from fleet57 (and fleet55/fleet56) in effectively unchanged form: the fleet54 disconnected-registry seam is statically fixed and the route no longer 404s, but preset-scoped compact/goal/plan remain absent; no fleet45 overlap because fleet45 passed exact catalog/no-404",
+  "artifact_notes": {
+    "product_source_edited": false,
+    "commits_or_prs": false,
+    "manual_cargo_builds_or_dependency_install_commands": false,
+    "runtime_lock": "/tmp/dsh58-runtime-lock",
+    "large_runtime_state_copied": false,
+    "payload_runtime_note": "found no complete shared immutable payload generation at launch, so the production binary performed its normal first-launch legacy-payload materialization inside the lane-private temporary home",
+    "screenshot_note": "No screenshot: HTTP/Remote catalog lane; machine-readable unary response is the evidence surface."
+  }
+}

@@ -1,0 +1,12 @@
+1372:    failure: Option<String>,
+1481:        Ok(Err(error)) => Err(error.message),
+1482:        Err(error) => Err(error.to_string()),
+1745:                    receipt_id: api::FileUploadReceiptId::new(receipt_id.clone()),
+2363:        .map_err(|error| error.to_string())?;
+2632:                    GoalActivationRead::Rejected(error.message)
+2636:                    message: error.message,
+2679:                    message: error.message,
+3118:            .map_err(|error| CompactionEventsFailure(error.message))?;
+3557:        .map_err(|error| HostRpcError::transport(error.to_string()))?;
+3588:        .map_err(|error| error.to_string())?;
+3632:        .map_err(|error| error.message)

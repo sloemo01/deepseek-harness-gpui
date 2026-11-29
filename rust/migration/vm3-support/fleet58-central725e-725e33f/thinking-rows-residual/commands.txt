@@ -1,0 +1,17 @@
+# Exact command record (validation/evidence only; no product edits)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/thinking-rows-residual
+cat /Users/devin/dsh-fleet58-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui
+stat -f '%Sm %N' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet58-runtime/dsh /Users/devin/dsh-fleet58-runtime/dsh-gpui
+cat /tmp/dsh58-runtime-lock/owner; cat /tmp/dsh58-runtime-lock/pid; ps -p <pid> -o pid,comm,args   # probes only; lock never stolen
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 725e33f29b3c3e336fa9aade145c7de68d95701b
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 4265dcaee0524760e053106a80a1dab890e3831f
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/crates/client/ui-chat rust/crates/client/ui-primitives rust/apps/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/crates/client/ui-chat rust/crates/client/ui-primitives rust/apps/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=35 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/crates/client/ui-chat/src/units/u116b/reasoning.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=30 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/crates/client/ui-chat/src/browser.rs rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-chat/src/units/u115a/assistant.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n <symbol> 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src rust/crates/client/ui-primitives/src
+git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:<path> | nl -ba | sed -n <ranges>   # exact candidate excerpts copied into artifact
+cd /Users/devin/repos/deepseek-harness && nl -ba <oracle files> | sed -n <ranges>              # oracle excerpts copied into artifact
+python3 <hash comparison script>                                                            # wrote fleet57-candidate-blob-comparison.json
+python3 <manifest verification script>                                                       # wrote binary-manifest-verification.json

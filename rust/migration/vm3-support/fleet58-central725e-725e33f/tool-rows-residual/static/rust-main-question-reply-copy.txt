@@ -1,0 +1,103 @@
+ 19230	                            let dock = if goal_visible {
+ 19231	                                dock.child(goal_seat.clone())
+ 19232	                            } else {
+ 19233	                                dock
+ 19234	                            };
+ 19235	                            return Some(
+ 19236	                                if let Some(stats) = stats {
+ 19237	                                    dock.child(stats)
+ 19238	                                } else {
+ 19239	                                    dock
+ 19240	                                }
+ 19241	                                .into_any_element(),
+ 19242	                            );
+ 19243	                        }
+ 19244	                        None
+ 19245	                    })),
+ 19246	                },
+ 19247	                cx,
+ 19248	            );
+ 19249	        });
+ 19250	        self.composer.clone().into_any_element()
+
+ 20171	                .iter()
+ 20172	                .filter_map(|row| match row {
+ 20173	                    Row::TurnTail { data, .. } => Some(data.turn),
+ 20174	                    _ => None,
+ 20175	                })
+ 20176	                .max();
+ 20177	            let transcript_scroll_entity = cx.entity();
+ 20178	            self.transcript_list
+ 20179	                .set_scroll_handler(move |event, _, cx| {
+ 20180	                    let scrolled_up = event.is_scrolled && event.visible_range.end < event.count;
+ 20181	                    let _ = transcript_scroll_entity.update(cx, |this, cx| {
+ 20182	                        if this.transcript_scrolled_up != scrolled_up {
+ 20183	                            this.transcript_scrolled_up = scrolled_up;
+ 20184	                            cx.notify();
+ 20185	                        }
+ 20186	                    });
+ 20187	                });
+ 20188	            let transcript_list = gpui::list(self.transcript_list.clone(), move |index, _, cx| {
+ 20189	                let turn_tail_interaction;
+ 20190	                let system_prompt_interaction;
+ 20191	                let process_interaction;
+ 20192	                let row = if index < chat_row_count {
+ 20193	                    if let Row::SystemPrompt { seq, .. } = &transcript_rows[index] {
+ 20194	                        let key = format!("{transcript_session_key}:{seq}");
+ 20195	                        let open = shell_entity
+ 20196	                            .read(cx)
+ 20197	                            .system_prompt_open_rows
+ 20198	                            .borrow()
+ 20199	                            .contains(&key);
+ 20200	                        let entity = shell_entity.clone();
+ 20201	                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+ 20202	                            let _ = entity.update(cx, |this, cx| {
+
+ 21934	            failure: None,
+ 21935	        };
+ 21936	        assert!(matches!(
+ 21937	            attachment.upload_state(),
+ 21938	            ComposerUploadState::Loading(Some(progress)) if (progress - 0.25).abs() < f32::EPSILON
+ 21939	        ));
+ 21940	        assert!(!attachment.ready());
+ 21941	        attachment.uploading = false;
+ 21942	        attachment.progress = None;
+ 21943	        attachment.receipt_id = Some("receipt".into());
+ 21944	        assert!(attachment.ready());
+ 21945	        assert!(matches!(
+ 21946	            attachment.upload_state(),
+ 21947	            ComposerUploadState::Ready
+ 21948	        ));
+ 21949	
+ 21950	        let inline = NativeComposerAttachment {
+ 21951	            id: "b".into(),
+ 21952	            path: std::path::PathBuf::from("/tmp/b.png"),
+ 21953	            name: "b.png".into(),
+ 21954	            bytes: 3,
+ 21955	            media_type: Some("image/png".into()),
+ 21956	            image: true,
+ 21957	            receipt_id: None,
+ 21958	            inline: true,
+ 21959	            uploading: false,
+ 21960	            progress: None,
+ 21961	            failure: None,
+ 21962	        };
+ 21963	        assert!(inline.ready());
+ 21964	        assert!(matches!(inline.upload_state(), ComposerUploadState::Ready));
+ 21965	    }
+ 21966	
+ 21967	    #[gpui::test]
+ 21968	    async fn session_header_title_fits_with_an_ellipsis(cx: &mut gpui::TestAppContext) {
+ 21969	        struct TestView;
+ 21970	        impl gpui::Render for TestView {
+ 21971	            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+ 21972	                div()
+ 21973	            }
+ 21974	        }
+ 21975	        let (_, cx) = cx.add_window_view(|_, _| TestView);
+ 21976	        cx.update(|window, cx| {
+ 21977	            let style = window.text_style();
+ 21978	            let title = SharedString::from("A long session title that must not clip mid-word");
+ 21979	            let full = fit_session_title(title.clone(), px(500.0), &style, window, cx);
+ 21980	            assert_eq!(full.text, title);
+ 21981	            let short = fit_session_title(title, px(100.0), &style, window, cx);

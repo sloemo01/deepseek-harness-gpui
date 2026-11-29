@@ -1,0 +1,14 @@
+# observe_control_row callers
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u125b/mod.rs:44:    main_panel_phase, observe_control_row, progress_label, repair_safari_textarea_layout,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u125b/skeleton_model.rs:395:pub fn observe_control_row(initial: &ControlRowMeasurement) -> ControlRowObserver {
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u125b/skeleton_model.rs:396:    ControlRowObserver::observe(initial)
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u125b/skeleton_model.rs:634:        let mut observer = observe_control_row(&narrow);
+# input_bar mouse down handlers
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:930:                card.on_mouse_down(
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:931:                    dsh_ui_prelude::gpui::MouseButton::Left,
+# Plan slot occurrences
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:997:            self.render_slot(InputBarSlot::Plan, decision.locked, popover_viewport, cx)
+# compact false occurrences
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs:5970:                    compact: false,
+725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs:6790:                    compact: false,
+# progress/reduced motion occurrences

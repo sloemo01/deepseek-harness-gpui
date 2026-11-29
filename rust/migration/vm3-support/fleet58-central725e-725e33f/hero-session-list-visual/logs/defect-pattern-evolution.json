@@ -1,0 +1,211 @@
+{
+  "boolean_probe_comparison": {
+    "activity_priority_matches_oracle": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "context_menu_data_model_present": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "context_menu_escape_absent_except_search": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "context_menus_independent_no_replacement": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "en_time_copy_matches_oracle": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "flat_loop_has_no_index_or_first_exception": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "focus_ring_width_is_2": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "hero_helper_exists_but_not_used": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "hero_helper_wrong_constants": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "hero_integration_uses_shared_row_helper": {
+      "candidate": false,
+      "changed": false,
+      "fleet57": false
+    },
+    "hero_row_closes_before_agent_preset": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "paint_inset_constant_exists": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "resting_pin_size_14": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "resting_timestamp_pin_composition_matches_oracle": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "right_click_session_context_present": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "right_click_workspace_context_present": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "row_padding_uses_focus_ring_inset_not_paint_inset": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "row_radius_md": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "running_loading_outline_size_10": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "seat_constants_match_oracle": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "session_actions_hidden_then_visibility_only": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "session_more_icon_size_16": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "session_pin_action_size_14": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "shell_escape_handler_closes_drawer_surfaces_not_workspace_menus": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "triangle_no_transition_animation": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "triangle_radians_not_degrees": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "triangle_size_16": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "unconditional_row_margin_top": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "workspace_actions_hidden_then_visibility_only": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "workspace_active_ignores_expanded_gate": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "workspace_chevron_hidden_then_visibility_only": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    },
+    "workspace_chip_chevron_12": {
+      "candidate": true,
+      "changed": false,
+      "fleet57": true
+    }
+  },
+  "boolean_probe_differences": {},
+  "conclusion": "all boolean defect probes unchanged; hero integration, shell Escape/close-drawer functions, pre-insertion row region, root dismissal snippet, and scoped icon blobs are unchanged from fleet57. main.rs/view.rs changed overall only outside these lane-owned defect patterns (plus unrelated account-key retention in view.rs).",
+  "generated_at": "2026-11-29T14:33:08.823149Z",
+  "hero_block_evolution": {
+    "candidate_block": "19922:                                 .child(workspace_chip)\n19923:                                 .when_some(self.workspace_picker.clone(), |row, picker| {\n19924:                                     row.child(\n19925:                                         div().absolute().top(px(30.0)).left(px(20.0)).child(picker),\n19926:                                     )\n19927:                                 }),\n19928:                         )\n",
+    "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+    "candidate_line_range": [
+      19922,
+      19928
+    ],
+    "candidate_sha256": "ebe7c5abbb083a35cd1eb3aa8a16df1578c421de9089d075a2b74dc4a0db88f9",
+    "generated_at": "2026-11-29T14:33:08.087759Z",
+    "prior_fleet57_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+    "prior_line_range": [
+      19721,
+      19727
+    ],
+    "prior_sha256": "ebe7c5abbb083a35cd1eb3aa8a16df1578c421de9089d075a2b74dc4a0db88f9",
+    "unchanged_from_fleet57": true
+  },
+  "icons_exactly_same_result": true,
+  "shell_escape_function_evolution": {
+    "close_drawer_surface": {
+      "candidate_len": 838,
+      "candidate_sha256": "bc36b2f2854090b3b5c1f940b4bafdb3fc3614cadcf631eea5713cbc651c65e6",
+      "fleet57_len": 838,
+      "fleet57_sha256": "bc36b2f2854090b3b5c1f940b4bafdb3fc3614cadcf631eea5713cbc651c65e6",
+      "unchanged_from_fleet57": true
+    },
+    "escape_key_down": {
+      "candidate_len": 310,
+      "candidate_sha256": "cb173b799531fd2a6ab9c0a3c7ef28413c21f74b1551a92309fea5964f193d01",
+      "fleet57_len": 310,
+      "fleet57_sha256": "cb173b799531fd2a6ab9c0a3c7ef28413c21f74b1551a92309fea5964f193d01",
+      "unchanged_from_fleet57": true
+    }
+  },
+  "workspace_view_region_evolution": {
+    "account_keys_insert_start_line": 3134,
+    "generated_at": "2026-11-29T14:33:08.128148Z",
+    "pre_insertion_row_region_byte_identical_to_fleet57": true,
+    "root_dismissal_candidate_line": 3353,
+    "root_dismissal_candidate_sha256": "b576098ebd8c22ca541b01f31d7caf387b7f23cf71945615b0db1b858c83f937",
+    "root_dismissal_fleet57_line": 3331,
+    "root_dismissal_fleet57_sha256": "b576098ebd8c22ca541b01f31d7caf387b7f23cf71945615b0db1b858c83f937",
+    "root_dismissal_snippet_unchanged_from_fleet57": true
+  }
+}

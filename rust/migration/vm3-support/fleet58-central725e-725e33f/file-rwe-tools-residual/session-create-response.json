@@ -1,0 +1,19 @@
+{
+  "endpoint": "session/create",
+  "rpcId": "rwe58-create-1",
+  "started_at": "2026-11-29T14:50:38.201010Z",
+  "finished_at": "2026-11-29T14:50:38.206908Z",
+  "http_status": 200,
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"rwe58-create-1\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"session-d9a73c35-0b73-4866-8548-cae26eae4403\",\"agentPreset\":\"standard\"}}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "rwe58-create-1",
+    "result": {
+      "ok": true,
+      "value": {
+        "sessionId": "session-d9a73c35-0b73-4866-8548-cae26eae4403",
+        "agentPreset": "standard"
+      }
+    }
+  }
+}

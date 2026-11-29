@@ -1,0 +1,213 @@
+[
+  {
+    "id": "HEADLESS-PROFILE-TOOLS-ABSENT",
+    "severity": "critical",
+    "classification": "residual",
+    "counted": true,
+    "title": "production headless profile admits no model-visible bash/jobs tools",
+    "oracle_refs": [
+      "packages/shell/tool-bash/src/index.ts:414-552",
+      "packages/jobs/tool-jobs/src/index.ts:434-615"
+    ],
+    "candidate_refs": [
+      "rust/crates/bundle/headless/src/units/u103a/runner.rs:841-848",
+      "headless-analysis.json",
+      "session-4e644da5-dfc8-49a9-8c47-3bf0923bde02-decompressed.jsonl"
+    ],
+    "expected": "production headless request/header advertises bash, job_output, job_list, job_kill and model can invoke bash",
+    "actual": "fresh exact-binary headless run at 2026-11-29T14:31:56Z had no tools key in request/header, 0 tool/call and 0 tool/result events; final answer was runtime-bash-ok despite explicit instruction not to answer from memory",
+    "reproduction": "run exact headless command in exact-commands.txt with NVIDIA_NIM_API_KEY bound; inspect decompressed session"
+  },
+  {
+    "id": "JOBS-OWNER-REGISTRY-CAPTURE",
+    "severity": "critical",
+    "classification": "residual",
+    "counted": true,
+    "title": "jobs owner registry is captured at plugin apply instead of lazily resolved",
+    "oracle_refs": [
+      "packages/jobs/jobs-local/src/index.ts:376-386",
+      "packages/jobs/tool-jobs/src/index.ts:372-413"
+    ],
+    "candidate_refs": [
+      "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:228-235",
+      "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:426-435"
+    ],
+    "expected": "resolveOwner lazily consults ctx.get(agents) at every job start and returns coded owner errors",
+    "actual": "JobsLocalPlugin captures ctx.get::<LiveAgentRegistry>(\"agents\") once in apply; start uses that captured Option. Activation ordering or later registry availability can make otherwise valid owners permanently invisible; structural race remains even when normal composition happens to order services correctly",
+    "reproduction": "inspect exact candidate excerpts; if runtime admits a prompt, start a run_in_background bash job and observe owner admission"
+  },
+  {
+    "id": "BASH-SCHEMA-RESIDUAL-MISMATCH",
+    "severity": "major",
+    "classification": "changed-residual",
+    "counted": true,
+    "title": "Bash schema partially matches but exitCode type and executor validation openness mismatch",
+    "oracle_refs": [
+      "packages/shell/tool-bash/src/index.ts:449-552",
+      "packages/core/tools/src/schema.ts:445-459",
+      "packages/core/tools/tests/tools.spec.ts:2847-2850"
+    ],
+    "candidate_refs": [
+      "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:849-904",
+      "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:2169-2199",
+      "schema-comparison.json"
+    ],
+    "expected": "exitCode integer-or-null; implicit-open parameter roots permit extra keys; advertised and executed schema have same openness",
+    "actual": "exact oracle timeout/run_in_background descriptions are present and desktop runtime advertised them, but foreground output schema still uses number-or-null and execution validates a cloned closed root containing additionalProperties:false",
+    "reproduction": "compare schema-comparison.json and exact excerpts; invoke bash with an extra parameter to expose closed executor validation"
+  },
+  {
+    "id": "BASH-BG-ACK-TEXT",
+    "severity": "major",
+    "classification": "residual",
+    "counted": true,
+    "title": "background acknowledgement text does not match oracle",
+    "oracle_refs": [
+      "packages/shell/tool-bash/src/index.ts:514-520"
+    ],
+    "candidate_refs": [
+      "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1082-1091"
+    ],
+    "expected": "background success text exactly `started background job <jobId>`",
+    "actual": "renderer returns `[running in background job <jobId>]`",
+    "reproduction": "static exact-source comparison; runtime once background admission is exercised"
+  },
+  {
+    "id": "BASH-CWD-PROJECTION",
+    "severity": "critical",
+    "classification": "residual",
+    "counted": true,
+    "title": "bash cwd ignores working-directory projection/ensure contract",
+    "oracle_refs": [
+      "packages/shell/tool-bash/src/index.ts:534-535",
+      "packages/session/working-directory/src/index.ts:145-195"
+    ],
+    "candidate_refs": [
+      "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1984-1990"
+    ],
+    "expected": "bash calls workingDirectory.ensure(exec.agent, signal), then resolves workdir against ensured projection",
+    "actual": "candidate reads immutable agent header cwd or workspace fallback and directly resolves workdir",
+    "reproduction": "static exact-source comparison"
+  },
+  {
+    "id": "BASH-ENV-BUILTINS",
+    "severity": "major",
+    "classification": "residual",
+    "counted": true,
+    "title": "managed DSH_* bash environment is incomplete",
+    "oracle_refs": [
+      "packages/shell/tool-bash/src/index.ts:186-210",
+      "packages/shell/shell-env/src/index.ts:155-205"
+    ],
+    "candidate_refs": [
+      "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1991-1998"
+    ],
+    "expected": "shell env built-ins include live profile/node executable and oracle managed facts",
+    "actual": "candidate passes profile: None and node_executable: None into shell environment construction",
+    "reproduction": "static exact-source comparison"
+  },
+  {
+    "id": "BASH-SPILL-LOSS",
+    "severity": "critical",
+    "classification": "residual",
+    "counted": true,
+    "title": "bash output lacks durable complete-output spill paths despite schema/render surface",
+    "oracle_refs": [
+      "packages/shell/bash-local/src/index.ts:80-110",
+      "packages/shell/bash-local/src/index.ts:145-172",
+      "packages/subprocess/subprocess/src/types.ts:80-102"
+    ],
+    "candidate_refs": [
+      "rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs:650-690",
+      "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:953-967",
+      "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1439-1457"
+    ],
+    "expected": "large/complete bash output is durably spilled and stdout_spill/stderr_spill paths are exposed",
+    "actual": "collected output has no spill path; normalization and job source hard-code spill paths None",
+    "reproduction": "static exact-source comparison"
+  },
+  {
+    "id": "JOBS-OUTPUT-CONCURRENCY",
+    "severity": "major",
+    "classification": "residual",
+    "counted": true,
+    "title": "job_output is incorrectly marked concurrency-safe",
+    "oracle_refs": [
+      "packages/jobs/tool-jobs/src/index.ts:434-547",
+      "packages/jobs/tool-jobs/src/index.ts:549-569"
+    ],
+    "candidate_refs": [
+      "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:637-659"
+    ],
+    "expected": "only job_list is concurrency-safe; consuming job_output is not",
+    "actual": "job_output registration includes is_concurrency_safe true, permitting parallel consuming reads and cursor interference",
+    "reproduction": "static exact-source comparison"
+  },
+  {
+    "id": "JOBS-WAITER-LEAK",
+    "severity": "critical",
+    "classification": "residual",
+    "counted": true,
+    "title": "user-steered job_output wait leaks registry waiter",
+    "oracle_refs": [
+      "packages/jobs/tool-jobs/src/index.ts:499-512",
+      "packages/jobs/jobs-local/src/index.ts:500-544"
+    ],
+    "candidate_refs": [
+      "rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs:194-224",
+      "rust/crates/jobs/jobs-local/src/units/u039c/registry.rs:802-875"
+    ],
+    "expected": "AbortSignal.any cancels the registry wait itself so waiter cleanup executes",
+    "actual": "tool execute select drops the pinned registry wait on user steering; waiter removal is inside the dropped future and facade wait has no cancellation signal",
+    "reproduction": "static exact-source comparison"
+  },
+  {
+    "id": "JOBS-ERROR-IDENTITY",
+    "severity": "major",
+    "classification": "residual",
+    "counted": true,
+    "title": "jobs errors lose coded identity and kill errors collapse into already-finished",
+    "oracle_refs": [
+      "packages/jobs/tool-jobs/src/index.ts:434-615",
+      "packages/jobs/jobs-local/src/index.ts:412-429"
+    ],
+    "candidate_refs": [
+      "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:352-400"
+    ],
+    "expected": "typed/coded errors preserve identity; kill distinguishes not-found/already-finished/failure",
+    "actual": "facade converts registry errors to strings and maps every non-Requested kill outcome to AlreadyFinished",
+    "reproduction": "static exact-source comparison; unknown job_output/job_kill when runtime is available"
+  },
+  {
+    "id": "JOBS-COMPLETION-BUSY-CLASSIFICATION",
+    "severity": "major",
+    "classification": "residual",
+    "counted": true,
+    "title": "completion delivery misclassifies busy agent as idle from empty inboxes",
+    "oracle_refs": [
+      "packages/jobs/tool-jobs/src/index.ts:372-413"
+    ],
+    "candidate_refs": [
+      "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:821-876"
+    ],
+    "expected": "oracle uses owner.status === idle to choose wakeup vs inject",
+    "actual": "candidate infers idle only from empty next_turn/next_step inbox fields",
+    "reproduction": "static exact-source comparison"
+  },
+  {
+    "id": "PROC-KILL-ESCALATION",
+    "severity": "critical",
+    "classification": "residual",
+    "counted": true,
+    "title": "subprocess termination skips managed SIGTERM grace and immediately SIGKILLs",
+    "oracle_refs": [
+      "packages/subprocess/subprocess-local/src/spawn.ts:360-375"
+    ],
+    "candidate_refs": [
+      "rust/crates/subprocess/subprocess-local/src/local.rs:174-188"
+    ],
+    "expected": "process stop sends SIGTERM, waits grace period, then escalates to SIGKILL",
+    "actual": "candidate immediately SIGKILLs process group",
+    "reproduction": "static exact-source comparison; optional runtime trap command distinguishes grace"
+  }
+]

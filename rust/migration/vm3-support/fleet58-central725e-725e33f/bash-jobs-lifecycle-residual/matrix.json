@@ -1,0 +1,90 @@
+{
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "rows": [
+    {
+      "check": "bash timeout/background schema copy",
+      "status": "pass",
+      "evidence": "runtime request/header exact descriptions in desktop-lifecycle-analysis.json"
+    },
+    {
+      "check": "bash output exitCode schema",
+      "status": "fail",
+      "evidence": "number-or-null instead of integer-or-null"
+    },
+    {
+      "check": "executor parameter-root openness",
+      "status": "fail",
+      "evidence": "closed validation clone despite open advertised projection"
+    },
+    {
+      "check": "background ack exact text",
+      "status": "fail",
+      "evidence": "wrong renderer text"
+    },
+    {
+      "check": "headless model-visible tools",
+      "status": "fail",
+      "evidence": "fresh runtime request/header lacks tools; zero tool events"
+    },
+    {
+      "check": "desktop profile tool admission",
+      "status": "pass",
+      "evidence": "fresh runtime request/header tool_count=41 with bash/job tools"
+    },
+    {
+      "check": "job owner registration/admission",
+      "status": "fail",
+      "evidence": "structural captured-registry race remains; runtime job invocation not yet completed in first probe"
+    },
+    {
+      "check": "job_output schema/render shape",
+      "status": "pass",
+      "evidence": "job tool schema/renderers mechanically aligned in schema.rs"
+    },
+    {
+      "check": "job_output consuming/concurrency isolation",
+      "status": "fail",
+      "evidence": "job_output wrongly concurrency-safe"
+    },
+    {
+      "check": "job_output wait cancellation",
+      "status": "fail",
+      "evidence": "wait future dropped and waiter leaks on steering"
+    },
+    {
+      "check": "job error identity",
+      "status": "fail",
+      "evidence": "coded identity erased; kill outcomes collapsed"
+    },
+    {
+      "check": "completion notices delivery semantics",
+      "status": "fail",
+      "evidence": "structural delivery exists but busy/idle classification wrong"
+    },
+    {
+      "check": "process-tree group termination",
+      "status": "partial",
+      "evidence": "process-group signaling exists, but no successful fresh job runtime kill probe yet"
+    },
+    {
+      "check": "SIGTERM grace escalation",
+      "status": "fail",
+      "evidence": "immediate SIGKILL"
+    },
+    {
+      "check": "spill paths",
+      "status": "fail",
+      "evidence": "hard-coded absent"
+    },
+    {
+      "check": "cwd projection",
+      "status": "fail",
+      "evidence": "workingDirectory.ensure absent"
+    },
+    {
+      "check": "managed shell env",
+      "status": "fail",
+      "evidence": "profile/node absent"
+    }
+  ]
+}

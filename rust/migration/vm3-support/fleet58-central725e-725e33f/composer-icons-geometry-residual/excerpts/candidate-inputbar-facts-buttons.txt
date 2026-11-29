@@ -1,0 +1,81 @@
+--- lines 646-670 ---
+  646	            cx.emit(InputBarEvent::Submit {
+  647	                draft,
+  648	                mode: decision.primary_submit_mode,
+  649	                source: SubmissionSource::Click,
+  650	            });
+  651	        }
+  652	    }
+  653	
+  654	    fn circular_button(
+  655	        id: &'static str,
+  656	        label: String,
+  657	        disabled: bool,
+  658	        primary: bool,
+  659	        sending: bool,
+  660	        cx: &mut Context<Self>,
+  661	    ) -> Stateful<Div> {
+  662	        let palette = cx.theme().palette;
+  663	        let tooltip_label: SharedString = label.clone().into();
+  664	        let mut button = div()
+  665	            .id(id)
+  666	            .flex()
+  667	            .flex_none()
+  668	            .w(px(composer_metrics::ROUND_BUTTON))
+  669	            .h(px(composer_metrics::ROUND_BUTTON))
+  670	            .items_center()
+
+--- lines 1095-1119 ---
+ 1095	            } else {
+ 1096	                div().flex().flex_none().items_center()
+ 1097	            };
+ 1098	            trailing = trailing.child(seat.child(activity));
+ 1099	        }
+ 1100	
+ 1101	        if decision.interruptible && !facts.cancel_denied {
+ 1102	            let mut stop = Self::circular_button(
+ 1103	                "composer-independent-stop",
+ 1104	                stop_label.clone(),
+ 1105	                false,
+ 1106	                true,
+ 1107	                false,
+ 1108	                cx,
+ 1109	            )
+ 1110	            .child(icon("stop-fill").size(16.0));
+ 1111	            stop = stop.on_click(cx.listener(|_, _, _, cx| cx.emit(InputBarEvent::Stop)));
+ 1112	            trailing = trailing.child(stop);
+ 1113	        }
+ 1114	
+ 1115	        if decision.show_primary {
+ 1116	            let icon_element: AnyElement = if decision.primary_stops {
+ 1117	                icon("stop-fill").size(16.0).into_any_element()
+ 1118	            } else if decision.sending {
+ 1119	                svg()
+
+--- lines 1136-1160 ---
+ 1136	                svg()
+ 1137	                    .path(icon_asset_path("triangle-right-fill", IconWeight::Regular))
+ 1138	                    .size(px(16.0))
+ 1139	                    .with_transformation(Transformation::scale(dsh_ui_prelude::gpui::size(
+ 1140	                        1.5, 1.5,
+ 1141	                    )))
+ 1142	                    .into_any_element()
+ 1143	            } else {
+ 1144	                icon("composer-send-exact").size(16.0).into_any_element()
+ 1145	            };
+ 1146	            let mut primary = Self::circular_button(
+ 1147	                "composer-primary",
+ 1148	                primary_label,
+ 1149	                decision.primary_disabled,
+ 1150	                true,
+ 1151	                decision.sending,
+ 1152	                cx,
+ 1153	            )
+ 1154	            .child(icon_element);
+ 1155	            if !decision.primary_disabled {
+ 1156	                primary = primary.on_click(cx.listener(|this, _, _, cx| this.emit_primary(cx)));
+ 1157	            }
+ 1158	            trailing = trailing.child(primary);
+ 1159	        }
+ 1160	
+

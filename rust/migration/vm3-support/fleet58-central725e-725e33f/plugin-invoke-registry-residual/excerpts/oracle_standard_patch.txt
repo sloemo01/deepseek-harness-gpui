@@ -1,0 +1,55 @@
+--- TypeScript oracle packages/bundle/web-app/presets/standard.patch.yml lines 20-36
+   20	            name: '@deepseek-ai/dsh-time-context'
+   21	          - id: tool-bash
+   22	            name: '@deepseek-ai/dsh-tool-bash'
+   23	            disabled: !!js process.platform === 'win32'
+   24	          - id: tool-pwsh
+   25	            name: '@deepseek-ai/dsh-tool-pwsh'
+   26	            disabled: !!js process.platform !== 'win32'
+   27	          - id: tool-fs
+   28	            name: '@deepseek-ai/dsh-tool-fs'
+   29	            config:
+   30	              # Set false to drop the apply_patch tool beside edit.
+   31	              applyPatch: false
+   32	          - id: tool-fs-search
+   33	            name: '@deepseek-ai/dsh-tool-fs-search'
+   34	            config:
+   35	              sampleOverCapGlobResults: false
+   36	          - id: tool-jobs
+--- TypeScript oracle packages/fs/tool-fs/src/index.ts lines 36-101 selected
+--- lines 36-58
+   36	  /** Register `apply_patch` and its guidance beside `edit`. Defaults to false; shipped compositions set it on their `tool-fs` rows. */
+   37	  applyPatch?: boolean
+   38	  /** Default and maximum number of lines returned by one `read` call. */
+   39	  readLimit?: number
+   40	  /** Maximum characters returned for a single line before truncation. */
+   41	  readMaxLineLength?: number
+   42	  /** Maximum bytes returned for the selected lines of one `read` call. */
+   43	  readMaxBytes?: number
+   44	  /** Files at or above this size stream instead of loading whole into memory. */
+   45	  readStreamMinSize?: number
+   46	}
+   47	
+   48	export const Config: z<Config> = z.object({
+   49	  read: z.boolean().default(true),
+   50	  readImage: z.boolean().default(true),
+   51	  write: z.boolean().default(true),
+   52	  edit: z.boolean().default(true),
+   53	  applyPatch: z.boolean().default(false),
+   54	  readLimit: z.number().default(READ_LIMIT),
+   55	  readMaxLineLength: z.number().default(READ_MAX_LINE_LENGTH),
+   56	  readMaxBytes: z.number().default(READ_MAX_BYTES),
+   57	  readStreamMinSize: z.number().default(STREAM_MIN_SIZE),
+   58	})
+--- lines 92-102
+   92	    })
+   93	  }
+   94	  // One escalation API shared by the mutating tools: advertisement gating,
+   95	  // per-call policy resolution, and denial-marker mapping, all keyed off whether
+   96	  // the mounted ctx.fs confines (ctx.fs.sandboxMode).
+   97	  if (resolved.write || resolved.edit || resolved.applyPatch) {
+   98	    const sandbox = new FsSandboxController(ctx)
+   99	    if (resolved.write) applyWriteTool(ctx, sandbox)
+  100	    if (resolved.edit) applyEditTool(ctx, sandbox)
+  101	    if (resolved.applyPatch) applyApplyPatchTool(ctx, sandbox)
+  102	  }

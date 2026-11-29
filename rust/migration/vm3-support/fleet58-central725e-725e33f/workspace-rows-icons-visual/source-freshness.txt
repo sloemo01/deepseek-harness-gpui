@@ -1,0 +1,14 @@
+# blob identity fleet57->fleet58
+rust/crates/client/ui-workspace/src/units/u165c/view.rs
+  4265dcae: cd08d0ce1d0138d73a76ee8ac199e155eeeb4aad
+  725e33f2: 559bbfd94b743103246e2d9f765612efe69e72e9
+rust/crates/ui-prelude/src/generated/icons.rs
+  4265dcae: 7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d
+  725e33f2: 7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d
+rust/crates/client/ui-workspace/src/units/u163b/styles.rs
+  4265dcae: cb4335c797c6cd3652ae5f0019f9211a7672bb83
+  725e33f2: cb4335c797c6cd3652ae5f0019f9211a7672bb83
+
+# diff fleet57->fleet58 in relevant crates
+ .../client/ui-workspace/src/units/u165c/view.rs    | 57 ++++++++++++++++++----
+ 1 file changed, 48 insertions(+), 9 deletions(-)

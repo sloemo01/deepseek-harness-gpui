@@ -1,0 +1,42 @@
+[
+  {
+    "id": "commands-list-catalog-mismatch",
+    "status": "residual",
+    "severity": "high",
+    "surface": "Remote unary commands/list exact catalog",
+    "classification": "residual exact-catalog failure from fleet57 (and fleet55/fleet56) in effectively unchanged form: the fleet54 disconnected-registry seam is statically fixed and the route no longer 404s, but preset-scoped compact/goal/plan remain absent; no fleet45 overlap because fleet45 passed exact catalog/no-404",
+    "expected": "HTTP 200 result.ok=true and result.value exactly equal to oracle-catalog.expected.json: six name-sorted descriptors compact/export/feedback/goal/permission/plan with oracle metadata; input.attachments present only when true.",
+    "actual": "commands/list returned HTTP 200 result.ok=True with names ['export', 'feedback', 'permission']; missing ['compact', 'goal', 'plan']; unexpected []. session/create returned agentPreset=standard. The returned export/feedback/permission rows individually match oracle metadata, but the catalog is not the exact six-row oracle catalog.",
+    "response_body": "{\"type\":\"server-response\",\"rpcId\":\"commands-catalog-list-1\",\"result\":{\"ok\":true,\"value\":[{\"definitionId\":\"@deepseek-ai/dsh-session-log-export\",\"name\":\"export\",\"description\":\"Download this Session log as a ZIP archive\"},{\"definitionId\":\"@deepseek-ai/dsh-command-feedback\",\"name\":\"feedback\",\"description\":\"Record feedback about this session\",\"input\":{\"hint\":\"<text>\"}},{\"definitionId\":\"@deepseek-ai/dsh-permission-presets\",\"name\":\"permission\",\"description\":\"Switch the permission preset (sandbox mode + approval policy)\",\"input\":{\"hint\":\"<preset>\"}}]}}",
+    "oracle_refs": [
+      "packages/interaction/commands/src/index.ts:315-319 list returns name-sorted effective descriptors after scoped shadowing",
+      "packages/interaction/commands/src/index.ts:195-218 input normalization serializes attachments only when exactly true / descriptor projection",
+      "packages/compaction/command-compact/src/index.ts:104-105 compact metadata",
+      "packages/session-query/session-log-export/src/index.ts:83-84 export metadata",
+      "packages/feedback/command-feedback/src/index.ts:122-123 feedback metadata",
+      "packages/goal/command-goal/src/index.ts:195-196 goal metadata",
+      "packages/interaction/permission-presets/src/index.ts:265-266 permission metadata",
+      "packages/plan/plan-mode/src/index.ts:252-253 plan metadata"
+    ],
+    "candidate_refs": [
+      "rust/apps/dsh/src/desktop.rs:203-204 extracts booted profile commands service",
+      "rust/apps/dsh/src/desktop_remote.rs:813 carries the profile runtime and line 851 injects it into BrowserBackendOptions",
+      "rust/apps/web/src/backend.rs:2788-2790 selects injected/profile registry before fallback",
+      "rust/apps/web/src/backend.rs:5812-5825 implements commands/list and calls list_with_preset",
+      "rust/apps/web/src/backend.rs:2945-2950 maps the live agent scope to its preset generation key",
+      "rust/crates/boot/app-boot/src/units/u093a/factories.rs:1219-1221 provides commands service and binds JS mirror to same runtime",
+      "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:147-151 registers captured legacy command definitions into that runtime",
+      "rust/crates/interaction/commands/src/units/u007c/runtime.rs:676-688 produces name-sorted descriptors",
+      "rust/crates/boot/app-boot/src/units/u093a/presets.rs:269-280 creates the preset routing scope",
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:5722 reads agentPresetRoutingScope into activation.commandScope and lines 3296-3320 capture command registrations with that routing key"
+    ],
+    "reproduction": [
+      "Acquire /tmp/dsh58-runtime-lock without stealing ownership.",
+      "Verify /Users/devin/dsh-fleet58-runtime/build-manifest.json candidate and binary sha256/size.",
+      "Run python3 run_when_locked.py; it launches /Users/devin/dsh-fleet58-runtime/dsh desktop-host /Users/devin/dsh-central-baea <temp-project> through validate_runtime.py with fd-3 control socket.",
+      "POST /api/session/create with {\"request\":{\"cwd\":\"<temp workspace>\"}}.",
+      "POST /api/commands/list with {\"agentId\":\"<sessionId>\"}.",
+      "Compare decoded result.value exactly with oracle-catalog.expected.json."
+    ]
+  }
+]

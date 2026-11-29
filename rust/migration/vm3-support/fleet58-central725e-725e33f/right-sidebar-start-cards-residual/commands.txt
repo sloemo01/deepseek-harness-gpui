@@ -1,0 +1,60 @@
+# Exact principal commands and validation actions — right-sidebar-start-cards-residual
+
+All candidate facts were read from immutable commit `725e33f29b3c3e336fa9aade145c7de68d95701b`; no mutable parent-checkout facts were used. Times are UTC.
+
+## 2026-11-29T14:35:31Z — static oracle comparison
+
+Executed validation harness:
+
+```sh
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/right-sidebar-start-cards-residual/static_validate.py
+```
+
+The harness mechanically ran immutable-source reads equivalent to these commands from `/Users/devin/repos/deepseek-harness-gpui` and `/Users/devin/repos/deepseek-harness`:
+
+```sh
+git show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/apps/dsh-gpui/src/main.rs
+git show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs
+git show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-sidebar-files/src/units/u162b/plugin.rs
+git show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-sidebar-terminal/src/units/u168c/locales.rs
+git show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-sidebar-browser/src/units/u169b/locales.rs
+git show 725e33f29b3c3e336fa9aade145c7de68d95701b:rust/crates/client/ui-sidebar-right/src/units/u161a/locales.rs
+git diff 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src/main.rs
+git diff --stat 4265dcaee0524760e053106a80a1dab890e3831f..725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-sidebar-browser rust/crates/client/ui-sidebar-files rust/crates/client/ui-sidebar-terminal rust/crates/client/ui-sidebar-right
+git log --oneline 4265dcaee0524760e053106a80a1dab890e3831f..725e33f29b3c3e336fa9aade145c7de68d95701b -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-sidebar-browser rust/crates/client/ui-sidebar-files rust/crates/client/ui-sidebar-terminal rust/crates/client/ui-sidebar-right
+```
+
+The oracle was read at HEAD `4b399c39a6d1479cd84ca591b4d7c88e24d38a96` with line-numbered local reads; oracle files are listed in `oracle-numbered-excerpts.txt` and `oracle-terminal-guide-excerpts.txt`.
+
+## 2026-11-29T14:38:29Z — runtime binary preflight verification
+
+The runtime harness began with:
+
+```sh
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/right-sidebar-start-cards-residual/runtime_validate.py
+```
+
+Before any process launch, it read `/Users/devin/dsh-fleet58-runtime/build-manifest.json` and computed SHA-256/size/mtime for:
+
+```sh
+/Users/devin/dsh-fleet58-runtime/bin/dsh
+/Users/devin/dsh-fleet58-runtime/bin/dsh-gpui
+```
+
+Exact verification output is `binary-preflight-verification.json`. The harness then attempted serialized GUI access by atomic `mkdir /tmp/dsh58-runtime-lock`; it never acquired the lock and therefore never launched any `dsh`, `dsh-gui`, `dsh-gpui`, or application process. It logged waiting observations to `logs/runtime-actions.jsonl`.
+
+## 2026-11-29T14:43:10Z — runtime waiter termination and cleanup
+
+Because other fleet lanes continuously owned the runtime lock, the lane's pre-launch waiter was terminated before finalization rather than stealing the lock or blocking other lanes. Cleanup verification commands were equivalent to:
+
+```sh
+ps aux | grep '/right-sidebar-start-cards-residual/runtime_validate.py' | grep -v grep || echo no-lane-runtime-process
+rm -rf /tmp/dsh58-right-sidebar-start-cards-runtime
+rm -f /tmp/startcard-files-chip-neighboring.png
+```
+
+The final check output was `no-lane-runtime-process` and `temp-clean`. This lane did not remove or steal `/tmp/dsh58-runtime-lock`.
+
+## Final artifact checks
+
+Result and evidence JSON were written and parsed with Python. SHA-256 hashes of all small lane artifacts were written to `artifact-hashes.json` using local Python file reads. No product source was edited, no cargo/test/build/dependency command was run, and no commit/push/PR/branch operation was performed.

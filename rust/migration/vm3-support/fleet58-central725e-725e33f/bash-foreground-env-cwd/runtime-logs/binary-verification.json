@@ -1,0 +1,13 @@
+{
+  "binary": "/Users/devin/dsh-fleet58-runtime/dsh",
+  "manifest": "/Users/devin/dsh-fleet58-runtime/build-manifest.json",
+  "verified_at": "2026-11-29T14:42:52.692750Z",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "commit_matches": true,
+  "built_at": "2026-11-29T14:26:27.184922+00:00",
+  "mtime_utc": "2026-11-29T14:26:26.971022Z",
+  "size": 62089632,
+  "size_matches": true,
+  "sha256": "2aa1f7631932042c4711bfa7c48a591510971c5f549df3a08cf832cda88dafcd",
+  "sha256_matches": true
+}

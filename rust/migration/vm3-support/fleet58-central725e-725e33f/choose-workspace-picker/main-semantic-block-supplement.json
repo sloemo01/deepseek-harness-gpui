@@ -1,0 +1,41 @@
+{
+  "blocks": {
+    "composer_facts_workspace_posture": {
+      "candidate_bytes": 1555,
+      "candidate_sha256": "46a4cace0b820366eb1e7042f08d4edcfd2a6b1b56610b64c7acfb91b55b4ca1",
+      "end_marker": "let facts = InputBarFacts",
+      "fleet57_bytes": 1555,
+      "fleet57_sha256": "46a4cace0b820366eb1e7042f08d4edcfd2a6b1b56610b64c7acfb91b55b4ca1",
+      "identical_text": true,
+      "start_marker": "let placeholder_key = match self.composer_placeholder_mode"
+    },
+    "hero_workspace_row_composition": {
+      "candidate_bytes": 580,
+      "candidate_sha256": "35aa94f3a9cd025a182e82b190966f90b83d40e874d667078479b0d6fae752fe",
+      "end_marker": "let body = if blank",
+      "fleet57_bytes": 580,
+      "fleet57_sha256": "35aa94f3a9cd025a182e82b190966f90b83d40e874d667078479b0d6fae752fe",
+      "identical_text": true,
+      "start_marker": "let (workspace_choices, selected_workspace_id)"
+    },
+    "root_mouse_handler_block": {
+      "candidate_bytes": 638,
+      "candidate_sha256": "242711ba0a49a047a801120a3a43a5b8eaa7ef7a2a3e3c0f7eb6c3b4e3d28bb6",
+      "end_marker": ".on_scroll_wheel",
+      "fleet57_bytes": 638,
+      "fleet57_sha256": "242711ba0a49a047a801120a3a43a5b8eaa7ef7a2a3e3c0f7eb6c3b4e3d28bb6",
+      "identical_text": true,
+      "start_marker": ".capture_any_mouse_down"
+    },
+    "session_present_derivation": {
+      "candidate_bytes": 500,
+      "candidate_sha256": "7ebea533b3138be21981b7ed35b4676c9ac3e1f8b85a66e9bfea339ede8c5388",
+      "end_marker": "+8 lines",
+      "fleet57_bytes": 500,
+      "fleet57_sha256": "7ebea533b3138be21981b7ed35b4676c9ac3e1f8b85a66e9bfea339ede8c5388",
+      "identical_text": true,
+      "start_marker": "let session_present = self.runtime.read(cx).active_session_id.is_some();"
+    }
+  },
+  "generated_at": "2026-11-29T14:41:57.461735Z"
+}

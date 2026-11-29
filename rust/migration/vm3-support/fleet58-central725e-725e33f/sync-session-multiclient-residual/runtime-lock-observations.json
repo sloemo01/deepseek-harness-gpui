@@ -1,0 +1,73 @@
+{
+  "lane": "sync-session-multiclient-residual",
+  "observations": [
+    {
+      "time": "2026-11-29T14:37:03Z",
+      "probe": "mkdir",
+      "result": "busy",
+      "owner": "lane=double-escape-cancel-residual\npid=68223\nacquired_at=2026-11-29T14:36:50.309977Z",
+      "pid": "",
+      "owner_process_alive": false,
+      "owner_process_command": ""
+    },
+    {
+      "time": "2026-11-29T14:38:48Z",
+      "probe": "mkdir",
+      "result": "busy",
+      "owner": "lane=memory-payload-node-attribution\npid=68603\nacquired=2026-11-29T14:38:38Z",
+      "pid": "68603",
+      "owner_process_alive": true,
+      "owner_process_command": "/bin/bash"
+    },
+    {
+      "time": "2026-11-29T14:40:17Z",
+      "probe": "mkdir",
+      "result": "busy",
+      "owner": "lane=memory-payload-node-attribution\npid=68603\nacquired=2026-11-29T14:38:38Z",
+      "pid": "68603",
+      "owner_process_alive": true,
+      "owner_process_command": "/bin/bash"
+    },
+    {
+      "time": "2026-11-29T14:41:44Z",
+      "probe": "mkdir",
+      "result": "busy",
+      "owner": "lane=commands-goal-plan-permission-residual\npid=55923\nacquired=2026-11-29T14:41:19Z",
+      "pid": "55923",
+      "owner_process_alive": false,
+      "owner_process_command": ""
+    },
+    {
+      "time": "2026-11-29T14:42:48Z",
+      "probe": "mkdir",
+      "result": "busy",
+      "owner": "lane=double-escape-cancel-residual\npid=55738\nacquired_at=2026-11-29T14:42:39.376171Z",
+      "pid": "",
+      "owner_process_alive": false,
+      "owner_process_command": ""
+    },
+    {
+      "time": "2026-11-29T14:43:48Z",
+      "probe": "mkdir",
+      "result": "busy",
+      "owner": "lane=file-glob-grep-tools-residual acquired=2026-11-29T14:43:42.332245Z",
+      "pid": "57719",
+      "owner_process_alive": true,
+      "owner_process_command": "/opt/homebrew/Cellar/python@3.12/3.12.15/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python"
+    },
+    {
+      "time": "2026-11-29T14:47:32Z",
+      "probe": "mkdir",
+      "result": "acquired",
+      "owner": "lane=sync-session-multiclient-residual",
+      "note": "wrapper wrote owner and pid files before launching and held the lock for the complete measurement"
+    },
+    {
+      "time": "2026-11-29T14:48:09Z",
+      "probe": "release",
+      "result": "released",
+      "owner": "lane=sync-session-multiclient-residual",
+      "note": "runtime_validate exited 0; wrapper removed only its own lock directory; post-release lock absence verified"
+    }
+  ]
+}

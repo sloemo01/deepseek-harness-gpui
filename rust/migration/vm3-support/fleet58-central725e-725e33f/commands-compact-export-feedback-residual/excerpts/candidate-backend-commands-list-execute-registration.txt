@@ -1,0 +1,43 @@
+5682:         "list",
+5683:         vec!["workspaceFileScope", "path"],
+5684:         {
+5685:             let backend = backend.clone();
+5686:             let host = workspace_files.clone();
+5687:             Arc::new(move |args, _invocation| {
+5688:                 let backend = backend.clone();
+5689:                 let host = host.clone();
+5690:                 Box::pin(async move {
+5691:                     let scope: WorkspaceFileScopeWire =
+5692:                         decode(&args, 0, "workspaceFiles/list scope")?;
+5693:                     let path: String = decode(&args, 1, "workspaceFiles/list path")?;
+5694:                     let root = backend.workspace_file_root(&scope).await?;
+5695:                     encode(host.list(root, path).await?)
+5696:                 })
+5697:             })
+5698:         },
+5699:     );
+5700:     register_unary_cancellable(
+5701:         &mut dispatcher,
+5702:         "workspaceFiles",
+5703:         "search",
+5704:         vec!["workspaceFileScope", "request"],
+5705:         {
+5706:             let backend = backend.clone();
+5707:             let host = workspace_files.clone();
+5708:             Arc::new(move |args, _invocation| {
+5709:                 let backend = backend.clone();
+5710:                 let host = host.clone();
+5711:                 Box::pin(async move {
+5712:                     let scope: WorkspaceFileScopeWire =
+5713:                         decode(&args, 0, "workspaceFiles/search scope")?;
+5714:                     let request = decode(&args, 1, "workspaceFiles/search request")?;
+5715:                     let root = backend.workspace_file_root(&scope).await?;
+5716:                     encode(host.search(root, request).await?)
+5717:                 })
+5718:             })
+5719:         },
+5720:     );
+5721:     register_stream(
+5722:         &mut dispatcher,
+5723:         "workspaceFiles",
+5724:         "changes",

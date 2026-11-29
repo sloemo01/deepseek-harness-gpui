@@ -1,0 +1,3520 @@
+diff --git a/rust/apps/dsh/src/desktop_remote.rs b/rust/apps/dsh/src/desktop_remote.rs
+index 476e1bda6..8f580412e 100644
+--- a/rust/apps/dsh/src/desktop_remote.rs
++++ b/rust/apps/dsh/src/desktop_remote.rs
+@@ -769,192 +769,189 @@ impl RemoteEndpoint for PermissionCatalogEndpoint {
+             .map(Some)
+             .map_err(|error| RemoteFailure {
+                 code: "gateway/internal".into(),
+                 message: error.to_string(),
+                 details: Default::default(),
+             })
+     }
+ }
+ 
+ fn permission_service(
+     composition: PermissionPresetComposition,
+     backend: &Arc<dsh_app_web::backend::BrowserBackend>,
+ ) -> anyhow::Result<Arc<PermissionPresetService>> {
+     let file: PermissionPresetsConfigFile = serde_json::from_value(composition.config)?;
+     let configured_default = file.default_preset.clone();
+     let live = Arc::downgrade(backend);
+     let defaults = live.clone();
+     let config =
+         PermissionPresetsConfig::from_file(file).with_volatile_default(Arc::new(move || {
+             defaults.upgrade()
+                 .and_then(|backend| backend.permission_default_preset())
+                 .or_else(|| configured_default.clone())
+         }));
+     let sandbox = match composition.shell_sandbox_mode.as_deref() {
+         Some("read-only") => Some(SandboxMode::ReadOnly),
+         Some("workspace-write") => Some(SandboxMode::WorkspaceWrite),
+         Some("danger-full-access") => Some(SandboxMode::DangerFullAccess),
+         Some(value) => anyhow::bail!("unknown composed sandbox mode: {value}"),
+         None => None,
+     };
+     let approval = match composition.approval_default_policy.as_deref() {
+         Some("ask") => Some(ApprovalPolicy::Ask),
+         Some("never") => Some(ApprovalPolicy::Never),
+         Some(value) => anyhow::bail!("unknown composed approval policy: {value}"),
+         None => None,
+     };
+     PermissionPresetService::new(config, sandbox, approval, Arc::new(DesktopLiveSessions(live)))
+         .map(Arc::new)
+         .map_err(|error| anyhow::anyhow!("{error}"))
+ }
+ 
+ pub(crate) struct DesktopProfileRuntime {
+     pub tools: Arc<ToolRegistry>,
+     pub agents: LiveAgentRegistry,
+     pub commands: Arc<CommandRuntime>,
+     pub approval: Option<Arc<ApprovalService>>,
+     pub event_broker: Option<RemoteEventBroker>,
+     pub provider_settings: Option<dsh_api_settings_controller::units::u006b::SettingsFormsAdapter>,
+ }
+ 
+ /// Compose the native browser/desktop command plane and register its unary
+ /// Remote endpoints on the desktop Host router. The returned gateway is also
+ /// installed as the `/api/remote.mux` stream owner.
+ pub async fn install_desktop_remote(
+     router: &mut RpcRouter,
+     state_root: &Path,
+     llm_runtime: Option<Arc<LlmRuntime>>,
+     default_model: Option<Arc<AgentDefaultModelConfig>>,
+     agent_presets: Option<Arc<AgentPresetRegistry>>,
+     permission_presets: Option<PermissionPresetComposition>,
+     plugin_manager: Option<Arc<PluginManager>>,
+     profile: Option<DesktopProfileRuntime>,
+ ) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+     let profile_tooling = profile.as_ref()
+         .map(|profile| {
+             let presets = agent_presets.clone().ok_or_else(|| {
+                 anyhow::anyhow!("booted desktop profile does not provide agentPresets")
+             })?;
+             Ok::<_, anyhow::Error>(dsh_app_web::backend::ProfileTooling {
+                 tools: profile.tools.clone(),
+                 presets,
+                 agents: profile.agents.clone(),
+             })
+         })
+         .transpose()?;
+     let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+         state_root,
+         dsh_app_web::backend::BrowserBackendOptions {
+             compose_plugin_manager: false,
+             profile_tooling,
+-            profile_llm: llm_runtime.clone(),
++            profile_llm: llm_runtime,
++            profile_default_model: default_model,
+             command_runtime: profile.as_ref().map(|profile| profile.commands.clone()),
+             profile_settings: profile
+                 .as_ref()
+                 .and_then(|profile| profile.provider_settings.clone())
+                 .map(|forms| {
+                     (
+                         crate::settings_profile::PROVIDER_NAMESPACES,
+                         Arc::new(forms)
+                             as Arc<
+                                 dyn dsh_api_settings_controller::units::u006b::SettingsFormsPort,
+                             >,
+                     )
+                 }),
+             ..dsh_app_web::backend::BrowserBackendOptions::default()
+         },
+     )
+     .await
+     .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+     if let Some(manager) = plugin_manager {
+         backend.install_plugin_manager(manager);
+     }
+     let events = profile
+         .as_ref()
+         .and_then(|profile| profile.event_broker.clone())
+         .unwrap_or_default();
+     backend.install_settings_event_broker(events.clone());
+-    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+-        backend.clone(),
+-        llm_runtime,
+-        default_model,
+-    );
++    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend(backend.clone());
+     let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
+     let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
+ 
+     if let Some(registry) = agent_presets {
+         register(
+             router,
+             "agentPresets/list",
+             Arc::new(AgentPresetListEndpoint {
+                 registry: registry.clone(),
+             }),
+         )?;
+         register(
+             router,
+             "agentPresets/read",
+             Arc::new(AgentPresetReadEndpoint { registry }),
+         )?;
+     }
+     if let Some(composition) = permission_presets {
+         let service = permission_service(composition.clone(), &backend)?;
+         let approval = match profile {
+             Some(profile) => profile.approval.ok_or_else(|| anyhow::anyhow!(
+                 "booted desktop permission presets require the approval service"
+             ))?,
+             None => Arc::new(ApprovalService::new(
+                 dsh_interaction_user_approval::units::u009c::ApprovalConfig {
+                     policy: match composition.approval_default_policy.as_deref() {
+                         Some("never") => Some(dsh_interaction_user_approval::units::u009c::ApprovalPolicy::Never),
+                         _ => Some(dsh_interaction_user_approval::units::u009c::ApprovalPolicy::Ask),
+                     },
+                 },
+             )),
+         };
+         backend.install_session_permissions(service.clone(), approval)
+             .map_err(anyhow::Error::msg)?;
+         register(
+             router,
+             "permissionPresets/catalog",
+             Arc::new(PermissionCatalogEndpoint {
+                 service,
+             }),
+         )?;
+     }
+ 
+     // The desktop owner client may name every unary endpoint the composed
+     // dispatcher implements, exactly as the oracle desktop Host exposes its
+     // full gateway surface to the owner. Deriving the route set from the
+     // dispatcher inventory — instead of a second handwritten copy — is the
+     // durable fix for the missing-route defect class (`commands/list`,
+     // `terminal/create` 404s): an implemented endpoint can never again be
+     // left unregistered. The inventory is bounded by the dispatcher's
+     // registered method set, and each registration is an Arc-owned endpoint
+     // dropped with the router.
+     for endpoint in dispatcher_unary_endpoints
+         .into_iter()
+         .chain(std::iter::once(REMOTE_EVENT_RESULT_ENDPOINT.to_owned()))
+     {
+         let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
+             endpoint: endpoint.clone(),
+             gateway: gateway.clone(),
+         });
+         register(router, &endpoint, target)?;
+     }
+ 
+     Ok(gateway)
+ }
+ 
+ struct ToolEventLifetime(CancelToken);
+ 
+ impl Drop for ToolEventLifetime {
+     fn drop(&mut self) {
+         self.0.cancel("tool is no longer waiting for the Client");
+     }
+ }
+ 
+ pub(crate) fn install_desktop_tool_events(
+     tools: &ToolRegistry,
+     agents: LiveAgentRegistry,
+     plane: Arc<dsh_cordis::EventPlane>,
+ ) {
+     const QUESTION_EVENT: &str = "user-questions/request";
+@@ -1183,174 +1180,171 @@ mod tests {
+             "credentials/set",
+             json!({"ref":"not a var","value":secret}),
+         )
+         .await;
+         assert_eq!(invalid["result"]["ok"], false);
+         assert_eq!(invalid["result"]["error"]["code"], "gateway/bad-request");
+ 
+         let refs = (0..65)
+             .map(|index| format!("DSH_BATCH_PROOF_{index}"))
+             .collect::<Vec<_>>();
+         let over_limit = unary(state, "credentials/describe", json!({"refs":refs})).await;
+         assert_eq!(over_limit["result"]["ok"], false);
+         assert_eq!(
+             over_limit["result"]["error"]["code"], "gateway/bad-request",
+             "the composed controller enforces its oracle batch bound: {over_limit}"
+         );
+     }
+ 
+     #[tokio::test]
+     async fn desktop_provider_settings_edit_replaces_live_model_catalog() {
+         use dsh_boot_app_boot::units::u093a::register_builtin_factories;
+         use dsh_cordis::{
+             EventPlane, EventPlaneProvider,
+             js_bridge::{DisabledJsBridge, EvalScope, JsCompatFacade},
+         };
+         use dsh_vendor_loader::units::u101b::activation::{Registry, activate_with};
+ 
+         let root = tempfile::tempdir().unwrap();
+         let document = root.path().join("profile").join("cordis.patch.yml");
+         std::fs::create_dir(document.parent().unwrap()).unwrap();
+         let provider_row = json!({
+             "id":"llm-pi-ai", "name":"@deepseek-ai/dsh-llm-pi-ai",
+             "config":{"providers":{"test-provider":{
+                 "api":"openai-completions", "baseURL":"https://example.test/v1",
+                 "models":[{"id":"m","name":"Before","contextWindow":1024,"maxTokens":128}]
+             }}}
+         });
+         let rows = vec![
+             json!({"id":"llm","name":"@deepseek-ai/dsh-llm"}),
+             json!({"id":"deepseek-auth","name":"@deepseek-ai/dsh-deepseek-auth"}),
+             json!({"id":"llm-deepseek","name":"@deepseek-ai/dsh-llm-deepseek-api-key"}),
+             json!({"id":"llm-deepseek-account","name":"@deepseek-ai/dsh-llm-deepseek-account"}),
+             provider_row,
+         ];
+         let mut registry = Registry::default();
+         register_builtin_factories(&mut registry);
+         let bridge = Arc::new(DisabledJsBridge::default());
+         let scope = EvalScope::default();
+         let plane = Arc::new(EventPlane::new());
+         let profile_gateway = Arc::new(dsh_api_gateway::TypertGateway::new(
+             dsh_api_gateway::GatewayConfig::resolve(None).unwrap(),
+             Arc::new(dsh_api_gateway::admission::OwnerOnlyAccess),
+         ));
+         let plane_provider = EventPlaneProvider::new(plane);
+         let remotes =
+             dsh_api_remotes::units::u010b::host::ApiRemotesPlugin::new(profile_gateway.clone());
+         let boot = activate_with(
+             rows.clone(),
+             &registry,
+             bridge.clone(),
+             scope.clone(),
+             &["llm-pi-ai".into()],
+             &[&plane_provider, &remotes],
+         )
+         .await
+         .unwrap();
+         let llm = boot.runtime.get::<LlmRuntime>("llm").unwrap();
+         let forms = crate::settings_profile::ProviderProfileSource {
+             document: document.clone(),
+             bundle_patches: vec![json!({"insert":rows})],
+             name: "desktop".into(),
+             home: root.path().into(),
+             overlays: Vec::new(),
+         }
+         .forms(&boot.runtime, &JsCompatFacade::new(bridge), &scope)
+         .await
+         .unwrap();
+         let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+             root.path(),
+             dsh_app_web::backend::BrowserBackendOptions {
++                profile_llm: Some(llm.clone()),
+                 profile_settings: Some((
+                     crate::settings_profile::PROVIDER_NAMESPACES,
+                     Arc::new(forms),
+                 )),
+                 ..Default::default()
+             },
+         )
+         .await
+         .unwrap();
+-        let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+-            backend,
+-            Some(llm.clone()),
+-            None,
+-        );
++        let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend(backend);
+         let endpoints = dispatcher.unary_endpoints();
+         let gateway = Arc::new(TypertGatewayRuntime::new(
+             dispatcher,
+             profile_gateway.remote_event_broker(),
+         ));
+         let mut router = RpcRouter::new(Arc::new(Admit));
+         for endpoint in endpoints {
+             register(
+                 &mut router,
+                 &endpoint,
+                 Arc::new(GatewayEndpoint {
+                     endpoint: endpoint.clone(),
+                     gateway: gateway.clone(),
+                 }),
+             )
+             .unwrap();
+         }
+         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
+ 
+         let described = unary(state.clone(), "settings/describe", json!({})).await;
+         let namespaces = described["result"]["value"]["namespaces"]
+             .as_array()
+             .unwrap();
+         for ns in crate::settings_profile::PROVIDER_NAMESPACES {
+             assert!(
+                 namespaces.iter().any(|row| row["ns"] == *ns),
+                 "missing {ns}"
+             );
+         }
+         let deepseek_edit = unary(state.clone(), "settings/mutate", json!({
+             "ns":"llm-deepseek-api-key", "ops":[{"op":"set","path":["baseURL"],"value":"https://api.example.test"}]
+         })).await;
+         assert_eq!(deepseek_edit["result"]["ok"], true, "{deepseek_edit}");
+         assert_eq!(
+             llm.resolve_model_info("test-provider", "m", None)
+                 .await
+                 .unwrap()
+                 .name,
+             "Before"
+         );
+         let changed = unary(state.clone(), "settings/mutate", json!({
+             "ns":"llm-pi-ai", "ops":[{"op":"set","path":["providers","test-provider","models","0","name"], "value":"After"}]
+         })).await;
+         assert_eq!(changed["result"]["ok"], true, "{changed}");
+         assert_eq!(
+             llm.resolve_model_info("test-provider", "m", None)
+                 .await
+                 .unwrap()
+                 .name,
+             "After"
+         );
+         let saved = std::fs::read_to_string(&document).unwrap();
+         assert!(saved.contains("After"));
+         let rejected = unary(state, "settings/mutate", json!({
+             "ns":"llm-pi-ai", "ops":[{"op":"set","path":["providers","test-provider","api"], "value":"unsupported"}]
+         })).await;
+         assert_eq!(rejected["result"]["ok"], false, "{rejected}");
+         assert_eq!(std::fs::read_to_string(&document).unwrap(), saved);
+         boot.runtime.shutdown().await;
+         assert!(
+             llm.resolve_model_info("test-provider", "m", None)
+                 .await
+                 .is_err()
+         );
+     }
+ 
+     #[tokio::test]
+     async fn desktop_remote_settings_writes_follow_oracle_namespace_and_path_semantics() {
+         let root = tempfile::tempdir().unwrap();
+         let mut router = RpcRouter::new(Arc::new(Admit));
+         let gateway =
+             install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
+                 .await
+                 .expect("desktop remote composition installs");
+         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
+ 
+         for method in ["settings/update", "settings/replace", "settings/mutate"] {
+             let args = match method {
+                 "settings/update" => json!({"ns":"missing-route-audit","patch":{"value":1}}),
+                 "settings/replace" => json!({"ns":"missing-route-audit","section":{"value":1}}),
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/mod.rs b/rust/crates/boot/app-boot/src/units/u093a/mod.rs
+index 9a7843f7a..4158cb44e 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/mod.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/mod.rs
+@@ -1,92 +1,93 @@
+ //! Native Rust implementation of the application boot/package-composition
+ //! behavior owned by migration unit `u093a`.
+ //!
+ //! The module intentionally keeps the JavaScript-facing edges narrow. YAML is
+ //! parsed in the Cordis `!!js` dialect without evaluating expressions; legacy
+ //! evaluation stays behind `dsh_cordis::js_bridge`. Filesystem profile,
+ //! compatibility, environment, patch composition, and metadata behavior are
+ //! native Rust implementations of `packages/boot/app-boot`.
+ 
+ pub mod agent_plane_bridge;
+ pub mod compatibility;
+ mod composition;
++mod deepseek_auth_bridge;
+ mod environment;
+ mod factories;
+ mod host_factories;
+ pub mod inventory;
+ pub mod jobs_factories;
+ mod persistence;
+ mod presets;
+ mod remote_connection;
+ mod sandbox_factories;
+ #[path = "boot.rs"]
+ pub mod startup;
+ pub mod subagent_service;
+ 
+ pub use composition::{
+     BundleAdmission, ComposeProfile, Composition, PATCH_FILENAME, Platform, ProfileLayer,
+     SkippedBundle, compose_profile, embedded_bundle_patches, init_profile, profile_directory,
+     resolve_home, template,
+ };
+ pub use environment::{EnvironmentLayer, LaunchEnvironment, environment};
+ pub use factories::{NativeAgentLoopService, WebAppService, register_core_factories};
+ pub use host_factories::register_host_factories;
+ pub use inventory::{
+     BootDiffResolution, BootDiffRow, CompositionInventoryRow, CompositionResolution,
+     EXPLICIT_LEGACY_ADMISSIONS, LegacyAdmission, boot_diff, inventory_composition,
+     legacy_admission,
+ };
+ pub use persistence::register_persistence_backends;
+ pub use remote_connection::RemoteConnectionService;
+ pub use presets::{
+     LoaderPresetMounter, prepare_preset_entries, register_preset_declarations, register_presets,
+ };
+ 
+ pub mod env;
+ pub mod patch;
+ pub mod profile;
+ pub mod profile_plugins;
+ 
+ pub use compatibility::{
+     PROFILE_COMPATIBILITY_FILENAME, PluginCompatibility, ProfileCompatibility, dsh_runtime_version,
+     evaluate_plugin_compatibility, is_exact_plugin_version, plugin_compatibility_warning,
+     read_profile_compatibility, read_profile_version_exemptions, set_profile_version_exemption,
+     validate_plugin_version_exemption,
+ };
+ pub use env::{
+     BOOTSTRAP_NAMES, BOOTSTRAP_PREFIXES, EnvLayer, EnvLayerSource, LaunchEnvironmentSnapshot,
+     is_bootstrap_only, is_home_layer_route_name, load_env, load_layered_env, parse_env,
+ };
+ pub use patch::{
+     ConfigDumpLayer, PatchApplication, PatchDiagnostic, PatchEntryOwner, PatchOptions,
+     anchor_inserted_plugin_names, apply_entry_patches, compose_entries, grouped_dump,
+     load_optional_patches, load_overlay_patches, parse_patch_list, render_config_dump,
+     resolve_config_path,
+ };
+ pub use profile::{
+     LinkedRoot, PROFILE_PATCH_FILENAME, PROFILES_DIR, Profile, ProfileManifest, RuntimeResolution,
+     RuntimeResolutionEntry, assert_bundle_platform, bundle_patch_files, bundle_patch_paths,
+     read_profile_manifest, remove_link_projections, report_skipped_bundles, resolve_bundle_dir,
+     resolve_profile_dir, sanitize_profile, write_profile_manifest,
+ };
+ pub use profile_plugins::{
+     ProfilePluginDependency, ProfilePluginInventory, ProfilePluginLocation,
+     ProfilePluginReconciliation, read_profile_plugins, reconcile_profile_plugins,
+     write_profile_bundles,
+ };
+ pub use startup::{
+     EntryOutcome, FAIL_LOUD_RELEASE_TIMEOUT_MS, FailLoudGuard, FailLoudProcess, FiberState,
+     InactiveEntry, StartupEntryDiagnostic, StartupError as StartupPolicyError,
+     activation_diagnostic, audit_startup_entries, inactive_diagnostic, required_startup_entry_ids,
+     startup_diagnostic,
+ };
+ 
+ pub use dsh_vendor_loader::units::u101b::{
+     ActivationKind, ActivationRecord, Booted, LegacyModule, LegacyResolver, NativeFactory,
+     Registry, StartupError,
+ };
+ 
+ use dsh_cordis::{
+     EventPlane, EventPlaneProvider, Plugin,
+     js_bridge::{EvalScope, JsBridge},
+ };
+diff --git a/rust/crates/cordis/src/js_bridge/node_worker.rs b/rust/crates/cordis/src/js_bridge/node_worker.rs
+index b65bc63a4..d6f423a26 100644
+--- a/rust/crates/cordis/src/js_bridge/node_worker.rs
++++ b/rust/crates/cordis/src/js_bridge/node_worker.rs
+@@ -46,160 +46,170 @@ const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+ /// runaway worker serialization grows without limit. 32 MiB is two orders of
+ /// magnitude above the largest legitimate activation report the bounded
+ /// worker-side sanitizer can produce (16384 nodes of small JSON), so crossing
+ /// it means the worker is malfunctioning and the frame is a transport fault.
+ const MAX_WORKER_FRAME_BYTES: usize = 32 * 1024 * 1024;
+ 
+ /// Configuration for [`NodeJsBridge`].
+ #[derive(Debug, Clone)]
+ pub struct NodeJsBridgeConfig {
+     /// Executable name or path for Node.js (defaults to `"node"`).
+     pub node_bin: PathBuf,
+     /// Per-RPC request timeout for control-plane methods (eval, inspect,
+     /// activate, dispose). Tool invocations size their own timeout from the
+     /// captured `timeoutMs` facet plus this margin.
+     pub request_timeout: Duration,
+     /// Extra `node` arguments, e.g. `--experimental-strip-types` or loader
+     /// hooks for workspace resolution in source checkouts.
+     pub node_args: Vec<String>,
+     pub config_eval_anchor: Option<PathBuf>,
+ }
+ 
+ impl Default for NodeJsBridgeConfig {
+     fn default() -> Self {
+         Self {
+             node_bin: PathBuf::from("node"),
+             request_timeout: DEFAULT_REQUEST_TIMEOUT,
+             node_args: Vec::new(),
+             config_eval_anchor: None,
+         }
+     }
+ }
+ 
+ type PendingMap = Arc<Mutex<HashMap<u64, oneshot::Sender<Value>>>>;
+ 
+ type PendingWebRoutes = Arc<std::sync::Mutex<Vec<JsWebRouteCapture>>>;
+ type PendingWebDisposals = Arc<std::sync::Mutex<Vec<String>>>;
+ 
+ /// Worker topology frames can race activation commit across the process
+ /// boundary. Keep a small replay log until the composition arms the mirror;
+ /// 512 is far above legitimate plugin route counts and bounds a malfunctioning
+ /// worker's native memory growth.
+ const MAX_PENDING_WEB_TOPOLOGY_EVENTS: usize = 512;
+ 
+ struct WorkerProcess {
+     child: Child,
+     stdin: Arc<Mutex<ChildStdin>>,
+     pending: PendingMap,
+     reader: JoinHandle<()>,
+ }
+ 
+ impl WorkerProcess {
+     async fn kill(&mut self) {
+         self.reader.abort();
+         let _ = self.child.kill().await;
+         self.pending.lock().await.clear();
+     }
+ }
+ 
+ /// Replaceable [`JsBridge`] backend backed by an isolated Node.js ESM worker.
+ pub struct NodeJsBridge {
+     config: NodeJsBridgeConfig,
+     worker: Mutex<Option<WorkerProcess>>,
+     next_id: AtomicU64,
+     invocation_hosts: Arc<Mutex<HashMap<String, Arc<dyn JsToolInvocationHost>>>>,
+     approval_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsApprovalHandler>>>>,
+     llm_topology_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsLlmTopologyHandler>>>>,
+     web_route_mirror: Arc<std::sync::Mutex<Option<(Arc<dyn JsWebRouteMirror>, Arc<dyn JsBridge>)>>>,
+     pending_web_routes: PendingWebRoutes,
+     pending_web_disposals: PendingWebDisposals,
+     host_service_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsHostServiceHandler>>>>,
+     upgrade_sockets: Arc<std::sync::Mutex<HashMap<String, Arc<dyn JsWebUpgradeSocketSink>>>>,
+ }
+ 
+ impl Default for NodeJsBridge {
+     fn default() -> Self {
+         Self::new(NodeJsBridgeConfig::default())
+     }
+ }
+ 
+ impl NodeJsBridge {
++    async fn deepseek_auth_snapshot(&self, route: Option<&Value>) -> Result<Option<Value>, JsBridgeError> {
++        let owner = self.host_service_handler.lock()
++            .expect("host service handler poisoned").clone();
++        match owner {
++            Some(owner) => owner.call("deepseekAuth/snapshot", json!({ "route": route }))
++                .await.map_err(|message| JsBridgeError::RuntimeTransport { message }),
++            None => Ok(None),
++        }
++    }
++
+     pub fn new(config: NodeJsBridgeConfig) -> Self {
+         Self {
+             config,
+             worker: Mutex::new(None),
+             next_id: AtomicU64::new(1),
+             invocation_hosts: Arc::new(Mutex::new(HashMap::new())),
+             approval_handler: Arc::new(std::sync::Mutex::new(None)),
+             llm_topology_handler: Arc::new(std::sync::Mutex::new(None)),
+             web_route_mirror: Arc::new(std::sync::Mutex::new(None)),
+             pending_web_routes: Arc::new(std::sync::Mutex::new(Vec::new())),
+             pending_web_disposals: Arc::new(std::sync::Mutex::new(Vec::new())),
+             host_service_handler: Arc::new(std::sync::Mutex::new(None)),
+             upgrade_sockets: Arc::new(std::sync::Mutex::new(HashMap::new())),
+         }
+     }
+ 
+     /// Install the native approval owner used for worker-originated escalation asks.
+     /// Composition mounts tools before execution begins, so setting this after boot is
+     /// still ahead of every model-triggered tool invocation.
+     pub fn set_approval_handler(&self, handler: Option<Arc<dyn JsApprovalHandler>>) {
+         *self
+             .approval_handler
+             .lock()
+             .expect("js approval handler poisoned") = handler;
+     }
+ 
+     /// Install the native owner answering worker-projection service operations
+     /// (`subagents/…`, `agents/…`). Composition installs it after boot, ahead
+     /// of every plugin operation that crosses the bridge.
+     pub fn set_host_service_handler(&self, handler: Option<Arc<dyn JsHostServiceHandler>>) {
+         *self
+             .host_service_handler
+             .lock()
+             .expect("js host service handler poisoned") = handler;
+     }
+ 
+     /// Push one mirror-maintenance event into the worker outside any
+     /// request/response pair. Worker projections apply these to their local
+     /// mirror so oracle-synchronous reads (`agents.list`, tree residency)
+     /// observe the same state the native registries publish. No-op when the
+     /// worker has not been spawned.
+     pub async fn push_event(&self, name: &str, args: Value) {
+         let frame = {
+             let worker = self.worker.lock().await;
+             let Some(worker) = worker.as_ref() else {
+                 return;
+             };
+             (worker.stdin.clone(),)
+         };
+         let Ok(mut line) =
+             serde_json::to_string(&json!({"pushEvent": {"name": name, "args": args}}))
+         else {
+             return;
+         };
+         line.push('\n');
+         let mut stdin = frame.0.lock().await;
+         if stdin.write_all(line.as_bytes()).await.is_ok() {
+             let _ = stdin.flush().await;
+         }
+     }
+ 
+     fn spawn_worker(&self) -> Result<WorkerProcess, JsBridgeError> {
+         let mut cmd = Command::new(&self.config.node_bin);
+         // The Electron compatibility shim ships inside the worker script as a
+         // JSON-encoded string literal; the worker materializes it to a
+         // worker-private module file at startup so both the CJS and ESM
+         // resolution interception can point at a real module.
+         let shim_json =
+             serde_json::to_string(ELECTRON_SHIM_CJS).expect("electron shim source is valid utf-8");
+         let eval_anchor = serde_json::to_string(&self.config.config_eval_anchor)
+             .map_err(|error| JsBridgeError::BridgeUnavailable {
+                 operation: "spawn_node_worker",
+                 reason: error.to_string(),
+             })?;
+         let worker_script = WORKER_SCRIPT.replace("__DSH_ELECTRON_SHIM_SOURCE_JSON__", &shim_json)
+             .replace("__DSH_CONFIG_EVAL_ANCHOR_JSON__", &eval_anchor);
+         cmd.args(&self.config.node_args)
+             .args(["--input-type=module", "-e", &worker_script])
+             .stdin(Stdio::piped())
+             .stdout(Stdio::piped())
+@@ -811,282 +821,287 @@ impl JsBridge for NodeJsBridge {
+                 }),
+                 _ => Err(JsBridgeError::PluginApply {
+                     plugin_id: spec.id.clone(),
+                     specifier: spec.specifier.clone(),
+                     message: err.message,
+                     stack: err.stack,
+                 }),
+             };
+         }
+ 
+         let parsed: ActivateWireResult =
+             serde_json::from_value(response.result).map_err(|err| {
+                 JsBridgeError::RuntimeTransport {
+                     message: format!("malformed activate response: {err}"),
+                 }
+             })?;
+ 
+         Ok(JsActivation {
+             activation_id: parsed.activation_id,
+             resolved_name: parsed.resolved_name,
+             declared_inject: parsed.declared_inject,
+             provided_services: parsed.provided_services,
+             effect_count: parsed.effect_count,
+             logs: convert_logs(parsed.logs),
+             tool_captures: parsed.tool_captures,
+             command_captures: parsed.command_captures,
+             prompt_section_captures: parsed.prompt_section_captures,
+             web_route_captures: parsed.web_route_captures,
+             web_index_tap_captures: parsed.web_index_tap_captures,
+             llm_adapter_captures: parsed.llm_adapter_captures,
+             llm_directory_captures: parsed.llm_directory_captures,
+             web_upgrade_captures: parsed.web_upgrade_captures,
+         })
+     }
+ 
+     async fn dispose_plugin(&self, activation_id: &str) -> Result<JsDisposeReport, JsBridgeError> {
+         // If no worker is running, nothing is left to dispose.
+         if self.worker.lock().await.is_none() {
+             return Ok(JsDisposeReport::default());
+         }
+ 
+         let response = self
+             .call_worker(
+                 "dispose",
+                 json!({
+                     "activationId": activation_id,
+                 }),
+             )
+             .await?;
+ 
+         if !response.ok {
+             let message = response
+                 .error
+                 .map(|err| err.message)
+                 .unwrap_or_else(|| "unknown dispose failure".to_owned());
+             return Err(JsBridgeError::PluginDispose {
+                 plugin_id: activation_id.to_owned(),
+                 message,
+             });
+         }
+ 
+         let parsed: DisposeWireResult = serde_json::from_value(response.result).map_err(|err| {
+             JsBridgeError::RuntimeTransport {
+                 message: format!("malformed dispose response: {err}"),
+             }
+         })?;
+ 
+         Ok(JsDisposeReport {
+             disposed_effects: parsed.disposed_effects,
+             errors: parsed.errors,
+             logs: convert_logs(parsed.logs),
+         })
+     }
+ 
+     async fn unavailable_agent_tools(
+         &self,
+         agent_id: &str,
+         routing_key: Option<u64>,
+         model_selection: Value,
+     ) -> Result<Vec<String>, JsBridgeError> {
++        let deepseek_auth = self.deepseek_auth_snapshot(model_selection.get("provider")).await?;
+         let response = self
+             .call_worker(
+                 "resolveAgentTools",
+                 json!({
+                     "agentId": agent_id,
+                     "routingKey": routing_key,
+                     "modelSelection": model_selection,
++                    "deepseekAuth": deepseek_auth,
+                 }),
+             )
+             .await?;
+         if !response.ok {
+             return Err(JsBridgeError::RuntimeTransport {
+                 message: response.error.map_or_else(
+                     || "agent tool readiness check failed".to_owned(),
+                     |error| error.message,
+                 ),
+             });
+         }
+         serde_json::from_value(response.result).map_err(|error| JsBridgeError::RuntimeTransport {
+             message: format!("malformed agent tool readiness response: {error}"),
+         })
+     }
+ 
+     async fn invoke_agent_pre_step(
+         &self,
+         invocation: crate::js_bridge::JsPreStepInvocation,
+         host: Arc<dyn JsToolInvocationHost>,
+     ) -> Result<crate::js_bridge::JsPreStepOutcome, JsBridgeError> {
+         let invocation_id = format!("pre-step-{}", self.next_id.fetch_add(1, Ordering::Relaxed));
+         self.invocation_hosts
+             .lock()
+             .await
+             .insert(invocation_id.clone(), host);
+         let response = self
+             .call_worker_with_timeout(
+                 "invokePreStep",
+                 json!({
+                     "invocationId": invocation_id,
+                     "agentId": invocation.agent_id,
+                     "sessionCwd": invocation.session_cwd,
+                     "parentSessionId": invocation.parent_session_id,
+                     "delegationDepth": invocation.delegation_depth,
+                     "nextStepInbox": invocation.next_step_inbox,
+                     "turn": invocation.turn,
+                     "step": invocation.step,
+                     "modelSelection": invocation.model_selection,
+                     "messages": invocation.messages,
+                     "fallbackMessages": invocation.fallback_messages,
+                     "sessionEvents": invocation.session_events,
+                     "inheritedEventCount": invocation.inherited_event_count,
+                     "routingKey": invocation.routing_key,
+                 }),
+                 Duration::from_secs(120),
+             )
+             .await;
+         self.invocation_hosts.lock().await.remove(&invocation_id);
+         let response = response?;
+         if !response.ok {
+             return Err(JsBridgeError::RuntimeTransport {
+                 message: response
+                     .error
+                     .map(|error| error.message)
+                     .unwrap_or_else(|| "agent pre-step invocation failed".to_owned()),
+             });
+         }
+         serde_json::from_value(response.result).map_err(|err| JsBridgeError::RuntimeTransport {
+             message: format!("malformed agent pre-step response: {err}"),
+         })
+     }
+ 
+     async fn set_web_app_url(&self, url: &str) -> Result<(), JsBridgeError> {
+         let response = self.call_worker("setWebAppUrl", json!({ "url": url })).await?;
+         if !response.ok {
+             return Err(JsBridgeError::RuntimeTransport {
+                 message: response.error.map_or_else(
+                     || "Web App URL projection failed".to_owned(),
+                     |error| error.message,
+                 ),
+             });
+         }
+         Ok(())
+     }
+ 
+     async fn invoke_tool(
+         &self,
+         callback_id: &str,
+         invocation_id: &str,
+         args: Value,
+         facts: JsToolExecFacts,
+         host: Option<Arc<dyn JsToolInvocationHost>>,
+     ) -> Result<JsToolInvokeOutcome, JsBridgeError> {
+         // Tool bodies legitimately outrun the control-plane timeout; size the
+         // budget from the captured timeoutMs facet where available, bounded
+         // well above the oracle default tool budget.
+         let timeout = Duration::from_secs(300);
++        let deepseek_auth = self.deepseek_auth_snapshot(facts.agent.as_ref()
++            .and_then(|agent| agent.pointer("/session/requestContext/provider"))).await?;
+         let policy_owner = self.host_service_handler.lock()
+             .expect("host service handler poisoned").clone();
+         let sandbox_policy = if let Some(owner) = policy_owner {
+             let agent = facts.agent.as_ref();
+             owner.call("sandboxPolicy/toolSnapshot", json!({
+                 "agentId": agent.and_then(|agent| agent.get("id")),
+                 "scopeKey": agent.and_then(|agent| agent.get("scopeKey")),
+             })).await.ok().flatten()
+         } else {
+             None
+         };
+         if let Some(host) = host {
+             self.invocation_hosts
+                 .lock()
+                 .await
+                 .insert(invocation_id.to_owned(), host);
+         }
+         let response = self
+             .call_worker_with_timeout(
+                 "invoke",
+                 json!({
+                     "callbackId": callback_id,
+                     "invocationId": invocation_id,
+                     "kind": "execute",
+                     "args": args,
+                     "exec": facts,
+                     "sandboxPolicy": sandbox_policy,
++                    "deepseekAuth": deepseek_auth,
+                 }),
+                 timeout,
+             )
+             .await;
+         self.invocation_hosts.lock().await.remove(invocation_id);
+         let response = response?;
+ 
+         if !response.ok {
+             let err = response.error.unwrap_or(WorkerError {
+                 kind: "invoke".to_owned(),
+                 message: "unknown tool invocation failure".to_owned(),
+                 stack: None,
+                 specifier: None,
+             });
+             return Err(JsBridgeError::RuntimeTransport {
+                 message: format!("tool invocation failed: {}", err.message),
+             });
+         }
+ 
+         serde_json::from_value::<JsToolInvokeOutcome>(response.result).map_err(|err| {
+             JsBridgeError::RuntimeTransport {
+                 message: format!("malformed invoke response: {err}"),
+             }
+         })
+     }
+ 
+     async fn invoke_cordis_inspect(
+         &self,
+         invocation_id: &str,
+         request: Value,
+     ) -> Result<Value, JsBridgeError> {
+         let response = self.call_worker_with_timeout(
+             "invokeCordisInspect",
+             json!({ "invocationId": invocation_id, "request": request }),
+             Duration::from_secs(120),
+         ).await?;
+         if !response.ok {
+             return Err(JsBridgeError::RuntimeTransport {
+                 message: response.error.map(|error| error.message)
+                     .unwrap_or_else(|| "Cordis inspection failed".to_owned()),
+             });
+         }
+         Ok(response.result)
+     }
+ 
+     async fn invoke_command(
+         &self,
+         callback_id: &str,
+         invocation_id: &str,
+         facts: JsCommandInvocationFacts,
+     ) -> Result<Value, JsBridgeError> {
+         // Command handlers can invoke the external history CLI; size them like
+         // tool executions rather than control-plane frames. Cancellation uses
+         // the same invocation correlation id as tool execution.
+         let response = self
+             .call_worker_with_timeout(
+                 "invokeCommand",
+                 json!({
+                     "callbackId": callback_id,
+                     "invocationId": invocation_id,
+                     "facts": facts,
+                 }),
+                 Duration::from_secs(300),
+             )
+             .await?;
+         if !response.ok {
+             let err = response.error.unwrap_or(WorkerError {
+                 kind: "invokeCommand".to_owned(),
+                 message: "unknown command invocation failure".to_owned(),
+                 stack: None,
+                 specifier: None,
+             });
+             return Err(JsBridgeError::RuntimeTransport {
+                 message: format!("command invocation failed: {}", err.message),
+             });
+         }
+         Ok(response.result)
+     }
+ 
+     async fn abort_invocation(
+@@ -1176,160 +1191,182 @@ impl JsBridge for NodeJsBridge {
+                 stack: None,
+                 specifier: None,
+             });
+             return Err(JsBridgeError::RuntimeTransport {
+                 message: format!("web upgrade invocation failed: {}", err.message),
+             });
+         }
+         Ok(())
+     }
+ 
+     async fn invoke_web_index_tap(
+         &self,
+         callback_id: &str,
+         html: &str,
+     ) -> Result<String, JsBridgeError> {
+         let response = self
+             .call_worker(
+                 "invokeWebIndexTap",
+                 json!({
+                     "callbackId": callback_id,
+                     "html": html,
+                 }),
+             )
+             .await?;
+ 
+         if !response.ok {
+             let err = response.error.unwrap_or(WorkerError {
+                 kind: "invokeWebIndexTap".to_owned(),
+                 message: "unknown web index tap invocation failure".to_owned(),
+                 stack: None,
+                 specifier: None,
+             });
+             return Err(JsBridgeError::RuntimeTransport {
+                 message: format!("web index tap invocation failed: {}", err.message),
+             });
+         }
+ 
+         serde_json::from_value::<String>(response.result).map_err(|err| {
+             JsBridgeError::RuntimeTransport {
+                 message: format!("malformed invokeWebIndexTap response: {err}"),
+             }
+         })
+     }
+ 
+     async fn render_tool(
+         &self,
+         callback_id: &str,
+         args: Value,
+         value: Value,
+     ) -> Result<Value, JsBridgeError> {
+         let response = self
+             .call_worker(
+                 "invoke",
+                 json!({
+                     "callbackId": callback_id,
+                     "kind": "render",
+                     "args": args,
+                     "value": value,
+                 }),
+             )
+             .await?;
+ 
+         if !response.ok {
+             let err = response.error.unwrap_or(WorkerError {
+                 kind: "invoke".to_owned(),
+                 message: "unknown tool render failure".to_owned(),
+                 stack: None,
+                 specifier: None,
+             });
+             return Err(JsBridgeError::RuntimeTransport {
+                 message: format!("tool render failed: {}", err.message),
+             });
+         }
+         Ok(response
+             .result
+             .get("content")
+             .cloned()
+             .unwrap_or(Value::Null))
+     }
+ 
++    async fn project_tool_meta(
++        &self,
++        callback_id: &str,
++        args: Value,
++        value: Value,
++    ) -> Result<Value, JsBridgeError> {
++        let response = self.call_worker("invoke", json!({
++            "callbackId": callback_id,
++            "kind": "presentationMeta",
++            "args": args,
++            "value": value,
++        })).await?;
++        if response.ok {
++            Ok(response.result)
++        } else {
++            Err(JsBridgeError::RuntimeTransport {
++                message: response.error.map(|error| error.message)
++                    .unwrap_or_else(|| "unknown tool metadata projection failure".to_owned()),
++            })
++        }
++    }
++
+     async fn invoke_llm_adapter(
+         &self,
+         callback_id: &str,
+         operation: &str,
+         payload: Value,
+     ) -> Result<Value, JsBridgeError> {
+         let timeout = match operation {
+             "streamNext" => Duration::from_secs(24 * 60 * 60),
+             "streamClose" => Duration::from_secs(5),
+             _ => Duration::from_secs(300),
+         };
+         let response = self
+             .call_worker_with_timeout(
+                 "invokeLlmAdapter",
+                 json!({
+                     "callbackId": callback_id,
+                     "operation": operation,
+                     "payload": payload,
+                 }),
+                 timeout,
+             )
+             .await?;
+ 
+         if !response.ok {
+             let err = response.error.unwrap_or(WorkerError {
+                 kind: "invokeLlmAdapter".to_owned(),
+                 message: "unknown llm adapter invocation failure".to_owned(),
+                 stack: None,
+                 specifier: None,
+             });
+             return Err(JsBridgeError::RuntimeTransport {
+                 message: format!("llm adapter {operation} failed: {}", err.message),
+             });
+         }
+         Ok(response.result)
+     }
+ 
+     async fn shutdown(&self) -> Result<(), JsBridgeError> {
+         let has_worker = self.worker.lock().await.is_some();
+         if !has_worker {
+             return Ok(());
+         }
+         let _ = self.call_worker("shutdown", json!({})).await;
+         if let Some(mut worker) = self.worker.lock().await.take() {
+             let _ = time::timeout(Duration::from_secs(5), worker.child.wait()).await;
+             worker.kill().await;
+         }
+         Ok(())
+     }
+ }
+ 
+ async fn answer_host_invoke(
+     frame: Value,
+     hosts: Arc<Mutex<HashMap<String, Arc<dyn JsToolInvocationHost>>>>,
+     stdin: Arc<Mutex<ChildStdin>>,
+ ) {
+     let invoke = frame.get("hostInvoke").cloned().unwrap_or(Value::Null);
+     let request_id = invoke.get("requestId").and_then(Value::as_u64);
+     let invocation_id = invoke
+         .get("invocationId")
+         .and_then(Value::as_str)
+         .map(str::to_owned);
+     let service = invoke
+         .get("service")
+         .and_then(Value::as_str)
+         .unwrap_or("")
+         .to_owned();
+     let method = invoke
+         .get("method")
+         .and_then(Value::as_str)
+         .unwrap_or("")
+         .to_owned();
+     let args = invoke.get("args").cloned().unwrap_or(Value::Null);
+     let outcome = match (request_id, invocation_id) {
+         (Some(_), Some(invocation_id)) => {
+             let host = hosts.lock().await.get(&invocation_id).cloned();
+             match host {
+                 Some(host) => host.invoke_service(&service, &method, args).await,
+                 None => Err(format!(
+                     "tool invocation host unavailable for {invocation_id}"
+@@ -2329,160 +2366,167 @@ function registerEventListener(name, listener, options, ctx) {
+   const normalized = normalizeListenerOptions(options);
+   const hook = { ctx, callback: listener, activation: activationContext.getStore(), ...normalized };
+   const hooks = lifecycleListeners.get(name) ?? [];
+   if (!lifecycleListeners.has(name)) lifecycleListeners.set(name, hooks);
+   if (normalized.prepend) hooks.unshift(hook);
+   else hooks.push(hook);
+   return () => {
+     const current = lifecycleListeners.get(name);
+     if (!current) return false;
+     const index = current.indexOf(hook);
+     if (index < 0) return false;
+     current.splice(index, 1);
+     if (current.length === 0) lifecycleListeners.delete(name);
+     return true;
+   };
+ }
+ 
+ const workerEvents = {
+   dispatch(type, args) {
+     const [thisArg, callbacks] = resolveEventDispatch(type, args);
+     return callbacks.map((callback) => callback.bind(thisArg));
+   },
+   async parallel(...args) {
+     const [thisArg, callbacks, name] = resolveEventDispatch('parallel', args);
+     const results = await Promise.allSettled(callbacks.map(async (callback) => Reflect.apply(callback, thisArg, args)));
+     const errors = results.filter((result) => result.status === 'rejected');
+     if (!errors.length) return;
+     const label = typeof name === 'symbol' ? String(name) : `"${name}"`;
+     throw new AggregateError(errors.map((error) => error.reason), `one or more listeners of event ${label} failed`);
+   },
+   emit(...args) {
+     const [thisArg, callbacks] = resolveEventDispatch('emit', args);
+     for (const callback of callbacks) Reflect.apply(callback, thisArg, args);
+   },
+   async serial(...args) {
+     const [thisArg, callbacks] = resolveEventDispatch('serial', args);
+     for (const callback of callbacks) {
+       const result = await Reflect.apply(callback, thisArg, args);
+       if (isBailed(result)) return result;
+     }
+     return undefined;
+   },
+   bail(...args) {
+     const [thisArg, callbacks] = resolveEventDispatch('bail', args);
+     for (const callback of callbacks) {
+       const result = Reflect.apply(callback, thisArg, args);
+       if (isBailed(result)) return result;
+     }
+     return undefined;
+   },
+   waterfall(...args) {
+     const [thisArg, callbacks, name] = resolveEventDispatch('waterfall', args);
+     const fallback = args.pop() ?? (() => undefined);
+     let inner = fallback;
+     const invocation = invocationContext.getStore();
+     const request = args[0];
+     if (name === 'user-questions/request' && invocation?.invocationId
+         && request?.agent && request.agent === invocation.exec?.agent) {
+       const { agent, signal, ...payload } = request;
+       inner = async () => {
+         signal?.throwIfAborted();
+         const outcome = await hostInvoke('waterfall', name, { ...payload, callId: invocation.exec.callId });
+         if (outcome?.error) {
+           throw Object.assign(new Error(outcome.error.message), outcome.error);
+         }
+         return outcome?.value ?? fallback();
+       };
+     }
+     const pending = [...callbacks];
+     const dispatch = () => {
+       const callback = pending.shift();
+       if (!callback) return inner();
+       let called = false;
+       const next = () => {
+         if (called) throw new Error('next() called multiple times');
+         called = true;
+         return dispatch();
+       };
+       return Reflect.apply(callback, thisArg, [...args, next]);
+     };
++    if (invocation?.captureFileIntents && args[1] === invocation.exec
++        && (name === 'fs/write-intent' || name === 'fs/edit-intent' || name === 'fs/delete-intent')) {
++      return Promise.resolve(dispatch()).then(async intent => {
++        await hostInvoke('filesystem', 'captureIntent', serviceRegistry.fs.processPath(request));
++        return intent;
++      });
++    }
+     return dispatch();
+   },
+   on(name, listener, options) {
+     const dispose = registerEventListener(name, listener, options, activationContext.getStore()?.ctx ?? null);
+     if (activationContext.getStore()) activationContext.getStore().disposers.push(dispose);
+     return dispose;
+   },
+   once(name, listener, options) {
+     let dispose = () => false;
+     dispose = this.on(name, function (...args) {
+       dispose();
+       return listener.apply(this, args);
+     }, options);
+     return dispose;
+   },
+ };
+ serviceRegistry.events = workerEvents;
+ serviceOwners.set('events', 'cordis-core');
+ 
+ function forgetPendingInject(pending) {
+   const index = pendingInjects.indexOf(pending);
+   if (index >= 0) pendingInjects.splice(index, 1);
+ }
+ 
+ function servicePresent(name, scopeServices, serviceNames, ctx) {
+   // Injection is a live-service dependency, not topology knowledge. Native
+   // service names cross in serviceNames so `!!js` feature tests can observe
+   // the composition, but their objects do not exist inside this worker unless
+   // an explicit bridge projection was installed or a legacy plugin publishes
+   // the service here. Treating the bare name as present fired callbacks with
+   // the `{}` lookup placeholder before the real legacy provider activated.
+   void serviceNames;
+   if (ctx !== undefined) return serviceRecordInScope(ctx, name).present;
+   if (serviceOwners.has(name)) return true;
+   if (scopeServices && Object.prototype.hasOwnProperty.call(scopeServices, name)) return true;
+   return false;
+ }
+ 
+ function scheduleInjectCallback(pending) {
+   // Fiber._reload yields once before executing a dependency body, so injection
+   // never re-enters the still-running outer apply frame. Each callback runs on
+   // the oracle fiber child (`parent.extend({ fiber })`), not the shared parent:
+   // scoped service-boundary shadows are own properties of that child and must
+   // not race with sibling injections.
+   queueMicrotask(() => {
+     if (pending.activation && !pending.activation.active) return;
+     // AsyncLocalStorage carries the owning activation across every await and
+     // timer spawned inside the body, so deferred captures attribute to the
+     // same fiber instead of depending on synchronous global-restore timing.
+     activationContext.run(pending.activation ?? null, () => {
+       try {
+         const result = pending.callback(Object.create(pending.ctx));
+         if (result && typeof result.then === 'function') {
+           // Oracle inject bodies may be async fibers. Their eventual rejection is
+           // a plugin activation diagnostic, never a worker-process fatal
+           // unhandled rejection: one plugin must not take every other plugin's
+           // live callbacks down with it.
+           Promise.resolve(result).catch((error) => {
+             writeErr(`cordis async inject callback failed: ${error?.message ?? error}`);
+           });
+         }
+       } catch (error) {
+         writeErr(`cordis inject callback failed: ${error?.message ?? error}`);
+       }
+     });
+   });
+ }
+ 
+ function firePendingInjects() {
+   for (let index = pendingInjects.length - 1; index >= 0; index -= 1) {
+     const pending = pendingInjects[index];
+     if (pending.deps.every((dep) => servicePresent(dep, pending.scopeServices, pending.serviceNames, pending.ctx))) {
+       pendingInjects.splice(index, 1);
+       scheduleInjectCallback(pending);
+     }
+   }
+ }
+ 
+ function notifyHost(event, args) {
+   writeRaw(JSON.stringify({ id: 0, notify: { event, args: sanitizeJson(args) } }) + '\n');
+@@ -3020,214 +3064,215 @@ function hostInvoke(service, method, args) {
+     try {
+       writeRaw(JSON.stringify({
+         hostInvoke: {
+           requestId,
+           invocationId: store.invocationId,
+           service,
+           method,
+           args: sanitizeJson(args),
+         },
+       }) + '\n');
+     } catch (error) {
+       pendingHostInvocations.delete(requestId);
+       reject(error);
+     }
+   });
+ }
+ 
+ function settleHostInvocation(frame) {
+   const pending = pendingHostInvocations.get(frame.requestId);
+   if (!pending) return;
+   pendingHostInvocations.delete(frame.requestId);
+   if (frame.ok) pending.resolve(frame.result);
+   else pending.reject(new Error(typeof frame.error === 'string' ? frame.error : 'native service invocation failed'));
+ }
+ 
+ const BRIDGE_WEB_PEER = Symbol('dsh.bridge.webPeer');
+ 
+ function annotateWebPeer(req, peer) {
+   Object.defineProperty(req, BRIDGE_WEB_PEER, {
+     value: peer,
+     enumerable: false,
+     configurable: true,
+   });
+   // The trust contract re-presents the admitted request as {headers}; the
+   // annotation travels with that object so the re-check sees the same
+   // admission fact. Headers instances and plain header objects both accept
+   // the non-enumerable property.
+   const headers = req?.headers;
+   if (headers !== null && (typeof headers === 'object' || typeof headers === 'function')) {
+     try {
+       Object.defineProperty(headers, BRIDGE_WEB_PEER, {
+         value: peer,
+         enumerable: false,
+         configurable: true,
+       });
+     } catch {
+       // A frozen headers object cannot carry the annotation; the request
+       // itself still does.
+     }
+   }
+   return req;
+ }
+ 
+ function makeToolsProjection() {
+   const global = new Map();
+   const scoped = new Map();
+   const executors = new Map();
+   const readyTools = new WeakMap();
+   const currentChecks = new WeakMap();
+   const scopeOf = (scope) => scope?.routingKey ?? scope ?? activationContext.getStore()?.commandScope;
+   const registered = (scope) => {
+     const layer = scoped.get(scopeOf(scope));
+     return new Map([...global, ...(layer ?? [])]);
+   };
+   const definitions = (scope) => {
+     const entries = registered(scope);
+     const readiness = readyTools.get(scope);
+     for (const [name, record] of entries) {
+       if (record.when !== undefined && readiness?.get(record) !== true) entries.delete(name);
+     }
+     return entries;
+   };
+   const selectExecutor = (scope) => {
+     const key = scopeOf(scope);
+     const record = executors.get(key) ?? executors.get(undefined);
+     if (!record?.executor) throw new Error('Tool executor is unavailable');
+     return record.executor;
+   };
+   return {
+     __bridgeProjection: 'tools',
+-    async resolveRoute(agent, modelSelection) {
++    async resolveRoute(agent, modelSelection, deepseekAuth) {
+       const readiness = new Map();
+       currentChecks.set(agent, readiness);
+       const conditional = [...registered(agent)].filter(([, record]) => record.when !== undefined);
+       const decisions = await Promise.all(conditional.map(async ([name, record]) => {
+         let available = false;
+         try {
+           available = await invocationContext.run(
+-            { agentId: agent.id, requestContext: modelSelection },
++            { agentId: agent.id, requestContext: modelSelection, deepseekAuth },
+             () => record.when({ agent, modelSelection }),
+           ) === true;
+         } catch (error) {
+           console.error(`cannot resolve availability of ${name} on ${modelSelection.provider}`, error);
+         }
+         readiness.set(record, available);
+         return available ? undefined : name;
+       }));
+       if (currentChecks.get(agent) === readiness) readyTools.set(agent, readiness);
+       return decisions.filter((name) => name !== undefined);
+     },
+     register(definition, options) {
+       if (!definition || typeof definition !== 'object') {
+         throw new TypeError('tools.register expects a tool definition object');
+       }
+       if (typeof definition.name !== 'string' || definition.name.length === 0) {
+         throw new TypeError('tools.register definition requires a name');
+       }
+       const activation = activationContext.getStore();
+       const key = activation?.commandScope;
+       const registrations = key === undefined ? global : (scoped.get(key) ?? new Map());
+       if (registrations.has(definition.name)) {
+         throw new Error(`tool "${definition.name}" is already registered (for a per-agent variant, register through that agent's \`agent.ctx\` instead)`);
+       }
+       const callbackId = `tool-cb-${nextCallbackId++}`;
+       toolCallbacks.set(callbackId, definition);
+       registrations.set(definition.name, { definition, callbackId, when: options?.when });
+       if (key !== undefined) scoped.set(key, registrations);
+       const dispose = () => {
+         if (registrations.get(definition.name)?.callbackId !== callbackId) return;
+         toolCallbacks.delete(callbackId);
+         registrations.delete(definition.name);
+         if (key !== undefined && !registrations.size) scoped.delete(key);
+       };
+       if (activation) {
+         activation.toolCaptures.push({
+           callbackId,
+           routingKey: key,
+           name: definition.name,
+           description: typeof definition.description === 'string' ? definition.description : '',
+           parameters: sanitizeJson(definition.parameters ?? {}),
+           outputSchema: sanitizeJson(definition.output?.schema ?? {}),
+           timeoutMs: typeof definition.timeoutMs === 'number' ? definition.timeoutMs : undefined,
+           deferLoading: definition.deferLoading === true ? true : undefined,
+           hasRender: typeof definition.output?.render === 'function',
++          hasPresentationMeta: typeof definition.output?.presentationMeta === 'function',
+         });
+         activation.disposers.push(dispose);
+       }
+       return dispose;
+     },
+     get(name, scope) {
+       return definitions(scope).get(name)?.definition;
+     },
+     has(name, scope) {
+       return definitions(scope).has(name);
+     },
+     getAll(scope) {
+       return [...definitions(scope).values()].map(record => record.definition);
+     },
+     *entries(scope) {
+       for (const [name, record] of definitions(scope)) {
+         yield [name, record.definition];
+       }
+     },
+     setExecutor(executor) {
+       const activation = activationContext.getStore();
+       const key = activation?.commandScope;
+       if (executors.get(key)?.executor) throw new Error('Only one tool executor may be registered in each scope');
+       const disposers = [];
+       try {
+         for (const section of executor.sections ?? []) {
+           disposers.push(serviceRegistry.systemPrompt.section({
+             ...section,
+             text: ({ scope, toolSet }) => {
+               if (selectExecutor(scope) !== executor) return '';
+               return typeof section.text === 'function'
+                 ? section.text(toolSet?.definitions ?? [...definitions(scope).values()].map(record => record.definition))
+                 : section.text;
+             },
+           }));
+         }
+       } catch (error) {
+         for (const dispose of disposers.reverse()) dispose();
+         throw error;
+       }
+       const record = { executor };
+       executors.set(key, record);
+       const dispose = () => {
+         if (!record.executor) return;
+         record.executor = undefined;
+         for (const dispose of disposers.reverse()) dispose();
+       };
+       activation?.disposers.push(dispose);
+       return dispose;
+     },
+     selectExecutor,
+     async execute(input) {
+       return selectExecutor(input.agent).execute(input);
+     },
+   };
+ }
+ 
+ function makeCommandsProjection() {
+   const global = new Map();
+   const scoped = new Map();
+   let fileReceiptResolver;
+   const descriptor = (definition) => ({
+     ...(definition.definitionId === undefined ? {} : { definitionId: definition.definitionId }),
+     name: definition.name,
+     description: definition.description,
+     ...(definition.input === undefined ? {} : { input: sanitizeJson(definition.input) }),
+   });
+   return {
+     __bridgeProjection: 'commands',
+     register(definition) {
+       if (!definition || typeof definition !== 'object') {
+         throw new TypeError('commands.register expects a command definition object');
+       }
+       if (typeof definition.name !== 'string' || !/^[a-z][a-z0-9_-]*$/u.test(definition.name)) {
+         throw new TypeError(`command name "${String(definition.name)}" must match /^[a-z][a-z0-9_-]*$/u`);
+       }
+       if (typeof definition.description !== 'string') {
+         throw new TypeError(`command "${definition.name}" description must be a string`);
+       }
+       if (definition.description.trim().length === 0) {
+@@ -4706,160 +4751,227 @@ function makeWebServerProjection(scope) {
+       // shape is validated by the composition contract, duplicate paths throw.
+       if (!route || typeof route !== 'object') {
+         throw new TypeError('webServer.register expects a route object');
+       }
+       // Oracle register() performs no kind validation: route.kind === 'exact'
+       // selects the exact table and every other value (including undefined)
+       // lands in the prefix table. Mirror that instead of throwing.
+       const kind = route.kind === 'exact' ? 'exact' : 'prefix';
+       if (typeof route.path !== 'string' || route.path.length === 0) {
+         throw new TypeError('webserver: route requires an absolute pathname');
+       }
+       if (typeof route.resource !== 'function' && typeof route.handler !== 'function') {
+         throw new TypeError('webserver: route requires a resource or handler');
+       }
+       for (const [existingId, existing] of webRouteCallbacks) {
+         if (existing.__bridgeKind === kind && existing.__bridgePath === route.path) {
+           throw new Error(`webserver: duplicate ${kind} route ${JSON.stringify(route.path)}`);
+         }
+       }
+       route.__bridgeKind = kind;
+       route.__bridgePath = route.path;
+       return captureWebRoute(kind, route.path, route, typeof route.resource === 'function', route.auth);
+     },
+     registerFallback(fallback) {
+       // Oracle: the fallback seat takes a bare handler function or an object
+       // declaring `handler` or `resource` plus auth; one owner only.
+       if (fallback === undefined || fallback === null) {
+         throw new TypeError('webServer.registerFallback expects a handler or fallback object');
+       }
+       for (const existing of webRouteCallbacks.values()) {
+         if (existing.__bridgeKind === 'fallback') {
+           throw new Error('webserver: fallback already registered');
+         }
+       }
+       const isBareHandler = typeof fallback === 'function';
+       const seat = isBareHandler ? { handler: fallback } : fallback;
+       if (typeof seat.resource !== 'function' && typeof seat.handler !== 'function') {
+         throw new TypeError('webserver: fallback requires a resource or handler');
+       }
+       seat.__bridgeKind = 'fallback';
+       seat.__bridgePath = '';
+       return captureWebRoute('fallback', '', seat, typeof seat.resource === 'function', seat.auth);
+     },
+     registerUpgrade(route) {
+       // Mirrors packages/host/webserver/src/index.ts registerUpgrade(): one
+       // exact pathname with a handler owning negotiation; duplicate paths
+       // throw because one socket can have only one protocol owner.
+       if (!route || typeof route !== 'object') {
+         throw new TypeError('webServer.registerUpgrade expects a route object');
+       }
+       if (typeof route.path !== 'string' || route.path.length === 0) {
+         throw new TypeError('webserver: upgrade route requires an absolute pathname');
+       }
+       if (typeof route.handler !== 'function') {
+         throw new TypeError('webserver: upgrade route requires a handler');
+       }
+       for (const existing of webUpgradeCallbacks.values()) {
+         if (existing.__bridgeUpgradePath === route.path) {
+           throw new Error(`webserver: duplicate upgrade route ${JSON.stringify(route.path)}`);
+         }
+       }
+       route.__bridgeUpgradePath = route.path;
+       return captureWebUpgrade(route.path, route, route.auth);
+     },
+     tapIndex(transform) {
+       // Oracle: registration order is the transform application order and the
+       // disposer removes that registration. Valid transforms are synchronous
+       // html-to-html functions; invalid values fail loudly at registration in
+       // the bridge because they cannot be represented as an invocation callback.
+       if (typeof transform !== 'function') {
+         throw new TypeError('webServer.tapIndex expects a html-to-html transform function');
+       }
+       return captureWebIndexTap(transform);
+     },
+     applyIndexTaps(html) {
+       return applyCapturedIndexTaps(String(html));
+     },
+   };
+ }
+ 
++function makeDeepSeekAuthProjection() {
++  const snapshot = () => {
++    const facts = invocationContext.getStore()?.deepseekAuth;
++    if (!facts) throw new Error('native DeepSeek auth snapshot is unavailable for this operation');
++    return facts;
++  };
++  const routeKind = route => {
++    const facts = snapshot();
++    return route !== undefined && route === facts.route ? (facts.kind ?? undefined) : undefined;
++  };
++  const kinds = request => {
++    if (request.billing && request.billing !== 'auto') return [request.billing];
++    const route = routeKind(request.route);
++    if (route === 'account') return ['account', 'api-key'];
++    if (route === 'api-key') return ['api-key'];
++    return ['api-key', 'account'];
++  };
++  const authCall = async (method, params, signal) => {
++    signal?.throwIfAborted();
++    const result = await hostServiceCall('deepseekAuth/' + method, params);
++    signal?.throwIfAborted();
++    if (result == null) return undefined;
++    if (method !== 'configured' && result.reference === null) delete result.reference;
++    return result;
++  };
++  return {
++    __bridgeProjection: 'deepseekAuth',
++    routeKind,
++    candidates(request) {
++      const { bindings } = snapshot();
++      return kinds(request).filter(kind => request.accepts.includes(kind)).flatMap(kind => {
++        const override = request.connections?.[kind];
++        const binding = bindings[kind];
++        if (!override && binding?.unresolved) {
++          return [{ kind, unresolved: binding.unresolved, error: new Error(binding.error) }];
++        }
++        try {
++          const origin = override ? new URL(override.baseURL).origin : binding?.origin;
++          if (origin === undefined) return [];
++          let endpoint;
++          if ('path' in request.destination) {
++            endpoint = origin + request.destination.path;
++          } else {
++            const destination = new URL(request.destination.url);
++            if (origin !== destination.origin || destination.username || destination.password) return [];
++            endpoint = request.destination.url;
++          }
++          const reference = kind === 'api-key'
++            ? (override ? override.reference ?? 'DEEPSEEK_API_KEY' : binding.reference ?? undefined)
++            : undefined;
++          const params = { request, kind, endpoint, reference };
++          return [{
++            kind, endpoint, reference,
++            configured: () => authCall('configured', params),
++            resolve: signal => authCall('resolve', params, signal),
++          }];
++        } catch (error) {
++          return [{ kind, unresolved: 'connection', error }];
++        }
++      });
++    },
++    authorize(request, signal) {
++      return authCall('authorize', { request }, signal);
++    },
++  };
++}
++
+ function makeCredentialsProjection() {
+   const optional = (promise) => promise.then((value) => value === null ? undefined : value);
+   return {
+     __bridgeProjection: 'credentials',
+     resolve(ref) {
+       return optional(hostServiceCall('credentials/resolve', { ref }));
+     },
+     describe(ref) {
+       return hostServiceCall('credentials/describe', { ref });
+     },
+     async set(ref, value) {
+       await hostServiceCall('credentials/set', { ref, value });
+     },
+     async unset(ref) {
+       await hostServiceCall('credentials/unset', { ref });
+     },
+     readRecord(key) {
+       return optional(hostServiceCall('credentials/readRecord', { key }));
+     },
+     describeRecord(key) {
+       return hostServiceCall('credentials/describeRecord', { key });
+     },
+     listRecords() {
+       return hostServiceCall('credentials/listRecords', {});
+     },
+     async deleteRecord(key) {
+       await hostServiceCall('credentials/deleteRecord', { key });
+     },
+   };
+ }
+ 
+ function makeApprovalProjection() {
+   return {
+     __bridgeProjection: 'approval',
+     async request(req) {
+       if (!req || typeof req !== 'object') {
+         throw new TypeError('approval.request expects an approval request object');
+       }
+       const agent = req.agent;
+       const agentId = typeof agent?.id === 'string' ? agent.id : undefined;
+       if (!agentId) {
+         return 'unavailable';
+       }
+       const requestId = `approval-${nextServiceCallId}`;
+       const ask = hostServiceCall('approval/request', {
+         requestId,
+         agentId,
+         toolName: req.toolName,
+         callId: typeof req.callId === 'string' ? req.callId : undefined,
+         reason: typeof req.reason === 'string' ? req.reason : undefined,
+         displayReason: req.displayReason,
+       });
+       if (!req.signal) return ask;
+       return await new Promise((resolve) => {
+         let settled = false;
+         const finish = (outcome) => {
+           if (settled) return;
+           settled = true;
+           resolve(outcome);
+         };
+         const abort = () => {
+           finish('cancelled');
+           hostServiceCall('approval/cancel', { requestId }).catch(() => {});
+         };
+         if (req.signal.aborted) {
+           abort();
+           return;
+         }
+         req.signal.addEventListener('abort', abort, { once: true });
+         ask.then(
+           (outcome) => finish(typeof outcome === 'string' ? outcome : 'unavailable'),
+           () => finish('unavailable'),
+         );
+       });
+     },
+   };
+ }
+ 
+ 
+ // ---------------------------------------------------------------------------
+@@ -5147,160 +5259,164 @@ function installBridgeProjections(scope, scopeServices) {
+   const names = scope?.serviceNames ?? [];
+   if (names.includes('sandboxPolicy') && scope?.services?.sandboxPolicyDefaults !== undefined) {
+     const defaults = scope.services.sandboxPolicyDefaults;
+     serviceRegistry.sandboxPolicy = {
+       __bridgeProjection: 'sandboxPolicy',
+       defaultMode: defaults.mode,
+       workspaceRoot: defaults.workspaceRoot,
+       additionalWritableRoots: defaults.additionalWritableRoots,
+       resolve({ session, mode } = {}) {
+         const policy = session === undefined ? defaults : invocationContext.getStore()?.sandboxPolicy;
+         if (policy == null || (session !== undefined && policy.sessionId !== session.id)) {
+           throw new Error('native sandbox policy snapshot unavailable for the calling session');
+         }
+         return {
+           mode: mode ?? policy.mode,
+           workspaceRoot: policy.workspaceRoot,
+           additionalWritableRoots: [...policy.additionalWritableRoots],
+           ...(session === undefined ? {} : { sessionId: policy.sessionId }),
+         };
+       },
+     };
+     serviceOwners.set('sandboxPolicy', 'bridge-projection');
+   }
+   if (names.includes('tools') && serviceRegistry.tools === undefined) {
+     serviceRegistry.tools = makeToolsProjection();
+     serviceOwners.set('tools', 'bridge-projection');
+   }
+   if (names.includes('systemPrompt') && serviceRegistry.systemPrompt === undefined) {
+     serviceRegistry.systemPrompt = makeSystemPromptProjection();
+     serviceOwners.set('systemPrompt', 'bridge-projection');
+   }
+   if (names.includes('commands') && serviceRegistry.commands === undefined) {
+     serviceRegistry.commands = makeCommandsProjection();
+     serviceOwners.set('commands', 'bridge-projection');
+   }
+   if (names.includes('sessionProjections') && serviceRegistry.sessionProjections === undefined) {
+     serviceRegistry.sessionProjections = makeSessionProjectionsProjection();
+     serviceOwners.set('sessionProjections', 'bridge-projection');
+   }
+   if (names.includes('workingDirectory') && serviceRegistry.workingDirectory === undefined) {
+     serviceRegistry.workingDirectory = makeWorkingDirectoryProjection(scope);
+     serviceOwners.set('workingDirectory', 'bridge-projection');
+   }
+   if ((names.includes('connection') || names.includes('connection.authentication')) && serviceRegistry.connection === undefined) {
+     serviceRegistry.connection = makeConnectionProjection();
+     serviceOwners.set('connection', 'bridge-projection');
+   }
+   if (names.includes('connection.authentication') && serviceRegistry['connection.authentication'] === undefined) {
+     serviceRegistry['connection.authentication'] = {};
+     serviceOwners.set('connection.authentication', 'bridge-projection');
+   }
+   if (names.includes('webServer') && serviceRegistry.webServer === undefined) {
+     serviceRegistry.webServer = makeWebServerProjection(scope);
+     serviceOwners.set('webServer', 'bridge-projection');
+   }
+   if (names.includes('webApp') && serviceRegistry.webApp === undefined) {
+     serviceRegistry.webApp = {
+       getAdvertisedUrl() {
+         if (webAppUrl === undefined) throw new Error('Web App listener is not ready');
+         return webAppUrl;
+       },
+     };
+     serviceOwners.set('webApp', 'bridge-projection');
+   }
+   if (names.includes('connection') && serviceRegistry.connection === undefined) {
+     serviceRegistry.connection = makeConnectionProjection();
+     serviceOwners.set('connection', 'bridge-projection');
+   }
+   if (names.includes('llm') && serviceRegistry.llm === undefined) {
+     serviceRegistry.llm = makeLlmProjection();
+     serviceOwners.set('llm', 'bridge-projection');
+   }
+   if (names.includes('approval') && serviceRegistry.approval === undefined) {
+     serviceRegistry.approval = makeApprovalProjection();
+     serviceOwners.set('approval', 'bridge-projection');
+   }
+   if (names.includes('credentials') && serviceRegistry.credentials === undefined) {
+     serviceRegistry.credentials = makeCredentialsProjection();
+     serviceOwners.set('credentials', 'bridge-projection');
+   }
++  if (names.includes('deepseekAuth') && serviceRegistry.deepseekAuth === undefined) {
++    serviceRegistry.deepseekAuth = makeDeepSeekAuthProjection();
++    serviceOwners.set('deepseekAuth', 'bridge-projection');
++  }
+   if (names.includes('loader') && serviceRegistry.loader === undefined) {
+     serviceRegistry.loader = getWorkerRootContext().loader;
+     serviceOwners.set('loader', 'bridge-projection');
+   }
+   if (names.includes('agents') && serviceRegistry.agents === undefined) {
+     serviceRegistry.agents = makeAgentsProjection();
+     serviceOwners.set('agents', 'bridge-projection');
+   }
+   if (names.includes('subagents') && serviceRegistry.subagents === undefined) {
+     serviceRegistry.subagents = makeSubagentsProjection();
+     serviceOwners.set('subagents', 'bridge-projection');
+   }
+   if (scope?.services?.subagentSnapshot !== undefined) {
+     applySubagentSnapshot(scope.services.subagentSnapshot);
+   }
+   // Hydrate the agent/subagent mirror once per worker. Mutations arrive as
+   // host pushes afterwards; this pull covers everything admitted before the
+   // worker spawned.
+   if ((serviceRegistry.agents !== undefined || serviceRegistry.subagents !== undefined) && !mirrorHydrationRequested) {
+     mirrorHydrationRequested = true;
+     void hostServiceCall('mirror/snapshot', {}).then((snapshot) => {
+       if (snapshot && typeof snapshot === 'object') {
+         applyAgentSnapshot(snapshot.agents);
+         applySubagentSnapshot(snapshot.subagents);
+       }
+     }).catch(() => undefined);
+   }
+ }
+ 
+ let mirrorHydrationRequested = false;
+ 
+ function makeContextView(scope, effectiveEnv) {
+   const { dshHomePath, dshPath } = makePathHelpers(scope, effectiveEnv);
+   const services = Object.assign(Object.create(null), scope?.services ?? {});
+   const serviceNames = new Set(scope?.serviceNames ?? []);
+   const ctxObj = Object.create(null);
+   ctxObj.dshHomePath = dshHomePath;
+   ctxObj.dshPath = dshPath;
+   ctxObj.baseUrl = bridgeLoaderBaseUrl;
+   const lookup = (name) => {
+     if (Object.hasOwn(scope?.isolationRealms ?? {}, name)) {
+       const label = scope.isolationRealms[name];
+       return scopedServiceRegistry.get(label)?.get(name)?.value;
+     }
+     // Every projected service is method-based in the oracle; a sanitized
+     // scope copy is methodless transport data (loader entry hydration, child
+     // scope snapshots) and can never be the oracle service value. Live worker
+     // provisions and bridge projections therefore always win over it; the
+     // scope copy remains the fallback for data-only services, which have no
+     // bridge projection. Deliberate shadows still win through own properties
+     // on injected child contexts, never through this lookup.
+     if (serviceRegistry[name] !== undefined) return serviceRegistry[name];
+     if (Object.prototype.hasOwnProperty.call(services, name)) return services[name];
+     if (serviceNames.has(name)) return {};
+     return undefined;
+   };
+   ctxObj.get = (name) => lookup(name);
+   // Oracle service reads are proxy-resolved context properties, never own
+   // data/accessor properties on the context target. Keeping them own here
+   // would both shadow live worker provisions and break scoped service-boundary
+   // code that legitimately inspects and temporarily shadows a service on its
+   // injected child context (the oracle permits exactly that ownership rule).
+   ctxObj.ctx = ctxObj;
+   return { ctxObj, dshHomePath, dshPath, services, serviceNames, lookup };
+ }
+ 
+ const rawEval = new Function('__scope', '__expr', 'with (__scope) { return eval(__expr); }');
+ 
+ function handleEval(params) {
+   const { expr, scope } = params;
+   const effectiveEnv = Object.assign({}, process.env, scope?.env ?? {});
+   const scopedProcess = makeScopedProcess(scope, effectiveEnv);
+   installBridgeProjections(scope);
+   hydrateBridgeLoaderEntries(scope);
+   configureBridgeLoaderBaseUrl(scope);
+   const { ctxObj } = makeContextView(scope, effectiveEnv);
+   if (configEvalAnchor !== null) ctxObj.baseUrl = pathToFileURL(configEvalAnchor).href;
+   const evalCtx = new Proxy(ctxObj, {
+     get(target, prop) {
+       if (typeof prop === 'string' && !(prop in target)) {
+@@ -6332,222 +6448,234 @@ async function handleActivate(params) {
+     if (loaderEntry.fiber) {
+       loaderEntry.fiber.state = FIBER_STATE.FAILED;
+       loaderEntry.fiber.uid = null;
+     }
+     await runDisposers(activation);
+     activationLoaderEntries.delete(activationId);
+     const err = new Error(error?.message ?? String(error));
+     err.__bridgeKind = 'apply';
+     err.stack = error?.stack;
+     throw err;
+   }
+ 
+   activation.committed = true;
+   activations.set(activationId, activation);
+   return {
+     activationId,
+     resolvedName,
+     declaredInject,
+     providedServices,
+     effectCount: activation.disposers.length,
+     logs: activation.logs.splice(0),
+     toolCaptures: activation.toolCaptures,
+     commandCaptures: activation.commandCaptures,
+     promptSectionCaptures: activation.promptSectionCaptures,
+     webRouteCaptures: activation.webRouteCaptures,
+     webIndexTapCaptures: activation.webIndexTapCaptures,
+     llmAdapterCaptures: activation.llmAdapterCaptures,
+     llmDirectoryCaptures: activation.llmDirectoryCaptures,
+     webUpgradeCaptures: activation.webUpgradeCaptures,
+   };
+ }
+ 
+ async function handleDispose(params) {
+   const { activationId } = params;
+   const activation = activations.get(activationId);
+   if (!activation) {
+     return { disposedEffects: 0, errors: [], logs: [] };
+   }
+   activations.delete(activationId);
+   activation.active = false;
+   markBridgeActivationDisposed(activationId);
+   return await runDisposers(activation);
+ }
+ 
+ // ---------------------------------------------------------------------------
+ // Tool callback invocation (Rust -> JS direction).
+ // ---------------------------------------------------------------------------
+ 
+ const activeInvocations = new Map();
+ 
+ async function handleInvokeCordisInspect({ invocationId, request }) {
+   const inspect = serviceRegistry.cordisInspect;
+   if (!inspect) throw new Error('Cordis inspection is unavailable');
+   if (request.kind === 'list') return { data: sanitizeJson(inspect.list()) };
+   if (request.kind !== 'query') throw new Error('unknown Cordis inspection operation');
+   const controller = new AbortController();
+   activeInvocations.set(invocationId, controller);
+   try {
+     const { platform, provider, method, input, agent } = request;
+     const result = await inspect.query(platform, provider, method, input, agent, controller.signal);
+     return { data: sanitizeJson(result) };
+   } catch (error) {
+     return { error: { message: error?.message ?? String(error), code: error?.code, name: error?.name } };
+   } finally {
+     activeInvocations.delete(invocationId);
+   }
+ }
+ async function handleInvoke(params) {
+   const { callbackId, invocationId, kind, args, exec, value } = params;
+   const definition = toolCallbacks.get(callbackId);
+   if (!definition) {
+     throw new Error(`unknown tool callback ${callbackId}: the registering plugin has been disposed or never mirrored`);
+   }
+   if (kind === 'render') {
+     if (typeof definition.output?.render !== 'function') {
+       return { content: null };
+     }
+     const content = definition.output.render(args, value);
+     return { content: sanitizeJson(content) };
+   }
++  if (kind === 'presentationMeta') {
++    return sanitizeJson(definition.output?.presentationMeta?.(args, value)) ?? null;
++  }
+   if (typeof definition.execute !== 'function') {
+     throw new Error(`tool callback ${callbackId} has no execute body`);
+   }
+   const controller = new AbortController();
+   if (invocationId) {
+     activeInvocations.set(invocationId, controller);
+   }
+   const deferredContexts = [];
+   let concludesTurn = false;
+   const facts = exec ?? {};
+   const token = typeof facts.token === 'number' ? Symbol(`tool-exec-${facts.token}`) : Symbol('tool-exec');
+   const parent = typeof facts.parent === 'number' ? Symbol(`tool-exec-${facts.parent}`) : undefined;
+   const execShim = Object.assign({}, facts, {
+     rootCallId: facts.rootCallId ?? facts.callId,
+     arguments: args,
+     token,
+     parent,
+     signal: controller.signal,
+     deferContext(context) {
+       deferredContexts.push(sanitizeJson(context));
+     },
+     concludeTurn() {
+       concludesTurn = true;
+     },
+   });
+   delete execShim.sessionId;
+   delete execShim.cwd;
++  delete execShim.captureFileIntents;
+   const invokeBody = async () => {
+     try {
+       const agentFacts = facts.agent ?? undefined;
+       let agent;
+       if (agentFacts && typeof agentFacts === 'object') {
+         const sessionFacts = agentFacts.session ?? {};
+         if (serviceOwners.get('agents') === 'bridge-projection' && agentFacts.scopeKey) {
+           const live = await hostServiceCall('agents/resolveToolAgent', {
+             agentId: agentFacts.id,
+             scopeKey: agentFacts.scopeKey,
+           });
+           if (!live) throw new Error('the calling agent is no longer live');
+           applyAgentFacts(live);
+           agent = mirrorAgent(live.id);
+           agent.session.id = sessionFacts.id;
+           agent.session.workingDirectory = sessionFacts.workingDirectory;
+           agent.session.header.id = sessionFacts.header?.id;
+         } else {
+           const session = Object.assign({}, sessionFacts);
++          session.requestContext = () => sessionFacts.requestContext ?? undefined;
+           agent = Object.assign({}, agentFacts, { session });
+         }
+         agent.session.requestHeader = () => sessionFacts.requestHeader ?? null;
+       }
+       controller.signal.throwIfAborted();
+       execShim.agent = agent;
+       const workingDirectory = invocationId && agent ? makeWorkingDirectoryProjection({ cwd: facts.cwd }) : undefined;
+       const result = await invocationContext.run(
+-        { invocationId, exec: execShim, workingDirectory, sandboxPolicy: params.sandboxPolicy },
++        { invocationId, exec: execShim, agentId: agent?.id, requestContext: facts.agent?.session?.requestContext ?? undefined,
++          workingDirectory, sandboxPolicy: params.sandboxPolicy, deepseekAuth: params.deepseekAuth,
++          captureFileIntents: facts.captureFileIntents },
+         () => definition.execute(args, execShim),
+       );
+       return {
+         value: sanitizeJson(result),
+         deferredContexts,
+         concludesTurn,
+       };
++    } catch (error) {
++      if (error?.name === 'SandboxEscalationError' && error.code === 'SANDBOX_ESCALATION_REJECTED') {
++        return { sandboxRejection: error.message };
++      }
++      throw error;
+     } finally {
+       if (invocationId) {
+         activeInvocations.delete(invocationId);
+       }
+     }
+   };
+   return await invokeBody();
+ }
+ 
+ async function handleInvokeCommand(params) {
+   const { callbackId, invocationId, facts } = params;
+   const record = commandCallbacks.get(callbackId);
+   if (!record || record.activation?.active === false) {
+     throw new Error(`unknown command callback ${callbackId}: the registering plugin has been disposed or never mirrored`);
+   }
+   const { definition } = record;
+   if (typeof definition.handler !== 'function') {
+     throw new Error(`command callback ${callbackId} has no handler`);
+   }
+   const controller = new AbortController();
+   if (invocationId) activeInvocations.set(invocationId, controller);
+   try {
+     const commandFacts = facts ?? {};
+     const invocation = {
+       commandId: commandFacts.commandId,
+       agent: commandFacts.agent,
+       rawInput: commandFacts.rawInput ?? '',
+       attachments: Object.freeze(Array.isArray(commandFacts.attachments) ? commandFacts.attachments : []),
+       signal: controller.signal,
+     };
+     const result = await activationContext.run(record.activation, () => definition.handler(invocation));
+     return sanitizeJson(result);
+   } finally {
+     if (invocationId) activeInvocations.delete(invocationId);
+   }
+ }
+ 
+ // ---------------------------------------------------------------------------
+ // Web route invocation (Rust -> JS direction).
+ //
+ // Mirrors the oracle's serveResource exchange: the request becomes a Fetch
+ // `Request` whose URL is the request target resolved against a placeholder
+ // origin, and the resource's Fetch `Response` is serialized back. Raw handler
+ // routes run against a synthetic node request/response pair whose buffered
+ // completion is the exchange outcome; streaming responses never finish and
+ // therefore cannot cross the bridge, exactly the migration host facade's
+ // buffered-response shape.
+ // ---------------------------------------------------------------------------
+ 
+ async function serializeWebRouteResponse(response) {
+   const headers = [];
+   if (response.headers && typeof response.headers.forEach === 'function') {
+     response.headers.forEach((value, name) => {
+       // Fetch Headers join set-cookie; the oracle keeps each line separate.
+       if (name === 'set-cookie' && typeof response.headers.getSetCookie === 'function') return;
+       headers.push([name, value]);
+     });
+     if (typeof response.headers.getSetCookie === 'function') {
+       for (const cookie of response.headers.getSetCookie()) {
+         headers.push(['set-cookie', cookie]);
+       }
+     }
+   }
+   let bodyBase64;
+   if (response.body !== null && response.body !== undefined) {
+     const buffer = Buffer.from(await response.arrayBuffer());
+     if (buffer.length > 0) bodyBase64 = buffer.toString('base64');
+   }
+   return {
+     status: response.status ?? 200,
+     statusText: typeof response.statusText === 'string' && response.statusText.length > 0 ? response.statusText : undefined,
+     headers,
+     bodyBase64,
+   };
+ }
+ 
+ // The oracle default bind is loopback and the host rejects wildcard binds;
+ // an explicit --host always arrives in the webStartup scope and overrides
+ // this default in installBridgeProjections.
+ let bridgeBindHost = '127.0.0.1';
+@@ -7247,161 +7375,161 @@ async function handleInvokePreStep(params) {
+       workerEvents.waterfall(agentEventReceiver(agent), 'agent/pre-step', payload, fallback));
+     if (session?.seq !== undefined) {
+       // Ensure worker session projections observed the complete suffix before
+       // any listener state is serialized back through the decision path.
+       session.seq = Math.max(session.seq, session.events.length);
+     }
+     return { decision: sanitizeJson(decision), inboxEdits: sanitizeJson(inboxEdits), promptSections: sanitizeJson(promptSections) };
+   } finally {
+     try {
+       await appends;
+     } finally {
+       if (typeof invocationId === 'string') activeInvocations.delete(invocationId);
+     }
+   }
+ }
+ 
+ async function handleAbortInvoke(params) {
+   const { invocationId, reason } = params;
+   const controller = activeInvocations.get(invocationId);
+   if (controller) {
+     try {
+       controller.abort(reason instanceof Error ? reason : new Error(typeof reason === 'string' ? reason : 'This operation was aborted'));
+     } catch {
+       controller.abort();
+     }
+   }
+   return {};
+ }
+ 
+ async function handleShutdown() {
+   const ids = Array.from(activations.keys()).reverse();
+   for (const id of ids) {
+     const activation = activations.get(id);
+     activations.delete(id);
+     if (activation) {
+       activation.active = false;
+       await runDisposers(activation);
+     }
+     activationLoaderEntries.delete(id);
+   }
+   return {};
+ }
+ 
+ const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
+ 
+ rl.on('line', async (line) => {
+   if (!line.trim()) return;
+   let req;
+   try {
+     req = JSON.parse(line);
+   } catch (error) {
+     writeRaw(JSON.stringify({ id: 0, ok: false, error: { kind: 'protocol', message: String(error) } }) + '\n');
+     return;
+   }
+   if (req.pushEvent) {
+     applyPushEvent(req.pushEvent);
+     return;
+   }
+   if (req.hostResult) {
+     settleHostInvocation(req.hostResult);
+     return;
+   }
+   if (req.serviceCall !== undefined && req.method === undefined) {
+     resolveServiceCall(req);
+     return;
+   }
+   const { id, method, params } = req;
+   try {
+     let result;
+     if (method === 'eval') {
+       result = handleEval(params);
+     } else if (method === 'inspect') {
+       result = await handleInspect(params);
+     } else if (method === 'activate') {
+       result = await handleActivate(params);
+     } else if (method === 'dispose') {
+       result = await handleDispose(params);
+     } else if (method === 'resolveAgentTools') {
+       const agent = mirrorAgent(params.agentId);
+       agent.routingKey = params.routingKey ?? undefined;
+-      result = await serviceRegistry.tools?.resolveRoute(agent, params.modelSelection) ?? [];
++      result = await serviceRegistry.tools?.resolveRoute(agent, params.modelSelection, params.deepseekAuth) ?? [];
+     } else if (method === 'invokePreStep') {
+       result = await handleInvokePreStep(params);
+     } else if (method === 'setWebAppUrl') {
+       webAppUrl = params.url;
+       result = null;
+     } else if (method === 'invoke') {
+       result = await handleInvoke(params);
+     } else if (method === 'invokeCordisInspect') {
+       result = await handleInvokeCordisInspect(params);
+     } else if (method === 'invokeCommand') {
+       result = await handleInvokeCommand(params);
+     } else if (method === 'invokeWebRoute') {
+       result = await handleInvokeWebRoute(params);
+     } else if (method === 'invokeWebUpgrade') {
+       result = await handleInvokeWebUpgrade(params);
+     } else if (method === 'invokeWebIndexTap') {
+       result = await handleInvokeWebIndexTap(params);
+     } else if (method === 'invokeLlmAdapter') {
+       result = await handleInvokeLlmAdapter(params);
+     } else if (method === 'abortInvoke') {
+       result = await handleAbortInvoke(params);
+     } else if (method === 'shutdown') {
+       result = await handleShutdown();
+       writeRaw(JSON.stringify({ id, ok: true, result }) + '\n');
+       process.exit(0);
+     } else {
+       throw new Error(`unknown bridge method: ${method}`);
+     }
+     writeRaw(JSON.stringify({ id, ok: true, result }) + '\n');
+   } catch (error) {
+     writeRaw(JSON.stringify({
+       id,
+       ok: false,
+       error: {
+         kind: error?.__bridgeKind ?? method,
+         message: error?.message ?? String(error),
+         stack: typeof error?.stack === 'string' ? error.stack : undefined,
+         specifier: error?.__bridgeSpecifier,
+       },
+     }) + '\n');
+   }
+ });
+ "#;
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+     use std::fs;
+     use std::sync::atomic::{AtomicUsize, Ordering};
+     use std::time::{SystemTime, UNIX_EPOCH};
+ 
+     #[tokio::test]
+     async fn cordis_inspect_calls_the_live_worker_registry() {
+         let bridge = NodeJsBridge::default();
+         let directory = probe_dir("inspect");
+         let plugin = directory.join("inspect.mjs");
+         fs::write(&plugin, r#"
+ export function apply(ctx) {
+   ctx.provide('cordisInspect', {
+     list() { return [{ id: 'live-provider' }]; },
+     async query(platform, provider, method, input, agent, signal) {
+       signal.throwIfAborted();
+       if (method !== 'read') {
+         throw Object.assign(new Error('Unknown method'), { code: 'INSPECT_METHOD_NOT_FOUND' });
+       }
+       return { platform, provider, input, agentId: agent.id };
+     },
+   });
+ }
+ "#).unwrap();
+         let activation = bridge.activate_plugin(
+             &JsPluginSpec::new("inspect", plugin.to_string_lossy().into_owned()),
+             &EvalScope::default(),
+         ).await.unwrap();
+         assert_eq!(bridge.invoke_cordis_inspect("inspect-test", json!({ "kind": "list" })).await.unwrap()["data"], json!([{ "id": "live-provider" }]));
+         let mut request = json!({
+             "kind": "query", "platform": "host", "provider": "live-provider", "method": "read", "input": 42,
+             "agent": { "id": "agent" },
+         });
+         let result = bridge.invoke_cordis_inspect("inspect-test", request.clone()).await.unwrap();
+@@ -7769,160 +7897,187 @@ try {
+   const scopedConsumer = 'data:text/javascript,' + encodeURIComponent(`
+     export function apply(ctx, config) {
+       if (ctx.presetService !== config.value || ctx.get('presetService') !== config.value)
+         throw new Error('consumer observed another preset service');
+       if (ctx.commands.find(undefined, 'preset-test')?.description !== config.value)
+         throw new Error('consumer observed another preset command');
+     }
+   `);
+   const publish = (id, specifier, key, value) => handleActivate({
+     activationId: id, id, specifier, config: { value },
+     scope: {
+       ...scope,
+       services: key === undefined ? {} : { agentPresetRoutingScope: key },
+       serviceNames: ['commands'],
+     },
+   });
+   await publish('global-test', scopedPlugin, undefined, 'global');
+   const firstPreset = await publish('preset-first', scopedPlugin, 1, 'first');
+   const firstFiber = activations.get('preset-first').loaderEntry.fiber;
+   const rootFiber = firstFiber.parent.fiber;
+   if (rootFiber.parent.fiber !== rootFiber) throw new Error('bridge fiber ancestry has no root');
+   await publish('preset-second', scopedPlugin, 2, 'second');
+   await publish('preset-consumer', scopedConsumer, 2, 'second');
+   const callbackId = firstPreset.commandCaptures[0].callbackId;
+   if (await handleInvokeCommand({ callbackId }) !== 'first') throw new Error('wrong preset callback');
+   await handleDispose({ activationId: 'preset-first' });
+   try {
+     firstFiber.assertActive();
+     throw new Error('disposed fiber remained active');
+   } catch (error) {
+     if (error.code !== 'INACTIVE_EFFECT') throw error;
+   }
+   if (commandCallbacks.has(callbackId) || presetScopes.has(1)) throw new Error('disposed preset leaked');
+   serviceRegistry.tools = makeToolsProjection();
+   serviceRegistry.systemPrompt = makeSystemPromptProjection();
+   let disposedAgent;
+   const stopCreated = registerEventListener('agent/created', ({ agent }) =>
+     agent.ctx.inject(['systemPrompt', 'tools'], ({ systemPrompt, tools }) => {
+       systemPrompt.section({
+         name: 'context:file-reference', order: 900,
+         text: () => tools.get('read') ? 'reference prompt' : '',
+         retirement: 'reference prompt retired',
+       });
+     }));
+   const stopDisposed = registerEventListener('agent/disposed', ({ agent }) => { disposedAgent = agent; });
+   applyAgentSnapshot([{ id: 'agent-fiber-test' }]);
+   const announced = mirrorAgent('agent-fiber-test');
+   await announceAgent(announced);
+   const sectionsFor = async (scope) => (await serviceRegistry.systemPrompt.assemble({ scope })).sections;
+   if ((await sectionsFor(announced))[0]?.text !== '' || (await sectionsFor(2)).length !== 0) {
+     throw new Error('file-reference prompts must be local and require read');
+   }
+   const removeRead = serviceRegistry.tools.register({ name: 'read' });
+   const section = (await sectionsFor(announced))[0];
+   if (section?.text !== 'reference prompt' || section?.retire !== undefined) {
+     throw new Error('file-reference prompt did not follow read availability');
+   }
+   removeRead();
+   const agents = makeAgentsProjection();
+   const removeSearch = serviceRegistry.tools.register({ name: 'web_search' }, {
+     when: async ({ agent, modelSelection }) => {
+       await Promise.resolve();
+       const initiator = agents.currentInitiator();
+       return initiator === agent && initiator.session.requestContext()?.provider === modelSelection.provider
+         && modelSelection.provider === 'ready-route';
+     },
+   });
+   const tools = serviceRegistry.tools;
+   const other = mirrorAgent('other-readiness-test');
+   if (!sameJson(await tools.resolveRoute(announced, { provider: 'unready-route' }), ['web_search'])
+       || tools.has('web_search', announced)
+       || (await tools.resolveRoute(other, { provider: 'ready-route' })).length !== 0
+       || !tools.has('web_search', other)
+       || tools.has('web_search', announced)
+       || (await tools.resolveRoute(announced, { provider: 'ready-route' })).length !== 0
+       || !tools.has('web_search', announced)
+       || agents.currentInitiator() !== undefined) {
+     throw new Error('conditional tools must follow each agent’s selected route');
+   }
+   removeSearch();
++  installBridgeProjections({ serviceNames: ['deepseekAuth'], services: {} });
++  const auth = serviceRegistry.deepseekAuth;
++  const removeDeepSeekProbe = tools.register({ name: 'deepseek-probe' }, {
++    when: ({ modelSelection }) => {
++      const request = { consumer: 'test', route: modelSelection.provider,
++        billing: 'auto', accepts: ['api-key', 'account'], destination: { path: '/search' } };
++      const candidates = auth.candidates(request);
++      if (candidates[0]?.endpoint !== 'https://official.example/search'
++          || candidates[0]?.reference !== 'TEST_KEY'
++          || auth.candidates({ ...request, destination: { url: 'https://other.example/search' } }).length !== 0
++          || auth.candidates({ ...request, destination: { url: 'https://other.example/search' },
++            connections: { 'api-key': { baseURL: 'https://other.example' } } })[0]?.reference !== 'DEEPSEEK_API_KEY') {
++        throw new Error('DeepSeek request lost its snapshot binding or override');
++      }
++      return candidates.length === 1;
++    },
++  });
++  const bindings = { 'api-key': { origin: 'https://official.example', reference: 'TEST_KEY' },
++    account: { origin: 'https://account.example' } };
++  const [official, otherRoute] = await Promise.all([
++    tools.resolveRoute(announced, { provider: 'official' }, { route: 'official', kind: 'api-key', bindings }),
++    tools.resolveRoute(other, { provider: 'nim' }, { route: 'nim', kind: null, bindings }),
++  ]);
++  if (official.length !== 0 || !sameJson(otherRoute, ['deepseek-probe'])) {
++    throw new Error('DeepSeek projection must isolate concurrent route snapshots');
++  }
++  removeDeepSeekProbe();
+   const agentFiber = mirrorAgent('agent-fiber-test').ctx.fiber;
+   agentFiber.assertActive();
+   const session = applySessionEventsToMirror('agent-fiber-test', { sessionCwd: '/session/workspace' });
+   if (session.header.cwd !== '/session/workspace') throw new Error('native session cwd was not mirrored');
+   const defaults = { mode: 'read-only', workspaceRoot: '/default', additionalWritableRoots: [] };
+   installBridgeProjections({
+     serviceNames: ['sandboxPolicy'],
+     services: { sandboxPolicyDefaults: defaults },
+   });
+   const sandbox = serviceRegistry.sandboxPolicy;
+   const standing = { mode: 'workspace-write', workspaceRoot: '/session/workspace',
+     additionalWritableRoots: ['/granted'], sessionId: session.id };
+   await invocationContext.run({ sandboxPolicy: standing }, async () => {
+     await Promise.resolve();
+     if (!sameJson(sandbox.resolve({ session }), standing)
+         || sandbox.resolve({ session, mode: 'danger-full-access' }).mode !== 'danger-full-access'
+         || sandbox.resolve({ session }).mode !== 'workspace-write'
+         || !sameJson(sandbox.resolve(), defaults)) {
+       throw new Error('the per-call sandbox policy must not mutate the standing policy');
+     }
+     try {
+       sandbox.resolve({ session: { id: 'different-session' } });
+       throw new Error('another session received the per-call policy');
+     } catch (error) {
+       if (error.message !== 'native sandbox policy snapshot unavailable for the calling session') throw error;
+     }
+   });
+   mirrorSessionFacts('agent-fiber-test', { delegationDepth: 1 });
+   if (session.header.cwd !== '/session/workspace') throw new Error('mirrored session cwd was lost');
+   if (session.header.delegationDepth !== 1 || mirrorAgent('agent-fiber-test').options === undefined) {
+     throw new Error('delegation depth must be readable from the agent mirror');
+   }
+   applyAgentSnapshot([{ id: 'agent-fiber-test' }, { id: 'child-fiber-test', isSubagent: true }]);
+   applySubagentSnapshot({ children: [{
+     childId: 'child-fiber-test', parentId: 'agent-fiber-test', rootId: 'agent-fiber-test',
+   }] });
+   const subagents = makeSubagentsProjection();
+   if (subagents.namesOf(mirrorAgent('agent-fiber-test')).self !== 'lead'
+       || !sameJson(subagents.namesOf(mirrorAgent('child-fiber-test')), { self: 'child-fiber-test', parent: 'lead' })) {
+     throw new Error('subagent names must be resolved synchronously from the mirror');
+   }
+   const snapshot = { providers: [{ name: 'spawn', capabilities: { depthLimit: true } }], maxActive: 8, maxDepth: 1 };
+   applySubagentSnapshot(snapshot);
+   const provider = subagents.getProvider('spawn');
+   applySubagentSnapshot(JSON.parse(JSON.stringify(snapshot)));
+   if (provider === undefined || provider !== subagents.getProvider('spawn')
+       || subagents.resolveMaxDepth() !== 1 || subagents.resolveMaxDepth('provider-managed') !== undefined
+       || subagents.maxActiveSubagents !== 8) {
+     throw new Error('subagent providers must retain their identity across mirror updates');
+   }
+   applySubagentSnapshot({});
+   applyAgentSnapshot([]);
+   if ((await sectionsFor(announced)).length !== 0 || disposedAgent === undefined) {
+     throw new Error('the removed agent must dispose its prompt and publish its disposal');
+   }
+   stopCreated();
+   stopDisposed();
+   try {
+     agentFiber.assertActive();
+     throw new Error('removed agent fiber remained active');
+   } catch (error) {
+     if (error.code !== 'INACTIVE_EFFECT') throw error;
+   }
+   await publish('preset-consumer-after-disposal', scopedConsumer, 2, 'second');
+   await handleDispose({ activationId: 'preset-second' });
+   await publish('preset-consumer-global-fallback', scopedConsumer, 2, 'global');
+ 
+   await handleActivate({
+     activationId: 'activation-memory-test',
+     id: 'activation-memory-test',
+     specifier: waitingSpecifier,
+     config: {},
+     scope,
+   });
+   if (pendingInjects.filter((pending) => pending.activationId === 'activation-memory-test').length !== 2) {
+     throw new Error('root and nested inject waits were not registered');
+   }
+   await handleDispose({ activationId: 'activation-memory-test' });
+   if (pendingInjects.some((pending) => pending.activationId === 'activation-memory-test')) {
+     throw new Error('disposed activation inject waits remained registered');
+diff --git a/rust/crates/core/tools/src/units/u022a/js_mirror.rs b/rust/crates/core/tools/src/units/u022a/js_mirror.rs
+index 8aa82fb88..e3fb66e9f 100644
+--- a/rust/crates/core/tools/src/units/u022a/js_mirror.rs
++++ b/rust/crates/core/tools/src/units/u022a/js_mirror.rs
+@@ -1,385 +1,408 @@
+ //! Mirror of captured legacy-JS tool registrations into the canonical native
+ //! [`ToolRegistry`].
+ //!
+ //! In the TypeScript oracle, tool plugins call `ctx.tools.register` against
+ //! the live registry service during `apply`. In the hybrid runtime those
+ //! plugins execute inside the isolated Node compatibility worker, so the
+ //! worker projects the registration surface, captures each oracle
+ //! `defineTool` projection verbatim, and keeps the execute/render closures
+ //! live in-process. This module is the native half of that seam: every capture
+ //! becomes one canonical [`ToolDefinition`] whose execute body dispatches
+ //! back into the worker through the bridge, preserving the oracle's
+ //! validation, execution, and rendering behavior byte-for-byte because the
+ //! same JavaScript closures perform them.
+ 
++use std::future::Future;
+ use std::sync::{
+     Arc,
+     atomic::{AtomicUsize, Ordering},
+ };
+ 
+ use dsh_cordis::js_bridge::{
+-    JsBridge, JsToolCapture, JsToolExecFacts, JsToolInvocationHost, JsToolMirror,
++    JsBridge, JsBridgeError, JsToolCapture, JsToolExecFacts, JsToolInvocationHost, JsToolMirror,
+ };
+ use dsh_core_agent::Agent;
+ use dsh_prelude::{
+     serde_json::{self, Value},
+     tokio,
+ };
+ 
+ use dsh_prelude::async_trait;
+ use dsh_session_working_directory::units::u030c::{
+     AgentFacade, HostFsFacade, LiveWorkingDirectoryAgent, WorkingDirectoryConfig,
+     WorkingDirectoryService,
+ };
+ 
+ use super::ToolRegistry;
+ use dsh_core_scope::units::u041a::ScopeKey;
+ use crate::units::u022b::{
+-    BoxFuture, HarnessError, TOOL_ABORTED, ToolDefinition, ToolOutputDefinition, ToolSignal,
++    BoxFuture, HarnessError, PresentationMetaFn, TOOL_ABORTED, ToolDefinition, ToolOutputDefinition, ToolSignal,
+ };
+ 
+ pub type ToolEventHandler = Arc<
+     dyn Fn(Arc<Agent>, ToolSignal, String, Value) -> BoxFuture<'static, Result<Value, String>>
+         + Send
+         + Sync,
+ >;
+ 
++pub type FileIntentHandler = Arc<dyn Fn(Arc<Agent>, String) -> BoxFuture<'static, ()> + Send + Sync>;
++
+ /// Native mirror sink bound to one [`ToolRegistry`].
+ pub struct ToolRegistryMirror {
+     registry: ToolRegistry,
+     registrations: Arc<AtomicUsize>,
+     working_directory: Arc<WorkingDirectoryService>,
+ }
+ 
+ impl ToolRegistryMirror {
+     pub fn new(registry: ToolRegistry) -> Arc<Self> {
+         let launch_directory = std::env::current_dir()
+             .expect("launch directory must resolve for the working-directory service")
+             .to_string_lossy()
+             .into_owned();
+         let service_directory = launch_directory.clone();
+         let working_directory = WorkingDirectoryService::new(
+             Arc::new(HostFsFacade),
+             WorkingDirectoryConfig {
+                 default_directory: Some(service_directory),
+             },
+             move || launch_directory,
+             None,
+         )
+         .expect("absolute launch directory constructs the working-directory service");
+         Arc::new(Self {
+             registry,
+             registrations: Arc::new(AtomicUsize::new(0)),
+             working_directory,
+         })
+     }
+ 
+     /// Number of live mirrored registrations, exposed for interop diagnostics.
+     pub fn mirrored_count(&self) -> usize {
+         self.registrations.load(Ordering::Relaxed)
+     }
+ }
+ 
+ struct MirrorToolInvocationHost {
+     working_directory: Arc<WorkingDirectoryService>,
+     agent: Arc<dyn AgentFacade>,
+     live_agent: Arc<Agent>,
+     signal: ToolSignal,
+     events: Option<ToolEventHandler>,
++    file_intent: Option<FileIntentHandler>,
+ }
+ 
+ #[async_trait]
+ impl JsToolInvocationHost for MirrorToolInvocationHost {
+     async fn invoke_service(
+         &self,
+         service: &str,
+         method: &str,
+         args: Value,
+     ) -> Result<Value, String> {
++        if service == "filesystem" && method == "captureIntent" {
++            if let (Some(handler), Some(path)) = (&self.file_intent, args.as_str()) {
++                handler(self.live_agent.clone(), path.to_owned()).await;
++            }
++            return Ok(Value::Null);
++        }
+         if service == "waterfall" {
+             return match &self.events {
+                 Some(handler) => {
+                     handler(self.live_agent.clone(), self.signal.clone(), method.to_owned(), args)
+                         .await
+                 }
+                 None => Ok(Value::Null),
+             };
+         }
+         if service != "workingDirectory" {
+             return Err(format!("unsupported native service projection {service}"));
+         }
+         match method {
+             "ensure" => self
+                 .working_directory
+                 .ensure(self.agent.clone(), None)
+                 .await
+                 .map(Value::String)
+                 .map_err(|error| error.message),
+             "set" => {
+                 let Some(path) = args.get("path").and_then(Value::as_str) else {
+                     return Err("workingDirectory.set requires a string path".to_owned());
+                 };
+                 self.working_directory
+                     .set(self.agent.clone(), path, None)
+                     .await
+                     .map(Value::String)
+                     .map_err(|error| error.message)
+             }
+             _ => Err(format!(
+                 "unsupported workingDirectory method projection {method}"
+             )),
+         }
+     }
+ }
+ 
+ fn execute_error(message: String) -> HarnessError {
+     HarnessError::named("HarnessError", message, "JS_TOOL_INVOCATION_FAILED")
+ }
+ 
++fn dispatch_projection(
++    invoke: impl Future<Output = Result<Value, JsBridgeError>> + Send + 'static,
++) -> Result<Value, HarnessError> {
++    let invoke = async move { invoke.await.map_err(|error| execute_error(error.to_string())) };
++    match tokio::runtime::Handle::try_current() {
++        Ok(handle) if matches!(handle.runtime_flavor(), tokio::runtime::RuntimeFlavor::MultiThread) => {
++            tokio::task::block_in_place(|| handle.block_on(invoke))
++        }
++        _ => std::thread::spawn(move || {
++            let runtime = tokio::runtime::Builder::new_current_thread()
++                .enable_all()
++                .build()
++                .map_err(|error| execute_error(format!("render runtime failed: {error}")))?;
++            runtime.block_on(invoke)
++        })
++        .join()
++        .map_err(|_| execute_error("render dispatch thread panicked".to_owned()))?,
++    }
++}
++
+ impl JsToolMirror for ToolRegistryMirror {
+     fn mirror_tool(
+         &self,
+         capture: &JsToolCapture,
+         bridge: Arc<dyn JsBridge>,
+     ) -> Result<Box<dyn FnOnce() + Send>, String> {
+         let callback_id = capture.callback_id.clone();
+         let execute_bridge = bridge.clone();
+         let execute_callback = callback_id.clone();
+         let mirror_working_directory = self.working_directory.clone();
+         let event_handler = self.registry.mirrored_event_handler.clone();
++        let intent_handler = self.registry.mirrored_file_intent.clone();
+         let execute = move |args: Value, exec: crate::units::u022b::ToolRunContext| {
+             let bridge = execute_bridge.clone();
+             let callback_id = execute_callback.clone();
+             let mirror_working_directory = mirror_working_directory.clone();
+             let events = event_handler.read().expect("tool event handler lock poisoned").clone();
++            let file_intent = intent_handler.read().expect("file intent handler lock poisoned").clone();
+             Box::pin(async move {
+                 if exec.signal().aborted() {
+                     return Err(HarnessError::abort(
+                         "tool call aborted before dispatch",
+                         "ABORTED_BEFORE_DISPATCH",
+                     ));
+                 }
+                 let invocation_id = uuid::Uuid::new_v4().to_string();
++                let capture_file_intents = file_intent.is_some() && exec.agent.is_some();
+                 let mut invocation_host: Option<Arc<dyn JsToolInvocationHost>> = None;
+                 let (agent, session_id, cwd) = if let Some(agent) = exec.agent.as_ref() {
+                     let session = agent.session();
+                     let header = session.header();
+                     let session_id = header.id.as_str().to_owned();
+                     let facade_agent = LiveWorkingDirectoryAgent::new(agent.clone()).into_facade();
+                     let facade_session = facade_agent.session();
+                     let projected_cwd = mirror_working_directory.get(&facade_session);
+                     invocation_host = Some(Arc::new(MirrorToolInvocationHost {
+                         working_directory: mirror_working_directory.clone(),
+                         agent: facade_agent,
+                         live_agent: agent.clone(),
+                         signal: exec.signal().clone(),
+                         events,
++                        file_intent,
+                     }));
+                     (
+                         Some(serde_json::json!({
+                             "id": agent.id().as_str(),
+                             "scopeKey": agent.scope_key().id().to_string(),
+                             "session": {
+                                 "id": session_id,
+                                 "workingDirectory": projected_cwd,
++                                "requestContext": session.request_context().ok().flatten(),
+                                 "header": {
+                                     "id": session_id,
+                                     "cwd": header.cwd,
+                                 }
+                             }
+                         })),
+                         Some(session_id),
+                         Some(projected_cwd),
+                     )
+                 } else {
+                     (None, None, None)
+                 };
+                 let facts = JsToolExecFacts {
+                     call_id: Some(exec.call_id.clone()),
+                     root_call_id: Some(exec.root_call_id.clone()),
+                     name: Some(exec.name.clone()),
+                     schema: exec
+                         .schema
+                         .as_ref()
+                         .map(|schema| serde_json::to_value(schema).unwrap_or(Value::Null)),
+                     arguments: Some(args.clone()),
+                     parent: exec.parent,
+                     token: Some(exec.token),
+                     agent,
+                     session_id,
+                     cwd,
++                    capture_file_intents,
+                 };
+                 crate::trace::tool_chain_trace(
+                     "mirror_invoke_start",
+                     dsh_prelude::serde_json::json!({
+                         "callback_id": callback_id.clone(),
+                         "invocation_id": invocation_id.clone(),
+                         "call_id": exec.call_id.clone(),
+                         "args": args.clone(),
+                     }),
+                 );
+                 let signal = exec.signal();
+                 let invoke =
+                     bridge.invoke_tool(&callback_id, &invocation_id, args, facts, invocation_host);
+                 tokio::select! {
+                     outcome = invoke => {
+                         let outcome = outcome.map_err(|error| execute_error(error.to_string()));
+                         crate::trace::tool_chain_trace(
+                             "mirror_invoke_outcome",
+                             dsh_prelude::serde_json::json!({
+                                 "callback_id": callback_id.clone(),
+                                 "invocation_id": invocation_id.clone(),
+                                 "ok": outcome.is_ok(),
+                                 "value": outcome.as_ref().ok().map(|outcome| outcome.value.clone()),
+                                 "error": outcome.as_ref().err().map(|error| error.message.clone()),
+                             }),
+                         );
+-                        Ok(outcome?.value)
++                        let outcome = outcome?;
++                        if let Some(message) = outcome.sandbox_rejection {
++                            Err(HarnessError::named("SandboxEscalationError", message, "SANDBOX_ESCALATION_REJECTED"))
++                        } else {
++                            Ok(outcome.value)
++                        }
+                     }
+                     _ = signal.wait() => {
+                         let abort_bridge = bridge.clone();
+                         let abort_id = invocation_id.clone();
+                         tokio::spawn(async move {
+                             let _ = abort_bridge.abort_invocation(&abort_id, None).await;
+                         });
+                         Err(HarnessError::abort("tool call aborted", TOOL_ABORTED))
+                     }
+                 }
+             }) as crate::units::u022b::BoxFuture<'static, Result<Value, HarnessError>>
+         };
+ 
+         let render_bridge = bridge.clone();
+         let render_callback = callback_id.clone();
+         let render = move |args: &Value, value: &Value| {
+             // The oracle render surface is synchronous, while the bridge transport is
+             // async. Render can execute on a Tokio worker inside the tool batcher, so
+             // use block_in_place and the owning runtime when available: the worker's
+             // stdout reader must remain scheduled while this thread waits. The thread
+             // fallback only serves render calls made outside a runtime.
+-            let invoke = {
+-                let args = args.clone();
+-                let value = value.clone();
+-                let bridge = render_bridge.clone();
+-                let callback_id = render_callback.clone();
+-                async move {
+-                    bridge
+-                        .render_tool(&callback_id, args, value)
+-                        .await
+-                        .map_err(|error| execute_error(error.to_string()))
+-                }
+-            };
+-            let content = match tokio::runtime::Handle::try_current() {
+-                Ok(handle)
+-                    if matches!(
+-                        handle.runtime_flavor(),
+-                        tokio::runtime::RuntimeFlavor::MultiThread
+-                    ) =>
+-                {
+-                    tokio::task::block_in_place(|| handle.block_on(invoke))?
+-                }
+-                _ => std::thread::spawn(move || {
+-                    let runtime = tokio::runtime::Builder::new_current_thread()
+-                        .enable_all()
+-                        .build()
+-                        .map_err(|error| {
+-                            execute_error(format!("render runtime failed: {error}"))
+-                        })?;
+-                    runtime.block_on(invoke)
+-                })
+-                .join()
+-                .map_err(|_| execute_error("render dispatch thread panicked".to_owned()))??,
+-            };
++            let (args, value) = (args.clone(), value.clone());
++            let bridge = render_bridge.clone();
++            let callback_id = render_callback.clone();
++            let content =
++                dispatch_projection(async move { bridge.render_tool(&callback_id, args, value).await })?;
+             serde_json::from_value(content)
+                 .map_err(|error| execute_error(format!("malformed render content: {error}")))
+         };
++        let presentation_meta = capture.has_presentation_meta.then(|| {
++            let bridge = bridge.clone();
++            let callback_id = callback_id.clone();
++            Arc::new(move |args: &Value, value: &Value| {
++                let (args, value) = (args.clone(), value.clone());
++                let bridge = bridge.clone();
++                let callback_id = callback_id.clone();
++                dispatch_projection(async move { bridge.project_tool_meta(&callback_id, args, value).await })
++            }) as Arc<PresentationMetaFn>
++        });
+ 
+         let definition = ToolDefinition {
+             name: capture.name.clone(),
+             description: capture.description.clone(),
+             parameters: capture.parameters.clone(),
+             defer_loading: capture.defer_loading,
+             timeout_ms: capture.timeout_ms,
+             output: ToolOutputDefinition {
+                 schema: capture.output_schema.clone(),
+                 render: Arc::new(render),
+-                presentation_meta: None,
++                presentation_meta,
+             },
+             execute: Arc::new(execute),
+             project_content: None,
+             finalize_content: None,
+             is_concurrency_safe: None,
+             present_call: None,
+             present_result: None,
+         };
+         let definition = Arc::new(definition);
+         let registration = match capture.routing_key {
+             Some(id) => self.registry.register_scoped(ScopeKey::from_routing_id(id), definition),
+             None => self.registry.register(definition),
+         }
+         .map_err(|error| error.message)?;
+         let count = self.registrations.clone();
+         count.fetch_add(1, Ordering::Relaxed);
+         Ok(Box::new(move || {
+             drop(registration);
+             count.fetch_sub(1, Ordering::Relaxed);
+         }))
+     }
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+     use crate::units::u022a::ToolRegistry;
+     use dsh_cordis::js_bridge::{JsBridgePlugin, JsBridgeProvider, JsPluginSpec, NodeJsBridge};
+     use dsh_cordis::{Context, Plugin, Runtime};
+     use dsh_prelude::async_trait;
+     use dsh_prelude::serde_json::json;
+     use std::path::PathBuf;
+     use std::sync::atomic::{AtomicUsize, Ordering};
+ 
+     fn temp_dir(label: &str) -> PathBuf {
+         static COUNTER: AtomicUsize = AtomicUsize::new(0);
+         let nonce = COUNTER.fetch_add(1, Ordering::Relaxed);
+         let ts = std::time::SystemTime::now()
+             .duration_since(std::time::UNIX_EPOCH)
+             .unwrap()
+             .as_nanos();
+         let dir = std::env::temp_dir().join(format!("dsh-js-mirror-{label}-{ts}-{nonce}"));
+         std::fs::create_dir_all(&dir).unwrap();
+         dir
+     }
+ 
+     struct MirrorProvider {
+         mirror: Arc<ToolRegistryMirror>,
+     }
+ 
+     #[async_trait]
+     impl Plugin for MirrorProvider {
+         fn name(&self) -> &'static str {
+             "mirror-provider"
+         }
+ 
+         async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
+             let mirror: Arc<dyn dsh_cordis::js_bridge::JsToolMirror> = self.mirror.clone();
+             ctx.provide(
+                 dsh_cordis::js_bridge::JS_TOOL_MIRROR_SERVICE_KEY,
+                 Arc::new(dsh_cordis::js_bridge::JsToolMirrorService(mirror)),
+             )?;
+             Ok(())
+         }
+     }
+ 
+     struct NativeToolsPresence;
+ 
+     #[async_trait]
+     impl Plugin for NativeToolsPresence {
+         fn name(&self) -> &'static str {
+             "native-tools-presence"
+         }
+ 
+         async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
+             // The worker installs its capture projection when the scope
+             // service names include `tools`/`systemPrompt`; presence on the
+             // native context is what the inject gate consumes.
+             ctx.provide("loader", Arc::new(0_u8))?;
+             ctx.provide("tools", Arc::new(0_u8))?;
+@@ -440,225 +463,259 @@ export async function apply(ctx, config) {
+     description: config.label,
+     parameters: { type: 'object' },
+     output: { schema: {} },
+     execute: () => config.label,
+   });
+   if (await ctx.tools.execute({}) !== config.label) throw new Error('wrong executor');
+   try {
+     ctx.tools.setExecutor({ execute: async () => 'duplicate' });
+     throw new Error('accepted duplicate executor');
+   } catch (error) {
+     if (!error.message.startsWith('Only one tool executor')) throw error;
+   }
+   if (config.retire) {
+     dispose();
+     try {
+       await ctx.tools.execute({});
+       throw new Error('retired executor fell back to root');
+     } catch (error) {
+       if (error.message !== 'Tool executor is unavailable') throw error;
+     }
+   }
+ }
+ "#,
+         )
+         .unwrap();
+         let registry = ToolRegistry::new();
+         let mirror = ToolRegistryMirror::new(registry.clone());
+         let mut runtime = Runtime::new();
+         runtime
+             .mount(&JsBridgeProvider::new(Arc::new(NodeJsBridge::default())))
+             .await
+             .unwrap();
+         runtime.mount(&NativeToolsPresence).await.unwrap();
+         runtime.mount(&MirrorProvider { mirror: mirror.clone() }).await.unwrap();
+         let first = ScopeKey::new();
+         let second = ScopeKey::new();
+         for (name, scope, retire) in [
+             ("root", None, false),
+             ("first", Some(first), false),
+             ("second", Some(second), true),
+         ] {
+             let mut eval = EvalScope::default();
+             if let Some(scope) = scope {
+                 eval = eval.with_service("agentPresetRoutingScope", json!(scope.id()));
+             }
+             let spec = JsPluginSpec::new(name, "./preset-tool.mjs")
+                 .with_base_url(dir.to_string_lossy().into_owned())
+                 .with_config(json!({"label": name, "retire": retire}));
+             runtime.mount(&JsBridgePlugin::new(spec).with_scope(eval)).await.unwrap();
+             assert_eq!(registry.get("echo", scope).unwrap().description, name);
+         }
+         assert_eq!(mirror.mirrored_count(), 3);
+         runtime.shutdown().await;
+         assert_eq!(mirror.mirrored_count(), 0);
+         assert!(registry.get("echo", Some(first)).is_none());
+         std::fs::remove_dir_all(dir).unwrap();
+     }
+ 
+     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+     async fn captured_js_tool_invokes_through_native_registry() {
+         let dir = temp_dir("invoke");
+         std::fs::write(
+             dir.join("oracle-tool.mjs"),
+             r#"
+ export const name = 'oracle-tool';
+ export const inject = ['tools'];
+ export function apply(ctx) {
+   ctx.tools.register({
+     name: 'oracle_echo',
+     description: 'Echo the input value back through the oracle closure.',
+     parameters: {
+       type: 'object',
+       properties: { text: { type: 'string' } },
+       required: ['text'],
+     },
+     output: {
+       schema: { type: 'object', additionalProperties: true },
+       render(args, value) {
+         return [{ type: 'text', text: `rendered:${value.echo}` }];
+       },
++      presentationMeta(args, value) {
++        return { input: args.text, output: value.echo };
++      },
+     },
+     async execute(args, exec) {
+       if (args.text === 'boom') throw new Error('oracle failure');
++      if (args.text === 'reject') {
++        throw Object.assign(new Error('Sandbox escalation declined.'), {
++          name: 'SandboxEscalationError', code: 'SANDBOX_ESCALATION_REJECTED',
++        });
++      }
+       return { echo: args.text, callId: exec.callId ?? null };
+     },
+   });
+ }
+ "#,
+         )
+         .unwrap();
+ 
+         let registry = ToolRegistry::new();
+         let mirror = ToolRegistryMirror::new(registry.clone());
+ 
+         let mut runtime = Runtime::new();
+         let bridge = Arc::new(NodeJsBridge::default());
+         runtime
+             .mount(&JsBridgeProvider::new(bridge.clone()))
+             .await
+             .unwrap();
+         runtime.mount(&NativeToolsPresence).await.unwrap();
+         runtime
+             .mount(&MirrorProvider {
+                 mirror: mirror.clone(),
+             })
+             .await
+             .unwrap();
+ 
+         let spec = JsPluginSpec::new("oracle-tool", "./oracle-tool.mjs")
+             .with_base_url(dir.to_string_lossy().into_owned());
+         runtime.mount(&JsBridgePlugin::new(spec)).await.unwrap();
+ 
+         assert_eq!(mirror.mirrored_count(), 1);
+         let definition = registry
+             .get("oracle_echo", None)
+             .expect("mirrored tool visible natively");
+         assert_eq!(
+             definition.description,
+             "Echo the input value back through the oracle closure."
+         );
+ 
+         // Execute through the canonical definition surface: the oracle JS
+         // closure runs in the worker and its value crosses back losslessly.
+         let input = crate::units::u022b::ToolExecutionInput::root(
+             "test-call",
+             "oracle_echo",
+             json!({ "text": "hello-interop" }),
+             crate::units::u022b::ToolSignal::new(),
+         );
+         let token = crate::units::u022b::contracts::create_execution_token();
+         let exec = crate::units::u022b::ToolRunContext::from_input(&input, token);
+         let value = (definition.execute)(json!({ "text": "hello-interop" }), exec)
+             .await
+             .expect("execution succeeds");
+         assert_eq!(value["echo"], json!("hello-interop"));
+         assert_eq!(value["callId"], json!("test-call"));
+ 
+         // Rendering dispatches into the worker as well.
+         let content = (definition.output.render)(&json!({ "text": "x" }), &json!({ "echo": "rv" }))
+             .expect("render succeeds");
+         let text = match &content[0] {
+             dsh_llm_llm::units::u085b::ContentBlock::Text { text, .. } => text.clone(),
+             _ => panic!("expected text content"),
+         };
+         assert_eq!(text, "rendered:rv");
++        let meta = (definition.output.presentation_meta.as_ref().expect("metadata projection"))(
++            &json!({ "text": "hello-interop" }),
++            &value,
++        )
++        .expect("metadata projects");
++        assert_eq!(meta, json!({ "input": "hello-interop", "output": "hello-interop" }));
++
++        for (input_text, code, message) in [
++            ("reject", "SANDBOX_ESCALATION_REJECTED", "Sandbox escalation declined."),
++            ("boom", "JS_TOOL_INVOCATION_FAILED", "JS bridge transport error: tool invocation failed: oracle failure"),
++        ] {
++            let args = json!({ "text": input_text });
++            let input = crate::units::u022b::ToolExecutionInput::root(
++                "test-failure",
++                "oracle_echo",
++                args.clone(),
++                crate::units::u022b::ToolSignal::new(),
++            );
++            let exec = crate::units::u022b::ToolRunContext::from_input(
++                &input,
++                crate::units::u022b::contracts::create_execution_token(),
++            );
++            let error = (definition.execute)(args, exec).await.expect_err("tool fails");
++            assert_eq!(error.code.as_deref(), Some(code));
++            assert_eq!(error.message, message);
++        }
+ 
+         runtime.shutdown().await;
+         // After disposal the callback is gone; the registry entry fails loud
+         // rather than serving stale behavior. (Verified through the bridge
+         // error surface, not a panic.)
+         let _ = fs_cleanup(&dir);
+     }
+ 
+     fn live_agent(cwd: &std::path::Path, id: &str) -> Arc<dsh_core_agent::Agent> {
+         let mut header =
+             dsh_core::session_header::SessionHeader::new(dsh_core::ids::SessionId::from(id), 0);
+         header.cwd = Some(cwd.to_string_lossy().into_owned());
+         let session = dsh_core_session::units::u023a::LiveSession::new(header, Vec::new())
+             .expect("live session");
+         dsh_core_agent::Agent::compose(
+             session,
+             dsh_core_agent::units::u031b::AgentOptions::default(),
+         )
+         .expect("live agent")
+     }
+ 
+     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+     async fn mirrored_tool_receives_oracle_exec_and_working_directory_surface() {
+         let dir = temp_dir("exec-surface");
+         let work = temp_dir("exec-workdir");
+         std::fs::write(
+             dir.join("surface-tool.mjs"),
+             r#"
+ import nodeFs from 'node:fs/promises';
+ import nodePath from 'node:path';
+ export const name = 'surface-tool';
+ export const inject = ['tools', 'workingDirectory'];
+ export function apply(ctx) {
+   const legacy = ctx.isolate('workingDirectory');
+   legacy.provide('workingDirectory', {
+     ensure(agent) { agent.ctx.fiber.assertActive(); },
+   });
+   ctx.tools.register({
+     name: 'surface_write',
+     description: 'Write-like tool proving the oracle execution surface.',
+     parameters: {
+       type: 'object',
+       properties: { filePath: { type: 'string' }, content: { type: 'string' } },
+       required: ['filePath', 'content'],
+     },
+     output: {
+       schema: { type: 'object', additionalProperties: true },
+       render(args, value) {
+         return [{ type: 'text', text: `<path>${value.path}</path>\n<type>file</type>\n<content>\nCreated file\n</content>` }];
+       },
+     },
+     async execute(args, exec) {
+       const ensured = await ctx.workingDirectory.ensure(exec.agent, exec.signal);
+       const throughLegacy = await legacy.workingDirectory.ensure(exec.agent, exec.signal);
+       if (throughLegacy !== ensured) throw new Error('legacy directory bypassed native agent');
+       const target = nodePath.resolve(ensured, args.filePath);
+       await nodeFs.writeFile(target, args.content, 'utf8');
+       ctx.emit('fs/observed', { targetKey: target, displayPath: target }, { kind: 'present', version: 'v1' }, exec);
+       return {
+         path: target,
+         operation: 'create',
+         before: null,
+         after: args.content,
+         ensured,
+         target,
+         projected: ctx.workingDirectory.get(exec.agent.session),
+         shape: {
+           callId: exec.callId,
+           rootCallId: exec.rootCallId,
+           name: exec.name,
+           arguments: exec.arguments,
+           hasToken: typeof exec.token === 'symbol',
+           parentUndefined: exec.parent === undefined,
+           abortSignal: exec.signal instanceof AbortSignal,
+           deferContext: typeof exec.deferContext === 'function',
+           concludeTurn: typeof exec.concludeTurn === 'function',
+           sessionRequestHeader: typeof exec.agent.session.requestHeader === 'function',
+         },
+       };
+     },
+@@ -1006,101 +1063,102 @@ export function apply(ctx) {
+             .mount(&JsBridgePlugin::new(
+                 JsPluginSpec::new("web-search-free", free_search).with_base_url(payload),
+             ))
+             .await
+             .expect("free-search activates");
+ 
+         let names = registry
+             .definitions(None)
+             .iter()
+             .map(|definition| definition.name.clone())
+             .collect::<Vec<_>>();
+         for expected in [
+             "free_search_test",
+             "platform_search",
+             "video_search",
+             "weather",
+             "advanced_search",
+             "multi_search",
+             "research",
+             "cache_search",
+             "domain_search",
+         ] {
+             assert!(
+                 names.contains(&expected.to_owned()),
+                 "{expected} mirrored: {names:?}"
+             );
+         }
+         let tool = registry
+             .get("advanced_search", None)
+             .expect("advanced_search tool");
+         let args = json!({
+             "query": "DeepSeek Harness",
+             "maxResults": 2,
+             "engine": "ddg"
+         });
+         let input = crate::units::u022b::ToolExecutionInput::root(
+             "free-search-validation",
+             "advanced_search",
+             args.clone(),
+             crate::units::u022b::ToolSignal::new(),
+         );
+         let token = crate::units::u022b::contracts::create_execution_token();
+         let exec = crate::units::u022b::ToolRunContext::from_input(&input, token);
+         let value = (tool.execute)(args, exec)
+             .await
+             .expect("advanced_search executes");
+         assert!(
+             value["sources"]
+                 .as_array()
+                 .is_some_and(|sources| !sources.is_empty()),
+             "advanced_search returned no sources: {value}"
+         );
+         runtime.shutdown().await;
+     }
+ 
+     /// Link (a) of the live tool chain without a worker: a capture carrying
+     /// the oracle-`defineTool`-compiled write schema must register with those
+     /// exact parameters visible in the registry's model-facing schema
+     /// projection, so the request payload advertises the compiled JSON Schema
+     /// the oracle sends — never the raw authoring spec.
+     #[test]
+     fn mirrored_capture_preserves_compiled_schema_in_projection() {
+         let compiled = json!({
+             "type": "object",
+             "properties": {
+                 "file_path": { "type": "string", "description": "Path to write." },
+                 "content": { "type": "string", "description": "Full UTF-8 text content to write." }
+             },
+             "required": ["file_path", "content"]
+         });
+         let capture = JsToolCapture {
+             callback_id: "tool-cb-1".into(),
+             routing_key: None,
+             name: "write".into(),
+             description: "Create or fully replace a UTF-8 text file.".into(),
+             parameters: compiled.as_object().expect("object schema").clone(),
+             output_schema: json!({ "type": "object", "additionalProperties": true }),
+             timeout_ms: None,
+             defer_loading: None,
+             has_render: true,
++            has_presentation_meta: false,
+         };
+         let registry = ToolRegistry::new();
+         let mirror = ToolRegistryMirror::new(registry.clone());
+         let bridge: Arc<dyn JsBridge> = Arc::new(dsh_cordis::js_bridge::DisabledJsBridge::new());
+ 
+         let _dispose = mirror
+             .mirror_tool(&capture, bridge)
+             .expect("mirror registers");
+ 
+         let schemas = registry.schemas(None);
+         assert_eq!(schemas.len(), 1);
+         assert_eq!(
+             serde_json::to_value(&schemas[0]).expect("schema json"),
+             json!({
+                 "name": "write",
+                 "description": "Create or fully replace a UTF-8 text file.",
+                 "parameters": compiled,
+             })
+         );
+     }
+ }
+diff --git a/rust/crates/core/tools/src/units/u022a/mod.rs b/rust/crates/core/tools/src/units/u022a/mod.rs
+index fce939b3c..ab214de67 100644
+--- a/rust/crates/core/tools/src/units/u022a/mod.rs
++++ b/rust/crates/core/tools/src/units/u022a/mod.rs
+@@ -192,209 +192,215 @@ impl std::fmt::Debug for ToolRegistration {
+ }
+ 
+ struct RegistryExecutionSource {
+     state: Arc<RwLock<RegistryState>>,
+     scope_graph: ScopeGraph,
+ }
+ 
+ impl ToolExecutionSource for RegistryExecutionSource {
+     fn get(
+         &self,
+         name: &str,
+         agent: Option<&Agent>,
+         tool_set: Option<&ResolvedToolSet>,
+     ) -> Option<Arc<ToolDefinition>> {
+         let scope = agent.map(Agent::scope_key);
+         if let Some(tool_set) = tool_set {
+             return tool_set.get_for(name, scope.as_ref());
+         }
+         let chain = self.scope_graph.scope_chain_of(scope);
+         self.state
+             .read()
+             .expect("tool registry lock poisoned")
+             .get(name, &chain)
+     }
+ }
+ 
+ /// One scope's executor selection record. Disposal retires the executor but
+ /// keeps the record, matching the oracle: an unavailable selection must not
+ /// fall through to a different executor.
+ struct ExecutorRecord {
+     executor: RwLock<Option<Arc<dyn ToolExecutor>>>,
+ }
+ 
+ /// Exact owner of one executor selection. Dropping the value retires the
+ /// executor; explicit [`ToolExecutorRegistration::dispose`] is available when
+ /// the caller needs the commit point before drop order. The selection record
+ /// remains in place as unavailable until a replacement is registered, so a
+ /// program cannot fall through to a different executor after unload.
+ pub struct ToolExecutorRegistration {
+     record: Arc<ExecutorRecord>,
+     active: Arc<AtomicBool>,
+ }
+ 
+ impl ToolExecutorRegistration {
+     pub fn dispose(&mut self) {
+         if self.active.swap(false, Ordering::SeqCst)
+             && let Ok(mut executor) = self.record.executor.write()
+         {
+             *executor = None;
+         }
+     }
+ }
+ 
+ impl Drop for ToolExecutorRegistration {
+     fn drop(&mut self) {
+         self.dispose();
+     }
+ }
+ 
+ impl std::fmt::Debug for ToolExecutorRegistration {
+     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+         f.debug_struct("ToolExecutorRegistration").finish()
+     }
+ }
+ 
+ /// Canonical registry adapter consumed by tool plugins.
+ ///
+ /// Global registrations are visible everywhere. A scoped registration shadows
+ /// a global registration of the same name only for that exact scope; admission
+ /// snapshots remain owned by the scope they were resolved for and become
+ /// inert after [`ResolvedToolSet::dispose`].
+ #[derive(Clone)]
+ pub struct ToolRegistry {
+     state: Arc<RwLock<RegistryState>>,
+     result_observers: Arc<std::sync::Mutex<Vec<Arc<dyn ToolResultObserver>>>>,
+     approval: Arc<std::sync::Mutex<Option<Arc<dyn PipelineApprovalService>>>>,
+     scope_graph: ScopeGraph,
+     root_executor: Arc<RwLock<Option<Arc<ExecutorRecord>>>>,
+     scoped_executors: Arc<RwLock<HashMap<ScopeKey, Arc<ExecutorRecord>>>>,
+     mirrored_event_handler: Arc<RwLock<Option<js_mirror::ToolEventHandler>>>,
++    mirrored_file_intent: Arc<RwLock<Option<js_mirror::FileIntentHandler>>>,
+ }
+ 
+ impl Default for ToolRegistry {
+     fn default() -> Self {
+         Self::new()
+     }
+ }
+ 
+ impl ToolRegistry {
+     pub fn register_in_context(
+         &self,
+         ctx: &dsh_cordis::Context,
+         definition: Arc<ToolDefinition>,
+     ) -> Result<ToolRegistration, HarnessError> {
+         match ctx.get::<ScopeKey>(TOOL_REGISTRATION_SCOPE_SERVICE) {
+             Some(scope) => self.register_scoped(*scope, definition),
+             None => self.register(definition),
+         }
+     }
+ 
+     pub fn new() -> Self {
+         Self::with_scope_graph(ScopeGraph::new())
+     }
+ 
+     /// Bind the registry to a shared scope graph so executor selection walks
+     /// the same parent chain as the rest of the composition.
+     pub fn with_scope_graph(scope_graph: ScopeGraph) -> Self {
+         Self {
+             state: Arc::new(RwLock::new(RegistryState::default())),
+             result_observers: Arc::new(std::sync::Mutex::new(Vec::new())),
+             approval: Arc::new(std::sync::Mutex::new(None)),
+             scope_graph,
+             root_executor: Arc::new(RwLock::new(None)),
+             scoped_executors: Arc::new(RwLock::new(HashMap::new())),
+             mirrored_event_handler: Arc::new(RwLock::new(None)),
++            mirrored_file_intent: Arc::new(RwLock::new(None)),
+         }
+     }
+ 
+     /// The scope graph backing scoped executor selection.
+     pub fn scope_graph(&self) -> ScopeGraph {
+         self.scope_graph.clone()
+     }
+ 
+     /// Install the application owner of Host events raised by mirrored tools.
+     pub fn install_mirrored_event_handler(&self, handler: js_mirror::ToolEventHandler) {
+         *self.mirrored_event_handler.write().expect("tool event handler lock poisoned") =
+             Some(handler);
+     }
+ 
++    pub fn install_mirrored_file_intent_handler(&self, handler: js_mirror::FileIntentHandler) {
++        *self.mirrored_file_intent.write().expect("file intent handler lock poisoned") = Some(handler);
++    }
++
+     /// Observe every authoritative final result from pipelines constructed by
+     /// this registry. Observer registration is an effect of the registry, just
+     /// as tool registration is.
+     pub fn add_result_observer(&self, observer: Arc<dyn ToolResultObserver>) {
+         self.result_observers
+             .lock()
+             .expect("tool registry observers poisoned")
+             .push(observer);
+     }
+ 
+     /// Install the deployment approval service consulted when a pre-execute
+     /// listener returns `ask`. Pipelines constructed after installation clone
+     /// the service handle; accepted invocations retain it through settlement.
+     pub fn set_approval(&self, approval: Option<Arc<dyn PipelineApprovalService>>) {
+         *self
+             .approval
+             .lock()
+             .expect("tool registry approval poisoned") = approval;
+     }
+ 
+     /// Register one canonical definition globally.
+     pub fn register(
+         &self,
+         definition: Arc<ToolDefinition>,
+     ) -> Result<ToolRegistration, HarnessError> {
+         self.register_inner(None, definition)
+     }
+ 
+     /// Register one canonical definition for one exact execution scope.
+     pub fn register_scoped(
+         &self,
+         scope: ScopeKey,
+         definition: Arc<ToolDefinition>,
+     ) -> Result<ToolRegistration, HarnessError> {
+         self.register_inner(Some(scope), definition)
+     }
+ 
+     fn register_inner(
+         &self,
+         scope: Option<ScopeKey>,
+         definition: Arc<ToolDefinition>,
+     ) -> Result<ToolRegistration, HarnessError> {
+         validate_registration(&definition)?;
+         let key = RegistrationKey {
+             scope,
+             name: definition.name.clone(),
+         };
+         self.state
+             .write()
+             .expect("tool registry lock poisoned")
+             .insert(key.clone(), definition.clone())?;
+         Ok(ToolRegistration {
+             state: self.state.clone(),
+             key,
+             definition,
+             active: Arc::new(AtomicBool::new(true)),
+         })
+     }
+ 
+     /// Read the nearest visible definition, then fall back to the global layer.
+     pub fn get(&self, name: &str, scope: Option<ScopeKey>) -> Option<Arc<ToolDefinition>> {
+         let chain = self.scope_graph.scope_chain_of(scope);
+         self.state
+             .read()
+             .expect("tool registry lock poisoned")
+             .get(name, &chain)
+     }
+ 
+     /// The visible definitions across the scope chain, with scoped shadowing applied.
+     pub fn definitions(&self, scope: Option<ScopeKey>) -> Vec<Arc<ToolDefinition>> {
+         let chain = self.scope_graph.scope_chain_of(scope);
+         self.state
+             .read()
+             .expect("tool registry lock poisoned")
+             .visible(&chain)
+     }
+ 
+     /// Model-facing schemas for the visible definitions, already stripped of
+     /// execution callbacks and execution-only metadata by [`ToolDefinition::schema`].
+     pub fn schemas(&self, scope: Option<ScopeKey>) -> Vec<ToolSchema> {

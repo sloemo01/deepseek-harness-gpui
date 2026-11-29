@@ -1,0 +1,187 @@
+{
+  "binary_verification": {
+    "binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+    "binary_exists": true,
+    "binary_mtime_epoch": 1795962387.04522,
+    "binary_mtime_local": "2026-11-29T06:26:27.045220",
+    "binary_path": "/Users/devin/dsh-fleet58-runtime/dsh-gpui",
+    "binary_sha256": "fb7cb4cc59fa7c844358fdfc349efc51b2ca603557947d4196e1d37af945eeda",
+    "candidate_commit_matches": true,
+    "manifest_candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+    "manifest_mtime": "2026-11-29T14:26:27.045220+00:00",
+    "manifest_present": true,
+    "manifest_sha256": "fb7cb4cc59fa7c844358fdfc349efc51b2ca603557947d4196e1d37af945eeda",
+    "sha256_matches": true,
+    "verified_at": "2026-11-29T14:28:28.788083Z"
+  },
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "checks": [
+    {
+      "description": "InputBar derives machineBusy/editable for adjudicating/submitting/sending",
+      "detail": "input_bar.rs:159-166",
+      "evidence_positive": true,
+      "id": "machine-busy-derived"
+    },
+    {
+      "description": "ComposerInput document has no editable/read-only state gate",
+      "detail": "composer_view.rs contains no editable/readonly occurrences",
+      "evidence_positive": true,
+      "id": "composer-input-no-editable-gate"
+    },
+    {
+      "description": "Live paste mutation lacks machineBusy/locked refusal",
+      "detail": "composer_view.rs:203",
+      "evidence_positive": true,
+      "id": "paste-no-machine-gate"
+    },
+    {
+      "description": "Integrated paste/Draft.insert does not strip U+FFFC or U+E100..U+E11D",
+      "detail": "draft_state.rs:174",
+      "evidence_positive": true,
+      "id": "paste-no-placeholder-strip"
+    },
+    {
+      "description": "Live paste consumes only ClipboardItem.text and has no file/image intake event",
+      "detail": "composer_view.rs:203-206; input_bar.rs:479-496",
+      "evidence_positive": true,
+      "id": "paste-text-only"
+    },
+    {
+      "description": "Accepted ordinary submission clears only if current mutable draft exactly equals frozen original",
+      "detail": "main.rs:13569",
+      "evidence_positive": true,
+      "id": "ordinary-clear-exact-equality"
+    },
+    {
+      "description": "Recognized command draft is cleared before commands/execute settles",
+      "detail": "main.rs:12195 before 12201",
+      "evidence_positive": true,
+      "id": "command-clears-before-await"
+    },
+    {
+      "description": "Command error arm publishes error only and cannot restore draft/claim",
+      "detail": "main.rs:12188-12210",
+      "evidence_positive": true,
+      "id": "command-no-failure-restore"
+    },
+    {
+      "description": "Command path treats Ok(false) as success because only Err is handled",
+      "detail": "main.rs:12201",
+      "evidence_positive": true,
+      "id": "command-ignores-ok-false"
+    },
+    {
+      "description": "Command path uses command(), not command_with_attachments(), and never enters InputPhase::Submitting",
+      "detail": "main.rs:12188-12210; session.rs:652-670",
+      "evidence_positive": true,
+      "id": "command-no-attachments-or-submitting-phase"
+    },
+    {
+      "description": "GPUI shell does not use converted per-session u125a draft store",
+      "detail": "main.rs has no u125a/create_conversation_store/read_conversation_draft occurrence",
+      "evidence_positive": true,
+      "id": "draft-store-not-integrated"
+    },
+    {
+      "description": "Live InputBar facts hard-code draft_rev to zero",
+      "detail": "main.rs:19088",
+      "evidence_positive": true,
+      "id": "draft-revision-hardcoded-zero"
+    },
+    {
+      "description": "install_session_runtime/select_workspace_session replace runtime/window but perform no composer draft save or restore",
+      "detail": "excerpts/candidate-main-session-drafts.txt",
+      "evidence_positive": true,
+      "id": "session-switch-no-draft-handoff"
+    },
+    {
+      "description": "Diff from fleet57 central4265 contains no lane-relevant composer submit/paste/draft logic hunks",
+      "detail": "logs/fleet57-to-candidate-relevant-diff-lines.txt",
+      "evidence_positive": true,
+      "id": "fleet57-main-relevant-composer-logic-unchanged"
+    }
+  ],
+  "file_hashes": [
+    {
+      "byte_identical_to_fleet57": false,
+      "candidate_sha256": "228f3b1fb5d52d8ab79104a227595bd318b36d76efeacbbf437e0f2c6b5018af",
+      "fleet57_sha256": "b257e3dfda079b454972b232f0f27f16f9810d1aea01fafba791b5e468426b50",
+      "path": "rust/apps/dsh-gpui/src/main.rs"
+    },
+    {
+      "byte_identical_to_fleet57": true,
+      "candidate_sha256": "b20f37ed4d544b9a917ccd2745eaa193e59973f982965feee22d694eb98b38cb",
+      "fleet57_sha256": "b20f37ed4d544b9a917ccd2745eaa193e59973f982965feee22d694eb98b38cb",
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs"
+    },
+    {
+      "byte_identical_to_fleet57": true,
+      "candidate_sha256": "5e7bd06f0dbdf7bd92e4f8ef7baee16205fbce7c22ebd148872567e1b8fb620e",
+      "fleet57_sha256": "5e7bd06f0dbdf7bd92e4f8ef7baee16205fbce7c22ebd148872567e1b8fb620e",
+      "path": "rust/crates/ui-prelude/src/composer_view.rs"
+    },
+    {
+      "byte_identical_to_fleet57": true,
+      "candidate_sha256": "b46362e94710fa0f9f4804ab141dec69ba8ebc868e8ddc34d0e8c198ce13565c",
+      "fleet57_sha256": "b46362e94710fa0f9f4804ab141dec69ba8ebc868e8ddc34d0e8c198ce13565c",
+      "path": "rust/crates/client/ui-core/src/composer/draft_state.rs"
+    },
+    {
+      "byte_identical_to_fleet57": true,
+      "candidate_sha256": "b69407dfad1e903447d53be4b8c605a33f01962cb14c6e264f1adfef8a3970a4",
+      "fleet57_sha256": "b69407dfad1e903447d53be4b8c605a33f01962cb14c6e264f1adfef8a3970a4",
+      "path": "rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs"
+    },
+    {
+      "byte_identical_to_fleet57": true,
+      "candidate_sha256": "3f3aa38a4a1d52de36e4dab3c92e0a61bb1b0029ad17941ea6f0e33735cb8078",
+      "fleet57_sha256": "3f3aa38a4a1d52de36e4dab3c92e0a61bb1b0029ad17941ea6f0e33735cb8078",
+      "path": "rust/crates/client/ui-conversation/src/units/u121b/runtime.rs"
+    },
+    {
+      "byte_identical_to_fleet57": true,
+      "candidate_sha256": "f6cf1f2b538afebad63249443cec5890a1e2e7368304e4312a470f8a86977b71",
+      "fleet57_sha256": "f6cf1f2b538afebad63249443cec5890a1e2e7368304e4312a470f8a86977b71",
+      "path": "rust/crates/client/ui-conversation/src/units/u125a/stores.rs"
+    },
+    {
+      "byte_identical_to_fleet57": true,
+      "candidate_sha256": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+      "fleet57_sha256": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+      "path": "rust/crates/api/session-controller/src/units/u003/session.rs"
+    }
+  ],
+  "fleet57_baseline_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "generated_utc": "2026-11-29T14:28:28.842719Z",
+  "known_irrelevant_clipboard_diff_lines": [],
+  "lane_relevant_diff_line_count_excluding_known_question_copy": 0,
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "positions": {
+    "begin_text_submission_impl": 1684,
+    "command_preclear": 12195,
+    "command_remote_call": 12201,
+    "command_submit_call": 5099,
+    "composer_paste": 203,
+    "draft_insert": 174,
+    "draft_rev_zero": 19088,
+    "execute_command_line": 12188,
+    "inputbar_can_submit": 550,
+    "inputbar_editable": 166,
+    "inputbar_machine_busy": 159,
+    "install_session_runtime": 1811,
+    "ordinary_begin": 13500,
+    "ordinary_clear": 13574,
+    "ordinary_exact_equality": 13569,
+    "reset_session": 10789,
+    "reset_session_with_preset": 10853,
+    "select_workspace_session": 11996
+  },
+  "runtime_lock_state_static_phase": {
+    "checked_at": "2026-11-29T14:28:28.839415Z",
+    "owner": "lane=memory-base-light\npid=44126\nacquired=2026-11-29T14:28:15Z\n",
+    "owner_process": "44126 00:26 /opt/homebrew/Cellar/python@3.12/3.12.15/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/memory-base-light/lock-runner.py",
+    "owner_process_running": true,
+    "pid": "44126",
+    "present": true
+  }
+}

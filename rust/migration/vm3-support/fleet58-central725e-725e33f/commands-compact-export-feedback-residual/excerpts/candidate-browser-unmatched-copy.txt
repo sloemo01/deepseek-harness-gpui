@@ -1,0 +1,48 @@
+4147: async fn execute_slash_command(
+4148:     state: ShellState,
+4149:     session_id: String,
+4150:     line: String,
+4151:     attachments: Vec<Value>,
+4152: ) -> bool {
+4153:     let result = unary_call(
+4154:         "commands/execute",
+4155:         json!({"agentId": session_id, "line": line, "submittedAttachments": attachments}),
+4156:     )
+4157:     .await;
+4158:     match result {
+4159:         Ok(value) if !value.is_null() => {
+4160:             let failed = value
+4161:                 .get("result")
+4162:                 .and_then(|result| result.get("kind"))
+4163:                 .and_then(Value::as_str)
+4164:                 == Some("error");
+4165:             if failed {
+4166:                 let text = value
+4167:                     .get("result")
+4168:                     .and_then(|result| result.get("text"))
+4169:                     .and_then(Value::as_str)
+4170:                     .unwrap_or("Command failed");
+4171:                 state.notice.set(Some(text.to_owned()));
+4172:                 false
+4173:             } else {
+4174:                 clear_composer_text(state);
+4175:                 clear_ready_composer_attachments(state);
+4176:                 state.notice.set(None);
+4177:                 refresh_sessions(state).await;
+4178:                 refresh_transcript(state).await;
+4179:                 true
+4180:             }
+4181:         }
+4182:         Ok(_) => {
+4183:             state
+4184:                 .notice
+4185:                 .set(Some("Unknown or unavailable slash command".to_owned()));
+4186:             false
+4187:         }
+4188:         Err(error) => {
+4189:             state.notice.set(Some(format!("Command failed: {error}")));
+4190:             false
+4191:         }
+4192:     }
+4193: }
+4194: 

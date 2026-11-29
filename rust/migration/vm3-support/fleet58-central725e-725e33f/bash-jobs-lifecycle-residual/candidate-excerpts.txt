@@ -1,0 +1,1157 @@
+## rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:784-830 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+  784	fn shell_parameters(kind: ShellToolKind, promote: bool) -> Map<String, Value> {
+  785	    let command_name = kind.tool_name();
+  786	    let timeout_description = if promote {
+  787	        "Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed."
+  788	    } else {
+  789	        "Timeout in milliseconds. The executor applies its configured default and cap, and kills the command on expiry."
+  790	    };
+  791	    let background_description = match kind {
+  792	        ShellToolKind::Bash => "Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies.",
+  793	        ShellToolKind::Pwsh => "Run this command as a background job and return immediately. Use the job tools to read output, wait, or kill it.",
+  794	    };
+  795	    json!({
+  796	        "type": "object",
+  797	        "additionalProperties": false,
+  798	        "required": ["description", "command"],
+  799	        "properties": {
+  800	            "description": {
+  801	                "type": "string",
+  802	                "description": "Clear, concise description of what this command does in active voice, 5-10 words (shown in the UI). Examples: \"ls\" → \"List files in current directory\"; \"git status\" → \"Show working tree status\"; \"npm install\" → \"Install package dependencies\"."
+  803	            },
+  804	            "command": {
+  805	                "type": "string",
+  806	                "description": format!("The {command_name} command to execute.")
+  807	            },
+  808	            "timeoutMs": {
+  809	                "type": "number",
+  810	                "description": timeout_description
+  811	            },
+  812	            "workdir": {
+  813	                "type": "string",
+  814	                "description": "Working directory for this command. Defaults to the session workspace; a relative path is resolved against it."
+  815	            },
+  816	            "run_in_background": {
+  817	                "type": "boolean",
+  818	                "description": background_description
+  819	            },
+  820	            "sandbox_permissions": {
+  821	                "type": "string",
+  822	                "enum": ["workspace-write", "danger-full-access"],
+  823	                "description": dsh_sandbox_sandbox::units::u110b::sandbox_permissions_description(kind.subject())
+  824	            },
+  825	            "justification": {
+  826	                "type": "string",
+  827	                "description": "Required with sandbox_permissions: one sentence for the user explaining why this exact command needs the wider access. Use the language of the user’s current request."
+  828	            }
+  829	        }
+  830	    })
+
+## rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:849-914 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+  849	fn shell_output_schema() -> Value {
+  850	    let foreground = json!({
+  851	        "type": "object",
+  852	        "additionalProperties": false,
+  853	        "required": ["kind", "cwd", "exitCode", "signal", "timedOut", "aborted", "timeoutMs", "stdout", "stderr"],
+  854	        "properties": {
+  855	            "kind": { "type": "string", "const": "foreground" },
+  856	            "cwd": { "type": "string" },
+  857	            "exitCode": { "oneOf": [{ "type": "number" }, { "type": "null" }] },
+  858	            "signal": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
+  859	            "timedOut": { "type": "boolean" },
+  860	            "aborted": { "type": "boolean" },
+  861	            "stopped": { "type": "string" },
+  862	            "timeoutMs": { "type": "number" },
+  863	            "stdout": stream_schema(),
+  864	            "stderr": stream_schema(),
+  865	            "sandbox": {
+  866	                "type": "object",
+  867	                "additionalProperties": false,
+  868	                "required": ["mode", "denied"],
+  869	                "properties": {
+  870	                    "mode": { "type": "string" },
+  871	                    "denied": { "type": "boolean" },
+  872	                    "enforcement": { "type": "string" },
+  873	                    "runnerFailed": { "type": "boolean" }
+  874	                }
+  875	            }
+  876	        }
+  877	    });
+  878	    json!({
+  879	        "oneOf": [
+  880	            foreground,
+  881	            {
+  882	                "type": "object",
+  883	                "additionalProperties": false,
+  884	                "required": ["kind", "jobId", "cwd"],
+  885	                "properties": {
+  886	                    "kind": { "type": "string", "const": "background" },
+  887	                    "jobId": { "type": "string" },
+  888	                    "cwd": { "type": "string" }
+  889	                }
+  890	            },
+  891	            {
+  892	                "type": "object",
+  893	                "additionalProperties": false,
+  894	                "required": ["kind", "cwd", "jobId", "timeoutMs", "output"],
+  895	                "properties": {
+  896	                    "kind": { "type": "string", "const": "promoted" },
+  897	                    "cwd": { "type": "string" },
+  898	                    "jobId": { "type": "string" },
+  899	                    "timeoutMs": { "type": "number" },
+  900	                    "output": { "type": "string" }
+  901	                }
+  902	            }
+  903	        ]
+  904	    })
+  905	}
+  906	
+  907	fn schema_violation_error(schema: &Value, args: &Value) -> Result<(), HarnessError> {
+  908	    let violations = validate_json_schema_value(schema, args, "");
+  909	    if violations.is_empty() {
+  910	        Ok(())
+  911	    } else {
+  912	        Err(tool_args_error(&violations))
+  913	    }
+  914	}
+
+## rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:953-967 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+  953	impl NormalizedShellResult {
+  954	    fn from_bash(cwd: PathBuf, result: BashRunResult) -> Self {
+  955	        Self {
+  956	            cwd,
+  957	            exit_code: result.exit_code,
+  958	            signal: result.signal.map(signal_name),
+  959	            timed_out: result.timed_out,
+  960	            aborted: result.aborted,
+  961	            timeout_ms: u64::try_from(result.timeout_ms()).unwrap_or(u64::MAX),
+  962	            stdout_text: result.stdout.text,
+  963	            stdout_truncated: result.stdout.truncated,
+  964	            stdout_spill: None,
+  965	            stderr_text: result.stderr.text,
+  966	            stderr_truncated: result.stderr.truncated,
+  967	            stderr_spill: None,
+
+## rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1017-1046 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+ 1017	    fn stream(text: &str, truncated: bool, spill: Option<&PathBuf>) -> Value {
+ 1018	        let mut stream = json!({ "text": text, "truncated": truncated });
+ 1019	        if truncated {
+ 1020	            stream["spillPath"] = spill
+ 1021	                .map(|path| json!(path.to_string_lossy()))
+ 1022	                .unwrap_or(Value::Null);
+ 1023	            if stream["spillPath"].is_null() {
+ 1024	                stream
+ 1025	                    .as_object_mut()
+ 1026	                    .expect("stream object")
+ 1027	                    .remove("spillPath");
+ 1028	            }
+ 1029	        } else if let Some(path) = spill {
+ 1030	            stream["spillPath"] = json!(path.to_string_lossy());
+ 1031	        }
+ 1032	        stream
+ 1033	    }
+ 1034	
+ 1035	    fn to_value(&self) -> Value {
+ 1036	        let mut value = json!({
+ 1037	            "kind": "foreground",
+ 1038	            "cwd": self.cwd.to_string_lossy(),
+ 1039	            "exitCode": self.exit_code,
+ 1040	            "signal": self.signal,
+ 1041	            "timedOut": self.timed_out,
+ 1042	            "aborted": self.aborted,
+ 1043	            "timeoutMs": self.timeout_ms,
+ 1044	            "stdout": Self::stream(&self.stdout_text, self.stdout_truncated, self.stdout_spill.as_ref()),
+ 1045	            "stderr": Self::stream(&self.stderr_text, self.stderr_truncated, self.stderr_spill.as_ref()),
+ 1046	        });
+
+## rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1082-1092 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+ 1082	fn render_shell_result(value: &Value) -> String {
+ 1083	    match value.get("kind").and_then(Value::as_str) {
+ 1084	        Some("background") => {
+ 1085	            return format!(
+ 1086	                "[running in background job {}]",
+ 1087	                value
+ 1088	                    .get("jobId")
+ 1089	                    .and_then(Value::as_str)
+ 1090	                    .unwrap_or_default()
+ 1091	            );
+ 1092	        }
+
+## rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1363-1376 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+ 1363	fn resolve_tool_workdir(args: &Value, fallback: &Path) -> Result<PathBuf, HarnessError> {
+ 1364	    let workdir = args.get("workdir").and_then(Value::as_str);
+ 1365	    match workdir {
+ 1366	        None => Ok(fallback.to_path_buf()),
+ 1367	        Some(path) => {
+ 1368	            let path = PathBuf::from(path);
+ 1369	            if path.is_absolute() {
+ 1370	                Ok(path)
+ 1371	            } else {
+ 1372	                Ok(fallback.join(path))
+ 1373	            }
+ 1374	        }
+ 1375	    }
+ 1376	}
+
+## rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1439-1457 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+ 1439	fn bash_job_source(
+ 1440	    shared: Arc<BashJobShared>,
+ 1441	    stream: OutputStream,
+ 1442	    channel: JobChannel,
+ 1443	) -> JobOutputSource {
+ 1444	    JobOutputSource::new(Some(channel), move |from_byte| {
+ 1445	        let read = shared
+ 1446	            .process
+ 1447	            .lock()
+ 1448	            .expect("bash job process poisoned")
+ 1449	            .as_ref()
+ 1450	            .map(|process| process.observed_output(stream, from_byte))
+ 1451	            .unwrap_or_default();
+ 1452	        Ok(JobSourceRead {
+ 1453	            text: String::from_utf8_lossy(&read.bytes).into_owned(),
+ 1454	            next_offset: read.next_offset,
+ 1455	            lossy: read.lossy,
+ 1456	            spill_path: None,
+ 1457	        })
+
+## rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1984-1999 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+ 1984	    let session_cwd = exec
+ 1985	        .agent
+ 1986	        .as_ref()
+ 1987	        .and_then(|agent| agent.header().cwd.clone())
+ 1988	        .map(PathBuf::from)
+ 1989	        .unwrap_or_else(|| policy.workspace_root.clone());
+ 1990	    let cwd = resolve_tool_workdir(&args, &session_cwd)?;
+ 1991	    let facts = shell_env::ExecutionFacts {
+ 1992	        session_id: policy.session_id.as_deref(),
+ 1993	        profile: None,
+ 1994	        node_executable: None,
+ 1995	    };
+ 1996	    let managed_env = shell_env
+ 1997	        .collect(&facts)
+ 1998	        .map_err(|error| HarnessError::harness(error.to_string(), error.code.as_str()))?;
+ 1999	    let timeout = args
+
+## rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:2160-2199 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+ 2160	fn shell_tool_definition(
+ 2161	    kind: ShellToolKind,
+ 2162	    shell: Arc<ComposedShell>,
+ 2163	    sandbox_policy: Arc<SandboxPolicyService>,
+ 2164	    shell_env: Arc<ShellEnvironment>,
+ 2165	    services: WeakServices,
+ 2166	    jobs: Option<Arc<JobsService>>,
+ 2167	    tool_config: ShellToolConfig,
+ 2168	) -> Result<ToolDefinition, HarnessError> {
+ 2169	    let bash_background = kind == ShellToolKind::Bash
+ 2170	        && tool_config.enable_run_in_background
+ 2171	        && jobs.is_some();
+ 2172	    let parameters = shell_parameters(kind, bash_background && tool_config.promote_on_timeout);
+ 2173	    let parameter_validation = Value::Object(parameters.clone());
+ 2174	    let parameters = if kind == ShellToolKind::Bash {
+ 2175	        let mut properties = parameters["properties"].as_object().expect("shell properties").clone();
+ 2176	        if !bash_background {
+ 2177	            properties.remove("run_in_background");
+ 2178	        }
+ 2179	        Map::from_iter([
+ 2180	            ("type".into(), parameters["type"].clone()),
+ 2181	            ("properties".into(), Value::Object(properties)),
+ 2182	            ("required".into(), parameters["required"].clone()),
+ 2183	        ])
+ 2184	    } else {
+ 2185	        parameters
+ 2186	    };
+ 2187	    let execute = Arc::new(
+ 2188	        move |args: Value,
+ 2189	              exec: ToolRunContext|
+ 2190	              -> BoxFuture<'static, Result<Value, HarnessError>> {
+ 2191	            let parameter_validation = parameter_validation.clone();
+ 2192	            let shell = shell.clone();
+ 2193	            let sandbox_policy = sandbox_policy.clone();
+ 2194	            let shell_env = shell_env.clone();
+ 2195	            let services = services.clone();
+ 2196	            let jobs = jobs.clone();
+ 2197	            Box::pin(async move {
+ 2198	                schema_violation_error(&parameter_validation, &args)?;
+ 2199	                execute_composed_shell(
+
+## rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:2252-2308 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+ 2252	    async fn apply(&self, ctx: &Context) -> Result<()> {
+ 2253	        let tools = ctx
+ 2254	            .get::<ToolRegistry>("tools")
+ 2255	            .ok_or_else(|| anyhow!("{}: missing required service tools", self.name()))?;
+ 2256	        let shell = ctx
+ 2257	            .get::<ComposedShell>("shell")
+ 2258	            .ok_or_else(|| anyhow!("{}: missing required service shell", self.name()))?;
+ 2259	        let sandbox_policy = ctx
+ 2260	            .get::<SandboxPolicyService>("sandboxPolicy")
+ 2261	            .ok_or_else(|| anyhow!("{}: missing required service sandboxPolicy", self.name()))?;
+ 2262	        let shell_env = ctx
+ 2263	            .get::<ShellEnvironment>("shellEnv")
+ 2264	            .ok_or_else(|| anyhow!("{}: missing required service shellEnv", self.name()))?;
+ 2265	        let services = ctx.weak_services();
+ 2266	        let jobs = ctx.get::<JobsService>("jobs");
+ 2267	        let scope = ctx
+ 2268	            .get::<dsh_core_scope::units::u041a::ScopeKey>(TOOL_REGISTRATION_SCOPE_SERVICE)
+ 2269	            .as_deref()
+ 2270	            .copied();
+ 2271	        if let Some(system_prompt) = ctx.get::<SystemPrompt>("systemPrompt") {
+ 2272	            let (order, text) = match self.kind {
+ 2273	                ShellToolKind::Bash => (
+ 2274	                    TOOL_BASH_ORDER,
+ 2275	                    "Check the [exit code: N] marker on every bash result; investigate failures before moving on.",
+ 2276	                ),
+ 2277	                ShellToolKind::Pwsh => (
+ 2278	                    TOOL_PWSH_ORDER,
+ 2279	                    "Check the [exit code: N] marker on every pwsh result; investigate failures before moving on.",
+ 2280	                ),
+ 2281	            };
+ 2282	            let mut section =
+ 2283	                PromptSection::static_text(format!("tool:{}", self.kind.tool_name()), order, text);
+ 2284	            section.retirement = Some(format!(
+ 2285	                "The {} tool is no longer available. Its guidance no longer applies.",
+ 2286	                self.kind.tool_name()
+ 2287	            ));
+ 2288	            system_prompt
+ 2289	                .section(ctx, scope, section)
+ 2290	                .map_err(|error| anyhow!(error.to_string()))?;
+ 2291	        }
+ 2292	        let definition = shell_tool_definition(
+ 2293	            self.kind,
+ 2294	            shell,
+ 2295	            sandbox_policy,
+ 2296	            shell_env,
+ 2297	            services,
+ 2298	            jobs,
+ 2299	            self.config,
+ 2300	        )
+ 2301	        .map_err(|error| anyhow!(error.to_string()))?;
+ 2302	        let registration = tools
+ 2303	            .register_in_context(ctx, Arc::new(definition))
+ 2304	            .map_err(|error| anyhow!(error.to_string()))?;
+ 2305	        ctx.effect(move || async move {
+ 2306	            drop(registration);
+ 2307	        })?;
+ 2308	        Ok(())
+
+## rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:228-235 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+  228	    pub fn start(&self, spec: JobSpec) -> std::result::Result<JobId, jobs_local::JobError> {
+  229	        if let (Some(owner), Some(agents)) = (&spec.owner, &self.agents)
+  230	            && let Some(agent) = agents.get(&CoreSessionId::from(owner.as_str()))
+  231	        {
+  232	            self.register_agent(&agent);
+  233	        }
+  234	        self.registry.start(spec)
+  235	    }
+
+## rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:352-400 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+  352	    async fn read(&self, id: &str, caller: Option<&str>) -> std::result::Result<JobRead, String> {
+  353	        self.0
+  354	            .registry
+  355	            .read(&jid(id), sid(caller).as_ref())
+  356	            .map(convert_read)
+  357	            .map_err(|error| error.message)
+  358	    }
+  359	
+  360	    async fn get(&self, id: &str, caller: Option<&str>) -> std::result::Result<JobView, String> {
+  361	        self.0
+  362	            .registry
+  363	            .get(&jid(id), sid(caller).as_ref())
+  364	            .map(convert_view)
+  365	            .map_err(|error| error.message)
+  366	    }
+  367	
+  368	    async fn list(&self, caller: Option<&str>) -> Vec<JobView> {
+  369	        self.0
+  370	            .registry
+  371	            .list(sid(caller).as_ref())
+  372	            .into_iter()
+  373	            .map(convert_view)
+  374	            .collect()
+  375	    }
+  376	
+  377	    async fn kill(&self, id: &str, caller: Option<&str>, reason: Option<&str>) -> ToolKillResult {
+  378	        match self
+  379	            .0
+  380	            .registry
+  381	            .kill(&jid(id), sid(caller).as_ref(), reason.map(str::to_owned))
+  382	        {
+  383	            Ok(jobs_local::KillResult::Requested) => ToolKillResult::Requested,
+  384	            _ => ToolKillResult::AlreadyFinished,
+  385	        }
+  386	    }
+  387	
+  388	    async fn wait(
+  389	        &self,
+  390	        id: &str,
+  391	        timeout_ms: f64,
+  392	        caller: Option<&str>,
+  393	    ) -> std::result::Result<JobView, String> {
+  394	        self.0
+  395	            .registry
+  396	            .wait(&jid(id), timeout_ms, sid(caller).as_ref())
+  397	            .await
+  398	            .map(convert_view)
+  399	            .map_err(|error| error.message)
+  400	    }
+
+## rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:426-435 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+  426	    async fn apply(&self, ctx: &Context) -> Result<()> {
+  427	        let agents = ctx.get::<LiveAgentRegistry>("agents");
+  428	        let service = Arc::new(
+  429	            JobsService::new(self.0, agents, Some(ctx.weak_services()))
+  430	                .map_err(|error| anyhow!(error.message))?,
+  431	        );
+  432	        service.bind_agents();
+  433	        ctx.provide("jobs", service.clone())?;
+  434	        ctx.effect(move || async move {
+  435	            service.registry.dispose_all().await;
+
+## rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:637-719 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+  637	fn job_output_tool(
+  638	    jobs: ComposedJobsFacade,
+  639	    controller: tj::SharedController,
+  640	    config: ResolvedConfig,
+  641	) -> std::result::Result<ToolDefinition, HarnessError> {
+  642	    let finalize = finalize_with_output_limit(tj::JOB_OUTPUT, jobs.clone());
+  643	    dsh_core_tools::units::u022b::define_tool(dsh_core_tools::units::u022b::DefineToolOptions {
+  644	        name: tj::JOB_OUTPUT.into(),
+  645	        description: tj::JOB_OUTPUT_DESCRIPTION.into(),
+  646	        parameters: tj::job_output_parameters(),
+  647	        output_schema: tj::job_output_output_schema(),
+  648	        render: Arc::new(|_args, value| {
+  649	            let text = value["text"].as_str().unwrap_or_default();
+  650	            let job: tj::PublicJobSnapshot =
+  651	                dsh_prelude::serde_json::from_value(value["job"].clone())
+  652	                    .map_err(|error| HarnessError::type_error(error.to_string()))?;
+  653	            blocks(tj::render_job_output_output(text, &job))
+  654	        }),
+  655	        presentation_meta: None,
+  656	        defer_loading: None,
+  657	        timeout_ms: None,
+  658	        is_concurrency_safe: Some(Arc::new(|_| true)),
+  659	        execute: Arc::new(move |args, exec| {
+  660	            let jobs = jobs.clone();
+  661	            let controller = controller.clone();
+  662	            Box::pin(async move {
+  663	                let parsed = tj::parse_job_output_args(&args).map_err(output_tool_error)?;
+  664	                let caller = caller(&exec);
+  665	                let mut release = tj::WaitRelease::Uninterrupted;
+  666	                if parsed.wait {
+  667	                    let timeout = tj::clamp_timeout(&config, parsed.timeout_ms);
+  668	                    let signal = exec.signal();
+  669	                    let agent = exec.agent.clone();
+  670	                    let wait = tj::run_job_output_wait(
+  671	                        &jobs,
+  672	                        &controller,
+  673	                        &parsed.job_id,
+  674	                        timeout,
+  675	                        caller.as_deref(),
+  676	                        move || {
+  677	                            agent.as_ref().is_some_and(|agent| {
+  678	                                agent.inbox_state().next_step.iter().any(|message| {
+  679	                                    message.as_value()["source"]["kind"].as_str() == Some("user")
+  680	                                })
+  681	                            })
+  682	                        },
+  683	                    );
+  684	                    tokio::pin!(wait);
+  685	                    release = tokio::select! {
+  686	                        result = &mut wait => result.map_err(|message| HarnessError::type_error(message))?,
+  687	                        () = signal.wait() => return Err(HarnessError::named("AbortError", "aborted", "ABORTED")),
+  688	                    };
+  689	                }
+  690	                let read = jobs
+  691	                    .read(&parsed.job_id, caller.as_deref())
+  692	                    .await
+  693	                    .map_err(HarnessError::type_error)?;
+  694	                let (value, withdrawal, suppressed) = {
+  695	                    let mut guard = controller.lock().expect("jobs controller poisoned");
+  696	                    tj::finish_job_output(&mut guard, &read, release)
+  697	                };
+  698	                if let Some((owner, message_id)) = withdrawal
+  699	                    && let Some(agent) = &exec.agent
+  700	                    && agent.session().id().as_str() == owner
+  701	                {
+  702	                    let _ = agent.remove_inbox_message(&message_id);
+  703	                }
+  704	                if let Some(settled) = suppressed {
+  705	                    tokio::spawn(deliver_settlement(
+  706	                        jobs.0.clone(),
+  707	                        controller.clone(),
+  708	                        settled,
+  709	                    ));
+  710	                }
+  711	                dsh_prelude::serde_json::to_value(json!({"text": value.text, "job": value.job}))
+  712	                    .map_err(|error| HarnessError::type_error(error.to_string()))
+  713	            })
+  714	        }),
+  715	        project_content: None,
+  716	        finalize_content: Some(finalize),
+  717	        present_call: None,
+  718	        present_result: None,
+  719	    })
+
+## rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:728-818 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+  728	fn job_list_tool(jobs: ComposedJobsFacade) -> std::result::Result<ToolDefinition, HarnessError> {
+  729	    dsh_core_tools::units::u022b::define_tool(dsh_core_tools::units::u022b::DefineToolOptions {
+  730	        name: tj::JOB_LIST.into(),
+  731	        description: tj::JOB_LIST_DESCRIPTION.into(),
+  732	        parameters: tj::job_list_parameters(),
+  733	        output_schema: tj::job_list_output_schema(),
+  734	        render: Arc::new(|_args, value| {
+  735	            let jobs: Vec<tj::PublicJobSnapshot> =
+  736	                dsh_prelude::serde_json::from_value(value.clone())
+  737	                    .map_err(|error| HarnessError::type_error(error.to_string()))?;
+  738	            blocks(tj::render_job_list_output(&jobs))
+  739	        }),
+  740	        presentation_meta: None,
+  741	        defer_loading: None,
+  742	        timeout_ms: None,
+  743	        is_concurrency_safe: Some(Arc::new(|_| true)),
+  744	        execute: Arc::new(move |_args, exec| {
+  745	            let jobs = jobs.clone();
+  746	            Box::pin(async move {
+  747	                let rows = tj::execute_job_list(&jobs, caller(&exec).as_deref()).await;
+  748	                dsh_prelude::serde_json::to_value(rows)
+  749	                    .map_err(|error| HarnessError::type_error(error.to_string()))
+  750	            })
+  751	        }),
+  752	        project_content: None,
+  753	        finalize_content: None,
+  754	        present_call: None,
+  755	        present_result: None,
+  756	    })
+  757	}
+  758	
+  759	fn job_kill_tool(
+  760	    jobs: ComposedJobsFacade,
+  761	    controller: tj::SharedController,
+  762	) -> std::result::Result<ToolDefinition, HarnessError> {
+  763	    let finalize = finalize_with_output_limit(tj::JOB_KILL, jobs.clone());
+  764	    dsh_core_tools::units::u022b::define_tool(dsh_core_tools::units::u022b::DefineToolOptions {
+  765	        name: tj::JOB_KILL.into(),
+  766	        description: tj::JOB_KILL_DESCRIPTION.into(),
+  767	        parameters: tj::job_kill_parameters(),
+  768	        output_schema: tj::job_kill_output_schema(),
+  769	        render: Arc::new(|_args, value| {
+  770	            let outcome = if value["outcome"].as_str() == Some("already-finished") {
+  771	                KillOutcome::AlreadyFinished
+  772	            } else {
+  773	                KillOutcome::CancellationRequested
+  774	            };
+  775	            let job: tj::PublicJobSnapshot =
+  776	                dsh_prelude::serde_json::from_value(value["job"].clone())
+  777	                    .map_err(|error| HarnessError::type_error(error.to_string()))?;
+  778	            blocks(tj::render_job_kill_output(outcome, &job))
+  779	        }),
+  780	        presentation_meta: None,
+  781	        defer_loading: None,
+  782	        timeout_ms: None,
+  783	        is_concurrency_safe: Some(Arc::new(|_| false)),
+  784	        execute: Arc::new(move |args, exec| {
+  785	            let jobs = jobs.clone();
+  786	            let controller = controller.clone();
+  787	            Box::pin(async move {
+  788	                let (id, reason) = tj::parse_job_kill_args(&args).map_err(output_tool_error)?;
+  789	                let caller = caller(&exec);
+  790	                let requested = jobs.kill(&id, caller.as_deref(), reason.as_deref()).await;
+  791	                if requested == ToolKillResult::Requested {
+  792	                    controller
+  793	                        .lock()
+  794	                        .expect("jobs controller poisoned")
+  795	                        .record_model_kill(&id);
+  796	                }
+  797	                let job = jobs
+  798	                    .get(&id, caller.as_deref())
+  799	                    .await
+  800	                    .map_err(HarnessError::type_error)?;
+  801	                let value = tj::JobKillValue {
+  802	                    outcome: match requested {
+  803	                        ToolKillResult::AlreadyFinished => KillOutcome::AlreadyFinished,
+  804	                        ToolKillResult::Requested => KillOutcome::CancellationRequested,
+  805	                    },
+  806	                    job: tj::public_job(&job),
+  807	                };
+  808	                dsh_prelude::serde_json::to_value(
+  809	                    json!({"outcome": value.outcome.as_str(), "job": value.job}),
+  810	                )
+  811	                .map_err(|error| HarnessError::type_error(error.to_string()))
+  812	            })
+  813	        }),
+  814	        project_content: None,
+  815	        finalize_content: Some(finalize),
+  816	        present_call: None,
+  817	        present_result: None,
+  818	    })
+
+## rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:821-876 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+  821	async fn deliver_settlement(
+  822	    jobs: Arc<JobsService>,
+  823	    controller: tj::SharedController,
+  824	    event: SettledEvent,
+  825	) {
+  826	    if event.cause == JobSettleCause::Teardown {
+  827	        return;
+  828	    }
+  829	    let Some(owner) = event.job.owner.clone() else {
+  830	        return;
+  831	    };
+  832	    let Some(agents) = &jobs.agents else { return };
+  833	    let Some(agent) = agents.get(&CoreSessionId::from(owner.as_str())) else {
+  834	        return;
+  835	    };
+  836	    let held = if controller
+  837	        .lock()
+  838	        .expect("jobs controller poisoned")
+  839	        .should_hold_read(&event)
+  840	    {
+  841	        let facade = ComposedJobsFacade(jobs.clone());
+  842	        facade
+  843	            .read(&event.job.id, Some(owner.as_str()))
+  844	            .await
+  845	            .ok()
+  846	            .map(|read| tj::read_body(&read).0)
+  847	    } else {
+  848	        None
+  849	    };
+  850	    let idle = agent.inbox_state().next_turn.is_empty() && agent.inbox_state().next_step.is_empty();
+  851	    let message_id = Uuid::new_v4().to_string();
+  852	    let plan = controller
+  853	        .lock()
+  854	        .expect("jobs controller poisoned")
+  855	        .plan_delivery(
+  856	            &event,
+  857	            AgentToken(agent.scope_key().id()),
+  858	            Some(idle),
+  859	            held,
+  860	            &message_id,
+  861	        );
+  862	    let tj::SettlementPlan::Deliver(delivery) = plan else {
+  863	        return;
+  864	    };
+  865	    let Ok(message) = UserMessage::from_value(json!({
+  866	        "id": message_id,
+  867	        "role": "user",
+  868	        "content": [{"type":"text","text":delivery.text}],
+  869	        "source": {"kind":"tool-jobs","form":"notice","summary":delivery.summary},
+  870	    })) else {
+  871	        return;
+  872	    };
+  873	    let _ = match delivery.kind {
+  874	        tj::DeliveryKind::Followup => agent.followup(message),
+  875	        tj::DeliveryKind::Inject => agent.inject(message),
+  876	    };
+
+## rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs:184-251 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+  184	/// The wait phase of `job_output`, factored from execute: run the bounded
+  185	/// wait, releasing early when `user_steered` becomes true (the integration
+  186	/// layer polls or is notified of `agent/inbox/inserted` and passes the
+  187	/// user-authored-input fact). Returns how the wait ended; a caller-side
+  188	/// abort surfaces as the error string the tool pipeline maps to its
+  189	/// cancellation path.
+  190	///
+  191	/// The user-steer release mirrors the TypeScript control flow: when input
+  192	/// releases the wait, the plugin claims the read that follows it so a
+  193	/// settlement landing first is delivered by the result, not a notice.
+  194	pub async fn run_job_output_wait(
+  195	    jobs: &dyn JobsFacade,
+  196	    controller: &SharedController,
+  197	    id: &str,
+  198	    timeout_ms: f64,
+  199	    caller: Option<&str>,
+  200	    mut user_steered: impl FnMut() -> bool + Send,
+  201	) -> Result<WaitRelease, String> {
+  202	    use dsh_prelude::tokio;
+  203	    // Poll the steer fact alongside the wait; the registry's own timeout is
+  204	    // the deadline, matching `jobs.wait` rejecting only for caller abort.
+  205	    let wait = jobs.wait(id, timeout_ms, caller);
+  206	    tokio::pin!(wait);
+  207	    let released = loop {
+  208	        if user_steered() {
+  209	            break true;
+  210	        }
+  211	        match tokio::time::timeout(std::time::Duration::from_millis(25), &mut wait).await {
+  212	            Ok(result) => {
+  213	                result?;
+  214	                break false;
+  215	            }
+  216	            Err(_) => continue,
+  217	        }
+  218	    };
+  219	    if released {
+  220	        controller.lock().unwrap().begin_released_read(id);
+  221	        return Ok(WaitRelease::UserSteered);
+  222	    }
+  223	    Ok(WaitRelease::Uninterrupted)
+  224	}
+  225	
+  226	/// Complete `job_output` execute for the non-async assembly: given the wait
+  227	/// outcome and the read, produce the value. The `end_released_read` claim
+  228	/// close runs in the same call, mirroring the `finally` of the TypeScript
+  229	/// execute; a suppressed settlement surfacing here is returned so
+  230	/// integration delivers it.
+  231	pub fn finish_job_output(
+  232	    controller: &mut ToolJobsController,
+  233	    read: &JobRead,
+  234	    wait_release: WaitRelease,
+  235	) -> (
+  236	    JobOutputValue,
+  237	    Option<(String, String)>,
+  238	    Option<super::SettledEvent>,
+  239	) {
+  240	    let released_by = match wait_release {
+  241	        WaitRelease::UserSteered => Some(RELEASED_BY_USER_STEERED),
+  242	        WaitRelease::Uninterrupted => None,
+  243	    };
+  244	    let (value, withdrawal) = assemble_job_output_read(controller, read, released_by);
+  245	    let suppressed = if wait_release == WaitRelease::UserSteered {
+  246	        controller.end_released_read(&read.job.id)
+  247	    } else {
+  248	        None
+  249	    };
+  250	    (value, withdrawal, suppressed)
+  251	}
+
+## rust/crates/jobs/tool-jobs/src/units/u037b/schema.rs:55-115 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+   55	/// `job_output` parameter spec, verbatim.
+   56	pub fn job_output_parameters() -> Value {
+   57	    json!({
+   58	        "job_id": { "type": "string", "required": true, "description": "Job id returned by the tool that started the background work." },
+   59	        "wait": { "type": "boolean", "description": "Block until the job finishes or the timeout expires; a timed-out wait leaves the job running. Defaults to false." },
+   60	        "timeout_ms": { "type": "number", "description": "Max wait in milliseconds with wait: true. Defaults to and is capped by configuration." },
+   61	    })
+   62	}
+   63	
+   64	/// `job_list` parameter spec (empty), verbatim.
+   65	pub fn job_list_parameters() -> Value {
+   66	    json!({})
+   67	}
+   68	
+   69	/// `job_kill` parameter spec, verbatim.
+   70	pub fn job_kill_parameters() -> Value {
+   71	    json!({
+   72	        "job_id": { "type": "string", "required": true, "description": "Job id returned by the tool that started the background work." },
+   73	        "reason": { "type": "string", "description": "Optional short reason, recorded in the log and forwarded to the job." },
+   74	    })
+   75	}
+   76	
+   77	/// `job_output` output schema, verbatim.
+   78	pub fn job_output_output_schema() -> Value {
+   79	    let mut job = public_job_schema();
+   80	    job["required"] = json!(true);
+   81	    json!({
+   82	        "type": "object",
+   83	        "additionalProperties": false,
+   84	        "properties": {
+   85	            "text": { "type": "string", "required": true },
+   86	            "job": job,
+   87	        },
+   88	    })
+   89	}
+   90	
+   91	/// `job_list` output schema, verbatim.
+   92	pub fn job_list_output_schema() -> Value {
+   93	    json!({
+   94	        "type": "array",
+   95	        "items": public_job_schema(),
+   96	    })
+   97	}
+   98	
+   99	/// `job_kill` output schema, verbatim.
+  100	pub fn job_kill_output_schema() -> Value {
+  101	    let mut job = public_job_schema();
+  102	    job["required"] = json!(true);
+  103	    json!({
+  104	        "type": "object",
+  105	        "additionalProperties": false,
+  106	        "properties": {
+  107	            "outcome": {
+  108	                "type": "string",
+  109	                "required": true,
+  110	                "enum": ["cancellation-requested", "already-finished"],
+  111	            },
+  112	            "job": job,
+  113	        },
+  114	    })
+  115	}
+
+## rust/crates/jobs/tool-jobs/src/units/u037b/schema.rs:117-183 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+  117	/// Render one `job_output` value exactly as its output renderer does.
+  118	pub fn render_job_output_output(text: &str, job: &PublicJobSnapshot) -> Vec<Value> {
+  119	    let body = if text.is_empty() {
+  120	        "(no new output)"
+  121	    } else {
+  122	        text
+  123	    };
+  124	    let separator = if body.ends_with('\n') { "" } else { "\n" };
+  125	    vec![json!({
+  126	        "type": "text",
+  127	        "text": format!("{body}{separator}{}", status_line_of(job)),
+  128	    })]
+  129	}
+  130	
+  131	/// Render one `job_list` value exactly as its output renderer does.
+  132	pub fn render_job_list_output(jobs: &[PublicJobSnapshot]) -> Vec<Value> {
+  133	    let text = if jobs.is_empty() {
+  134	        "(no background jobs)".to_string()
+  135	    } else {
+  136	        jobs.iter()
+  137	            .map(|job| {
+  138	                format!(
+  139	                    "{} [{}] {} — {}",
+  140	                    job.id,
+  141	                    job.kind,
+  142	                    job.status.as_str(),
+  143	                    job.label
+  144	                )
+  145	            })
+  146	            .collect::<Vec<_>>()
+  147	            .join("\n")
+  148	    };
+  149	    vec![json!({ "type": "text", "text": text })]
+  150	}
+  151	
+  152	/// `job_kill` outcome values, verbatim.
+  153	#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+  154	pub enum KillOutcome {
+  155	    CancellationRequested,
+  156	    AlreadyFinished,
+  157	}
+  158	
+  159	impl KillOutcome {
+  160	    pub fn as_str(self) -> &'static str {
+  161	        match self {
+  162	            Self::CancellationRequested => "cancellation-requested",
+  163	            Self::AlreadyFinished => "already-finished",
+  164	        }
+  165	    }
+  166	}
+  167	
+  168	/// Render one `job_kill` value exactly as its output renderer does.
+  169	pub fn render_job_kill_output(outcome: KillOutcome, job: &PublicJobSnapshot) -> Vec<Value> {
+  170	    let text = match outcome {
+  171	        KillOutcome::AlreadyFinished => {
+  172	            format!(
+  173	                "job {} had already finished {}",
+  174	                job.id,
+  175	                status_line_of(job)
+  176	            )
+  177	        }
+  178	        KillOutcome::CancellationRequested => {
+  179	            format!("requested cancellation of job {}", job.id)
+  180	        }
+  181	    };
+  182	    vec![json!({ "type": "text", "text": text })]
+  183	}
+
+## rust/crates/jobs/jobs-local/src/units/u039c/registry.rs:802-875 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+  802	    /// Wait for settlement or timeout without cancelling the job.
+  803	    pub async fn wait(
+  804	        &self,
+  805	        id: &JobId,
+  806	        timeout_ms: f64,
+  807	        caller: Option<&SessionId>,
+  808	    ) -> Result<JobView, JobError> {
+  809	        self.wait_with_cancellation(id, timeout_ms, caller, std::future::pending::<()>())
+  810	            .await
+  811	    }
+  812	
+  813	    /// Wait with an explicit cancellation future. Cancellation rejects only
+  814	    /// the wait; after settlement the terminal projection wins.
+  815	    pub async fn wait_with_cancellation<F>(
+  816	        &self,
+  817	        id: &JobId,
+  818	        timeout_ms: f64,
+  819	        caller: Option<&SessionId>,
+  820	        cancellation: F,
+  821	    ) -> Result<JobView, JobError>
+  822	    where
+  823	        F: std::future::Future + Send,
+  824	    {
+  825	        let tracked = self.expect(id, caller)?;
+  826	        if !timeout_ms.is_finite() || timeout_ms <= 0.0 {
+  827	            return Err(JobError::plain(format!(
+  828	                "invalid wait timeout: expected a positive number of milliseconds, got {}",
+  829	                json_number(timeout_ms)
+  830	            )));
+  831	        }
+  832	        if timeout_ms > MAX_TIMER_DELAY_MS {
+  833	            return Err(JobError::plain(
+  834	                "deadline timeoutMs must be a positive finite number no greater than 2147483647",
+  835	            ));
+  836	        }
+  837	        let mut settled_rx = tracked.settled_tx.subscribe();
+  838	        let waiter_id = NEXT_WAITER_ID.fetch_add(1, Ordering::Relaxed);
+  839	        {
+  840	            let mut job = lock_shared(&tracked.shared);
+  841	            if job.status.is_terminal() {
+  842	                return Ok(job_view(&job));
+  843	            }
+  844	            job.waiter_ids.insert(waiter_id);
+  845	        }
+  846	        let duration = std::time::Duration::from_secs_f64(timeout_ms / 1000.0);
+  847	        let mut cancellation = cancellation.boxed();
+  848	        enum Wake {
+  849	            Settled,
+  850	            Timeout,
+  851	            Cancelled,
+  852	        }
+  853	        let wake = tokio::select! {
+  854	            biased;
+  855	            _ = &mut cancellation => Wake::Cancelled,
+  856	            result = settled_rx.changed() => {
+  857	                if result.is_ok() { Wake::Settled } else { Wake::Settled }
+  858	            }
+  859	            _ = tokio::time::sleep(duration) => Wake::Timeout,
+  860	        };
+  861	        let terminal = {
+  862	            let mut job = lock_shared(&tracked.shared);
+  863	            job.waiter_ids.remove(&waiter_id);
+  864	            job.status.is_terminal()
+  865	        };
+  866	        match wake {
+  867	            Wake::Settled | Wake::Timeout => Ok(self.view_tracked(&tracked)),
+  868	            // The oracle settlement synchronously releases every waiter before
+  869	            // anything else can react, so a wait whose job has already settled
+  870	            // resolves even when the caller's cancellation lands in the same
+  871	            // window; only a genuinely unsettled wait reports the abort.
+  872	            Wake::Cancelled if terminal => Ok(self.view_tracked(&tracked)),
+  873	            Wake::Cancelled => Err(JobError::wait_aborted()),
+  874	        }
+  875	    }
+
+## rust/crates/jobs/jobs-local/src/units/u039c/registry.rs:927-946 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+  927	    fn resolve_owner(&self, session: Option<&SessionId>) -> Result<Option<JobOwner>, JobError> {
+  928	        let Some(session) = session else {
+  929	            return Ok(None);
+  930	        };
+  931	        let Some(directory) = &self.owners else {
+  932	            return Err(JobError::coded(
+  933	                JobErrorCode::OwnerRegistryUnavailable,
+  934	                "background job ownership requires the agent registry (load @deepseek-ai/dsh-agent)",
+  935	            ));
+  936	        };
+  937	        let Some(owner) = directory.get(session) else {
+  938	            return Err(JobError::coded(
+  939	                JobErrorCode::OwnerNotLive,
+  940	                format!(
+  941	                    "session \"{session}\" has no live agent (background job owner must be live)"
+  942	                ),
+  943	            ));
+  944	        };
+  945	        Ok(Some(owner))
+  946	    }
+
+## rust/crates/subprocess/subprocess-local/src/local.rs:17-46 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+   17	/// An unconfined local provider. Unix stop requests kill the child's process
+   18	/// group immediately; other platforms stop the direct child only.
+   19	#[derive(Default)]
+   20	pub struct LocalExecutionProvider;
+   21	
+   22	impl ExecutionProvider for LocalExecutionProvider {
+   23	    fn spawn(&self, spec: SpawnSpec) -> io::Result<Box<dyn RunningProcess>> {
+   24	        let runtime = tokio::runtime::Handle::try_current().map_err(io::Error::other)?;
+   25	        let killed = CancellationToken::default();
+   26	        let stopped = first_stop(&spec.cancellation, &killed, spec.deadline);
+   27	        let child = if stopped.is_some() {
+   28	            None
+   29	        } else {
+   30	            let mut command = Command::new(&spec.program);
+   31	            command
+   32	                .args(&spec.args)
+   33	                .current_dir(&spec.cwd)
+   34	                .env_clear()
+   35	                .envs(&spec.env)
+   36	                .stdin(if spec.stdin.is_some() {
+   37	                    Stdio::piped()
+   38	                } else {
+   39	                    Stdio::null()
+   40	                })
+   41	                .stdout(Stdio::piped())
+   42	                .stderr(Stdio::piped())
+   43	                .kill_on_drop(true);
+   44	            #[cfg(unix)]
+   45	            command.process_group(0);
+   46	            Some(command.spawn()?)
+
+## rust/crates/subprocess/subprocess-local/src/local.rs:174-188 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+  174	fn stop_child(child: &mut Child) -> io::Result<()> {
+  175	    #[cfg(unix)]
+  176	    if let Some(group) = child
+  177	        .id()
+  178	        .and_then(|id| rustix::process::Pid::from_raw(id as i32))
+  179	    {
+  180	        use rustix::io::Errno;
+  181	        use rustix::process::{Signal, kill_process_group};
+  182	        match kill_process_group(group, Signal::KILL) {
+  183	            Ok(()) => return Ok(()),
+  184	            Err(Errno::SRCH) => {}
+  185	            Err(error) => return Err(error.into()),
+  186	        }
+  187	    }
+  188	    child.start_kill()
+
+## rust/crates/subprocess/subprocess-local/src/local.rs:260-274 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+  260	        while status.is_none() || stdout_open || stderr_open {
+  261	            tokio::select! {
+  262	                result = child.wait(), if status.is_none() => {
+  263	                    status = Some(result?);
+  264	                    drain_at = Some(drain_deadline(spec.drain_grace)?);
+  265	                }
+  266	                reason = stop_requested(&spec, &killed), if status.is_none() && outcome.stopped.is_none() && pipe_failure.is_none() => {
+  267	                    if let Some(exited) = child.try_wait()? {
+  268	                        status = Some(exited);
+  269	                        drain_at = Some(drain_deadline(spec.drain_grace)?);
+  270	                    } else {
+  271	                        outcome.stopped = Some(reason);
+  272	                        stop_child(&mut child)?;
+  273	                    }
+  274	                }
+
+## rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs:650-690 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+  650	    pub stdout_max_bytes: usize,
+  651	    pub cancellation: CancellationToken,
+  652	    pub stdin: Option<Vec<u8>>,
+  653	    pub env: BTreeMap<OsString, OsString>,
+  654	    pub sandbox_policy: SandboxExecutionPolicy,
+  655	}
+  656	
+  657	impl BashExecSpec {
+  658	    pub fn timeout(&self) -> Duration {
+  659	        self.timeout
+  660	    }
+  661	}
+  662	
+  663	/// Final captured stream in the model-facing shape.
+  664	#[derive(Debug, Clone, Default, PartialEq, Eq)]
+  665	pub struct CollectedOutput {
+  666	    pub text: String,
+  667	    pub truncated: bool,
+  668	}
+  669	
+  670	/// Settled foreground result.
+  671	#[derive(Debug, Clone, PartialEq, Eq)]
+  672	pub struct BashRunResult {
+  673	    pub exit_code: Option<i32>,
+  674	    /// Native signal number on Unix.
+  675	    pub signal: Option<i32>,
+  676	    pub timed_out: bool,
+  677	    pub aborted: bool,
+  678	    pub timeout: Duration,
+  679	    pub stdout: CollectedOutput,
+  680	    pub stderr: CollectedOutput,
+  681	    pub sandbox: Option<ShellSandboxInfo>,
+  682	}
+  683	
+  684	impl BashRunResult {
+  685	    pub fn timeout_ms(&self) -> u128 {
+  686	        self.timeout.as_millis()
+  687	    }
+  688	}
+  689	
+  690	/// One consuming incremental output read.
+
+## rust/crates/bundle/headless/src/units/u103a/runner.rs:841-848 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+  841	    let composer = AgentTurnComposer::install(agent.clone(), {
+  842	        let composition = TurnCompositionServices::new(model, services.tools.clone())
+  843	            .with_system_prompt(services.system_prompt.clone());
+  844	        match &services.js_bridge {
+  845	            Some(bridge) => composition.with_js_bridge(bridge.clone()),
+  846	            None => composition,
+  847	        }
+  848	    });
+
+## rust/apps/web/src/backend.rs:2625-2648 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+ 2625	        let standalone_tooling = profile.as_ref().map(|(profile, _)| {
+ 2626	            Ok::<_, String>(ProfileTooling {
+ 2627	                tools: profile.get::<ToolRegistry>("tools").ok_or("web profile has no tools service")?,
+ 2628	                presets: profile.get("agentPresets").ok_or("web profile has no agentPresets service")?,
+ 2629	                agents: runtime.agents(),
+ 2630	            })
+ 2631	        }).transpose()?;
+ 2632	        let (tool_registry, live_presets, builtin_tool_registrations) =
+ 2633	            match standalone_tooling.or(options.profile_tooling) {
+ 2634	                Some(profile) => {
+ 2635	                    if options.legacy_tools.is_some() {
+ 2636	                        return Err(
+ 2637	                            "profile tooling and standalone legacy tooling are mutually exclusive"
+ 2638	                                .into(),
+ 2639	                        );
+ 2640	                    }
+ 2641	                    (profile.tools, Some(profile.presets), Vec::new())
+ 2642	                }
+ 2643	                None => {
+ 2644	                    let registry = Arc::new(ToolRegistry::new());
+ 2645	                    let bash = register_native_bash_tool(&registry)?;
+ 2646	                    (registry, None, vec![bash])
+ 2647	                }
+ 2648	            };
+
+## rust/apps/web/src/backend.rs:2674-2700 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+ 2674	        let profile_llm = options
+ 2675	            .profile_llm
+ 2676	            .or_else(|| profile.as_ref().and_then(|(profile, _)| profile.get::<LlmRuntime>("llm")));
+ 2677	        let profile_default_model = options.profile_default_model.or_else(|| {
+ 2678	            profile.as_ref().and_then(|(profile, _)| profile.get("agentDefaultModel"))
+ 2679	        });
+ 2680	        let profile_models = profile_llm.as_ref().map(|runtime| {
+ 2681	            let models = Arc::new(RuntimeLlmRegistryFacade { runtime: runtime.clone() });
+ 2682	            (
+ 2683	                models.clone() as Arc<dyn LlmRegistryFacade>,
+ 2684	                models as Arc<dyn LlmCommandFacade>,
+ 2685	            )
+ 2686	        });
+ 2687	        let workspace_changes = profile.as_ref().and_then(|(profile, _)| profile.get("workspaceChanges"));
+ 2688	        if let Some(changes) = &workspace_changes {
+ 2689	            crate::workspace_changes::install_worker_intents(&tool_registry, Arc::clone(changes));
+ 2690	        }
+ 2691	        let mut turn_composition = match &profile_llm {
+ 2692	            Some(runtime) => TurnCompositionServices::with_llm_runtime(
+ 2693	                runtime.clone(),
+ 2694	                tool_registry,
+ 2695	                api_key_resolver.clone(),
+ 2696	            ),
+ 2697	            None => TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+ 2698	                tool_registry, api_key_resolver.clone(), None,
+ 2699	            ),
+ 2700	        };
+
+## rust/apps/dsh/src/desktop_remote.rs:69-90 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+   69	        "pluginManager/removeBundle" => &["name"],
+   70	        _ => &[],
+   71	    };
+   72	    if args.len() > names.len() {
+   73	        return Err(RemoteFailure {
+   74	            code: "gateway/arguments-invalid".into(),
+   75	            message: format!(
+   76	                "typert gateway: {endpoint}: positional call has {} arguments, expected at most {}",
+   77	                args.len(),
+   78	                names.len()
+   79	            ),
+   80	            details: Default::default(),
+   81	        });
+   82	    }
+   83	    let mut object = dsh_prelude::serde_json::Map::new();
+   84	    for (index, value) in args.iter().enumerate() {
+   85	        if let Some(name) = names.get(index) {
+   86	            object.insert((*name).to_owned(), value.clone());
+   87	        }
+   88	    }
+   89	    Ok(Value::Object(object))
+   90	}
+
+## rust/apps/dsh/src/desktop_remote.rs:108-121 @ 725e33f29b3c3e336fa9aade145c7de68d95701b
+  108	        // cancellation signal. It is always aborted when the call returns, so
+  109	        // neither the task nor its token retains per-request state.
+  110	        let cancellation = signal.clone();
+  111	        let cancellation_task = tokio::spawn(async move {
+  112	            invocation.cancelled().await;
+  113	            cancellation.cancel("Host RPC invocation was cancelled");
+  114	        });
+  115	        let peer = PeerScope::with_id(
+  116	            peer_id,
+  117	            Principal {
+  118	                kind: PrincipalKind::Owner,
+  119	                id: None,
+  120	            },
+  121	            Interactions::Answer,

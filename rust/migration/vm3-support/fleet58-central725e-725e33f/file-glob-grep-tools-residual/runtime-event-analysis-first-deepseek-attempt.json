@@ -1,0 +1,28 @@
+{
+  "event_count": 17,
+  "event_kinds": [
+    "permission/preset",
+    "sandbox/mode",
+    "approval/policy",
+    "agent/inbox/spliced",
+    "turn/start",
+    "agent/inbox/spliced",
+    "step/start",
+    "system/message",
+    "user/message",
+    "session/title",
+    "request/header",
+    "request/context",
+    "session/title-llm-request",
+    "session/title-llm-request",
+    "assistant/attempt",
+    "step/end",
+    "turn/end"
+  ],
+  "tool_event_count": 0,
+  "glob_event_count": 0,
+  "glob_result_meta_values": [],
+  "has_glob_presentation_meta": false,
+  "saw_terminal": true,
+  "poll_page_count": 60
+}

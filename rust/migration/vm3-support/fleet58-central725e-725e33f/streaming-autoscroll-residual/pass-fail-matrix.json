@@ -1,0 +1,62 @@
+{
+  "generated_at": "2026-11-29T14:38:54.252438Z",
+  "candidate_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "rows": [
+    {
+      "check": "SA-1 reasoning running state propagation",
+      "status": "pass-fixed",
+      "defect": null
+    },
+    {
+      "check": "SA-2 assistant streaming state affects Markdown rendering",
+      "status": "fail",
+      "defect": "SA-2"
+    },
+    {
+      "check": "SA-3 released reader anchor survives row-count changes",
+      "status": "fail",
+      "defect": "SA-3"
+    },
+    {
+      "check": "SA-4 Back-to-bottom control exists",
+      "status": "pass-presence-only",
+      "defect": null
+    },
+    {
+      "check": "SA-5 oracle 25 px pin-release tolerance",
+      "status": "fail",
+      "defect": "SA-5"
+    },
+    {
+      "check": "SA-6 affordance visible for every released-tail state",
+      "status": "fail",
+      "defect": "SA-6"
+    },
+    {
+      "check": "SA-7 affordance click restores tail ownership",
+      "status": "fail",
+      "defect": "SA-7"
+    },
+    {
+      "check": "reasoning disclosures have block-independent identity",
+      "status": "fail",
+      "defect": "SA-8"
+    },
+    {
+      "check": "running Think shimmer chrome and reduced motion match oracle",
+      "status": "fail",
+      "defect": "SA-9"
+    },
+    {
+      "check": "expanded Think sticky header projection",
+      "status": "pass-static",
+      "defect": null
+    },
+    {
+      "check": "incremental live chunk delivery reaches transcript snapshot",
+      "status": "pass-static-partial",
+      "defect": null
+    }
+  ]
+}

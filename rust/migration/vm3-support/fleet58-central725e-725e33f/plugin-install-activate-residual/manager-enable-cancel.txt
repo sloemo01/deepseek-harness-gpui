@@ -1,0 +1,107 @@
+991:     /// Run a persistent bundle/profile enablement change.
+992:     pub async fn set_bundle_enabled(
+993:         &self,
+994:         name: &str,
+995:         enabled: bool,
+996:     ) -> Result<ChangeResult, String> {
+997:         self.locked(|| async {
+998:             let changed = match self.persist_bundle_selection(name, enabled) {
+999:                 Ok(changed) => changed,
+1000:                 Err(error) => {
+1001:                     return Ok(self.failed_result(ChangeStage::Enable, name, error));
+1002:                 }
+1003:             };
+1004:             let mut result = self.success_result(ChangeStage::Enable, name, Some(enabled));
+1005:             result.changed = changed;
+1006:             let required = if enabled {
+1007:                 self.bundle_row_ids(name)
+1008:             } else {
+1009:                 Vec::new()
+1010:             };
+1011:             self.apply_reload(&mut result, &required).await;
+1012:             self.emit_changed(&result, PluginChangeReason::Bundle);
+1013:             Ok(result)
+1014:         })
+1015:         .await
+1016:     }
+1017: 
+1018:     /// Write one plugin enablement override through the comment-preserving patch editor.
+1019:     pub async fn set_plugin_enabled(
+1020:         &self,
+1021:         entry_id: &str,
+1022:         enabled: bool,
+1023:     ) -> Result<ChangeResult, String> {
+1024:         let inventory = self.list_plugins().unwrap_or_default();
+1025:         let Some(entry) = inventory.iter().find(|entry| entry.entry_id == entry_id) else {
+1026:             return Ok(self.failed_result(
+1027:                 ChangeStage::Enable,
+1028:                 entry_id,
+1029:                 ManagementError::new(ManagementErrorCode::UnknownPlugin),
+1030:             ));
+1031:         };
+1032:         if entry.read_only_reason == Some(ReadOnlyReason::ManagementRequired) {
+1033:             return Ok(self.failed_result(
+1034:                 ChangeStage::Enable,
+1035:                 entry_id,
+1036:                 ManagementError::new(ManagementErrorCode::ManagementRequired),
+1037:             ));
+1038:         }
+1039:         let Some(patch_id) = entry.patch_id.clone() else {
+1040:             return Ok(self.failed_result(
+1041:                 ChangeStage::Enable,
+1042:                 entry_id,
+1043:                 ManagementError::new(ManagementErrorCode::Unaddressable),
+1044:             ));
+1045:         };
+1046:         self.locked(|| async {
+1047:             match write_plugin_enabled(
+1048:                 &self.profile_patch_context(),
+1049:                 &patch_id,
+1050:                 &entry.module_name,
+1051:                 enabled,
+1052:             )
+1053:             .await
+1054:             {
+1055:                 Ok(changed) => {
+1056:                     let mut result =
+1057:                         self.success_result(ChangeStage::Enable, entry_id, Some(enabled));
+1058:                     result.changed = changed;
+1059:                     let required: &[String] = if enabled {
+1060:                         std::slice::from_ref(&patch_id)
+1061:                     } else {
+1062:                         &[]
+1063:                     };
+1064:                     self.apply_reload(&mut result, required).await;
+1065:                     self.emit_changed(&result, PluginChangeReason::Plugin);
+1066:                     Ok(result)
+1067:                 }
+1068:                 Err(error) => Ok(self.failed_result(
+1069:                     ChangeStage::Enable,
+1070:                     entry_id,
+1071:                     ManagementError::operation(error),
+1072:                 )),
+1073:             }
+1074:         })
+1075:         .await
+1076:     }
+
+1324:     /// Stop an active installation this process owns.
+1325:     pub fn cancel_install(&self, request_id: &str) -> PluginInstallCancellation {
+1326:         let control = self.installs.lock().ok().and_then(|installs| {
+1327:             installs
+1328:                 .get(request_id)
+1329:                 .map(|control| (control.cancellation.clone(), control.applying))
+1330:         });
+1331:         let Some((cancellation, applying)) = control else {
+1332:             return PluginInstallCancellation::NotRunning;
+1333:         };
+1334:         if applying {
+1335:             return PluginInstallCancellation::TooLate;
+1336:         };
+1337:         self.emit_event(
+1338:             PLUGIN_MANAGER_INSTALL_STATE_EVENT,
+1339:             serde_json::json!({"requestId": request_id, "phase": "cancelling"}),
+1340:         );
+1341:         cancellation.cancel();
+1342:         PluginInstallCancellation::Cancelled
+1343:     }

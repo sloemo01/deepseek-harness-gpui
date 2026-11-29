@@ -1,0 +1,2 @@
+fatal: path 'rust/apps/cli/src/legacy-payload-materializer.mjs' does not exist in '94dca89161d346718661593dcac0d0b06be36273'
+fatal: path 'rust/apps/cli/src/profile_resolution.rs' does not exist in '94dca89161d346718661593dcac0d0b06be36273'

@@ -1,0 +1,89 @@
+--- rust/apps/dsh-gpui/src/shortcuts.rs:239-326 native shortcut registry; no browser.new
+239: pub fn create_registry(
+240:     locale: Locale,
+241:     events: mpsc::Sender<HostEvent>,
+242: ) -> (Arc<service::ShortcutRegistry>, Arc<RwLock<Catalog>>) {
+243:     let copy = Arc::new(RwLock::new(Catalog::new(locale)));
+244:     let registry = Arc::new(service::ShortcutRegistry::new(
+245:         ShortcutRuntime::Desktop,
+246:         ShortcutPlatform::current(),
+247:         Some(service::initial_shortcut_config()),
+248:     ));
+249:     for fixed in ui::fixed_commands(locale) {
+250:         let label_catalog = Arc::clone(&copy);
+251:         let label_key = fixed.label_key;
+252:         let command = ShortcutFixedCommand {
+253:             id: ShortcutCommandId::from(fixed.id),
+254:             label: Arc::new(move || message(&label_catalog, label_key)),
+255:             keys: fixed.keys.iter().map(|key| (*key).to_owned()).collect(),
+256:             bindings: fixed.bindings.iter().map(fixed_binding).collect(),
+257:             group: match fixed.group {
+258:                 ui::Group::Application => ShortcutFixedGroup::Application,
+259:                 ui::Group::Input => ShortcutFixedGroup::Input,
+260:                 ui::Group::Menus => ShortcutFixedGroup::Menus,
+261:                 ui::Group::Approval => ShortcutFixedGroup::Approval,
+262:             },
+263:         };
+264:         let _ = registry
+265:             .register_fixed(command)
+266:             .unwrap_or_else(|error| panic!("register fixed shortcut: {error}"));
+267:     }
+268: 
+269:     let settings_label_catalog = Arc::clone(&copy);
+270:     let settings_defaults = SETTINGS_OPEN_COMMAND
+271:         .defaults
+272:         .iter()
+273:         .map(|default| (default.profile.to_owned(), settings_open_binding(default)))
+274:         .collect();
+275:     let settings_events = events;
+276:     let settings_command = ShortcutCommand {
+277:         id: ShortcutCommandId::from(SETTINGS_OPEN_COMMAND.id),
+278:         label: Arc::new(move || {
+279:             settings_label_catalog
+280:                 .read()
+281:                 .expect("shortcut copy catalog poisoned")
+282:                 .lookup("settings", SETTINGS_OPEN_COMMAND.label_key)
+283:                 .unwrap_or("Open settings")
+284:                 .to_owned()
+285:         }),
+286:         aliases: SETTINGS_OPEN_COMMAND
+287:             .aliases
+288:             .iter()
+289:             .map(|alias| (*alias).to_owned())
+290:             .collect(),
+291:         defaults: settings_defaults,
+292:         regions: SETTINGS_OPEN_COMMAND
+293:             .regions
+294:             .iter()
+295:             .map(|region| command_region(region))
+296:             .collect(),
+297:         modals: SETTINGS_OPEN_COMMAND
+298:             .modals
+299:             .iter()
+300:             .map(|modal| (*modal).to_owned())
+301:             .collect(),
+302:         resolve: Arc::new(move |context| {
+303:             let resolution = resolve_settings_open(context.modal.as_deref());
+304:             if resolution == SettingsOpenResolution::BlockedModal {
+305:                 return ShortcutResolution::Blocked {
+306:                     reason: "modal".into(),
+307:                 };
+308:             }
+309:             let events = settings_events.clone();
+310:             ShortcutResolution::handled(move || {
+311:                 let _ = events.send(HostEvent {
+312:                     method: if resolution == SettingsOpenResolution::CloseSettings {
+313:                         "settings/close-shortcut"
+314:                     } else {
+315:                         "settings/open-shortcut"
+316:                     },
+317:                     result: Ok(Value::Null),
+318:                 });
+319:             })
+320:         }),
+321:     };
+322:     let _ = registry
+323:         .register(settings_command)
+324:         .unwrap_or_else(|error| panic!("register settings.open: {error}"));
+325:     (registry, copy)
+326: }

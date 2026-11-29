@@ -1,0 +1,19 @@
+2026-11-29T14:27:03Z artifact directory created with mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/plugin-invoke-registry-residual
+2026-11-29T14:28:56.096735Z python3 driver/validate_current_static.py > static-driver.stdout.log 2> static-driver.stderr.log
+  embedded exact-source reads: git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:<path>
+  exact grep commands are recorded verbatim in mechanical-grep.txt
+  oracle files read at /Users/devin/repos/deepseek-harness HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+2026-11-29T14:28:56.782629Z sha256/stat verification of /Users/devin/dsh-fleet58-runtime/dsh and dsh-gpui against build-manifest.json; see logs/binary-verification.json
+2026-11-29T14:29:00.632167Z python3 driver/validate_supplemental_static.py > supplemental-driver.stdout.log 2> supplemental-driver.stderr.log
+2026-11-29T14:30:45Z /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/plugin-invoke-registry-residual/run_when_locked.sh (background serialized runtime attempt)
+2026-11-29T14:32:23.329517Z python3 exact git-show/hash comparison generator; wrote candidate-vs-fleet57-file-hashes.json
+2026-11-29T14:32:23Z git -C /Users/devin/repos/deepseek-harness-gpui diff 4265dcaee0524760e053106a80a1dab890e3831f 725e33f29b3c3e336fa9aade145c7de68d95701b -- <lane-relevant files> > relevant-candidate-diff.txt
+2026-11-29T14:34:49Z python3 exact line-excerpt generator; wrote excerpts/session_create_lazy_catalog_race.txt
+2026-11-29T14:35:06Z git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify 725e33f29b3c3e336fa9aade145c7de68d95701b^{commit}; git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+2026-11-29T14:37:24Z python3 machine-readable defects/pass-fail matrix generator; wrote defects.json and pass-fail-matrix.json
+2026-11-29T14:38:45Z runtime lock wait timed out after 480 seconds/2279 mkdir attempts; no runtime process was launched
+2026-11-29T14:40:44.026880Z finalize evidence.md/result.json/runtime-lock-attempts.json
+2026-11-29T14:41:44Z python3 post-processing correction of copied detector booleans/stale fleet55 key in static-analysis.json and supplemental-static-analysis.json; exact candidate source itself was not modified
+2026-11-29T14:43:00.049807Z final evidence/result update after adding backend_session_create snippet hash
+2026-11-29T14:43:48.533501Z git -C /Users/devin/repos/deepseek-harness status --porcelain=v1 (empty output; oracle clean)
+2026-11-29T14:44:41.909396Z final JSON validation, artifact-size check, active-process check, temp-prefix check; all passed/no lane process/no temp payload

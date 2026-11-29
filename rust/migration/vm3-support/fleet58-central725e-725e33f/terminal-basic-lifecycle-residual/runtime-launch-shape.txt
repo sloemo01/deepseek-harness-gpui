@@ -1,0 +1,9 @@
+Runtime launch shape
+====================
+Binary: /Users/devin/dsh-fleet58-runtime/dsh (sha256 verified in binary-verification.json)
+Command shape: dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh58-terminal-basic-lifecycle-host/project
+Runtime source root: /Users/devin/dsh-central-baea at exact clean candidate 725e33f29b3c3e336fa9aade145c7de68d95701b (see runtime-events-host*.jsonl runtime-source)
+Project profile: generated package.json with dsh profile bundles @deepseek-ai/dsh-base and @deepseek-ai/dsh-web-app, plus empty cordis.patch.yml and pnpm-workspace.yaml
+Control plane: desktop shell control channel on fd 3 using NDJSON; random ephemeral desktop-auth cookie was used only in lane-private /tmp and is redacted in artifact ready-host*.json
+Terminal plane: Host unary RPC plus remote.mux websocket mux driven by probe_basic.py, probe_attach_abort.py, and probe_lifecycle.py
+Serialization: /tmp/dsh58-runtime-lock mkdir owner lane=terminal-basic-lifecycle-residual held for entire probe sequence

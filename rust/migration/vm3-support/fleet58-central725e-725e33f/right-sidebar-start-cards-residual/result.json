@@ -1,0 +1,138 @@
+{
+  "lane": "right-sidebar-start-cards-residual",
+  "status": "fail",
+  "central_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "candidate_subject": "Embed WebKit in the native Browser sidebar",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "fleet57_baseline_candidate": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "generated_at": "2026-11-29T14:46:40Z",
+  "overall": {
+    "browser_card_presence_order_basic_copy": "fixed",
+    "exact_content_geometry_behavior": "fail",
+    "defect_count": 5,
+    "pass_fail_matrix": "pass-fail-matrix.json",
+    "evidence": "evidence.md"
+  },
+  "runtime": {
+    "own_runtime_status": "blocked_before_launch_by_serialized_lock_then_abandoned",
+    "never_acquired_lock": true,
+    "never_launched_candidate": true,
+    "manifest_path": "/Users/devin/dsh-fleet58-runtime/build-manifest.json",
+    "binary_manifest_built_at": "2026-11-29T14:26:27.184922+00:00",
+    "binary_verified_at": "2026-11-29T14:38:29Z",
+    "lock_wait_started_at": "2026-11-29T14:38:29Z",
+    "lock_wait_abandoned_at": "2026-11-29T14:43:10Z",
+    "crosslane_runtime_corroboration_only": "crosslane-runtime-provenance.json"
+  },
+  "binary_hashes": {
+    "dsh": "2aa1f7631932042c4711bfa7c48a591510971c5f549df3a08cf832cda88dafcd",
+    "dsh_gpui": "fb7cb4cc59fa7c844358fdfc349efc51b2ca603557947d4196e1d37af945eeda"
+  },
+  "defects": [
+    {
+      "id": "files-shortcut-hardcoded-web-macos-binding",
+      "classification": "residual",
+      "severity": "medium",
+      "summary": "Workspace files Start card hardcodes and displays the web macOS shortcut \u2325\u2318P instead of the live desktop macOS effective shortcut \u2318P.",
+      "expected": "desktop macOS workspace.files KeyP with primary only, displayed from live shortcut catalog as \u2318P",
+      "actual": "main.rs hardcodes \u2325/\u2318/P on macOS and Ctrl/Alt/P elsewhere; no live catalog lookup",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16525-16530",
+        "rust/apps/dsh-gpui/src/main.rs:16590",
+        "rust/crates/client/ui-sidebar-files/src/units/u162b/plugin.rs:46-84"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/index.ts:132-138",
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:90,133,156"
+      ],
+      "reproduction": "Open a session Start tab on desktop macOS and inspect Workspace files. Expected chip \u2318P; candidate chip is three-part \u2325 \u2318 P."
+    },
+    {
+      "id": "guide-overflow-centering-unsafe",
+      "classification": "residual",
+      "severity": "low",
+      "summary": "Guide column uses plain centering instead of oracle safe centering, causing overflow geometry to mismatch.",
+      "expected": "justify-content: safe center, falling back to start alignment when overflowing",
+      "actual": ".justify_center() with no safe-centering substitute",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16318-16328"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:4-16"
+      ],
+      "reproduction": "Open the Start tab in a short/narrow right sidebar where the cards overflow. Oracle starts overflowing content at the scrollable top; candidate centers it and can clip the top."
+    },
+    {
+      "id": "existing-files-page-reveal-does-not-close-guide",
+      "classification": "residual narrowed to Files/deduped pages",
+      "severity": "medium",
+      "summary": "open_dock_page returns after revealing an existing page before reaching the unconditional guide-close path, leaving the Start tab open.",
+      "expected": "open/reveal page, then close the guide unconditionally",
+      "actual": "existing-page branch returns at line 13962 before guide close at lines 13975-13979",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13950-13982",
+        "rust/apps/dsh-gpui/src/main.rs:13984-13987"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:138-142"
+      ],
+      "reproduction": "Open Files, keep/reopen Start, then activate Workspace files. Expected existing Files page is revealed and Start closes; candidate reveals Files but leaves Start in the tab strip."
+    },
+    {
+      "id": "browser-card-missing-effective-shortcut-chip",
+      "classification": "new partial Browser-card implementation defect",
+      "severity": "medium",
+      "summary": "The newly added Browser card has no inline effective shortcut chip even though oracle browser.new has desktop macOS \u2318T.",
+      "expected": "Browser card includes browser.new effective shortcut keys, \u2318T on desktop macOS",
+      "actual": "Browser card renders only artwork/title/description; no shortcut renderer and no native Browser keybinding",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16631-16677"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-browser/src/client/definition.tsx:22-25",
+        "packages/client/ui-sidebar-browser/src/client/index.ts:49-54",
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:90"
+      ],
+      "reproduction": "Open the Start tab and inspect Browser. Expected title/description plus \u2318T chip; candidate has no right-side shortcut chip."
+    },
+    {
+      "id": "browser-card-text-column-missing-flex-1",
+      "classification": "new partial Browser-card implementation defect",
+      "severity": "low",
+      "summary": "The newly added Browser card omits oracle flex:1 on the text column.",
+      "expected": "entryText flex:1 with min-width:0 for constrained flexible truncation geometry",
+      "actual": "text column has flex column, min-width zero, and gap but no flex_1",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16653-16657"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:91-97"
+      ],
+      "reproduction": "Compare card geometry in narrow panes or longer localized copy. Browser text column does not follow oracle constrained flexible geometry unlike other cards."
+    }
+  ],
+  "fixed_or_passing": [
+    {
+      "id": "browser-card-presence-order",
+      "classification": "fixed",
+      "summary": "Browser now exists between New terminal and More tools with exact English title/description and ordinary card numerics."
+    },
+    {
+      "id": "exact-four-card-order",
+      "classification": "pass",
+      "summary": "Workspace files -> New terminal -> Browser -> More tools exactly matches oracle ordering."
+    },
+    {
+      "id": "ordinary-card-numerics",
+      "classification": "pass",
+      "summary": "Card width/max-width/min-height/padding/gap/border/radius/artwork/text sizes match oracle for ordinary non-overflow cases."
+    },
+    {
+      "id": "guide-column-basic-numerics",
+      "classification": "pass",
+      "summary": "Gap, padding, scrolling, hero size/margin, and trailing 10% lift match oracle."
+    }
+  ],
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/right-sidebar-start-cards-residual",
+  "notes": "Validation/evidence only. No product source edits, commits, pushes, PRs, branch switches, cargo builds, broad tests, or dependency installs. No binaries or large runtime state copied to artifacts."
+}
