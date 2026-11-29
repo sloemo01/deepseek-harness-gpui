@@ -588,18 +588,6 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
         reason: "first-party product compatibility admission pending native factory implementation",
     },
     LegacyAdmission {
-        name: "@deepseek-ai/dsh-subagent",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
-        name: "@deepseek-ai/dsh-subagent-fork-in-process",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
-        name: "@deepseek-ai/dsh-subagent-spawn-in-process",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
         name: "@deepseek-ai/dsh-terminal",
         reason: "first-party product compatibility admission pending native factory implementation",
     },
