@@ -271,14 +271,14 @@ pub fn cut_file_bytes(
     if length > max_bytes && range.is_some() {
         return Err(WorkspaceFileError::new(
             "workspace-file/too-large",
-            format!("byte window of \"{path}\" exceeds the {max_bytes} byte cap"),
+            format!("{length} bytes of \"{path}\" exceed the {max_bytes} byte cap"),
             path,
         ));
     }
     if range.is_none() && bytes.len() as u64 > max_file_bytes {
         return Err(WorkspaceFileError::new(
             "workspace-file/too-large",
-            format!("file \"{path}\" exceeds the {max_file_bytes} byte cap"),
+            format!("\"{path}\" exceeds the {max_file_bytes} byte full-file cap"),
             path,
         ));
     }
@@ -324,7 +324,7 @@ pub fn resolve_workspace_child(
         if part == ".." || part.contains('\\') || part.contains('\0') {
             return Err(WorkspaceFileError::new(
                 "workspace-file/outside-workspace",
-                "Path is outside the workspace",
+                format!("\"{workspace_path}\" is outside the workspace"),
                 workspace_path,
             ));
         }
@@ -501,5 +501,21 @@ mod tests {
     fn search_infers_directories_shallow_first() {
         let result = search_listed_files(vec!["src/deep/file.rs".into()], "src", &[], 10, 10);
         assert_eq!(result.matches[0].path, "src");
+    }
+
+    #[test]
+    fn failure_messages_match_oracle_text() {
+        // Oracle packages/api/workspace-files/src/index.ts exact messages.
+        let window = cut_file_bytes(b"x", Some(WorkspaceByteRange {
+            offset: Some(0),
+            length: Some(11),
+        }), 10, 100, "a.txt").unwrap_err();
+        assert_eq!(window.code, "workspace-file/too-large");
+        assert_eq!(window.detail, "11 bytes of \"a.txt\" exceed the 10 byte cap");
+        let full = cut_file_bytes(&vec![0u8; 101], None, 10, 100, "a.txt").unwrap_err();
+        assert_eq!(full.detail, "\"a.txt\" exceeds the 100 byte full-file cap");
+        let escape = resolve_workspace_child(Path::new("/w"), "../x").unwrap_err();
+        assert_eq!(escape.code, "workspace-file/outside-workspace");
+        assert_eq!(escape.detail, "\"../x\" is outside the workspace");
     }
 }

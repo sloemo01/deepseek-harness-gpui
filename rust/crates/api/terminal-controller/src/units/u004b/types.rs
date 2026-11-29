@@ -420,6 +420,14 @@ impl RemoteError {
             dsh_prelude::serde_json::json!({ "limit": limit }),
         )
     }
+
+    pub fn terminal_agent_limit_reached(limit: usize) -> Self {
+        Self::new(
+            "terminal/limit-reached",
+            "Session Agent terminal limit reached",
+            dsh_prelude::serde_json::json!({ "limit": limit }),
+        )
+    }
 }
 
 impl Display for RemoteError {
@@ -495,5 +503,16 @@ mod tests {
         let json = dsh_prelude::serde_json::to_value(&input).unwrap();
         assert_eq!(json["type"], "write");
         assert_eq!(json["typed"], true);
+    }
+
+    #[test]
+    fn limit_failures_match_oracle_messages() {
+        // Oracle packages/api/terminal-controller/src/index.ts: the Session
+        // Agent cap and the Session cap carry distinct messages under one code.
+        let agent = RemoteError::terminal_agent_limit_reached(4);
+        assert_eq!(agent.code, "terminal/limit-reached");
+        assert_eq!(agent.message, "Session Agent terminal limit reached");
+        let session = RemoteError::terminal_limit_reached(8);
+        assert_eq!(session.message, "Session terminal limit reached");
     }
 }
