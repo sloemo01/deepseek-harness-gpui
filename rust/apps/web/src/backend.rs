@@ -6777,6 +6777,18 @@ fn finish_dispatcher(
             let backend = backend.clone();
             Box::pin(async move {
                 let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+                // Oracle Remote argument resolution supplies the composed Agent:
+                // a cold Session is resumed and bound to its preset before the
+                // registry is read. Reading only the live registry here would
+                // expose the host-plane global subset as if it were the complete
+                // catalog whenever the Client asked before first activation.
+                backend
+                    .agent_host
+                    .resolve_agent(&agent_id)
+                    .await
+                    .map_err(|error| {
+                        failure_with_details(&error.code, error.message, error.details)
+                    })?;
                 let scope = ScopeKey::new(agent_id.as_str());
                 let preset = backend
                     .agent_host
@@ -7783,6 +7795,161 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(projection["values"]["agentPreset"], "standard");
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn commands_list_resumes_cold_session_before_reading_preset_catalog() {
+        use dsh_interaction_commands::units::u007c::{
+            CommandDefinition, CommandHandler, CommandInvocation, CommandResult,
+        };
+        use dsh_preset_agent_preset_registry::units::u103b::{
+            AgentPresetRegistry, Definition, MountedPreset, PresetMounter,
+        };
+
+        const ROUTING_KEY: u64 = 42;
+        struct RoutedMount;
+        struct NoopCommand;
+
+        #[async_trait]
+        impl MountedPreset for RoutedMount {
+            async fn diagnostic(&self) -> Option<String> {
+                None
+            }
+
+            fn bind(&self, _: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+                Ok(())
+            }
+
+            async fn dispose(&self) {}
+
+            fn routing_key(&self) -> Option<u64> {
+                Some(ROUTING_KEY)
+            }
+        }
+
+        #[async_trait]
+        impl PresetMounter for RoutedMount {
+            async fn mount(
+                &self,
+                _: &dsh_cordis::Context,
+                _: &Definition,
+            ) -> dsh_prelude::anyhow::Result<Arc<dyn MountedPreset>> {
+                Ok(Arc::new(Self))
+            }
+        }
+
+        #[async_trait]
+        impl CommandHandler for NoopCommand {
+            async fn invoke(
+                &self,
+                _: CommandInvocation,
+            ) -> Result<CommandResult, Box<dyn std::error::Error + Send + Sync>> {
+                Ok(CommandResult::Success {
+                    text: None,
+                    source_event_seq: None,
+                })
+            }
+        }
+
+        struct DeclaredPreset(Arc<AgentPresetRegistry>);
+
+        #[async_trait]
+        impl dsh_cordis::Plugin for DeclaredPreset {
+            fn name(&self) -> &'static str {
+                "test-command-catalog-preset"
+            }
+
+            async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+                self.0
+                    .register(
+                        ctx,
+                        Definition {
+                            id: "standard".into(),
+                            name: None,
+                            description: None,
+                            order: None,
+                            plugins: json!([{"name":"test-tool"}]),
+                        },
+                    )
+                    .await
+            }
+        }
+
+        let root = test_root();
+        let commands = Arc::new(CommandRuntime::new());
+        let _registration = commands
+            .register(
+                CommandDefinition {
+                    definition_id: None,
+                    name: "goal".into(),
+                    description: "Set or view the goal for a long-running task".into(),
+                    input: None,
+                    record_input: None,
+                    handler: Arc::new(NoopCommand),
+                },
+                Some(ScopeKey::preset(ROUTING_KEY)),
+            )
+            .expect("scoped command registers");
+        let presets = Arc::new(AgentPresetRegistry::new(
+            Arc::new(RoutedMount),
+            "standard".into(),
+            None,
+        ));
+        let mut profile = dsh_cordis::Runtime::new();
+        profile
+            .mount(&DeclaredPreset(presets.clone()))
+            .await
+            .unwrap();
+        let backend = BrowserBackend::open_with_options(
+            &root,
+            BrowserBackendOptions {
+                profile_tooling: Some(ProfileTooling {
+                    tools: Arc::new(ToolRegistry::new()),
+                    presets,
+                    agents: dsh_core_agent::LiveAgentRegistry::new(),
+                }),
+                command_runtime: Some(commands),
+                ..BrowserBackendOptions::default()
+            },
+        )
+        .await
+        .expect("open profile backend");
+        let dispatcher = compose_dispatcher_with_backend(backend.clone());
+        let created = invoke(
+            &dispatcher,
+            "session",
+            "create",
+            json!({"request": {"cwd": root.display().to_string()}}),
+        )
+        .await
+        .expect("session creates cold");
+        let session_id = created["sessionId"].as_str().unwrap();
+        assert!(
+            backend
+                .agent_host
+                .live_registry()
+                .get(&CoreSessionId::from(session_id))
+                .is_none(),
+            "session creation itself remains cold in this backend composition"
+        );
+
+        let listed = invoke(
+            &dispatcher,
+            "commands",
+            "list",
+            json!({"agentId": session_id}),
+        )
+        .await
+        .expect("commands/list resolves the catalog");
+        assert!(
+            listed
+                .as_array()
+                .expect("descriptor rows")
+                .iter()
+                .any(|row| row["name"] == "goal"),
+            "preset-scoped command must be present on the first cold catalog read: {listed}"
+        );
         let _ = std::fs::remove_dir_all(root);
     }
 
