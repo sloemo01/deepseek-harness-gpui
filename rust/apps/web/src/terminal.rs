@@ -79,7 +79,8 @@ impl TerminalShellRuntime for LocalTerminalRuntime {
         {
             let default_shell = std::env::var("SHELL")
                 .ok()
-                .filter(|value| !value.is_empty());
+                .filter(|value| !value.is_empty())
+                .or_else(account_login_shell);
             return Ok(SubprocessTerminalEnvironment {
                 platform: SubprocessPlatform::Posix,
                 default_shell,
@@ -130,6 +131,37 @@ impl TerminalShellRuntime for LocalTerminalRuntime {
         Self::cancellation_error(cancellation)?;
         Ok(None)
     }
+}
+
+#[cfg(unix)]
+fn account_login_shell() -> Option<String> {
+    let mut entry = std::mem::MaybeUninit::<libc::passwd>::uninit();
+    let mut result = std::ptr::null_mut();
+    let mut buffer = vec![0_u8; 16 * 1024];
+    // SAFETY: getpwuid_r writes into entry and buffer; any returned shell is
+    // copied before either is dropped.
+    unsafe {
+        let status = libc::getpwuid_r(
+            libc::getuid(),
+            entry.as_mut_ptr(),
+            buffer.as_mut_ptr().cast(),
+            buffer.len(),
+            &mut result,
+        );
+        if status != 0 || result.is_null() || (*result).pw_shell.is_null() {
+            return None;
+        }
+        std::ffi::CStr::from_ptr((*result).pw_shell)
+            .to_str()
+            .ok()
+            .filter(|path| !path.is_empty())
+            .map(str::to_owned)
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
+fn account_login_shell() -> Option<String> {
+    None
 }
 
 #[cfg(windows)]
