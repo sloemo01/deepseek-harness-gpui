@@ -614,6 +614,54 @@ impl RemoteEndpoint for AgentPresetListEndpoint {
     }
 }
 
+struct AgentPresetReadEndpoint {
+    registry: Arc<AgentPresetRegistry>,
+}
+
+#[async_trait]
+impl RemoteEndpoint for AgentPresetReadEndpoint {
+    async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+        let args = payload
+            .as_ref()
+            .and_then(|payload| payload.get("args"))
+            .and_then(Value::as_object);
+        let id = args
+            .and_then(|args| args.get("agentPreset"))
+            .and_then(Value::as_str)
+            .filter(|id| !id.is_empty());
+        let Some(id) = id else {
+            return Err(RemoteFailure {
+                code: "gateway/input-invalid".into(),
+                message: "agentPresets/read requires an agentPreset string".into(),
+                details: Default::default(),
+            });
+        };
+        let exact_keys = args.is_some_and(|args| args.len() == 1);
+        if !exact_keys {
+            return Err(RemoteFailure {
+                code: "gateway/arguments-invalid".into(),
+                message: "agentPresets/read accepts exactly agentPreset".into(),
+                details: Default::default(),
+            });
+        }
+        let document = self
+            .registry
+            .remote_read_result(id)
+            .map_err(|error| RemoteFailure {
+                code: error.code.as_str().into(),
+                message: error.message,
+                details: error.details.as_object().cloned().unwrap_or_default(),
+            })?;
+        serde_json::to_value(document)
+            .map(Some)
+            .map_err(|error| RemoteFailure {
+                code: "agent-preset/invalid".into(),
+                message: error.to_string(),
+                details: Default::default(),
+            })
+    }
+}
+
 struct CatalogLiveSessions;
 
 impl LiveSessions for CatalogLiveSessions {
@@ -713,7 +761,14 @@ pub async fn install_desktop_remote(
         register(
             router,
             "agentPresets/list",
-            Arc::new(AgentPresetListEndpoint { registry }),
+            Arc::new(AgentPresetListEndpoint {
+                registry: registry.clone(),
+            }),
+        )?;
+        register(
+            router,
+            "agentPresets/read",
+            Arc::new(AgentPresetReadEndpoint { registry }),
         )?;
     }
     if let Some(composition) = permission_presets {
@@ -978,6 +1033,26 @@ mod tests {
             "ready"
         );
 
+        let credential_reference = "DSH_VM4_EVENT_PROJECTION_KEY";
+        let credential_write = unary(
+            state.clone(),
+            "credentials/set",
+            json!({"ref":credential_reference,"value":"sk-event-projection"}),
+        )
+        .await;
+        assert_eq!(
+            credential_write["result"]["ok"], true,
+            "credentials/set failed: {credential_write}"
+        );
+        let credential_event =
+            tokio::time::timeout(std::time::Duration::from_secs(2), event_stream.next())
+                .await
+                .expect("credential write publishes its reference-updated event")
+                .expect("event stream remains open");
+        assert_eq!(credential_event["type"], "emit");
+        assert_eq!(credential_event["event"], "credentials/reference-updated");
+        assert_eq!(credential_event["args"], json!([credential_reference]));
+
         let mutation = unary(
             state.clone(),
             "settings/mutate",
@@ -1238,6 +1313,18 @@ mod tests {
             "agentPresets/list failed: {agents}"
         );
         assert_eq!(agents["result"]["value"]["presets"], json!([]));
+
+        let read_missing = unary(
+            state.clone(),
+            "agentPresets/read",
+            json!({"agentPreset":"missing-preset"}),
+        )
+        .await;
+        assert_eq!(read_missing["result"]["ok"], false);
+        assert_eq!(
+            read_missing["result"]["error"]["code"], "agent-preset/not-found",
+            "agentPresets/read routes the registry's structured failure: {read_missing}"
+        );
 
         let catalog = unary(state, "permissionPresets/catalog", json!({})).await;
         assert_eq!(
