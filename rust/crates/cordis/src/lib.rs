@@ -388,7 +388,24 @@ impl Runtime {
             scope,
         };
         self.activations.push(Activation { effects, cancel });
-        if let Err(error) = plugin.apply(&ctx).await {
+        // Cordis isolates a throwing/rejecting plugin body to that fiber. A
+        // Rust panic is the equivalent activation failure: unwind it here so
+        // one plugin cannot abort the host or prevent independent activations.
+        let outcome = AssertUnwindSafe(plugin.apply(&ctx)).catch_unwind().await;
+        let result = match outcome {
+            Ok(result) => result,
+            Err(payload) => {
+                let message = if let Some(message) = payload.downcast_ref::<&str>() {
+                    (*message).to_owned()
+                } else if let Some(message) = payload.downcast_ref::<String>() {
+                    message.clone()
+                } else {
+                    "unknown panic payload".to_owned()
+                };
+                Err(anyhow::anyhow!("plugin apply panicked: {message}"))
+            }
+        };
+        if let Err(error) = result {
             self.activations
                 .pop()
                 .expect("activation just installed")
@@ -452,6 +469,40 @@ mod tests {
             anyhow::ensure!(!self.fail, "activation rejected");
             Ok(())
         }
+    }
+
+    struct PanicAfterEffect {
+        log: Arc<Mutex<Vec<&'static str>>>,
+    }
+
+    #[async_trait]
+    impl Plugin for PanicAfterEffect {
+        fn name(&self) -> &'static str {
+            "panic-after-effect"
+        }
+        async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
+            let log = self.log.clone();
+            ctx.effect(move || async move {
+                log.lock().unwrap().push("rollback-panic");
+            })?;
+            panic!("activation boom");
+        }
+    }
+
+    #[tokio::test]
+    async fn panicking_activation_rolls_back_then_runtime_accepts_later_plugins() {
+        let log = Arc::new(Mutex::new(Vec::new()));
+        let mut runtime = Runtime::new();
+        assert!(
+            runtime
+                .mount(&PanicAfterEffect { log: log.clone() })
+                .await
+                .is_err()
+        );
+        assert_eq!(*log.lock().unwrap(), ["rollback-panic"]);
+        runtime.mount(&Provider).await.unwrap();
+        assert_eq!(*runtime.get::<u32>("data").unwrap(), 7);
+        runtime.shutdown().await;
     }
 
     #[tokio::test]
