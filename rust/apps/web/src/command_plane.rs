@@ -849,7 +849,7 @@ pub fn command_plane_services(
             },
             api_keys,
         )),
-        default_model,
+        default_model: default_model.clone(),
         logger: Arc::new(TracingCommandLogger),
         titles: None,
         attachments: Arc::new(StoreAttachments::new(attachments)),

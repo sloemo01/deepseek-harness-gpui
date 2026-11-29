@@ -446,8 +446,8 @@ fn composer_projection_values(session: &api::Session) -> ComposerProjectionValue
             .and_then(|value| decode_context_breakdown(&value)),
         model_selection: projections
             .get("modelSelection")
-            .and_then(|value| value.get("next"))
-            .and_then(|value| serde_json::from_value(value.clone()).ok()),
+            .and_then(|value| value.get("next").cloned())
+            .and_then(|value| serde_json::from_value(value).ok()),
     }
 }
 
@@ -1156,7 +1156,7 @@ fn install_session_runtime(
                     runtime.session = Some(binding.session.clone());
                     runtime.sessions = Some(sessions.clone());
                     runtime.terminals = Some(terminals.clone());
-                    runtime.replace_window(initial_entries, initial_projections);
+                    runtime.replace_window(initial_entries, initial_projections.clone());
                     cx.notify();
                     true
                 })
@@ -1208,7 +1208,7 @@ fn install_session_runtime(
                     let window = source.snapshot();
                     let projections = composer_projection_values(&session);
                     let events_changed = window.revision != revision;
-                    let projections_changed = last_projections != Some(projections);
+                    let projections_changed = last_projections.as_ref() != Some(&projections);
                     if !events_changed && !projections_changed {
                         continue;
                     }

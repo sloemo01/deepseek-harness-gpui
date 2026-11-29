@@ -1846,7 +1846,7 @@ impl Default for BrowserBackendOptions {
             directory_picker: DirectoryPickerBackendKind::Browse,
             legacy_tools: None,
             compose_plugin_manager: true,
-            workspace_file_max_entries: crate::workspace_files::DEFAULT_MAX_ENTRIES,
+            workspace_file_max_entries: 2_000,
         }
     }
 }
@@ -2644,6 +2644,7 @@ impl BrowserBackend {
                 .on_event_change(Box::new(move |token, changes, seq| {
                     let session_id = projections_for_control
                         .session_id_for_token(token)
+                        .map(|id| id.as_str().to_owned())
                         .or_else(|| ids.lock().expect("poisoned").get(&token).cloned());
                     let Some(session_id) = session_id else {
                         return;
@@ -5886,7 +5887,6 @@ pub fn compose_dispatcher_with_backend_and_llm(
             let default_model = default_model.clone();
             Box::pin(async move {
                 let default = backend.current_model_selection();
-                };
                 if let Some(runtime) = llm {
                     let facade = RuntimeLlmRegistryFacade { runtime };
                     return encode(build_model_catalog(&facade, &default).await);

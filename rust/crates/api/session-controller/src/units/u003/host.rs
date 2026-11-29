@@ -556,6 +556,14 @@ impl SessionCommandServing {
         self.commands.cancel(request)
     }
 
+    /// Select the Session's model, exactly as `session/selectModel`.
+    pub async fn select_model(
+        &self,
+        request: SessionSelectModelRequest,
+    ) -> RemoteResult<SessionSelectModelValue> {
+        self.commands.select_model(request).await
+    }
+
     /// Fork one cold-readable exact event prefix. The migration gate applies
     /// when its port is installed, exactly as `session/fork`.
     pub async fn fork(&self, request: SessionForkRequest) -> RemoteResult<SessionForkValue> {
