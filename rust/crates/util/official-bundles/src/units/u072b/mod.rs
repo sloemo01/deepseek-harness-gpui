@@ -201,35 +201,25 @@ pub fn experimental_bundle_set() -> HashSet<&'static str> {
     EXPERIMENTAL_BUNDLES.iter().copied().collect()
 }
 
-fn localized(en: &'static str, zh: &'static str) -> HashMap<&'static str, &'static str> {
-    HashMap::from([("en", en), ("zh", zh)])
-}
-
 const SUBAGENT_ICON: &str = "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjAgMCAzNiAzNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB4PSIxNC45ODkzIiB5PSIxNS4xODc3IiB3aWR0aD0iMTIuMjM2NSIgaGVpZ2h0PSIxMi4yMzY1IiByeD0iMiIgZmlsbD0idXJsKCNkc2hfcGx1Z2luX2FydF9SMGEpIiBmaWxsLW9wYWNpdHk9IjAuOCI+PC9yZWN0PjxyZWN0IHg9IjguODcxMDkiIHk9IjkuMDY5NyIgd2lkdGg9IjEyLjIzNjUiIGhlaWdodD0iMTIuMjM2NSIgcng9IjIiIGZpbGw9InVybCgjZHNoX3BsdWdpbl9hcnRfUjBiKSIgZmlsbC1vcGFjaXR5PSIwLjgiPjwvcmVjdD48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImRzaF9wbHVnaW5fYXJ0X1IwYSIgeDE9IjIxLjEwNzUiIHkxPSIxNS4xODc3IiB4Mj0iMjEuMTA3NSIgeTI9IjI3LjQyNDMiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj48c3RvcCBzdG9wLWNvbG9yPSIjNDVFN0E0Ij48L3N0b3A+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMDU5MDlEIj48L3N0b3A+PC9saW5lYXJHcmFkaWVudD48bGluZWFyR3JhZGllbnQgaWQ9ImRzaF9wbHVnaW5fYXJ0X1IwYiIgeDE9IjE0Ljk4OTQiIHkxPSI5LjA2OTciIHgyPSIxNC45ODk0IiB5Mj0iMjEuMzA2MyIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPjxzdG9wIHN0b3AtY29sb3I9IiM2OUI5RkYiPjwvc3RvcD48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMzMjRERTIiPjwvc3RvcD48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48L3N2Zz4K";
 
-/// Official on-demand entries, independent of installed packages and registry availability.
-/// The Rust migration currently embeds complete English and Chinese copy and the
-/// exact official SVG artwork payload shared by both subagent entries.
+/// Official on-demand entries, independent of installed packages and registry
+/// availability. Locale maps mirror the oracle `catalog.generated.ts` offline
+/// metadata verbatim across all eight shipped locales.
 pub fn official_on_demand_catalog() -> Vec<OfficialBundleCatalogEntry> {
     vec![
         OfficialBundleCatalogEntry {
             package_name: "@deepseek-ai/dsh-subagent-claude-code",
             platforms: None,
-            title: localized("Claude Code subagent", "Claude Code 子智能体"),
-            description: localized(
-                "Delegate one task to Claude Code using its native authentication and settings.",
-                "使用 Claude Code 原生认证和设置委派单个任务。",
-            ),
+            title: HashMap::from([("de", "Claude Code-Subagent"), ("en", "Claude Code subagent"), ("es", "Subagente Claude Code"), ("fr", "Sous-agent Claude Code"), ("ja", "Claude Code サブエージェント"), ("pt", "Claude Code subagente"), ("ru", "Субагент Claude Code"), ("zh", "Claude Code 子智能体")]),
+            description: HashMap::from([("de", "Delegieren Sie eine Aufgabe an Claude Code, indem Sie dessen native Authentifizierung und Einstellungen verwenden."), ("en", "Delegate one task to Claude Code using its native authentication and settings."), ("es", "Delegue una tarea a Claude Code utilizando su autenticación y configuración nativas."), ("fr", "Déléguez une tâche à Claude Code à l’aide de son authentification et de ses paramètres natifs."), ("ja", "Claude Code のネイティブの認証と設定を使用して、単独のタスクを委派します。"), ("pt", "Delegue uma tarefa a Claude Code usando sua autenticação e configurações nativas."), ("ru", "Делегируйте одну задачу Claude Code, используя его встроенную аутентификацию и настройки."), ("zh", "使用 Claude Code 原生认证和设置委派单个任务。")]),
             icon: SUBAGENT_ICON,
         },
         OfficialBundleCatalogEntry {
             package_name: "@deepseek-ai/dsh-subagent-codex",
             platforms: None,
-            title: localized("Codex subagent", "Codex 子智能体"),
-            description: localized(
-                "Delegate one task to Codex using its native authentication and settings.",
-                "使用 Codex 原生认证和设置委派单个任务。",
-            ),
+            title: HashMap::from([("de", "Codex-Subagent"), ("en", "Codex subagent"), ("es", "Subagente Codex"), ("fr", "Sous-agent Codex"), ("ja", "Codex サブエージェント"), ("pt", "Codex subagente"), ("ru", "Субагент Codex"), ("zh", "Codex 子智能体")]),
+            description: HashMap::from([("de", "Delegieren Sie eine Aufgabe an Codex, indem Sie dessen native Authentifizierung und Einstellungen verwenden."), ("en", "Delegate one task to Codex using its native authentication and settings."), ("es", "Delegue una tarea a Codex utilizando su autenticación y configuración nativas."), ("fr", "Déléguez une tâche à Codex à l’aide de son authentification et de ses paramètres natifs."), ("ja", "Codex のネイティブの認証と設定を使用して、単独のタスクを委派します。"), ("pt", "Delegue uma tarefa a Codex usando sua autenticação e configurações nativas."), ("ru", "Делегируйте одну задачу Codex, используя его встроенную аутентификацию и настройки."), ("zh", "使用 Codex 原生认证和设置委派单个任务。")]),
             icon: SUBAGENT_ICON,
         },
     ]
