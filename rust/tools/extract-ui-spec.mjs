@@ -22,9 +22,40 @@ const spec = await page.evaluate(() => {
     'fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing',
     'color', 'backgroundColor', 'boxShadow', 'opacity',
     'gap', 'rowGap', 'columnGap', 'display', 'alignItems', 'justifyContent',
-    'width', 'height', 'maxWidth', 'minHeight',
+    'width', 'height', 'maxWidth', 'minHeight', 'outline', 'textShadow', 'transform', 'zIndex', 'fill', 'stroke', 'strokeWidth', 'textAlign', 'textTransform', 'overflow', 'whiteSpace', 'wordBreak', 'backgroundImage', 'backgroundSize', 'objectFit', 'aspectRatio', 'flexDirection', 'flexWrap', 'position', 'inset', 'top', 'left', 'right', 'bottom',
   ];
   const rows = [];
+  const iconRows = [];
+  for (const svg of document.querySelectorAll('svg')) {
+    const rect = svg.getBoundingClientRect();
+    if (rect.width < 1 || rect.height < 1) continue;
+    const cs = getComputedStyle(svg);
+    iconRows.push({
+      x: +rect.x.toFixed(1), y: +rect.y.toFixed(1), w: +rect.width.toFixed(1), h: +rect.height.toFixed(1),
+      fill: cs.fill, stroke: cs.stroke, color: cs.color,
+      viewBox: svg.getAttribute('viewBox') || '',
+      outerStart: (svg.outerHTML || '').slice(0, 120),
+      childCount: svg.children.length,
+      pathData: [...svg.querySelectorAll('path')].slice(0, 3).map(p => (p.getAttribute('d') || '').slice(0, 80)),
+      parentText: (svg.parentElement && svg.parentElement.textContent || '').trim().slice(0, 40),
+    });
+  }
+  const pseudoRows = [];
+  for (const el of document.querySelectorAll('*')) {
+    for (const pseudo of ['::before', '::after']) {
+      const pcs = getComputedStyle(el, pseudo);
+      if (pcs.content && pcs.content !== 'none' && pcs.content !== 'normal') {
+        const rect = el.getBoundingClientRect();
+        pseudoRows.push({
+          pseudo, content: pcs.content.slice(0, 40),
+          x: +rect.x.toFixed(1), y: +rect.y.toFixed(1),
+          fontSize: pcs.fontSize, color: pcs.color, fontFamily: pcs.fontFamily.slice(0, 60),
+          parentTag: el.tagName.toLowerCase(),
+          parentText: (el.textContent || '').trim().slice(0, 40),
+        });
+      }
+    }
+  }
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT);
   let node;
   let id = 0;
@@ -64,6 +95,8 @@ const spec = await page.evaluate(() => {
     theme: document.documentElement.dataset.theme || document.documentElement.className || '',
     capturedAt: new Date().toISOString(),
     elements: rows,
+    icons: iconRows,
+    pseudoElements: pseudoRows,
   };
 });
 
