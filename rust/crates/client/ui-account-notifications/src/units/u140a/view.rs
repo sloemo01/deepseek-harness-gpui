@@ -173,6 +173,7 @@ impl NoticeStack {
                     .child(
                         div()
                             .flex()
+                            .items_start()
                             .gap(px(2.))
                             .line_height(px(20.))
                             .font_weight(FontWeight::MEDIUM)
