@@ -720,31 +720,45 @@ export function apply(ctx) {
         })
         .await
         .expect("create");
-        port.prompt(
-            u3::SessionPromptRequest {
-                request_id: "context-rpc".into(),
-                session_id: "context-injection-session".into(),
-                mode: PromptMode::Queue,
-                content: vec![u3::PromptContentPart::Text {
-                    text: "hello".into(),
-                }],
-                client_time_zone: Some("UTC".into()),
-            },
-            prompt_source(),
-        )
-        .await
-        .expect("prompt");
+        for request in 1..=2 {
+            port.prompt(
+                u3::SessionPromptRequest {
+                    request_id: format!("context-rpc-{request}").into(),
+                    session_id: "context-injection-session".into(),
+                    mode: PromptMode::Queue,
+                    content: vec![u3::PromptContentPart::Text {
+                        text: "hello".into(),
+                    }],
+                    client_time_zone: Some("UTC".into()),
+                },
+                prompt_source(),
+            )
+            .await
+            .expect("prompt");
+            let agent = composition
+                .host
+                .live_registry()
+                .get(&dsh_core::ids::SessionId::from("context-injection-session"))
+                .expect("agent");
+            tokio::time::timeout(Duration::from_secs(15), async {
+                while agent
+                    .events()
+                    .iter()
+                    .filter(|event| event.kind == "turn/end")
+                    .count()
+                    < request
+                {
+                    tokio::time::sleep(Duration::from_millis(25)).await;
+                }
+            })
+            .await
+            .expect("completed turn");
+        }
         let agent = composition
             .host
             .live_registry()
             .get(&dsh_core::ids::SessionId::from("context-injection-session"))
             .expect("agent");
-        let deadline = Instant::now() + Duration::from_secs(15);
-        while Instant::now() < deadline
-            && !agent.events().iter().any(|event| event.kind == "turn/end")
-        {
-            tokio::time::sleep(Duration::from_millis(25)).await;
-        }
         let rows = agent
             .events()
             .iter()
@@ -772,6 +786,10 @@ export function apply(ctx) {
                 .iter()
                 .map(|event| event.kind.as_str())
                 .collect::<Vec<_>>()
+        );
+        assert_eq!(
+            rows.iter().filter(|kind| *kind == "runtime-context").count(),
+            1
         );
         bridge.shutdown().await.expect("shutdown bridge");
         let _ = std::fs::remove_dir_all(&dir);
