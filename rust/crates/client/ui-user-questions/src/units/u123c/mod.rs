@@ -4,11 +4,19 @@
 //! card/waterfall lifecycle, card-registry reconciliation, and answer
 //! projection/parsing rules. GPUI rendering for these models lives in `u123b`.
 
+pub mod ask_row;
 pub mod cards;
 pub mod contract;
 pub mod locales;
 pub mod reply;
 
+pub use ask_row::{
+    AnsweredQuestionRow, AskAnswerPresentation, AskQuestionCardModel, AskQuestionProjection,
+    AskQuestionRowModel, AskRowAction, AskRowTranslate, AskToolCallFacts, AskToolLifecycle,
+    SettledAskQuestion, answer_entries, answered_presentation, answered_summary,
+    ask_question_row_model, is_pending_result, option_entries, pair_answers, question_entries,
+    queued_answer_entries, queued_reply_matches, select_queued_reply,
+};
 pub use cards::{
     ActiveQuestionRow, MemoryPendingInteractionPublisher, PendingInteractionPublisher,
     QuestionCards, UserQuestionRecord, answer_question_with_waterfall,
