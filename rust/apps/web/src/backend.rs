@@ -59,7 +59,6 @@ use dsh_api_terminal_controller::units::u004b::signal::CancelToken as TerminalCa
 use dsh_api_terminal_controller::units::u004b::types::{
     TerminalCreateRequest, TerminalInput, TerminalRetentionFrame,
 };
-use dsh_interaction_commands::units::u007c::{CommandRuntime, ScopeKey};
 use dsh_api_workspace_controller::units::u005a::{
     WorkspaceArchiveSessionRequest, WorkspaceArchiveValue, WorkspaceBaseline,
     WorkspaceCreateRequest, WorkspaceCreateValue, WorkspaceDeleteRequest, WorkspaceDeleteValue,
@@ -86,6 +85,7 @@ use dsh_host_directory_picker_browse::units::u005c::{
 use dsh_host_directory_picker_native::units::u008c::{
     DirectoryPickerNativeCapability, NativeDirectoryPicker,
 };
+use dsh_interaction_commands::units::u007c::{CommandRuntime, ScopeKey};
 use dsh_llm_llm::units::u085b::types::LlmModelDiscoveryRequest;
 use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
 use dsh_session_session_persistence::{
@@ -3458,6 +3458,28 @@ impl BrowserBackend {
         })
     }
 
+    /// `session/selectModel` through the production command controller. The
+    /// controller owns availability validation, live-Agent selection, and the
+    /// asynchronous default-model save; this endpoint only exposes that exact
+    /// operation on the Host unary surface.
+    async fn session_select_model(
+        &self,
+        request: dsh_api_session_controller::units::u003::wire::SessionSelectModelRequest,
+    ) -> Result<Value, RemoteFailure> {
+        let Some(serving) = self.command_serving() else {
+            return Err(failure(
+                "session/agent-unavailable",
+                "no production agent runtime is composed for browser model selection yet",
+            ));
+        };
+        let value = serving
+            .commands()
+            .select_model(request)
+            .await
+            .map_err(serving_failure)?;
+        encode(value)
+    }
+
     async fn session_prompt(
         &self,
         request: SessionPromptRequest,
@@ -4196,6 +4218,22 @@ pub fn compose_dispatcher_with_backend_and_llm(
             })
         })
     });
+    register_unary(
+        &mut dispatcher,
+        "session",
+        "selectModel",
+        vec!["request"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let request = decode(&args, 0, "session/selectModel request")?;
+                    backend.session_select_model(request).await
+                })
+            })
+        },
+    );
     register_unary(&mut dispatcher, "session", "prompt", vec!["request"], {
         let backend = backend.clone();
         Arc::new(move |args, invocation| {

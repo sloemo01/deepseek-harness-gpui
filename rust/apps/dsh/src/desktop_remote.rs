@@ -1946,8 +1946,8 @@ mod tests {
         let inventory_backend = dsh_app_web::backend::BrowserBackend::open(inventory_root.path())
             .await
             .expect("inventory backend opens");
-        let inventory =
-            dsh_app_web::backend::compose_dispatcher_with_backend(inventory_backend).unary_endpoints();
+        let inventory = dsh_app_web::backend::compose_dispatcher_with_backend(inventory_backend)
+            .unary_endpoints();
         assert!(
             !inventory.is_empty(),
             "the dispatcher implements a unary surface"
@@ -2096,5 +2096,20 @@ mod tests {
             "commands/list returns the name-sorted descriptor array: {listed}"
         );
 
+        // `session/selectModel` is a second unary endpoint consumed by both
+        // desktop clients. An unavailable model must reach the production
+        // command controller and fail with its oracle domain error; before the
+        // host-side registration the router returned HTTP 404 instead.
+        let selected = unary(
+            state,
+            "session/selectModel",
+            json!({"request":{"sessionId":session_id,"provider":"not-composed","model":"not-composed"}}),
+        )
+        .await;
+        assert_eq!(selected["result"]["ok"], false);
+        assert_eq!(
+            selected["result"]["error"]["code"], "session/model-unavailable",
+            "session/selectModel reached the command controller: {selected}"
+        );
     }
 }
