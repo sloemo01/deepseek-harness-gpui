@@ -9,6 +9,7 @@ publish = false
 dsh-prelude = { path = "../../prelude" }
 async-trait = { workspace = true }
 dsh-fs-fs = { path = "../../fs/fs" }
+dsh-jobs-jobs = { path = "../../jobs/jobs" }
 dsh-shell-shell = { path = "../shell" }
 dsh-subprocess-subprocess = { path = "../../subprocess/subprocess" }
 serde = { workspace = true }

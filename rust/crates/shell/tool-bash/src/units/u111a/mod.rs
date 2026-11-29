@@ -284,6 +284,8 @@ mod tests {
     }
 }
 
+pub mod background;
+
 pub mod native {
     //! Migration unit `u111a`: native bash shell tool behavior.
     //!
@@ -456,7 +458,7 @@ pub mod native {
 
     pub fn escalation_hint_marker(subject: &str) -> String {
         format!(
-            "[sandbox escalation available: retry this exact {subject} once with sandbox_permissions set to a wider mode and a justification if the user approves]"
+            "[sandbox: escalation available — retry this exact {subject} once with sandbox_permissions (the narrowest wider mode that suffices) + justification; the approval prompt asks the user]"
         )
     }
 
