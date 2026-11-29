@@ -179,6 +179,22 @@ fn host_launch(instance_dir: &std::path::Path) -> Result<HostLaunch, String> {
     let primary_runtime = std::env::var_os("DSH_PRIMARY_RUNTIME")
         .map(PathBuf::from)
         .unwrap_or_else(|| layout.runtime_dir.join("runtime/primary-runtime"));
+    let mut env = vec![
+        (
+            "DSH_DESKTOP_RUNTIME_DIR".into(),
+            layout.runtime_dir.clone().into(),
+        ),
+        (
+            "DSH_DESKTOP_PROJECT_DIR".into(),
+            layout.project_dir.clone().into(),
+        ),
+        ("DSH_PRIMARY_RUNTIME".into(), primary_runtime.into()),
+    ];
+    for key in ["DSH_INSTALL_DIR", "DSH_RUNTIME_DIR", "DSH_HOME"] {
+        if let Some(value) = std::env::var_os(key).filter(|value| !value.is_empty()) {
+            env.push((key.into(), value));
+        }
+    }
     Ok(HostLaunch {
         program,
         args: vec![
@@ -186,14 +202,7 @@ fn host_launch(instance_dir: &std::path::Path) -> Result<HostLaunch, String> {
             layout.runtime_dir.clone().into_os_string(),
             layout.project_dir.clone().into_os_string(),
         ],
-        env: vec![
-            ("DSH_DESKTOP_RUNTIME_DIR".into(), layout.runtime_dir.into()),
-            (
-                "DSH_DESKTOP_PROJECT_DIR".into(),
-                layout.project_dir.clone().into(),
-            ),
-            ("DSH_PRIMARY_RUNTIME".into(), primary_runtime.into()),
-        ],
+        env,
         cwd: Some(layout.project_dir),
     })
 }

@@ -2,8 +2,8 @@
 
 use dsh_client_ui_primitives::units::u129a::FileTypeIcon;
 use dsh_ui_prelude::gpui::{
-    Context, EventEmitter, FocusHandle, FontWeight, KeyDownEvent, MouseButton, Render,
-    SharedString, Window, div, prelude::*, px,
+    Context, EventEmitter, FocusHandle, FontWeight, KeyDownEvent, MouseButton, MouseDownEvent,
+    Render, SharedString, Window, div, prelude::*, px,
 };
 use dsh_ui_prelude::locale::Catalog;
 use dsh_ui_prelude::metrics::radius;
@@ -33,9 +33,14 @@ pub fn files_copy(
 /// Gesture facts the navigator cannot settle locally. Filesystem mutation and
 /// open-in-app behavior belong to the host shell, as they do in the oracle's
 /// context-menu service seam.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum FilesNavigatorEvent {
-    ContextMenu { path: String, kind: EntryKind },
+    ContextMenu {
+        path: String,
+        kind: EntryKind,
+        x: f32,
+        y: f32,
+    },
 }
 
 /// Native file navigator. The controller supplies host-normalized rows; this
@@ -741,10 +746,12 @@ impl Render for FilesNavigatorView {
                     )
                     .on_mouse_down(
                         MouseButton::Right,
-                        cx.listener(move |this, _, _, cx| {
+                        cx.listener(move |this, event: &MouseDownEvent, _, cx| {
                             cx.emit(FilesNavigatorEvent::ContextMenu {
                                 path: menu_path.clone(),
                                 kind: menu_kind,
+                                x: f32::from(event.position.x),
+                                y: f32::from(event.position.y),
                             });
                             cx.stop_propagation();
                             cx.notify();
