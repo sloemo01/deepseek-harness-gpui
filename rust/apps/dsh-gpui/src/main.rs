@@ -9761,6 +9761,7 @@ impl HarnessShell {
         }
         self.settings_previous_focus = None;
         self.settings_focus_pending = false;
+        self.settings_panel_focus.reset_interaction();
         self.settings_state.close();
     }
 
@@ -17941,7 +17942,46 @@ impl HarnessShell {
     fn general_settings_body(&mut self, cx: &mut Context<Self>) -> Div {
         let locale = cx.global::<Catalog>().locale();
         let p = cx.theme().palette;
-        let mut col = div().flex().flex_col().w_full();
+        let mut page = div()
+            .flex()
+            .flex_col()
+            .w_full()
+            .gap(px(28.0))
+            .py(px(8.0))
+            .child(
+                div()
+                    .mb(px(-4.0))
+                    .text_size(px(18.0))
+                    .line_height(px(28.0))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(p.alias_label_primary)
+                    .child(settings_shell::copy(locale, "general.nav")),
+            );
+        let group = |key, rows| {
+            div()
+                .flex()
+                .flex_col()
+                .min_w_0()
+                .gap(px(10.0))
+                .child(
+                    div()
+                        .text_size(px(13.0))
+                        .line_height(px(22.0))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(p.alias_label_primary)
+                        .child(settings_shell::copy(locale, key)),
+                )
+                .child(
+                    div()
+                        .px(px(16.0))
+                        .border(px(0.5))
+                        .border_color(p.alias_border_l4)
+                        .rounded(px(dsh_ui_prelude::metrics::radius::XL))
+                        .bg(p.alias_bg_layer_2)
+                        .child(rows),
+                )
+        };
+        let mut display = div().flex().flex_col();
 
         let language_label = match locale {
             Locale::Zh => "中文",
@@ -17964,7 +18004,7 @@ impl HarnessShell {
             Locale::En => "Language",
         };
         if self.settings_loading {
-            col = col.child(
+            page = page.child(
                 div()
                     .py(px(8.0))
                     .text_size(px(13.0))
@@ -17973,7 +18013,7 @@ impl HarnessShell {
             );
         }
         if self.settings_error.is_some() {
-            col = col.child(
+            page = page.child(
                 div()
                     .py(px(8.0))
                     .text_size(px(13.0))
@@ -17985,7 +18025,7 @@ impl HarnessShell {
         let permission_unavailable =
             self.settings_descriptor_ready && !self.settings_values.contains_key("permission");
         if !permission_unavailable {
-            col = col.child(self.permission_picker.clone());
+            display = display.child(self.permission_picker.clone());
             let mut permission_error = self
                 .permission_descriptor_error
                 .clone()
@@ -18012,7 +18052,7 @@ impl HarnessShell {
                 }
             }
             if let Some(error) = permission_error {
-                col = col.child(
+                display = display.child(
                     div()
                         .py(px(6.0))
                         .text_size(px(12.0))
@@ -18119,7 +18159,9 @@ impl HarnessShell {
                     ),
             );
         }
-        col = col
+        let preferences = div()
+            .flex()
+            .flex_col()
             .child(self.settings_row(
                 language_title,
                 None,
@@ -18127,8 +18169,9 @@ impl HarnessShell {
                 cx,
             ))
             .child(self.appearance_row.clone())
-            .child(self.font_settings_group.clone())
-            .child(self.transcript_settings.clone());
+            .child(self.font_settings_group.clone());
+        page = page.child(group("general.group.general", preferences));
+        display = display.child(self.transcript_settings.clone());
 
         let dev_title = settings_shell::copy(locale, "developerTools.title");
         let dev_description = settings_shell::copy(locale, "developerTools.description");
@@ -18138,25 +18181,23 @@ impl HarnessShell {
             cx.t(ns::COMMON, "ok")
         };
         let enabled = self.developer_tools;
-        col = col.child(
-            self.settings_row(
-                dev_title,
-                Some(dev_description.into()),
-                Some(
-                    switch_visual(enabled, cx)
-                        .id("settings-developer-tools")
-                        .cursor_pointer()
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.handle_settings_gesture(
-                                settings_shell::Gesture::ToggleDeveloperTools(!enabled),
-                                window,
-                                cx,
-                            );
-                        }))
-                        .into_any_element(),
-                ),
-                cx,
+        let developer_tools = self.settings_row(
+            dev_title,
+            Some(dev_description.into()),
+            Some(
+                switch_visual(enabled, cx)
+                    .id("settings-developer-tools")
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.handle_settings_gesture(
+                            settings_shell::Gesture::ToggleDeveloperTools(!enabled),
+                            window,
+                            cx,
+                        );
+                    }))
+                    .into_any_element(),
             ),
+            cx,
         );
         let _ = toggle_label;
 
@@ -18186,7 +18227,10 @@ impl HarnessShell {
                 .into()
             });
         }
-        col = col.child(shortcut_row);
+        let interaction = div()
+            .flex()
+            .flex_col()
+            .child(self.enter_behavior_row.clone());
 
         let link_opening = self
             .setting("ui-chat", "linkOpening")
@@ -18200,31 +18244,31 @@ impl HarnessShell {
                 LinkOpening::NewTab => "settings.links.newTab",
             },
         );
-        col = col.child(self.settings_row(
-            chat_t(locale, "settings.links.title"),
-            Some(chat_t(locale, "settings.links.description").into()),
-            Some(self.settings_button(
-                "settings-link-opening",
-                link_label.into(),
-                |this, _, cx| {
-                    let current = this
-                        .setting("ui-chat", "linkOpening")
-                        .and_then(Value::as_str)
-                        .and_then(LinkOpening::parse)
-                        .unwrap_or_default();
-                    let next = match current {
-                        LinkOpening::Sidebar => LinkOpening::NewTab,
-                        LinkOpening::NewTab => LinkOpening::Sidebar,
-                    };
-                    this.persist_setting("ui-chat", "linkOpening", json!(next.as_str()));
-                    cx.notify();
-                },
+        let interaction = interaction
+            .child(self.settings_row(
+                chat_t(locale, "settings.links.title"),
+                Some(chat_t(locale, "settings.links.description").into()),
+                Some(self.settings_button(
+                    "settings-link-opening",
+                    link_label.into(),
+                    |this, _, cx| {
+                        let current = this
+                            .setting("ui-chat", "linkOpening")
+                            .and_then(Value::as_str)
+                            .and_then(LinkOpening::parse)
+                            .unwrap_or_default();
+                        let next = match current {
+                            LinkOpening::Sidebar => LinkOpening::NewTab,
+                            LinkOpening::NewTab => LinkOpening::Sidebar,
+                        };
+                        this.persist_setting("ui-chat", "linkOpening", json!(next.as_str()));
+                        cx.notify();
+                    },
+                    cx,
+                )),
                 cx,
-            )),
-            cx,
-        ));
-
-        col = col.child(self.enter_behavior_row.clone());
+            ))
+            .child(shortcut_row);
 
         let performance = self
             .setting("ui-chat", "performanceUsage")
@@ -18238,35 +18282,37 @@ impl HarnessShell {
                 PerformanceUsageMode::Detailed => "settings.performance.detailed",
             },
         );
-        col = col.child(self.settings_row(
-            chat_t(locale, "settings.performance.title"),
-            Some(chat_t(locale, "settings.performance.description").into()),
-            Some(self.settings_button(
-                "settings-performance-usage",
-                performance_label.into(),
-                |this, _, cx| {
-                    let current = this
-                        .setting("ui-chat", "performanceUsage")
-                        .and_then(Value::as_str)
-                        .and_then(PerformanceUsageMode::parse)
-                        .unwrap_or_default();
-                    let next = match current {
-                        PerformanceUsageMode::Compact => PerformanceUsageMode::Detailed,
-                        PerformanceUsageMode::Detailed => PerformanceUsageMode::Compact,
-                    };
-                    this.persist_setting("ui-chat", "performanceUsage", json!(next.as_str()));
-                    cx.notify();
-                },
+        let performance_row = self
+            .settings_row(
+                chat_t(locale, "settings.performance.title"),
+                Some(chat_t(locale, "settings.performance.description").into()),
+                Some(self.settings_button(
+                    "settings-performance-usage",
+                    performance_label.into(),
+                    |this, _, cx| {
+                        let current = this
+                            .setting("ui-chat", "performanceUsage")
+                            .and_then(Value::as_str)
+                            .and_then(PerformanceUsageMode::parse)
+                            .unwrap_or_default();
+                        let next = match current {
+                            PerformanceUsageMode::Compact => PerformanceUsageMode::Detailed,
+                            PerformanceUsageMode::Detailed => PerformanceUsageMode::Compact,
+                        };
+                        this.persist_setting("ui-chat", "performanceUsage", json!(next.as_str()));
+                        cx.notify();
+                    },
+                    cx,
+                )),
                 cx,
-            )),
-            cx,
-        ));
+            )
+            .border_b(px(0.0));
 
         // Oracle `configForms.whileServed` lifetimes: each feature row exists
         // only while the Host serves its owning settings namespace, so a
         // composition without the owner plugin shows no trace of the row.
         if self.settings_served.contains("action-cards") {
-            col = col.child(
+            display = display.child(
                 self.settings_row(
                     action_cards_copy(locale, "settings.title")
                         .unwrap_or("Personalized recommendations"),
@@ -18292,47 +18338,62 @@ impl HarnessShell {
             );
         }
 
+        page = page
+            .child(group(
+                "general.group.display",
+                display.child(developer_tools).child(performance_row),
+            ))
+            .child(group("general.group.interaction", interaction));
+
         if self.settings_served.contains("session-log-deepseek") {
-            col = col.child(
-                self.settings_row(
-                    session_log_copy(locale, "title").unwrap_or("Session log"),
-                    Some(session_log_copy(locale, "description").unwrap_or("").into()),
-                    Some(
-                        switch_visual(self.session_log_upload, cx)
-                            .id("settings-session-log-upload")
-                            .cursor_pointer()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                let enabled = !this.session_log_upload;
-                                this.session_log_upload = enabled;
-                                this.persist_setting(
-                                    "session-log-deepseek",
-                                    "enabled",
-                                    json!(enabled),
-                                );
-                                cx.notify();
-                            }))
-                            .into_any_element(),
-                    ),
-                    cx,
+            page = page.child(group(
+                "general.group.data",
+                div().child(
+                    self.settings_row(
+                        session_log_copy(locale, "title").unwrap_or("Session log"),
+                        Some(session_log_copy(locale, "description").unwrap_or("").into()),
+                        Some(
+                            switch_visual(self.session_log_upload, cx)
+                                .id("settings-session-log-upload")
+                                .cursor_pointer()
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    let enabled = !this.session_log_upload;
+                                    this.session_log_upload = enabled;
+                                    this.persist_setting(
+                                        "session-log-deepseek",
+                                        "enabled",
+                                        json!(enabled),
+                                    );
+                                    cx.notify();
+                                }))
+                                .into_any_element(),
+                        ),
+                        cx,
+                    )
+                    .border_b(px(0.0)),
                 ),
-            );
+            ));
         }
 
         let channel_snapshot = self.settings_desktop_channel.snapshot().clone();
-        col = col.child(desktop_shell::views::render_desktop_channel_row(
-            &channel_snapshot,
-            self.desktop_channel_menu_open,
-            locale,
-            &self.settings_dispatch,
-            cx,
-        ));
+        let mut updates =
+            div()
+                .flex()
+                .flex_col()
+                .child(desktop_shell::views::render_desktop_channel_row(
+                    &channel_snapshot,
+                    self.desktop_channel_menu_open,
+                    locale,
+                    &self.settings_dispatch,
+                    cx,
+                ));
 
         if let Some(version) = client_build_version() {
-            col = col.child(desktop_shell::views::render_current_version_row(
+            updates = updates.child(desktop_shell::views::render_current_version_row(
                 version, locale, cx,
             ));
         }
-        col
+        page.child(group("general.group.updates", updates))
     }
 
     fn simple_settings_body(&self, active: &str, cx: &mut Context<Self>) -> Div {
@@ -20873,6 +20934,11 @@ impl Render for HarnessShell {
                 self.settings_previous_focus = window.focused(cx);
             }
             self.settings_focus_pending = false;
+            if focus_panel {
+                initial_focus.focus(window);
+            }
+            self.settings_panel_focus
+                .scroll_to_new_focus(&rows, &self.settings_nav_scroll, window);
             root = root.child(render_settings_panel(
                 &self.settings_sections,
                 &rows,
@@ -20889,9 +20955,6 @@ impl Render for HarnessShell {
                 &self.settings_dispatch,
                 cx,
             ));
-            if focus_panel {
-                initial_focus.focus(window);
-            }
         }
         if let Some(mount) = &self.onboarding_mount {
             match mount {
