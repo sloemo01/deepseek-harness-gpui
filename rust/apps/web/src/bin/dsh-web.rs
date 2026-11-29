@@ -337,6 +337,16 @@ async fn run(options: LauncherOptions) -> Result<(), String> {
         let protocol = if tls_enabled { "https:" } else { "http:" };
         format!("{protocol}//{address}/")
     });
+    // Publish the remote-connection deployment the oracle's webApp service
+    // owns: the advertised URL without its trailing slash, and the
+    // token-bearing entry URL the settings panel copies.
+    let deployment_url = advertised.trim_end_matches('/').to_owned();
+    composed.backend.remote_connection_state().publish(
+        dsh_app_web::remote_connection::RemoteConnectionDeployment {
+            entry_url: format!("{deployment_url}/?{query}"),
+            url: deployment_url,
+        },
+    );
     println!("dsh web: {advertised}?{query}");
     println!("dsh web: press Ctrl+C to stop");
     match server.await {
