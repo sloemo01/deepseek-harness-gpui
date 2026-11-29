@@ -140,7 +140,8 @@ fn timeline_mode_resolution_matches_the_oracle_matrix() {
 
 #[test]
 fn tooltip_label_composes_heading_range_and_timing() {
-    let translator = crate::units::u132a::Translator::new(crate::units::u132a::TrajectoryLocale::En);
+    let translator =
+        crate::units::u132a::Translator::new(crate::units::u132a::TrajectoryLocale::En);
     let detail = TimelineRecordDetail {
         duration_ms: Some(1_500.0),
         started_at: Some(1_700_000_000_000.0),
@@ -160,7 +161,8 @@ fn tooltip_label_composes_heading_range_and_timing() {
 
 #[test]
 fn tooltip_label_without_detail_is_only_the_heading() {
-    let translator = crate::units::u132a::Translator::new(crate::units::u132a::TrajectoryLocale::En);
+    let translator =
+        crate::units::u132a::Translator::new(crate::units::u132a::TrajectoryLocale::En);
     let label = timeline_tooltip_label(
         crate::units::u132a::TrajectoryCellKind::Tool,
         None,
