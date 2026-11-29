@@ -689,6 +689,10 @@ function resolve(specifier, context, nextResolve) {
 registerHooks({ resolve });
 "#.replace("__RUNTIME_RESOLUTION_JSON__", &resolution_json);
     let path = home.join("legacy-runtime-resolution-loader.mjs");
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .with_context(|| format!("create {}", parent.display()))?;
+    }
     std::fs::write(&path, source).with_context(|| format!("write {}", path.display()))?;
     Ok(path)
 }
