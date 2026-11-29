@@ -77,6 +77,17 @@ pub struct NativeSubagentService {
     providers: Mutex<HashMap<String, SubagentProviderDescriptor>>,
     children: Mutex<HashMap<String, Arc<ChildRecord>>>,
     start_lock: dsh_prelude::tokio::sync::Mutex<()>,
+    observers: Mutex<Vec<Box<dyn Fn() + Send + Sync>>>,
+}
+
+/// Serializable tree-membership facts for one live child, mirrored across the
+/// JS bridge so worker projections can answer oracle-synchronous tree reads.
+#[derive(Clone, Debug)]
+pub struct SubagentChildLink {
+    pub child_id: String,
+    pub parent_id: String,
+    pub root_id: String,
+    pub ancestors: Vec<String>,
 }
 
 impl NativeSubagentService {
@@ -96,7 +107,250 @@ impl NativeSubagentService {
             providers: Mutex::new(HashMap::new()),
             children: Mutex::new(HashMap::new()),
             start_lock: dsh_prelude::tokio::sync::Mutex::new(()),
+            observers: Mutex::new(Vec::new()),
         })
+    }
+
+    /// Subscribe to tree-membership mutations (child admission, settlement,
+    /// disposal). Observers re-read [`Self::children_snapshot`] rather than
+    /// receiving incremental diffs, mirroring the oracle's derivation of all
+    /// views from one authoritative registry.
+    pub fn observe_mutations(&self, observer: impl Fn() + Send + Sync + 'static) {
+        self.observers
+            .lock()
+            .expect("subagent observers poisoned")
+            .push(Box::new(observer));
+    }
+
+    fn publish_mutation(&self) {
+        let guard = self.observers.lock().expect("subagent observers poisoned");
+        for observer in guard.iter() {
+            observer();
+        }
+    }
+
+    /// Current tree membership as mirrorable facts. `ancestors` is the chain
+    /// of creator session ids from the direct parent up to (excluding) the
+    /// root, matching the oracle resident Activation shape.
+    pub fn children_snapshot(&self) -> Vec<SubagentChildLink> {
+        let children = self.children.lock().expect("subagent children poisoned");
+        children
+            .values()
+            .map(|record| {
+                let mut ancestors = Vec::new();
+                let mut current = record.parent.id().to_string();
+                let mut seen = HashSet::new();
+                while seen.insert(current.clone()) && current != record.root_id.to_string() {
+                    ancestors.push(current.clone());
+                    let Some(parent_record) = children.get(&current) else {
+                        break;
+                    };
+                    current = parent_record.parent.id().to_string();
+                }
+                SubagentChildLink {
+                    child_id: record.agent.id().to_string(),
+                    parent_id: record.parent.id().to_string(),
+                    root_id: record.root_id.to_string(),
+                    ancestors,
+                }
+            })
+            .collect()
+    }
+
+    /// Serializable facts for the worker mirror: children, provider descriptors,
+    /// and the tree capacity limit.
+    pub fn mirror_snapshot(&self) -> Value {
+        let children = self
+            .children_snapshot()
+            .into_iter()
+            .map(|link| {
+                json!({
+                    "childId": link.child_id,
+                    "parentId": link.parent_id,
+                    "rootId": link.root_id,
+                    "ancestors": link.ancestors,
+                })
+            })
+            .collect::<Vec<_>>();
+        let providers = self
+            .providers
+            .lock()
+            .expect("subagent providers poisoned")
+            .values()
+            .map(|provider| {
+                json!({
+                    "name": provider.name,
+                    "capabilities": {
+                        "agentOptions": provider.capabilities.agent_options,
+                        "agentPreset": provider.capabilities.agent_preset,
+                        "outputSchema": provider.capabilities.output_schema,
+                        "depthLimit": provider.capabilities.depth_limit,
+                    },
+                })
+            })
+            .collect::<Vec<_>>();
+        json!({
+            "children": children,
+            "providers": providers,
+            "maxActive": self.max_active,
+        })
+    }
+
+    /// Resolve an exact live agent by session id, enforcing the oracle's
+    /// authority rule across the bridge: a serialized reference only carries
+    /// authority while the canonical registry holds the live agent.
+    pub fn exact_live_by_id(&self, id: &str) -> Result<Arc<Agent>, String> {
+        self.agents
+            .get(&SessionId::from(id.to_owned()))
+            .ok_or_else(|| "subagent tree access requires the exact live caller".to_owned())
+    }
+
+    /// Oracle `sendMessage` semantics: steer one model-authored message to
+    /// another member of the same subagent tree. A running target receives it
+    /// at its next step; an idle target starts a turn.
+    pub fn send_message(
+        &self,
+        sender: Arc<Agent>,
+        target_id: &str,
+        content: Value,
+    ) -> Result<String, String> {
+        if !self.exact_live(&sender) {
+            return Err("subagent tree access requires the exact live caller".into());
+        }
+        let target = self.exact_live_by_id(target_id)?;
+        let sender_root = self.root_of(sender.clone())?;
+        let target_root = self.root_of(target.clone())?;
+        if sender_root.id() != target_root.id() {
+            return Err("subagent message target is outside the sender's tree".into());
+        }
+        let blocks = match content {
+            Value::String(text) => json!([{ "type": "text", "text": text }]),
+            Value::Array(_) => content,
+            other => json!([{ "type": "text", "text": other.to_string() }]),
+        };
+        let message_id = dsh_prelude::uuid::Uuid::new_v4().to_string();
+        let message = UserMessage::from_value(json!({
+            "id": message_id,
+            "role": "user",
+            "content": blocks,
+            "source": {
+                "kind": "agent-message",
+                "form": "relay",
+                "senderSessionId": sender.id().to_string(),
+            }
+        }))
+        .map_err(|error| error.to_string())?;
+        if target.status() == AgentRuntimeStatus::Running {
+            target.steer(message).map_err(|error| error.to_string())?;
+        } else {
+            target
+                .followup(message)
+                .map_err(|error| error.to_string())?;
+        }
+        Ok(message_id)
+    }
+
+    /// Oracle `interrupt` semantics: cancel the target's current execution
+    /// while preserving unclaimed inbox work and the activation itself.
+    pub fn interrupt(&self, target_id: &str) -> Result<(), String> {
+        let target = self.exact_live_by_id(target_id)?;
+        target
+            .cancel(dsh_core_agent::CancelCause::User, true)
+            .map_err(|error| error.to_string())
+    }
+
+    /// Dispose one exact child activation and forget its tree membership.
+    pub fn dispose_member(&self, child_id: &str) -> Result<(), String> {
+        let record = self
+            .children
+            .lock()
+            .expect("subagent children poisoned")
+            .remove(child_id);
+        if let Some(record) = record {
+            self.agents.dispose(&record.agent.id());
+            self.publish_mutation();
+        }
+        Ok(())
+    }
+
+    /// Targeted recursive drain of selected creation branches under one parent.
+    pub async fn drain_children(&self, parent: Arc<Agent>, ids: &[String]) -> Result<(), String> {
+        if !self.exact_live(&parent) {
+            return Err("subagent tree access requires the exact live caller".into());
+        }
+        let selected: HashSet<&str> = ids.iter().map(String::as_str).collect();
+        let targets = self
+            .children
+            .lock()
+            .expect("subagent children poisoned")
+            .iter()
+            .filter(|(child_id, record)| {
+                selected.contains(child_id.as_str())
+                    && self.child_in_branch(record, &parent.id().to_string())
+            })
+            .map(|(child_id, _)| child_id.clone())
+            .collect::<Vec<_>>();
+        for child_id in targets {
+            self.dispose_member(&child_id)?;
+        }
+        Ok(())
+    }
+
+    fn child_in_branch(&self, record: &Arc<ChildRecord>, ancestor_id: &str) -> bool {
+        if record.parent.id().to_string() == ancestor_id {
+            return true;
+        }
+        let children = self.children.lock().expect("subagent children poisoned");
+        let mut current = record.parent.id().to_string();
+        let mut seen = HashSet::new();
+        while seen.insert(current.clone()) {
+            let Some(parent_record) = children.get(&current) else {
+                return false;
+            };
+            let next = parent_record.parent.id().to_string();
+            if next == ancestor_id {
+                return true;
+            }
+            current = next;
+        }
+        false
+    }
+
+    /// Await one child's settlement and return its closing output facts,
+    /// mirroring the oracle activation `result` promise.
+    pub async fn activation_result(&self, child_id: &str) -> Result<Value, String> {
+        let record = self
+            .children
+            .lock()
+            .expect("subagent children poisoned")
+            .get(child_id)
+            .cloned()
+            .ok_or_else(|| format!("subagent activation \"{child_id}\" is not resident"))?;
+        loop {
+            record.agent.when_idle().await;
+            if record.agent.inbox_state().has_pending() {
+                dsh_prelude::tokio::task::yield_now().await;
+                continue;
+            }
+            break;
+        }
+        let output = record
+            .agent
+            .events()
+            .iter()
+            .rev()
+            .find_map(|event| {
+                if event.kind != "assistant/message" {
+                    return None;
+                }
+                event.data.pointer("/message/content").cloned()
+            })
+            .unwrap_or_else(|| json!([{ "type": "text", "text": "" }]));
+        Ok(json!({
+            "childId": child_id,
+            "stopReason": "completed",
+            "output": output,
+        }))
     }
 
     fn exact_live(&self, agent: &Arc<Agent>) -> bool {
@@ -378,6 +632,7 @@ impl NativeSubagentService {
             .lock()
             .expect("subagent children poisoned")
             .insert(child_id.clone(), record.clone());
+        self.publish_mutation();
         let mut content = match prompt {
             Value::String(text) => json!([{ "type": "text", "text": text }]),
             Value::Array(_) => prompt,
@@ -512,16 +767,20 @@ impl NativeSubagentService {
         for child in children {
             self.agents.dispose(&child.id());
         }
+        self.children
+            .lock()
+            .expect("subagent children poisoned")
+            .retain(|_, record| record.root_id != root_id);
+        self.publish_mutation();
         Ok(())
     }
 }
 
-#[async_trait]
-impl HeadlessTreeWork for NativeSubagentService {
-    async fn wait_for_tree_work(&self, agent: &Arc<Agent>) -> dsh_prelude::anyhow::Result<bool> {
-        let root = self
-            .root_of(agent.clone())
-            .map_err(|error| dsh_prelude::anyhow::anyhow!(error))?;
+impl NativeSubagentService {
+    /// Join progressing subagent tree work for its root, mirroring the oracle
+    /// `waitForTreeWork` semantics over the native activation records.
+    pub async fn join_tree_work(&self, agent: &Arc<Agent>) -> Result<bool, String> {
+        let root = self.root_of(agent.clone())?;
         if !Arc::ptr_eq(&root, agent) {
             return Ok(false);
         }
@@ -559,5 +818,14 @@ impl HeadlessTreeWork for NativeSubagentService {
             }
             dsh_prelude::tokio::task::yield_now().await;
         }
+    }
+}
+
+#[async_trait]
+impl HeadlessTreeWork for NativeSubagentService {
+    async fn wait_for_tree_work(&self, agent: &Arc<Agent>) -> dsh_prelude::anyhow::Result<bool> {
+        self.join_tree_work(agent)
+            .await
+            .map_err(dsh_prelude::anyhow::Error::msg)
     }
 }

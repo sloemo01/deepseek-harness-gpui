@@ -11,6 +11,7 @@ use dsh_boot_app_boot::units::u093a::{
     self as app_boot, Booted, ComposeProfile, Composition, LaunchEnvironment, LegacyModule,
     LegacyResolver, Platform, Registry, boot_with, compose_profile, embedded_bundle_patches,
     environment, load_overlay_patches, required_startup_entry_ids,
+    subagent_service::NativeSubagentService,
 };
 use dsh_boot_cmdline::units::u100a::{AppExit, AppReady, Launcher};
 use dsh_boot_plugin_manager::units::u094b::manager::{
@@ -1201,6 +1202,14 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
             (*agents).clone(),
         ))));
     }
+    if let (Some(agents), Some(subagents)) = (
+        booted.runtime.get::<LiveAgentRegistry>("agents"),
+        booted
+            .runtime
+            .get::<NativeSubagentService>("subagents.runtime"),
+    ) {
+        install_agent_plane_bridge(&node_bridge, (*agents).clone(), subagents);
+    }
     warnings.extend(
         booted
             .warnings
@@ -1217,6 +1226,254 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         ready,
         exit_requests,
     })
+}
+
+/// Mirrorable facts for one live agent. `parentSessionId`/`cwd` are the
+/// session-header facts plugin code reads synchronously in the oracle.
+fn agent_facts(agent: &Arc<dsh_core_agent::Agent>) -> dsh_prelude::serde_json::Value {
+    let header = agent.header();
+    dsh_prelude::serde_json::json!({
+        "id": agent.id().to_string(),
+        "parentSessionId": header.parent_session.map(|id| id.to_string()),
+        "cwd": header.cwd,
+        "isSubagent": agent.is_subagent(),
+    })
+}
+
+fn agent_roster_facts(registry: &LiveAgentRegistry) -> Vec<dsh_prelude::serde_json::Value> {
+    registry.list().iter().map(agent_facts).collect()
+}
+
+/// Native owner of the worker's agent-plane and subagent-plane projection
+/// operations. Every operation re-resolves exact live identity facts against
+/// the canonical registries, so a serialized worker reference carries
+/// authority only while the oracle's exact-live rule would.
+struct JsAgentPlaneServiceHandler {
+    agents: LiveAgentRegistry,
+    subagents: Arc<NativeSubagentService>,
+}
+
+fn param_str<'a>(params: &'a dsh_prelude::serde_json::Value, key: &str) -> Option<&'a str> {
+    params
+        .get(key)
+        .and_then(dsh_prelude::serde_json::Value::as_str)
+}
+
+#[dsh_prelude::async_trait]
+impl dsh_cordis::js_bridge::JsHostServiceHandler for JsAgentPlaneServiceHandler {
+    async fn call(
+        &self,
+        service: &str,
+        params: dsh_prelude::serde_json::Value,
+    ) -> Result<Option<dsh_prelude::serde_json::Value>, String> {
+        use dsh_prelude::serde_json::{Value, json};
+        if service == "mirror/snapshot" {
+            return Ok(Some(json!({
+                "agents": agent_roster_facts(&self.agents),
+                "subagents": self.subagents.mirror_snapshot(),
+            })));
+        }
+        let Some(method) = service.strip_prefix("subagents/") else {
+            return self.call_agents(service, params).await;
+        };
+        let result: Value = match method {
+            "startActivation" => {
+                let spec = params.get("spec").cloned().unwrap_or(Value::Null);
+                let parent_id = spec
+                    .get("parent")
+                    .and_then(|parent| parent.get("id"))
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| {
+                        "subagent creation requires the exact live parent agent".to_owned()
+                    })?;
+                let parent = self.subagents.exact_live_by_id(parent_id)?;
+                self.subagents.start_activation(parent, spec).await?
+            }
+            "sendMessage" | "deliverToMember" => {
+                let sender_id = param_str(&params, "senderId")
+                    .or_else(|| param_str(&params, "rootId"))
+                    .ok_or_else(|| "subagent message requires a live sender".to_owned())?;
+                let target_id = param_str(&params, "targetId")
+                    .or_else(|| param_str(&params, "childId"))
+                    .ok_or_else(|| "subagent message requires a target".to_owned())?;
+                let sender = self.subagents.exact_live_by_id(sender_id)?;
+                let message_id = self.subagents.send_message(
+                    sender,
+                    target_id,
+                    params.get("content").cloned().unwrap_or(Value::Null),
+                )?;
+                json!({ "messageId": message_id })
+            }
+            "interrupt" => {
+                let target_id = param_str(&params, "targetId")
+                    .ok_or_else(|| "subagent interrupt requires a target".to_owned())?;
+                self.subagents.interrupt(target_id)?;
+                Value::Null
+            }
+            "disposeMember" => {
+                let child_id = param_str(&params, "childId")
+                    .ok_or_else(|| "subagent disposal requires a child id".to_owned())?;
+                self.subagents.dispose_member(child_id)?;
+                Value::Null
+            }
+            "drainDescendants" => {
+                let parent_ids = params
+                    .get("parentIds")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default();
+                for parent_id in parent_ids.iter().filter_map(Value::as_str) {
+                    let parent = self.subagents.exact_live_by_id(parent_id)?;
+                    self.subagents.drain_descendants(parent).await?;
+                }
+                Value::Null
+            }
+            "drainChildren" => {
+                let parent_id = param_str(&params, "parentId")
+                    .ok_or_else(|| "subagent drain requires a parent".to_owned())?;
+                let ids = params
+                    .get("childIds")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default()
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .map(str::to_owned)
+                    .collect::<Vec<_>>();
+                let parent = self.subagents.exact_live_by_id(parent_id)?;
+                self.subagents.drain_children(parent, &ids).await?;
+                Value::Null
+            }
+            "waitForTreeWork" => {
+                let root_id = param_str(&params, "rootId")
+                    .ok_or_else(|| "subagent tree work requires a root".to_owned())?;
+                let root = self.subagents.exact_live_by_id(root_id)?;
+                let joined = self.subagents.join_tree_work(&root).await?;
+                json!(joined)
+            }
+            "activationResult" => {
+                let child_id = param_str(&params, "childId")
+                    .ok_or_else(|| "subagent result requires a child id".to_owned())?;
+                self.subagents.activation_result(child_id).await?
+            }
+            "prompt" => {
+                let request = params.get("request").cloned().unwrap_or(Value::Null);
+                let parent_id = request
+                    .get("parent")
+                    .and_then(|parent| parent.get("id"))
+                    .and_then(Value::as_str)
+                    .or_else(|| param_str(&request, "parentId"))
+                    .ok_or_else(|| {
+                        "subagent prompt requires the exact live parent agent".to_owned()
+                    })?;
+                let target_id = param_str(&request, "childId")
+                    .or_else(|| param_str(&request, "targetId"))
+                    .ok_or_else(|| "subagent prompt requires a target".to_owned())?;
+                let parent = self.subagents.exact_live_by_id(parent_id)?;
+                let content = request.get("content").cloned().unwrap_or(Value::Null);
+                let message_id = self.subagents.send_message(parent, target_id, content)?;
+                json!({ "messageId": message_id })
+            }
+            _ => return Ok(None),
+        };
+        Ok(Some(result))
+    }
+}
+
+impl JsAgentPlaneServiceHandler {
+    async fn call_agents(
+        &self,
+        service: &str,
+        params: dsh_prelude::serde_json::Value,
+    ) -> Result<Option<dsh_prelude::serde_json::Value>, String> {
+        use dsh_prelude::serde_json::Value;
+        let Some(method) = service.strip_prefix("agents/") else {
+            return Ok(None);
+        };
+        match method {
+            "message" => {
+                let agent_id = param_str(&params, "agentId")
+                    .ok_or_else(|| "agent message requires a live agent".to_owned())?;
+                let agent = self
+                    .agents
+                    .get(&dsh_core::ids::SessionId::from(agent_id.to_owned()))
+                    .ok_or_else(|| "agent message requires the exact live agent".to_owned())?;
+                let message_value = params.get("message").cloned().unwrap_or(Value::Null);
+                let message = dsh_core_agent::UserMessage::from_value(message_value)
+                    .map_err(|error| error.to_string())?;
+                match param_str(&params, "kind").unwrap_or("followup") {
+                    "steer" => agent.steer(message).map_err(|error| error.to_string())?,
+                    "inject" => agent.inject(message).map_err(|error| error.to_string())?,
+                    _ => agent.followup(message).map_err(|error| error.to_string())?,
+                }
+                Ok(Some(Value::Null))
+            }
+            "whenIdle" => {
+                let agent_id = param_str(&params, "agentId")
+                    .ok_or_else(|| "agent idle observation requires a live agent".to_owned())?;
+                let agent = self
+                    .agents
+                    .get(&dsh_core::ids::SessionId::from(agent_id.to_owned()))
+                    .ok_or_else(|| {
+                        "agent idle observation requires the exact live agent".to_owned()
+                    })?;
+                agent.when_idle().await;
+                Ok(Some(Value::Null))
+            }
+            _ => Ok(None),
+        }
+    }
+}
+
+/// Install the agent-plane bridge owner and mirror maintenance: worker
+/// projections pull one hydration snapshot per activation scope and receive a
+/// full replacement snapshot on every canonical registry mutation.
+fn install_agent_plane_bridge(
+    node_bridge: &Arc<NodeJsBridge>,
+    agents: LiveAgentRegistry,
+    subagents: Arc<NativeSubagentService>,
+) {
+    node_bridge.set_host_service_handler(Some(Arc::new(JsAgentPlaneServiceHandler {
+        agents: agents.clone(),
+        subagents: subagents.clone(),
+    })));
+    let initial_agents = agent_roster_facts(&agents);
+    let initial_subagents = subagents.mirror_snapshot();
+    let bridge = node_bridge.clone();
+    tokio::spawn(async move {
+        bridge
+            .push_event(
+                "agents/snapshot",
+                dsh_prelude::serde_json::json!(initial_agents),
+            )
+            .await;
+        bridge
+            .push_event("subagents/snapshot", initial_subagents)
+            .await;
+    });
+    let bridge = node_bridge.clone();
+    let registry = agents.clone();
+    agents.observe_lifecycle(move |_agent, _edge| {
+        let bridge = bridge.clone();
+        let registry = registry.clone();
+        tokio::spawn(async move {
+            let roster = agent_roster_facts(&registry);
+            bridge
+                .push_event("agents/snapshot", dsh_prelude::serde_json::json!(roster))
+                .await;
+        });
+    });
+    let bridge = node_bridge.clone();
+    let service = subagents.clone();
+    subagents.observe_mutations(move || {
+        let bridge = bridge.clone();
+        let service = service.clone();
+        tokio::spawn(async move {
+            bridge
+                .push_event("subagents/snapshot", service.mirror_snapshot())
+                .await;
+        });
+    });
 }
 
 #[cfg(test)]
