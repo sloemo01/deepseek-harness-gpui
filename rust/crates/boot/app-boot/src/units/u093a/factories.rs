@@ -217,6 +217,10 @@ struct DeepSeekApiKeyFactory([String; 2]);
 struct DeepSeekAccountFactory([String; 2]);
 
 impl NativeFactory for PiAiFactory {
+    fn supports_live_config(&self) -> bool {
+        true
+    }
+
     fn required_services(&self) -> &[String] {
         &self.0
     }
@@ -300,6 +304,10 @@ struct DeepSeekApiKeyRowConfig {
 }
 
 impl NativeFactory for DeepSeekApiKeyFactory {
+    fn supports_live_config(&self) -> bool {
+        true
+    }
+
     fn required_services(&self) -> &[String] {
         &self.0
     }
@@ -333,6 +341,10 @@ struct DeepSeekAccountRowConfig {
 }
 
 impl NativeFactory for DeepSeekAccountFactory {
+    fn supports_live_config(&self) -> bool {
+        true
+    }
+
     fn required_services(&self) -> &[String] {
         &self.0
     }

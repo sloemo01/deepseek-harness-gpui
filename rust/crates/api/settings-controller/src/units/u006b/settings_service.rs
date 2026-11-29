@@ -25,11 +25,27 @@ use std::sync::Arc;
 #[derive(Clone)]
 pub struct SettingsFormsAdapter {
     service: Arc<SettingsForms>,
+    namespace_alias: Option<(&'static str, &'static str)>,
 }
 
 impl SettingsFormsAdapter {
     pub fn new(service: Arc<SettingsForms>) -> Self {
-        Self { service }
+        Self {
+            service,
+            namespace_alias: None,
+        }
+    }
+
+    pub fn with_namespace_alias(mut self, namespace: &'static str, entry_id: &'static str) -> Self {
+        self.namespace_alias = Some((namespace, entry_id));
+        self
+    }
+
+    fn entry_id<'a>(&self, ns: &'a str) -> &'a str {
+        match self.namespace_alias {
+            Some((namespace, entry)) if namespace == ns => entry,
+            _ => ns,
+        }
     }
 
     pub fn service(&self) -> &Arc<SettingsForms> {
@@ -92,7 +108,19 @@ impl SettingsFormsPort for SettingsFormsAdapter {
                 redact_secrets: true,
             })
             .map_err(|error| error.message())
-            .map(|descriptors| descriptors.into_iter().map(descriptor_view).collect())
+            .map(|descriptors| {
+                descriptors
+                    .into_iter()
+                    .map(|mut descriptor| {
+                        if let Some((namespace, entry)) = self.namespace_alias
+                            && entry == descriptor.ns
+                        {
+                            descriptor.ns = namespace.into();
+                        }
+                        descriptor_view(descriptor)
+                    })
+                    .collect()
+            })
     }
 
     async fn update(
@@ -102,7 +130,7 @@ impl SettingsFormsPort for SettingsFormsAdapter {
         expected_revision: Option<u64>,
     ) -> Result<(), SettingsWriteError> {
         self.service
-            .update(ns, patch, expected_revision)
+            .update(self.entry_id(ns), patch, expected_revision)
             .await
             .map_err(write_error)
     }
@@ -114,7 +142,7 @@ impl SettingsFormsPort for SettingsFormsAdapter {
         expected_revision: Option<u64>,
     ) -> Result<(), SettingsWriteError> {
         self.service
-            .replace(ns, section, expected_revision)
+            .replace(self.entry_id(ns), section, expected_revision)
             .await
             .map_err(write_error)
     }
@@ -127,7 +155,7 @@ impl SettingsFormsPort for SettingsFormsAdapter {
     ) -> Result<(), SettingsWriteError> {
         self.service
             .mutate(
-                ns,
+                self.entry_id(ns),
                 ops.into_iter().map(path_op).collect(),
                 expected_revision,
             )

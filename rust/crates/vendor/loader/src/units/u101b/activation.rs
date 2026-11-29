@@ -2,12 +2,15 @@
 
 use dsh_cordis::{
     Context, Plugin, Runtime,
-    js_bridge::{EvalScope, JsBridge, JsBridgePlugin, JsBridgeProvider, JsPluginSpec},
+    js_bridge::{
+        EvalScope, JsBridge, JsBridgePlugin, JsBridgeProvider, JsCompatFacade, JsPluginSpec,
+    },
 };
 use dsh_prelude::{
     anyhow::{Result, anyhow, bail, ensure},
     async_trait,
     serde_json::{Value, json},
+    tokio::sync::Mutex,
 };
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -26,6 +29,9 @@ pub trait NativeFactory: Send + Sync {
         false
     }
     fn requires_settled_host(&self) -> bool {
+        false
+    }
+    fn supports_live_config(&self) -> bool {
         false
     }
     fn create(&self, config: Value) -> Result<Arc<dyn Plugin>>;
@@ -156,12 +162,14 @@ pub struct LoaderEntrySnapshot {
 #[derive(Clone, Default)]
 pub struct LoaderService {
     entries: Arc<RwLock<Vec<LoaderEntrySnapshot>>>,
+    live_native: Arc<RwLock<BTreeMap<String, Arc<LiveNativeEntry>>>>,
 }
 
 impl LoaderService {
     fn install(entries: Vec<LoaderEntrySnapshot>) -> Self {
         Self {
             entries: Arc::new(RwLock::new(entries)),
+            ..Self::default()
         }
     }
 
@@ -170,6 +178,14 @@ impl LoaderService {
             .read()
             .expect("loader entries poisoned")
             .clone()
+    }
+
+    pub fn live_native_entry(&self, id: &str) -> Option<Arc<LiveNativeEntry>> {
+        self.live_native
+            .read()
+            .expect("live loader entries poisoned")
+            .get(id)
+            .cloned()
     }
 
     fn update(&self, id: &str, update: impl FnOnce(&mut LoaderEntrySnapshot)) {
@@ -190,6 +206,138 @@ impl LoaderService {
 
     pub fn mark_disabled(&self, id: &str) {
         self.update(id, |entry| entry.disabled = true);
+    }
+}
+
+#[derive(Clone)]
+pub struct LiveNativeConfig {
+    pub revision: u64,
+    pub raw: Value,
+    pub effective: Value,
+}
+
+pub struct LiveNativeEntry {
+    name: String,
+    factory: Arc<dyn NativeFactory>,
+    facade: Arc<JsCompatFacade>,
+    scope: EvalScope,
+    activation: Mutex<Option<(Context, Runtime)>>,
+    config: RwLock<Option<LiveNativeConfig>>,
+}
+
+impl LiveNativeEntry {
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub fn config(&self) -> Option<LiveNativeConfig> {
+        self.config.read().expect("live config poisoned").clone()
+    }
+
+    async fn prepare(&self, raw: &Value) -> Result<(Value, Arc<dyn Plugin>)> {
+        let effective = if self.factory.defers_config_interpolation() {
+            raw.clone()
+        } else {
+            self.facade.interpolate_value(raw, &self.scope).await?
+        };
+        let plugin = self.factory.create(effective.clone())?;
+        Ok((effective, plugin))
+    }
+
+    pub async fn validate(&self, revision: u64, raw: &Value) -> Result<()> {
+        let _activation = self.activation.lock().await;
+        ensure!(
+            self.config()
+                .is_some_and(|config| config.revision == revision),
+            "configuration entry changed"
+        );
+        self.prepare(raw).await?;
+        Ok(())
+    }
+
+    pub async fn replace(&self, raw: Value) -> Result<()> {
+        let mut activation = self.activation.lock().await;
+        let current = self
+            .config()
+            .ok_or_else(|| anyhow!("configuration entry is inactive"))?;
+        if current.raw == raw {
+            return Ok(());
+        }
+        let (effective, next_plugin) = self.prepare(&raw).await?;
+        let previous_plugin = self.factory.create(current.effective.clone())?;
+        let (parent, runtime) = activation
+            .take()
+            .ok_or_else(|| anyhow!("configuration entry is inactive"))?;
+        runtime.shutdown().await;
+        let mut next = parent.child_runtime();
+        if let Err(error) = next.mount(next_plugin.as_ref()).await {
+            return match next.mount(previous_plugin.as_ref()).await {
+                Ok(()) => {
+                    *activation = Some((parent, next));
+                    Err(error)
+                }
+                Err(rollback) => {
+                    *self.config.write().expect("live config poisoned") = None;
+                    Err(anyhow!(
+                        "replacement failed: {error:#}; rollback failed: {rollback:#}"
+                    ))
+                }
+            };
+        }
+        *activation = Some((parent, next));
+        *self.config.write().expect("live config poisoned") = Some(LiveNativeConfig {
+            revision: current.revision + 1,
+            raw,
+            effective,
+        });
+        Ok(())
+    }
+}
+
+struct LiveNativeMount {
+    id: String,
+    entry: Arc<LiveNativeEntry>,
+    raw: Value,
+    loader: LoaderService,
+}
+
+#[async_trait]
+impl Plugin for LiveNativeMount {
+    fn name(&self) -> &'static str {
+        "live-native-entry"
+    }
+
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        let (effective, plugin) = self.entry.prepare(&self.raw).await?;
+        let mut runtime = ctx.child_runtime();
+        runtime.mount(plugin.as_ref()).await?;
+        *self.entry.activation.lock().await = Some((ctx.clone(), runtime));
+        *self.entry.config.write().expect("live config poisoned") = Some(LiveNativeConfig {
+            revision: 1,
+            raw: self.raw.clone(),
+            effective,
+        });
+        let loader = self.loader.clone();
+        let id = self.id.clone();
+        let entry = self.entry.clone();
+        ctx.effect(move || async move {
+            loader
+                .live_native
+                .write()
+                .expect("live loader entries poisoned")
+                .remove(&id);
+            let mut activation = entry.activation.lock().await;
+            *entry.config.write().expect("live config poisoned") = None;
+            if let Some((_, runtime)) = activation.take() {
+                runtime.shutdown().await;
+            }
+        })?;
+        self.loader
+            .live_native
+            .write()
+            .expect("live loader entries poisoned")
+            .insert(self.id.clone(), self.entry.clone());
+        Ok(())
     }
 }
 
@@ -611,6 +759,22 @@ async fn activate_with_bridge_provider(
                     );
                     (Ok(()), ActivationKind::Group)
                 }
+                Resolved::Native(factory) if factory.supports_live_config() => {
+                    let mount = LiveNativeMount {
+                        id: row.id.clone(),
+                        entry: Arc::new(LiveNativeEntry {
+                            name: row.name.clone(),
+                            factory,
+                            facade: facade.clone(),
+                            scope,
+                            activation: Mutex::new(None),
+                            config: RwLock::new(None),
+                        }),
+                        raw: row.config.clone(),
+                        loader: loader_service.clone(),
+                    };
+                    (runtime.mount(&mount).await, ActivationKind::Native)
+                }
                 Resolved::Native(factory) => {
                     let config = if factory.defers_config_interpolation() {
                         Ok(row.config.clone())
@@ -743,6 +907,74 @@ mod tests {
     }
 
     struct Consumer;
+
+    struct Configured(u64);
+
+    #[async_trait]
+    impl Plugin for Configured {
+        fn name(&self) -> &'static str {
+            "configured"
+        }
+
+        async fn apply(&self, ctx: &Context) -> Result<()> {
+            ctx.provide("configured", Arc::new(self.0))?;
+            ensure!(self.0 != 2, "mount rejected after registering service");
+            Ok(())
+        }
+    }
+
+    impl NativeFactory for Configured {
+        fn required_services(&self) -> &[String] {
+            &[]
+        }
+
+        fn supports_live_config(&self) -> bool {
+            true
+        }
+
+        fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+            let value = config["value"]
+                .as_u64()
+                .ok_or_else(|| anyhow!("not a number"))?;
+            Ok(Arc::new(Self(value)))
+        }
+    }
+
+    #[tokio::test]
+    async fn live_entry_rejects_invalid_and_restores_old_activation_on_failed_replace() {
+        let mut registry = Registry::default();
+        registry
+            .register("configured", Arc::new(Configured(0)))
+            .unwrap();
+        let boot = activate(
+            vec![json!({"id":"configured", "name":"configured", "config":{"value":1}})],
+            &registry,
+            Arc::new(DisabledJsBridge::default()),
+            EvalScope::default(),
+            &["configured".into()],
+        )
+        .await
+        .unwrap();
+        let loader = boot.runtime.get::<LoaderService>("loader").unwrap();
+        let entry = loader.live_native_entry("configured").unwrap();
+        let revision = entry.config().unwrap().revision;
+        assert!(
+            entry
+                .validate(revision, &json!({"value":"bad"}))
+                .await
+                .is_err()
+        );
+        assert_eq!(*boot.runtime.get::<u64>("configured").unwrap(), 1);
+        assert!(entry.replace(json!({"value":2})).await.is_err());
+        assert_eq!(*boot.runtime.get::<u64>("configured").unwrap(), 1);
+        assert_eq!(entry.config().unwrap().revision, revision);
+        entry.replace(json!({"value":3})).await.unwrap();
+        assert_eq!(*boot.runtime.get::<u64>("configured").unwrap(), 3);
+        assert!(entry.validate(revision, &json!({"value":4})).await.is_err());
+        boot.runtime.shutdown().await;
+        assert!(entry.config().is_none());
+        assert!(loader.live_native_entry("configured").is_none());
+    }
 
     #[async_trait]
     impl Plugin for Consumer {

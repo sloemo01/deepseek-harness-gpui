@@ -8873,7 +8873,10 @@ impl HarnessShell {
     fn request_section_data(&mut self, section: &str, cx: &mut Context<Self>) {
         match section {
             "account" => self.refresh_account_data(cx),
-            "models" => self.ensure_models_loaded(cx),
+            "models" => {
+                self.ensure_models_loaded(cx);
+                self.models_section.update(cx, |section, cx| section.ensure_loaded(cx));
+            }
             "agent-presets" if self.agent_presets.is_none() => self.host_bridge.spawn_rpc_named(
                 "agentPresets/list",
                 json!({}),
@@ -9202,6 +9205,9 @@ impl HarnessShell {
         match gesture {
             G::Open => {
                 self.settings_state.open();
+                if self.settings_state.active_id.as_deref() == Some("models") {
+                    self.request_section_data("models", cx);
+                }
                 self.ensure_remote_connection_probe(cx);
                 self.request_settings_describe(cx);
             }
@@ -17762,8 +17768,7 @@ impl HarnessShell {
         section
     }
 
-    fn models_settings_body(&mut self, cx: &mut Context<Self>) -> Div {
-        self.ensure_models_loaded(cx);
+    fn models_settings_body(&mut self, _cx: &mut Context<Self>) -> Div {
         div().w_full().child(self.models_section.clone())
     }
 
