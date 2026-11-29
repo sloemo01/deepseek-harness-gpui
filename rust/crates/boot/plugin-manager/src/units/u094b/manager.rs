@@ -2208,8 +2208,21 @@ impl PluginInventoryFacade for LoaderPluginInventoryFacade {
                     .zip(self.parent_url.as_deref())
                     .and_then(|(packages, parent)| packages.meta_of(&entry.name, parent))
                     .and_then(|meta| serde_json::to_value(meta).ok());
+                // Oracle `Entry.id` prefixes every config-tree row with the
+                // owning tree entry id — the `include` plugin for the profile
+                // composition — and group nesting contributes no additional
+                // segments, so live rows read `include:<row id>` regardless of
+                // group depth. The Rust loader keeps tree-local ids instead;
+                // this projection reapplies the oracle shape at the inventory
+                // boundary where every consumer reads it.
+                let local_id = entry.id.rsplit(':').next().unwrap_or(entry.id.as_str());
+                let entry_id = if entry.id == "include" || entry.id.starts_with("include:") {
+                    entry.id.clone()
+                } else {
+                    format!("include:{local_id}")
+                };
                 PluginInfo {
-                    entry_id: entry.id,
+                    entry_id,
                     module_name: entry.name,
                     meta,
                     enabled: !entry.disabled && !group_disabled,
