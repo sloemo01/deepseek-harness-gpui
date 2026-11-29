@@ -318,7 +318,6 @@ pub fn render_assistant_markdown(
                     body = body.child(render_reasoning_row(
                         &format!("{key}-{index}"),
                         &model,
-                        false,
                         None,
                         reasoning_toggle(index),
                         locale,
