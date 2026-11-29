@@ -3,13 +3,7 @@
   "central_at_completion": "ce834061a",
   "defect_total": 317,
   "direct_central": true,
-  "generated_at": "2026-11-29T09:13:42.615160+00:00",
-  "important_runtime_evidence": {
-    "memory_base_light": "startup peak 933.3 MiB; quiescent base 359.8 MiB; light-use peak 371.3 MiB",
-    "memory_payload": "cold payload launch peak 929.5 MiB; 633.6 MiB logical payload; steady tree 360.1 MiB with 205.5 MiB Node worker",
-    "runtime_smoke": "clean boot/paint, modal compositing, implicit-dismissal blocking, and dsh --version pass",
-    "sync_multiclient": "duplicate follow events fixed; restart projection token aliasing remains"
-  },
+  "generated_at": "2026-11-29T09:14:00.209254+00:00",
   "lanes": 40,
   "rows": [
     {
@@ -171,20 +165,7 @@
       "defect_count": 17,
       "lane": "settings-chat-effects-popovers",
       "status": "fail",
-      "summary": {
-        "failures": [
-          "17 open defects; inherited fleet45/47 defect areas remain residual or changed-but-residual",
-          "newly identified fleet50 defects: cycle-only link/performance controls, custom popover keyboard/focus gaps, Enter outside-dismissal gap, read-only font-family rows"
-        ],
-        "passes": [
-          "0 direct copy diffs across scoped locale surfaces",
-          "oracle General row order",
-          "revisioned appearance/theme/font persistence helper",
-          "exact runtime binary freshness",
-          "runtime-visible permission menu open/outside dismissal/risk confirmation"
-        ],
-        "runtime": "partial-pass; risk acknowledgement/persistence interactions inconclusive"
-      }
+      "summary": "{'passes': ['0 direct copy diffs across scoped locale surfaces', 'oracle General row order', 'revisioned appearance/theme/font persistence helper', 'exact runtime binary freshness', 'runtime-visible permission menu open/outside dismissal/risk confirmation'], 'failures': ['17 open defects; inherited fleet45/47 defect areas remain residual or changed-but-residual', 'newly identified fleet50 defects: cycle-only link/performance controls, custom popover keyboard/focus gaps, Enter outside-dismissal gap, read-only font-family rows'], 'runtime': 'partial-pass; risk acknowledgement/persistence interactions inconclusive'}"
     },
     {
       "binary_built_at": "",
@@ -306,7 +287,7 @@
       "summary": "fail: exact-candidate static/oracle comparison confirms 15 workspace file-search defects remain residual or changed-residual at 2af33fae: Unicode/IME input, empty-state omission wiring, incomplete/failure/pending state integration, localization, count/collation/highlight semantics, row geometry, backend ripgrep contract, noWorkspace, and refresh loading. sidebarFiles dictionaries and currently renderable raw-key coverage pass. fleet45 two-second polling remains fixed, but refresh-loading residual remains. Exact fleet50 runtime manifest/binaries were absent during validation, so no runtime was launched; static evidence is deterministic."
     }
   ],
-  "staleness_note": "central advanced 9 commits to ce834061a during validation; exact post-candidate fixes include transcript folding/bash grouping, workspace Files path, tool inspection opening, filesystem skills, session titles, and bridge runtime context. Results exactly validate 2af33fae and stale positive/negative claims on those surfaces must be rechecked.",
+  "staleness_note": "central advanced 9 commits to ce834061a during validation; exact post-candidate fixes include transcript folding/bash grouping, workspace Files path, tool inspection opening, filesystem skills, session titles, and bridge runtime context.",
   "status": "complete",
   "status_counts": {
     "fail": 40
