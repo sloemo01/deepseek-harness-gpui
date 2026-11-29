@@ -1,0 +1,207 @@
+{
+  "lane": "runtime-live-acceptance-wave24",
+  "generated_at_epoch": 1795914950.439561,
+  "repo": "/Users/devin/repos/deepseek-harness-gpui",
+  "worktree": "/Users/devin/dsh24-lane-runtime-live-acceptance-wave24",
+  "branch": "vm3rem24/runtime-live-acceptance-wave24",
+  "baseline_head": "b41d07ca8eb642effa6b16085da8069c9a84fc81",
+  "build": {
+    "target": "/tmp/dsh24-runtime-target",
+    "profile": "dev low-debug (RUSTFLAGS=-C debuginfo=0, CARGO_INCREMENTAL=0)",
+    "initial_build": "pass",
+    "final_check": "pass: cargo check -p dsh-gpui -p dsh (logs/cargo-check-final.log)",
+    "target_cleanup": "/tmp/dsh24-runtime-target deleted after validation; runtime temp dirs removed; git worktree clean"
+  },
+  "code_changes": [
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "4938-4944",
+      "change": "initialize shell remote access as local owner Baseline instead of Closed so absent remote-access answers do not falsely deny fileUploads/upload; oracle InputBar denies only an explicit false answer",
+      "runtime_validation": "compile-only; picker automation remained blocked/incomplete in fresh session run"
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "19185-19194",
+      "change": "repair narrow composer prompt unit harness call for current begin_text_submission content/attachment parameters",
+      "validation": "targeted unit test passed"
+    }
+  ],
+  "memory_rss_mib": {
+    "base": {
+      "total": 309.06,
+      "dsh_gpui": 104.1,
+      "desktop_host": 63.3,
+      "legacy_node": 141.6,
+      "file": "measurements/01-base-process-tree-rss.json"
+    },
+    "after_interactions": {
+      "total": 331.27,
+      "dsh_gpui": 138.1,
+      "desktop_host": 72.6,
+      "legacy_node": 117.6,
+      "terminal_zsh": 3.0,
+      "file": "measurements/02-after-interactions-process-tree-rss.json"
+    },
+    "relaunch_base": {
+      "total": 304.91,
+      "dsh_gpui": 100.3,
+      "desktop_host": 62.6,
+      "legacy_node": 142.0,
+      "file": "measurements/03-relaunch-base-process-tree-rss.json"
+    },
+    "relaunch_after_env_adjustment": {
+      "total": 303.25,
+      "dsh_gpui": 100.5,
+      "desktop_host": 62.2,
+      "legacy_node": 140.5,
+      "file": "measurements/04-relaunch2-base-process-tree-rss.json"
+    },
+    "relaunch_after_stale_lock_cleanup": {
+      "total": 296.69,
+      "dsh_gpui": 100.5,
+      "desktop_host": 62.4,
+      "legacy_node": 133.8,
+      "file": "measurements/05-relaunch-clean-base-process-tree-rss.json"
+    },
+    "final_fresh_owner": {
+      "total": 299.89,
+      "dsh_gpui": 117.0,
+      "desktop_host": 64.2,
+      "legacy_node": 118.7,
+      "file": "measurements/06-final-fresh-owner-process-tree-rss.json"
+    },
+    "target_mib": 150,
+    "pass": false,
+    "node_attribution": "legacy Node child remains largest single class at 117.6-142.0 MiB; GPUI shell 100.3-138.1 MiB; Rust host 62.2-72.6 MiB"
+  },
+  "runtime_matrix": {
+    "boot_paint": {
+      "status": "pass-observed",
+      "evidence": [
+        "screenshots/44-relaunch-front.png",
+        "screenshots/54-fresh-owner-start.png"
+      ],
+      "note": "windows and transcript rendered; no black/paint crash observed"
+    },
+    "preview_acknowledgement": {
+      "status": "pass",
+      "evidence": [
+        "screenshots/55-fresh-preview-scrolled.png",
+        "screenshots/56-fresh-after-preview.png"
+      ]
+    },
+    "live_prompt_streaming": {
+      "status": "pass",
+      "evidence": [
+        "logs/session-before-relaunch.v4.jsonl.zstd",
+        "logs/session-before-relaunch-summary.json"
+      ],
+      "note": "6 user/assistant turns and request header persisted"
+    },
+    "file_tools": {
+      "status": "partial-pass",
+      "model_visible": [
+        "bash",
+        "read",
+        "write",
+        "edit",
+        "glob",
+        "grep"
+      ],
+      "durable_runtime": [
+        "read success seq 24-25",
+        "write success seq 37-38"
+      ],
+      "not_runtime_executed": [
+        "edit",
+        "glob",
+        "grep"
+      ],
+      "evidence": [
+        "logs/tool-events.json"
+      ]
+    },
+    "bash": {
+      "status": "partial-pass",
+      "workdir": "pass: /private/tmp/dsh24-live-workspace/subdir and file output durable seq 63-64",
+      "background": "exact residual: not implemented",
+      "evidence": [
+        "logs/tool-events.json"
+      ]
+    },
+    "commands": {
+      "status": "partial-pass",
+      "feedback": "pass real path, durable command/run seq70, feedback seq71, command/done success seq72",
+      "compact": "pass exact loud residual, durable error seq73-74",
+      "export_goal_plan_permission": "same explicit unsupported handler by construction in rust/apps/web/src/backend.rs lines 2450-2499; not individually runtime-executed",
+      "evidence": [
+        "logs/session-before-relaunch-summary.json"
+      ]
+    },
+    "slash": {
+      "status": "partial",
+      "popover": "populated in pre-relaunch run",
+      "claim_execution": "file row click removed token but native picker did not open before owner fix; keyboard Enter claim unresolved"
+    },
+    "attachments": {
+      "status": "incomplete",
+      "owner_gate_fix": "compiled but not runtime-proven",
+      "pick": "not proven",
+      "paste_text": "previously proven in pre-relaunch composer automation",
+      "paste_file_drop_chips_upload": "not proven",
+      "note": "fresh hero composer would not accept synthetic focus/text, blocking end-to-end validation"
+    },
+    "stop_cancellation": {
+      "status": "defect-or-inconclusive",
+      "stop_click": "synthetic Stop click produced no cancel event in copied log; turn completed normally",
+      "double_escape": "not runtime-tested in this wave"
+    },
+    "stats_usage": {
+      "status": "pass",
+      "note": "Activity and Token usage pills opened popovers; turn usage panel visible in pre-relaunch screenshots"
+    },
+    "terminal": {
+      "status": "pass",
+      "evidence": [
+        "screenshots/37-terminal-row-click.png",
+        "screenshots/38-terminal-command.png"
+      ],
+      "note": "zsh opened and echo terminal-ok executed"
+    },
+    "settings": {
+      "status": "pass",
+      "evidence": [
+        "screenshots/40-settings-open.png",
+        "screenshots/41-settings-dark-click.png"
+      ],
+      "note": "settings modal populated; Dark click wrote ui-theme preference dark revision 1"
+    },
+    "search": {
+      "status": "pass-ui",
+      "evidence": [
+        "screenshots/42-session-search-runtime.png"
+      ],
+      "note": "English localized session search field opened and rendered no-match state for runtime"
+    },
+    "workspace_relaunch": {
+      "status": "defect",
+      "evidence": [
+        "screenshots/47-workspace-picker-wait.png",
+        "screenshots/53-workspace-picker-clean.png"
+      ],
+      "note": "relaunch did not hydrate/select existing default workspace or show workspace choices even though global.json/record/session log existed"
+    }
+  },
+  "artifacts": {
+    "screenshots": "screenshots/",
+    "measurements": "measurements/",
+    "logs": "logs/"
+  },
+  "final_head": "459021120a5c2a5ded98c3333a2f0cae75516d94",
+  "validation": {
+    "fmt": "pass cargo fmt --all -- --check",
+    "check": "pass cargo check -p dsh-gpui -p dsh",
+    "targeted_test": "pass composer_prompt_admission_sends_registered_echo_identity_and_text",
+    "runtime": "partial matrix; see runtime_matrix statuses"
+  }
+}

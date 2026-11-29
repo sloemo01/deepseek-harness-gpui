@@ -1,0 +1,105 @@
+{
+  "schema": "wave24-integration-validation/v1",
+  "lane": "wave24-integration-validation",
+  "generatedAt": "2026-11-29T00:48:56Z",
+  "baseline": "49176d58fdd29601db5feb24e7e599ac66457210",
+  "oracle": "/Users/devin/repos/deepseek-harness",
+  "repo": "/Users/devin/repos/deepseek-harness-gpui",
+  "worktree": "/Users/devin/dsh24-lane-wave24-integration-validation",
+  "branch": "vm3rem24/wave24-integration-validation",
+  "head": "b41d07ca8eb642effa6b16085da8069c9a84fc81",
+  "remoteHead": "b41d07ca8eb642effa6b16085da8069c9a84fc81",
+  "status": "completed-validated-pushed",
+  "integratedInputs": [
+    {
+      "lane": "tool-command-backend-composition",
+      "branch": "vm3rem24/tool-command-backend-composition",
+      "head": "f40f14825747ea5d012aa598ad743cbdf4d94a7f",
+      "ancestorOfIntegrationHead": true,
+      "mergeCommit": "df1c295f2"
+    },
+    {
+      "lane": "memory-node-native-reduction",
+      "branch": "vm3rem24/memory-node-native-reduction",
+      "head": "a6ec58c8840722c82817ba6f6a07eea63eb52d25",
+      "ancestorOfIntegrationHead": true,
+      "mergeCommit": "55cf4a383"
+    },
+    {
+      "lane": "composer-attachments-slash-ui",
+      "branch": "vm3rem24/composer-attachments-slash-ui",
+      "head": "f1eeb621e00ca86488c0b156ff22a41d981a897d",
+      "ancestorOfIntegrationHead": true,
+      "mergeCommit": "c1de45291"
+    },
+    {
+      "lane": "no-missing-ui-edge-parity",
+      "branch": "vm3rem24/no-missing-ui-edge-parity",
+      "head": "8386a1ca9157bbc39bf1ff56f82c6afa35662077",
+      "ancestorOfIntegrationHead": true,
+      "mergeCommit": "b41d07ca8"
+    }
+  ],
+  "integration": {
+    "startedAtBaseline": true,
+    "mergeConflicts": "none; rust/Cargo.lock overlapped textually between tool-command-backend-composition and composer-attachments-slash-ui but ort auto-merged it cleanly",
+    "filesChangedVsBaseline": 24,
+    "insertionsVsBaseline": 2509,
+    "deletionsVsBaseline": 336,
+    "touchedFilesAreUnionOfInputLaneFiles": true,
+    "preservationEvidence": "The integration started at baseline 49176d58fdd29601db5feb24e7e599ac66457210 and merged only the four validated lane heads. Baseline remains an ancestor of HEAD, so the central/vm4/vm5 work and wave23 runtime fixes present in that baseline were not rewritten. No central files were edited outside the union of lane diffs. WASM isolation, wildcard rejection, streaming/cancellation, boot/paint fixes, Stop click, double-Escape cancellation, slash catalog behavior, streaming/reasoning/autoscroll, StatsPills/TurnUsage clicks, terminal/settings/localized search, and durable bash events were therefore preserved by construction; compile validation covers the combined Rust graph."
+  },
+  "validation": [
+    {
+      "command": "cargo fmt --all -- --check",
+      "cwd": "/Users/devin/dsh24-lane-wave24-integration-validation/rust",
+      "result": "PASS",
+      "notes": "no formatting diff output"
+    },
+    {
+      "command": "git diff --check 49176d58fdd29601db5feb24e7e599ac66457210..HEAD",
+      "cwd": "/Users/devin/dsh24-lane-wave24-integration-validation/rust",
+      "result": "PASS",
+      "notes": "exit 0, no whitespace/error output"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh-wave24-target RUSTFLAGS='-C debuginfo=0' cargo check -p dsh-gpui -p dsh -p dsh-app-web",
+      "cwd": "/Users/devin/dsh24-lane-wave24-integration-validation/rust",
+      "result": "PASS",
+      "notes": "Finished dev profile target in 54.71s; warnings only, dominated by pre-existing dead-code/private-interface/unused warnings. No errors."
+    },
+    {
+      "command": "rm -rf /tmp/dsh-wave24-target && test ! -e /tmp/dsh-wave24-target",
+      "result": "PASS",
+      "notes": "temporary target was 2.4G before deletion; no target residue remains"
+    },
+    {
+      "command": "git diff --check && git status --porcelain",
+      "cwd": "/Users/devin/dsh24-lane-wave24-integration-validation",
+      "result": "PASS",
+      "notes": "post-push diff check exit 0 and clean status output"
+    },
+    {
+      "command": "git ls-remote origin refs/heads/vm3rem24/wave24-integration-validation",
+      "result": "PASS",
+      "notes": "remote head is b41d07ca8eb642effa6b16085da8069c9a84fc81"
+    }
+  ],
+  "screenshots": {
+    "directory": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-49176d58/lane-results/wave24-integration-validation/screenshots/",
+    "files": [],
+    "note": "No fresh runtime screenshots were captured because this lane's required validation surface was integration merge correctness plus fmt/diff-check/focused cargo check. Runtime wave23 behavior was inherited unchanged from the baseline; no UI runtime interaction was modified beyond the already validated input lanes."
+  },
+  "residualsInheritedFromInputLanes": [
+    "compact, export, goal, permission, and plan catalog commands still have explicit unsupported paths; only feedback/commands execution composition landed in the backend lane.",
+    "Command attachment admission remains incomplete in the command runtime composition; attachment-bearing goal/plan execution is not closed.",
+    "bash remains foreground-only relative to the oracle: no background jobs/promotion, sandbox escalation, or durable spill file/path.",
+    "fs cancellation is a per-call bridge token; long ripgrep execution in spawn_blocking cannot be interrupted once spawned.",
+    "Composer still uses plain ComposerInput rather than the full rich editor, so chip deletion/atomic editor behavior and decoration popup parity remain incomplete.",
+    "Clipboard image/file paste routing and directory/reference @path chip intake remain absent.",
+    "Tooltip suppression and modal foreground primitive corrections still need production shell consumption wiring.",
+    "Native text_shimmer remains a GPUI approximation rather than a pixel-exact oracle mask animation.",
+    "Turn navigator rail remains unmounted in production shells; broad empty/error/loading parity residuals remain outside this integration lane."
+  ],
+  "integrationDefects": []
+}

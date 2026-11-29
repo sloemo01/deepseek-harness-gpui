@@ -1,0 +1,112 @@
+{
+  "schema": "wave24-no-missing-ui-edge-parity/v1",
+  "lane": "no-missing-ui-edge-parity",
+  "generated_at": "2026-11-29T00:10:41Z",
+  "baseline": "49176d58fdd29601db5feb24e7e599ac66457210",
+  "branch": "vm3rem24/no-missing-ui-edge-parity",
+  "head": "8386a1ca9157bbc39bf1ff56f82c6afa35662077",
+  "worktree": "/Users/devin/dsh24-lane-no-missing-ui-edge-parity",
+  "oracle": "/Users/devin/repos/deepseek-harness",
+  "status": "completed-targeted-fixes",
+  "changes": [
+    {
+      "id": "TOOLTIP-SUPPRESSION-EDGES",
+      "oracle_refs": [
+        "packages/client/ui-primitives/src/Tooltip.tsx:16-20",
+        "packages/client/ui-primitives/src/Tooltip.tsx:95-103",
+        "packages/client/ui-primitives/src/Tooltip.tsx:140-160",
+        "packages/client/ui-primitives/src/Tooltip.tsx:182-206",
+        "packages/client/ui-primitives/src/Tooltip.tsx:227-271"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-primitives/src/units/u129b/tooltip.rs:152-170",
+        "rust/crates/client/ui-primitives/src/units/u129b/tooltip.rs:556-642",
+        "rust/crates/client/ui-primitives/src/units/u129b/tooltip.rs:682-724",
+        "rust/crates/client/ui-primitives/src/units/u129b/tooltip.rs:878-918"
+      ],
+      "summary": "Split ancestor and descendant tooltip suppression channels, made rendering consume only the descendant channel, and balanced suppression announcements across show/hide/disable/blur/click/Escape/Tab/unmount transitions. Added overlap/direction tests."
+    },
+    {
+      "id": "MODAL-MENU-FOREGROUND-ESCAPE-TAB",
+      "oracle_refs": [
+        "packages/client/ui-primitives/src/useModalLayer.ts:8-24",
+        "packages/client/ui-primitives/src/useModalLayer.ts:73-94"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-primitives/src/units/u130b/menu_modal.rs:94-145",
+        "rust/crates/client/ui-primitives/src/units/u130b/menu_modal.rs:175-240",
+        "rust/crates/client/ui-primitives/src/units/u130b/menu_modal.rs:245-321",
+        "rust/crates/client/ui-primitives/src/units/u130b/mod.rs:32-41"
+      ],
+      "summary": "Corrected modal selector parity, represented unregistered foreground dialog/menu blockers, made close require the exact registered foreground layer, split repeated Escape consumption from close, honored defaultPrevented/composition/modifiers, and restricted Tab trapping to entry/exit/edges."
+    },
+    {
+      "id": "MARKDOWN-FILE-IMAGE-LINK-PARSE",
+      "oracle_refs": [
+        "packages/client/ui-primitives/src/markdown/file-link.ts:8-44",
+        "packages/client/ui-primitives/src/markdown/render.tsx:114",
+        "packages/client/ui-primitives/src/markdown/render.tsx:634"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:70-126",
+        "rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:1163-1239"
+      ],
+      "summary": "Removed the active Markdown surface\u2019s lossy duplicate URL/file parser and delegated to the exact converted normalizeUri/sanitize/image-vocabulary/file-link implementations, covering percent escapes, Unicode/space URL encoding, malformed escapes, URL rejection, and invalid line-range fallback."
+    },
+    {
+      "id": "RUNNING-WORKING-ROW-SHIMMER",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/RunningStatus.tsx:25-48",
+        "packages/client/ui-primitives/src/TextShimmer.tsx:29-58",
+        "packages/client/ui-chat/src/client/chat/RunningWhaleTail.tsx:1-23"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-chat/src/units/u126a/running.rs:42-103",
+        "rust/crates/client/ui-chat/src/units/u115a/view.rs:1533-1545"
+      ],
+      "summary": "Mounted the existing native text_shimmer primitive in the running transcript row and added an explicit reduced-motion render path; the full chat chrome now passes its existing reduced-motion fact instead of dropping it."
+    }
+  ],
+  "validation": {
+    "commands": [
+      {
+        "cmd": "rustfmt --edition 2024 <six changed Rust files> && git diff --check",
+        "result": "PASS"
+      },
+      {
+        "cmd": "cargo test -p dsh-client-ui-primitives --lib units::u130b::menu_modal::tests",
+        "result": "PASS final head: 5 passed, 0 failed; external /tmp target deleted"
+      },
+      {
+        "cmd": "cargo test -p dsh-client-ui-primitives --lib units::u129b::tooltip::tests",
+        "result": "PASS before final non-behavioral LayerEntry field cleanup; tooltip unchanged afterward: 6 passed, 0 failed"
+      },
+      {
+        "cmd": "cargo test -p dsh-client-ui-primitives --lib units::u130c::markdown::tests",
+        "result": "PASS before final non-behavioral LayerEntry field cleanup; markdown unchanged afterward: 4 passed, 0 failed"
+      },
+      {
+        "cmd": "cargo test -p dsh-client-ui-chat --lib units::u126a::running::tests",
+        "result": "PASS before final non-behavioral LayerEntry field cleanup; ui-chat unchanged afterward: 1 passed, 0 failed; compile of ui-chat and dependencies succeeded"
+      },
+      {
+        "cmd": "git diff --check && git commit",
+        "result": "PASS; committed 8386a1ca9157bbc39bf1ff56f82c6afa35662077; worktree clean"
+      }
+    ],
+    "target_cleanup": "rust/target and /tmp/dsh24-ui-edge-target were removed after validation; no build target residue remains in the lane worktree.",
+    "limitations": [
+      "No broad cargo workspace build or runtime launch under the shared-disk constraint.",
+      "No fresh screenshots: these are crate behavior fixes and the lane instructions prohibited backend/main.rs composer upload wiring, not because runtime parity is already complete."
+    ]
+  },
+  "residuals": [
+    "Tooltip/menu/modal primitive behavior is corrected in the UI crate, but production shell consumption remains uneven: no current caller wires TooltipView::with_suppression/descendant_suppression or the ModalLayerModel foreground scan, so nested tooltip suppression and exact modal foreground blocking still need host integration outside this lane\u2019s crate-only scope.",
+    "GPUI lacks a platform reduced-motion fact in the production apps/dsh-gpui transcript projection; render_running_status compatibility therefore still passes false there even though the full ChatChrome path now propagates its fact.",
+    "The native text_shimmer primitive remains a GPUI approximation: it fades an overlay rather than reproducing the oracle\u2019s 105-degree translating mask, 0.3s delay, steps(48,end), and 66.6667% hold exactly.",
+    "Windows Markdown destination preservation remains incomplete: u146c has windows_destination_url, but neither pulldown-based production tree applies raw destination-token preservation for inline or reference links, so paths such as D:\\repo\\.github can still lose the backslash before punctuation.",
+    "The converted turn navigator rail remains unmounted in production shells.",
+    "Broad empty/error/loading parity remains open for sidebar/plugin/panel slots, settings/model skeleton coverage, minimum-visible loading timing, structured retry/recovery actions, prompt-error identity, and toast hold/fade/retrigger semantics.",
+    "Other wave24 majors are untouched by design: production file tools, command execute placeholders, bash breadth, memory residency, and composer attachment/upload-gate wiring."
+  ]
+}

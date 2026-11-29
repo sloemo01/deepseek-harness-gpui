@@ -1,0 +1,39 @@
+{
+  "generated_at": "2026-11-29T01:18:30.186925+00:00",
+  "workflow": "wfr-ac05a9248a89448299a8110e2849ba1d",
+  "baseline": "49176d58fdd29601db5feb24e7e599ac66457210",
+  "integration_head": "b41d07ca8eb642effa6b16085da8069c9a84fc81",
+  "runtime_head": "459021120a5c2a5ded98c3333a2f0cae75516d94",
+  "validation_branch": "devin/vm3-central6eebbc-ui-validation",
+  "validation_head": "459021120a5c2a5ded98c3333a2f0cae75516d94",
+  "new_central": "6ddbbd94e",
+  "lane_heads": {
+    "tool-command-backend-composition": "f40f14825747ea5d012aa598ad743cbdf4d94a7f",
+    "memory-node-native-reduction": "a6ec58c8840722c82817ba6f6a07eea63eb52d25",
+    "composer-attachments-slash-ui": "f1eeb621e00ca86488c0b156ff22a41d981a897d",
+    "no-missing-ui-edge-parity": "8386a1ca9157bbc39bf1ff56f82c6afa35662077"
+  },
+  "runtime_pass": [
+    "boot/paint rendered",
+    "live streaming/completion",
+    "read/write durable file-tool execution",
+    "bash foreground workdir",
+    "feedback real command path",
+    "compact explicit unsupported residual",
+    "Stats/Usage popovers",
+    "terminal zsh",
+    "settings mutation",
+    "English search UI"
+  ],
+  "remaining_major": [
+    "memory 296.69-331.27MiB, Node 117.6-142MiB",
+    "workspace relaunch hydration/selection defect",
+    "attachments unverified; hero composer automation/text focus defect",
+    "pre-relaunch Stop click inconclusive/defective; double-Escape untested wave24",
+    "bash background absent",
+    "edit/glob/grep model-visible but not individually executed",
+    "export/goal/plan/permission unsupported",
+    "slash Enter claim execution unresolved",
+    "memory estimate ~240MiB idle, 32 live JS activations, 22 legacy mount failures"
+  ]
+}

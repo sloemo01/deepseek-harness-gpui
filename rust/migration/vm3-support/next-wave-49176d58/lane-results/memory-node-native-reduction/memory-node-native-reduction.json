@@ -1,0 +1,62 @@
+{
+  "lane": "memory-node-native-reduction",
+  "timestamp": "2026-11-29T00:44:34Z",
+  "baseline_commit": "49176d58fdd29601db5feb24e7e599ac66457210",
+  "changes": [
+    "split stateless eval/inspect work into a separately reaped metadata Node worker so inactive-row module graphs do not remain in the activation worker",
+    "retire the metadata worker immediately after profile composition and arm idle reaping after every worker response",
+    "publish exact retained activation diagnostics through DSH_REPORT_JS_RESIDENCY",
+    "treat scoped preset runtimes as non-owning users of the shared JS bridge, preventing failed preset teardown from killing host activations",
+    "register desktop-replaced oracle API/Typert/client rows as explicit no-op native factories only for the GPUI desktop surface"
+  ],
+  "measurements_kib": {
+    "wave22_reference": {
+      "gpui": 106900,
+      "desktop_host": 66150,
+      "node": 132915,
+      "total": 299965
+    },
+    "desktop_host_before_shared_bridge_fix_postboot": {
+      "desktop_host": 62288,
+      "node": 129984,
+      "retained_js_activations": 10
+    },
+    "desktop_host_after_shared_bridge_fix_postboot": {
+      "desktop_host": 62368,
+      "node": 154928,
+      "retained_js_activations": 32
+    },
+    "desktop_host_after_shared_bridge_fix_idle": {
+      "desktop_host": 40976,
+      "node": 97664,
+      "retained_js_activations": 32
+    },
+    "explicit_gc_experiment_postboot": {
+      "desktop_host": 62416,
+      "node": 158016,
+      "result": "rejected; no immediate RSS reduction"
+    }
+  },
+  "interpretation": {
+    "exact_retention": "Before the ownership fix, failed scoped preset teardown shut down the host-wide bridge. The old 10 retained activations were therefore a truncated survivor set, not the live oracle set. After the fix 32 activations remain resident, matching rows that successfully mounted.",
+    "memory": "The corrected worker is larger immediately after boot because it now preserves real live activations. Desktop dead-plane elision plus metadata-worker retirement still reduced the measured idle node worker to 97,664 KiB (95.4 MiB), below the prior 117-134 MiB range, while preserving 32 live activations.",
+    "expected_rss": "desktop-host-only steady state measured 40.0 MiB host + 95.4 MiB node = 135.4 MiB. Adding the unchanged wave22 GPUI shell reference (~104.4 MiB) gives an estimated total near 239.8 MiB idle, versus the ~298.7 MiB wave22 reference. Immediate post-boot node RSS is higher (~151.3 MiB) before V8/page reclaim settles."
+  },
+  "validation": {
+    "cargo_test": "CARGO_TARGET_DIR=/tmp/dshmem-ramdisk5/target CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 cargo test -p dsh-cordis js_bridge::node_worker --lib -q: 6 passed",
+    "cargo_fmt": "cargo fmt --check -p dsh-cordis -p dsh-vendor-loader -p dsh-boot-app-boot -p dsh: passed after final edits",
+    "cargo_build": "cargo build -p dsh: passed for the validated pre-GC-experiment binary",
+    "cargo_check": "CARGO_TARGET_DIR=/tmp/dshmem-ramdisk5/target CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 cargo check -p dsh-vendor-loader -p dsh-boot-app-boot -q: passed",
+    "git_diff_check": "git diff --check: passed"
+  },
+  "residuals": [
+    "Total estimated idle RSS remains ~240 MiB including the unmeasured/unreduced GPUI shell, not <150 MiB.",
+    "32 live JS activations remain; many already have Rust crates but wiring them requires real JS service projections/RPC, not empty objects.",
+    "22 legacy mount failures remain, mostly missing sessionProjections/storageDomain/loader/service methods; backend/tool composition is outside this lane.",
+    "Agent preset skill-filesystem still fails because baseUrl is not defined in !!js evaluation scope.",
+    "The strict user requirement to verify the unmodified baseline before editing was not met chronologically; measurements here compare instrumented pre/post ownership-fix probes."
+  ],
+  "branch": "vm3rem24/memory-node-native-reduction",
+  "commit": "a6ec58c8840722c82817ba6f6a07eea63eb52d25",
+  "cleanup": "temporary RAM-disk cargo target /tmp/dshmem-ramdisk5/target deleted and RAM disk unmounted; probe processes terminated"
+}

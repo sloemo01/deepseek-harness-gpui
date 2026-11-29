@@ -1,0 +1,91 @@
+{
+  "lane": "composer-attachments-slash-ui",
+  "baseline": "49176d58fdd29601db5feb24e7e599ac66457210",
+  "branch": "vm3rem24/composer-attachments-slash-ui",
+  "preCommitHead": "49176d58fdd29601db5feb24e7e599ac66457210",
+  "generatedAt": "2026-11-29T00:26:30Z",
+  "oracleDerivation": {
+    "inputBar": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:115-141,245-275,409-426",
+    "inputFacade": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/input/facade.ts:470-502,524-533,594-623,890-951",
+    "commandService": "/Users/devin/repos/deepseek-harness/packages/client/ui-commands/src/client/service.ts:280-368,397-435"
+  },
+  "implemented": [
+    {
+      "surface": "upload transport/provider",
+      "files": [
+        "rust/apps/dsh-gpui/src/main.rs:853-975",
+        "rust/apps/dsh-gpui/src/remote.rs:1055-1072"
+      ],
+      "behavior": "authenticated raw upload transport, progress bridge, cancellation polling/drop, remote facade fallback types"
+    },
+    {
+      "surface": "access upload gate",
+      "files": [
+        "rust/apps/dsh-gpui/src/main.rs:5695-5724",
+        "rust/apps/dsh-gpui/src/main.rs:10363-10418",
+        "rust/apps/dsh-gpui/src/main.rs:16388"
+      ],
+      "behavior": "remoteAccess/follow snapshot feed drives fileUploads/upload denial; closed non-owner snapshots deny intake"
+    },
+    {
+      "surface": "attachment lifecycle",
+      "files": [
+        "rust/apps/dsh-gpui/src/main.rs:10458-10591",
+        "rust/apps/dsh-gpui/src/main.rs:1253-1346",
+        "rust/apps/dsh-gpui/src/main.rs:16050-16126",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:529,886-891"
+      ],
+      "behavior": "picker and external drop intake, image-limit precheck, background upload/retry/remove/release, ordered prompt file receipts and inline images, dynamic upload-held copy"
+    },
+    {
+      "surface": "slash interaction",
+      "files": [
+        "rust/apps/dsh-gpui/src/main.rs:10678-10866",
+        "rust/apps/dsh-gpui/src/main.rs:10927-11149",
+        "rust/apps/dsh-gpui/src/main.rs:11225-11365"
+      ],
+      "behavior": "space adjudication, claim state/hints/chip row, command execution with serialized attachments, exact submitted-ID release, menu keyboard/dismissal behavior, synthetic /file row"
+    }
+  ],
+  "validation": [
+    {
+      "command": "CARGO_PROFILE_DEV_DEBUG=0 cargo check -p dsh-gpui",
+      "result": "pass",
+      "notes": "final check after all edits; warnings only"
+    },
+    {
+      "command": "CARGO_PROFILE_DEV_DEBUG=0 cargo test -p dsh-client-ui-conversation input_bar --lib",
+      "result": "pass",
+      "notes": "11 passed"
+    },
+    {
+      "command": "CARGO_PROFILE_DEV_DEBUG=0 cargo test -p dsh-client-ui-conversation u119a --lib",
+      "result": "pass",
+      "notes": "5 passed"
+    },
+    {
+      "command": "CARGO_PROFILE_DEV_DEBUG=0 cargo test -p dsh-client-ui-input-trigger --lib",
+      "result": "pass",
+      "notes": "9 passed"
+    }
+  ],
+  "screenshots": [],
+  "screenshotNote": "No live authenticated GPUI/backend screenshot was captured in this lane; validation is compile plus focused behavioral unit tests. The screenshots directory is reserved for parent runtime evidence.",
+  "knownResiduals": [
+    "The composer still uses the plain ComposerInput rather than the full u125b rich editor surface, so the command token remains visible in the text in addition to the chip row; chip deletion/atomic editor behavior is not oracle-complete.",
+    "Decoration popup contributions are not integrated; bare input commands fall through to claim behavior and bare non-input commands execute directly. Slash menu rows/keyboard/dismissal are wired, but popup opening parity is incomplete.",
+    "Clipboard image/file paste routing is not integrated; picker and external drag/drop are.",
+    "Directory/reference @path chip intake is outside this lane and remains absent.",
+    "prompt_denied and cancel_denied InputBar facts remain conservative false values rather than remote-access-derived values."
+  ],
+  "workingTreeBeforeCommit": [
+    " M rust/Cargo.lock",
+    " M rust/apps/dsh-gpui/Cargo.toml",
+    " M rust/apps/dsh-gpui/src/main.rs",
+    " M rust/apps/dsh-gpui/src/remote.rs",
+    " M rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs"
+  ],
+  "head": "f1eeb621e00ca86488c0b156ff22a41d981a897d",
+  "commit": "f1eeb621e gpui: wire composer attachments and slash commands",
+  "workingTreeAfterCommit": []
+}

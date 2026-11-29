@@ -1,0 +1,16 @@
+{
+  "lane": "memory-node-native-reduction",
+  "status": "completed_with_residuals",
+  "branch": "vm3rem24/memory-node-native-reduction",
+  "head": "a6ec58c8840722c82817ba6f6a07eea63eb52d25",
+  "validation": "cargo test -p dsh-cordis js_bridge::node_worker --lib: 6 passed; cargo check -p dsh-vendor-loader -p dsh-boot-app-boot: passed; cargo fmt --check for dsh-cordis/dsh-vendor-loader/dsh-boot-app-boot/dsh: passed; git diff --check: passed; cargo build -p dsh passed for the same pre-GC-revert code shape. Desktop-host probe: 32 retained JS activations; node RSS 154928 KiB immediately post-boot and 97664 KiB after idle reclaim; host 40976 KiB idle.",
+  "defects": [
+    "Estimated total idle RSS remains about 240 MiB when the unchanged GPUI shell reference is included, so the <150 MiB total target is not reached.",
+    "Thirty-two live JS activations remain resident; safe native conversion is blocked by missing real JS service projections/RPC for storageDomain, sessionProjections, loader, sessions, and related services.",
+    "Twenty-two legacy mount failures remain, mostly missing native service methods; backend/tool composition is outside this lane.",
+    "Agent preset skill-filesystem still fails because baseUrl is not defined in !!js evaluation scope.",
+    "The instruction to verify the unmodified baseline before editing was not satisfied chronologically; baseline comparison is reconstructed from instrumented probes and prior wave evidence.",
+    "An explicit --expose-gc/collectGarbage experiment was measured but reverted because post-boot RSS did not improve."
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-49176d58/lane-results/memory-node-native-reduction/memory-node-native-reduction.json"
+}

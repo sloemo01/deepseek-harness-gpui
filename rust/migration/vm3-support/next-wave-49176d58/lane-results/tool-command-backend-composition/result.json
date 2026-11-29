@@ -1,0 +1,71 @@
+{
+  "lane": "tool-command-backend-composition",
+  "branch": "vm3rem24/tool-command-backend-composition",
+  "baseline": "49176d58fdd29601db5feb24e7e599ac66457210",
+  "status": "partial-landed-in-worktree",
+  "implemented": {
+    "fileTools": "Native production read/write/edit/glob/grep registrations are composed into the same ToolRegistry passed to turn composition. read/write/edit delegate to the migrated fs/tool-fs observation-guard implementation; glob/grep delegate to the argv-only ripgrep migration unit.",
+    "commandsExecute": "commands/execute is registered on the web gateway and exposed by the desktop remote endpoint list. It resolves cold/live agents, bridges wire cancellation into the interaction-command AbortSignal, executes through CommandRuntime, and returns the exact optional CommandExecution wire value.",
+    "commandRuntime": "CommandAgent gained narrow session-event/session-id composition hooks. BrowserBackend adapts Arc<Agent> into CommandAgent and logs command/run plus command/done through the durable Agent event log.",
+    "feedback": "/feedback now uses the migrated oracle feedback semantics, appends the feedback event, and reports sourceEventSeq instead of the former universal placeholder failure.",
+    "bash": "bash now uses bash -c, session-aware workdir plus relative model workdir resolution, workdir validation, oracle terminal environment overrides, ambient DSH_* scrubbing, managed DSH_SHELL/DSH_SESSION_ID/DSH_HOME, 600000ms timeout cap, tail truncation, timeout kill-on-drop, and execution cancellation propagation."
+  },
+  "validation": [
+    {
+      "command": "cargo test -p dsh-app-web commands_execute_feedback_logs_oracle_lifecycle_and_feedback_event -- --nocapture",
+      "result": "pass: 1 passed; command/run, command/done success, feedback event, result text, and numeric sourceEventSeq verified"
+    },
+    {
+      "command": "cargo test -p dsh-app-web commands_dispatcher_lists_oracle_catalog_for_resolved_session -p dsh-fs-tool-fs -p dsh-fs-tool-fs-search --lib",
+      "result": "pass for commands/list test; fs package tests in that invocation were filtered out by the positional filter"
+    },
+    {
+      "command": "cargo test -p dsh-fs-tool-fs -p dsh-fs-tool-fs-search --lib",
+      "result": "pass: 28 passed in dsh-fs-tool-fs, 3 passed in dsh-fs-tool-fs-search"
+    },
+    {
+      "command": "CARGO_PROFILE_DEV_DEBUG=0 cargo check -p dsh-app-web",
+      "result": "pass after final edits; warnings are pre-existing/private-interface/dead-code warnings"
+    },
+    {
+      "command": "git diff --check",
+      "result": "pass: no output"
+    }
+  ],
+  "validationLimits": [
+    "cargo check -p dsh was attempted after the web check but the first full desktop/GPUI dependency build exhausted the 123Gi host disk temporary volume; the target directory was cleaned afterward. The desktop change itself is a one-line endpoint exposure.",
+    "No model-driven live agent turn was run because real model keys/network are unavailable in this lane.",
+    "The final cargo check validates the final source. The focused feedback test passed immediately before small bash tail/cancellation cleanup and dependency cleanup; those final edits were then covered by cargo check."
+  ],
+  "defects": [
+    "compact, export, goal, permission, and plan still return explicit unsupported errors from CatalogCommandHandler; only feedback is real oracle behavior.",
+    "Command attachment admission is not wired because CommandRuntime has no CommandAttachmentStore implementation in this composition; attachment-bearing goal/plan execution therefore remains incomplete.",
+    "bash does not implement oracle background jobs/promotion or sandbox escalation; it is improved foreground execution only.",
+    "bash output truncation is tail-limited in memory but does not preserve a durable spill file/path like the oracle spill service.",
+    "fs cancellation forwarding is a per-call bridge token; long ripgrep execution is spawn_blocking and cannot be interrupted once spawned.",
+    "No production sandbox policy is integrated around fs or bash execution."
+  ],
+  "keyFiles": {
+    "rust/apps/web/src/backend.rs": [
+      "634 register_commands_execute",
+      "2070 register_native_file_tools",
+      "2094 register_native_bash_tool",
+      "2411 BackendCommandAgent",
+      "2450 CatalogCommandHandler",
+      "3020 commands_execute",
+      "7753 focused feedback execution test"
+    ],
+    "rust/crates/interaction/commands/src/units/u007c/runtime.rs": [
+      "323 append_session_event composition hook",
+      "335 session_id composition hook"
+    ],
+    "rust/apps/dsh/src/desktop_remote.rs": [
+      "710 commands/execute endpoint exposure"
+    ],
+    "rust/apps/web/Cargo.toml": [
+      "native fs and feedback dependency composition"
+    ]
+  },
+  "disk": "rust/target was removed after validation to preserve the lane's clean-target/disk constraint.",
+  "artifactsDirectory": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-49176d58/lane-results/tool-command-backend-composition/"
+}

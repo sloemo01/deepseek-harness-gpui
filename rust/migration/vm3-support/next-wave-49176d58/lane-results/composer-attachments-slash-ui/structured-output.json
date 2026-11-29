@@ -1,0 +1,15 @@
+{
+  "lane": "composer-attachments-slash-ui",
+  "status": "implemented-with-residuals",
+  "branch": "vm3rem24/composer-attachments-slash-ui",
+  "head": "f1eeb621e00ca86488c0b156ff22a41d981a897d",
+  "validation": "PASS: baseline cargo check passed before edits; final `CARGO_PROFILE_DEV_DEBUG=0 cargo check -p dsh-gpui` passed after all edits; `cargo test -p dsh-client-ui-conversation input_bar --lib` 11/11 passed; `cargo test -p dsh-client-ui-conversation u119a --lib` 5/5 passed; `cargo test -p dsh-client-ui-input-trigger --lib` 9/9 passed; `git diff --check` passed; committed f1eeb621e and worktree clean.",
+  "defects": [
+    "Composer still uses plain ComposerInput rather than the full u125b rich editor, so the slash token remains visible in text beside the chip row; atomic chip deletion/editor projection is incomplete.",
+    "Decoration popup contributions are not integrated; bare input commands fall through to claim behavior and bare non-input commands execute directly, though menu rows/keyboard/dismissal are wired.",
+    "Clipboard image/file paste routing and directory/reference @path intake remain absent; picker and external drag/drop are implemented.",
+    "prompt_denied and cancel_denied remain conservative false facts rather than remote-access-derived values.",
+    "No live authenticated UI screenshot was captured; artifact contains evidence JSON and a screenshots README explaining the gap."
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-49176d58/lane-results/composer-attachments-slash-ui/evidence.json; key code: rust/apps/dsh-gpui/src/main.rs:853,911,1238,1253,10363,10491,10678,10736,10927,11225,16050,16349,16388; rust/apps/dsh-gpui/src/remote.rs:1055; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:529,886"
+}

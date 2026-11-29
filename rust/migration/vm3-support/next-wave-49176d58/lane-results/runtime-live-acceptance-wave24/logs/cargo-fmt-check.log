@@ -1,0 +1,21 @@
+Diff in /Users/devin/dsh24-lane-runtime-live-acceptance-wave24/rust/apps/dsh-gpui/src/main.rs:4935:
+             composer_upload_tx,
+             _composer_upload_subscription: None,
+             composer_upload_denied: false,
+-            remote_access_state: dsh_api_remote_access::units::u009a::ClientAccessState::new(
+-                Some(
+-                    dsh_api_remote_access::units::u009a::RemoteAccessFrame::Baseline {
+-                        owner: true,
+-                        grants: None,
+-                    },
+-                ),
+-            ),
++            remote_access_state: dsh_api_remote_access::units::u009a::ClientAccessState::new(Some(
++                dsh_api_remote_access::units::u009a::RemoteAccessFrame::Baseline {
++                    owner: true,
++                    grants: None,
++                },
++            )),
+             remote_access_ready: false,
+             remote_access_started: false,
+             remote_access_uplink: None,
