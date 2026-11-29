@@ -22,6 +22,7 @@ use dsh_host_webserver::units::u007c::{
     WebAuthenticationRule, WebPeer, WebResourceRequest, WebServer, resource,
 };
 use serde::{Deserialize, Serialize};
+use tokio::io::AsyncReadExt;
 use url::Url;
 
 use super::WebHostState;
@@ -205,7 +206,9 @@ async fn web_response(response: dsh_host_webserver::units::u007c::WebResponse) -
     } = response;
     let body = if let Some(file) = body_file {
         match tokio::fs::File::open(&file.path).await {
-            Ok(file) => Body::from_stream(tokio_util::io::ReaderStream::new(file)),
+            Ok(opened) => {
+                Body::from_stream(tokio_util::io::ReaderStream::new(opened.take(file.len)))
+            }
             Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
         }
     } else {

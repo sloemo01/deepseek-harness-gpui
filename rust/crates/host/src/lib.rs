@@ -324,9 +324,9 @@ mod server {
         serve_webserver_route(state, request).await
     }
 
-    fn streamed_file_body(file: tokio::fs::File) -> axum::body::Body {
+    fn streamed_file_body(file: tokio::fs::File, len: u64) -> axum::body::Body {
         let stream = futures::stream::try_unfold(
-            (file, dsh_prelude::bytes::BytesMut::new()),
+            (file.take(len), dsh_prelude::bytes::BytesMut::new()),
             |(mut file, mut buffer)| async move {
                 if buffer.capacity() == 0 {
                     buffer.reserve(4096);
@@ -391,7 +391,7 @@ mod server {
         } = response;
         let body = if let Some(file) = body_file {
             match tokio::fs::File::open(&file.path).await {
-                Ok(file) => streamed_file_body(file),
+                Ok(opened) => streamed_file_body(opened, file.len),
                 Err(_) => return axum::http::StatusCode::INTERNAL_SERVER_ERROR.into_response(),
             }
         } else {
