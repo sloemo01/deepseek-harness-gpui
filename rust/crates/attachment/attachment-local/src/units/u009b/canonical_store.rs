@@ -86,7 +86,14 @@ fn legacy_media_type(media_type: ImageMediaType) -> super::ImageMediaType {
 fn attachment_digest(reference_id: &str) -> Result<&str, CanonicalError> {
     let hex = reference_id.strip_prefix("sha256:");
     match hex {
-        Some(hex) if hex.len() == 64 && hex.bytes().all(|byte| byte.is_ascii_hexdigit()) => Ok(hex),
+        Some(hex)
+            if hex.len() == 64
+                && hex
+                    .bytes()
+                    .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)) =>
+        {
+            Ok(hex)
+        }
         _ => Err(CanonicalError::new(
             "Attachment reference is invalid.",
             "INVALID_ATTACHMENT_REF",
@@ -140,6 +147,231 @@ async fn publish_object(root: &Path, sha256: &str, data: &[u8]) -> Result<(), Ca
     }
 }
 
+fn write_failure(action: &str, error: impl std::fmt::Display) -> CanonicalError {
+    CanonicalError::new(
+        format!("unable to {action}: {error}"),
+        "ATTACHMENT_WRITE_FAILED",
+    )
+}
+
+async fn create_private_dir_all(path: &Path) -> Result<(), CanonicalError> {
+    tokio::fs::create_dir_all(path)
+        .await
+        .map_err(|error| write_failure("create attachment directory", error))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        tokio::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))
+            .await
+            .map_err(|error| write_failure("secure attachment directory", error))?;
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+async fn sync_directory(path: &Path) -> std::io::Result<()> {
+    let path = path.to_path_buf();
+    tokio::task::spawn_blocking(move || std::fs::File::open(path)?.sync_all())
+        .await
+        .map_err(std::io::Error::other)?
+}
+
+#[cfg(not(unix))]
+async fn sync_directory(_path: &Path) -> std::io::Result<()> {
+    Ok(())
+}
+
+async fn sync_ancestors_below_root(root: &Path, start: &Path) -> Result<(), CanonicalError> {
+    let mut level = start.to_path_buf();
+    loop {
+        if level == root {
+            break;
+        }
+        sync_directory(&level)
+            .await
+            .map_err(|error| write_failure("sync attachment directory", error))?;
+        if !level.pop() {
+            break;
+        }
+    }
+    Ok(())
+}
+
+async fn digest_file(path: &Path) -> std::io::Result<String> {
+    use sha2::Digest as _;
+    use tokio::io::AsyncReadExt as _;
+
+    let mut file = tokio::fs::File::open(path).await?;
+    let mut hasher = sha2::Sha256::new();
+    let mut buffer = vec![0u8; 1 << 16];
+    loop {
+        let read = file.read(&mut buffer).await?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(&buffer[..read]);
+    }
+    Ok(hasher
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect())
+}
+
+/// Staged upload whose file name is removed synchronously when the value is
+/// dropped before publication. Publication writes are streaming and bounded;
+/// no complete file is retained by this store beyond a caller-supplied
+/// non-streaming `Bytes` input.
+struct StagedObject {
+    path: PathBuf,
+    sha256: String,
+    bytes: u64,
+    cleanup: bool,
+}
+
+impl Drop for StagedObject {
+    fn drop(&mut self) {
+        if self.cleanup {
+            let _ = std::fs::remove_file(&self.path);
+        }
+    }
+}
+
+async fn stage_immutable_object(
+    root: &Path,
+    mut data: BoxStream<'static, Result<Bytes, std::io::Error>>,
+) -> Result<StagedObject, CanonicalError> {
+    use sha2::Digest as _;
+    use tokio::io::AsyncWriteExt as _;
+
+    let staging = root.join("tmp");
+    create_private_dir_all(&staging).await?;
+    let temporary = staging.join(uuid::Uuid::new_v4().to_string());
+    let mut staged = StagedObject {
+        path: temporary,
+        sha256: String::new(),
+        bytes: 0,
+        cleanup: true,
+    };
+    let mut file = tokio::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&staged.path)
+        .await
+        .map_err(|error| write_failure("write attachment object", error))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        tokio::fs::set_permissions(&staged.path, std::fs::Permissions::from_mode(0o600))
+            .await
+            .map_err(|error| write_failure("secure attachment staging object", error))?;
+    }
+    let mut hasher = sha2::Sha256::new();
+    while let Some(chunk) = data.next().await {
+        let chunk = chunk.map_err(|error| {
+            CanonicalError::new(
+                format!("unable to read attachment upload: {error}"),
+                "ATTACHMENT_WRITE_FAILED",
+            )
+        })?;
+        file.write_all(&chunk)
+            .await
+            .map_err(|error| write_failure("write attachment object", error))?;
+        hasher.update(&chunk);
+        staged.bytes = staged.bytes.saturating_add(chunk.len() as u64);
+    }
+    file.sync_all()
+        .await
+        .map_err(|error| write_failure("sync attachment object", error))?;
+    drop(file);
+    staged.sha256 = hasher
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    Ok(staged)
+}
+
+async fn make_readonly(path: &Path) -> Result<(), CanonicalError> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        tokio::fs::set_permissions(path, std::fs::Permissions::from_mode(0o400))
+            .await
+            .map_err(|error| write_failure("protect attachment object", error))
+    }
+    #[cfg(not(unix))]
+    {
+        let mut permissions = tokio::fs::metadata(path)
+            .await
+            .map_err(|error| write_failure("protect attachment object", error))?
+            .permissions();
+        permissions.set_readonly(true);
+        tokio::fs::set_permissions(path, permissions)
+            .await
+            .map_err(|error| write_failure("protect attachment object", error))
+    }
+}
+
+async fn publish_staged_object(
+    root: &Path,
+    target: &Path,
+    mut staged: StagedObject,
+) -> Result<(), CanonicalError> {
+    let parent = target
+        .parent()
+        .expect("attachment object path has a parent");
+    create_private_dir_all(parent).await?;
+    match tokio::fs::hard_link(&staged.path, target).await {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            let existing = digest_file(target)
+                .await
+                .map_err(|read_error| write_failure("verify attachment object", read_error))?;
+            if existing != staged.sha256 {
+                return Err(CanonicalError::new(
+                    "Stored attachment failed integrity verification.",
+                    "ATTACHMENT_CORRUPT",
+                ));
+            }
+        }
+        Err(error) => return Err(write_failure("publish attachment object", error)),
+    }
+    tokio::fs::remove_file(&staged.path)
+        .await
+        .map_err(|error| write_failure("remove attachment staging object", error))?;
+    staged.cleanup = false;
+    make_readonly(target).await?;
+    sync_ancestors_below_root(root, parent).await
+}
+
+async fn publish_immutable_alias(
+    root: &Path,
+    source: &Path,
+    target: &Path,
+    sha256: &str,
+) -> Result<(), CanonicalError> {
+    let parent = target.parent().expect("attachment alias path has a parent");
+    create_private_dir_all(parent).await?;
+    match tokio::fs::hard_link(source, target).await {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            let existing = digest_file(target)
+                .await
+                .map_err(|read_error| write_failure("verify attachment alias", read_error))?;
+            if existing != sha256 {
+                return Err(CanonicalError::new(
+                    "Stored attachment failed integrity verification.",
+                    "ATTACHMENT_CORRUPT",
+                ));
+            }
+        }
+        Err(error) => return Err(write_failure("publish attachment alias", error)),
+    }
+    make_readonly(target).await?;
+    sync_ancestors_below_root(root, parent).await
+}
+
 /// Strip local path information and control characters from one display name,
 /// exactly as the oracle's `displayName`.
 fn display_name(value: Option<&str>) -> Option<String> {
@@ -158,9 +390,109 @@ fn display_name(value: Option<&str>) -> Option<String> {
     if leaf.is_empty() { None } else { Some(leaf) }
 }
 
-/// Final path component for one verbatim file, falling back to `attachment`.
+fn is_windows_device_name(name: &str) -> bool {
+    let stem = name.split_once('.').map_or(name, |(stem, _)| stem);
+    let stem = stem.trim_end_matches(['.', ' ']);
+    let stem = stem.to_ascii_lowercase();
+    matches!(
+        stem.as_str(),
+        "con"
+            | "prn"
+            | "aux"
+            | "nul"
+            | "com1"
+            | "com2"
+            | "com3"
+            | "com4"
+            | "com5"
+            | "com6"
+            | "com7"
+            | "com8"
+            | "com9"
+            | "lpt1"
+            | "lpt2"
+            | "lpt3"
+            | "lpt4"
+            | "lpt5"
+            | "lpt6"
+            | "lpt7"
+            | "lpt8"
+            | "lpt9"
+    )
+}
+
+fn utf8_prefix(value: &str, max_bytes: usize) -> String {
+    let mut bytes = 0usize;
+    let mut prefix = String::new();
+    for character in value.chars() {
+        let character_bytes = character.len_utf8();
+        if bytes + character_bytes > max_bytes {
+            break;
+        }
+        prefix.push(character);
+        bytes += character_bytes;
+    }
+    prefix
+}
+
+/// Sanitize one caller display name into the oracle's safe stored leaf name.
+/// Both client path separator styles are stripped, Windows-invalid characters
+/// are replaced, device names are prefixed, and the result is bounded to 255
+/// UTF-8 bytes without splitting a character.
 fn file_leaf_name(value: Option<&str>) -> String {
-    display_name(value).unwrap_or_else(|| "attachment".into())
+    let Some(value) = value else {
+        return "file".into();
+    };
+    let leaf = value.rsplit(['/', '\\']).next().unwrap_or(value);
+    let mut clean = leaf
+        .chars()
+        .filter(|ch| !matches!(*ch, '\u{0}'..='\u{1f}' | '\u{7f}'))
+        .map(|ch| {
+            if matches!(ch, '<' | '>' | ':' | '"' | '|' | '?' | '*') {
+                '_'
+            } else {
+                ch
+            }
+        })
+        .collect::<String>()
+        .trim()
+        .trim_end_matches(['.', ' '])
+        .to_owned();
+    if is_windows_device_name(&clean) {
+        clean = format!("_{clean}");
+    }
+    clean = utf8_prefix(&clean, 255)
+        .trim_end_matches(['.', ' '])
+        .to_owned();
+    if clean.is_empty() || clean == "." || clean == ".." {
+        "file".into()
+    } else {
+        clean
+    }
+}
+
+fn ensure_file_reference(reference: &FileAttachmentRef) -> Result<&str, CanonicalError> {
+    let sha256 = attachment_digest(reference.attachment_id.as_str())?;
+    if reference.name != file_leaf_name(Some(&reference.name)) {
+        return Err(CanonicalError::new(
+            "File attachment reference is invalid.",
+            "INVALID_ATTACHMENT_REF",
+        ));
+    }
+    Ok(sha256)
+}
+
+fn stored_file_object_path(root: &Path, sha256: &str) -> PathBuf {
+    root.join("file-objects").join(&sha256[..2]).join(sha256)
+}
+
+fn stored_file_path(root: &Path, reference: &FileAttachmentRef) -> Result<PathBuf, CanonicalError> {
+    let sha256 = ensure_file_reference(reference)?;
+    Ok(root
+        .join("files")
+        .join(&sha256[..2])
+        .join(sha256)
+        .join(&reference.name))
 }
 
 /// Persistent content-addressed local attachment store. Instances are cheap
@@ -245,6 +577,22 @@ impl LocalAttachmentStore {
     fn detected_for_verify(detected: DetectedImage) -> (u32, u32) {
         (detected.width, detected.height)
     }
+}
+
+enum FileReadState {
+    Start {
+        root: PathBuf,
+        reference: FileAttachmentRef,
+    },
+    Active {
+        file: tokio::fs::File,
+        hasher: sha2::Sha256,
+        bytes: u64,
+        buffer: Vec<u8>,
+        sha256: String,
+        expected_bytes: u64,
+    },
+    Done,
 }
 
 fn default_image_limits() -> ImageAttachmentLimits {
@@ -337,10 +685,14 @@ impl AttachmentStore for LocalAttachmentStore {
         let data = tokio::fs::read(object_path(&self.root, &sha256))
             .await
             .map_err(|error| {
-                CanonicalError::new(
-                    format!("The image attachment is unavailable: {error}"),
-                    "ATTACHMENT_READ_FAILED",
-                )
+                if error.kind() == std::io::ErrorKind::NotFound {
+                    CanonicalError::new("Attachment object is missing.", "ATTACHMENT_NOT_FOUND")
+                } else {
+                    CanonicalError::new(
+                        format!("Unable to read image attachment: {error}"),
+                        "ATTACHMENT_READ_FAILED",
+                    )
+                }
             })?;
         if data.len() as u64 != reference.bytes || sha256_hex(&data) != sha256 {
             return Err(CanonicalError::new(
@@ -375,148 +727,453 @@ impl AttachmentStore for LocalAttachmentStore {
         input: SaveFileAttachment,
     ) -> Result<FileAttachmentRef, CanonicalError> {
         let sha256 = sha256_hex(&input.data);
-        publish_object(&self.root, &sha256, &input.data).await?;
-        Ok(FileAttachmentRef {
+        let reference = FileAttachmentRef {
             attachment_id: dsh_attachment_attachment::units::u009a::types::AttachmentId::new(
                 format!("sha256:{sha256}"),
             )
             .expect("sha256 digest identity is never empty"),
             name: file_leaf_name(input.name.as_deref()),
             bytes: input.data.len() as u64,
-        })
+        };
+        let data = input.data;
+        let staged = stage_immutable_object(
+            &self.root,
+            Box::pin(dsh_prelude::futures::stream::once(async move {
+                Ok::<Bytes, std::io::Error>(data)
+            })),
+        )
+        .await?;
+        if staged.sha256 != sha256 || staged.bytes != reference.bytes {
+            return Err(CanonicalError::new(
+                "Attachment bytes do not match their publication digest.",
+                "ATTACHMENT_CORRUPT",
+            ));
+        }
+        let object = stored_file_object_path(&self.root, &sha256);
+        publish_staged_object(&self.root, &object, staged).await?;
+        let alias = stored_file_path(&self.root, &reference)?;
+        publish_immutable_alias(&self.root, &object, &alias, &sha256).await?;
+        Ok(reference)
     }
 
     async fn save_file_stream(
         &self,
         input: SaveFileStreamAttachment,
     ) -> Result<FileAttachmentRef, CanonicalError> {
-        // Stream bounded chunks into a staging file with an incremental digest
-        // so verbatim file bytes never aggregate in memory; the final rename is
-        // the single publication point, mirroring the oracle's staged stream.
-        let staging_root = self.root.join("objects");
-        tokio::fs::create_dir_all(&staging_root)
-            .await
-            .map_err(|error| {
-                CanonicalError::new(
-                    format!("unable to create attachment object directory: {error}"),
-                    "ATTACHMENT_WRITE_FAILED",
-                )
-            })?;
-        let nonce = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|duration| duration.as_nanos())
-            .unwrap_or(0);
-        let temporary = staging_root.join(format!(".stream.tmp-{nonce}"));
-        use sha2::Digest as _;
-        let mut hasher = sha2::Sha256::new();
-        let mut bytes = 0u64;
-        let mut file = tokio::fs::File::create(&temporary).await.map_err(|error| {
-            CanonicalError::new(
-                format!("unable to write attachment object: {error}"),
-                "ATTACHMENT_WRITE_FAILED",
-            )
-        })?;
-        let mut stream = input.data;
-        let result: Result<(), CanonicalError> = async {
-            use tokio::io::AsyncWriteExt;
-            while let Some(chunk) = stream.next().await {
-                let chunk = chunk.map_err(|error| {
-                    CanonicalError::new(
-                        format!("unable to read attachment upload: {error}"),
-                        "ATTACHMENT_WRITE_FAILED",
-                    )
-                })?;
-                hasher.update(&chunk);
-                bytes = bytes.saturating_add(chunk.len() as u64);
-                file.write_all(&chunk).await.map_err(|error| {
-                    CanonicalError::new(
-                        format!("unable to write attachment object: {error}"),
-                        "ATTACHMENT_WRITE_FAILED",
-                    )
-                })?;
-            }
-            file.flush().await.map_err(|error| {
-                CanonicalError::new(
-                    format!("unable to write attachment object: {error}"),
-                    "ATTACHMENT_WRITE_FAILED",
-                )
-            })?;
-            Ok(())
-        }
-        .await;
-        drop(file);
-        if let Err(error) = result {
-            let _ = tokio::fs::remove_file(&temporary).await;
-            return Err(error);
-        }
-        let digest = hasher.finalize();
-        let sha256 = digest
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect::<String>();
-        let path = object_path(&self.root, &sha256);
-        if tokio::fs::metadata(&path).await.is_err() {
-            let parent = path.parent().expect("object path has shard parent");
-            if let Err(error) = tokio::fs::create_dir_all(parent).await {
-                let _ = tokio::fs::remove_file(&temporary).await;
-                return Err(CanonicalError::new(
-                    format!("unable to create attachment object directory: {error}"),
-                    "ATTACHMENT_WRITE_FAILED",
-                ));
-            }
-            if let Err(error) = tokio::fs::rename(&temporary, &path).await {
-                let _ = tokio::fs::remove_file(&temporary).await;
-                if tokio::fs::metadata(&path).await.is_err() {
-                    return Err(CanonicalError::new(
-                        format!("unable to publish attachment object: {error}"),
-                        "ATTACHMENT_WRITE_FAILED",
-                    ));
-                }
-            }
-        } else {
-            let _ = tokio::fs::remove_file(&temporary).await;
-        }
-        Ok(FileAttachmentRef {
+        let name = file_leaf_name(input.name.as_deref());
+        let staged = stage_immutable_object(&self.root, input.data).await?;
+        let sha256 = staged.sha256.clone();
+        let bytes = staged.bytes;
+        let reference = FileAttachmentRef {
             attachment_id: dsh_attachment_attachment::units::u009a::types::AttachmentId::new(
                 format!("sha256:{sha256}"),
             )
             .expect("sha256 digest identity is never empty"),
-            name: file_leaf_name(input.name.as_deref()),
+            name,
             bytes,
-        })
+        };
+        let object = stored_file_object_path(&self.root, &sha256);
+        publish_staged_object(&self.root, &object, staged).await?;
+        let alias = stored_file_path(&self.root, &reference)?;
+        publish_immutable_alias(&self.root, &object, &alias, &sha256).await?;
+        Ok(reference)
     }
 
     fn file_host_path(&self, reference: &FileAttachmentRef) -> Option<String> {
-        let sha256 = attachment_digest(reference.attachment_id.as_str()).ok()?;
-        Some(object_path(&self.root, sha256).display().to_string())
+        stored_file_path(&self.root, reference)
+            .ok()
+            .map(|path| path.display().to_string())
     }
 
-    async fn read_file_stream(
+    fn read_file_stream(
         &self,
         reference: &FileAttachmentRef,
-    ) -> Result<BoxStream<'static, Result<Bytes, std::io::Error>>, CanonicalError> {
-        let sha256 = attachment_digest(reference.attachment_id.as_str())?.to_owned();
-        let data = tokio::fs::read(object_path(&self.root, &sha256))
-            .await
-            .map_err(|error| {
-                CanonicalError::new(
-                    format!("The file attachment is unavailable: {error}"),
-                    "ATTACHMENT_READ_FAILED",
-                )
-            })?;
-        if data.len() as u64 != reference.bytes || sha256_hex(&data) != sha256 {
-            return Err(CanonicalError::new(
-                "The file attachment is corrupt.",
-                "ATTACHMENT_CORRUPT",
-            ));
-        }
-        Ok(Box::pin(dsh_prelude::futures::stream::once(async move {
-            Ok(Bytes::from(data))
-        })))
+    ) -> BoxStream<'static, Result<Bytes, CanonicalError>> {
+        // The state machine is lazy and consumer-driven: every poll reads at
+        // most one 64 KiB chunk, so large files never aggregate in memory and
+        // slow consumers naturally apply backpressure to filesystem reads.
+        let state = FileReadState::Start {
+            root: self.root.clone(),
+            reference: reference.clone(),
+        };
+        Box::pin(dsh_prelude::futures::stream::unfold(
+            state,
+            |state| async move {
+                use sha2::Digest as _;
+                use tokio::io::AsyncReadExt as _;
+
+                let mut state = state;
+                loop {
+                    match state {
+                        FileReadState::Start { root, reference } => {
+                            let sha256 = match ensure_file_reference(&reference) {
+                                Ok(sha256) => sha256.to_owned(),
+                                Err(error) => return Some((Err(error), FileReadState::Done)),
+                            };
+                            let path = root
+                                .join("files")
+                                .join(&sha256[..2])
+                                .join(&sha256)
+                                .join(&reference.name);
+                            let expected_bytes = reference.bytes;
+                            match tokio::fs::File::open(&path).await {
+                                Ok(file) => {
+                                    state = FileReadState::Active {
+                                        file,
+                                        hasher: sha2::Sha256::new(),
+                                        bytes: 0,
+                                        buffer: vec![0u8; 1 << 16],
+                                        sha256,
+                                        expected_bytes,
+                                    };
+                                }
+                                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                                    return Some((
+                                        Err(CanonicalError::new(
+                                            "File attachment object is missing.",
+                                            "ATTACHMENT_NOT_FOUND",
+                                        )),
+                                        FileReadState::Done,
+                                    ));
+                                }
+                                Err(error) => {
+                                    return Some((
+                                        Err(CanonicalError::new(
+                                            format!("Unable to read file attachment: {error}"),
+                                            "ATTACHMENT_READ_FAILED",
+                                        )),
+                                        FileReadState::Done,
+                                    ));
+                                }
+                            }
+                        }
+                        FileReadState::Active {
+                            mut file,
+                            mut hasher,
+                            mut bytes,
+                            mut buffer,
+                            sha256,
+                            expected_bytes,
+                        } => match file.read(&mut buffer).await {
+                            Ok(0) => {
+                                let digest = format!("{:x}", hasher.finalize());
+                                if bytes != expected_bytes || digest != sha256 {
+                                    return Some((
+                                        Err(CanonicalError::new(
+                                            "Stored file attachment failed integrity verification.",
+                                            "ATTACHMENT_CORRUPT",
+                                        )),
+                                        FileReadState::Done,
+                                    ));
+                                }
+                                return None;
+                            }
+                            Ok(read) => {
+                                hasher.update(&buffer[..read]);
+                                bytes = bytes.saturating_add(read as u64);
+                                let chunk = Bytes::copy_from_slice(&buffer[..read]);
+                                return Some((
+                                    Ok(chunk),
+                                    FileReadState::Active {
+                                        file,
+                                        hasher,
+                                        bytes,
+                                        buffer,
+                                        sha256,
+                                        expected_bytes,
+                                    },
+                                ));
+                            }
+                            Err(error) => {
+                                return Some((
+                                    Err(CanonicalError::new(
+                                        format!("Unable to read file attachment: {error}"),
+                                        "ATTACHMENT_READ_FAILED",
+                                    )),
+                                    FileReadState::Done,
+                                ));
+                            }
+                        },
+                        FileReadState::Done => return None,
+                    }
+                }
+            },
+        ))
     }
 }
 
 /// Shared store instance behind one allocation.
 pub fn shared(store: LocalAttachmentStore) -> Arc<dyn AttachmentStore> {
     Arc::new(store)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dsh_attachment_attachment::units::u009a::types::AttachmentId;
+    use dsh_prelude::futures::stream;
+
+    fn test_home(name: &str) -> PathBuf {
+        std::env::temp_dir().join(format!(
+            "dsh-attachment-edge-{name}-{}",
+            uuid::Uuid::new_v4()
+        ))
+    }
+
+    fn cleanup(home: &Path) {
+        let _ = std::fs::remove_dir_all(home);
+    }
+
+    fn file_reference(sha256: &str, name: &str, bytes: u64) -> FileAttachmentRef {
+        FileAttachmentRef {
+            attachment_id: AttachmentId::new(format!("sha256:{sha256}")).unwrap(),
+            name: name.into(),
+            bytes,
+        }
+    }
+
+    async fn collect_file(
+        store: &LocalAttachmentStore,
+        reference: &FileAttachmentRef,
+    ) -> Result<(Vec<u8>, Vec<usize>), CanonicalError> {
+        let mut stream = store.read_file_stream(reference);
+        let mut data = Vec::new();
+        let mut chunk_sizes = Vec::new();
+        while let Some(chunk) = stream.next().await {
+            let chunk = chunk?;
+            chunk_sizes.push(chunk.len());
+            data.extend_from_slice(&chunk);
+        }
+        Ok((data, chunk_sizes))
+    }
+
+    async fn first_file_error(
+        store: &LocalAttachmentStore,
+        reference: &FileAttachmentRef,
+    ) -> CanonicalError {
+        let mut stream = store.read_file_stream(reference);
+        match stream.next().await {
+            Some(Err(error)) => error,
+            other => panic!("expected file stream error, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn file_leaf_names_match_oracle_edge_cases() {
+        assert_eq!(file_leaf_name(None), "file");
+        assert_eq!(file_leaf_name(Some("notes.pdf")), "notes.pdf");
+        assert_eq!(file_leaf_name(Some("/home/user/data.csv")), "data.csv");
+        assert_eq!(
+            file_leaf_name(Some("C:\\Users\\me\\report.docx")),
+            "report.docx"
+        );
+        assert_eq!(file_leaf_name(Some("a\u{0}b\u{1f}.txt")), "ab.txt");
+        assert_eq!(
+            file_leaf_name(Some("a<b>c:d\"e|f?g*h.txt")),
+            "a_b_c_d_e_f_g_h.txt"
+        );
+        assert_eq!(file_leaf_name(Some("report. ")), "report");
+        assert_eq!(file_leaf_name(Some("CON")), "_CON");
+        assert_eq!(file_leaf_name(Some("com1.txt")), "_com1.txt");
+        assert_eq!(file_leaf_name(Some("com10.txt")), "com10.txt");
+        assert_eq!(file_leaf_name(Some("   ")), "file");
+        assert_eq!(file_leaf_name(Some("..")), "file");
+        let multibyte = file_leaf_name(Some(&"文".repeat(100)));
+        assert!(multibyte.len() <= 255);
+        assert!(!multibyte.is_empty());
+    }
+
+    #[tokio::test]
+    async fn binary_and_zero_byte_files_use_digest_leaf_paths_and_deduplicate_aliases() {
+        let home = test_home("binary-dedup");
+        let store = LocalAttachmentStore::open(&home);
+        let binary = Bytes::from(vec![0, 1, 2, 250, 251, 252, 0, 255]);
+        let first = store
+            .save_file(SaveFileAttachment {
+                data: binary.clone(),
+                name: Some("blob.bin".into()),
+            })
+            .await
+            .unwrap();
+        assert_eq!(first.bytes, binary.len() as u64);
+        let first_path = PathBuf::from(store.file_host_path(&first).unwrap());
+        assert!(
+            first_path.ends_with(Path::new(&first.attachment_id.as_str()[7..]).join("blob.bin"))
+        );
+        assert_eq!(std::fs::read(&first_path).unwrap(), binary.as_ref());
+
+        let duplicate = store
+            .save_file(SaveFileAttachment {
+                data: binary.clone(),
+                name: Some("blob.bin".into()),
+            })
+            .await
+            .unwrap();
+        assert_eq!(duplicate, first);
+        let renamed = store
+            .save_file(SaveFileAttachment {
+                data: binary,
+                name: Some("other.bin".into()),
+            })
+            .await
+            .unwrap();
+        assert_eq!(renamed.attachment_id, first.attachment_id);
+        let renamed_path = PathBuf::from(store.file_host_path(&renamed).unwrap());
+        assert_eq!(
+            std::fs::read(&renamed_path).unwrap(),
+            std::fs::read(&first_path).unwrap()
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            assert_eq!(
+                std::fs::metadata(&renamed_path).unwrap().ino(),
+                std::fs::metadata(&first_path).unwrap().ino()
+            );
+        }
+
+        let empty = store
+            .save_file(SaveFileAttachment {
+                data: Bytes::new(),
+                name: Some("empty.bin".into()),
+            })
+            .await
+            .unwrap();
+        assert_eq!(empty.bytes, 0);
+        assert_eq!(
+            std::fs::read(store.file_host_path(&empty).unwrap()).unwrap(),
+            Vec::<u8>::new()
+        );
+        cleanup(&home);
+    }
+
+    #[tokio::test]
+    async fn large_binary_streams_round_trip_in_bounded_chunks() {
+        let home = test_home("large-stream");
+        let store = LocalAttachmentStore::open(&home);
+        let expected = (0..((1usize << 16) + 3))
+            .map(|index| (index % 251) as u8)
+            .collect::<Vec<_>>();
+        let chunks = expected
+            .chunks(8192)
+            .map(|chunk| Ok::<Bytes, std::io::Error>(Bytes::copy_from_slice(chunk)))
+            .collect::<Vec<_>>();
+        let reference = store
+            .save_file_stream(SaveFileStreamAttachment {
+                data: Box::pin(stream::iter(chunks)),
+                name: Some("large.bin".into()),
+            })
+            .await
+            .unwrap();
+        assert_eq!(reference.bytes, expected.len() as u64);
+        assert_eq!(
+            std::fs::read(store.file_host_path(&reference).unwrap()).unwrap(),
+            expected
+        );
+
+        let (read, sizes) = collect_file(&store, &reference).await.unwrap();
+        assert_eq!(read, expected);
+        assert!(
+            sizes.len() > 1,
+            "large reads must not be one in-memory object"
+        );
+        assert!(sizes.iter().all(|size| *size <= 1 << 16));
+        cleanup(&home);
+    }
+
+    #[tokio::test]
+    async fn missing_hash_and_invalid_file_references_fail_closed() {
+        let home = test_home("missing-hash");
+        let store = LocalAttachmentStore::open(&home);
+        let missing = file_reference(&"c".repeat(64), "missing.bin", 1);
+        let error = first_file_error(&store, &missing).await;
+        assert_eq!(error.code, "ATTACHMENT_NOT_FOUND");
+
+        let uppercase = file_reference(&"C".repeat(64), "missing.bin", 1);
+        let error = first_file_error(&store, &uppercase).await;
+        assert_eq!(error.code, "INVALID_ATTACHMENT_REF");
+
+        let unsanitized = file_reference(&"c".repeat(64), "../escape", 1);
+        let error = first_file_error(&store, &unsanitized).await;
+        assert_eq!(error.code, "INVALID_ATTACHMENT_REF");
+        cleanup(&home);
+    }
+
+    #[tokio::test]
+    async fn missing_image_hash_reports_not_found() {
+        let home = test_home("missing-image-hash");
+        let store = LocalAttachmentStore::open(&home);
+        let reference = ImageAttachmentRef {
+            attachment_id: AttachmentId::new(format!("sha256:{}", "d".repeat(64))).unwrap(),
+            media_type: ImageMediaType::Png,
+            bytes: 1,
+            width: 1,
+            height: 1,
+            name: None,
+            original_dimensions: None,
+        };
+        let error = store.read_image(&reference).await.err().unwrap();
+        assert_eq!(error.code, "ATTACHMENT_NOT_FOUND");
+        cleanup(&home);
+    }
+
+    #[tokio::test]
+    async fn read_stream_verifies_integrity_after_yielding_file_chunks() {
+        let home = test_home("corrupt-read");
+        let store = LocalAttachmentStore::open(&home);
+        let reference = store
+            .save_file(SaveFileAttachment {
+                data: Bytes::from_static(&[1, 2, 3]),
+                name: Some("data.bin".into()),
+            })
+            .await
+            .unwrap();
+        let path = PathBuf::from(store.file_host_path(&reference).unwrap());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        std::fs::write(&path, [3, 2, 1]).unwrap();
+
+        let mut stream = store.read_file_stream(&reference);
+        assert_eq!(stream.next().await.unwrap().unwrap().as_ref(), &[3, 2, 1]);
+        let error = match stream.next().await {
+            Some(Err(error)) => error,
+            other => panic!("expected integrity failure after the final chunk, got {other:?}"),
+        };
+        assert_eq!(error.code, "ATTACHMENT_CORRUPT");
+        cleanup(&home);
+    }
+
+    #[tokio::test]
+    async fn duplicate_upload_rejects_a_corrupted_existing_alias() {
+        let home = test_home("corrupt-duplicate");
+        let store = LocalAttachmentStore::open(&home);
+        let data = Bytes::from_static(&[1, 2, 3]);
+        let reference = store
+            .save_file(SaveFileAttachment {
+                data: data.clone(),
+                name: Some("alias.bin".into()),
+            })
+            .await
+            .unwrap();
+        let path = PathBuf::from(store.file_host_path(&reference).unwrap());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        std::fs::write(&path, [9, 9, 9]).unwrap();
+        let error = store
+            .save_file(SaveFileAttachment {
+                data,
+                name: Some("alias.bin".into()),
+            })
+            .await
+            .err()
+            .unwrap();
+        assert_eq!(error.code, "ATTACHMENT_CORRUPT");
+        cleanup(&home);
+    }
 }
