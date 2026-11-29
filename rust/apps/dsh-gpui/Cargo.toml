@@ -18,6 +18,7 @@ dsh-client-central-workflows = { path = "../../crates/client/central-workflows" 
 dsh-client-ui-workflow-run = { path = "../../crates/client/ui-workflow-run" }
 dsh-client-ui-chat = { path = "../../crates/client/ui-chat" }
 dsh-client-ui-conversation = { path = "../../crates/client/ui-conversation" }
+dsh-client-ui-model-selection = { path = "../../crates/client/ui-model-selection" }
 dsh-client-ui-input-trigger = { path = "../../crates/client/ui-input-trigger" }
 dsh-util-text-search = { path = "../../crates/util/text-search" }
 dsh-util-workspace-path = { path = "../../crates/util/workspace-path" }
