@@ -251,8 +251,17 @@ impl NativeSessionComposition {
     }
 
     pub fn compose_with_live_presets(
-        mut services: NativeSessionServices,
+        services: NativeSessionServices,
         live_presets: Option<Arc<AgentPresetRegistry>>,
+    ) -> Self {
+        Self::compose_with_preset_binding(services, |agents| {
+            live_presets.map(|registry| LiveAgentPresetRegistryFacade::new(registry, agents))
+        })
+    }
+
+    pub fn compose_with_preset_binding(
+        mut services: NativeSessionServices,
+        bind: impl FnOnce(&dsh_core_agent::LiveAgentRegistry) -> Option<Arc<LiveAgentPresetRegistryFacade>>,
     ) -> Self {
         let host = if let Some(persistence) = services.persistence {
             LiveAgentHost::with_persistence_runtime(
@@ -269,9 +278,8 @@ impl NativeSessionComposition {
             )
         }
         .with_turn_composition(services.turn_composition);
-        let host = match live_presets {
-            Some(registry) => {
-                let facade = LiveAgentPresetRegistryFacade::new(registry, &host.live_registry());
+        let host = match bind(&host.live_registry()) {
+            Some(facade) => {
                 services.presets = Some(facade.clone());
                 host.with_presets(facade)
             }

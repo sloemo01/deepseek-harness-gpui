@@ -86,7 +86,8 @@ use dsh_client_ui_session_status::units::u145c::{
     CoreSessionStatusConnector, SessionReadAction, SessionReadFollower, SessionReadFrame,
     SessionStatusError, SessionStatusService,
 };
-use dsh_core_session::units::u023a::{LiveSession, SessionEventInput};
+use dsh_core_session::units::u023a::{LiveSession, SessionEventInput, SessionStore};
+use dsh_core_system_prompt::units::u042a::SystemPrompt;
 use dsh_feedback_message_feedback::units::u011a::{
     DeleteOutcome, FeedbackCategory, FeedbackLogEvent, MessageFeedbackRating, PutOutcome,
     current_items, plan_delete, plan_put, resolve_note,
@@ -2396,6 +2397,14 @@ impl BrowserBackend {
         state_root: &Path,
         options: BrowserBackendOptions,
     ) -> Result<Arc<Self>, String> {
+        Self::open_with_profile(state_root, options, None).await
+    }
+
+    async fn open_with_profile(
+        state_root: &Path,
+        options: BrowserBackendOptions,
+        profile: Option<(&dsh_cordis::Runtime, &mut TypertGatewayDispatcher)>,
+    ) -> Result<Arc<Self>, String> {
         if let Some(directory) = &options.documents_directory {
             dsh_api_workspace_controller::units::u005a::validate_documents_directory(directory)?;
         }
@@ -2503,7 +2512,13 @@ impl BrowserBackend {
         let settings = SettingsBackend::open(state_root).await?;
         let shortcuts = BrowserShortcutsBackend::new(settings.clone());
         let credentials = CredentialsBackend::open(state_root).await?;
-        let runtime = SessionPersistenceRuntime::new(Arc::new(persistence.clone()));
+        let runtime = if let Some((profile, _)) = &profile {
+            let sessions = profile.get::<SessionStore>("sessions").ok_or("web profile has no sessions service")?;
+            let agents = profile.get::<dsh_core_agent::LiveAgentRegistry>("agents").ok_or("web profile has no agents service")?;
+            SessionPersistenceRuntime::with_stores(Arc::new(persistence.clone()), (*sessions).clone(), (*agents).clone())
+        } else {
+            SessionPersistenceRuntime::new(Arc::new(persistence.clone()))
+        };
         let terminals = TerminalController::new(
             LocalTerminalRuntime::new(cwd.clone(), Arc::clone(&session_cwds)),
             TerminalControllerConfig::default(),
@@ -2527,8 +2542,14 @@ impl BrowserBackend {
             credentials.provider.clone(),
         ));
         let attachments = crate::command_plane::open_attachment_store(state_root);
+        let standalone_tooling = profile.as_ref().map(|(profile, _)| {
+            Ok::<_, String>(ProfileTooling {
+                tools: profile.get::<ToolRegistry>("tools").ok_or("web profile has no tools service")?,
+                presets: profile.get("agentPresets").ok_or("web profile has no agentPresets service")?,
+            })
+        }).transpose()?;
         let (tool_registry, live_presets, builtin_tool_registrations) =
-            match options.profile_tooling {
+            match standalone_tooling.or(options.profile_tooling) {
                 Some(profile) => {
                     if options.legacy_tools.is_some() {
                         return Err(
@@ -2562,6 +2583,26 @@ impl BrowserBackend {
             title_plane.service(),
             runtime.agents(),
         ));
+        let mut turn_composition = TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+            tool_registry,
+            api_key_resolver.clone(),
+        );
+        let preset_dispatcher = if let Some((profile, dispatcher)) = profile {
+            let system_prompt = profile.get::<SystemPrompt>("systemPrompt").ok_or("web profile has no systemPrompt service")?;
+            turn_composition = turn_composition.with_system_prompt(system_prompt);
+            let bridge = profile.get::<dsh_cordis::js_bridge::JsCompatFacade>(dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY)
+                .ok_or("web profile has no JS compatibility bridge")?;
+            turn_composition = turn_composition.with_js_bridge(bridge.bridge().clone());
+            let registry = live_presets.as_ref().ok_or("web profile has no agentPresets service")?;
+            turn_composition = turn_composition.with_preset_registry(registry.clone());
+            let default = registry.resolve(None).await.map_err(|error| error.to_string())?;
+            if let Some(error) = default.broken {
+                return Err(format!("Agent preset {} is unavailable: {error}", default.id));
+            }
+            Some(dispatcher)
+        } else {
+            None
+        };
         let (services, shared) = crate::command_plane::command_plane_services(
             workspace.clone(),
             projections.clone(),
@@ -2569,10 +2610,7 @@ impl BrowserBackend {
             api_key_resolver.clone(),
             attachments,
             runtime.clone(),
-            TurnCompositionServices::nvidia_nim_with_api_key_resolver(
-                tool_registry,
-                api_key_resolver,
-            ),
+            turn_composition,
             crate::command_plane::ComposedModelRoute {
                 provider: default_model.provider.clone(),
                 model: default_model.model.clone(),
@@ -2583,9 +2621,12 @@ impl BrowserBackend {
         runtime.install_projection_runtime(projections.clone());
         let model_registry = services.llm.clone();
         let composition =
-            dsh_api_session_controller::units::u002::composition::NativeSessionComposition::compose_with_live_presets(
+            dsh_api_session_controller::units::u002::composition::NativeSessionComposition::compose_with_preset_binding(
                 services,
-                live_presets,
+                |agents| live_presets.map(|registry| match preset_dispatcher {
+                    Some(dispatcher) => dsh_api_session_controller::units::u002::presets::register_live_agent_preset_remote(dispatcher, registry, agents),
+                    None => dsh_api_session_controller::units::u002::presets::LiveAgentPresetRegistryFacade::new(registry, agents),
+                }),
             );
         // The fork-query and upload facades late-bind exactly this one host;
         // composition is fully assembled before any command can execute.
@@ -4848,6 +4889,14 @@ pub async fn compose_dispatcher_for_host(
     bind_host: &str,
     allows_remote_authorities: bool,
 ) -> Result<(TypertGatewayDispatcher, Arc<BrowserBackend>), String> {
+    compose_dispatcher_for_profile_host(bind_host, allows_remote_authorities, None).await
+}
+
+pub async fn compose_dispatcher_for_profile_host(
+    bind_host: &str,
+    allows_remote_authorities: bool,
+    profile: Option<&dsh_cordis::Runtime>,
+) -> Result<(TypertGatewayDispatcher, Arc<BrowserBackend>), String> {
     let environment = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
     let facts = sample_host_facts(
         bind_host,
@@ -4856,15 +4905,18 @@ pub async fn compose_dispatcher_for_host(
         environment,
     );
     let state_root = state_root();
-    let backend = BrowserBackend::open_with_options(
+    let mut dispatcher = TypertGatewayDispatcher::new();
+    let backend = BrowserBackend::open_with_profile(
         &state_root,
         BrowserBackendOptions {
             directory_picker: resolve_directory_picker_backend(&facts),
             ..BrowserBackendOptions::default()
         },
+        profile.map(|profile| (profile, &mut dispatcher)),
     )
     .await?;
-    Ok((compose_dispatcher_with_backend(backend.clone()), backend))
+    let dispatcher = finish_dispatcher(dispatcher, backend.clone(), None, None);
+    Ok((dispatcher, backend))
 }
 
 pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGatewayDispatcher {
@@ -4876,7 +4928,15 @@ pub fn compose_dispatcher_with_backend_and_llm(
     llm: Option<Arc<LlmRuntime>>,
     default_model: Option<Arc<dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig>>,
 ) -> TypertGatewayDispatcher {
-    let mut dispatcher = TypertGatewayDispatcher::new();
+    finish_dispatcher(TypertGatewayDispatcher::new(), backend, llm, default_model)
+}
+
+fn finish_dispatcher(
+    mut dispatcher: TypertGatewayDispatcher,
+    backend: Arc<BrowserBackend>,
+    llm: Option<Arc<LlmRuntime>>,
+    default_model: Option<Arc<dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig>>,
+) -> TypertGatewayDispatcher {
     let settings_provider: Arc<dyn settings_controller::SettingsFormsPort> =
         Arc::new(backend.settings.clone());
     let credential_provider: Arc<dyn settings_controller::CredentialProviderPort> =

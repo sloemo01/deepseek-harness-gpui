@@ -8,12 +8,25 @@ use std::sync::Arc;
 
 use dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime;
 use dsh_api_gateway::units::u001::host_events::RemoteEventBroker;
+use dsh_app_cli::profile_resolution::{ProfileResolution, install_anchor, prepare_profile_resolution};
+use dsh_app_cli::units::u019a::{
+    BootOutcome, LaunchLocation, ProfileInvocation, ProfileRuntime, boot_profile,
+    launch_environment, prepare_profile,
+};
 use dsh_app_web::webhost::admission::AdmissionController;
 use dsh_app_web::webhost::remote_events::activate_forwarded_remote_events;
 use dsh_app_web::webhost::{
     WebHostConfig, WebHostState, init_tracing, load_web_assets, serve_until,
     validate_index_asset_links, validate_shell_html,
 };
+use dsh_boot_app_boot::units::u093a::{
+    Platform, Registry, register_builtin_factories, required_startup_entry_ids, resolve_home,
+};
+use dsh_boot_app_boot::units::u093d::{PluginPackagesConfig, PluginPackagesPlugin};
+use dsh_boot_plugin_manager::units::u094b::manager::{
+    PluginManagerNativeFactory, PluginManagerProfileContext, PluginManagerProfileContextProvider,
+};
+use dsh_boot_plugin_manager::units::u094c::tools::PluginManagerToolNativeFactory;
 use dsh_bundle_web_app::units::u099c::parse_public_url;
 use dsh_host_authentication_token::units::u010c::{
     AuthenticationTokenRuntime, Config as AuthenticationConfig, CredentialProviderFacade,
@@ -304,6 +317,98 @@ async fn run(options: LauncherOptions) -> Result<(), String> {
     };
     config.app.public_url = options.public_url.clone();
 
+    let profile = open_profile(&config).await?;
+    let result = serve_profile(config, options.public_url, &profile).await;
+    profile.shutdown().await;
+    result
+}
+
+async fn open_profile(config: &WebHostConfig) -> Result<ProfileRuntime, String> {
+    let cwd = env::current_dir().map_err(|error| error.to_string())?;
+    let user_home = env::var_os("HOME")
+        .or_else(|| env::var_os("USERPROFILE"))
+        .map(PathBuf::from)
+        .unwrap_or_else(env::temp_dir);
+    let inherited = env::var("DSH_HOME").ok();
+    let home = resolve_home(None, inherited.as_deref(), &user_home)
+        .map_err(|error| error.to_string())?;
+    let root = workspace_root();
+    let installation = env::var_os("DSH_RUNTIME_DIR")
+        .or_else(|| env::var_os("DSH_INSTALL_DIR"))
+        .map(PathBuf::from)
+        .unwrap_or_else(|| root.parent().unwrap_or(&root).to_path_buf());
+    let location = LaunchLocation {
+        home: &home,
+        cwd: &cwd,
+        install_directory: &installation,
+        platform: Platform::current(),
+        bundle_admission: None,
+    };
+    let invocation = ProfileInvocation {
+        profile: "web".into(),
+        from_default_profile: None,
+        patches: Vec::new(),
+        args: vec!["--no-open".into(), "--port".into(), config.bind.port().to_string()],
+        dump: None,
+    };
+    let profile = prepare_profile(&invocation, &location, |warning| tracing::warn!("{warning}"))
+        .map_err(|error| error.to_string())?;
+    let environment = launch_environment(&location, &invocation.profile, env::vars(), |warning| {
+        tracing::warn!("{warning}");
+    }).map_err(|error| error.to_string())?;
+    let mut registry = Registry::default();
+    register_builtin_factories(&mut registry);
+    registry.register_default(
+        "@deepseek-ai/dsh-plugin-manager",
+        Arc::new(PluginManagerNativeFactory::default()),
+    );
+    registry.register_default(
+        "@deepseek-ai/dsh-plugin-manager/tools",
+        Arc::new(PluginManagerToolNativeFactory::default()),
+    );
+    let ProfileResolution { profile: resolution_profile, resolution, bridge } =
+        prepare_profile_resolution(&profile, &installation, &home, &mut registry)
+            .map_err(|error| error.to_string())?;
+    let plugin_packages = PluginPackagesPlugin::new(PluginPackagesConfig {
+        resolution: Some(resolution),
+    });
+    let profile_context = PluginManagerProfileContextProvider {
+        context: PluginManagerProfileContext {
+            name: profile.name.clone(),
+            dir: profile.directory.clone(),
+            patch_path: resolution_profile.patch_path,
+            install_anchor: install_anchor(&installation),
+            started_bundles: resolution_profile.layers.into_iter().map(|layer| layer.package_name).collect(),
+            cwd: cwd.clone(),
+            home: home.clone(),
+            overlay_paths: Vec::new(),
+            telemetry_disabled_env: env::var("DSH_TELEMETRY_DISABLED").ok(),
+        },
+    };
+    let required = required_startup_entry_ids().into_iter().map(str::to_owned).collect::<Vec<_>>();
+    match boot_profile(
+        profile,
+        invocation.args,
+        &location,
+        &environment,
+        &registry,
+        bridge,
+        &required,
+        &[&plugin_packages, &profile_context],
+    ).await.map_err(|error| error.to_string())? {
+        BootOutcome::Running(profile) => {
+            tracing::info!(services = ?profile.booted.runtime.service_names(), "web root services after profile boot");
+            Ok(profile)
+        }
+        BootOutcome::Exited(code) => Err(format!("web profile exited before the server started ({code})")),
+    }
+}
+
+async fn serve_profile(
+    config: WebHostConfig,
+    public_url: Option<String>,
+    profile: &ProfileRuntime,
+) -> Result<(), String> {
     let credentials = InMemoryCredentialProvider::default();
     let authentication = AuthenticationTokenRuntime::create(
         &ProcessOwner::new(),
@@ -323,12 +428,13 @@ async fn run(options: LauncherOptions) -> Result<(), String> {
         .ok_or_else(|| "authentication runtime did not produce a launch token".to_owned())?;
     let tls_enabled = config.tls.is_some();
     let admission = AdmissionController::from_runtime(&config, authentication);
-    let (dispatcher, backend) = dsh_app_web::backend::compose_dispatcher_for_host(
+    let (dispatcher, backend) = dsh_app_web::backend::compose_dispatcher_for_profile_host(
         &config.bind.ip().to_string(),
         config
             .trusted_hosts
             .iter()
             .any(|entry| dsh_client_connection::units::u139a::trust::is_remote_authority(entry)),
+        Some(&profile.booted.runtime),
     )
     .await?;
     let events = RemoteEventBroker::new(None);
@@ -350,10 +456,24 @@ async fn run(options: LauncherOptions) -> Result<(), String> {
             return Err(failure);
         }
     };
-    let advertised = options.public_url.unwrap_or_else(|| {
+    let advertised = public_url.unwrap_or_else(|| {
         let protocol = if tls_enabled { "https:" } else { "http:" };
         format!("{protocol}//{address}/")
     });
+    let bridge = profile.booted.runtime.get::<dsh_cordis::js_bridge::JsCompatFacade>(
+        dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY,
+    );
+    let projection = match bridge {
+        Some(bridge) => bridge.bridge().set_web_app_url(&advertised).await.map_err(|error| error.to_string()),
+        None => Err("web profile has no JS compatibility bridge".to_owned()),
+    };
+    if let Err(error) = projection {
+        server.abort();
+        let _ = server.await;
+        forwarded_events.shutdown().await;
+        return Err(error);
+    }
+    profile.ready.settle(true);
     println!("dsh web: {advertised}?{query}");
     println!("dsh web: press Ctrl+C to stop");
     let result = match server.await {
