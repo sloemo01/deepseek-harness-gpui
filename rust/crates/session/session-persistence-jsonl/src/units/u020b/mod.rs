@@ -3916,6 +3916,70 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn nested_fork_record_reopens_with_the_final_inherited_cut() {
+        for compression in [JsonlCompression::None, JsonlCompression::Zstd] {
+            let root = tempdir(match compression {
+                JsonlCompression::None => "nested-fork-none",
+                JsonlCompression::Zstd => "nested-fork-zstd",
+            });
+            let service = JsonlSessionPersistence::open_root(&root, compression).unwrap();
+            let mut header = SessionHeader::new(SessionId::from("grandchild"), 100);
+            header.is_seeded = true;
+            let entry = |kind: &str, seq: u64, data: Value| EventEnvelope {
+                kind: kind.into(),
+                seq: SessionSeq::try_from(seq).unwrap(),
+                time: 100 + seq as i64,
+                data,
+                ignorable: None,
+                surface_op: None,
+                source_event_seqs: None,
+            };
+            let events = vec![
+                entry("turn/start", 0, json!({"turn": 1})),
+                entry(
+                    "turn/end",
+                    1,
+                    json!({"turn": 1, "reason": {"kind": "completed"}}),
+                ),
+                entry("session/end-seed", 2, json!({"inherited": true})),
+                entry("turn/start", 3, json!({"turn": 2})),
+                entry(
+                    "turn/end",
+                    4,
+                    json!({"turn": 2, "reason": {"kind": "completed"}}),
+                ),
+                entry("session/end-seed", 5, json!({"inherited": true})),
+                entry("turn/start", 6, json!({"turn": 3})),
+            ];
+            let inherited = SessionLogOffset::try_from(5).unwrap();
+            let handle = service
+                .create(
+                    header.clone(),
+                    SessionPersistenceCreateOptions {
+                        inherited_event_count: Some(inherited),
+                        parent_source: Some(ParentForkSource {
+                            session_id: SessionId::from("child"),
+                            end_seq: inherited,
+                            events: events[..6].to_vec(),
+                        }),
+                    },
+                )
+                .await
+                .unwrap();
+            handle.append(&events[6..]).await.unwrap();
+            handle.close().await.unwrap();
+
+            let reopened = service.open(&header.id, SessionAccess::Read).await.unwrap();
+            assert_eq!(reopened.inherited_event_count(), inherited);
+            let stored = reopened.read(0, None).await.unwrap().events;
+            assert_eq!(stored, events);
+            assert_eq!(stored[2].data, json!({"inherited": true}));
+            assert_eq!(stored[5].data, json!({"inherited": true}));
+            reopened.close().await.unwrap();
+        }
+    }
+
+    #[tokio::test]
     async fn write_ownership_excludes_a_second_writer_until_close() {
         let root = tempdir("ownership");
         let service = JsonlSessionPersistence::open_root(&root, JsonlCompression::None).unwrap();

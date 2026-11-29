@@ -13,7 +13,9 @@ use dsh_core::events::{
     is_surface_event_type, validate_event_sequence,
 };
 use dsh_core::ids::{SessionId, SessionLogOffset, SessionSeq};
-use dsh_core::session_header::{SessionHeader, find_inherited_event_count};
+use dsh_core::session_header::{
+    SessionHeader, find_inherited_event_count, needs_inherited_seed_marker, validate_inherited_cut,
+};
 use dsh_prelude::serde::{Deserialize, Serialize};
 use dsh_prelude::serde_json::{Map, Value, json};
 
@@ -409,6 +411,55 @@ pub fn build_fork_seed_events(
     });
     seeded.extend(open_turn_closers(&seeded, OpenTurnCloseCause::Forked));
     Ok(seeded)
+}
+
+/// Prepare an explicit snapshot constructor seed exactly as oracle
+/// `Session.create` does before publication: validate the inherited cut and
+/// append the constructor-owned end-seed marker when the supplied history does
+/// not already carry it. The input vector is moved through once; the only
+/// allocation growth is the single marker, while `LiveSession` retains the
+/// resulting log as the session's canonical owned history.
+pub fn prepare_snapshot_seed_events(
+    header: &SessionHeader,
+    mut seed_events: Vec<EventEnvelope>,
+    inherited_event_count: Option<SessionLogOffset>,
+    now_ms: i64,
+) -> Result<Vec<EventEnvelope>, SessionRuntimeError> {
+    let zero = SessionSeq::try_from(0).expect("0 is valid seq");
+    validate_event_sequence(&seed_events, zero)?;
+    for event in &seed_events {
+        validate_session_event_data(
+            &event.kind,
+            &event.data,
+            &format!("seed {} at seq {}", event.kind, event.seq.get()),
+        )
+        .map_err(SessionRuntimeError::Validation)?;
+    }
+    let inherited = validate_inherited_cut(header, true, inherited_event_count, &seed_events, true)
+        .map_err(|error| SessionRuntimeError::Validation(error.to_string()))?;
+    let inherited_marker = needs_inherited_seed_marker(header, &seed_events, inherited);
+    let ordinary_marker = !header.is_seeded
+        && seed_events
+            .last()
+            .is_none_or(|event| event.kind != "session/end-seed");
+    if inherited_marker || ordinary_marker {
+        let seq = SessionSeq::try_from(seed_events.len() as u64)
+            .map_err(|error| SessionRuntimeError::Validation(error.to_owned()))?;
+        seed_events.push(EventEnvelope {
+            kind: "session/end-seed".into(),
+            seq,
+            time: now_ms,
+            data: if inherited_marker {
+                json!({ "inherited": true })
+            } else {
+                json!({})
+            },
+            surface_op: None,
+            source_event_seqs: None,
+            ignorable: None,
+        });
+    }
+    Ok(seed_events)
 }
 
 /// Build the forked child header and seeded event log through an inclusive
@@ -1379,6 +1430,222 @@ mod tests {
         assert_eq!(events[0].kind, "session/end-seed");
         assert_eq!(events[0].seq.get(), 0);
         assert_eq!(events[0].data, json!({ "inherited": true }));
+    }
+
+    #[test]
+    fn prepare_snapshot_seed_appends_fresh_inherited_marker_after_an_ancestor_marker() {
+        let mut header = test_header("nested-seed");
+        header.is_seeded = true;
+        let seed = vec![
+            EventEnvelope {
+                kind: "turn/end".into(),
+                seq: SessionSeq::try_from(0).unwrap(),
+                time: 10,
+                data: json!({ "turn": 1, "reason": { "kind": "completed" } }),
+                surface_op: None,
+                source_event_seqs: None,
+                ignorable: None,
+            },
+            EventEnvelope {
+                kind: "session/end-seed".into(),
+                seq: SessionSeq::try_from(1).unwrap(),
+                time: 10,
+                data: json!({ "inherited": true }),
+                surface_op: None,
+                source_event_seqs: None,
+                ignorable: None,
+            },
+        ];
+        let prepared = prepare_snapshot_seed_events(
+            &header,
+            seed,
+            Some(SessionLogOffset::try_from(2).unwrap()),
+            20,
+        )
+        .unwrap();
+        assert_eq!(prepared.len(), 3);
+        assert_eq!(prepared[1].data, json!({ "inherited": true }));
+        assert_eq!(prepared[2].kind, "session/end-seed");
+        assert_eq!(prepared[2].seq.get(), 2);
+        assert_eq!(prepared[2].time, 20);
+        assert_eq!(prepared[2].data, json!({ "inherited": true }));
+    }
+
+    #[test]
+    fn prepare_snapshot_seed_appends_the_ordinary_constructor_close_marker() {
+        let seed = vec![EventEnvelope {
+            kind: "turn/end".into(),
+            seq: SessionSeq::try_from(0).unwrap(),
+            time: 10,
+            data: json!({ "turn": 1, "reason": { "kind": "completed" } }),
+            surface_op: None,
+            source_event_seqs: None,
+            ignorable: None,
+        }];
+        let prepared =
+            prepare_snapshot_seed_events(&test_header("ordinary-seed"), seed, None, 20).unwrap();
+        assert_eq!(prepared.len(), 2);
+        assert_eq!(prepared[1].kind, "session/end-seed");
+        assert_eq!(prepared[1].data, json!({}));
+    }
+
+    #[test]
+    fn fork_of_fork_keeps_nested_cut_and_later_parent_appends_independent() {
+        let source = LiveSession::new(test_header("root"), vec![]).unwrap();
+        source
+            .append_many(&[
+                SessionEventInput {
+                    kind: "turn/start".into(),
+                    data: json!({ "turn": 1 }),
+                    surface_op: None,
+                    source_event_seqs: None,
+                    ignorable: None,
+                    time: None,
+                },
+                SessionEventInput {
+                    kind: "turn/end".into(),
+                    data: json!({ "turn": 1, "reason": { "kind": "completed" } }),
+                    surface_op: None,
+                    source_event_seqs: None,
+                    ignorable: None,
+                    time: None,
+                },
+            ])
+            .unwrap();
+        let child = source.fork(None, SessionId::from("child")).unwrap();
+        child
+            .append_many(&[
+                SessionEventInput {
+                    kind: "turn/start".into(),
+                    data: json!({ "turn": 2 }),
+                    surface_op: None,
+                    source_event_seqs: None,
+                    ignorable: None,
+                    time: None,
+                },
+                SessionEventInput {
+                    kind: "turn/end".into(),
+                    data: json!({ "turn": 2, "reason": { "kind": "completed" } }),
+                    surface_op: None,
+                    source_event_seqs: None,
+                    ignorable: None,
+                    time: None,
+                },
+            ])
+            .unwrap();
+        let child_prefix = child.events();
+        let child_len = child_prefix.len();
+
+        let grandchild = child.fork(None, SessionId::from("grandchild")).unwrap();
+        assert_eq!(grandchild.inherited_event_count().get() as usize, child_len);
+        let grandchild_events = grandchild.events();
+        assert_eq!(grandchild_events[..child_len], child_prefix[..]);
+        assert_eq!(grandchild_events[2].kind, "session/end-seed");
+        assert_eq!(grandchild_events[child_len].kind, "session/end-seed");
+        assert_eq!(
+            grandchild_events[child_len].data,
+            json!({ "inherited": true })
+        );
+        assert_eq!(grandchild.header().parent_session, None);
+
+        source
+            .append(SessionEventInput {
+                kind: "turn/start".into(),
+                data: json!({ "turn": 3 }),
+                surface_op: None,
+                source_event_seqs: None,
+                ignorable: None,
+                time: None,
+            })
+            .unwrap();
+        child
+            .append(SessionEventInput {
+                kind: "turn/start".into(),
+                data: json!({ "turn": 4 }),
+                surface_op: None,
+                source_event_seqs: None,
+                ignorable: None,
+                time: None,
+            })
+            .unwrap();
+        assert_eq!(grandchild.events().len(), grandchild_events.len());
+        assert_eq!(grandchild.events()[..child_len], child_prefix[..]);
+    }
+
+    #[test]
+    fn fork_seed_does_not_answer_a_tool_call_from_an_alien_top_level_result_id() {
+        let event = |kind: &str, seq: u64, data: Value, surface_op: Option<Value>| EventEnvelope {
+            kind: kind.into(),
+            seq: SessionSeq::try_from(seq).unwrap(),
+            time: 10,
+            data,
+            surface_op,
+            source_event_seqs: None,
+            ignorable: None,
+        };
+        let events = vec![
+            event("turn/start", 0, json!({ "turn": 1 }), None),
+            event("step/start", 1, json!({ "turn": 1, "step": 1 }), None),
+            event(
+                "assistant/message",
+                2,
+                json!({
+                    "turn": 1,
+                    "step": 1,
+                    "message": {
+                        "id": "a1",
+                        "role": "assistant",
+                        "source": { "kind": "model", "provider": "mock", "model": "mock" },
+                        "content": [
+                            { "type": "tool-call", "id": "tc1", "name": "bash", "arguments": "{}" },
+                            { "type": "tool-call", "id": "tc2", "name": "bash", "arguments": "{}" }
+                        ]
+                    },
+                    "stream": []
+                }),
+                Some(json!("append")),
+            ),
+            event(
+                "tool/call",
+                3,
+                json!({ "callId": "tc1", "turn": 1, "step": 1, "name": "bash", "arguments": "{}" }),
+                None,
+            ),
+            event(
+                "tool/result",
+                4,
+                json!({
+                    "callId": "tc1",
+                    "turn": 1,
+                    "step": 1,
+                    "message": { "id": "alien", "role": "tool", "content": [] }
+                }),
+                Some(json!("append")),
+            ),
+        ];
+
+        let seed = build_fork_seed_events(&events, 4).unwrap();
+        let types: Vec<_> = seed.iter().map(|event| event.kind.as_str()).collect();
+        assert_eq!(
+            types,
+            vec![
+                "turn/start",
+                "step/start",
+                "assistant/message",
+                "tool/call",
+                "tool/result",
+                "session/end-seed",
+                "tool/result",
+                "tool/result",
+                "step/end",
+                "turn/end",
+            ]
+        );
+        assert_eq!(seed[6].data["error"]["code"], TOOL_OUTCOME_UNKNOWN);
+        assert_eq!(seed[6].source_event_seqs, Some(json!([3])));
+        assert_eq!(seed[7].data["error"]["code"], TOOL_NOT_STARTED);
+        assert_eq!(seed[7].source_event_seqs, None);
+        assert_eq!(seed[9].data["reason"]["kind"], "forked");
     }
 
     #[test]

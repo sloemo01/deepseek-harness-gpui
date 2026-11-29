@@ -134,13 +134,17 @@ impl ToolCallRecovery {
             }
             "tool/result" => {
                 let append = event.surface_op.as_ref().and_then(Value::as_str) == Some("append");
+                // Oracle identity is exactly the result message's tool source.
+                // A top-level convenience/alien `callId` does not answer the
+                // assistant request; treating it as a match would suppress the
+                // conservative synthetic fork result and corrupt the branch's
+                // durable tool lifecycle.
                 let call_id = event
                     .data
                     .get("message")
                     .and_then(|m| m.get("source"))
                     .and_then(|s| s.get("callId"))
-                    .and_then(Value::as_str)
-                    .or_else(|| event.data.get("callId").and_then(Value::as_str));
+                    .and_then(Value::as_str);
                 if append && let Some(call_id) = call_id {
                     let turn = event.data.get("turn").and_then(Value::as_u64);
                     let step = event.data.get("step").and_then(Value::as_u64);
