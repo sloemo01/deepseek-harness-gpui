@@ -72,6 +72,9 @@ use dsh_boot_plugin_manager::units::u094b::manager::{
     RustOfficialCatalog,
 };
 use dsh_boot_plugin_manager::units::u094c::types::PluginFiberPhase as ManagerFiberPhase;
+use dsh_client_shortcuts::units::u144a::{
+    ShortcutPlatform, parse_shortcut_definitions, parse_shortcut_edit,
+};
 use dsh_core::events::EventEnvelope;
 use dsh_core::ids::{SessionId as CoreSessionId, SessionSeq};
 use dsh_core::session_header::{SessionHeader as CoreSessionHeader, find_inherited_event_count};
@@ -117,6 +120,10 @@ use tokio::time::MissedTickBehavior;
 use tokio_util::sync::CancellationToken as TokioCancellationToken;
 
 use crate::account_backend::AccountBackend;
+use crate::shortcuts::{
+    BrowserShortcutsBackend, MAX_SHORTCUT_DEFINITIONS, MAX_SHORTCUT_DEFINITIONS_BYTES,
+    MAX_SHORTCUT_EDIT_BYTES,
+};
 use crate::terminal::{LocalTerminalRuntime, TerminalSessionCwdMap};
 
 fn failure(code: &str, message: impl Into<String>) -> RemoteFailure {
@@ -704,6 +711,25 @@ fn encode(value: impl Serialize) -> Result<Value, RemoteFailure> {
         .map_err(|error| internal(format!("result serialization failed: {error}")))
 }
 
+/// Measure one already-decoded JSON payload without retaining a serialized
+/// copy; ingress budgets reject the value before domain structures grow.
+fn json_wire_len(value: &Value) -> usize {
+    struct Len(usize);
+    impl std::io::Write for Len {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0 = self.0.saturating_add(bytes.len());
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut len = Len(0);
+    serde_json::to_writer(&mut len, value)
+        .map(|()| len.0)
+        .unwrap_or(usize::MAX)
+}
+
 const SETTINGS_DOCUMENT_MAX_BYTES: usize = 1024 * 1024;
 const SETTINGS_RETIRED_REVISION_LIMIT: usize = 1024;
 const SETTINGS_WATCH_INTERVAL: Duration = Duration::from_millis(100);
@@ -963,7 +989,7 @@ async fn watch_settings_file(
 }
 
 impl SettingsBackend {
-    async fn open(state_root: &Path) -> Result<Self, String> {
+    pub(crate) async fn open(state_root: &Path) -> Result<Self, String> {
         let file = state_root.join("settings.json");
         let mut rows = match read_settings_document_bytes(&file).await? {
             Some(bytes) => serde_json::from_slice::<Value>(&bytes)
@@ -1953,6 +1979,7 @@ pub struct BrowserBackend {
     session_event_objects: SyncMutex<HashMap<String, u64>>,
     account: AccountBackend,
     settings: SettingsBackend,
+    shortcuts: BrowserShortcutsBackend,
     credentials: CredentialsBackend,
     home: String,
     cwd: String,
@@ -2138,6 +2165,7 @@ impl BrowserBackend {
             .map(|path| path.display().to_string())
             .unwrap_or_else(|_| "/".to_owned());
         let settings = SettingsBackend::open(state_root).await?;
+        let shortcuts = BrowserShortcutsBackend::new(settings.clone());
         let credentials = CredentialsBackend::open(state_root).await?;
         let runtime = SessionPersistenceRuntime::new(Arc::new(persistence.clone()));
         let terminals = TerminalController::new(
@@ -2230,6 +2258,7 @@ impl BrowserBackend {
             session_event_objects: SyncMutex::new(HashMap::new()),
             account,
             settings,
+            shortcuts,
             credentials,
             home,
             cwd,
@@ -4596,6 +4625,55 @@ pub fn compose_dispatcher_with_backend_and_llm(
         },
     );
 
+    register_unary(
+        &mut dispatcher,
+        "shortcuts",
+        "get",
+        vec!["definitions", "platform"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let definitions_value: Value = decode(&args, 0, "shortcut catalog")?;
+                    if json_wire_len(&definitions_value) > MAX_SHORTCUT_DEFINITIONS_BYTES
+                        || definitions_value
+                            .as_array()
+                            .is_some_and(|definitions| definitions.len() > MAX_SHORTCUT_DEFINITIONS)
+                    {
+                        return Err(bad_request("shortcut catalog exceeds the browser budget"));
+                    }
+                    let definitions =
+                        parse_shortcut_definitions(&definitions_value).map_err(bad_request)?;
+                    let platform: ShortcutPlatform = decode(&args, 1, "shortcut platform")?;
+                    encode(backend.shortcuts.get(definitions, platform).await)
+                })
+            })
+        },
+    );
+    register_unary(
+        &mut dispatcher,
+        "shortcuts",
+        "edit",
+        vec!["edit", "revision", "platform"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let edit_value: Value = decode(&args, 0, "shortcut edit")?;
+                    if json_wire_len(&edit_value) > MAX_SHORTCUT_EDIT_BYTES {
+                        return Err(bad_request("shortcut edit exceeds the browser budget"));
+                    }
+                    let edit = parse_shortcut_edit(&edit_value).map_err(bad_request)?;
+                    let revision: String = decode(&args, 1, "shortcut revision")?;
+                    let platform: ShortcutPlatform = decode(&args, 2, "shortcut platform")?;
+                    encode(backend.shortcuts.edit(edit, revision, platform).await)
+                })
+            })
+        },
+    );
+
     register_unary(&mut dispatcher, "credentials", "describe", vec!["refs"], {
         let controller = controller.clone();
         Arc::new(move |args, _invocation| {
@@ -5412,18 +5490,176 @@ mod tests {
         let _ = std::fs::remove_dir_all(work);
     }
 
-    fn remote_request(
+    fn remote_namespace_request(
+        namespace: &str,
         method: &str,
         args: Value,
     ) -> dsh_api_gateway::units::u001::types::InvokeRemoteRequest {
         dsh_api_gateway::units::u001::types::InvokeRemoteRequest {
-            namespace: "terminal".into(),
+            namespace: namespace.into(),
             method: method.into(),
             args: args.as_object().expect("object args").clone(),
             uplink_window: None,
             peer: dsh_api_gateway::units::u001::types::PeerScope::owner(),
             signal: None,
         }
+    }
+
+    fn remote_request(
+        method: &str,
+        args: Value,
+    ) -> dsh_api_gateway::units::u001::types::InvokeRemoteRequest {
+        remote_namespace_request("terminal", method, args)
+    }
+
+    fn shortcut_request(
+        method: &str,
+        args: Value,
+    ) -> dsh_api_gateway::units::u001::types::InvokeRemoteRequest {
+        remote_namespace_request("shortcuts", method, args)
+    }
+
+    fn shortcut_test_definitions() -> Value {
+        json!([{
+            "id": "shortcuts.open",
+            "defaults": {
+                "web:macos": {"code": "Slash", "modifiers": ["primary"]}
+            }
+        }])
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn shortcuts_dispatcher_round_trips_update_reset_and_reset_all_through_settings() {
+        let root = test_root();
+        let backend = BrowserBackend::open(&root).await.expect("open backend");
+        let dispatcher = compose_dispatcher_with_backend(backend);
+        let definitions = shortcut_test_definitions();
+
+        let initial = dispatcher
+            .invoke(shortcut_request(
+                "get",
+                json!({"definitions": definitions, "platform": "macos"}),
+            ))
+            .await
+            .expect("shortcuts/get dispatches");
+        assert_eq!(initial["status"], "ready");
+        assert_eq!(initial["usingDefaults"], true);
+        assert_eq!(initial["document"]["profiles"], json!({}));
+
+        let saved = dispatcher
+            .invoke(shortcut_request(
+                "edit",
+                json!({
+                    "edit": {
+                        "type": "set",
+                        "id": "shortcuts.open",
+                        "binding": {"code": "KeyK", "modifiers": ["primary", "shift"]}
+                    },
+                    "revision": initial["revision"],
+                    "platform": "macos"
+                }),
+            ))
+            .await
+            .expect("shortcuts/edit set dispatches");
+        assert_eq!(saved["status"], "saved");
+        assert!(
+            saved.get("issue").is_none() && saved.get("conflicts").is_none(),
+            "successful saves keep the oracle's optional fields absent: {saved}"
+        );
+        assert_eq!(
+            saved["snapshot"]["document"]["profiles"]["web:macos"]["shortcuts.open"]["code"],
+            "KeyK"
+        );
+
+        let settings_text = tokio::fs::read_to_string(root.join("settings.json"))
+            .await
+            .expect("settings document persisted");
+        let settings: Value = serde_json::from_str(&settings_text).expect("settings json");
+        assert_eq!(
+            settings["shortcuts"]["value"]["profiles"]["web:macos"]["shortcuts.open"]["code"],
+            "KeyK",
+            "shortcut write must be backed by settings storage: {settings_text}"
+        );
+
+        let reread = dispatcher
+            .invoke(shortcut_request(
+                "get",
+                json!({"definitions": shortcut_test_definitions(), "platform": "macos"}),
+            ))
+            .await
+            .expect("shortcut round-trip read dispatches");
+        assert_eq!(reread["usingDefaults"], false);
+        assert_eq!(
+            reread["document"]["profiles"]["web:macos"]["shortcuts.open"]["code"],
+            "KeyK"
+        );
+
+        let reset = dispatcher
+            .invoke(shortcut_request(
+                "edit",
+                json!({
+                    "edit": {"type": "reset", "id": "shortcuts.open"},
+                    "revision": reread["revision"],
+                    "platform": "macos"
+                }),
+            ))
+            .await
+            .expect("shortcut reset dispatches");
+        assert_eq!(reset["status"], "saved");
+        assert_eq!(
+            reset["snapshot"]["document"]["profiles"]["web:macos"],
+            json!({})
+        );
+
+        let stale = dispatcher
+            .invoke(shortcut_request(
+                "edit",
+                json!({
+                    "edit": {"type": "reset", "id": "shortcuts.open"},
+                    "revision": reread["revision"],
+                    "platform": "macos"
+                }),
+            ))
+            .await
+            .expect("stale shortcut edit still returns a business result");
+        assert_eq!(stale["status"], "stale");
+
+        let saved_again = dispatcher
+            .invoke(shortcut_request(
+                "edit",
+                json!({
+                    "edit": {
+                        "type": "set",
+                        "id": "shortcuts.open",
+                        "binding": {"code": "KeyK", "modifiers": ["primary", "shift"]}
+                    },
+                    "revision": reset["snapshot"]["revision"],
+                    "platform": "macos"
+                }),
+            ))
+            .await
+            .expect("shortcut second set dispatches");
+        assert_eq!(
+            saved_again["status"], "saved",
+            "a save revision must remain usable after the settings-backed reread"
+        );
+        let reset_all = dispatcher
+            .invoke(shortcut_request(
+                "edit",
+                json!({
+                    "edit": {"type": "reset-all"},
+                    "revision": saved_again["snapshot"]["revision"],
+                    "platform": "macos"
+                }),
+            ))
+            .await
+            .expect("shortcut reset-all dispatches");
+        assert_eq!(reset_all["status"], "saved");
+        assert_eq!(
+            reset_all["snapshot"]["document"]["profiles"]["web:macos"],
+            json!({})
+        );
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[tokio::test]
