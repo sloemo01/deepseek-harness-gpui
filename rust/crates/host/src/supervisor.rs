@@ -292,6 +292,13 @@ impl HostProcess {
         self.shared.platform_session.subscribe()
     }
 
+    /// Bounded diagnostic bytes retained from the child stderr pipe. The snapshot
+    /// is process-local validation evidence; production behavior never depends on it.
+    pub fn stderr_snapshot(&self) -> String {
+        let state = self.shared.state.lock().unwrap();
+        String::from_utf8_lossy(&state.stderr).into_owned()
+    }
+
     /// Ask what quitting now would interrupt; failures mean "ask before quitting".
     pub async fn inspect_quit(&self) -> Result<QuitInspection, HostFailure> {
         match self

@@ -9,10 +9,14 @@ use crate::desktop_remote::{install_authorization_remote, install_desktop_remote
 use crate::runtime_boot::{
     RuntimeBoot, RuntimeBootOptions, boot_profile, discover_install_directory, harness_home,
 };
+use dsh_client_connection::{
+    ConnectionAuthentication, HostAuthenticationProvider, HostAuthenticationRegistration, HostPeer,
+};
+use dsh_client_connection_trust::ConnectionTrustRequest;
 use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
 use dsh_host::{
     HostOptions, HostState,
-    authentication::DesktopAdmission,
+    authentication::{DesktopAdmission, DesktopSecret},
     control::{self, HostEvent, ShellMessage},
     rpc::RpcRouter,
     serve_until,
@@ -36,6 +40,53 @@ impl Events {
     async fn send(&self, event: HostEvent) -> Result<(), control::FrameError> {
         control::write_frame(&mut *self.0.lock().await, &event.encode()).await
     }
+}
+
+/// Oracle `host-authentication-desktop`: one owner Peer admitted by the
+/// private startup credential. The registration is one bounded host-lifetime
+/// entry; requests never allocate additional provider or Peer state.
+struct DesktopAuthenticationProvider {
+    secret: DesktopSecret,
+    peer: Arc<HostPeer>,
+}
+
+impl DesktopAuthenticationProvider {
+    fn new(secret: DesktopSecret) -> Self {
+        Self {
+            secret,
+            peer: Arc::new(HostPeer::owner(
+                dsh_client_connection::units::u139b::ConnectionInteractions::Answer,
+            )),
+        }
+    }
+}
+
+impl HostAuthenticationProvider for DesktopAuthenticationProvider {
+    fn authenticate(
+        &self,
+        request: &ConnectionTrustRequest,
+    ) -> Result<Option<Arc<HostPeer>>, String> {
+        Ok(request
+            .header("cookie")
+            .filter(|cookie| self.secret.matches_cookie_header(cookie))
+            .map(|_| self.peer.clone()))
+    }
+}
+
+fn install_desktop_authentication(
+    runtime: &RuntimeBoot,
+    secret: &DesktopSecret,
+) -> anyhow::Result<HostAuthenticationRegistration> {
+    let authentication = runtime
+        .booted
+        .runtime
+        .get::<ConnectionAuthentication>("connection.authentication")
+        .ok_or_else(|| {
+            anyhow::anyhow!(
+                "desktop profile composition provides no `connection.authentication` service"
+            )
+        })?;
+    Ok(authentication.register(Arc::new(DesktopAuthenticationProvider::new(secret.clone()))))
 }
 
 fn boot_options(
@@ -163,6 +214,30 @@ pub async fn run(
     }
     runtime.log_composition_diff();
 
+    // Oracle order: after the Web application composition boots and before
+    // readiness is published, desktop-host installs its private authentication
+    // provider into the composition's ordinary Connection authentication
+    // registry. The `/api` webserver route consults that registry before the
+    // native unary fallback, so transport-level admission alone cannot admit
+    // shell traffic.
+    let _desktop_authentication_registration =
+        match install_desktop_authentication(&runtime, &secret) {
+            Ok(registration) => registration,
+            Err(error) => {
+                runtime.mark_transport_failed();
+                let message =
+                    format!("dsh desktop host authentication composition failed: {error:#}");
+                runtime.shutdown().await;
+                events
+                    .send(HostEvent::Fatal {
+                        message,
+                        diagnostic: None,
+                    })
+                    .await?;
+                return Ok(ExitCode::FAILURE);
+            }
+        };
+
     let admission = DesktopAdmission::new(secret, DESKTOP_PEER.into());
     let mut router = RpcRouter::new(Arc::new(admission));
     let llm_runtime = runtime.booted.runtime.get::<LlmRuntime>("llm");
@@ -185,10 +260,11 @@ pub async fn run(
     // The pi-ai plugin publishes its volatile-settings control at activation;
     // the composition root owns forwarding the settings document's `llm-pi-ai`
     // section into it, exactly the oracle's settings-driven volatile pipeline.
-    let pi_ai_control = runtime
-        .booted
-        .runtime
-        .get::<dsh_llm_llm::units::u085c::runtime::VolatileSettingsSink>("llmPiAiControl");
+    let pi_ai_control =
+        runtime
+            .booted
+            .runtime
+            .get::<dsh_llm_llm::units::u085c::runtime::VolatileSettingsSink>("llmPiAiControl");
     let gateway = match install_desktop_remote(
         &mut router,
         &backend_state_root,
@@ -257,10 +333,19 @@ pub async fn run(
         .booted
         .runtime
         .get::<dsh_host_webserver::units::u007c::WebServer>("webServer");
-    let state = Arc::new(match host_webserver.clone() {
+    let composition_gateway = runtime
+        .booted
+        .runtime
+        .get::<dsh_api_gateway::TypertGateway>("typertGateway");
+    let state = match host_webserver.clone() {
         Some(webserver) => HostState::new(router).with_webserver(webserver),
         None => HostState::new(router),
-    });
+    };
+    let state = match composition_gateway {
+        Some(gateway) => state.with_composition_gateway(gateway),
+        None => state,
+    };
+    let state = Arc::new(state);
     let (stop, stopped) = oneshot::channel::<()>();
     let server = tokio::spawn(serve_until(
         HostOptions::desktop(),
@@ -451,5 +536,56 @@ async fn next_message(
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cookie_request(cookie: &str) -> ConnectionTrustRequest {
+        let mut request = ConnectionTrustRequest::default();
+        request.headers.insert("cookie".into(), cookie.to_owned());
+        request
+    }
+
+    #[test]
+    fn desktop_authentication_provider_accepts_only_the_startup_cookie() {
+        let secret = DesktopSecret::generate().unwrap();
+        let other = DesktopSecret::generate().unwrap();
+        let provider = DesktopAuthenticationProvider::new(secret.clone());
+
+        let admitted = provider
+            .authenticate(&cookie_request(&secret.cookie()))
+            .unwrap();
+        assert!(admitted.is_some());
+        assert!(
+            provider
+                .authenticate(&cookie_request(&format!("theme=dark; {}", secret.cookie())))
+                .unwrap()
+                .is_some()
+        );
+        assert!(
+            provider
+                .authenticate(&cookie_request(&other.cookie()))
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            provider
+                .authenticate(&cookie_request(&format!(
+                    "{}; {}",
+                    secret.cookie(),
+                    secret.cookie()
+                )))
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            provider
+                .authenticate(&ConnectionTrustRequest::default())
+                .unwrap()
+                .is_none()
+        );
     }
 }

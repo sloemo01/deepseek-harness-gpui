@@ -89,6 +89,9 @@ mod server {
         /// Host-native route matches dispatch through its route tables — the
         /// oracle's single listener serving both Host and plugin routes.
         pub(crate) webserver: Option<Arc<dsh_host_webserver::units::u007c::WebServer>>,
+        /// The composition-owned unary Gateway, when one booted. Native desktop
+        /// endpoints remain only a fallback for routes this service does not claim.
+        pub(crate) composition_gateway: Option<Arc<dsh_api_gateway::TypertGateway>>,
     }
 
     impl HostState {
@@ -97,6 +100,7 @@ mod server {
                 remote,
                 lifecycle: Lifecycle::default(),
                 webserver: None,
+                composition_gateway: None,
             }
         }
 
@@ -113,6 +117,19 @@ mod server {
         /// The `webServer` service socket dispatch consults, when bound.
         pub fn webserver(&self) -> Option<&Arc<dsh_host_webserver::units::u007c::WebServer>> {
             self.webserver.as_ref()
+        }
+
+        /// Bind the composition's unary Gateway for ownership-aware `/api` fallback.
+        pub fn with_composition_gateway(
+            mut self,
+            gateway: Arc<dsh_api_gateway::TypertGateway>,
+        ) -> Self {
+            self.composition_gateway = Some(gateway);
+            self
+        }
+
+        pub(crate) fn composition_gateway(&self) -> Option<&Arc<dsh_api_gateway::TypertGateway>> {
+            self.composition_gateway.as_ref()
         }
 
         pub fn lifecycle(&self) -> &Lifecycle {
@@ -363,8 +380,8 @@ mod server {
                 headers,
                 body,
                 signal: None,
-            remote_addr: None,
-            local_addr: None,
+                remote_addr: None,
+                local_addr: None,
             })
             .await;
         let status = axum::http::StatusCode::from_u16(response.status)

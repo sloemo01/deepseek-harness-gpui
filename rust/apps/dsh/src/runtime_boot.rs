@@ -25,20 +25,22 @@ use dsh_boot_plugin_manager::units::u094c::tools::PluginManagerToolNativeFactory
 use dsh_cordis::js_bridge::{
     EvalScope, JsBridge, JsCompatFacade, JsHostServiceHandler, NodeJsBridge, NodeJsBridgeConfig,
 };
-use dsh_cordis::{Context as CordisContext, EVENT_PLANE_SERVICE_KEY, EventPlane, Plugin, WeakServices};
+use dsh_cordis::{
+    Context as CordisContext, EVENT_PLANE_SERVICE_KEY, EventPlane, Plugin, WeakServices,
+};
 use dsh_core::events::EventEnvelope;
 use dsh_core::ids::SessionId;
 use dsh_core::session_header::SessionHeader;
-use dsh_core_session::units::u023a::{LiveSession, SessionStore};
-use dsh_session_session_persistence::{
-    ParentForkSource, SessionAccess, SessionHandle, SessionPersistenceCreateOptions,
-    SessionPersistenceService,
-};
 use dsh_core_agent::LiveAgentRegistry;
+use dsh_core_session::units::u023a::{LiveSession, SessionStore};
 use dsh_credentials_credentials::units::u007a::{CredentialKey, CredentialProvider, CredentialRef};
 use dsh_interaction_user_approval::units::u009c::{ApprovalService, JsApprovalBridgeHandler};
 use dsh_llm_llm_pi_ai::units::u084a::auth::HarnessCredentialService;
 use dsh_prelude::anyhow::{Context as _, Result, anyhow, ensure};
+use dsh_session_session_persistence::{
+    ParentForkSource, SessionAccess, SessionHandle, SessionPersistenceCreateOptions,
+    SessionPersistenceService,
+};
 use dsh_settings_settings::units::u041a::{
     PresentationDisposer, PresentationOwner, SettingsDescribeOptions, SettingsForms,
     SettingsPresentation,
@@ -1004,10 +1006,16 @@ export async function resolve(specifier, context, nextResolve) {
     Ok(path)
 }
 
-fn bridge_with_loader(loader: Option<&Path>) -> Arc<NodeJsBridge> {
+fn bridge_with_loader(loader: Option<&Path>, expose_internals: bool) -> Arc<NodeJsBridge> {
     let mut config = NodeJsBridgeConfig::default();
     if let Some(node) = std::env::var_os("DSH_NODE_EXECUTABLE").filter(|value| !value.is_empty()) {
         config.node_bin = PathBuf::from(node);
+    }
+    if expose_internals {
+        // The oracle desktop shell launches its Host Node process with
+        // `--expose-internals`; legacy Host plugins run in this worker and
+        // observe the same module-system capability there.
+        config.node_args.push("--expose-internals".into());
     }
     if let Some(loader) = loader {
         config.node_args.push("--experimental-loader".into());
@@ -1018,7 +1026,7 @@ fn bridge_with_loader(loader: Option<&Path>) -> Arc<NodeJsBridge> {
 
 #[cfg(test)]
 fn bridge() -> Arc<NodeJsBridge> {
-    bridge_with_loader(None)
+    bridge_with_loader(None, false)
 }
 
 /// Compose and activate one profile. Startup failure is loud and the partially
@@ -1104,7 +1112,8 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         .map(|entry| (entry.name.clone(), entry.package_dir.clone()))
         .collect();
     let resolution_loader = write_resolution_loader(&options.home, &resolution)?;
-    let node_bridge = bridge_with_loader(Some(&resolution_loader));
+    let node_bridge =
+        bridge_with_loader(Some(&resolution_loader), options.profile_name == "desktop");
     let bridge: Arc<dyn JsBridge> = node_bridge.clone();
     let facade = JsCompatFacade::new(bridge.clone());
     let host_agent_plane_slot = Arc::new(Mutex::new(None));
@@ -1666,7 +1675,6 @@ fn live_session_facts(sessions: &SessionStore) -> dsh_prelude::serde_json::Value
     )
 }
 
-
 async fn wait_for_service<T>(slot: &Arc<Mutex<Option<Arc<T>>>>) -> Option<Arc<T>> {
     for _ in 0..1000 {
         if let Some(service) = slot.lock().expect("js host service slot poisoned").clone() {
@@ -2097,7 +2105,7 @@ impl JsRuntimeHostServiceHandler {
                     other => {
                         return Err(format!(
                             "sessionPersistence open access must be read or write, got {other}"
-                        ))
+                        ));
                     }
                 };
                 let handle = persistence
@@ -2130,7 +2138,10 @@ impl JsRuntimeHostServiceHandler {
                         .and_then(Value::as_u64)
                         .ok_or_else(|| "fork source requires an end seq".to_owned())?;
                     let events: Vec<EventEnvelope> = dsh_prelude::serde_json::from_value(
-                        parent.get("events").cloned().unwrap_or(Value::Array(vec![])),
+                        parent
+                            .get("events")
+                            .cloned()
+                            .unwrap_or(Value::Array(vec![])),
                     )
                     .map_err(|error| format!("invalid fork event projection: {error}"))?;
                     options.parent_source = Some(ParentForkSource {
@@ -2203,7 +2214,10 @@ impl JsRuntimeHostServiceHandler {
                     }
                     "append" => {
                         let events: Vec<EventEnvelope> = dsh_prelude::serde_json::from_value(
-                            params.get("events").cloned().unwrap_or(Value::Array(vec![])),
+                            params
+                                .get("events")
+                                .cloned()
+                                .unwrap_or(Value::Array(vec![])),
                         )
                         .map_err(|error| format!("invalid append event projection: {error}"))?;
                         guard
@@ -2447,13 +2461,14 @@ impl Plugin for RuntimeServicesCapture {
                     let plane = plane.clone();
                     for event in ["session/created", "session/disposed"] {
                         let push = push.clone();
-                        if let Err(error) = plane
-                            .event::<LiveSession>(event)
-                            .on(&activation, false, move |_session: &LiveSession| {
+                        if let Err(error) = plane.event::<LiveSession>(event).on(
+                            &activation,
+                            false,
+                            move |_session: &LiveSession| {
                                 push();
                                 Ok(())
-                            })
-                        {
+                            },
+                        ) {
                             tracing::warn!(event, error = %error, "session mirror listener registration failed");
                         }
                     }
@@ -2461,7 +2476,9 @@ impl Plugin for RuntimeServicesCapture {
                 }
                 tokio::time::sleep(Duration::from_millis(50)).await;
             }
-            tracing::warn!("session mirror wiring timed out: event plane or session store never appeared");
+            tracing::warn!(
+                "session mirror wiring timed out: event plane or session store never appeared"
+            );
         });
         Ok(())
     }

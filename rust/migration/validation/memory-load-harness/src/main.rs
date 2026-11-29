@@ -472,6 +472,7 @@ fn report_json(
     endpoints: &[(&'static str, Value)],
     passed: bool,
     log_path: &Path,
+    host_stderr_tail: &str,
 ) -> String {
     let sample_rows = samples
         .iter()
@@ -508,7 +509,7 @@ fn report_json(
         .collect::<Vec<_>>()
         .join(",");
     format!(
-        "{{\"passed\":{},\"hostBinary\":{},\"runtimeDir\":{},\"instanceDir\":{},\"logPath\":{},\"measurementSecs\":{},\"measureOnly\":{},\"unary\":{{\"requests\":{},\"transportErrors\":{},\"applicationErrors\":{},\"responseBytes\":{},\"endpoints\":[{}]}},\"activation\":{{\"patchWrites\":{},\"enableActivations\":{},\"targetPluginId\":{},\"targetPluginName\":{}}},\"samples\":[{}],\"checks\":[{}]}}\n",
+        "{{\"passed\":{},\"hostBinary\":{},\"runtimeDir\":{},\"instanceDir\":{},\"logPath\":{},\"measurementSecs\":{},\"measureOnly\":{},\"unary\":{{\"requests\":{},\"transportErrors\":{},\"applicationErrors\":{},\"responseBytes\":{},\"endpoints\":[{}]}},\"activation\":{{\"patchWrites\":{},\"enableActivations\":{},\"targetPluginId\":{},\"targetPluginName\":{}}},\"samples\":[{}],\"checks\":[{}],\"hostStderrTail\":{}}}\n",
         passed,
         json_string(&config.host_binary.display().to_string()),
         json_string(&config.runtime_dir.display().to_string()),
@@ -526,7 +527,8 @@ fn report_json(
         json_string(TARGET_PLUGIN_ID),
         json_string(TARGET_PLUGIN_NAME),
         sample_rows,
-        check_rows
+        check_rows,
+        json_string(host_stderr_tail)
     )
 }
 
@@ -603,16 +605,20 @@ async fn run(config: LoadConfig) -> Result<(String, bool)> {
             Err(error) => probe_details.push(format!("{endpoint}: {error}")),
         }
     }
-    ensure!(
-        endpoints
+    if !(endpoints
+        .iter()
+        .any(|(endpoint, _)| *endpoint == "settings/describe")
+        && endpoints
             .iter()
-            .any(|(endpoint, _)| *endpoint == "settings/describe")
-            && endpoints
-                .iter()
-                .any(|(endpoint, _)| *endpoint == "session/list"),
-        "required unary probes failed: {}",
-        probe_details.join("; ")
-    );
+            .any(|(endpoint, _)| *endpoint == "session/list"))
+    {
+        let _ = host.stop(false).await;
+        bail!(
+            "required unary probes failed: {}\nhost stderr (bounded):\n{}",
+            probe_details.join("; "),
+            host.stderr_snapshot()
+        );
+    }
 
     let stop = Arc::new(AtomicBool::new(false));
     let totals = Arc::new(UnaryTotals {
@@ -817,6 +823,17 @@ async fn run(config: LoadConfig) -> Result<(String, bool)> {
         ));
     }
     let passed = checks.iter().all(|(_, passed, _)| *passed);
+    // Bounded tail of the Host stderr pipe: activation evidence for reviewers.
+    // Production behavior never depends on these retained diagnostics bytes.
+    let stderr = host.stderr_snapshot();
+    let stderr_tail: String = stderr
+        .chars()
+        .rev()
+        .take(6000)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
     let report = report_json(
         &config,
         &samples,
@@ -827,6 +844,7 @@ async fn run(config: LoadConfig) -> Result<(String, bool)> {
         endpoints.as_slice(),
         passed,
         &log_path,
+        &stderr_tail,
     );
     fs::write(&log_path, &report).with_context(|| format!("write {}", log_path.display()))?;
     Ok((report, passed))

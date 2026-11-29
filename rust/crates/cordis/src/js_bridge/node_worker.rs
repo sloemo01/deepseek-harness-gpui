@@ -5627,9 +5627,52 @@ function markBridgeActivationDisposed(activationId) {
   entry.fiber.uid = null;
 }
 
+// Oracle vendor/loader/src/internal.ts `requireInternal`: `--expose-internals`
+// first, then the builtin addon. Both paths are single lookups; nothing is
+// retained per call.
+function requireNodeInternal(id) {
+  const require = createRequire(import.meta.url);
+  if (process.execArgv.includes('--expose-internals')) {
+    try {
+      return require(id);
+    } catch {
+      // Some internals stay private under --expose-internals; the addon owns them.
+    }
+  }
+  try {
+    return require('node-addon-require-builtin').requireBuiltin(id);
+  } catch {
+    // Without the addon the caller reports the missing interface.
+  }
+}
+
+let cachedNodeModuleLoader;
+// Oracle `ModuleLoader.fromInternal`: shape is classified by which module-job
+// API the loader owns, never by the Node version. The result is one cached
+// process-lifetime reference to Node's own loader object.
+function nodeModuleLoaderFromInternal() {
+  if (cachedNodeModuleLoader) return cachedNodeModuleLoader;
+  const [major] = process.versions.node.split('.').map(Number);
+  if (major < 22) return undefined;
+  const raw = requireNodeInternal('internal/modules/esm/loader')?.getOrInitializeCascadedLoader();
+  if (!raw) return undefined;
+  const version = typeof raw.getOrCreateModuleJob === 'function'
+    ? 'v2'
+    : typeof raw.getModuleJobForImport === 'function'
+      ? 'v1'
+      : undefined;
+  if (!version) return undefined;
+  cachedNodeModuleLoader = Object.assign(raw, { version });
+  return cachedNodeModuleLoader;
+}
+
 function makeBridgeLoaderProjection() {
   return {
     name: 'loader',
+    // Oracle vendor/loader `public internal = ModuleLoader.fromInternal()`:
+    // one eager process-lifetime lookup; undefined exactly when internals are
+    // unreachable, so consumers take their documented no-internals path.
+    internal: nodeModuleLoaderFromInternal(),
     envData: Object.create(null),
     builtins: Object.create(null),
     *entries() {
