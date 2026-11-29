@@ -421,8 +421,8 @@ fn overlay_npm_closure(
 ) -> Result<()> {
     let scope_dir = closure_root.join("node_modules/@deepseek-ai");
     let mut packages = Vec::new();
-    let entries = std::fs::read_dir(&scope_dir)
-        .with_context(|| format!("read {}", scope_dir.display()))?;
+    let entries =
+        std::fs::read_dir(&scope_dir).with_context(|| format!("read {}", scope_dir.display()))?;
     for entry in entries {
         let entry = entry?;
         let package_dir = entry.path();
@@ -482,8 +482,7 @@ fn ensure_npm_closure(home: &Path) -> Result<Option<PathBuf>> {
         std::fs::remove_dir_all(&staging)
             .with_context(|| format!("remove stale {}", staging.display()))?;
     }
-    std::fs::create_dir_all(&staging)
-        .with_context(|| format!("create {}", staging.display()))?;
+    std::fs::create_dir_all(&staging).with_context(|| format!("create {}", staging.display()))?;
     tracing::info!(
         version = version.as_str(),
         "profile boot: materializing npm product closure"
@@ -513,13 +512,8 @@ fn ensure_npm_closure(home: &Path) -> Result<Option<PathBuf>> {
         std::fs::remove_dir_all(&closure_root)
             .with_context(|| format!("remove {}", closure_root.display()))?;
     }
-    std::fs::rename(&staging, &closure_root).with_context(|| {
-        format!(
-            "rename {} to {}",
-            staging.display(),
-            closure_root.display()
-        )
-    })?;
+    std::fs::rename(&staging, &closure_root)
+        .with_context(|| format!("rename {} to {}", staging.display(), closure_root.display()))?;
     tracing::info!("profile boot: npm product closure materialized");
     Ok(Some(closure_root))
 }
@@ -856,8 +850,7 @@ registerHooks({ resolve });
 "#.replace("__RUNTIME_RESOLUTION_JSON__", &resolution_json);
     let path = home.join("legacy-runtime-resolution-loader.mjs");
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)
-            .with_context(|| format!("create {}", parent.display()))?;
+        std::fs::create_dir_all(parent).with_context(|| format!("create {}", parent.display()))?;
     }
     std::fs::write(&path, source).with_context(|| format!("write {}", path.display()))?;
     Ok(path)

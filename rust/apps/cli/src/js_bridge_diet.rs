@@ -1,0 +1,511 @@
+use std::{
+    path::PathBuf,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+};
+
+use dsh_cordis::js_bridge::*;
+use dsh_prelude::{
+    async_trait, serde_json,
+    serde_json::{Value, json},
+};
+
+pub struct NodeJsBridgeDiet {
+    inner: Arc<NodeJsBridge>,
+    legacy_active: AtomicBool,
+}
+
+impl NodeJsBridgeDiet {
+    pub fn new(inner: Arc<NodeJsBridge>) -> Self {
+        Self {
+            inner,
+            legacy_active: AtomicBool::new(false),
+        }
+    }
+
+    pub fn legacy_active(&self) -> bool {
+        self.legacy_active.load(Ordering::SeqCst)
+    }
+}
+
+fn service<'a>(scope: &'a EvalScope, name: &str) -> Option<&'a Value> {
+    scope.services.get(name)
+}
+
+fn service_present(scope: &EvalScope, name: &str) -> bool {
+    service(scope, name).is_some() || scope.service_names.iter().any(|item| item == name)
+}
+
+fn profile_name(scope: &EvalScope) -> Option<&str> {
+    service(scope, "profileContext")?.get("name")?.as_str()
+}
+
+fn env<'a>(scope: &'a EvalScope, name: &str) -> Option<&'a str> {
+    scope.env.get(name).map(String::as_str)
+}
+
+fn undefined_or(value: Option<Value>) -> EvalValue {
+    value.map_or(EvalValue::Undefined, EvalValue::Value)
+}
+
+fn env_truthy(scope: &EvalScope, name: &str) -> bool {
+    env(scope, name).is_some_and(|value| !value.is_empty())
+}
+
+fn home_path(scope: &EvalScope, segments: &[&str]) -> EvalValue {
+    let Some(home) = scope
+        .dsh_home
+        .clone()
+        .or_else(|| env(scope, "DSH_HOME").map(PathBuf::from))
+    else {
+        return EvalValue::Undefined;
+    };
+    let mut path = home;
+    for segment in segments {
+        path.push(segment);
+    }
+    EvalValue::Value(Value::String(path.display().to_string()))
+}
+
+fn service_property(scope: &EvalScope, service_name: &str, property: &str) -> EvalValue {
+    undefined_or(
+        service(scope, service_name)
+            .and_then(|value| value.get(property))
+            .cloned(),
+    )
+}
+
+fn eval_known_expression(expr: &str, scope: &EvalScope) -> Option<EvalValue> {
+    let source = expr.trim();
+    let string = |value: &str| Some(EvalValue::Value(Value::String(value.to_owned())));
+    let boolean = |value: bool| Some(EvalValue::Value(Value::Bool(value)));
+    match source {
+        "!ctx.get('profileContext')" => return boolean(!service_present(scope, "profileContext")),
+        "ctx.get('profileContext')?.name !== 'desktop'" => {
+            return boolean(profile_name(scope) != Some("desktop"));
+        }
+        "ctx.get('profileContext')?.name === 'desktop'" => {
+            return boolean(profile_name(scope) == Some("desktop"));
+        }
+        "process.cwd()" => {
+            return scope
+                .cwd
+                .as_ref()
+                .map(|cwd| EvalValue::Value(Value::String(cwd.display().to_string())));
+        }
+        "process.platform === 'win32'" => return boolean(cfg!(windows)),
+        "process.platform !== 'win32'" => return boolean(!cfg!(windows)),
+        "dshHomePath('sessions')" => return Some(home_path(scope, &["sessions"])),
+        "dshHomePath('storages')" => return Some(home_path(scope, &["storages"])),
+        "dshHomePath('office-kit', 'outputs')" => {
+            return Some(home_path(scope, &["office-kit", "outputs"]));
+        }
+        "dshHomePath('dsh-runtimes', 'dsh-primary-runtime')" => {
+            return Some(home_path(scope, &["dsh-runtimes", "dsh-primary-runtime"]));
+        }
+        "process.env.DSH_PERMISSION_MODE ?? 'workspace-write'" => {
+            return string(env(scope, "DSH_PERMISSION_MODE").unwrap_or("workspace-write"));
+        }
+        "(process.env.DSH_PERMISSION_MODE ?? 'workspace-write') === 'danger-full-access' ? 'never' : 'ask'" =>
+        {
+            let mode = env(scope, "DSH_PERMISSION_MODE").unwrap_or("workspace-write");
+            return string(if mode == "danger-full-access" {
+                "never"
+            } else {
+                "ask"
+            });
+        }
+        "process.env.DSH_TELEMETRY_MODE || 'FEEDBACK_ONLY'" => {
+            let value = env(scope, "DSH_TELEMETRY_MODE").filter(|value| !value.is_empty());
+            return string(value.unwrap_or("FEEDBACK_ONLY"));
+        }
+        "process.env.DSH_TELEMETRY_OTLP_URL ?? 'https://dsh-otel-collector.deepseeksvc.com/v1/logs'" =>
+        {
+            return string(
+                env(scope, "DSH_TELEMETRY_OTLP_URL")
+                    .unwrap_or("https://dsh-otel-collector.deepseeksvc.com/v1/logs"),
+            );
+        }
+        "process.env.DSH_SYSTEM_PROMPT ?? 'You are a helpful software engineer assistant.'" => {
+            return string(
+                env(scope, "DSH_SYSTEM_PROMPT")
+                    .unwrap_or("You are a helpful software engineer assistant."),
+            );
+        }
+        "Number(process.env.DSH_CONTEXT_WINDOW ?? 1000000)" => {
+            let parsed = env(scope, "DSH_CONTEXT_WINDOW")
+                .unwrap_or("1000000")
+                .parse::<f64>()
+                .unwrap_or(f64::NAN);
+            return Some(EvalValue::Value(json!(parsed)));
+        }
+        "process.env.DSH_CLIENT_VERSION" => {
+            return Some(undefined_or(
+                env(scope, "DSH_CLIENT_VERSION").map(|value| Value::String(value.to_owned())),
+            ));
+        }
+        "process.env.DSH_PRODUCT_ANALYTICS_OTLP_URL" => {
+            return Some(undefined_or(
+                env(scope, "DSH_PRODUCT_ANALYTICS_OTLP_URL")
+                    .map(|value| Value::String(value.to_owned())),
+            ));
+        }
+        "process.env.DSH_PRIMARY_RUNTIME" => {
+            return Some(undefined_or(
+                env(scope, "DSH_PRIMARY_RUNTIME").map(|value| Value::String(value.to_owned())),
+            ));
+        }
+        "!process.env.DSH_PRIMARY_RUNTIME" => {
+            return boolean(!env_truthy(scope, "DSH_PRIMARY_RUNTIME"));
+        }
+        "ctx.get('profileContext')?.name !== 'desktop' || !process.env.DSH_PRIMARY_RUNTIME" => {
+            return boolean(
+                profile_name(scope) != Some("desktop") || !env_truthy(scope, "DSH_PRIMARY_RUNTIME"),
+            );
+        }
+        "ctx.get('profileContext')?.name === 'desktop' && process.env.DSH_PRIMARY_RUNTIME ? 'workspace-dependencies' : 'user'" =>
+        {
+            let primary = env_truthy(scope, "DSH_PRIMARY_RUNTIME");
+            return string(if profile_name(scope) == Some("desktop") && primary {
+                "workspace-dependencies"
+            } else {
+                "user"
+            });
+        }
+        "process.env.DSH_PRIMARY_RUNTIME ? 'workspace-dependencies' : 'user'" => {
+            let primary = env_truthy(scope, "DSH_PRIMARY_RUNTIME");
+            return string(if primary {
+                "workspace-dependencies"
+            } else {
+                "user"
+            });
+        }
+        "ctx.get('profileContext')?.name === 'desktop' && ['darwin', 'win32'].includes(process.platform) ? process.platform : null" =>
+        {
+            let platform = if cfg!(target_os = "macos") {
+                Some("darwin")
+            } else if cfg!(windows) {
+                Some("win32")
+            } else {
+                None
+            };
+            return Some(EvalValue::Value(
+                if profile_name(scope) == Some("desktop") {
+                    platform.map_or(Value::Null, |value| Value::String(value.to_owned()))
+                } else {
+                    Value::Null
+                },
+            ));
+        }
+        "ctx.webStartup.host ?? '127.0.0.1'" => {
+            let value = service_property(scope, "webStartup", "host");
+            return Some(match value {
+                EvalValue::Undefined => EvalValue::Value(Value::String("127.0.0.1".into())),
+                EvalValue::Value(Value::Null) => {
+                    EvalValue::Value(Value::String("127.0.0.1".into()))
+                }
+                other => other,
+            });
+        }
+        "ctx.webStartup.port ?? 3080" => {
+            let value = service_property(scope, "webStartup", "port");
+            return Some(match value {
+                EvalValue::Undefined => EvalValue::Value(json!(3080)),
+                EvalValue::Value(Value::Null) => EvalValue::Value(json!(3080)),
+                other => other,
+            });
+        }
+        "ctx.webStartup.tls" => return Some(service_property(scope, "webStartup", "tls")),
+        "ctx.webStartup.publicUrl" => {
+            return Some(service_property(scope, "webStartup", "publicUrl"));
+        }
+        "ctx.webStartup.openBrowser" => {
+            return Some(service_property(scope, "webStartup", "openBrowser"));
+        }
+        "ctx.webStartup.trustedHosts" => {
+            return Some(service_property(scope, "webStartup", "trustedHosts"));
+        }
+        "ctx.headlessStartup.task" => {
+            return Some(service_property(scope, "headlessStartup", "task"));
+        }
+        "ctx.headlessStartup.sessionId" => {
+            return Some(service_property(scope, "headlessStartup", "sessionId"));
+        }
+        "ctx.headlessStartup.json" => {
+            return Some(service_property(scope, "headlessStartup", "json"));
+        }
+        "ctx.headlessStartup.additionalWritableRoots" => {
+            return Some(service_property(
+                scope,
+                "headlessStartup",
+                "additionalWritableRoots",
+            ));
+        }
+        "process.env.DSH_MAX_TOKENS_AS_SUCCESS === undefined ? true : JSON.parse(process.env.DSH_MAX_TOKENS_AS_SUCCESS)" =>
+        {
+            let value = match env(scope, "DSH_MAX_TOKENS_AS_SUCCESS") {
+                None => Value::Bool(true),
+                Some(raw) => serde_json::from_str(raw).ok()?,
+            };
+            return Some(EvalValue::Value(value));
+        }
+        "process.getBuiltinModule('node:path').resolve(process.env.DSH_PRIMARY_RUNTIME ?? '')" => {
+            let raw = env(scope, "DSH_PRIMARY_RUNTIME").unwrap_or("");
+            let path = if PathBuf::from(raw).is_absolute() || raw.is_empty() {
+                if raw.is_empty() {
+                    scope.cwd.clone().unwrap_or_default()
+                } else {
+                    PathBuf::from(raw)
+                }
+            } else {
+                scope.cwd.clone().unwrap_or_default().join(raw)
+            };
+            return string(&path.display().to_string());
+        }
+        _ => {}
+    }
+    None
+}
+
+#[async_trait]
+impl JsBridge for NodeJsBridgeDiet {
+    fn version(&self) -> JsBridgeVersion {
+        self.inner.version()
+    }
+
+    fn backend_name(&self) -> &'static str {
+        self.inner.backend_name()
+    }
+
+    async fn eval_expression(
+        &self,
+        expr: &str,
+        scope: &EvalScope,
+    ) -> Result<EvalValue, JsBridgeError> {
+        if let Some(value) = eval_known_expression(expr, scope) {
+            return Ok(value);
+        }
+        self.inner.eval_expression(expr, scope).await
+    }
+
+    async fn invoke_cordis_inspect(
+        &self,
+        invocation_id: &str,
+        request: Value,
+    ) -> Result<Value, JsBridgeError> {
+        self.inner
+            .invoke_cordis_inspect(invocation_id, request)
+            .await
+    }
+
+    async fn inspect_plugin(
+        &self,
+        specifier: &str,
+        base_url: Option<&str>,
+    ) -> Result<JsPluginMetadata, JsBridgeError> {
+        self.inner.inspect_plugin(specifier, base_url).await
+    }
+
+    async fn activate_plugin(
+        &self,
+        spec: &JsPluginSpec,
+        scope: &EvalScope,
+    ) -> Result<JsActivation, JsBridgeError> {
+        let activation = self.inner.activate_plugin(spec, scope).await?;
+        self.legacy_active.store(true, Ordering::SeqCst);
+        Ok(activation)
+    }
+
+    async fn dispose_plugin(&self, activation_id: &str) -> Result<JsDisposeReport, JsBridgeError> {
+        self.inner.dispose_plugin(activation_id).await
+    }
+
+    async fn unavailable_agent_tools(
+        &self,
+        agent_id: &str,
+        routing_key: Option<u64>,
+        model_selection: Value,
+    ) -> Result<Vec<String>, JsBridgeError> {
+        self.inner
+            .unavailable_agent_tools(agent_id, routing_key, model_selection)
+            .await
+    }
+
+    async fn invoke_agent_pre_step(
+        &self,
+        invocation: JsPreStepInvocation,
+        host: Arc<dyn JsToolInvocationHost>,
+    ) -> Result<JsPreStepOutcome, JsBridgeError> {
+        if self.legacy_active() {
+            return self.inner.invoke_agent_pre_step(invocation, host).await;
+        }
+        Ok(JsPreStepOutcome {
+            decision: json!({
+                "kind": "enter",
+                "messages": invocation.fallback_messages,
+                "startsRequestSeries": false,
+            }),
+            inbox_edits: Vec::new(),
+            prompt_sections: Vec::new(),
+        })
+    }
+
+    async fn set_web_app_url(&self, url: &str) -> Result<(), JsBridgeError> {
+        if self.legacy_active() {
+            self.inner.set_web_app_url(url).await
+        } else {
+            Ok(())
+        }
+    }
+
+    async fn invoke_tool(
+        &self,
+        callback_id: &str,
+        invocation_id: &str,
+        args: Value,
+        facts: JsToolExecFacts,
+        host: Option<Arc<dyn JsToolInvocationHost>>,
+    ) -> Result<JsToolInvokeOutcome, JsBridgeError> {
+        self.inner
+            .invoke_tool(callback_id, invocation_id, args, facts, host)
+            .await
+    }
+
+    async fn invoke_command(
+        &self,
+        callback_id: &str,
+        invocation_id: &str,
+        facts: JsCommandInvocationFacts,
+    ) -> Result<Value, JsBridgeError> {
+        self.inner
+            .invoke_command(callback_id, invocation_id, facts)
+            .await
+    }
+
+    async fn abort_invocation(
+        &self,
+        invocation_id: &str,
+        reason: Option<String>,
+    ) -> Result<(), JsBridgeError> {
+        self.inner.abort_invocation(invocation_id, reason).await
+    }
+
+    async fn invoke_web_route(
+        &self,
+        callback_id: &str,
+        request: JsWebRouteRequest,
+    ) -> Result<JsWebRouteResponse, JsBridgeError> {
+        self.inner.invoke_web_route(callback_id, request).await
+    }
+
+    async fn invoke_web_upgrade(
+        &self,
+        callback_id: &str,
+        request: JsWebUpgradeRequest,
+    ) -> Result<(), JsBridgeError> {
+        self.inner.invoke_web_upgrade(callback_id, request).await
+    }
+
+    fn attach_web_upgrade_socket(
+        &self,
+        socket_id: &str,
+        socket: Arc<dyn JsWebUpgradeSocketSink>,
+    ) -> Result<(), String> {
+        self.inner.attach_web_upgrade_socket(socket_id, socket)
+    }
+
+    fn detach_web_upgrade_socket(&self, socket_id: &str) {
+        self.inner.detach_web_upgrade_socket(socket_id);
+    }
+
+    async fn push_web_upgrade_socket_event(
+        &self,
+        socket_id: &str,
+        event: &str,
+        payload: Option<String>,
+    ) -> Result<(), JsBridgeError> {
+        self.inner
+            .push_web_upgrade_socket_event(socket_id, event, payload)
+            .await
+    }
+
+    async fn invoke_web_index_tap(
+        &self,
+        callback_id: &str,
+        html: &str,
+    ) -> Result<String, JsBridgeError> {
+        self.inner.invoke_web_index_tap(callback_id, html).await
+    }
+
+    async fn render_tool(
+        &self,
+        callback_id: &str,
+        args: Value,
+        value: Value,
+    ) -> Result<Value, JsBridgeError> {
+        self.inner.render_tool(callback_id, args, value).await
+    }
+
+    async fn project_tool_meta(
+        &self,
+        callback_id: &str,
+        args: Value,
+        value: Value,
+    ) -> Result<Value, JsBridgeError> {
+        self.inner.project_tool_meta(callback_id, args, value).await
+    }
+
+    async fn invoke_llm_adapter(
+        &self,
+        callback_id: &str,
+        operation: &str,
+        payload: Value,
+    ) -> Result<Value, JsBridgeError> {
+        self.inner
+            .invoke_llm_adapter(callback_id, operation, payload)
+            .await
+    }
+
+    fn set_llm_topology_handler(&self, handler: Option<Arc<dyn JsLlmTopologyHandler>>) {
+        self.inner.set_llm_topology_handler(handler);
+    }
+
+    fn set_web_route_mirror(&self, mirror: Arc<dyn JsWebRouteMirror>, bridge: Arc<dyn JsBridge>) {
+        self.inner.set_web_route_mirror(mirror, bridge);
+    }
+
+    async fn shutdown(&self) -> Result<(), JsBridgeError> {
+        self.inner.shutdown().await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn evaluates_shipped_profile_expressions() {
+        let scope = EvalScope::default()
+            .with_dsh_home("/tmp/dsh-home")
+            .with_cwd("/tmp/work")
+            .with_env("DSH_PERMISSION_MODE", "danger-full-access")
+            .with_service("profileContext", json!({"name":"desktop"}));
+        assert_eq!(
+            eval_known_expression("dshHomePath('sessions')", &scope),
+            Some(EvalValue::Value(json!("/tmp/dsh-home/sessions")))
+        );
+        assert_eq!(
+            eval_known_expression(
+                "(process.env.DSH_PERMISSION_MODE ?? 'workspace-write') === 'danger-full-access' ? 'never' : 'ask'",
+                &scope
+            ),
+            Some(EvalValue::Value(json!("never")))
+        );
+        assert_eq!(
+            eval_known_expression("!ctx.get('profileContext')", &scope),
+            Some(EvalValue::Value(json!(false)))
+        );
+    }
+}
