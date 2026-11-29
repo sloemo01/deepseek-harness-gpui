@@ -65,6 +65,267 @@ use dsh_spill_spill_local::units::u038b::{Config as SpillConfig, LocalSpillStore
 use dsh_util_launch_environment::process_launch_environment_snapshot;
 use dsh_vendor_loader::units::u101b::{NativeFactory, Registry};
 
+/// Native owner of the worker-facing credentials projection. Every operation
+/// delegates to the same live provider published as `credentials`; record
+/// mutation remains serialized inside that provider while the mutation
+/// decision is invoked back in the worker through an explicitly bounded,
+/// in-flight callback.
+struct JsCredentialSurface {
+    provider: Arc<dyn dsh_credentials_credentials::units::u007a::CredentialProvider>,
+    bridge: Arc<dyn dsh_cordis::js_bridge::JsBridge>,
+}
+
+fn js_credential_key(
+    params: &Value,
+) -> Result<dsh_credentials_credentials::units::u007a::CredentialKey, String> {
+    let value = params.get("key").and_then(Value::as_str).unwrap_or("");
+    dsh_credentials_credentials::units::u007a::parse_credential_key(value)
+        .map_err(|error| error.to_string())
+}
+
+fn js_credential_ref(
+    params: &Value,
+) -> Result<dsh_credentials_credentials::units::u007a::CredentialRef, String> {
+    let value = params.get("ref").and_then(Value::as_str).unwrap_or("");
+    dsh_credentials_credentials::units::u007a::credential_ref(value)
+        .map_err(|error| error.to_string())
+}
+
+#[async_trait]
+impl dsh_cordis::js_bridge::JsHostServiceHandler for JsCredentialSurface {
+    async fn call(&self, service: &str, params: Value) -> Result<Option<Value>, String> {
+        use dsh_credentials_credentials::units::u007a::CredentialRecord;
+        let Some(operation) = service.strip_prefix("credentials/") else {
+            return Ok(None);
+        };
+        let error =
+            |error: dsh_credentials_credentials::units::u007a::CredentialStoreError| error.message;
+        let result = match operation {
+            "resolve" => {
+                let reference = js_credential_ref(&params)?;
+                serde_json::to_value(self.provider.resolve(&reference).await.map_err(error)?)
+                    .map_err(|error| error.to_string())?
+            }
+            "describe" => {
+                let reference = js_credential_ref(&params)?;
+                serde_json::to_value(self.provider.describe(&reference).await.map_err(error)?)
+                    .map_err(|error| error.to_string())?
+            }
+            "set" => {
+                let reference = js_credential_ref(&params)?;
+                let value = params.get("value").and_then(Value::as_str).unwrap_or("");
+                self.provider.set(&reference, value).await.map_err(error)?;
+                Value::Null
+            }
+            "unset" => {
+                let reference = js_credential_ref(&params)?;
+                self.provider.unset(&reference).await.map_err(error)?;
+                Value::Null
+            }
+            "readRecord" => {
+                let key = js_credential_key(&params)?;
+                serde_json::to_value(self.provider.read_record(&key).await.map_err(error)?)
+                    .map_err(|error| error.to_string())?
+            }
+            "describeRecord" => {
+                let key = js_credential_key(&params)?;
+                serde_json::to_value(self.provider.describe_record(&key).await.map_err(error)?)
+                    .map_err(|error| error.to_string())?
+            }
+            "listRecords" => {
+                serde_json::to_value(self.provider.list_records().await.map_err(error)?)
+                    .map_err(|error| error.to_string())?
+            }
+            "modifyRecord" => {
+                let key = js_credential_key(&params)?;
+                let callback_id = params
+                    .get("callbackId")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| {
+                        "credentials.modifyRecord projection omitted callbackId".to_owned()
+                    })?
+                    .to_owned();
+                let bridge = self.bridge.clone();
+                let mut mutate = move |current: Option<CredentialRecord>| {
+                    let bridge = bridge.clone();
+                    let callback_id = callback_id.clone();
+                    Box::pin(async move {
+                        let args = serde_json::json!([current]);
+                        let replacement = bridge
+                            .invoke_service_callback(&callback_id, args)
+                            .await
+                            .map_err(|error| error.to_string())?;
+                        if replacement.is_null() {
+                            return Ok(None);
+                        }
+                        serde_json::from_value::<CredentialRecord>(replacement)
+                            .map(Some)
+                            .map_err(|error| {
+                                format!(
+                                    "worker credential mutation returned an invalid record: {error}"
+                                )
+                            })
+                    })
+                        as dsh_prelude::futures::future::BoxFuture<
+                            '_,
+                            Result<Option<CredentialRecord>, String>,
+                        >
+                };
+                // A failed projection decision must not become a destructive
+                // delete or silent commit. The store seam cannot transport a
+                // callback error directly, so carry it on a bounded single-slot
+                // side channel and surface it as the operation failure after
+                // the provider has released its serialized write lock.
+                let mutation_error = Arc::new(std::sync::Mutex::new(None::<String>));
+                let mutation_error_writer = mutation_error.clone();
+                let mut guarded = move |current: Option<CredentialRecord>| {
+                    let mutation_error_writer = mutation_error_writer.clone();
+                    Box::pin(async move {
+                        match mutate(current).await {
+                            Ok(replacement) => replacement,
+                            Err(message) => {
+                                *mutation_error_writer
+                                    .lock()
+                                    .expect("credential mutation error slot poisoned") = Some(message);
+                                None
+                            }
+                        }
+                    })
+                        as dsh_prelude::futures::future::BoxFuture<'_, Option<CredentialRecord>>
+                };
+                let modified = self
+                    .provider
+                    .modify_record(&key, &mut guarded)
+                    .await
+                    .map_err(error)?;
+                if let Some(message) = mutation_error
+                    .lock()
+                    .expect("credential mutation error slot poisoned")
+                    .take()
+                {
+                    return Err(format!("worker credential mutation failed: {message}"));
+                }
+                serde_json::to_value(modified).map_err(|error| error.to_string())?
+            "deleteRecord" => {
+                let key = js_credential_key(&params)?;
+                self.provider.delete_record(&key).await.map_err(error)?;
+                Value::Null
+            }
+            _ => return Ok(None),
+        };
+        Ok(Some(result))
+    }
+}
+
+struct JsConnectionAuthProvider {
+    bridge: Arc<dyn dsh_cordis::js_bridge::JsBridge>,
+    callback_id: String,
+}
+
+impl dsh_client_connection::HostAuthenticationProvider for JsConnectionAuthProvider {
+    fn authenticate(
+        &self,
+        request: &dsh_client_connection_trust::ConnectionTrustRequest,
+    ) -> Result<Option<Arc<dsh_client_connection::HostPeer>>, String> {
+        let request_json = serde_json::json!({
+            "headers": request.headers.clone(),
+            "method": request.method.clone(),
+            "url": request.url.clone(),
+            "aborted": request.aborted,
+            "socketDestroyed": request.socket_destroyed,
+        });
+        let bridge = self.bridge.clone();
+        let callback_id = self.callback_id.clone();
+        let invoke = async move {
+            bridge
+                .invoke_service_callback(&callback_id, serde_json::json!([request_json]))
+                .await
+                .map_err(|error| error.to_string())
+        };
+        let peer =
+            tokio::task::block_in_place(|| tokio::runtime::Handle::current().block_on(invoke))?;
+        if peer.is_null() {
+            return Ok(None);
+        }
+        let principal = peer
+            .get("principal")
+            .cloned()
+            .unwrap_or_else(|| serde_json::json!({ "kind": "owner" }));
+        let interactions = match peer.get("interactions").and_then(Value::as_str) {
+            Some("answer") => dsh_client_connection::units::u139b::ConnectionInteractions::Answer,
+            _ => dsh_client_connection::units::u139b::ConnectionInteractions::None,
+        };
+        Ok(Some(Arc::new(dsh_client_connection::HostPeer::new(
+            principal,
+            interactions,
+        ))))
+    }
+}
+
+struct JsConnectionAuthSurface {
+    authentication: Arc<dsh_client_connection::ConnectionAuthentication>,
+    bridge: Arc<dyn dsh_cordis::js_bridge::JsBridge>,
+    registrations: Arc<
+        std::sync::Mutex<HashMap<String, dsh_client_connection::HostAuthenticationRegistration>>,
+    >,
+}
+
+#[async_trait]
+impl dsh_cordis::js_bridge::JsHostServiceHandler for JsConnectionAuthSurface {
+    async fn call(&self, service: &str, params: Value) -> Result<Option<Value>, String> {
+        match service {
+            "connection.authentication/register" => {
+                let registration_id = params
+                    .get("registrationId")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| {
+                        "connection authentication registration omitted registrationId".to_owned()
+                    })?
+                    .to_owned();
+                let callback_id = params
+                    .get("callbackId")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| {
+                        "connection authentication registration omitted callbackId".to_owned()
+                    })?
+                    .to_owned();
+                let provider = Arc::new(JsConnectionAuthProvider {
+                    bridge: self.bridge.clone(),
+                    callback_id,
+                });
+                let registration = self.authentication.register(provider);
+                let mut registrations = self
+                    .registrations
+                    .lock()
+                    .expect("js connection authentication registrations poisoned");
+                if registrations.len() >= 1024 {
+                    return Err(
+                        "connection authentication registration budget exhausted".to_owned()
+                    );
+                }
+                if registrations
+                    .insert(registration_id, registration)
+                    .is_some()
+                {
+                    return Err("duplicate connection authentication registration".to_owned());
+                }
+                Ok(Some(Value::Null))
+            }
+            "connection.authentication/dispose" => {
+                if let Some(registration_id) = params.get("registrationId").and_then(Value::as_str)
+                {
+                    self.registrations
+                        .lock()
+                        .expect("js connection authentication registrations poisoned")
+                        .remove(registration_id);
+                }
+                Ok(Some(Value::Null))
+            }
+            _ => Ok(None),
+        }
+    }
+}
+
 #[path = "authentication_token.rs"]
 pub(crate) mod authentication_token;
 
@@ -104,8 +365,24 @@ impl Plugin for CredentialsLocalPlugin {
             provider.clone();
         ctx.provide(
             "credentials",
-            Arc::new(dsh_llm_llm_pi_ai::units::u084a::auth::HarnessCredentialService(erased)),
+            Arc::new(
+                dsh_llm_llm_pi_ai::units::u084a::auth::HarnessCredentialService(erased.clone()),
+            ),
         )?;
+        if let Some(facade) = ctx.get::<dsh_cordis::js_bridge::JsCompatFacade>(
+            dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY,
+        ) {
+            let registration = facade
+                .bridge()
+                .register_host_surface(Arc::new(JsCredentialSurface {
+                    provider: erased,
+                    bridge: facade.bridge().clone(),
+                }))
+                .map_err(|error| anyhow!(error))?;
+            ctx.effect(move || async move {
+                drop(registration);
+            })?;
+        }
         ctx.effect(move || async move {
             provider.close().await;
         })?;
@@ -513,7 +790,23 @@ impl Plugin for ConnectionPlugin {
         let connection =
             dsh_client_connection::HostConnectionService::new(self.config.trusted_hosts.clone());
         ctx.provide("connection", connection.clone())?;
-        ctx.provide("connection.authentication", connection.authentication())?;
+        let authentication = connection.authentication();
+        ctx.provide("connection.authentication", authentication.clone())?;
+        if let Some(facade) = ctx.get::<dsh_cordis::js_bridge::JsCompatFacade>(
+            dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY,
+        ) {
+            let registration = facade
+                .bridge()
+                .register_host_surface(Arc::new(JsConnectionAuthSurface {
+                    authentication,
+                    bridge: facade.bridge().clone(),
+                    registrations: Arc::new(std::sync::Mutex::new(HashMap::new())),
+                }))
+                .map_err(|error| anyhow!(error))?;
+            ctx.effect(move || async move {
+                drop(registration);
+            })?;
+        }
         if let Some(webserver) = ctx.get::<dsh_host_webserver::units::u007c::WebServer>("webServer")
         {
             let guard = connection.install_webserver_admission(&webserver);

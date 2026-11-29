@@ -137,6 +137,32 @@ pub trait JsHostServiceHandler: Send + Sync {
     async fn call(&self, service: &str, params: Value) -> Result<Option<Value>, String>;
 }
 
+/// RAII ownership of one native surface registered on the bridge.
+///
+/// Bridge-native service surfaces are activation facts, not process-global
+/// singletons: dropping this registration withdraws the surface exactly when
+/// the owning Cordis effect unwinds. Implementations bound the registry by the
+/// composed plugin count and never replace a live surface implicitly.
+pub struct JsHostSurfaceRegistration {
+    remove: Option<Box<dyn FnOnce() + Send>>,
+}
+
+impl JsHostSurfaceRegistration {
+    pub(crate) fn new(remove: impl FnOnce() + Send + 'static) -> Self {
+        Self {
+            remove: Some(Box::new(remove)),
+        }
+    }
+}
+
+impl Drop for JsHostSurfaceRegistration {
+    fn drop(&mut self) {
+        if let Some(remove) = self.remove.take() {
+            remove();
+        }
+    }
+}
+
 /// Sized service wrapper publishing one [`JsToolMirror`] on a native
 /// [`crate::Context`] (trait objects cannot be provided directly).
 pub struct JsToolMirrorService(pub Arc<dyn JsToolMirror>);
@@ -1058,6 +1084,40 @@ pub trait JsBridge: Send + Sync {
     /// dispatch requests back into the same worker without a cyclic bridge
     /// dependency inside the backend itself.
     fn set_web_route_mirror(&self, _mirror: Arc<dyn JsWebRouteMirror>, _bridge: Arc<dyn JsBridge>) {
+    }
+
+    /// Register one native owner for worker-projection service operations.
+    ///
+    /// The returned RAII registration is effect-owned by the native plugin
+    /// that published the service, so activation-time and post-activation
+    /// worker calls resolve the same live native object rather than an empty
+    /// placeholder. Backends without reverse service transport fail loud.
+    fn register_host_surface(
+        &self,
+        handler: Arc<dyn JsHostServiceHandler>,
+    ) -> Result<JsHostSurfaceRegistration, String> {
+        let _ = handler;
+        Err(format!(
+            "{} backend does not accept native service surfaces",
+            self.backend_name()
+        ))
+    }
+
+    /// Invoke one worker-owned service callback registered as part of a
+    /// projection operation (credential mutation or authentication decision).
+    async fn invoke_service_callback(
+        &self,
+        callback_id: &str,
+        args: Value,
+    ) -> Result<Value, JsBridgeError> {
+        let _ = (callback_id, args);
+        Err(JsBridgeError::BridgeUnavailable {
+            operation: "invoke_service_callback",
+            reason: format!(
+                "{} backend does not invoke worker service callbacks",
+                self.backend_name()
+            ),
+        })
     }
 
     /// Dispose any remaining activations and release backend resources.

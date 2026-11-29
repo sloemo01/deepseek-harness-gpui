@@ -13,9 +13,10 @@
 use crate::js_bridge::{
     EvalScope, EvalValue, JsActivation, JsApprovalHandler, JsApprovalRequest, JsBridge,
     JsBridgeError, JsCommandInvocationFacts, JsDisposeReport, JsHostServiceHandler,
-    JsLlmTopologyHandler, JsLogLevel, JsLogRecord, JsPluginMetadata, JsPluginSpec, JsToolExecFacts,
-    JsToolInvocationHost, JsToolInvokeOutcome, JsWebIndexTapCapture, JsWebRouteCapture,
-    JsWebRouteMirror, JsWebRouteRequest, JsWebRouteResponse, JsWebUpgradeSocketSink,
+    JsHostSurfaceRegistration, JsLlmTopologyHandler, JsLogLevel, JsLogRecord, JsPluginMetadata,
+    JsPluginSpec, JsToolExecFacts, JsToolInvocationHost, JsToolInvokeOutcome, JsWebIndexTapCapture,
+    JsWebRouteCapture, JsWebRouteMirror, JsWebRouteRequest, JsWebRouteResponse,
+    JsWebUpgradeSocketSink,
 };
 use base64::Engine as _;
 use dsh_prelude::{
@@ -111,6 +112,7 @@ pub struct NodeJsBridge {
     pending_web_routes: PendingWebRoutes,
     pending_web_disposals: PendingWebDisposals,
     host_service_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsHostServiceHandler>>>>,
+    host_surface_handlers: Arc<std::sync::Mutex<Vec<Arc<dyn JsHostServiceHandler>>>>,
     upgrade_sockets: Arc<std::sync::Mutex<HashMap<String, Arc<dyn JsWebUpgradeSocketSink>>>>,
 }
 
@@ -133,6 +135,7 @@ impl NodeJsBridge {
             pending_web_routes: Arc::new(std::sync::Mutex::new(Vec::new())),
             pending_web_disposals: Arc::new(std::sync::Mutex::new(Vec::new())),
             host_service_handler: Arc::new(std::sync::Mutex::new(None)),
+            host_surface_handlers: Arc::new(std::sync::Mutex::new(Vec::new())),
             upgrade_sockets: Arc::new(std::sync::Mutex::new(HashMap::new())),
         }
     }
@@ -230,6 +233,7 @@ impl NodeJsBridge {
         let pending_web_routes = self.pending_web_routes.clone();
         let pending_web_disposals = self.pending_web_disposals.clone();
         let host_service_handler = self.host_service_handler.clone();
+        let host_surface_handlers = self.host_surface_handlers.clone();
         let upgrade_sockets = self.upgrade_sockets.clone();
         let reader = tokio::spawn(async move {
             // Frames are newline-delimited JSON. The worker bounds its own
@@ -327,6 +331,7 @@ impl NodeJsBridge {
                     let pending_routes = pending_web_routes.clone();
                     let pending_disposals = pending_web_disposals.clone();
                     let upgrade_sockets = upgrade_sockets.clone();
+                    let host_surfaces = host_surface_handlers.clone();
                     tokio::spawn(async move {
                         answer_service_call(
                             frame,
@@ -336,6 +341,7 @@ impl NodeJsBridge {
                             pending_routes,
                             pending_disposals,
                             host_handler,
+                            host_surfaces,
                             upgrade_sockets,
                             stdin,
                         )
@@ -590,6 +596,60 @@ fn convert_logs(logs: Vec<WireLogRecord>) -> Vec<JsLogRecord> {
 impl JsBridge for NodeJsBridge {
     fn backend_name(&self) -> &'static str {
         "node-subprocess-v1"
+    }
+
+    fn register_host_surface(
+        &self,
+        handler: Arc<dyn JsHostServiceHandler>,
+    ) -> Result<JsHostSurfaceRegistration, String> {
+        let mut handlers = self
+            .host_surface_handlers
+            .lock()
+            .expect("js host service surfaces poisoned");
+        if handlers.len() >= 128 {
+            return Err("js host service surface budget exhausted".to_owned());
+        }
+        handlers.push(handler.clone());
+        let index = handlers.len() - 1;
+        let registry = self.host_surface_handlers.clone();
+        drop(handlers);
+        Ok(JsHostSurfaceRegistration::new(move || {
+            let mut handlers = registry.lock().expect("js host service surfaces poisoned");
+            if handlers
+                .get(index)
+                .is_some_and(|current| Arc::ptr_eq(current, &handler))
+            {
+                handlers.remove(index);
+            } else if let Some(index) = handlers
+                .iter()
+                .position(|current| Arc::ptr_eq(current, &handler))
+            {
+                handlers.remove(index);
+            }
+        }))
+    }
+
+    async fn invoke_service_callback(
+        &self,
+        callback_id: &str,
+        args: Value,
+    ) -> Result<Value, JsBridgeError> {
+        let response = self
+            .call_worker(
+                "invokeServiceCallback",
+                json!({ "callbackId": callback_id, "args": args }),
+            )
+            .await?;
+        if response.ok {
+            Ok(response.result)
+        } else {
+            Err(JsBridgeError::RuntimeTransport {
+                message: response
+                    .error
+                    .map(|error| error.message)
+                    .unwrap_or_else(|| "worker service callback failed".to_owned()),
+            })
+        }
     }
 
     fn set_llm_topology_handler(&self, handler: Option<Arc<dyn JsLlmTopologyHandler>>) {
@@ -1229,6 +1289,7 @@ async fn answer_service_call(
     pending_web_routes: PendingWebRoutes,
     pending_web_disposals: PendingWebDisposals,
     host_handler: Option<Arc<dyn JsHostServiceHandler>>,
+    host_surfaces: Arc<std::sync::Mutex<Vec<Arc<dyn JsHostServiceHandler>>>>,
     upgrade_sockets: Arc<std::sync::Mutex<HashMap<String, Arc<dyn JsWebUpgradeSocketSink>>>>,
     stdin: Arc<Mutex<ChildStdin>>,
 ) {
@@ -1418,10 +1479,30 @@ async fn answer_service_call(
         other => {
             let service = other.unwrap_or("").to_owned();
             let params = frame.get("params").cloned().unwrap_or(Value::Null);
-            let outcome = match &host_handler {
-                Some(host) => host.call(&service, params).await,
-                None => Ok(None),
-            };
+            let surfaces = host_surfaces
+                .lock()
+                .expect("js host service surfaces poisoned")
+                .clone();
+            let mut outcome = Ok(None);
+            for surface in surfaces {
+                match surface.call(&service, params.clone()).await {
+                    Ok(Some(result)) => {
+                        outcome = Ok(Some(result));
+                        break;
+                    }
+                    Ok(None) => {}
+                    Err(message) => {
+                        outcome = Err(message);
+                        break;
+                    }
+                }
+            }
+            if matches!(outcome, Ok(None)) {
+                outcome = match &host_handler {
+                    Some(host) => host.call(&service, params).await,
+                    None => Ok(None),
+                };
+            }
             match outcome {
                 Ok(Some(result)) => {
                     json!({"serviceCall": call_id, "ok": true, "result": result})
@@ -2056,6 +2137,13 @@ let nextCallbackId = 1;
 let nextLlmStreamId = 1;
 let currentActivation = null;
 const invocationContext = new AsyncLocalStorage();
+// Activation ownership must survive await continuations: legacy Service.init
+// commonly registers effects after asynchronous credential setup. Node's
+// async context preserves that owner without widening worker-global state.
+const activationContext = new AsyncLocalStorage();
+function owningBridgeActivation() {
+  return activationContext.getStore() ?? currentActivation;
+}
 const pendingHostInvocations = new Map();
 let nextHostInvocationId = 1;
 
@@ -2806,7 +2894,7 @@ function captureWebRoute(kind, path, route, resourceStyle, auth) {
   // conservative projection is 'required' so admission never widens beyond
   // what the selector could have decided.
   const capturedAuth = typeof auth === 'string' ? auth : 'required';
-  const activation = currentActivation;
+  const activation = owningBridgeActivation();
   const capture = {
     callbackId,
     kind,
@@ -3453,6 +3541,86 @@ function makeLlmProjection() {
   return runtime;
 }
 
+
+// Generic worker-owned service callbacks. Projections register one entry per
+// in-flight credential mutation or live authentication provider; activation
+// disposers remove them, and the 1024-entry bound is backpressure against a
+// runaway plugin because every legitimate registration is explicitly awaited
+// or effect-owned.
+const serviceCallbacks = new Map();
+let nextServiceCallbackId = 1;
+function registerServiceCallback(callback) {
+  if (serviceCallbacks.size >= 1024) throw new Error('worker service callback budget exhausted');
+  const callbackId = `service-callback-${nextServiceCallbackId++}`;
+  serviceCallbacks.set(callbackId, callback);
+  const owner = owningBridgeActivation();
+  if (owner) owner.disposers.push(() => serviceCallbacks.delete(callbackId));
+  return callbackId;
+}
+function unregisterServiceCallback(callbackId) {
+  serviceCallbacks.delete(callbackId);
+}
+async function handleInvokeServiceCallback(params) {
+  const callback = serviceCallbacks.get(params?.callbackId);
+  if (!callback) throw new Error(`unknown worker service callback ${params?.callbackId}`);
+  const args = Array.isArray(params?.args) ? params.args : [params?.args];
+  return sanitizeJson(await callback(...args));
+}
+
+function trackSurfaceRegistration(promise) {
+  const owner = owningBridgeActivation();
+  if (!owner) return promise;
+  if (!Array.isArray(owner.surfaceRegistrations)) owner.surfaceRegistrations = [];
+  owner.surfaceRegistrations.push(promise);
+  return promise;
+}
+
+function makeCredentialsProjection() {
+  return {
+    __bridgeProjection: 'credentials',
+    resolve(ref) { return hostServiceCall('credentials/resolve', { ref }); },
+    describe(ref) { return hostServiceCall('credentials/describe', { ref }); },
+    set(ref, value) { return hostServiceCall('credentials/set', { ref, value }); },
+    unset(ref) { return hostServiceCall('credentials/unset', { ref }); },
+    readRecord(key) { return hostServiceCall('credentials/readRecord', { key }); },
+    describeRecord(key) { return hostServiceCall('credentials/describeRecord', { key }); },
+    listRecords() { return hostServiceCall('credentials/listRecords', {}); },
+    async modifyRecord(key, mutate) {
+      if (typeof mutate !== 'function') throw new TypeError('credentials.modifyRecord requires a mutation callback');
+      const callbackId = registerServiceCallback((current) => mutate(current ?? undefined));
+      try {
+        return await hostServiceCall('credentials/modifyRecord', { key, callbackId });
+      } finally {
+        unregisterServiceCallback(callbackId);
+      }
+    },
+    deleteRecord(key) { return hostServiceCall('credentials/deleteRecord', { key }); },
+  };
+}
+
+function makePeerProjection(facts) {
+  const controller = new AbortController();
+  const listeners = new Set();
+  const peer = {
+    id: facts?.id ?? crypto.randomUUID(),
+    principal: facts?.principal ?? { kind: 'owner' },
+    interactions: facts?.interactions ?? 'answer',
+    signal: controller.signal,
+    onDispose(callback) {
+      if (typeof callback !== 'function') return;
+      if (controller.signal.aborted) queueMicrotask(callback);
+      else listeners.add(callback);
+    },
+    async dispose() {
+      if (controller.signal.aborted) return;
+      controller.abort();
+      for (const callback of [...listeners]) callback();
+      listeners.clear();
+    },
+  };
+  return peer;
+}
+
 function makeConnectionProjection() {
   const validEndpointSegment = (segment) => /^[A-Za-z0-9_$.-]+$/.test(segment) && segment !== '.' && segment !== '..';
   const endpointFromApiPath = (path) => {
@@ -3478,6 +3646,32 @@ function makeConnectionProjection() {
     requestRejection(request) {
       const admission = this.admit(request);
       return 'rejection' in admission ? admission.rejection : undefined;
+    },
+    createPeer(options) {
+      // Peer creation is local and synchronous in the oracle. The native host
+      // materializes the corresponding transport Peer only if an
+      // authentication provider returns this projection across the bridge.
+      if (!options || typeof options !== 'object' || !options.principal) {
+        throw new TypeError('connection.createPeer requires principal options');
+      }
+      return makePeerProjection(options);
+    },
+    authentication: {
+      register(provider) {
+        if (!provider || typeof provider.authenticate !== 'function') {
+          throw new TypeError('connection.authentication.register requires an authenticate provider');
+        }
+        const callbackId = registerServiceCallback((request) => provider.authenticate(request));
+        const registrationId = `connection-auth-${nextServiceCallbackId++}`;
+        trackSurfaceRegistration(hostServiceCall('connection.authentication/register', { registrationId, callbackId }));
+        return async () => {
+          unregisterServiceCallback(callbackId);
+          await hostServiceCall('connection.authentication/dispose', { registrationId }).catch(() => undefined);
+        };
+      },
+      authenticate(request) {
+        throw new Error('connection.authentication.authenticate is owned by the native host in this composition');
+      },
     },
     fetch: {
       register(route) {
@@ -3952,8 +4146,12 @@ function installBridgeProjections(scope, scopeServices) {
     serviceOwners.set('connection', 'bridge-projection');
   }
   if (names.includes('connection.authentication') && serviceRegistry['connection.authentication'] === undefined) {
-    serviceRegistry['connection.authentication'] = {};
+    serviceRegistry['connection.authentication'] = serviceRegistry.connection.authentication;
     serviceOwners.set('connection.authentication', 'bridge-projection');
+  }
+  if (names.includes('credentials') && serviceRegistry.credentials === undefined) {
+    serviceRegistry.credentials = makeCredentialsProjection();
+    serviceOwners.set('credentials', 'bridge-projection');
   }
   if (names.includes('webServer') && serviceRegistry.webServer === undefined) {
     serviceRegistry.webServer = makeWebServerProjection(scope);
@@ -4748,27 +4946,34 @@ async function handleActivate(params) {
     const previous = currentActivation;
     currentActivation = activation;
     try {
-      if (typeof plugin === 'function') {
-        if (Object.prototype.hasOwnProperty.call(plugin, 'apply') && typeof plugin.apply === 'function') {
-          applyResult = plugin.apply(proxiedCtx, resolvedConfig);
-        } else if (isClassConstructor(plugin)) {
-          const instance = new plugin(proxiedCtx, resolvedConfig);
-          applyResult = instance?.[Symbol.for('cordis.init')]?.();
-        } else {
-          applyResult = plugin(proxiedCtx, resolvedConfig);
+      applyResult = activationContext.run(activation, () => {
+        if (typeof plugin === 'function') {
+          if (Object.prototype.hasOwnProperty.call(plugin, 'apply') && typeof plugin.apply === 'function') {
+            return plugin.apply(proxiedCtx, resolvedConfig);
+          }
+          if (isClassConstructor(plugin)) {
+            const instance = new plugin(proxiedCtx, resolvedConfig);
+            return instance?.[Symbol.for('cordis.init')]?.();
+          }
+          return plugin(proxiedCtx, resolvedConfig);
         }
-      } else if (plugin && typeof plugin.apply === 'function') {
-        applyResult = plugin.apply(proxiedCtx, resolvedConfig);
-      } else {
+        if (plugin && typeof plugin.apply === 'function') {
+          return plugin.apply(proxiedCtx, resolvedConfig);
+        }
         throw new TypeError(`invalid plugin export for ${specifier}: expected function, class, or { apply }`);
-      }
+      });
     } finally {
       currentActivation = previous;
     }
-    await applyResult;
-    if (pendingEffects.length > 0) {
-      await Promise.all(pendingEffects);
-    }
+    await activationContext.run(activation, async () => {
+      await applyResult;
+      if (pendingEffects.length > 0) {
+        await Promise.all(pendingEffects);
+      }
+      if (Array.isArray(activation.surfaceRegistrations) && activation.surfaceRegistrations.length > 0) {
+        await Promise.all(activation.surfaceRegistrations);
+      }
+    });
   } catch (error) {
     activation.active = false;
     if (loaderEntry.fiber) loaderEntry.fiber.state = FIBER_STATE.FAILED;
@@ -5597,6 +5802,8 @@ rl.on('line', async (line) => {
       result = await handleDispose(params);
     } else if (method === 'invoke') {
       result = await handleInvoke(params);
+    } else if (method === 'invokeServiceCallback') {
+      result = await handleInvokeServiceCallback(params);
     } else if (method === 'invokeCommand') {
       result = await handleInvokeCommand(params);
     } else if (method === 'invokeWebRoute') {
