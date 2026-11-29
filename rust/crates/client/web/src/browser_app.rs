@@ -5441,12 +5441,17 @@ fn insert_composer_reference(state: ShellState, item: ComposerMenuItem) {
     if token.is_empty() {
         return;
     }
+    let skill = token.starts_with('/');
     state.composer_reference_tokens.update(|rows| {
         rows.retain(|row| row.token != token);
         rows.push(ComposerReferenceToken {
             token: token.clone(),
-            label: item.label.clone(),
-            appearance: item.kind,
+            label: if skill {
+                token.clone()
+            } else {
+                item.label.clone()
+            },
+            appearance: if skill { "skill" } else { item.kind },
         });
         rows.truncate(64);
     });
@@ -5492,7 +5497,9 @@ fn activate_composer_menu_item(state: ShellState, item: ComposerMenuItem) {
                 });
             }
         }
-        _ if item.insert.starts_with('@') => insert_composer_reference(state, item),
+        _ if item.insert.starts_with('@') || item.insert.starts_with('/') => {
+            insert_composer_reference(state, item)
+        }
         _ => replace_composer_trigger(state, item.insert),
     }
 }
@@ -14310,16 +14317,31 @@ fn append_composer_reference_chip(
     let Ok(chip) = document.create_element("span") else {
         return;
     };
+    let text_reference = row.appearance == "skill";
     chip.set_attribute(
         "class",
-        &format!("cr-reference cr-chip cr-{}", row.appearance),
+        &if text_reference {
+            format!("cr-reference cr-textRef cr-openable cr-{}", row.appearance)
+        } else {
+            format!("cr-reference cr-chip cr-{}", row.appearance)
+        },
     )
     .ok();
-    chip.set_attribute("contenteditable", "false").ok();
+    if !text_reference {
+        chip.set_attribute("contenteditable", "false").ok();
+    } else {
+        chip.set_attribute("spellcheck", "false").ok();
+        chip.set_attribute("data-composer-text-ref", "").ok();
+        chip.set_attribute("data-lexical-text", "true").ok();
+    }
     chip.set_attribute("data-composer-reference", &row.token)
         .ok();
-    chip.set_attribute("title", &row.label).ok();
-    if let Ok(label) = document.create_element("span") {
+    if !text_reference {
+        chip.set_attribute("title", &row.label).ok();
+    }
+    if text_reference {
+        chip.set_text_content(Some(&row.label));
+    } else if let Ok(label) = document.create_element("span") {
         label.set_attribute("class", "cr-label").ok();
         label.set_text_content(Some(&row.label));
         chip.append_child(&label).ok();
@@ -14797,7 +14819,14 @@ async fn load_skill_catalog(state: ShellState, session_id: String) {
         return;
     }
     let rows = match result {
-        Ok(value) => parse_skill_catalog(&value),
+        Ok(value) => {
+            let rows = parse_skill_catalog(&value);
+            if rows.is_empty() {
+                fallback_skill_rows()
+            } else {
+                rows
+            }
+        }
         Err(_) => fallback_skill_rows(),
     };
     {
@@ -16322,15 +16351,6 @@ fn workspace_file_root(state: ShellState, session_id: &str) -> Option<String> {
         })
 }
 
-fn workspace_file_scope(state: ShellState, session_id: &str) -> Option<Value> {
-    workspace_file_root(state, session_id).map(|workspace_root| {
-        json!({
-            "sessionId": session_id,
-            "workspaceRoot": workspace_root,
-        })
-    })
-}
-
 async fn load_sidebar_files(state: ShellState, tab_id: String, path: String) {
     let root = path.is_empty();
     update_rightbar_tab(state, &tab_id, |tab| {
@@ -17072,15 +17092,12 @@ fn open_review_file(state: ShellState, session: String, path: String, title: Str
 #[component]
 fn RightbarReviewFile(state: ShellState, session: String, path: String) -> impl IntoView {
     let content = LocalResource::new(move || {
-        let scope = workspace_file_scope(state, &session);
         let session = session.clone();
         let path = path.clone();
         async move {
-            let scope =
-                scope.unwrap_or_else(|| json!({ "sessionId": session, "workspaceRoot": "" }));
             unary_call(
                 "workspaceFiles/read",
-                json!({ "workspaceFileScope": scope, "path": path }),
+                json!({ "workspaceFileScopeId": session, "path": path }),
             )
             .await
         }
