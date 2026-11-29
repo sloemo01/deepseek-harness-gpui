@@ -584,6 +584,7 @@ pub fn serialize_messages_request_body(
     let mut body = Map::new();
     body.insert("model".into(), json!(options.model));
     body.insert("stream".into(), json!(true));
+    body.insert("messages".into(), json!(messages));
     let max_tokens_wire = options.max_tokens.unwrap_or(DEFAULT_MAX_TOKENS as f64);
     body.insert(
         "max_tokens".into(),
@@ -593,7 +594,6 @@ pub fn serialize_messages_request_body(
             json!(max_tokens_wire)
         },
     );
-    body.insert("messages".into(), json!(messages));
     body.insert(
         "thinking".into(),
         json!({"type":if effort == "off" { "disabled" } else { "enabled" }}),
@@ -1888,6 +1888,53 @@ mod tests {
             wire["messages"][0]["content"][0]["text"],
             serde_json::json!("hello from the canonical plane")
         );
+    }
+
+    #[test]
+    fn deepseek_tool_advertisement_matches_oracle_wire_order_and_shape() {
+        let canonical = canonical_types::GenerateOptions {
+            provider: PROVIDER_ID.into(),
+            model: "deepseek-flash".into(),
+            reasoning_effort: None,
+            messages: vec![
+                dsh_llm_llm::units::u085b::message::RequestMessage::UserInput(
+                    dsh_llm_llm::units::u085b::message::RequestUserInput::new(vec![
+                        canonical_types::ContentBlock::text_block("hello"),
+                    ]),
+                ),
+            ],
+            system: None,
+            tools: None,
+            tool_history: None,
+            temperature: None,
+            max_tokens: Some(128.0),
+            stop: None,
+            signal: None,
+            session_id: None,
+            purpose: None,
+        };
+        let mut legacy = legacy_generate_options(&canonical).unwrap();
+        let mut properties = Map::new();
+        properties.insert("path".into(), json!({"type":"string"}));
+        let mut parameters = Map::new();
+        parameters.insert("type".into(), json!("object"));
+        parameters.insert("properties".into(), json!(properties));
+        legacy.tools = Some(vec![canonical_types::ToolSchema {
+            defer_loading: Some(true),
+            name: "read".into(),
+            description: "Read a file".into(),
+            parameters,
+        }]);
+        let body = serialize_request_body(&legacy).unwrap();
+        assert_eq!(
+            serde_json::to_string(&body["tools"]).unwrap(),
+            r#"[{"name":"read","description":"Read a file","input_schema":{"type":"object","properties":{"path":{"type":"string"}}},"defer_loading":true}]"#
+        );
+        let serialized = serde_json::to_string(&body).unwrap();
+        let position = |key: &str| serialized.find(key).unwrap();
+        assert!(position("\"model\"") < position("\"stream\""));
+        assert!(position("\"stream\"") < position("\"messages\""));
+        assert!(position("\"messages\"") < position("\"max_tokens\""));
     }
 
     #[tokio::test]
