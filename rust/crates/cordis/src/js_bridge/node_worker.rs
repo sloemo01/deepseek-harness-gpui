@@ -5914,8 +5914,7 @@ const results = {{}};
 results.hasShell = typeof shell.openExternal === 'function';
 results.hasClipboard = typeof clipboard.writeText === 'function';
 results.defaultSameShell = electron.shell === shell;
-try {{ ipcMain.handle('x', () => {{}}); results.ipcMainFailLoud = false; }}
-catch (error) {{ results.ipcMainFailLoud = error.code === 'ERR_ELECTRON_UNAVAILABLE'; }}
+results.hasIpcMain = typeof ipcMain.handle === 'function';
 writeFileSync({:?}, JSON.stringify(results));
 export const name = 'esm-electron-probe';
 export function apply() {{}}
@@ -5946,7 +5945,7 @@ export function apply() {{}}
         assert_eq!(esm["hasShell"], json!(true));
         assert_eq!(esm["hasClipboard"], json!(true));
         assert_eq!(esm["defaultSameShell"], json!(true));
-        assert_eq!(esm["ipcMainFailLoud"], json!(true));
+        assert_eq!(esm["hasIpcMain"], json!(true));
 
         let _ = fs::remove_dir_all(&dir);
     }
@@ -6562,6 +6561,208 @@ export function apply() {}
         );
         assert_eq!(result["trashTargetExists"], false);
         assert_eq!(result["completed"], true);
+        let _ = fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod electron_ipc_tests {
+    use super::*;
+    use crate::js_bridge::JsPluginSpec;
+    use std::fs;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn probe_dir(label: &str) -> PathBuf {
+        static COUNTER: AtomicUsize = AtomicUsize::new(0);
+        let nonce = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let ts = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("dsh-electron-ipc-{label}-{ts}-{nonce}"));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn write_probe(
+        dir: &std::path::Path,
+        name: &str,
+        template: &str,
+        result_path: &std::path::Path,
+    ) -> PathBuf {
+        let result_json = serde_json::to_string(&result_path.to_string_lossy()).unwrap();
+        let source = template.replace("__RESULT_PATH_JSON__", &result_json);
+        let path = dir.join(name);
+        fs::write(&path, source).unwrap();
+        path
+    }
+
+    /// The oracle desktop uses ipcMain/ipcRenderer only inside its shell and
+    /// preloads; plugin hosts run in ELECTRON_RUN_AS_NODE mode with no real
+    /// window pair. This probe proves the bridge's explicit virtual endpoint
+    /// pair still implements the channel semantics production plugins use:
+    /// invoke/handle, send/on/event.reply, sendSync, listener removal,
+    /// duplicate/missing handler behavior, and structured-clone isolation.
+    #[tokio::test]
+    async fn electron_ipc_semantics_are_available_to_cjs_and_esm_plugins() {
+        let dir = probe_dir("surface");
+        let cjs_result = dir.join("cjs-result.json");
+        let cjs_template = r#"
+'use strict';
+const { ipcMain, ipcRenderer } = require('electron');
+const { writeFileSync } = require('node:fs');
+module.exports = {
+  name: 'cjs-electron-ipc-probe',
+  async apply() {
+    const results = {
+      types: [typeof ipcMain.handle, typeof ipcMain.on, typeof ipcRenderer.invoke, typeof ipcRenderer.send, typeof ipcRenderer.on],
+    };
+    const input = { nested: { count: 1 } };
+    ipcMain.handle('cjs-invoke', async (event, value) => {
+      results.invokeEventSenderSend = typeof event.sender?.send;
+      results.invokeEventHasReply = 'reply' in event;
+      results.invokeEventSenderFrame = event.senderFrame;
+      value.nested.count += 1;
+      return { echo: value };
+    });
+    const invoked = await ipcRenderer.invoke('cjs-invoke', input);
+    results.invokeCount = invoked.echo.nested.count;
+    results.inputUnchanged = input.nested.count === 1;
+    results.invokeInputIsClone = invoked.echo !== input;
+    try { ipcMain.handle('cjs-invoke', () => {}); }
+    catch (error) { results.duplicateMessage = error.message; }
+
+    ipcMain.on('cjs-send', (event, value) => {
+      results.mainEventHasReply = typeof event.reply;
+      event.reply('cjs-reply', { echo: value });
+    });
+    results.reply = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('reply timeout')), 1000);
+      ipcRenderer.once('cjs-reply', (_event, value) => {
+        clearTimeout(timer);
+        resolve(value);
+      });
+      ipcRenderer.send('cjs-send', { count: 2 });
+    });
+
+    ipcMain.once('cjs-sync', (event, value) => {
+      event.returnValue = { echo: value };
+    });
+    results.sync = ipcRenderer.sendSync('cjs-sync', { count: 3 });
+
+    let removedCalls = 0;
+    const removed = () => { removedCalls += 1; };
+    ipcMain.on('cjs-removed', removed);
+    ipcMain.off('cjs-removed', removed);
+    ipcRenderer.send('cjs-removed', {});
+    await new Promise((resolve) => setImmediate(resolve));
+    results.removedCalls = removedCalls;
+
+    try { ipcRenderer.send('cjs-uncloneable', () => {}); }
+    catch (error) { results.uncloneableName = error.name; }
+
+    ipcMain.removeHandler('cjs-invoke');
+    try { await ipcRenderer.invoke('cjs-invoke', {}); }
+    catch (error) { results.missingMessage = error.message; }
+
+    writeFileSync(__RESULT_PATH_JSON__, JSON.stringify(results));
+  },
+};
+"#;
+        let cjs_probe = write_probe(&dir, "cjs-probe.cjs", cjs_template, &cjs_result);
+        let bridge = NodeJsBridge::default();
+        bridge
+            .activate_plugin(
+                &JsPluginSpec::new("cjs-electron-ipc-probe", cjs_probe.to_string_lossy()),
+                &EvalScope::default(),
+            )
+            .await
+            .unwrap();
+        let cjs: Value = serde_json::from_slice(&fs::read(&cjs_result).unwrap()).unwrap();
+        assert_eq!(
+            cjs["types"],
+            json!(["function", "function", "function", "function", "function"])
+        );
+        assert_eq!(cjs["invokeEventSenderSend"], json!("function"));
+        assert_eq!(cjs["invokeEventHasReply"], json!(false));
+        assert_eq!(cjs["invokeEventSenderFrame"], Value::Null);
+        assert_eq!(cjs["invokeCount"], json!(2));
+        assert_eq!(cjs["inputUnchanged"], json!(true));
+        assert_eq!(cjs["invokeInputIsClone"], json!(true));
+        assert_eq!(
+            cjs["duplicateMessage"],
+            json!("Attempted to register a second handler for 'cjs-invoke'")
+        );
+        assert_eq!(cjs["mainEventHasReply"], json!("function"));
+        assert_eq!(cjs["reply"], json!({"echo": {"count": 2}}));
+        assert_eq!(cjs["sync"], json!({"echo": {"count": 3}}));
+        assert_eq!(cjs["removedCalls"], json!(0));
+        assert_eq!(cjs["uncloneableName"], json!("DataCloneError"));
+        assert_eq!(
+            cjs["missingMessage"],
+            json!("No handler registered for 'cjs-invoke'")
+        );
+
+        let esm_result = dir.join("esm-result.json");
+        let esm_template = r#"
+import electron, { ipcMain, ipcRenderer } from 'electron';
+import { writeFileSync } from 'node:fs';
+const results = {
+  defaultMainSame: electron.ipcMain === ipcMain,
+  defaultRendererSame: electron.ipcRenderer === ipcRenderer,
+};
+ipcMain.handle('esm-invoke', (_event, value) => value + 1);
+results.invoke = await ipcRenderer.invoke('esm-invoke', 41);
+writeFileSync(__RESULT_PATH_JSON__, JSON.stringify(results));
+export const name = 'esm-electron-ipc-probe';
+export function apply() {}
+"#;
+        let esm_probe = write_probe(&dir, "esm-probe.mjs", esm_template, &esm_result);
+        let bridge = NodeJsBridge::default();
+        let metadata = bridge
+            .inspect_plugin(&esm_probe.to_string_lossy(), None)
+            .await
+            .unwrap();
+        assert_eq!(metadata.resolved_name, "esm-electron-ipc-probe");
+        let esm: Value = serde_json::from_slice(&fs::read(&esm_result).unwrap()).unwrap();
+        assert_eq!(esm["defaultMainSame"], json!(true));
+        assert_eq!(esm["defaultRendererSame"], json!(true));
+        assert_eq!(esm["invoke"], json!(42));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Parent/manual validation hook for the no-NVIDIA live lane requirement:
+    /// IPC itself is local and deterministic, so there is no model-provider
+    /// live test to run. This ignored production probe is useful when a parent
+    /// wants an explicit end-to-end worker activation transcript on a host with
+    /// a real Node installation and desktop-like environment variables.
+    #[tokio::test]
+    #[ignore = "manual parent validation probe; IPC has no NVIDIA/model dependency"]
+    async fn electron_ipc_live_worker_activation_probe() {
+        let dir = probe_dir("live");
+        let result = dir.join("live-result.json");
+        let template = r#"
+'use strict';
+const { ipcMain, ipcRenderer } = require('electron');
+const { writeFileSync } = require('node:fs');
+module.exports = { name: 'electron-ipc-live-probe', async apply() {
+  ipcMain.handle('live', (_event, value) => value);
+  writeFileSync(__RESULT_PATH_JSON__, JSON.stringify(await ipcRenderer.invoke('live', { live: true })));
+} };
+"#;
+        let probe = write_probe(&dir, "live-probe.cjs", template, &result);
+        let bridge = NodeJsBridge::default();
+        bridge
+            .activate_plugin(
+                &JsPluginSpec::new("electron-ipc-live-probe", probe.to_string_lossy()),
+                &EvalScope::default(),
+            )
+            .await
+            .unwrap();
+        let value: Value = serde_json::from_slice(&fs::read(&result).unwrap()).unwrap();
+        assert_eq!(value, json!({"live": true}));
         let _ = fs::remove_dir_all(&dir);
     }
 }
