@@ -1587,6 +1587,76 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn js_inject_waits_for_worker_service_instead_of_native_name_placeholder() {
+        let dir = temp_dir("late-inject");
+        let marker = dir.join("late-service-ran");
+        let marker_text = serde_json::to_string(&marker.to_string_lossy()).unwrap();
+        fs::write(
+            dir.join("consumer.mjs"),
+            r#"
+export const name = 'late-inject-consumer';
+export function apply(ctx) {
+  ctx.inject(['lateService'], (injected) => {
+    const service = injected.get('lateService');
+    if (typeof service?.mark !== 'function') {
+      throw new Error('lateService placeholder fired before publication');
+    }
+    service.mark();
+  });
+}
+"#,
+        )
+        .unwrap();
+        fs::write(
+            dir.join("provider.mjs"),
+            format!(
+                r#"
+import {{ writeFileSync }} from 'node:fs';
+export const name = 'late-inject-provider';
+export function apply(ctx) {{
+  ctx.provide('lateService', {{
+    mark() {{ writeFileSync({marker_text}, 'late'); }},
+  }});
+}}
+"#
+            ),
+        )
+        .unwrap();
+
+        let bridge = NodeJsBridge::default();
+        let mut scope = EvalScope::new();
+        // Native non-serializable services are visible to `!!js` topology
+        // probes through this name list, but no live object exists in the
+        // worker. Injection must remain pending until a legacy worker plugin
+        // or explicit projection publishes the real service object.
+        scope.service_names.push("lateService".into());
+        let base_url = dir.to_string_lossy().into_owned();
+        bridge
+            .activate_plugin(
+                &JsPluginSpec::new("consumer", "./consumer.mjs").with_base_url(base_url.clone()),
+                &scope,
+            )
+            .await
+            .unwrap();
+        assert!(!marker.exists());
+        bridge
+            .activate_plugin(
+                &JsPluginSpec::new("provider", "./provider.mjs").with_base_url(base_url),
+                &scope,
+            )
+            .await
+            .unwrap();
+        for _ in 0..100 {
+            if marker.exists() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        assert_eq!(fs::read_to_string(&marker).unwrap(), "late");
+        bridge.shutdown().await.unwrap();
+    }
+
+    #[tokio::test]
     async fn js_plugin_mounts_on_native_runtime_and_rolls_back_lifo_on_failure_and_shutdown() {
         let dir = temp_dir("lifecycle");
         let log_file = dir.join("events.log");
