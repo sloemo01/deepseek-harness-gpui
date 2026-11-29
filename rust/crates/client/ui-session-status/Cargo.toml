@@ -11,3 +11,6 @@ dsh-prelude = { path = "../../prelude" }
 dsh-ui-prelude = { path = "../../ui-prelude" }
 serde = { workspace = true }
 tokio = { workspace = true }
+dsh-client-ui-chat = { path = "../ui-chat" }
+dsh-client-ui-conversation = { path = "../ui-conversation" }
+dsh-llm-token-meter = { path = "../../llm/token-meter" }
