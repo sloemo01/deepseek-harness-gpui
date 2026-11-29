@@ -183,8 +183,10 @@ impl dsh_cordis::js_bridge::JsHostServiceHandler for JsCredentialSurface {
                 // the provider has released its serialized write lock.
                 let mutation_error = Arc::new(std::sync::Mutex::new(None::<String>));
                 let mutation_error_writer = mutation_error.clone();
+                let mutate = Arc::new(mutate);
                 let mut guarded = move |current: Option<CredentialRecord>| {
                     let mutation_error_writer = mutation_error_writer.clone();
+                    let mutate = mutate.clone();
                     Box::pin(async move {
                         match mutate(current).await {
                             Ok(replacement) => replacement,
@@ -249,7 +251,7 @@ impl dsh_client_connection::HostAuthenticationProvider for JsConnectionAuthProvi
                 .map_err(|error| error.to_string())
         };
         let peer =
-            tokio::task::block_in_place(|| tokio::runtime::Handle::current().block_on(invoke))?;
+            dsh_prelude::tokio::task::block_in_place(|| dsh_prelude::tokio::runtime::Handle::current().block_on(invoke))?;
         if peer.is_null() {
             return Ok(None);
         }
