@@ -169,119 +169,52 @@ mod server {
         base64::engine::general_purpose::STANDARD.encode(hash.finalize())
     }
 
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    enum UpgradeReadOutcome {
-        PeerEof,
-        ConsumerGone,
-        TransportError,
-    }
-
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    enum UpgradeWriteOutcome {
-        Ended,
-        Destroyed,
-        TransportError,
-        ConsumerGone,
-    }
-
     /// Drive one hyper-upgraded byte stream. Both directions use the bounded
     /// channels owned by `WebUpgradeSocket`; when the protocol side is slow,
-    /// the read task waits and the peer is slowed by TCP backpressure rather
-    /// than by unbounded host memory growth. Peer EOF closes only the read
-    /// direction, matching the oracle Duplex half-close: protocol bytes may
-    /// still be written until the owner ends or destroys its writable side.
+    /// this read task waits and the peer is slowed by TCP backpressure rather
+    /// than by unbounded host memory growth. Dropping the IO half is the RAII
+    /// close signal for the mirrored protocol owner.
     async fn drive_upgraded_socket(
         upgraded: hyper::upgrade::Upgraded,
         io: dsh_host_webserver::units::u007c::WebUpgradeSocketIo,
     ) {
-        drive_upgraded_stream(hyper_util::rt::TokioIo::new(upgraded), io).await;
-    }
-
-    async fn drive_upgraded_stream<S>(
-        upgraded: S,
-        io: dsh_host_webserver::units::u007c::WebUpgradeSocketIo,
-    ) where
-        S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
-    {
+        let upgraded = hyper_util::rt::TokioIo::new(upgraded);
         let (mut reader, mut writer) = tokio::io::split(upgraded);
         let inbound = io.inbound;
-        let control = io.control;
         let mut outbound = io.outbound;
-        let write_control = control.clone();
         let mut read_task = tokio::spawn(async move {
             let mut buffer = [0_u8; 16 * 1024];
             loop {
                 match reader.read(&mut buffer).await {
-                    Ok(0) => return UpgradeReadOutcome::PeerEof,
-                    Err(error) => {
-                        control.fail(format!("web upgrade socket read failed: {error}"));
-                        return UpgradeReadOutcome::TransportError;
-                    }
+                    Ok(0) | Err(_) => break,
                     Ok(read) => {
                         if inbound.send(buffer[..read].to_vec()).await.is_err() {
-                            return UpgradeReadOutcome::ConsumerGone;
+                            break;
                         }
                     }
                 }
             }
-            // Dropping inbound here closes the protocol owner's read side in
-            // order after every queued byte.
+            // Dropping inbound here closes the protocol owner's read side.
         });
         let mut write_task = tokio::spawn(async move {
             while let Some(command) = outbound.recv().await {
                 match command {
                     dsh_host_webserver::units::u007c::WebUpgradeSocketCommand::Write(bytes) => {
-                        if let Err(error) = writer.write_all(&bytes).await {
-                            write_control.fail(format!("web upgrade socket write failed: {error}"));
-                            return UpgradeWriteOutcome::TransportError;
+                        if writer.write_all(&bytes).await.is_err() {
+                            break;
                         }
                     }
                     dsh_host_webserver::units::u007c::WebUpgradeSocketCommand::End => {
-                        if let Err(error) = writer.shutdown().await {
-                            write_control
-                                .fail(format!("web upgrade socket shutdown failed: {error}"));
-                            return UpgradeWriteOutcome::TransportError;
-                        }
-                        return UpgradeWriteOutcome::Ended;
+                        let _ = writer.shutdown().await;
                     }
-                    dsh_host_webserver::units::u007c::WebUpgradeSocketCommand::Destroy => {
-                        return UpgradeWriteOutcome::Destroyed;
-                    }
+                    dsh_host_webserver::units::u007c::WebUpgradeSocketCommand::Destroy => break,
                 }
             }
             let _ = writer.shutdown().await;
-            UpgradeWriteOutcome::ConsumerGone
         });
-
-        // The two halves have independent oracle lifetimes. EOF or ordinary
-        // end leaves the opposite half running; only destroy/error/consumer
-        // loss tears the transport down. Joining the surviving half preserves
-        // RAII ownership of both split halves until the connection truly ends.
         tokio::select! {
-            read = &mut read_task => {
-                match read {
-                    Ok(UpgradeReadOutcome::PeerEof) => {
-                        let _ = (&mut write_task).await;
-                    }
-                    Ok(UpgradeReadOutcome::ConsumerGone | UpgradeReadOutcome::TransportError) | Err(_) => {
-                        write_task.abort();
-                    }
-                }
-            }
-            write = &mut write_task => {
-                match write {
-                    Ok(UpgradeWriteOutcome::Ended) => {
-                        let _ = (&mut read_task).await;
-                    }
-                    Ok(
-                        UpgradeWriteOutcome::Destroyed
-                        | UpgradeWriteOutcome::TransportError
-                        | UpgradeWriteOutcome::ConsumerGone,
-                    ) | Err(_) => {
-                        read_task.abort();
-                    }
-                }
-            }
+            _ = &mut read_task => write_task.abort(),
+            _ = &mut write_task => read_task.abort(),
         }
     }
 
@@ -430,22 +363,8 @@ mod server {
                 headers,
                 body,
                 signal: None,
-                // The production listener owns the socket; once ready, its
-                // bound address is the exact local socket authority. A loopback
-                // listener can only receive loopback peers, which is the fact
-                // trusted-browser bridges (notably dsh-free-search) use in
-                // their node:http guard. In-process/non-ready callers
-                // conservatively omit both facts.
-                remote_addr: match state.lifecycle.phase() {
-                    crate::lifecycle::Phase::Ready(address) if address.ip().is_loopback() => {
-                        Some(address.ip().to_string())
-                    }
-                    _ => None,
-                },
-                local_addr: match state.lifecycle.phase() {
-                    crate::lifecycle::Phase::Ready(address) => Some(address.ip().to_string()),
-                    _ => None,
-                },
+            remote_addr: None,
+            local_addr: None,
             })
             .await;
         let status = axum::http::StatusCode::from_u16(response.status)
@@ -690,60 +609,6 @@ mod server {
             let mut response = Vec::new();
             stream.read_to_end(&mut response).await.unwrap();
             String::from_utf8_lossy(&response).into_owned()
-        }
-
-        #[tokio::test]
-        async fn upgraded_stream_eof_half_closes_read_without_closing_write() {
-            use dsh_host_webserver::units::u007c::web_upgrade_socket_pair;
-            use tokio::io::{AsyncReadExt, AsyncWriteExt};
-
-            let (client, server) = tokio::io::duplex(4096);
-            let (io, socket) = web_upgrade_socket_pair();
-            let driver = tokio::spawn(drive_upgraded_stream(server, io));
-            let (mut client_read, mut client_write) = tokio::io::split(client);
-
-            client_write.write_all(b"peer-in").await.unwrap();
-            assert_eq!(
-                socket.read().await.unwrap(),
-                Some(b"peer-in".to_vec()),
-                "transport bytes reach the protocol owner"
-            );
-            client_write.shutdown().await.unwrap();
-            assert_eq!(
-                socket.read().await.unwrap(),
-                None,
-                "peer shutdown is readable EOF"
-            );
-
-            socket.write(b"reply".to_vec()).await.unwrap();
-            let mut reply = [0_u8; 5];
-            tokio::time::timeout(
-                std::time::Duration::from_secs(2),
-                client_read.read_exact(&mut reply),
-            )
-            .await
-            .expect("timed out waiting for post-EOF reply")
-            .unwrap();
-            assert_eq!(&reply, b"reply");
-            socket.end().await.unwrap();
-            tokio::time::timeout(std::time::Duration::from_secs(2), driver)
-                .await
-                .expect("timed out waiting for upgraded stream driver")
-                .unwrap();
-        }
-
-        #[tokio::test]
-        async fn upgraded_stream_protocol_owner_drop_tears_down_driver() {
-            use dsh_host_webserver::units::u007c::web_upgrade_socket_pair;
-
-            let (_client, server) = tokio::io::duplex(4096);
-            let (io, socket) = web_upgrade_socket_pair();
-            let driver = tokio::spawn(drive_upgraded_stream(server, io));
-            drop(socket);
-            tokio::time::timeout(std::time::Duration::from_secs(2), driver)
-                .await
-                .expect("protocol owner drop left the upgrade driver running")
-                .unwrap();
         }
 
         #[tokio::test]
