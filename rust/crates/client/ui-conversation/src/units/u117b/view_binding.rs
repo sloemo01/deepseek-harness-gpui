@@ -5,7 +5,7 @@
 //! to GPUI focus, scroll, file-picker, and keyboard events without changing
 //! their externally visible behavior.
 
-use dsh_prelude::serde::{Deserialize, Serialize};
+use dsh_prelude::serde_json::Value;
 
 use crate::units::u117a::draft_editor::EditSelection;
 use crate::units::u117a::input_machine::InputSubmitMode;
@@ -14,31 +14,11 @@ use crate::units::u117a::input_machine::InputSubmitMode;
 pub type BusyEnterBehavior = InputSubmitMode;
 
 /// Composer submit gesture (`enter` also represents the primary Send button).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ComposerSubmitGesture {
-    Enter,
-    Accelerated,
-}
-
-/// Resolve one submission gesture against the busy-Enter preference.
-pub fn resolve_submit_mode(
-    preferred: BusyEnterBehavior,
-    running: bool,
-    gesture: ComposerSubmitGesture,
-    steering_available: bool,
-) -> InputSubmitMode {
-    if !running || !steering_available {
-        return InputSubmitMode::Queue;
-    }
-    if gesture == ComposerSubmitGesture::Enter {
-        return preferred;
-    }
-    match preferred {
-        InputSubmitMode::Queue => InputSubmitMode::Steer,
-        InputSubmitMode::Steer => InputSubmitMode::Queue,
-    }
-}
+///
+/// The canonical policy lives with the settings consumer in `u121c`; this
+/// re-export keeps the draft-binding face stable without a second copy of the
+/// branching rules.
+pub use crate::units::u121c::input::{ComposerSubmitGesture, resolve_submit_mode};
 
 /// Live view values read by installed draft handlers.
 #[derive(Clone, Debug, Default, PartialEq)]

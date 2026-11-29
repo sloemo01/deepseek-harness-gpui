@@ -130,23 +130,24 @@ impl Default for InputBarDecision {
     }
 }
 
-/// Submission-policy function from `input/submission-policy.ts`.
+/// Submission-policy function from `input/submission-policy.ts`, adapted to
+/// the boolean accelerated-chord fact the InputBar derives.
 pub fn resolve_submit_mode(
     preferred: InputSubmitMode,
     running: bool,
     accelerated: bool,
     steering_available: bool,
 ) -> InputSubmitMode {
-    if !running || !steering_available {
-        return InputSubmitMode::Queue;
-    }
-    if !accelerated {
-        return preferred;
-    }
-    match preferred {
-        InputSubmitMode::Queue => InputSubmitMode::Steer,
-        InputSubmitMode::Steer => InputSubmitMode::Queue,
-    }
+    crate::units::u121c::input::resolve_submit_mode(
+        preferred,
+        running,
+        if accelerated {
+            crate::units::u121c::input::ComposerSubmitGesture::Accelerated
+        } else {
+            crate::units::u121c::input::ComposerSubmitGesture::Enter
+        },
+        steering_available,
+    )
 }
 
 /// Derive every boolean branch and primary-button mode exactly as the TSX does.
@@ -747,8 +748,6 @@ impl Render for InputBar {
             .w_full()
             .pb(px(if hero { 0.0 } else { 4.0 }))
             .px(px(axis.side_clearance))
-            .text_size(px(composer_text.size))
-            .line_height(px(composer_text.line_height))
             .text_color(palette.alias_label_primary)
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
                 if !this.props.facts.command_menu_open {
@@ -917,6 +916,9 @@ impl Render for InputBar {
             .flex_col()
             .gap(px(composer_metrics::CARD_GAP))
             .pt(px(composer_metrics::CARD_PADDING_TOP))
+            .font_family(cx.theme().typography.text_family.clone())
+            .text_size(px(composer_text.size))
+            .line_height(px(composer_text.line_height))
             .rounded(px(composer_metrics::CARD_RADIUS))
             .bg(palette.specific_input_major)
             .shadow(cx.theme().elevation_soft(if decision.workspace_trigger {

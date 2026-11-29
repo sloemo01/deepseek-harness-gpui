@@ -8,6 +8,14 @@ use dsh_llm_token_meter::units::u090b::{
 };
 use serde_json::Value;
 
+/// Browser/native gesture offered to text-interaction consumers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TextInteractionTrigger {
+    Selection,
+    Contextmenu,
+}
+
 /// Canonical projection keys for shells copying only bounded composer state.
 pub const CONTEXT_PRESSURE_KEY: &str = ContextPressureProjectionDefinition::KEY;
 pub const CONTEXT_BREAKDOWN_KEY: &str = ContextBreakdownProjectionDefinition::KEY;

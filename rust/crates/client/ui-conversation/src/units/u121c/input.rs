@@ -7,8 +7,12 @@ use dsh_client_store::units::u139b::{FlushMode, ObservableSnapshot, SnapshotStor
 use dsh_prelude::serde::{Deserialize, Serialize};
 use dsh_prelude::serde_json::{Value, json};
 
-use super::contracts::ComposerBlock;
-use crate::units::u117a::input_machine::{InputSubmitMode, MessageSubmission};
+pub use crate::units::u117a::input_machine::{ComposerSubmitGesture, resolve_submit_mode};
+use crate::units::u117a::input_machine::{
+    InputSubmitMode, MessageSubmission, MessageSubmissionState, RunMode, SubmissionModel,
+};
+use crate::units::u117c::content::ComposerBlock;
+use crate::units::u119a::service::SnapshotStore as UploadLimitStore;
 
 pub const BUSY_ENTER_FIELD: &str = "busyEnter";
 pub const CONVERSATION_SETTINGS_NAMESPACE: &str = "ui-conversation";
@@ -16,14 +20,6 @@ pub const DEFAULT_BUSY_ENTER_BEHAVIOR: InputSubmitMode = InputSubmitMode::Queue;
 /// Closed settings union accepted at the wire boundary.
 pub const BUSY_ENTER_BEHAVIORS: [InputSubmitMode; 2] =
     [InputSubmitMode::Queue, InputSubmitMode::Steer];
-
-/// Keyboard gesture whose delivery mode the submission policy resolves.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ComposerSubmitGesture {
-    Enter,
-    Accelerated,
-}
 
 /// Per-session composer-block registry (one instance per plugin fiber).
 #[derive(Default)]
@@ -62,25 +58,6 @@ impl ComposerBlockRegistry {
     }
 }
 
-/// Resolve one submission gesture against the busy-Enter preference.
-pub fn resolve_submit_mode(
-    preferred: InputSubmitMode,
-    running: bool,
-    gesture: ComposerSubmitGesture,
-    steering_available: bool,
-) -> InputSubmitMode {
-    if !running || !steering_available {
-        return InputSubmitMode::Queue;
-    }
-    if gesture == ComposerSubmitGesture::Enter {
-        return preferred;
-    }
-    match preferred {
-        InputSubmitMode::Queue => InputSubmitMode::Steer,
-        InputSubmitMode::Steer => InputSubmitMode::Queue,
-    }
-}
-
 /// Durable conversation settings section.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -100,14 +77,74 @@ pub fn decode_conversation_settings(value: &Value) -> Result<ConversationSetting
         .map_err(|error| format!("invalid ui-conversation settings: {error}"))
 }
 
+/// Accepted-settings projection used by ConfigForm adapters: malformed or
+/// foreign sections are unavailable rather than partially adopted.
+pub fn accepted_conversation_settings(value: &Value) -> Option<ConversationSettings> {
+    decode_conversation_settings(value).ok()
+}
+
+/// Convert the live `modelSelection` projection into the analytics model
+/// identity at the instant one composer submission starts. Pending `next`
+/// wins over `lastUsed`, and a missing/foreign projection contributes no
+/// model exactly like the browser shell's optional spread.
+pub fn submission_model_from_projection_json(value: Option<&Value>) -> Option<SubmissionModel> {
+    let projection = value?.as_object()?;
+    let selection = ["next", "lastUsed"]
+        .iter()
+        .filter_map(|field| projection.get(*field))
+        .find(|selection| selection.is_object())?;
+    Some(SubmissionModel {
+        provider: selection.get("provider")?.as_str()?.to_owned(),
+        name: selection.get("model")?.as_str()?.to_owned(),
+        effort: selection
+            .get("reasoningEffort")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+    })
+}
+
+/// Facts copied out of session and projection snapshots at submit time.
+/// Keeping this conversion pure lets native shell owners preserve the oracle's
+/// read-at-submit lifecycle without reimplementing its precedence rules.
+#[derive(Clone, Debug, Default)]
+pub struct SubmissionStateFacts {
+    pub session_id: String,
+    pub blank: bool,
+    pub running: bool,
+    pub plan_active: bool,
+    pub goal_active: bool,
+    pub agent_preset: Option<String>,
+    pub model_projection: Option<Value>,
+}
+
+/// Build the immutable message-submission state the input machine attaches to
+/// one analytics submission: blank sessions omit `sessionId`, plan outranks
+/// goal, and the current model selection is read at submit time.
+pub fn message_submission_state(facts: &SubmissionStateFacts) -> MessageSubmissionState {
+    MessageSubmissionState {
+        session_id: (!facts.blank).then(|| facts.session_id.clone()),
+        model: submission_model_from_projection_json(facts.model_projection.as_ref()),
+        run_mode: if facts.plan_active {
+            RunMode::Plan
+        } else if facts.goal_active {
+            RunMode::Goal
+        } else {
+            RunMode::Default
+        },
+        running: facts.running,
+        new_session: facts.blank,
+        agent_preset: facts.agent_preset.clone(),
+    }
+}
+
 /// Host plugin configuration exposed by the oracle plugin. `busyEnter` is
 /// volatile and mirrored through the settings form; upload concurrency is a
 /// deployment-tunable host setting with default 2.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConversationHostConfig {
-    #[serde(default)]
-    pub busy_enter: Option<InputSubmitMode>,
+    #[serde(default = "default_busy_enter")]
+    pub busy_enter: InputSubmitMode,
     #[serde(default = "default_max_concurrent_file_uploads")]
     pub max_concurrent_file_uploads: u32,
 }
@@ -119,7 +156,7 @@ pub fn default_max_concurrent_file_uploads() -> u32 {
 impl Default for ConversationHostConfig {
     fn default() -> Self {
         Self {
-            busy_enter: None,
+            busy_enter: DEFAULT_BUSY_ENTER_BEHAVIOR,
             max_concurrent_file_uploads: default_max_concurrent_file_uploads(),
         }
     }
@@ -197,6 +234,126 @@ impl ComposerSubmissionPolicy {
         if let Some(host) = &self.host {
             host.set_setting(BUSY_ENTER_FIELD, behavior);
         }
+    }
+}
+
+/// Decode one synced `maxConcurrentFileUploads` JSON value. Browser plugins
+/// treat an unsent, malformed, zero, fractional, or negative field as absent:
+/// the schema normally prevents those values, but a Host/browser version skew
+/// must never zero or crash the upload pump.
+pub fn decode_upload_concurrency_value(value: Option<&Value>) -> Option<usize> {
+    let value = value?.as_u64()?;
+    if value < 1 || value > usize::MAX as u64 {
+        return None;
+    }
+    Some(value as usize)
+}
+
+/// JSON wire view of the synced upload-concurrency field. Subscription
+/// identity and notification timing stay on the underlying synced reference;
+/// only each read is decoded into the typed optional browser value.
+pub struct UploadConcurrencyJsonRef {
+    inner: Arc<dyn ObservableSnapshot<Option<Value>>>,
+}
+
+impl UploadConcurrencyJsonRef {
+    pub fn new(inner: Arc<dyn ObservableSnapshot<Option<Value>>>) -> Self {
+        Self { inner }
+    }
+}
+
+impl ObservableSnapshot<Option<usize>> for UploadConcurrencyJsonRef {
+    fn get_snapshot(&self) -> Option<usize> {
+        decode_upload_concurrency_value(self.inner.get_snapshot().as_ref())
+    }
+
+    fn subscribe(&self, listener: Box<dyn Fn() + Send + Sync>) -> Box<dyn Fn() + Send + Sync> {
+        self.inner.subscribe(listener)
+    }
+}
+
+/// Live binding from a synced volatile Config field to the conversation
+/// service's upload-limit store.
+///
+/// The initial read is adopted before the subscription is installed. Every
+/// later publication writes the complete optional value, including absence, so
+/// a field that stops being sent restores the oracle's fallback limit of two.
+/// Raising the limit starts queued uploads through the controller's existing
+/// store subscription; lowering it never cancels uploads already in flight.
+pub struct UploadConcurrencyBinding {
+    unsubscribe: Option<Box<dyn Fn() + Send + Sync>>,
+}
+
+impl UploadConcurrencyBinding {
+    pub fn new(
+        source: Arc<dyn ObservableSnapshot<Option<usize>>>,
+        target: UploadLimitStore<Option<usize>>,
+    ) -> Self {
+        let initial = source.get_snapshot();
+        if target.snapshot() != initial {
+            target.set(initial);
+        }
+        let live_source = Arc::clone(&source);
+        let unsubscribe = source.subscribe(Box::new(move || {
+            let next = live_source.get_snapshot();
+            if target.snapshot() != next {
+                target.set(next);
+            }
+        }));
+        Self {
+            unsubscribe: Some(unsubscribe),
+        }
+    }
+
+    /// End reconciliation. The last accepted limit remains published, matching
+    /// plugin disposal while its service quiesces.
+    pub fn dispose(&mut self) {
+        if let Some(unsubscribe) = self.unsubscribe.take() {
+            unsubscribe();
+        }
+    }
+}
+
+impl Drop for UploadConcurrencyBinding {
+    fn drop(&mut self) {
+        self.dispose();
+    }
+}
+
+/// Composition root for Conversation's settings consumers. It mirrors the
+/// browser plugin apply ordering: one shared submission policy serves both the
+/// composer and its Settings row, while one upload-limit store is passed into
+/// `ConversationController` and continuously reconciled from synced Config.
+pub struct ConversationSettingsConsumers {
+    pub submission_policy: ComposerSubmissionPolicy,
+    pub upload_limit: UploadLimitStore<Option<usize>>,
+    upload_binding: UploadConcurrencyBinding,
+}
+
+impl ConversationSettingsConsumers {
+    pub fn new(
+        form: Option<Arc<dyn ConversationSettingsForm>>,
+        upload_source: Arc<dyn ObservableSnapshot<Option<usize>>>,
+    ) -> Self {
+        let submission_policy = ComposerSubmissionPolicy::new(form);
+        let upload_limit = UploadLimitStore::new(None);
+        let upload_binding = UploadConcurrencyBinding::new(upload_source, upload_limit.clone());
+        Self {
+            submission_policy,
+            upload_limit,
+            upload_binding,
+        }
+    }
+
+    pub fn dispose(&mut self) {
+        self.submission_policy.dispose();
+        self.upload_binding.dispose();
+    }
+}
+
+impl Drop for ConversationSettingsConsumers {
+    fn drop(&mut self) {
+        self.dispose();
     }
 }
 
@@ -390,6 +547,206 @@ mod tests {
         );
     }
 
+    #[test]
+    fn upload_concurrency_binding_reconciles_initial_absence_updates_and_dispose() {
+        let source = Arc::new(SnapshotStore::new(Some(1usize), FlushMode::Sync, None));
+        let target = UploadLimitStore::new(None);
+        let mut binding = UploadConcurrencyBinding::new(source.clone(), target.clone());
+        assert_eq!(target.snapshot(), Some(1));
+        source.set(Some(3));
+        assert_eq!(target.snapshot(), Some(3));
+        source.set(None);
+        assert_eq!(target.snapshot(), None);
+        binding.dispose();
+        source.set(Some(4));
+        assert_eq!(target.snapshot(), None);
+    }
+
+    #[test]
+    fn settings_consumers_compose_shared_policy_and_live_upload_limit() {
+        let source = Arc::new(SnapshotStore::new(Some(2usize), FlushMode::Sync, None));
+        let mut consumers = ConversationSettingsConsumers::new(None, source.clone());
+        consumers
+            .submission_policy
+            .set_busy_enter(InputSubmitMode::Steer);
+        assert_eq!(
+            consumers.submission_policy.busy_enter.get_snapshot(),
+            InputSubmitMode::Steer
+        );
+        assert_eq!(consumers.upload_limit.snapshot(), Some(2));
+        source.set(Some(5));
+        assert_eq!(consumers.upload_limit.snapshot(), Some(5));
+        consumers.dispose();
+        source.set(Some(1));
+        assert_eq!(consumers.upload_limit.snapshot(), Some(5));
+    }
+
+    #[test]
+    fn json_upload_ref_decodes_reads_without_changing_subscription_timing() {
+        let raw = Arc::new(SnapshotStore::new(Some(json!(2)), FlushMode::Sync, None));
+        let typed = Arc::new(UploadConcurrencyJsonRef::new(raw.clone()));
+        let target = UploadLimitStore::new(None);
+        let _binding = UploadConcurrencyBinding::new(typed, target.clone());
+        assert_eq!(target.snapshot(), Some(2));
+        raw.set(Some(json!(0)));
+        assert_eq!(target.snapshot(), None);
+        raw.set(Some(json!(4)));
+        assert_eq!(target.snapshot(), Some(4));
+    }
+
+    #[test]
+    fn upload_binding_suppresses_decoded_unchanged_values() {
+        let raw = Arc::new(SnapshotStore::new(Some(json!(0)), FlushMode::Sync, None));
+        let typed = Arc::new(UploadConcurrencyJsonRef::new(raw.clone()));
+        let target = UploadLimitStore::new(None);
+        let notifications = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let count = notifications.clone();
+        let _target_subscription = target.subscribe(move || {
+            count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        });
+        let _binding = UploadConcurrencyBinding::new(typed, target);
+        assert_eq!(notifications.load(std::sync::atomic::Ordering::SeqCst), 0);
+        raw.set(Some(json!(-1)));
+        assert_eq!(notifications.load(std::sync::atomic::Ordering::SeqCst), 0);
+        raw.set(Some(json!(2)));
+        assert_eq!(notifications.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn upload_concurrency_wire_decode_accepts_only_positive_integers() {
+        assert_eq!(decode_upload_concurrency_value(None), None);
+        assert_eq!(decode_upload_concurrency_value(Some(&json!(2))), Some(2));
+        for invalid in [json!(0), json!(-1), json!(1.5), json!("2"), json!(null)] {
+            assert_eq!(decode_upload_concurrency_value(Some(&invalid)), None);
+        }
+    }
+
+    #[test]
+    fn submission_state_reads_pending_model_and_run_mode_precedence() {
+        let facts = SubmissionStateFacts {
+            session_id: "s1".into(),
+            blank: false,
+            running: true,
+            plan_active: true,
+            goal_active: true,
+            agent_preset: Some("preset".into()),
+            model_projection: Some(json!({
+                "lastUsed": {"provider":"old","model":"old-model"},
+                "next": {"provider":"new","model":"new-model","reasoningEffort":"high"},
+            })),
+        };
+        let state = message_submission_state(&facts);
+        assert_eq!(state.session_id.as_deref(), Some("s1"));
+        assert_eq!(state.run_mode, RunMode::Plan);
+        assert_eq!(
+            state.model,
+            Some(SubmissionModel {
+                provider: "new".into(),
+                name: "new-model".into(),
+                effort: Some("high".into()),
+            })
+        );
+    }
+
+    #[test]
+    fn submission_state_uses_last_used_and_omits_blank_session_id() {
+        let facts = SubmissionStateFacts {
+            session_id: "blank-session".into(),
+            blank: true,
+            goal_active: true,
+            model_projection: Some(json!({
+                "next": null,
+                "lastUsed": {"provider":"deepseek","model":"chat"},
+            })),
+            ..SubmissionStateFacts::default()
+        };
+        let state = message_submission_state(&facts);
+        assert_eq!(state.session_id, None);
+        assert!(state.new_session);
+        assert_eq!(state.run_mode, RunMode::Goal);
+        assert_eq!(
+            state.model,
+            Some(SubmissionModel {
+                provider: "deepseek".into(),
+                name: "chat".into(),
+                effort: None,
+            })
+        );
+        assert_eq!(
+            message_submission_state(&SubmissionStateFacts::default()).model,
+            None
+        );
+    }
+
+    struct SubscribingForm {
+        value: Mutex<Option<ConversationSettings>>,
+        listeners: Arc<Mutex<std::collections::HashMap<usize, Arc<dyn Fn() + Send + Sync>>>>,
+        next_listener: Mutex<usize>,
+    }
+
+    impl SubscribingForm {
+        fn notify(&self) {
+            let listeners: Vec<_> = self.listeners.lock().unwrap().values().cloned().collect();
+            for listener in listeners {
+                listener();
+            }
+        }
+    }
+
+    impl ConversationSettingsForm for SubscribingForm {
+        fn settings_snapshot(&self) -> Option<ConversationSettings> {
+            self.value.lock().unwrap().clone()
+        }
+
+        fn subscribe_settings(
+            &self,
+            listener: Box<dyn Fn() + Send + Sync>,
+        ) -> Box<dyn Fn() + Send + Sync> {
+            let id = {
+                let mut next = self.next_listener.lock().unwrap();
+                *next += 1;
+                *next
+            };
+            self.listeners
+                .lock()
+                .unwrap()
+                .insert(id, Arc::from(listener));
+            let listeners = Arc::downgrade(&self.listeners);
+            Box::new(move || {
+                if let Some(listeners) = listeners.upgrade() {
+                    listeners.lock().unwrap().remove(&id);
+                }
+            })
+        }
+
+        fn set_setting(&self, _field: &str, _value: InputSubmitMode) {}
+    }
+
+    #[test]
+    fn policy_adopts_initial_and_live_accepted_values_until_disposed() {
+        let form = Arc::new(SubscribingForm {
+            value: Mutex::new(Some(ConversationSettings {
+                busy_enter: InputSubmitMode::Steer,
+            })),
+            listeners: Arc::new(Mutex::new(std::collections::HashMap::new())),
+            next_listener: Mutex::new(0),
+        });
+        let facade: Arc<dyn ConversationSettingsForm> = form.clone();
+        let mut policy = ComposerSubmissionPolicy::new(Some(facade));
+        assert_eq!(policy.busy_enter.get_snapshot(), InputSubmitMode::Steer);
+        assert_eq!(form.listeners.lock().unwrap().len(), 1);
+
+        form.value.lock().unwrap().as_mut().unwrap().busy_enter = InputSubmitMode::Queue;
+        form.notify();
+        assert_eq!(policy.busy_enter.get_snapshot(), InputSubmitMode::Queue);
+
+        policy.dispose();
+        assert!(form.listeners.lock().unwrap().is_empty());
+        form.value.lock().unwrap().as_mut().unwrap().busy_enter = InputSubmitMode::Steer;
+        form.notify();
+        assert_eq!(policy.busy_enter.get_snapshot(), InputSubmitMode::Queue);
+    }
+
     struct SettingsRecorder {
         calls: Mutex<Vec<bool>>,
     }
@@ -403,13 +760,13 @@ mod tests {
     fn host_config_defaults_and_rejects_zero_upload_concurrency() {
         let config = decode_conversation_host_config(&json!({})).unwrap();
         assert_eq!(config.max_concurrent_file_uploads, 2);
-        assert_eq!(config.busy_enter, None);
+        assert_eq!(config.busy_enter, InputSubmitMode::Queue);
         let config = decode_conversation_host_config(&json!({
             "busyEnter":"steer",
             "maxConcurrentFileUploads":3
         }))
         .unwrap();
-        assert_eq!(config.busy_enter, Some(InputSubmitMode::Steer));
+        assert_eq!(config.busy_enter, InputSubmitMode::Steer);
         assert_eq!(config.max_concurrent_file_uploads, 3);
         assert!(decode_conversation_host_config(&json!({"maxConcurrentFileUploads":0})).is_err());
     }
