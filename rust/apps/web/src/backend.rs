@@ -59,7 +59,6 @@ use dsh_api_terminal_controller::units::u004b::signal::CancelToken as TerminalCa
 use dsh_api_terminal_controller::units::u004b::types::{
     TerminalCreateRequest, TerminalInput, TerminalRetentionFrame,
 };
-use dsh_interaction_commands::units::u007c::{CommandRuntime, ScopeKey};
 use dsh_api_workspace_controller::units::u005a::{
     WorkspaceArchiveSessionRequest, WorkspaceArchiveValue, WorkspaceBaseline,
     WorkspaceCreateRequest, WorkspaceCreateValue, WorkspaceDeleteRequest, WorkspaceDeleteValue,
@@ -86,6 +85,7 @@ use dsh_host_directory_picker_browse::units::u005c::{
 use dsh_host_directory_picker_native::units::u008c::{
     DirectoryPickerNativeCapability, NativeDirectoryPicker,
 };
+use dsh_interaction_commands::units::u007c::{CommandRuntime, ScopeKey};
 use dsh_llm_llm::units::u085b::types::LlmModelDiscoveryRequest;
 use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
 use dsh_session_session_persistence::{
@@ -2476,11 +2476,34 @@ impl BrowserBackend {
         .boxed())
     }
 
+    /// Project the Session's committed working directory into the terminal
+    /// runtime's synchronous handoff map immediately before environment or
+    /// spawn resolution. Null projection state means the deployment fallback,
+    /// exactly as `workingDirectory.get` applies `defaultDirectory`.
+    async fn refresh_terminal_working_directory(&self, session: &str) -> Result<(), RemoteFailure> {
+        let (header, events) = self.read_session(session).await?;
+        let facade = self.projection_facade(session, &header, Arc::new(events));
+        let cwd = self
+            .projections
+            .registry()
+            .state_of("workingDirectory", &facade)
+            .as_ref()
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .unwrap_or_else(|| self.cwd.clone());
+        self.session_cwds
+            .lock()
+            .expect("terminal session cwd map poisoned")
+            .insert(session.to_owned(), cwd);
+        Ok(())
+    }
+
     async fn terminal_environment(
         &self,
         session: String,
         cancellation: ScopedTerminalCancellation,
     ) -> Result<Value, RemoteFailure> {
+        self.refresh_terminal_working_directory(&session).await?;
         self.terminals
             .environment(&session, &cancellation.token)
             .map_err(terminal_failure)
@@ -2508,6 +2531,7 @@ impl BrowserBackend {
         request: TerminalCreateRequest,
         cancellation: ScopedTerminalCancellation,
     ) -> Result<Value, RemoteFailure> {
+        self.refresh_terminal_working_directory(&session).await?;
         self.terminals
             .create(&session, request, &cancellation.token)
             .await
@@ -5450,7 +5474,13 @@ mod tests {
         assert_eq!(value["kind"], json!("sequenced"));
         assert_eq!(value["asOfSeq"], json!(0));
         let values = value["values"].as_object().expect("values object");
-        for key in ["todos", "turnOutline", "sessionStats", "timeline"] {
+        for key in [
+            "workingDirectory",
+            "todos",
+            "turnOutline",
+            "sessionStats",
+            "timeline",
+        ] {
             assert!(values.contains_key(key), "missing projection key {key}");
         }
         let _ = std::fs::remove_dir_all(root);
@@ -5480,7 +5510,13 @@ mod tests {
         assert_eq!(frame["type"], json!("snapshot"));
         let projections = &frame["projections"];
         let values = projections["values"].as_object().expect("values object");
-        for key in ["todos", "turnOutline", "sessionStats", "timeline"] {
+        for key in [
+            "workingDirectory",
+            "todos",
+            "turnOutline",
+            "sessionStats",
+            "timeline",
+        ] {
             assert!(values.contains_key(key), "missing baseline key {key}");
         }
         assert_eq!(projections["asOfSeq"], json!(-1));
@@ -6745,6 +6781,87 @@ mod tests {
             .await
             .unwrap_err();
         assert_eq!(unavailable.code, "directory-picker/unavailable");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn terminal_environment_and_session_list_use_projected_workspace_root() {
+        let root = labeled_root("projected-terminal-root");
+        let backend = browse_backend(&root.join("state"), None).await;
+        let workspace_path = root.join("workspace");
+        let moved_path = root.join("moved");
+        std::fs::create_dir_all(&workspace_path).unwrap();
+        std::fs::create_dir_all(&moved_path).unwrap();
+        let workspace = backend
+            .workspace_create(WorkspaceCreateRequest {
+                path: workspace_path.display().to_string(),
+            })
+            .await
+            .unwrap();
+        let workspace_id = workspace["workspace"]["workspaceId"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        backend
+            .session_create(SessionCreateRequest {
+                workspace_id: Some(workspace_id.into()),
+                cwd: None,
+                session_id: Some("session-projected-root".into()),
+                agent_preset: None,
+            })
+            .await
+            .unwrap();
+        let dispatcher = compose_dispatcher_with_backend(backend.clone());
+        let initial = invoke(
+            &dispatcher,
+            "terminal",
+            "environment",
+            json!({"agentId": "session-projected-root"}),
+        )
+        .await
+        .unwrap();
+        let initial_expected = std::fs::canonicalize(&workspace_path)
+            .unwrap()
+            .display()
+            .to_string();
+        assert_eq!(initial["cwd"], json!(initial_expected));
+
+        let moved = std::fs::canonicalize(&moved_path)
+            .unwrap()
+            .display()
+            .to_string();
+        backend
+            .append_events(
+                "session-projected-root",
+                vec![event("workspace-root/change", 0, json!({ "cwd": moved })).unwrap()],
+            )
+            .await
+            .unwrap();
+        let environment = invoke(
+            &dispatcher,
+            "terminal",
+            "environment",
+            json!({"agentId": "session-projected-root"}),
+        )
+        .await
+        .unwrap();
+        let expected = std::fs::canonicalize(&moved_path)
+            .unwrap()
+            .display()
+            .to_string();
+        assert_eq!(environment["cwd"], json!(expected));
+
+        let list = backend.session_list().await.unwrap();
+        let row = list["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["sessionId"] == json!("session-projected-root"))
+            .expect("session row");
+        assert_eq!(
+            row["projections"]["values"]["workingDirectory"],
+            json!(expected)
+        );
         std::fs::remove_dir_all(root).unwrap();
     }
 
