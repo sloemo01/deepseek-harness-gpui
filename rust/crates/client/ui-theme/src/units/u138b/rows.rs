@@ -16,6 +16,7 @@ use crate::units::u138a::{
     runtime::ThemeRuntime,
     settings::{FontFamilies, FontRole, ThemePreference, normalize_font_family},
 };
+use crate::units::u138b::gpui_bind::{ThemeRuntimeObservation, observe_theme_runtime};
 use crate::units::u138b::input::{FamilyFieldEvent, FamilyFieldInput};
 
 fn key(role: FontRole, suffix: &str) -> String {
@@ -26,6 +27,7 @@ fn key(role: FontRole, suffix: &str) -> String {
 /// follows the persisted preference, never the resolved active theme.
 pub struct AppearanceRow {
     runtime: Arc<ThemeRuntime>,
+    _runtime_observation: ThemeRuntimeObservation,
     locale: String,
     writable: bool,
     focus: FocusHandle,
@@ -37,8 +39,10 @@ impl AppearanceRow {
         locale: impl Into<String>,
         cx: &mut Context<Self>,
     ) -> Self {
+        let runtime_observation = observe_theme_runtime(&runtime, cx);
         Self {
             runtime,
+            _runtime_observation: runtime_observation,
             locale: locale.into(),
             writable: false,
             focus: cx.focus_handle().tab_stop(true),
@@ -164,6 +168,7 @@ impl Render for AppearanceRow {
 /// Font settings group: text size row, disclosure, family rows and code/terminal steppers.
 pub struct FontSettingsGroup {
     runtime: Arc<ThemeRuntime>,
+    _runtime_observation: ThemeRuntimeObservation,
     locale: String,
     open: bool,
     writable: bool,
@@ -205,8 +210,10 @@ impl FontSettingsGroup {
             }));
         }
 
+        let runtime_observation = observe_theme_runtime(&runtime, cx);
         Self {
             runtime,
+            _runtime_observation: runtime_observation,
             locale,
             open: false,
             writable: false,
