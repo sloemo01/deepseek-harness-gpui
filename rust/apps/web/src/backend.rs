@@ -2284,6 +2284,7 @@ pub struct BrowserBackend {
     /// every Remote call, never cached into a second growing authority.
     plugin_manager: SyncMutex<Option<Arc<PluginManager>>>,
     agent_host: LiveAgentHost,
+    agent_presets: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry>>,
     default_model: AgentModelSelection,
     default_model_service: Arc<crate::command_plane::SettingsDefaultModel>,
     model_registry: Arc<dyn LlmRegistryFacade>,
@@ -2571,6 +2572,13 @@ impl BrowserBackend {
                     (registry, None, vec![bash])
                 }
             };
+        if live_presets.is_some() {
+            projections
+                .register_projection(Arc::new(
+                    dsh_preset_agent_preset_registry::units::u103b::types::AgentPresetProjection,
+                ))
+                .map_err(|error| format!("agentPreset projection registration failed: {error}"))?;
+        }
         let legacy_runtime = match &options.legacy_tools {
             Some(tooling) => {
                 Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
@@ -2629,7 +2637,7 @@ impl BrowserBackend {
         let composition =
             dsh_api_session_controller::units::u002::composition::NativeSessionComposition::compose_with_preset_binding(
                 services,
-                |agents| live_presets.map(|registry| match preset_dispatcher {
+                |agents| live_presets.clone().map(|registry| match preset_dispatcher {
                     Some(dispatcher) => dsh_api_session_controller::units::u002::presets::register_live_agent_preset_remote(dispatcher, registry, agents),
                     None => dsh_api_session_controller::units::u002::presets::LiveAgentPresetRegistryFacade::new(registry, agents),
                 }),
@@ -2669,6 +2677,7 @@ impl BrowserBackend {
             command_runtime: Arc::new(CommandRuntime::new()),
             plugin_manager: SyncMutex::new(plugin_manager),
             agent_host,
+            agent_presets: live_presets,
             default_model,
             default_model_service,
             model_registry,
@@ -4249,12 +4258,24 @@ impl BrowserBackend {
                 current_agent_preset,
             } => (id, true, current_agent_preset),
         };
-        let mut response_agent_preset = request.agent_preset.clone();
-        if reused {
-            if response_agent_preset.is_none() {
-                response_agent_preset = current_agent_preset.clone();
+        let target_preset = if let Some(registry) = &self.agent_presets {
+            let resolved = registry
+                .resolve(request.agent_preset.as_deref())
+                .await
+                .map_err(|error| failure("session/create-failed", error.to_string()))?;
+            if let Some(error) = resolved.broken {
+                return Err(failure(
+                    "session/create-failed",
+                    format!("Agent preset {} is unavailable: {error}", resolved.id),
+                ));
             }
-            if let Some(target) = request.agent_preset.as_deref()
+            Some(resolved.id)
+        } else {
+            request.agent_preset.clone()
+        };
+        let response_agent_preset = target_preset.clone().or(current_agent_preset.clone());
+        if reused {
+            if let Some(target) = target_preset.as_deref()
                 && current_agent_preset.as_deref() != Some(target)
             {
                 let (_, events) = self.read_session(id.as_str()).await?;
@@ -4264,13 +4285,12 @@ impl BrowserBackend {
                     json!({"agentPreset": target}),
                 )?;
                 self.append_events(id.as_str(), vec![item]).await?;
-                response_agent_preset = Some(target.to_owned());
             }
         }
         if !reused {
             let mut header = CoreSessionHeader::new(id.clone(), now_ms() as u64);
             header.cwd = Some(cwd);
-            header.agent_preset = request.agent_preset.clone();
+            header.agent_preset = target_preset;
             if let Some(cwd) = &header.cwd {
                 self.session_cwds
                     .lock()
@@ -6145,6 +6165,115 @@ mod tests {
             .expect("session id")
             .to_owned();
         (backend, session_id, root)
+    }
+
+    #[tokio::test]
+    async fn profile_default_preset_reaches_the_new_session_projection() {
+        use dsh_preset_agent_preset_registry::units::u103b::{
+            AgentPresetRegistry, Definition, MountedPreset, PresetMounter,
+        };
+
+        struct TestMount;
+
+        #[async_trait]
+        impl MountedPreset for TestMount {
+            async fn diagnostic(&self) -> Option<String> {
+                None
+            }
+
+            fn bind(&self, _: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+                Ok(())
+            }
+
+            async fn dispose(&self) {}
+        }
+
+        #[async_trait]
+        impl PresetMounter for TestMount {
+            async fn mount(
+                &self,
+                _: &dsh_cordis::Context,
+                _: &Definition,
+            ) -> dsh_prelude::anyhow::Result<Arc<dyn MountedPreset>> {
+                Ok(Arc::new(Self))
+            }
+        }
+
+        struct DeclaredPreset(Arc<AgentPresetRegistry>);
+
+        #[async_trait]
+        impl dsh_cordis::Plugin for DeclaredPreset {
+            fn name(&self) -> &'static str {
+                "test-profile-preset"
+            }
+
+            async fn apply(
+                &self,
+                ctx: &dsh_cordis::Context,
+            ) -> dsh_prelude::anyhow::Result<()> {
+                self.0
+                    .register(
+                        ctx,
+                        Definition {
+                            id: "standard".into(),
+                            name: None,
+                            description: None,
+                            order: None,
+                            plugins: json!([{"name":"test-tool"}]),
+                        },
+                    )
+                    .await
+            }
+        }
+
+        let root = test_root();
+        let presets = Arc::new(AgentPresetRegistry::new(Arc::new(TestMount), "standard".into(), None));
+        let mut profile = dsh_cordis::Runtime::new();
+        profile.mount(&DeclaredPreset(presets.clone())).await.unwrap();
+        let backend = BrowserBackend::open_with_options(
+            &root,
+            BrowserBackendOptions {
+                profile_tooling: Some(ProfileTooling {
+                    tools: Arc::new(ToolRegistry::new()),
+                    presets,
+                    agents: dsh_core_agent::LiveAgentRegistry::new(),
+                }),
+                ..BrowserBackendOptions::default()
+            },
+        )
+        .await
+        .expect("open profile backend");
+        let created = backend.session_create(SessionCreateRequest::default()).await.unwrap();
+        assert_eq!(created["agentPreset"], "standard");
+        let session_id = created["sessionId"].as_str().unwrap();
+        let (header, _) = backend.read_session(session_id).await.unwrap();
+        assert_eq!(header.agent_preset.as_deref(), Some("standard"));
+        let projection = backend
+            .session_projections(SessionProjectionsRequest { session_id: session_id.into() })
+            .await
+            .unwrap();
+        assert_eq!(projection["values"]["agentPreset"], "standard");
+
+        let blank = minted_session_id();
+        let mut header = CoreSessionHeader::new(blank.clone(), now_ms() as u64);
+        header.cwd = Some(backend.cwd.clone());
+        let session = backend.runtime.create_session(header).await.unwrap();
+        backend.runtime.flush_session(&session).await.unwrap();
+        let reused = backend
+            .session_create(SessionCreateRequest {
+                session_id: Some(blank.as_str().into()),
+                ..SessionCreateRequest::default()
+            })
+            .await
+            .unwrap();
+        assert_eq!(reused["sessionId"], blank.as_str());
+        assert_eq!(reused["agentPreset"], "standard");
+        let projection = backend
+            .session_projections(SessionProjectionsRequest { session_id: blank.as_str().into() })
+            .await
+            .unwrap();
+        assert_eq!(projection["values"]["agentPreset"], "standard");
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[tokio::test]
