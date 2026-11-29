@@ -496,9 +496,33 @@ async fn activate_with_bridge_provider(
         let mut waiting = Vec::new();
         let mut inactive = Vec::new();
         for Pending { mut row, resolved } in pending {
+            // Oracle `!!js` enablement expressions observe the entry list as it
+            // existed before the row being evaluated. Keep that order snapshot
+            // before recording this row; retries still see previously inserted
+            // rows, just as re-evaluation against the loader tree does.
+            let visible_patch_ids = seen_ids.clone();
             seen_ids.insert(row.id.clone());
             let mut scope = base_scope.clone();
             scope.merge_context(context);
+            // `loader` is a native service object, so the generic bridge scope
+            // records only its presence. The oracle evaluates `!!js` against the
+            // live loader entry tree; project the serializable entry facts here
+            // and let the worker reconstruct its loader facade around them.
+            scope.services.insert(
+                "loader".into(),
+                json!({
+                    "entries": loader_service.entries().iter()
+                        .filter(|entry| visible_patch_ids.contains(&entry.patch_id))
+                        .map(|entry| json!({
+                            "id": entry.id,
+                            "patchId": entry.patch_id,
+                            "name": entry.name,
+                            "isTree": entry.is_tree,
+                            "fiberLive": entry.fiber_live,
+                            "disabled": entry.disabled,
+                        })).collect::<Vec<_>>(),
+                }),
+            );
             match facade.resolve_disabled(row.disabled.as_ref(), &scope).await {
                 Ok(true) => {
                     loader_service.mark_disabled(&row.id);
