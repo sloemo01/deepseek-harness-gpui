@@ -116,16 +116,75 @@ fn format_int(value: Option<i64>) -> String {
     value.map(|v| v.to_string()).unwrap_or_default()
 }
 
+fn ecmascript_whitespace(ch: char) -> bool {
+    matches!(
+        ch,
+        '\u{0009}'..='\u{000d}'
+            | '\u{0020}'
+            | '\u{00a0}'
+            | '\u{1680}'
+            | '\u{2000}'..='\u{200a}'
+            | '\u{2028}'
+            | '\u{2029}'
+            | '\u{202f}'
+            | '\u{205f}'
+            | '\u{3000}'
+            | '\u{feff}'
+    )
+}
+
 fn parse_prefixed_js_integer(text: &str, radix: u32) -> Option<f64> {
     if text.is_empty() {
         return None;
     }
-    let mut value = 0.0_f64;
+    let digit_bits = radix.trailing_zeros();
+    let mut significand = 0u64;
+    let mut significand_bits = 0u32;
+    let mut extra_bits = 0u64;
+    let mut round = false;
+    let mut sticky = false;
     for digit in text.chars() {
-        let digit = digit.to_digit(radix)?;
-        value = value * f64::from(radix) + f64::from(digit);
+        let digit = u64::from(digit.to_digit(radix)?);
+        for bit_index in (0..digit_bits).rev() {
+            let bit = (digit >> bit_index) & 1;
+            if significand_bits == 0 {
+                if bit == 0 {
+                    continue;
+                }
+                significand = 1;
+                significand_bits = 1;
+                continue;
+            }
+            if significand_bits < 53 {
+                significand = (significand << 1) | bit;
+                significand_bits += 1;
+            } else {
+                if extra_bits == 0 {
+                    round = bit != 0;
+                } else {
+                    sticky |= bit != 0;
+                }
+                extra_bits += 1;
+            }
+        }
     }
-    Some(value)
+    if significand_bits == 0 {
+        return Some(0.);
+    }
+    if round && (sticky || significand & 1 != 0) {
+        significand += 1;
+        if significand == 1u64 << 53 {
+            significand >>= 1;
+            extra_bits += 1;
+        }
+    }
+    let width = 64 - significand.leading_zeros();
+    let exponent = extra_bits.checked_add(u64::from(width - 1))?;
+    if exponent > 1023 {
+        return Some(f64::INFINITY);
+    }
+    let fraction = (significand << (53 - width)) & ((1u64 << 52) - 1);
+    Some(f64::from_bits(((exponent + 1023) << 52) | fraction))
 }
 
 fn parse_decimal_js_number(text: &str) -> Option<f64> {
@@ -196,7 +255,7 @@ fn parse_js_number(text: &str) -> Option<f64> {
 }
 
 fn parse_limit(text: &str, minimum: i64) -> Option<LimitOperation> {
-    let trimmed = text.trim();
+    let trimmed = text.trim_matches(ecmascript_whitespace);
     if trimmed.is_empty() {
         return Some(LimitOperation::Unset);
     }
@@ -525,6 +584,14 @@ fn same_routes(left: &[AllowedSubagentModel], right: &[AllowedSubagentModel]) ->
     left.iter().all(|r| right_keys.contains(&r.key()))
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct PendingModelSave {
+    enabled: bool,
+    routes: Vec<AllowedSubagentModel>,
+    accepted_generation: u64,
+    finished: bool,
+}
+
 #[derive(Default)]
 pub struct SubagentModelSelectionController {
     accepted: ModelSelectionSnapshot,
@@ -537,6 +604,8 @@ pub struct SubagentModelSelectionController {
     saving: bool,
     failed: bool,
     conflicted: bool,
+    pending_save: Option<PendingModelSave>,
+    accepted_generation: u64,
 }
 
 impl SubagentModelSelectionController {
@@ -550,7 +619,12 @@ impl SubagentModelSelectionController {
     pub fn publish_accepted(&mut self, snapshot: ModelSelectionSnapshot) {
         let rev_changed = snapshot.revision != self.draft_revision;
         self.accepted = snapshot;
-        if !self.saving && self.draft_routes.is_some() && rev_changed {
+        self.accepted_generation = self.accepted_generation.wrapping_add(1);
+        if self.pending_save.as_ref().is_some_and(|pending| {
+            pending.finished && pending.accepted_generation != self.accepted_generation
+        }) {
+            self.settle_pending_save();
+        } else if !self.saving && self.draft_routes.is_some() && rev_changed {
             if self.accepted.enabled == self.effective_enabled()
                 && same_routes(&self.accepted.allowed_models, &self.desired_routes())
             {
@@ -634,10 +708,25 @@ impl SubagentModelSelectionController {
         }
     }
 
+    fn settle_pending_save(&mut self) {
+        let Some(pending) = self.pending_save.take() else {
+            return;
+        };
+        if self.accepted.enabled == pending.enabled
+            && same_routes(&self.accepted.allowed_models, &pending.routes)
+        {
+            self.clear_draft();
+        } else {
+            self.failed = true;
+            self.conflicted = false;
+        }
+    }
+
     fn clear_draft(&mut self) {
         self.draft_enabled = None;
         self.draft_routes = None;
         self.draft_revision = None;
+        self.pending_save = None;
         self.conflicted = false;
         self.failed = false;
     }
@@ -726,9 +815,16 @@ impl SubagentModelSelectionController {
         }
         self.saving = true;
         self.failed = false;
+        let allowed_models = self.desired_routes();
+        self.pending_save = Some(PendingModelSave {
+            enabled: st.enabled,
+            routes: allowed_models.clone(),
+            accepted_generation: self.accepted_generation,
+            finished: false,
+        });
         Some(ModelSelectionMutation {
             enabled: st.enabled,
-            allowed_models: self.desired_routes(),
+            allowed_models,
             expected_revision: self.draft_revision,
         })
     }
@@ -737,11 +833,19 @@ impl SubagentModelSelectionController {
         if !self.saving {
             return;
         }
-        if accepted {
-            self.clear_draft();
-        }
         self.saving = false;
-        self.failed = !accepted;
+        if !accepted {
+            self.pending_save = None;
+            self.failed = true;
+            return;
+        }
+        let already_published = self.pending_save.as_mut().is_some_and(|pending| {
+            pending.finished = true;
+            pending.accepted_generation != self.accepted_generation
+        });
+        if already_published {
+            self.settle_pending_save();
+        }
     }
 }
 
@@ -966,6 +1070,13 @@ mod tests {
         assert_eq!(parse_limit("1.5", 0), None);
         assert_eq!(parse_limit("9007199254740992", 0), None);
         assert_eq!(parse_limit("Infinity", 0), None);
+        assert_eq!(parse_limit("\u{0085}4\u{0085}", 0), None);
+        assert_eq!(
+            parse_limit("\u{feff}4\u{3000}", 0),
+            Some(LimitOperation::Set(4))
+        );
+        assert_eq!(parse_limit("0x20000000000001", 0), None);
+        assert_eq!(parse_limit("0x20000000000003", 0), None);
     }
 
     #[test]
@@ -1104,6 +1215,57 @@ mod tests {
             .expect("draft-only route remains removable/visible");
         assert!(!alpha.available);
         assert!(alpha.selected);
+    }
+
+    #[test]
+    fn model_save_waits_for_authoritative_readback_before_landing() {
+        let mut ctrl = model_fixture();
+        ctrl.toggle_model("ceta\0c");
+        let mutation = ctrl.begin_save().expect("dirty model draft saves");
+        ctrl.finish_save(true);
+        assert!(ctrl.state().dirty);
+        assert!(!ctrl.state().saving);
+        assert!(!ctrl.state().failed);
+
+        ctrl.publish_accepted(ModelSelectionSnapshot {
+            availability: Availability::Ready,
+            writable: true,
+            revision: Some(8),
+            enabled: mutation.enabled,
+            allowed_models: mutation.allowed_models.clone(),
+        });
+        assert!(!ctrl.state().dirty);
+        assert!(!ctrl.state().failed);
+        assert!(!ctrl.state().conflicted);
+
+        let mut ctrl = model_fixture();
+        ctrl.toggle_model("ceta\0c");
+        ctrl.begin_save().expect("second dirty model draft saves");
+        ctrl.finish_save(true);
+        ctrl.publish_accepted(ModelSelectionSnapshot {
+            availability: Availability::Ready,
+            writable: true,
+            revision: Some(8),
+            enabled: true,
+            allowed_models: vec![],
+        });
+        assert!(ctrl.state().dirty);
+        assert!(ctrl.state().failed);
+        assert!(!ctrl.state().conflicted);
+
+        let mut ctrl = model_fixture();
+        ctrl.toggle_model("ceta\0c");
+        let mutation = ctrl.begin_save().expect("third dirty model draft saves");
+        ctrl.publish_accepted(ModelSelectionSnapshot {
+            availability: Availability::Ready,
+            writable: true,
+            revision: Some(8),
+            enabled: mutation.enabled,
+            allowed_models: mutation.allowed_models,
+        });
+        ctrl.finish_save(true);
+        assert!(!ctrl.state().dirty);
+        assert!(!ctrl.state().failed);
     }
 
     #[test]
