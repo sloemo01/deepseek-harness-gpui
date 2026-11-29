@@ -1,15 +1,16 @@
 //! Native GPUI presentation adapters for the connector-account slot entries.
 
-use std::f32::consts::TAU;
 use std::rc::Rc;
 use std::time::Duration;
 
+use dsh_client_ui_primitives::units::u131b;
 use dsh_ui_prelude::gpui::{
-    Animation, AnimationExt, AnyElement, App, Div, ElementId, FontWeight, MouseButton, Rgba,
-    SharedString, Stateful, Transformation, Window, prelude::*, radians, svg,
+    Animation, AnimationExt, App, Div, ElementId, FontWeight, MouseButton, SharedString, Stateful,
+    Window, prelude::*,
 };
-use dsh_ui_prelude::icons::{IconWeight, icon_asset_path};
-use dsh_ui_prelude::{ActiveTheme, FocusRing, Locale, div, icon, metrics::radius, px};
+use dsh_ui_prelude::{
+    ActiveTheme, FocusRing, Locale, div, icon, metrics::motion, metrics::radius, px,
+};
 
 use super::locales;
 use super::presentation::{
@@ -219,42 +220,50 @@ fn section_button(
     button
 }
 
-fn state_dot(state: StateDotState, cx: &App) -> AnyElement {
-    let p = cx.theme().palette;
+fn primitive_dot_state(state: StateDotState) -> u131b::StateDotState {
     match state {
-        StateDotState::Ongoing => svg()
-            .path(icon_asset_path("loading-outline", IconWeight::Regular))
-            .size(px(14.0))
-            .text_color(p.alias_label_tertiary)
-            .with_animation(
-                "connector-account-state-spinner",
-                Animation::new(Duration::from_millis(1500)).repeat(),
-                |image, progress| {
-                    image.with_transformation(Transformation::rotate(radians(progress * TAU)))
-                },
-            )
-            .into_any_element(),
-        StateDotState::Done => solid_dot(p.alias_state_success_primary).into_any_element(),
-        StateDotState::Idle => solid_dot(p.alias_state_idle_primary).into_any_element(),
-        StateDotState::Warning => solid_dot(p.alias_state_warn_primary).into_any_element(),
+        StateDotState::Ongoing => u131b::StateDotState::Ongoing,
+        StateDotState::Done => u131b::StateDotState::Done,
+        StateDotState::Idle => u131b::StateDotState::Idle,
+        StateDotState::Warning => u131b::StateDotState::Warning,
     }
 }
 
-fn solid_dot(color: dsh_ui_prelude::gpui::Rgba) -> Div {
-    div()
-        .flex_none()
-        .size(px(10.0))
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(div().size(px(6.0)).rounded_full().bg(color))
+fn primitive_tag_tone(tone: BadgeTone) -> u131b::TagTone {
+    match tone {
+        BadgeTone::Outline => u131b::TagTone::Outline,
+        BadgeTone::Info => u131b::TagTone::Info,
+        BadgeTone::Success => u131b::TagTone::Success,
+        BadgeTone::Warning => u131b::TagTone::Warning,
+    }
+}
+
+/// The oracle modalEnter keyframes: one 200ms ease-in-out opacity ramp on the
+/// masked overlay, dropped entirely under reduced motion.
+fn entrance(
+    element: Stateful<Div>,
+    id: &'static str,
+    reduced_motion: bool,
+) -> dsh_ui_prelude::gpui::AnyElement {
+    if reduced_motion {
+        return element.into_any_element();
+    }
+    element
+        .with_animation(
+            id,
+            Animation::new(Duration::from_millis(200)),
+            |element, progress| {
+                element.opacity(motion::cubic_bezier((0.42, 0.0, 0.58, 1.0), progress))
+            },
+        )
+        .into_any_element()
 }
 
 /// The section plus its confirmation overlay. The overlay is separate because the source Modal is
 /// body-portaled rather than layout-nested in the section.
 pub struct ConnectorAccountSectionElements {
     pub section: Div,
-    pub confirmation: Option<Stateful<Div>>,
+    pub confirmation: Option<dsh_ui_prelude::gpui::AnyElement>,
 }
 
 /// Render the `plugins.bundle.config` entry: title, status line, buttons, detail, notes,
@@ -265,6 +274,7 @@ pub fn render_connector_account_section(
     busy: bool,
     linked: bool,
     locale: Locale,
+    reduced_motion: bool,
     dispatch: &Dispatch,
     cx: &App,
 ) -> ConnectorAccountSectionElements {
@@ -278,7 +288,17 @@ pub fn render_connector_account_section(
         .items_center()
         .gap(px(8.0))
         .min_h(px(28.0))
-        .child(state_dot(state_dot_state(display.phase), cx))
+        .child(u131b::state_dot(
+            primitive_dot_state(state_dot_state(display.phase)),
+            None,
+            u131b::StateDotAppearance::Dot,
+            reduced_motion,
+            ElementId::Name(SharedString::from(format!(
+                "connector-account-state-{}",
+                entry.key
+            ))),
+            cx,
+        ))
         .child(
             div()
                 .flex_1()
@@ -378,6 +398,7 @@ pub fn render_connector_account_section(
                     command: button.command.clone(),
                 },
                 locale,
+                reduced_motion,
                 dispatch,
                 cx,
             )
@@ -407,9 +428,10 @@ pub fn render_confirm_dialog(
     disabled: bool,
     confirm_action: ConnectorGesture,
     locale: Locale,
+    reduced_motion: bool,
     dispatch: &Dispatch,
     cx: &App,
-) -> Stateful<Div> {
+) -> dsh_ui_prelude::gpui::AnyElement {
     let p = cx.theme().palette;
     let close_for_mask = Rc::clone(dispatch);
     let close_for_escape = Rc::clone(dispatch);
@@ -550,19 +572,23 @@ pub fn render_confirm_dialog(
                 .child(confirm),
         );
 
-    div()
-        .id("connector-account-confirm-overlay")
-        .absolute()
-        .inset_0()
-        .flex()
-        .items_center()
-        .justify_center()
-        .p(px(24.0))
-        .bg(p.alias_bg_mask_1)
-        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-            close_for_mask(ConnectorGesture::CloseConfirmation, window, cx);
-        })
-        .child(panel)
+    entrance(
+        div()
+            .id("connector-account-confirm-overlay")
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .p(px(24.0))
+            .bg(p.alias_bg_mask_1)
+            .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                close_for_mask(ConnectorGesture::CloseConfirmation, window, cx);
+            })
+            .child(panel),
+        "connector-account-confirm-enter",
+        reduced_motion,
+    )
 }
 
 /// Render the shared detail badge, or nothing while no badge is published.
@@ -573,53 +599,11 @@ pub fn render_connector_account_badge(
 ) -> Option<Div> {
     let entry = entry?;
     let badge = entry.display.badge.as_ref()?;
-    let p = cx.theme().palette;
-    let (text, fill, border) = match badge_tone(entry.display.phase) {
-        BadgeTone::Outline => (p.alias_label_tertiary, None, Some(p.alias_border_l4)),
-        BadgeTone::Info => (
-            p.alias_state_business_primary,
-            Some(Rgba {
-                a: 0.10,
-                ..p.alias_state_business_primary
-            }),
-            None,
-        ),
-        BadgeTone::Success => (
-            p.alias_state_success_primary,
-            Some(Rgba {
-                a: 0.10,
-                ..p.alias_state_success_primary
-            }),
-            None,
-        ),
-        BadgeTone::Warning => (
-            p.alias_state_warn_primary,
-            Some(Rgba {
-                a: 0.12,
-                ..p.alias_state_warn_primary
-            }),
-            None,
-        ),
-    };
-    let mut tag = div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .rounded_full()
-        .px(px(8.0))
-        .py(px(1.0))
-        .text_size(px(11.0))
-        .line_height(px(17.0))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(text)
-        .child(SharedString::from(resolve(badge, locale)));
-    if let Some(fill) = fill {
-        tag = tag.bg(fill);
-    }
-    if let Some(border) = border {
-        tag = tag.border(px(0.5)).border_color(border);
-    }
-    Some(tag)
+    Some(u131b::tag(
+        primitive_tag_tone(badge_tone(entry.display.phase)),
+        SharedString::from(resolve(badge, locale)),
+        cx,
+    ))
 }
 
 /// Render the activation prompt. `None` means the phase is not disconnected, exactly like the
@@ -628,9 +612,10 @@ pub fn render_connector_account_activation(
     entry: &ConnectorAccountEntry,
     linked: bool,
     locale: Locale,
+    reduced_motion: bool,
     dispatch: &Dispatch,
     cx: &App,
-) -> Option<Stateful<Div>> {
+) -> Option<dsh_ui_prelude::gpui::AnyElement> {
     if !super::presentation::activation_visible(entry.display.phase) {
         return None;
     }
@@ -647,6 +632,7 @@ pub fn render_connector_account_activation(
         !linked,
         action,
         locale,
+        reduced_motion,
         dispatch,
         cx,
     ))
@@ -659,9 +645,10 @@ fn render_activation_dialog(
     disabled: bool,
     connect: ConnectorGesture,
     locale: Locale,
+    reduced_motion: bool,
     dispatch: &Dispatch,
     cx: &App,
-) -> Stateful<Div> {
+) -> dsh_ui_prelude::gpui::AnyElement {
     // Geometry is identical to confirmation; only footer gestures/copy differ.
     let p = cx.theme().palette;
     let close_mask = Rc::clone(dispatch);
@@ -801,19 +788,23 @@ fn render_activation_dialog(
                 .child(connect_button),
         );
 
-    div()
-        .id("connector-account-activation-overlay")
-        .absolute()
-        .inset_0()
-        .flex()
-        .items_center()
-        .justify_center()
-        .p(px(24.0))
-        .bg(p.alias_bg_mask_1)
-        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-            close_mask(ConnectorGesture::DismissActivation, window, cx);
-        })
-        .child(panel)
+    entrance(
+        div()
+            .id("connector-account-activation-overlay")
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .p(px(24.0))
+            .bg(p.alias_bg_mask_1)
+            .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                close_mask(ConnectorGesture::DismissActivation, window, cx);
+            })
+            .child(panel),
+        "connector-account-activation-enter",
+        reduced_motion,
+    )
 }
 
 /// Render the shell-overlay outcome toast. The owner keys the mounted element by `seq` and starts
@@ -821,10 +812,10 @@ fn render_activation_dialog(
 pub fn render_connector_account_toast(
     notice: Option<&ConnectorAccountNotice>,
     locale: Locale,
+    opacity: f32,
     cx: &App,
 ) -> Option<Div> {
     let notice = notice?;
-    let p = cx.theme().palette;
     let (text, success) = match notice {
         ConnectorAccountNotice::Succeeded { text, .. } => (resolve(text, locale), true),
         ConnectorAccountNotice::ActionFailed { .. } => (
@@ -832,30 +823,13 @@ pub fn render_connector_account_toast(
             false,
         ),
     };
-    let icon_name = if success {
-        "check-circle-outline"
-    } else {
-        "warning-outline"
-    };
-    let icon_color = if success {
-        p.alias_state_success_primary
-    } else {
-        p.alias_state_warn_label
-    };
-    Some(
-        div()
-            .flex()
-            .items_center()
-            .gap(px(10.0))
-            .max_w(px(640.0))
-            .px(px(16.0))
-            .py(px(12.0))
-            .rounded(px(radius::LG))
-            .bg(p.alias_toast_bg)
-            .text_color(p.alias_toast_label)
-            .text_size(px(14.0))
-            .line_height(px(22.0))
-            .child(icon(icon_name).size(16.0).color(icon_color))
-            .child(div().min_w_0().child(SharedString::from(text))),
-    )
+    let leading = (!success).then(|| icon("warning-outline").size(16.0).into_any_element());
+    Some(u131b::toast_body(
+        text,
+        success,
+        leading,
+        Vec::new(),
+        opacity,
+        cx,
+    ))
 }
