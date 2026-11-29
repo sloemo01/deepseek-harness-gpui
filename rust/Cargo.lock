@@ -2285,6 +2285,9 @@ version = "0.0.0"
 dependencies = [
  "axum",
  "dsh-account-deepseek-auth",
+ "dsh-api-gateway",
+ "dsh-api-remote-access",
+ "dsh-api-remotes",
  "dsh-api-session-controller",
  "dsh-bundle-acp-app",
  "dsh-bundle-base",
