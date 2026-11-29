@@ -6007,6 +6007,7 @@ name = "dsh-session-session-stats"
 version = "0.0.0"
 dependencies = [
  "dsh-core",
+ "dsh-core-session",
  "dsh-llm-llm",
  "dsh-prelude",
  "serde",
