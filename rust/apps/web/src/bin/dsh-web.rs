@@ -387,9 +387,12 @@ async fn open_profile(
     let ProfileResolution {
         profile: resolution_profile,
         resolution,
-        bridge,
+        bridge: node_bridge,
     } = prepare_profile_resolution(&profile, &installation, &home, &mut registry)
         .map_err(|error| error.to_string())?;
+    let bridge = Arc::new(dsh_app_cli::js_bridge_diet::NodeJsBridgeDiet::new(
+        node_bridge.clone(),
+    ));
     let permissions = if let Some(row) = profile.tree.entries.iter().rev().find(|row| {
         row.get("name").and_then(serde_json::Value::as_str)
             == Some("@deepseek-ai/dsh-permission-presets")
@@ -465,13 +468,13 @@ async fn open_profile(
                 runtime.get::<NativeSubagentService>("subagents.runtime"),
             ) {
                 if let Some(approval) = runtime.get::<ApprovalService>("approval") {
-                    bridge.set_approval_handler(Some(Arc::new(JsApprovalBridgeHandler::new(
+                    node_bridge.set_approval_handler(Some(Arc::new(JsApprovalBridgeHandler::new(
                         approval,
                         (*agents).clone(),
                     ))));
                 }
                 install_agent_plane_bridge(
-                    &bridge,
+                    &node_bridge,
                     (*agents).clone(),
                     subagents,
                     None,

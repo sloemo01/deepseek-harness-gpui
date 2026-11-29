@@ -450,6 +450,18 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
 
     let mut registry = Registry::default();
     app_boot::register_builtin_factories(&mut registry);
+    let browser_surface_stubs = if options.profile_name == "desktop" {
+        dsh_app_cli::browser_surface_factories::register_browser_surface_factories(
+            &composition,
+            &mut registry,
+        )
+    } else {
+        0
+    };
+    tracing::info!(
+        browser_surface_stubs,
+        "profile boot: browser compatibility entries bound natively"
+    );
     registry.register_default(
         "@deepseek-ai/dsh-plugin-manager",
         Arc::new(PluginManagerNativeFactory::default()),
@@ -492,7 +504,10 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
                 .collect(),
         }
     });
-    let bridge: Arc<dyn JsBridge> = node_bridge.clone();
+    let node_bridge_diet = Arc::new(dsh_app_cli::js_bridge_diet::NodeJsBridgeDiet::new(
+        node_bridge.clone(),
+    ));
+    let bridge: Arc<dyn JsBridge> = node_bridge_diet.clone();
     let facade = JsCompatFacade::new(bridge.clone());
     let permission_presets = permission_preset_composition(&composition, &facade, &scope).await?;
     let install_anchor = install_anchor(&options.install_directory);
