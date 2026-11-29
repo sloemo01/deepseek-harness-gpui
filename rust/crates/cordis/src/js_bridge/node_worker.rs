@@ -6257,3 +6257,311 @@ try {
         );
     }
 }
+
+#[cfg(all(test, target_os = "macos"))]
+mod electron_shell_tests {
+    use super::*;
+    use serde_json::Value;
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn probe_dir(label: &str) -> PathBuf {
+        static COUNTER: AtomicUsize = AtomicUsize::new(0);
+        let nonce = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let ts = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("dsh-electron-shell-{label}-{ts}-{nonce}"));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn write_executable(path: &PathBuf, contents: &str) {
+        fs::write(path, contents).unwrap();
+        let mut permissions = fs::metadata(path).unwrap().permissions();
+        permissions.set_mode(0o755);
+        fs::set_permissions(path, permissions).unwrap();
+    }
+
+    fn js_string(value: &str) -> String {
+        serde_json::to_string(value).unwrap()
+    }
+
+    /// The exact bare `electron` specifier resolves in both plugin module
+    /// systems, and shell operations wait for real helper completion instead
+    /// of reporting spawn success. The open/osascript executables are fake so
+    /// this test validates command shape and promise contracts without opening
+    /// Finder or mutating the workstation Trash.
+    #[tokio::test]
+    async fn electron_shell_specifier_and_macos_contracts_are_integrated() {
+        let dir = probe_dir("integration");
+        let bin = dir.join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        let open_log = dir.join("open.log");
+        let osascript_log = dir.join("osascript.log");
+
+        write_executable(
+            &bin.join("open"),
+            r#"#!/bin/sh
+{
+  printf 'INVOCATION'
+  for arg do printf '\036%s' "$arg"; done
+  printf '\n'
+} >> "$FAKE_OPEN_LOG"
+case "$FAKE_OPEN_MODE" in
+  fail) echo 'The file /missing does not exist.' >&2; exit 1 ;;
+  noapp) echo 'No application knows how to open URL x (Error Domain=NSOSStatusErrorDomain Code=-10814)' >&2; exit 1 ;;
+  generic) echo 'helper exploded' >&2; exit 1 ;;
+  *) exit 0 ;;
+esac
+"#,
+        );
+        write_executable(
+            &bin.join("osascript"),
+            r#"#!/bin/sh
+for last do :; done
+printf '%s\n' "$last" >> "$FAKE_OSASCRIPT_LOG"
+if [ "$FAKE_TRASH_MODE" = fail ]; then
+  echo '460:500: execution error: The file “missing” doesn’t exist. (-2700)' >&2
+  exit 1
+fi
+exit 0
+"#,
+        );
+
+        let cjs_result = dir.join("cjs-result.json");
+        let cjs_probe = r#"
+'use strict';
+const fs = require('node:fs');
+const electron = require('electron');
+fs.writeFileSync(__CJS_RESULT_JSON__, JSON.stringify({
+  hasShell: typeof electron.shell?.openExternal === 'function',
+  hasOpenPath: typeof electron.shell?.openPath === 'function',
+  hasReveal: typeof electron.shell?.showItemInFolder === 'function',
+  hasTrash: typeof electron.shell?.trashItem === 'function',
+}));
+module.exports = { name: 'cjs-electron-shell-probe', apply() {} };
+"#
+        .replace(
+            "__CJS_RESULT_JSON__",
+            &js_string(&cjs_result.to_string_lossy()),
+        );
+        fs::write(dir.join("cjs-probe.cjs"), cjs_probe).unwrap();
+
+        let esm_result = dir.join("esm-result.json");
+        let esm_probe = r#"
+import electron, { shell } from 'electron';
+import fs from 'node:fs';
+import path from 'node:path';
+
+process.env.PATH = __FAKE_BIN_JSON__ + path.delimiter + process.env.PATH;
+process.env.FAKE_OPEN_LOG = __OPEN_LOG_JSON__;
+process.env.FAKE_OSASCRIPT_LOG = __OSASCRIPT_LOG_JSON__;
+
+const results = { defaultSameShell: electron.shell === shell };
+async function rejectionText(promise) {
+  try {
+    await promise;
+    return '<resolved>';
+  } catch (error) {
+    return error?.message ?? String(error);
+  }
+}
+function openInvocations() {
+  if (!fs.existsSync(process.env.FAKE_OPEN_LOG)) return [];
+  return fs.readFileSync(process.env.FAKE_OPEN_LOG, 'utf8')
+    .trim()
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => line.replace(/^INVOCATION/, '').split('\x1e').slice(1));
+}
+async function waitForOpenInvocations(count) {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const invocations = openInvocations();
+    if (invocations.length >= count) return invocations;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error('timed out waiting for open invocations');
+}
+
+process.env.FAKE_OPEN_MODE = 'success';
+await shell.openExternal('dsh-vm4-test://relay', { activate: false });
+results.openPathSuccess = await shell.openPath('relative-file');
+results.relativeOpen = path.resolve('relative-file');
+shell.showItemInFolder('relative-file');
+await waitForOpenInvocations(3);
+
+process.env.FAKE_OPEN_MODE = 'fail';
+results.openPathFailure = await shell.openPath('/definitely-missing');
+process.env.FAKE_OPEN_MODE = 'noapp';
+results.openExternalNoApplication = await rejectionText(
+  shell.openExternal('dsh-vm4-no-handler://x'),
+);
+process.env.FAKE_OPEN_MODE = 'generic';
+results.openExternalFailure = await rejectionText(
+  shell.openExternal('dsh-vm4-generic://x'),
+);
+results.openExternalInvalid = await rejectionText(shell.openExternal('not a url'));
+
+process.env.FAKE_TRASH_MODE = 'success';
+await shell.trashItem('/tmp/vm4-trash-target');
+process.env.FAKE_TRASH_MODE = 'fail';
+results.trashFailure = await rejectionText(shell.trashItem('/definitely-missing'));
+await waitForOpenInvocations(6);
+results.openInvocations = openInvocations();
+results.trashInvocations = fs.readFileSync(process.env.FAKE_OSASCRIPT_LOG, 'utf8')
+  .trim()
+  .split('\n')
+  .filter(Boolean);
+results.relativeReveal = path.resolve('relative-file');
+
+fs.writeFileSync(__ESM_RESULT_JSON__, JSON.stringify(results));
+export const name = 'esm-electron-shell-probe';
+export function apply() {}
+"#
+        .replace("__FAKE_BIN_JSON__", &js_string(&bin.to_string_lossy()))
+        .replace("__OPEN_LOG_JSON__", &js_string(&open_log.to_string_lossy()))
+        .replace(
+            "__OSASCRIPT_LOG_JSON__",
+            &js_string(&osascript_log.to_string_lossy()),
+        )
+        .replace(
+            "__ESM_RESULT_JSON__",
+            &js_string(&esm_result.to_string_lossy()),
+        );
+        fs::write(dir.join("esm-probe.mjs"), esm_probe).unwrap();
+
+        let bridge = NodeJsBridge::default();
+        for specifier in ["cjs-probe.cjs", "esm-probe.mjs"] {
+            let path = dir.join(specifier);
+            let metadata = bridge
+                .inspect_plugin(&path.to_string_lossy(), None)
+                .await
+                .unwrap_or_else(|error| {
+                    panic!("{specifier} must inspect through the shim: {error:?}")
+                });
+            assert!(metadata.resolved_name.contains("electron-shell-probe"));
+        }
+
+        let cjs: Value = serde_json::from_slice(&fs::read(&cjs_result).unwrap()).unwrap();
+        assert_eq!(cjs["hasShell"], true);
+        assert_eq!(cjs["hasOpenPath"], true);
+        assert_eq!(cjs["hasReveal"], true);
+        assert_eq!(cjs["hasTrash"], true);
+
+        let esm: Value = serde_json::from_slice(&fs::read(&esm_result).unwrap()).unwrap();
+        assert_eq!(esm["defaultSameShell"], true);
+        assert_eq!(esm["openPathSuccess"], "");
+        assert_eq!(esm["openPathFailure"], "Failed to open path");
+        assert_eq!(
+            esm["openExternalNoApplication"],
+            "No application found to open URL"
+        );
+        assert_eq!(esm["openExternalFailure"], "Failed to open URL");
+        assert_eq!(esm["openExternalInvalid"], "Invalid URL");
+        assert_eq!(esm["trashFailure"], "The file “missing” doesn’t exist.");
+
+        let invocations = esm["openInvocations"].as_array().unwrap();
+        assert_eq!(
+            invocations[0],
+            serde_json::json!(["-g", "-u", "dsh-vm4-test://relay"])
+        );
+        assert_eq!(
+            invocations[1],
+            serde_json::json!(["--", esm["relativeOpen"].as_str().unwrap()])
+        );
+        assert_eq!(
+            invocations[2],
+            serde_json::json!(["-R", "--", esm["relativeReveal"].as_str().unwrap()])
+        );
+        assert_eq!(
+            invocations[3],
+            serde_json::json!(["--", "/definitely-missing"])
+        );
+        assert_eq!(
+            invocations[4],
+            serde_json::json!(["-u", "dsh-vm4-no-handler://x"])
+        );
+        assert_eq!(
+            invocations[5],
+            serde_json::json!(["-u", "dsh-vm4-generic://x"])
+        );
+        assert_eq!(
+            esm["trashInvocations"],
+            serde_json::json!(["/tmp/vm4-trash-target", "/definitely-missing"])
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Workstation validation for the real macOS helpers. This deliberately
+    /// stays opt-in: success can touch the user Trash and showItemInFolder can
+    /// open Finder. It uses only a temporary file and an invalid URL scheme.
+    #[tokio::test]
+    #[ignore = "uses real macOS open/osascript/Finder integration"]
+    async fn electron_shell_live_macos_helpers_validate() {
+        let dir = probe_dir("live");
+        let trash_target = dir.join("trash-me.txt");
+        let reveal_target = dir.join("reveal-me.txt");
+        fs::write(&trash_target, "electron shell live probe").unwrap();
+        fs::write(&reveal_target, "electron shell reveal probe").unwrap();
+        let result_path = dir.join("live-result.json");
+        let probe = r#"
+import { shell } from 'electron';
+import fs from 'node:fs';
+
+const results = {};
+async function rejectionText(promise) {
+  try {
+    await promise;
+    return '<resolved>';
+  } catch (error) {
+    return error?.message ?? String(error);
+  }
+}
+results.openPathMissing = await shell.openPath(__DIR_JSON__ + '/missing-file');
+results.openExternalNoApplication = await rejectionText(
+  shell.openExternal('dsh-vm4-definitely-unregistered-scheme://x'),
+);
+shell.showItemInFolder(__REVEAL_TARGET_JSON__);
+await shell.trashItem(__TRASH_TARGET_JSON__);
+results.trashTargetExists = fs.existsSync(__TRASH_TARGET_JSON__);
+results.completed = true;
+fs.writeFileSync(__RESULT_JSON__, JSON.stringify(results));
+export const name = 'live-electron-shell-probe';
+export function apply() {}
+"#
+        .replace("__DIR_JSON__", &js_string(&dir.to_string_lossy()))
+        .replace(
+            "__REVEAL_TARGET_JSON__",
+            &js_string(&reveal_target.to_string_lossy()),
+        )
+        .replace(
+            "__TRASH_TARGET_JSON__",
+            &js_string(&trash_target.to_string_lossy()),
+        )
+        .replace(
+            "__RESULT_JSON__",
+            &js_string(&result_path.to_string_lossy()),
+        );
+        fs::write(dir.join("live-probe.mjs"), probe).unwrap();
+
+        let bridge = NodeJsBridge::default();
+        bridge
+            .inspect_plugin(&dir.join("live-probe.mjs").to_string_lossy(), None)
+            .await
+            .unwrap();
+        let result: Value = serde_json::from_slice(&fs::read(&result_path).unwrap()).unwrap();
+        assert_eq!(result["openPathMissing"], "Failed to open path");
+        assert_eq!(
+            result["openExternalNoApplication"],
+            "No application found to open URL"
+        );
+        assert_eq!(result["trashTargetExists"], false);
+        assert_eq!(result["completed"], true);
+        let _ = fs::remove_dir_all(&dir);
+    }
+}
