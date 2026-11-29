@@ -1164,9 +1164,7 @@ impl NativeFactory for SystemPromptFactory {
     }
 }
 
-struct ToolsPlugin {
-    registry: Arc<ToolRegistry>,
-}
+struct ToolsPlugin;
 
 #[async_trait]
 impl Plugin for ToolsPlugin {
@@ -1175,13 +1173,17 @@ impl Plugin for ToolsPlugin {
     }
 
     async fn apply(&self, ctx: &Context) -> Result<()> {
-        ctx.provide("tools", self.registry.clone())?;
+        let prompt = ctx
+            .get::<SystemPrompt>("systemPrompt")
+            .ok_or_else(|| anyhow!("tools requires the systemPrompt service"))?;
+        let registry = ToolRegistry::with_scope_graph(prompt.scope_graph());
+        ctx.provide("tools", Arc::new(registry.clone()))?;
         // Captured legacy-JS tool registrations commit into this exact native
         // registry, just as the oracle's `ctx.tools.register` commits inside
         // plugin apply. The mirror owns no per-invocation state after settlement.
         let mirror: Arc<dyn dsh_cordis::js_bridge::JsToolMirror> =
             dsh_core_tools::units::u022a::js_mirror::ToolRegistryMirror::new(
-                (*self.registry).clone(),
+                registry,
             );
         ctx.provide(
             dsh_cordis::js_bridge::JS_TOOL_MIRROR_SERVICE_KEY,
@@ -1277,9 +1279,7 @@ impl NativeFactory for ToolsFactory {
     }
 
     fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
-        Ok(Arc::new(ToolsPlugin {
-            registry: Arc::new(ToolRegistry::new()),
-        }))
+        Ok(Arc::new(ToolsPlugin))
     }
 }
 

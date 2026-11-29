@@ -1327,6 +1327,8 @@ pub struct JsPreStepOutcome {
     pub decision: Value,
     #[serde(default)]
     pub inbox_edits: Vec<JsPreStepInboxEdit>,
+    #[serde(default)]
+    pub prompt_sections: Vec<Value>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -29,9 +29,9 @@ use dsh_core_agent_loop::{
 use dsh_core_scope::units::u041a::{ScopeGraph, ScopeKey};
 use dsh_core_session::units::u023a::SessionEventInput;
 use dsh_core_system_prompt::units::u042a::{
-    PromptAssembly, RenderedSection, SectionAdmissions, SystemAdmission, SystemMessageDraft,
-    SystemPrompt, SystemPromptSectionState, assemble_system_admission, fold_section_admissions,
-    interpolate_prompt_text, render_context_sections,
+    AssembledSection, PromptAssembly, RenderedSection, SectionAdmissions, SystemAdmission,
+    SystemMessageDraft, SystemPrompt, SystemPromptSectionState, assemble_system_admission,
+    fold_section_admissions, interpolate_prompt_text, render_context_sections, sort_sections,
 };
 use dsh_core_tools::units::u022a::{ToolExecutorRegistration, ToolRegistry};
 use dsh_core_tools::units::u022b::{
@@ -831,6 +831,7 @@ impl TurnHooks for AgentHookDispatcher {
 struct JsPreStepBridgeListener {
     bridge: Arc<dyn JsBridge>,
     agent: Arc<Agent>,
+    session: Arc<LiveAgentTurnSession>,
     preset_registry: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
     mirrored_len: Mutex<usize>,
 }
@@ -945,6 +946,7 @@ impl PreStepListener for JsPreStepBridgeListener {
                     .iter()
                     .map(loop_message_from_user)
                     .collect::<Result<Vec<_>, _>>()?;
+                self.session.merge_worker_prompt(outcome.prompt_sections)?;
                 Ok(PreStepDecision::Enter {
                     messages,
                     starts_request_series: decision
@@ -1037,6 +1039,59 @@ impl LiveAgentTurnSession {
     ) -> Result<Option<Vec<RuntimeSnapshotSection>>, Failure> {
         let sections = runtime_sections(assembly)?;
         Ok((!self.js_runtime_context || !sections.is_empty()).then_some(sections))
+    }
+
+    fn merge_worker_prompt(&self, sections: Vec<Value>) -> Result<(), Failure> {
+        if sections.is_empty() {
+            return Ok(());
+        }
+        let mut capture = self
+            .prompt_capture
+            .lock()
+            .expect("prompt capture lock poisoned");
+        let Some(capture) = capture.as_mut() else {
+            return Err(failure(
+                "SYSTEM_PROMPT_ASSEMBLY_FAILED",
+                "missing native prompt capture",
+            ));
+        };
+        if capture.sections.iter().any(RenderedSection::is_complete) {
+            return Ok(());
+        }
+        let assembly = PromptAssembly {
+            sections: sections
+                .into_iter()
+                .map(dsh_prelude::serde_json::from_value::<AssembledSection>)
+                .collect::<Result<_, _>>()
+                .map_err(|error| failure("SYSTEM_PROMPT_ASSEMBLY_FAILED", error.to_string()))?,
+            contexts: Vec::new(),
+            variables: Default::default(),
+        };
+        let mut worker = rendered_sections(&assembly)?;
+        worker.retain(|section| {
+            !capture
+                .sections
+                .iter()
+                .any(|native| native.name() == section.name())
+        });
+        let complete = worker.iter().filter(|section| section.is_complete()).count();
+        match complete {
+            0 => capture.sections.extend(worker),
+            1 => {
+                capture.sections = worker
+                    .into_iter()
+                    .filter(RenderedSection::is_complete)
+                    .collect();
+            }
+            _ => {
+                return Err(failure(
+                    "SYSTEM_PROMPT_ASSEMBLY_FAILED",
+                    "multiple complete prompt sections",
+                ));
+            }
+        }
+        sort_sections(&mut capture.sections);
+        Ok(())
     }
 }
 
@@ -2400,6 +2455,7 @@ impl AgentTurnComposer {
                 Arc::new(JsPreStepBridgeListener {
                     bridge: bridge.clone(),
                     agent: agent.clone(),
+                    session: session.clone(),
                     preset_registry: services.preset_registry.clone(),
                     mirrored_len: Mutex::new(0),
                 }),

@@ -29,6 +29,8 @@ impl std::fmt::Display for ScopeError {
 
 impl std::error::Error for ScopeError {}
 
+pub const PRESET_REGISTRATION_SCOPE_SERVICE: &str = "agentPresetRoutingScope";
+
 /// An opaque, identity-compared scope key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ScopeKey(u64);

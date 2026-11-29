@@ -3,8 +3,7 @@ use dsh_cordis::{
     Context, Plugin, Runtime,
     js_bridge::{EvalScope, JsBridge},
 };
-use dsh_core_scope::units::u041a::ScopeKey;
-use dsh_core_tools::units::u022a::TOOL_REGISTRATION_SCOPE_SERVICE;
+use dsh_core_scope::units::u041a::{PRESET_REGISTRATION_SCOPE_SERVICE, ScopeKey};
 use dsh_prelude::{
     anyhow::{Result, anyhow},
     async_trait,
@@ -27,7 +26,7 @@ impl Plugin for PresetRoutingScopeProvider {
 
     async fn apply(&self, ctx: &Context) -> Result<()> {
         ctx.provide(
-            TOOL_REGISTRATION_SCOPE_SERVICE,
+            PRESET_REGISTRATION_SCOPE_SERVICE,
             Arc::new(self.0),
         )?;
         Ok(())
@@ -272,7 +271,7 @@ impl PresetMounter for LoaderPresetMounter {
             &self.registry,
             self.bridge.clone(),
             self.base_scope.clone().with_service(
-                TOOL_REGISTRATION_SCOPE_SERVICE,
+                PRESET_REGISTRATION_SCOPE_SERVICE,
                 Value::from(routing_key),
             ),
             &[],
