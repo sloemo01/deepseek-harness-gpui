@@ -818,6 +818,19 @@ impl WebServer {
         best.cloned().or_else(|| tables.fallback.clone())
     }
 
+    /// Whether an exact or prefix registration explicitly names this path.
+    /// The fallback seat is deliberately excluded: host-native `/api` dispatch
+    /// must be able to distinguish a real plugin/connection route from the
+    /// fallback owner without reimplementing the oracle's longest-prefix match.
+    pub fn has_named_route(&self, pathname: &str) -> bool {
+        let tables = self.tables.lock().expect("webserver route mutex poisoned");
+        tables.exact.contains_key(pathname)
+            || tables
+                .prefixes
+                .keys()
+                .any(|prefix| pathname == prefix || pathname.starts_with(&format!("{prefix}/")))
+    }
+
     /// Read the response an HTTP request for the same URL would receive, as
     /// the resource computes it for `peer`, without an HTTP exchange. Method
     /// 405 is checked before matching. Only an explicit deny policy is enforced
