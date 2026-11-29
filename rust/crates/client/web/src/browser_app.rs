@@ -12,6 +12,8 @@
 use crate::browser_settings::{
     welcome_acknowledge_args, welcome_acknowledgement_persisted, welcome_projection,
 };
+use dsh_client_ui_agent_preset::browser::AgentPresetSettingsCards;
+use dsh_client_ui_agent_preset::browser_model::{BrowserAgentPresetDocument, BrowserAgentPresetRow};
 use dsh_client_ui_core::chat::browser_transcript::{
     BrowserAssistantRow, BrowserChatRow, BrowserSurfaceRow, BrowserToolPhase, BrowserToolRow,
     BrowserTranscriptBudget, BrowserTranscriptProjection, BrowserTurnEndKind, BrowserTurnUsage,
@@ -1497,8 +1499,6 @@ struct ShellState {
     rightbar_focused_pane: RwSignal<u8>,
     rightbar_more_open: RwSignal<bool>,
     terminal_shell: RwSignal<String>,
-    preset_dialog_open: RwSignal<bool>,
-    preset_guide: RwSignal<Option<(String, String)>>,
     layout: RwSignal<ShellLayout>,
 }
 
@@ -1809,14 +1809,10 @@ fn select_settings_section(state: ShellState, section: SettingsSectionId) {
     let controller = state.settings_controller.get_value();
     controller.select_section(section);
     publish_settings_snapshot(state);
-    if matches!(
-        section,
-        SettingsSectionId::Models | SettingsSectionId::AgentPresets
-    ) {
+    if section == SettingsSectionId::Models {
         wasm_bindgen_futures::spawn_local(async move {
             let controller = state.settings_controller.get_value();
             let _ = controller.load_model_catalog().await;
-            let _ = controller.load_agent_presets().await;
             let refs = credential_refs_for_snapshot(&controller.snapshot());
             let _ = controller.load_credentials(&refs).await;
             publish_settings_snapshot(state);
@@ -8430,155 +8426,84 @@ fn ModelsSettingsSection(state: ShellState) -> impl IntoView {
     }
 }
 
-fn preset_title_case(id: &str) -> String {
-    let mut chars = id.chars();
-    chars
-        .next()
-        .map(|first| first.to_uppercase().collect::<String>() + chars.as_str())
-        .unwrap_or_default()
-}
-
-fn preset_guide_key(id: &str, key: &str) -> String {
-    format!("guide{}{key}", preset_title_case(id))
-}
-
-fn preset_guide_plain(text: &str) -> String {
-    text.lines()
-        .map(|line| {
-            let line = line.strip_prefix("### ").unwrap_or(line);
-            line.strip_prefix("> ").unwrap_or(line)
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
-fn preset_has_guide(id: &str) -> bool {
-    matches!(id, "standard" | "ptc" | "minimal" | "cordis")
-}
-
-#[component]
-fn AgentPresetCard(
-    state: ShellState,
-    row: crate::webclient::settings::AgentPresetRow,
-) -> impl IntoView {
-    let id = row.id.clone();
-    let localized_key = format!(
-        "preset{}Name",
-        id.chars()
-            .next()
-            .map(|c| c.to_uppercase().collect::<String>())
-            .unwrap_or_default()
-            + &id[1..]
-    );
-    let description_key = format!(
-        "preset{}Description",
-        id.chars()
-            .next()
-            .map(|c| c.to_uppercase().collect::<String>())
-            .unwrap_or_default()
-            + &id[1..]
-    );
-    let name = row.name.clone().unwrap_or_else(|| {
-        settings_copy(
-            &state.locale.get_untracked(),
-            "settings.agentPreset",
-            &localized_key,
-        )
-    });
-    let description = row.description.clone().unwrap_or_else(|| {
-        settings_copy(
-            &state.locale.get_untracked(),
-            "settings.agentPreset",
-            &description_key,
-        )
-    });
-    let default = row.is_default;
-    let has_guide = preset_has_guide(&id);
-    view! {
-        <article class="st-presetCard" data-preset=id.clone()>
-            <div class="st-presetBody"><header class="st-presetHeader"><h3 class="st-presetName">{name}</h3><span class="st-presetId">{id.clone()}</span>{default.then(|| view! { <span class="st-presetDefault">{move || settings_copy(&state.locale.get(), "settings.agentPreset", "inUse")}</span> })}</header><p class="st-presetDescription">{description}</p></div>
-            <footer class="st-presetFooter">
-                {has_guide.then(|| {
-                    let explanation_preset=id.clone();
-                    let usage_preset=id.clone();
-                    view! {
-                        <>
-                        <button type="button" class="st-textButton" on:click={let preset=explanation_preset.clone(); move |_| state.preset_guide.set(Some((preset.clone(), "explanation".to_owned())))}>{move || settings_copy(&state.locale.get(), "settings.agentPreset", "modeExplanation")}</button>
-                        <button type="button" class="st-textButton" on:click={let preset=usage_preset.clone(); move |_| state.preset_guide.set(Some((preset.clone(), "usage".to_owned())))}>{move || settings_copy(&state.locale.get(), "settings.agentPreset", "howToUse")}</button>
-                        </>
-                    }
-                })}
-                <button type="button" class="st-iconOnlyButton" aria-label=move || settings_copy(&state.locale.get(), "settings.agentPreset", "view") on:click={
-                    let preset=id.clone();
-                    move |_| {
-                        let preset=preset.clone();
-                        let controller=state.settings_controller.get_value();
-                        wasm_bindgen_futures::spawn_local(async move {
-                            match controller.read_agent_preset(&preset).await {
-                                Ok(())=>{publish_settings_snapshot(state);state.preset_dialog_open.set(true);}
-                                Err(error)=>state.notice.set(Some(error.message)),
-                            }
-                        });
-                    }
-                }>{external_icon(14)}</button>
-            </footer>
-        </article>
-    }
-}
-
 #[component]
 fn AgentPresetsSettingsSection(state: ShellState) -> impl IntoView {
+    let saving = RwSignal::new(false);
+    let viewed = RwSignal::new(None::<BrowserAgentPresetDocument>);
+    let read_only = Memo::new(move |_| state.settings_snapshot.with(|snapshot| snapshot.presets.is_none()));
+    let rows = Memo::new(move |_| state.settings_snapshot.with(|snapshot| {
+        if let Some(roster) = &snapshot.presets {
+            return roster.presets.iter().cloned().map(|row| BrowserAgentPresetRow {
+                id: row.id,
+                name: row.name,
+                description: row.description,
+                order: row.order,
+                broken: row.broken,
+                is_default: row.is_default,
+            }).collect();
+        }
+        ["standard", "ptc", "minimal", "cordis"].into_iter().enumerate().map(|(order, id)| BrowserAgentPresetRow {
+            id: id.to_owned(),
+            order: Some(order as f64),
+            is_default: id == "standard",
+            ..Default::default()
+        }).collect()
+    }));
+    let on_load = Callback::new(move |_| {
+        let controller = state.settings_controller.get_value();
+        wasm_bindgen_futures::spawn_local(async move {
+            let _ = controller.load_agent_presets().await;
+            publish_settings_snapshot(state);
+        });
+    });
+    let on_make_default = Callback::new(move |preset: String| {
+        saving.set(true);
+        let controller = state.settings_controller.get_value();
+        wasm_bindgen_futures::spawn_local(async move {
+            if let Err(error) = controller.make_agent_preset_default(&preset, None).await {
+                controller.record_preset_error(error.message);
+            }
+            publish_settings_snapshot(state);
+            let _ = saving.try_set(false);
+        });
+    });
+    let on_view = Callback::new(move |preset: String| {
+        let controller = state.settings_controller.get_value();
+        wasm_bindgen_futures::spawn_local(async move {
+            match controller.read_agent_preset(&preset).await {
+                Ok(()) => {
+                    let document = controller.snapshot().preset_document.map(|document| BrowserAgentPresetDocument {
+                        agent_preset: document.agent_preset,
+                        content: document.content,
+                        name: document.name,
+                        description: document.description,
+                    });
+                    let _ = viewed.try_set(document);
+                }
+                Err(error) => controller.record_preset_error(error.message),
+            }
+            publish_settings_snapshot(state);
+        });
+    });
     view! {
-        <div class="st-section st-presets" data-settings-section-view="agent-presets">
-            <SettingsSectionHeading title=settings_copy(&state.locale.get_untracked(), "settings.agentPreset", "nav") intro=settings_copy(&state.locale.get_untracked(), "settings.agentPreset", "sectionIntro")/>
-            <h3 class="st-presetGroupTitle">{move || settings_copy(&state.locale.get(), "settings.agentPreset", "builtInGroup")}</h3>
-            <div class="st-presetGrid">{move || {
-                let mut rows = state.settings_snapshot.with(|snapshot| snapshot.presets.clone().unwrap_or_default().presets);
-                if rows.is_empty() {
-                    rows = ["standard", "ptc", "minimal", "cordis"]
-                        .into_iter()
-                        .enumerate()
-                        .map(|(index, id)| crate::webclient::settings::AgentPresetRow {
-                            id: id.to_owned(),
-                            name: None,
-                            description: None,
-                            order: Some(index as f64),
-                            broken: None,
-                            is_default: id == "standard",
-                        })
-                        .collect();
-                }
-                rows.sort_by_key(|row| row.order.unwrap_or(0.0) as i64);
-                rows.into_iter().map(|row| view! { <AgentPresetCard state=state row=row/> }).collect_view()
-            }}</div>
-            <h3 class="st-presetGroupTitle">{move || settings_copy(&state.locale.get(), "settings.agentPreset", "customGroup")}</h3>
-            <button type="button" class="st-presetCreate">{plus_icon(16)}<span>{move || settings_copy(&state.locale.get(), "settings.agentPreset", "creatorDraft")}</span></button>
-            <Show when=move || state.preset_dialog_open.get()><Portal><div class="st-dialogScrim" role="presentation" on:click=move |_| state.preset_dialog_open.set(false)><section class="st-presetDialog" role="dialog" aria-modal="true" aria-label=move || settings_copy(&state.locale.get(),"settings.agentPreset","view") on:click=move |event| event.stop_propagation()>
-                <header class="st-dialogHeader"><h2>{move || state.settings_snapshot.with(|snapshot| snapshot.preset_document.as_ref().and_then(|doc| doc.name.clone()).unwrap_or_else(|| settings_copy(&state.locale.get(),"settings.agentPreset","view")))}</h2><button type="button" class="st-dialogClose" aria-label=move || settings_copy(&state.locale.get(),"settings.agentPreset","close") on:click=move |_| state.preset_dialog_open.set(false)>{close_icon(16)}</button></header>
-                <pre class="st-presetDocument">{move || state.settings_snapshot.with(|snapshot| snapshot.preset_document.as_ref().map(|doc| doc.content.clone()).unwrap_or_default())}</pre>
-            </section></div></Portal></Show>
-            {move || state.preset_guide.get().map(|(preset, page)| {
-                let locale = state.locale.get();
-                let title = settings_copy(&locale, "settings.agentPreset", &format!("preset{}Name", preset_title_case(&preset)));
-                let intro = settings_copy(&locale, "settings.agentPreset", &preset_guide_key(&preset, "Intro"));
-                let body_key = preset_guide_key(&preset, if page == "usage" { "Usage" } else { "Explanation" });
-                let body = preset_guide_plain(&settings_copy(&locale, "settings.agentPreset", &body_key));
-                let explanation_selected = page != "usage";
-                let usage_selected = page == "usage";
-                let explanation_preset = preset.clone();
-                let usage_preset = preset.clone();
-                view! {
-                    <Portal><div class="st-dialogScrim" role="presentation" on:click=move |_| state.preset_guide.set(None)><section class="st-presetDialog st-presetGuideDialog" role="dialog" aria-modal="true" aria-label=title.clone() on:click=move |event| event.stop_propagation()>
-                        <header class="st-guideHeader"><div class="st-dialogHeader st-guideTitleRow"><h2>{title.clone()}</h2><button type="button" class="st-dialogClose" aria-label=settings_copy(&locale,"settings.agentPreset","close") on:click=move |_| state.preset_guide.set(None)>{close_icon(18)}</button></div><p class="st-guideIntro">{intro.clone()}</p></header>
-                        <div class="st-guideTabs" role="tablist" aria-label=settings_copy(&locale,"settings.agentPreset","guideSections")>
-                            <button type="button" role="tab" class=if explanation_selected {"st-guideTab st-guideTabActive"} else {"st-guideTab"} aria-selected=explanation_selected.to_string() on:click={let preset=explanation_preset.clone(); move |_| state.preset_guide.set(Some((preset.clone(), "explanation".to_owned())))}>{settings_copy(&locale,"settings.agentPreset","modeExplanation")}</button>
-                            <button type="button" role="tab" class=if usage_selected {"st-guideTab st-guideTabActive"} else {"st-guideTab"} aria-selected=usage_selected.to_string() on:click={let preset=usage_preset.clone(); move |_| state.preset_guide.set(Some((preset.clone(), "usage".to_owned())))}>{settings_copy(&locale,"settings.agentPreset","howToUse")}</button>
-                        </div>
-                        <div class="st-presetGuideBody" role="tabpanel" tabindex="0" data-guide-page=page.clone()>{body.clone()}</div>
-                    </section></div></Portal>
-                }
-            })}
-        </div>
+        <AgentPresetSettingsCards
+            rows=Signal::from(rows)
+            developer_tools=Signal::derive(|| true)
+            saving=Signal::derive(move || saving.get())
+            error=Signal::derive(move || state.settings_snapshot.with(|snapshot| snapshot.preset_error.clone()))
+            locale=Signal::derive(move || state.locale.get())
+            viewed_document=Signal::derive(move || viewed.get())
+            on_load=on_load
+            on_make_default=on_make_default
+            on_view=on_view
+            on_close_view=Callback::new(move |_| viewed.set(None))
+            on_start_creator=Callback::new(move |_| {
+                state.selected_preset.set("cordis".to_owned());
+                open_session_draft(state, None);
+            })
+            on_close_settings=Callback::new(move |_| state.settings_open.set(false))
+            read_only=Signal::from(read_only)
+        />
     }
 }
 
@@ -8615,6 +8540,9 @@ fn RemoteConnectionSettingsSection(state: ShellState) -> impl IntoView {
 
 #[component]
 fn SettingsModal(state: ShellState) -> impl IntoView {
+    let section = Memo::new(move |_| {
+        state.settings_snapshot.with(|snapshot| snapshot.active_section.unwrap_or(SettingsSectionId::General))
+    });
     let close = move |_| state.settings_open.set(false);
     let open_document = move |_| {
         let controller = state.settings_controller.get_value();
@@ -8643,7 +8571,7 @@ fn SettingsModal(state: ShellState) -> impl IntoView {
                         <Show when=move || state.settings_snapshot.with(|snapshot| snapshot.settings_error.is_some())>
                             <p class="st-error" role="alert">{move || state.settings_snapshot.with(|snapshot| snapshot.settings_error.clone().unwrap_or_default())}</p>
                         </Show>
-                        {move || match state.settings_snapshot.with(|snapshot| snapshot.active_section.unwrap_or(SettingsSectionId::General)) {
+                        {move || match section.get() {
                             SettingsSectionId::General => view! { <Show when=move || state.settings_snapshot.with(|snapshot| snapshot.settings.is_some()) fallback=move || view! { <p role="status">{move || settings_copy(&state.locale.get(), "settings", "connection.connecting")}</p> }><GeneralSettingsSection state=state/></Show> }.into_any(),
                             SettingsSectionId::Models => view! { <ModelsSettingsSection state=state/> }.into_any(),
                             SettingsSectionId::Plugins => view! { <PluginsSettingsSection state=state/> }.into_any(),
@@ -14133,8 +14061,6 @@ fn BrowserApp() -> impl IntoView {
         rightbar_focused_pane: RwSignal::new(0),
         rightbar_more_open: RwSignal::new(false),
         terminal_shell: RwSignal::new(load_terminal_shell_preference()),
-        preset_dialog_open: RwSignal::new(false),
-        preset_guide: RwSignal::new(None),
         layout,
     };
     wasm_bindgen_futures::spawn_local(async move {

@@ -3468,6 +3468,7 @@ dependencies = [
  "console_error_panic_hook",
  "dsh-client-connection",
  "dsh-client-modules",
+ "dsh-client-ui-agent-preset",
  "dsh-client-ui-approval",
  "dsh-client-ui-chat",
  "dsh-client-ui-core",
