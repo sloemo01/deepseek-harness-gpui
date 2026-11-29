@@ -586,6 +586,14 @@ fn workspace_label(row: &WorkspaceRow) -> String {
 }
 
 async fn unary_call(endpoint: &str, args: Value) -> Result<Value, String> {
+    unary_call_with_signal(endpoint, args, None).await
+}
+
+async fn unary_call_with_signal(
+    endpoint: &str,
+    args: Value,
+    signal: Option<&web_sys::AbortSignal>,
+) -> Result<Value, String> {
     let body = json!({
         "type": "client-request",
         "rpcId": format!("browser-{}", Uuid::new_v4()),
@@ -597,6 +605,7 @@ async fn unary_call(endpoint: &str, args: Value) -> Result<Value, String> {
         .header("content-type", "application/json")
         .body(body)
         .map_err(|error| error.to_string())?
+        .abort_signal(signal)
         .send()
         .await
         .map_err(|error| error.to_string())?;
@@ -2802,6 +2811,8 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
     static REMOTE_EVENT_MUX: std::cell::RefCell<Option<BrowserWebSocketMux>> =
         const { std::cell::RefCell::new(None) };
+    static REMOTE_EVENT_ABORT: std::cell::RefCell<Option<web_sys::AbortController>> =
+        const { std::cell::RefCell::new(None) };
     static COMPOSITION_GUARD: CompositionGuard =
         CompositionGuard::new().expect("composition observer");
 }
@@ -2824,6 +2835,40 @@ fn remove_pending_interaction(state: ShellState, event_id: &str) {
 
 fn clear_pending_interactions(state: ShellState) {
     state.pending_interactions.set(Vec::new());
+}
+
+fn replace_remote_event_generation() -> Option<web_sys::AbortSignal> {
+    REMOTE_EVENT_ABORT.with(|slot| {
+        if let Some(previous) = slot.borrow_mut().take() {
+            previous.abort();
+        }
+        let controller = web_sys::AbortController::new().ok()?;
+        let signal = controller.signal();
+        *slot.borrow_mut() = Some(controller);
+        Some(signal)
+    })
+}
+
+fn current_remote_event_generation_signal() -> Option<web_sys::AbortSignal> {
+    REMOTE_EVENT_ABORT.with(|slot| slot.borrow().as_ref().map(web_sys::AbortController::signal))
+}
+
+fn end_remote_event_generation() {
+    REMOTE_EVENT_ABORT.with(|slot| {
+        if let Some(controller) = slot.borrow_mut().take() {
+            controller.abort();
+        }
+    });
+}
+
+fn spawn_connection_rehydration(state: ShellState) {
+    wasm_bindgen_futures::spawn_local(async move {
+        refresh_workspace_state(state).await;
+        refresh_sessions(state).await;
+        if let Some(session_id) = state.session_id.get_untracked() {
+            spawn_session_follow(state, session_id);
+        }
+    });
 }
 
 fn interaction_key(prefix: &str, agent_id: &str, call_id: Option<&str>, event_id: &str) -> String {
@@ -3083,8 +3128,13 @@ fn accept_remote_event_invocation(
     }
 }
 
-async fn post_remote_event_result(args: Value) -> Result<(), String> {
-    unary_call("$events/result", args).await.map(|_| ())
+async fn post_remote_event_result(
+    args: Value,
+    generation_signal: Option<web_sys::AbortSignal>,
+) -> Result<(), String> {
+    unary_call_with_signal("$events/result", args, generation_signal.as_ref())
+        .await
+        .map(|_| ())
 }
 
 fn spawn_answer_remote_event(
@@ -3106,8 +3156,9 @@ fn spawn_answer_remote_event(
         Some((code, message)) => remote_event_rejection_args(&client_id, &event_id, code, message),
         None => remote_event_result_args(&client_id, &event_id, outcome),
     };
+    let generation_signal = current_remote_event_generation_signal();
     wasm_bindgen_futures::spawn_local(async move {
-        let result = post_remote_event_result(args).await;
+        let result = post_remote_event_result(args, generation_signal).await;
         after(state, event_id, result);
     });
 }
@@ -3347,8 +3398,10 @@ fn spawn_remote_event_listener(state: ShellState) {
                         client_id,
                     }) => {
                         retry_ms = 500;
+                        let _generation_signal = replace_remote_event_generation();
                         state.remote_event_client_id.set(Some(client_id));
                         state.connection_error.set(None);
+                        spawn_connection_rehydration(state);
                     }
                     Ok(dsh_client_ui_core::interaction::RemoteEventDownlink::Waterfall(
                         invocation,
@@ -3362,6 +3415,7 @@ fn spawn_remote_event_listener(state: ShellState) {
                         .set(Some(format!("remote events: {error}"))),
                 }
             }
+            end_remote_event_generation();
             clear_pending_interactions(state);
             state.remote_event_client_id.set(None);
             stream.cancel();
