@@ -118,13 +118,13 @@ pub struct WireTool {
 pub struct WireRequest {
     pub model: String,
     pub stream: bool,
-    pub max_tokens: u64,
     pub messages: Vec<WireMessage>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub system: Option<String>,
+    pub max_tokens: u64,
     pub thinking: WireThinking,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub output_config: Option<WireOutputConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub system: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub temperature: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]

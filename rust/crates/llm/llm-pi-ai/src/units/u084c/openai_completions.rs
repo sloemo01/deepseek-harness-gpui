@@ -8,7 +8,7 @@
 //! the consumer drops it, which is also the consumer-stopped-early cancellation
 //! path.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use async_stream::stream;
@@ -22,7 +22,9 @@ use dsh_llm_llm::units::u085a::{FinishReason, LlmError, LlmFailure, StreamChunk}
 use crate::units::u084a::adapter::{PiAiRuntime, PiAiStreamOptions};
 use crate::units::u084a::model::PiAiModel;
 use crate::units::u084c::auth::PiAiAuthResolver;
-use crate::units::u084c::pi::{PiAssistantContent, PiAssistantMessage, PiCost, PiMessage, PiUsage};
+use crate::units::u084c::pi::{
+    PiAssistantContent, PiAssistantMessage, PiContext, PiCost, PiMessage, PiUsage,
+};
 use crate::units::u084c::prefix_binding::PrefixBoundContext;
 use crate::units::u084c::stream::PiStreamTranslator;
 
@@ -134,6 +136,9 @@ struct OpenAiCompat {
     max_tokens_field: &'static str,
     requires_tool_result_name: bool,
     requires_reasoning_content_on_assistant_messages: bool,
+    supports_strict_mode: bool,
+    supports_mid_convo_system_messages: bool,
+    supports_mid_convo_tool_additions: bool,
 }
 
 fn compat_bool(model: &PiAiModel, key: &str, default: bool) -> bool {
@@ -211,6 +216,17 @@ fn openai_compat(model: &PiAiModel) -> OpenAiCompat {
             model,
             "requiresReasoningContentOnAssistantMessages",
             deepseek,
+        ),
+        supports_strict_mode: compat_bool(model, "supportsStrictMode", false),
+        supports_mid_convo_system_messages: compat_bool(
+            model,
+            "supportsMidConvoSystemMessages",
+            false,
+        ),
+        supports_mid_convo_tool_additions: compat_bool(
+            model,
+            "supportsMidConvoToolAdditions",
+            false,
         ),
     }
 }
@@ -949,26 +965,246 @@ fn user_wire_content(content: &Value) -> Value {
     }
 }
 
-/// Convert pi-ai's context vocabulary to Chat Completions messages. The
-/// conversion preserves pi-ai's important wire distinctions: system prompt vs
-/// in-history updates, plain assistant text, reasoning fields named by the
-/// originating endpoint, tool calls, and tool-result messages.
-pub fn openai_messages(context: &PrefixBoundContext, model: &PiAiModel) -> Vec<Value> {
-    let compat = openai_compat(model);
+fn tool_name(tool: &Value) -> Option<&str> {
+    tool.get("name").and_then(Value::as_str)
+}
+
+fn initial_system_message(context: &PiContext) -> Option<PiMessage> {
+    let has_prompt = context
+        .system_prompt
+        .as_deref()
+        .is_some_and(|prompt| !prompt.is_empty());
+    let tools = context.tools.clone().unwrap_or_default();
+    if !has_prompt && tools.is_empty() {
+        return None;
+    }
+    Some(PiMessage::System {
+        content: Value::String(context.system_prompt.clone().unwrap_or_default()),
+        tools_added: (!tools.is_empty()).then_some(tools),
+        tools_removed: None,
+        timestamp: 0.0,
+    })
+}
+
+/// Fold the request-level prompt and declarations into pi-ai's leading system
+/// message. The clones stay request-local and are dropped with the prepared
+/// transcript; there is no cross-request tool-definition cache.
+fn normalize_context_messages(context: &PiContext) -> Vec<PiMessage> {
+    let mut messages = Vec::with_capacity(context.messages.len() + 1);
+    if let Some(initial) = initial_system_message(context) {
+        messages.push(initial);
+    }
+    messages.extend(context.messages.iter().cloned());
+    messages
+}
+
+fn current_tools(messages: &[PiMessage]) -> Vec<Value> {
+    let mut order = Vec::<String>::new();
+    let mut values = BTreeMap::<String, Value>::new();
+    for message in messages {
+        let PiMessage::System {
+            tools_added,
+            tools_removed,
+            ..
+        } = message
+        else {
+            continue;
+        };
+        for tool in tools_removed.iter().flatten() {
+            if let Some(name) = tool_name(tool) {
+                values.remove(name);
+                order.retain(|existing| existing != name);
+            }
+        }
+        for tool in tools_added.iter().flatten() {
+            let Some(name) = tool_name(tool) else {
+                continue;
+            };
+            if !values.contains_key(name) {
+                order.push(name.to_owned());
+            }
+            values.insert(name.to_owned(), tool.clone());
+        }
+    }
+    order
+        .into_iter()
+        .filter_map(|name| values.get(&name).cloned())
+        .collect()
+}
+
+fn collapse_system_messages(messages: &[PiMessage]) -> Vec<PiMessage> {
+    let mut prompt = Vec::new();
+    for message in messages {
+        if let PiMessage::System { content, .. } = message {
+            let text = text_of_content(content);
+            if !text.is_empty() {
+                prompt.push(text);
+            }
+        }
+    }
+    let tools = current_tools(messages);
+    let head = if prompt.is_empty() && tools.is_empty() {
+        None
+    } else {
+        Some(PiMessage::System {
+            content: Value::String(prompt.join("\n\n")),
+            tools_added: (!tools.is_empty()).then_some(tools),
+            tools_removed: None,
+            timestamp: 0.0,
+        })
+    };
+    let capacity = messages.len() + usize::from(head.is_some());
+    let mut collapsed = Vec::with_capacity(capacity);
+    if let Some(head) = head {
+        collapsed.push(head);
+    }
+    collapsed.extend(
+        messages
+            .iter()
+            .filter(|message| !matches!(message, PiMessage::System { .. }))
+            .cloned(),
+    );
+    collapsed
+}
+
+fn resolve_transcript_messages(context: &PiContext, supports_mid_convo: bool) -> Vec<PiMessage> {
+    let normalized = normalize_context_messages(context);
+    if supports_mid_convo {
+        normalized
+    } else {
+        collapse_system_messages(&normalized)
+    }
+}
+
+fn has_non_additive_tool_changes(messages: &[PiMessage]) -> bool {
+    let mut declared = HashSet::new();
+    for message in messages {
+        let PiMessage::System {
+            tools_added,
+            tools_removed,
+            ..
+        } = message
+        else {
+            continue;
+        };
+        if tools_removed
+            .as_ref()
+            .is_some_and(|tools| !tools.is_empty())
+        {
+            return true;
+        }
+        for tool in tools_added.iter().flatten() {
+            if let Some(name) = tool_name(tool)
+                && !declared.insert(name.to_owned())
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn initial_tools(messages: &[PiMessage]) -> Vec<Value> {
+    match messages.first() {
+        Some(PiMessage::System {
+            tools_added: Some(tools),
+            ..
+        }) => tools.clone(),
+        _ => Vec::new(),
+    }
+}
+
+struct PreparedOpenAiTranscript {
+    messages: Vec<PiMessage>,
+    request_tools: Vec<Value>,
+    anchors_additions: bool,
+}
+
+fn prepare_openai_transcript(
+    context: &PiContext,
+    compat: &OpenAiCompat,
+) -> PreparedOpenAiTranscript {
+    let messages = resolve_transcript_messages(context, compat.supports_mid_convo_system_messages);
+    let anchors_additions = compat.supports_mid_convo_system_messages
+        && compat.supports_mid_convo_tool_additions
+        && !has_non_additive_tool_changes(&messages);
+    let request_tools = if anchors_additions {
+        initial_tools(&messages)
+    } else {
+        current_tools(&messages)
+    };
+    PreparedOpenAiTranscript {
+        messages,
+        request_tools,
+        anchors_additions,
+    }
+}
+
+fn convert_tools(tools: &[Value], compat: &OpenAiCompat) -> Vec<Value> {
+    tools
+        .iter()
+        .map(|tool| {
+            let mut function = Map::new();
+            if let Some(name) = tool.get("name") {
+                function.insert("name".into(), name.clone());
+            }
+            if let Some(description) = tool.get("description") {
+                function.insert("description".into(), description.clone());
+            }
+            if let Some(parameters) = tool.get("parameters") {
+                function.insert("parameters".into(), parameters.clone());
+            }
+            if compat.supports_strict_mode {
+                function.insert("strict".into(), Value::Bool(false));
+            }
+            let mut wire = Map::new();
+            wire.insert("type".into(), Value::String("function".into()));
+            wire.insert("function".into(), Value::Object(function));
+            Value::Object(wire)
+        })
+        .collect()
+}
+
+fn has_tool_history(messages: &[PiMessage]) -> bool {
+    messages.iter().any(|message| match message {
+        PiMessage::ToolResult { .. } => true,
+        PiMessage::Assistant(assistant) => assistant
+            .content
+            .iter()
+            .any(|block| matches!(block, PiAssistantContent::ToolCall { .. })),
+        _ => false,
+    })
+}
+
+fn openai_messages_from_transcript(
+    transcript: &PreparedOpenAiTranscript,
+    model: &PiAiModel,
+    compat: &OpenAiCompat,
+) -> Vec<Value> {
     let instruction_role = if model.reasoning && compat.supports_developer_role {
         "developer"
     } else {
         "system"
     };
     let mut out = Vec::new();
-    if let Some(system) = &context.context.system_prompt
-        && !system.is_empty()
-    {
-        out.push(json!({"role":instruction_role,"content":system}));
-    }
-    for message in &context.context.messages {
+    for (index, message) in transcript.messages.iter().enumerate() {
         match message {
-            PiMessage::System { content, .. } => {
+            PiMessage::System {
+                content,
+                tools_added,
+                ..
+            } => {
+                let added_tools = if index > 0 && transcript.anchors_additions {
+                    tools_added.clone().unwrap_or_default()
+                } else {
+                    Vec::new()
+                };
+                if !added_tools.is_empty() {
+                    out.push(json!({
+                        "role":"system",
+                        "tools": convert_tools(&added_tools, compat),
+                    }));
+                }
                 let text = text_of_content(content);
                 if !text.is_empty() {
                     out.push(json!({"role":instruction_role,"content":text}));
@@ -1075,7 +1311,8 @@ pub fn openai_request_body(
     options: &PiAiStreamOptions,
 ) -> Value {
     let compat = openai_compat(model);
-    let messages = openai_messages(context, model);
+    let transcript = prepare_openai_transcript(&context.context, &compat);
+    let messages = openai_messages_from_transcript(&transcript, model, &compat);
     let mut body = json!({"model":model.id,"messages":messages,"stream":true});
     if compat.supports_usage_in_streaming {
         body["stream_options"] = json!({"include_usage":true});
@@ -1092,20 +1329,10 @@ pub fn openai_request_body(
     if let Some(temperature) = options.temperature.filter(|value| value.is_finite()) {
         body["temperature"] = json!(temperature);
     }
-    if let Some(tools) = &context.context.tools
-        && !tools.is_empty()
-    {
-        body["tools"] = Value::Array(
-            tools
-                .iter()
-                .map(|tool| {
-                    json!({
-                        "type":"function",
-                        "function":tool,
-                    })
-                })
-                .collect(),
-        );
+    if !transcript.request_tools.is_empty() {
+        body["tools"] = Value::Array(convert_tools(&transcript.request_tools, &compat));
+    } else if has_tool_history(&transcript.messages) {
+        body["tools"] = Value::Array(Vec::new());
     }
     if model.reasoning
         && compat.supports_reasoning_effort
@@ -1680,6 +1907,145 @@ mod tests {
         );
         assert!(chunks.iter().any(|chunk| matches!(chunk, StreamChunk::Usage { usage } if usage.input_tokens == 4.0 && usage.output_tokens == 2.0)));
         assert!(chunks.iter().any(|chunk| matches!(chunk, StreamChunk::Finish { reason: FinishReason::Error { failure }, .. } if failure.code == "TRANSPORT")));
+    }
+
+    fn schema_tool(name: &str, description: &str) -> Value {
+        json!({
+            "name": name,
+            "description": description,
+            "parameters": {"type":"object","properties":{}},
+        })
+    }
+
+    fn compat_model(provider: &str, id: &str, compat: Value) -> PiAiModel {
+        let mut model = model();
+        model.provider = provider.into();
+        model.id = id.into();
+        model.reasoning = false;
+        model.base_url = Some("https://example.test/v1".into());
+        model.extra.insert("compat".into(), compat);
+        model
+    }
+
+    fn request_context(
+        system_prompt: Option<&str>,
+        tools: Vec<Value>,
+        messages: Vec<PiMessage>,
+    ) -> PrefixBoundContext {
+        PrefixBoundContext {
+            context: crate::units::u084c::pi::PiContext {
+                system_prompt: system_prompt.map(str::to_owned),
+                messages,
+                tools: Some(tools),
+            },
+            digest: None,
+        }
+    }
+
+    #[test]
+    fn openai_tool_advertisement_matches_oracle_strict_wire_shape() {
+        let model = compat_model("openai", "gpt-4.1", json!({"supportsStrictMode":true}));
+        let context = request_context(
+            Some("be helpful"),
+            vec![schema_tool("read", "Read a file")],
+            Vec::new(),
+        );
+        let body = openai_request_body(&model, &context, &PiAiStreamOptions::default());
+        assert_eq!(
+            body["tools"],
+            json!([{
+                "type":"function",
+                "function":{
+                    "name":"read",
+                    "description":"Read a file",
+                    "parameters":{"type":"object","properties":{}},
+                    "strict":false,
+                },
+            }])
+        );
+    }
+
+    #[test]
+    fn kimi_tool_additions_anchor_in_system_messages_like_the_oracle() {
+        let model = compat_model(
+            "moonshotai",
+            "kimi-k3",
+            json!({
+                "supportsMidConvoSystemMessages":true,
+                "supportsMidConvoToolAdditions":true,
+            }),
+        );
+        let context = request_context(
+            None,
+            vec![schema_tool("read", "Read a file")],
+            vec![
+                PiMessage::User {
+                    content: json!("first"),
+                    timestamp: 0.0,
+                },
+                PiMessage::System {
+                    content: json!("Instruction one.\n\nInstruction two."),
+                    tools_added: Some(vec![schema_tool("search", "Search files")]),
+                    tools_removed: None,
+                    timestamp: 0.0,
+                },
+            ],
+        );
+        let body = openai_request_body(&model, &context, &PiAiStreamOptions::default());
+        assert_eq!(
+            body["tools"],
+            json!([{"type":"function","function":{
+                "name":"read","description":"Read a file","parameters":{"type":"object","properties":{}}
+            }}])
+        );
+        assert_eq!(
+            body["messages"],
+            json!([
+                {"role":"user","content":"first"},
+                {"role":"system","tools":[{"type":"function","function":{
+                    "name":"search","description":"Search files","parameters":{"type":"object","properties":{}}
+                }}]},
+                {"role":"system","content":"Instruction one.\n\nInstruction two."},
+            ])
+        );
+    }
+
+    #[test]
+    fn nonadditive_tool_history_rebases_the_current_openai_tool_set() {
+        let model = compat_model(
+            "moonshotai",
+            "kimi-k3",
+            json!({
+                "supportsMidConvoSystemMessages":true,
+                "supportsMidConvoToolAdditions":true,
+            }),
+        );
+        let context = request_context(
+            None,
+            vec![schema_tool("read", "Read a file")],
+            vec![
+                PiMessage::System {
+                    content: json!("add search"),
+                    tools_added: Some(vec![schema_tool("search", "Search files")]),
+                    tools_removed: None,
+                    timestamp: 0.0,
+                },
+                PiMessage::System {
+                    content: json!("remove read"),
+                    tools_added: None,
+                    tools_removed: Some(vec![json!({"name":"read"})]),
+                    timestamp: 0.0,
+                },
+            ],
+        );
+        let body = openai_request_body(&model, &context, &PiAiStreamOptions::default());
+        assert_eq!(
+            body["tools"],
+            json!([{"type":"function","function":{
+                "name":"search","description":"Search files","parameters":{"type":"object","properties":{}}
+            }}])
+        );
+        assert!(!body["messages"].to_string().contains("\"tools\""));
     }
 
     fn live_context() -> PrefixBoundContext {
