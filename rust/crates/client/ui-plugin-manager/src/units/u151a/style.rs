@@ -127,6 +127,9 @@ pub mod cards {
     pub const GROUP_TITLE_FONT: f32 = 14.0;
     pub const GROUP_TITLE_LINE: f32 = 22.0;
     pub const MORE_OVERRUN: f32 = 8.0;
+    pub const MORE_HEIGHT: f32 = 28.0;
+    pub const MORE_GAP: f32 = 4.0;
+    pub const MORE_ICON: f32 = 14.0;
     pub const LIST_GAP: f32 = 2.0;
     pub const CARD_MARGIN_X: f32 = -8.0;
     pub const HEAD_INSET: f32 = 8.0;
@@ -142,6 +145,11 @@ pub mod cards {
     pub const END_GAP: f32 = 8.0;
     pub const PROGRESS: f32 = 14.0;
     pub const TOGGLE_GAP: f32 = 8.0;
+    pub const SWITCH_WIDTH: f32 = 36.0;
+    /// Browser/card-hit-plane reserve equal to the oracle head's right padding,
+    /// inter-item gap, progress seat, toggle gap, and switch: 8+14+14+8+36.
+    pub const CARD_END_RESERVE: f32 =
+        HEAD_INSET + CARD_HEAD_GAP + PROGRESS + TOGGLE_GAP + SWITCH_WIDTH;
     pub const STATUS_TAG_HEIGHT: f32 = 18.0;
     pub const STATUS_TAG_PAD_X: f32 = 7.0;
     pub const STATUS_TAG_FONT: f32 = 10.0;
