@@ -1887,6 +1887,7 @@ pub struct BrowserBackend {
     cwd: String,
     _builtin_tool_registrations: Vec<ToolRegistration>,
     _legacy_runtime: Option<LegacyToolingRuntime>,
+    _title_plane: crate::title_plane::TitlePlane,
 }
 
 fn truncate_code_points(text: &str, limit: usize) -> String {
@@ -2030,6 +2031,9 @@ impl BrowserBackend {
         projections
             .register_projection(Arc::new(crate::command_plane::ContinuationProjectionUnit))
             .map_err(|error| format!("continuation projection registration failed: {error}"))?;
+        projections
+            .register_projection(Arc::new(crate::command_plane::ModelSelectionProjectionUnit))
+            .map_err(|error| format!("modelSelection projection registration failed: {error}"))?;
         let projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>> =
             Arc::new(SyncMutex::new(HashMap::new()));
         {
@@ -2100,6 +2104,18 @@ impl BrowserBackend {
             }
             None => None,
         };
+        // The session-title plane composes over the same live-agent registry
+        // the persistence runtime hands to the session host, so titles
+        // generate and stream for every agent the composition activates.
+        let title_plane = crate::title_plane::install_title_plane(
+            projections.as_ref(),
+            runtime.agents(),
+            api_key_resolver.clone(),
+        )?;
+        let titles = Arc::new(crate::title_plane::ServiceTitleFacade::new(
+            title_plane.service(),
+            runtime.agents(),
+        ));
         let (services, shared) = crate::command_plane::command_plane_services(
             workspace.clone(),
             projections.clone(),
@@ -2116,6 +2132,7 @@ impl BrowserBackend {
                 model: default_model.model.clone(),
             },
             cwd.clone(),
+            Some(titles),
         );
         runtime.install_projection_runtime(projections.clone());
         let composition =
@@ -2158,6 +2175,7 @@ impl BrowserBackend {
             cwd,
             _builtin_tool_registrations: vec![bash_registration],
             _legacy_runtime: legacy_runtime,
+            _title_plane: title_plane,
         });
         backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
         Ok(backend)
@@ -5045,6 +5063,148 @@ mod tests {
         let _ = std::fs::remove_dir_all(root);
     }
 
+    /// Real-turn projection wiring proof: one NVIDIA NIM turn must commit a
+    /// fallback then a provider-generated `session/title`, publish the exact
+    /// `modelSelection` wire face of the composed route, and accumulate real
+    /// usage in the `tokenUsage` projection.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[ignore = "requires a real NVIDIA_NIM_API_KEY and network access"]
+    async fn nvidia_nim_turn_generates_titles_model_selection_and_usage() {
+        assert!(
+            std::env::var("NVIDIA_NIM_API_KEY").is_ok(),
+            "NVIDIA_NIM_API_KEY is required"
+        );
+        let (backend, session_id, root) = backend_with_session().await;
+        backend
+            .session_prompt(
+                SessionPromptRequest {
+                    request_id: "request-nim-titles".into(),
+                    session_id: session_id.as_str().into(),
+                    mode: dsh_api_session_controller::units::u003::wire::PromptMode::Queue,
+                    content: vec![
+                        dsh_api_session_controller::units::u003::wire::PromptContentPart::Text {
+                            text: "Reply with exactly the word pineapple and nothing else.".into(),
+                        },
+                    ],
+                    client_time_zone: None,
+                },
+                None,
+            )
+            .await
+            .expect("prompt accepted");
+
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
+        let projection_value = |backend: &BrowserBackend, key: &str| {
+            let facade = backend
+                .projections
+                .facade_of(&CoreSessionId::from(session_id.clone()))?;
+            let mut keys = std::collections::HashSet::new();
+            keys.insert(key.to_owned());
+            let snapshot = backend
+                .projections
+                .registry()
+                .snapshot(facade.as_ref(), Some(&keys));
+            snapshot.values.get(key).cloned()
+        };
+        let mut provider_title = None;
+        let mut fallback_title = None;
+        loop {
+            let (_header, events) = backend
+                .read_session(&session_id)
+                .await
+                .expect("read session");
+            let kinds = events
+                .iter()
+                .map(|event| event.kind.as_str())
+                .collect::<Vec<_>>();
+            for event in &events {
+                if event.kind == "session/title" {
+                    match event
+                        .data
+                        .get("source")
+                        .and_then(|s| s.get("kind"))
+                        .and_then(Value::as_str)
+                    {
+                        Some("fallback") => {
+                            fallback_title = event
+                                .data
+                                .get("title")
+                                .and_then(Value::as_str)
+                                .map(str::to_owned)
+                        }
+                        Some("provider") => {
+                            provider_title = event
+                                .data
+                                .get("title")
+                                .and_then(Value::as_str)
+                                .map(str::to_owned)
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            if kinds.contains(&"turn/end") && provider_title.is_some() {
+                break;
+            }
+            if std::time::Instant::now() >= deadline {
+                panic!(
+                    "turn or provider title did not settle; kinds={kinds:?} fallback={fallback_title:?} provider={provider_title:?}"
+                );
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+        }
+
+        // Fallback landed first with the oracle word cap, then the provider
+        // revision superseded it.
+        let fallback = fallback_title.expect("fallback title committed");
+        assert!(!fallback.is_empty());
+        assert!(
+            fallback.split_whitespace().count() <= 5,
+            "fallback cap: {fallback}"
+        );
+        let provider = provider_title.expect("provider title committed");
+        assert!(!provider.is_empty());
+
+        // The `title` projection publishes the latest generated title.
+        let projected = projection_value(&backend, "title").expect("title projection value");
+        assert_eq!(projected, json!(provider));
+
+        // The `modelSelection` projection publishes the exact wire face of the
+        // composed route: `lastUsed` retires into the request header and
+        // `next` carries the effective selection.
+        let selection =
+            projection_value(&backend, "modelSelection").expect("modelSelection projection value");
+        assert_eq!(selection["next"]["provider"], json!("nvidia-nim"));
+        assert!(
+            selection["next"]["model"]
+                .as_str()
+                .is_some_and(|model| !model.is_empty()),
+            "modelSelection next model: {selection}"
+        );
+        assert_eq!(selection["lastUsed"]["model"], selection["next"]["model"]);
+
+        // Real usage accumulates in the oracle's cumulative buckets.
+        let usage = projection_value(&backend, "tokenUsage").expect("tokenUsage projection value");
+        let total = [
+            "uncachedInputTokens",
+            "outputTokens",
+            "cacheReadTokens",
+            "cacheWriteTokens",
+        ]
+        .iter()
+        .map(|bucket| usage[bucket].as_u64().unwrap_or(0))
+        .sum::<u64>();
+        assert!(total > 0, "tokenUsage buckets must be positive: {usage}");
+        assert!(
+            usage["outputTokens"].as_u64().unwrap_or(0) > 0,
+            "a settled reply must produce output tokens at oracle scale: {usage}"
+        );
+        println!(
+            "projection-wiring-ok fallback={fallback:?} provider={provider:?} selection={selection} usage={usage}"
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
     /// Last bytes of the durable tool-chain trace, for failure evidence. The
     /// trace captures every link of the live chain (request tools payload, raw
     /// model stream events, dispatch decisions, mirror invocation outcomes) so
@@ -5450,7 +5610,13 @@ mod tests {
         assert_eq!(value["kind"], json!("sequenced"));
         assert_eq!(value["asOfSeq"], json!(0));
         let values = value["values"].as_object().expect("values object");
-        for key in ["todos", "turnOutline", "sessionStats", "timeline"] {
+        for key in [
+            "todos",
+            "turnOutline",
+            "sessionStats",
+            "timeline",
+            "modelSelection",
+        ] {
             assert!(values.contains_key(key), "missing projection key {key}");
         }
         let _ = std::fs::remove_dir_all(root);
@@ -5480,7 +5646,13 @@ mod tests {
         assert_eq!(frame["type"], json!("snapshot"));
         let projections = &frame["projections"];
         let values = projections["values"].as_object().expect("values object");
-        for key in ["todos", "turnOutline", "sessionStats", "timeline"] {
+        for key in [
+            "todos",
+            "turnOutline",
+            "sessionStats",
+            "timeline",
+            "modelSelection",
+        ] {
             assert!(values.contains_key(key), "missing baseline key {key}");
         }
         assert_eq!(projections["asOfSeq"], json!(-1));
