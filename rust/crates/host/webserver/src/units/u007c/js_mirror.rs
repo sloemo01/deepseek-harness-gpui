@@ -97,6 +97,16 @@ impl JsWebUpgradeSocketSink for MirroredUpgradeSocketSink {
     async fn destroy(&self) -> Result<(), String> {
         self.socket.destroy().await
     }
+
+    async fn pause(&self) -> Result<(), String> {
+        self.socket.pause_read();
+        Ok(())
+    }
+
+    async fn resume(&self) -> Result<(), String> {
+        self.socket.resume_read();
+        Ok(())
+    }
 }
 
 impl JsWebRouteMirror for WebServerRouteMirror {
@@ -229,8 +239,9 @@ impl JsWebRouteMirror for WebServerRouteMirror {
                 let forward_id = socket_id.clone();
                 tokio::spawn(async move {
                     loop {
+                        forward_socket.wait_read_resumed().await;
                         match forward_socket.read().await {
-                            Some(chunk) => {
+                            Ok(Some(chunk)) => {
                                 let encoded =
                                     base64::engine::general_purpose::STANDARD.encode(chunk);
                                 if forward_bridge
@@ -242,19 +253,34 @@ impl JsWebRouteMirror for WebServerRouteMirror {
                                     .await
                                     .is_err()
                                 {
+                                    forward_bridge.detach_web_upgrade_socket(&forward_id);
+                                    forward_socket.mark_destroyed();
                                     break;
                                 }
                             }
-                            None => {
+                            Ok(None) => {
+                                // Peer EOF is the oracle Duplex readable half-close only.
+                                // The write sink stays attached until the worker ends or
+                                // destroys its side; bytes may legitimately continue outward.
                                 let _ = forward_bridge
-                                    .push_web_upgrade_socket_event(&forward_id, "close", None)
+                                    .push_web_upgrade_socket_event(&forward_id, "end", None)
                                     .await;
+                                break;
+                            }
+                            Err(error) => {
+                                let _ = forward_bridge
+                                    .push_web_upgrade_socket_event(
+                                        &forward_id,
+                                        "error",
+                                        Some(error),
+                                    )
+                                    .await;
+                                forward_bridge.detach_web_upgrade_socket(&forward_id);
+                                forward_socket.mark_destroyed();
                                 break;
                             }
                         }
                     }
-                    forward_bridge.detach_web_upgrade_socket(&forward_id);
-                    forward_socket.mark_destroyed();
                 });
 
                 let head_base64 = if invocation.head.is_empty() {
@@ -353,7 +379,8 @@ mod tests {
     use super::*;
     use crate::units::u007c::server::{
         WebAuthRequest, WebCompression, WebPeer, WebResourceRequest, WebServerConfig,
-        WebServerError,
+        WebServerError, WebTransport, WebUpgradeInvocation, WebUpgradeSocketCommand,
+        WebUpgradeSocketIo, web_upgrade_socket_pair,
     };
     use dsh_cordis::js_bridge::{
         JS_WEB_ROUTE_MIRROR_SERVICE_KEY, JsBridgePlugin, JsBridgeProvider, JsPluginSpec,
@@ -987,6 +1014,183 @@ export function apply(ctx) {
 
         runtime.shutdown().await;
     }
+
+    fn start_upgrade(
+        server: &Arc<WebServer>,
+        path: &str,
+        headers: Vec<(String, String)>,
+        head: Vec<u8>,
+    ) -> (WebUpgradeSocketIo, tokio::task::JoinHandle<()>) {
+        let route = server
+            .upgrade_route(path)
+            .expect("upgrade route registered");
+        let (io, socket) = web_upgrade_socket_pair();
+        let invocation = WebUpgradeInvocation {
+            request: WebAuthRequest {
+                headers,
+                method: Some("GET".into()),
+                url: format!("http://x{path}"),
+                transport: WebTransport::Upgrade,
+                signal: None,
+                socket_destroyed: false,
+            },
+            peer: None,
+            socket,
+            head,
+        };
+        (io, tokio::spawn((route.handler)(invocation)))
+    }
+
+    async fn expect_socket_write(
+        outbound: &mut tokio::sync::mpsc::Receiver<WebUpgradeSocketCommand>,
+        expected: &[u8],
+    ) {
+        let command = tokio::time::timeout(std::time::Duration::from_secs(3), outbound.recv())
+            .await
+            .expect("timed out waiting for upgrade socket write")
+            .expect("upgrade socket command channel closed");
+        match command {
+            WebUpgradeSocketCommand::Write(bytes) => assert_eq!(bytes, expected),
+            other => panic!("expected socket write, got {other:?}"),
+        }
+    }
+
+    async fn expect_socket_end(
+        outbound: &mut tokio::sync::mpsc::Receiver<WebUpgradeSocketCommand>,
+    ) {
+        let command = tokio::time::timeout(std::time::Duration::from_secs(3), outbound.recv())
+            .await
+            .expect("timed out waiting for upgrade socket end")
+            .expect("upgrade socket command channel closed");
+        assert!(
+            matches!(command, WebUpgradeSocketCommand::End),
+            "expected socket end, got {command:?}"
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn mirrored_upgrade_socket_streams_full_duplex_bytes_through_node_duplex() {
+        let dir = temp_dir("upgrade-duplex");
+        std::fs::write(
+            dir.join("upgrade-duplex.mjs"),
+            r#"
+import { PassThrough } from 'node:stream';
+export const name = 'upgrade-duplex-fixture';
+export const inject = ['webServer'];
+export function apply(ctx) {
+  ctx.webServer.registerUpgrade({
+    path: '/hub/pipe', auth: 'anonymous',
+    handler: (req, socket) => {
+      const upstream = new PassThrough();
+      socket.pipe(upstream).pipe(socket);
+    },
+  });
+  ctx.webServer.registerUpgrade({
+    path: '/hub/half-close', auth: 'anonymous',
+    handler: (req, socket) => {
+      socket.once('end', () => {
+        socket.write(Buffer.from([0xfe, 0x00, 0x61]));
+        socket.end();
+      });
+      socket.resume();
+    },
+  });
+  ctx.webServer.registerUpgrade({
+    path: '/hub/unshift', auth: 'anonymous',
+    handler: (req, socket, head) => {
+      socket.unshift(head);
+      socket.on('data', (chunk) => socket.write(chunk));
+      socket.resume();
+    },
+  });
+  ctx.webServer.registerUpgrade({
+    path: '/hub/wslike', auth: 'anonymous',
+    handler: (req, socket) => {
+      socket.setTimeout(0);
+      socket.setNoDelay();
+      socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n');
+      socket.on('data', (chunk) => socket.write(chunk));
+      socket.resume();
+    },
+  });
+}
+"#,
+        )
+        .unwrap();
+
+        let server = WebServer::new(config()).unwrap();
+        let mirror = WebServerRouteMirror::new(server.clone());
+        let mut runtime = Runtime::new();
+        let bridge = Arc::new(NodeJsBridge::default());
+        runtime
+            .mount(&JsBridgeProvider::new(bridge.clone()))
+            .await
+            .unwrap();
+        runtime
+            .mount(&MirrorProvider {
+                server: server.clone(),
+                mirror: mirror.clone(),
+            })
+            .await
+            .unwrap();
+        runtime
+            .mount(&JsBridgePlugin::new(
+                JsPluginSpec::new("upgrade-duplex-fixture", "./upgrade-duplex.mjs")
+                    .with_base_url(dir.to_string_lossy().into_owned()),
+            ))
+            .await
+            .unwrap();
+
+        // Inspector-style proxying: the real Node pipe implementation carries
+        // bytes in both directions without the former unsupported-pipe throw.
+        let (io, pipe_handler) = start_upgrade(&server, "/hub/pipe", vec![], vec![]);
+        let mut outbound = io.outbound;
+        io.inbound.send(b"pipe-alpha".to_vec()).await.unwrap();
+        expect_socket_write(&mut outbound, b"pipe-alpha").await;
+        drop(io.inbound);
+        expect_socket_end(&mut outbound).await;
+        pipe_handler.await.unwrap();
+
+        // Peer EOF half-closes only the readable side. The oracle Duplex can
+        // still write a final reply and then end its writable side.
+        let (io, half_handler) = start_upgrade(&server, "/hub/half-close", vec![], vec![]);
+        let mut outbound = io.outbound;
+        drop(io.inbound);
+        expect_socket_write(&mut outbound, &[0xfe, 0x00, 0x61]).await;
+        expect_socket_end(&mut outbound).await;
+        half_handler.await.unwrap();
+
+        // ws-style head requeueing uses Node's real unshift/push machinery and
+        // preserves exact binary bytes through the echo path.
+        let (io, unshift_handler) =
+            start_upgrade(&server, "/hub/unshift", vec![], vec![0x00, 0xff, 0x62]);
+        let mut outbound = io.outbound;
+        expect_socket_write(&mut outbound, &[0x00, 0xff, 0x62]).await;
+        drop(io.inbound);
+        unshift_handler.await.unwrap();
+
+        // A ws-like handler emits the oracle's duplicate HTTP response head.
+        // The worker consumes that negotiation artifact but forwards following
+        // protocol bytes exactly, which is what the real ws handleUpgrade path
+        // requires when hyper owns the outer 101 response.
+        let (io, wslike_handler) = start_upgrade(
+            &server,
+            "/hub/wslike",
+            vec![("upgrade".into(), "websocket".into())],
+            vec![],
+        );
+        let mut outbound = io.outbound;
+        io.inbound
+            .send(vec![0x81, 0x03, b'w', b's', b'!'])
+            .await
+            .unwrap();
+        expect_socket_write(&mut outbound, &[0x81, 0x03, b'w', b's', b'!']).await;
+        drop(io.inbound);
+        wslike_handler.await.unwrap();
+
+        runtime.shutdown().await;
+    }
+
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn post_activation_web_registration_reaches_native_tables() {
         let dir = temp_dir("dynamic");
