@@ -3,15 +3,27 @@
 use super::locales::ApprovalCopy;
 use super::pending::{LocalizedReason, PendingApproval};
 
+/// Resolve requester-owned localized copy through the client locale fallback
+/// chain, exactly as `LocaleRuntime.resolveText`: the first key present along
+/// the chain wins — an explicitly present empty translation included — and the
+/// requester's English text is the terminal default rather than a chain entry.
+///
+/// `chain` is the active locale's ordered fallback chain as published by the
+/// locale runtime (active first, English last); pass `&[locale]` for the
+/// built-in two-language composition, which appends English implicitly.
+pub fn resolve_localized_reason_with_chain(reason: &LocalizedReason, chain: &[&str]) -> String {
+    chain
+        .iter()
+        .find_map(|locale| reason.localized.get(&locale.to_ascii_lowercase()))
+        .cloned()
+        .unwrap_or_else(|| reason.fallback.clone())
+}
+
 /// Resolve requester-owned localized copy through the built-in client language
 /// chain. Built-in languages fall back directly to English, and an explicitly
 /// present empty translation is preserved rather than treated as missing.
 pub fn resolve_localized_reason(reason: &LocalizedReason, locale: &str) -> String {
-    reason
-        .localized
-        .get(&locale.to_ascii_lowercase())
-        .cloned()
-        .unwrap_or_else(|| reason.fallback.clone())
+    resolve_localized_reason_with_chain(reason, &[locale])
 }
 
 /// Fields `ApprovalPanel.tsx` passes to the shared card factory. The adapter
@@ -68,6 +80,28 @@ mod tests {
         assert_eq!(resolve_localized_reason(&reason, "zh"), "中文");
         assert_eq!(resolve_localized_reason(&reason, "DE"), "");
         assert_eq!(resolve_localized_reason(&reason, "fr"), "English");
+    }
+
+    #[test]
+    fn chain_resolution_walks_intermediate_fallbacks_before_english() {
+        let reason = LocalizedReason {
+            fallback: "English".into(),
+            localized: HashMap::from([("zh".into(), "中文".into()), ("de".into(), String::new())]),
+        };
+        // A pack-registered chain (active -> intermediate -> en) prefers the
+        // first present key, including an empty translation, over English.
+        assert_eq!(
+            resolve_localized_reason_with_chain(&reason, &["fr", "zh", "en"]),
+            "中文"
+        );
+        assert_eq!(
+            resolve_localized_reason_with_chain(&reason, &["fr", "de", "en"]),
+            ""
+        );
+        assert_eq!(
+            resolve_localized_reason_with_chain(&reason, &["fr", "en"]),
+            "English"
+        );
     }
 
     #[test]
