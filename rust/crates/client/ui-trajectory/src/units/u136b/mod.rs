@@ -4,6 +4,7 @@
 //! `TrajectoryTable.tsx`; `view.rs` is its native GPUI render adapter.
 
 pub mod model;
+mod vector;
 pub mod view;
 
 pub use model::{
