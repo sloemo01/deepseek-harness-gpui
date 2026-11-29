@@ -1,0 +1,40 @@
+# Exact command record (shell transcription; repo files were not edited)
+
+# Artifact directory creation
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/attachment-picker-chips
+
+# Runtime manifest freshness verification
+python3 - <<'PY2'
+# Loaded /Users/devin/dsh-fleet45-runtime/build-manifest.json, compared candidate_commit,
+# sha256, size, and mtime for /Users/devin/dsh-fleet45-runtime/dsh and dsh-gpui,
+# and wrote runtime-verification.json.
+PY2
+
+# Exact candidate extraction used for mechanical source comparisons
+git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119a/service.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-attachment/src/units/u146a/view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-attachment/src/units/u146a/mod.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/file-upload/src/units/u167a/client.rs
+
+# Oracle source inspection (read-only; oracle checkout HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/apply.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/service.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-attachment/src/client/ComposerAttachments.tsx
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-attachment/src/FileCard.tsx
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/ImageLightbox.tsx
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-session/src/client/index.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/input/editor/view-binding.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-commands/src/client/service.ts
+
+# Fleet44 input inspected for overlap classification only; conclusions revalidated against exact source
+python3 - <<'PY2'
+# Loaded fleet44 attachment-picker-chips/defects.json/result.json and compared APC ids
+# against exact candidate 94dca89161d346718661593dcac0d0b06be36273 evidence.
+PY2
+
+# Serialized runtime lock attempts; no process was launched because lock remained owned.
+if mkdir /tmp/dsh45-runtime-lock 2>/dev/null; then echo acquired; else cat /tmp/dsh45-runtime-lock/owner; fi
+# Observed busy at 2026-11-29T06:06-06:09Z owner=memory-base-light pid=13468 acquired=2026-11-29T06:06:38Z.

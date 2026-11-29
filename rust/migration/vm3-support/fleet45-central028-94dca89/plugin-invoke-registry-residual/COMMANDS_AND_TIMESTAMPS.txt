@@ -1,0 +1,4 @@
+2026-11-29T06:10:39.767529Z mkdir -p artifact dirs; date -u > started-at.txt
+2026-11-29T06:10:39.767538Z python3 driver/generate_static_evidence.py
+2026-11-29T06:10:39.767540Z git show/git grep exact candidate 94dca89161d346718661593dcac0d0b06be36273 inside extractor
+2026-11-29T06:10:39.767541Z sha256/stat verification of /Users/devin/dsh-fleet45-runtime/dsh and dsh-gpui inside extractor

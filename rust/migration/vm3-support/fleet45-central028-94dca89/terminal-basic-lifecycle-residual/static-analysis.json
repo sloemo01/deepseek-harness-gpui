@@ -1,0 +1,127 @@
+{
+  "candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "defects": [
+    {
+      "fleet44_overlap": "residual (T44-1; same behavior as STS-007)",
+      "id": "T45-1",
+      "oracle": "packages/api/terminal-controller/src/terminal.ts:111-121 finally removes the follower, clears controller, calls broadcastState(), returns the uplink, and joins input.",
+      "reproduction": "Attach follower A, attach follower B so B owns input, then abruptly close B's websocket/TCP carrier without a logical cancel. A must receive a state frame showing writable/control released; the Drop-only path publishes none.",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004b/terminal.rs:831-844 Drop removes the follower and clears controller but never calls broadcast_state; explicit detach at 783-820 does broadcast. rust/crates/api/gateway/src/units/u001/stream_server.rs:455-464 cancels/fails streams and aborts done on socket close, so the post-loop detach in rust/apps/web/src/backend.rs:3735-3748 is not guaranteed to run.",
+      "severity": "minor",
+      "status": "static-exact",
+      "title": "Abrupt attachment drop clears controller without broadcasting control release"
+    },
+    {
+      "fleet44_overlap": "residual (T44-2)",
+      "id": "T45-2",
+      "oracle": "packages/api/terminal-controller/src/index.ts:178-183 reads insertion-ordered JavaScript Map values.",
+      "reproduction": "Create terminals order-a, order-b, order-c in one Session and inspect terminal/list or terminal/watch ordering across processes or hash seeds.",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004b/controller.rs:175-177 stores terminals/pending/allocations in HashMap; list_from_owners at 1270-1298 collects unordered HashMap values.",
+      "severity": "minor",
+      "status": "static-exact",
+      "title": "Host terminal list/watch order remains nondeterministic HashMap iteration"
+    },
+    {
+      "fleet44_overlap": "residual (T44-3; user-create pending accounting remains fixed)",
+      "id": "T45-3",
+      "oracle": "packages/api/terminal-controller/src/index.ts:222-243 sends Agent creation through allocate(); allocate publishes owner.pending at 413-432 and requireCapacity counts it at 409-410.",
+      "reproduction": "With seven retained terminals at the default maxTerminals=8, start two concurrent Agent terminal opens. Both pass the total-capacity check before either commits because agent_pending is excluded, allowing nine retained terminals.",
+      "rust": "open_for_agent records only owner.agent_pending at controller.rs:461-465; allocate() at 876-1044 never enters owner.pending, while require_capacity at 852-867 counts terminals + user pending + allocations but not agent_pending.",
+      "severity": "major",
+      "status": "static-exact",
+      "title": "In-flight Agent terminal creations are omitted from total Session terminal capacity"
+    },
+    {
+      "fleet44_overlap": "residual (T44-4)",
+      "id": "T45-4",
+      "oracle": "packages/api/terminal-controller/src/client/model.ts:124-134 computes retry from a non-idle phase and passes it to inventory.read(retry).",
+      "reproduction": "Open/restore an existing-terminal tab while discovery fails, restore connectivity, then click Retry; the cached failure is returned instead of a fresh list request.",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004c/model.rs:221-239 always calls inventory.read(false); inventory.rs:69-80 returns the cached failure when refresh is false.",
+      "severity": "major",
+      "status": "static-exact",
+      "title": "Retry after terminal-list failure reuses the cached failure"
+    },
+    {
+      "fleet44_overlap": "residual (T44-5)",
+      "id": "T45-5",
+      "oracle": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:31-34 creates New terminal with openTab('terminal', { replaceTab: true }); lines 53-64 use it for ended terminals.",
+      "reproduction": "Type exit in a terminal, wait for Process exited, click New terminal; the corpse remains and an additional terminal tab accumulates.",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:15889-15905 wires terminal-new-ended to open_terminal(None); open_terminal at 13594-13643 always mints a fresh content id/open_content tab and only replaces a guide.",
+      "severity": "major",
+      "status": "static-exact",
+      "title": "New terminal after exit/closure opens an additional tab instead of replacing the ended tab"
+    },
+    {
+      "fleet44_overlap": "residual (T44-6; same behavior as RSP-003)",
+      "id": "T45-6",
+      "oracle": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:31-45 returns centered artwork, missingTerminal copy, and a primary New terminal button before rendering the screen.",
+      "reproduction": "Restore or bind a sidebar tab to a terminal the Host no longer retains; the integrated body falls through to normal/blank screen plus footer error rather than the dedicated recovery empty state.",
+      "rust": "Exact-candidate grep finds no missingTerminal, terminal-new-missing, or TerminalBodyView use in rust/apps/dsh-gpui/src/main.rs. The integrated body renders the issue only through the generic bottom error path at main.rs:16006-16019; the oracle-like unused state exists in u168c/view.rs:295-338.",
+      "severity": "major",
+      "status": "static-exact",
+      "title": "Missing-terminal empty state and in-place replacement action are absent from the integrated GPUI body"
+    },
+    {
+      "fleet44_overlap": "residual (T44-7)",
+      "id": "T45-7",
+      "oracle": "packages/client/ui-sidebar-terminal/src/client/index.ts:116-125 closes ended Agent tabs through sidebarRight.closeIn; ui-sidebar-right service.ts:453-464 invokes the registered close handler, and ui-sidebar-terminal/index.ts:76-78 routes it to webTerminals.close.",
+      "reproduction": "Let an Agent-controlled terminal leave the roster while its sidebar tab exists; the tab disappears but the mounted TerminalView attachment/detach ownership is dropped without being called.",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:14183-14190 directly closes layout rows and removes views/presentations/scrolls; it never invokes the terminal close service or TerminalPresentation::unmount (rust/apps/dsh-gpui/src/terminal.rs:251-267).",
+      "severity": "major",
+      "status": "static-exact",
+      "title": "Agent-terminal roster removal bypasses close-handler cleanup and leaves client attachments mounted"
+    },
+    {
+      "fleet44_overlap": "residual (fleet44 right-sidebar TERM-001 cross-lane overlap)",
+      "id": "T45-8",
+      "oracle": "packages/api/terminal-controller/src/client/model.ts:124-134 returns the existing creation/loading promise before starting refresh, so factory-driven and mount-driven startup share one operation; terminal.ts:96-101 gives each new attachment input control.",
+      "reproduction": "Open a fresh terminal from the shell menu or shortcut in the integrated native shell. Fleet44 runtime observed \u201cThis view is read-only. Take control\u201d before typing; the implicated startup code is byte-for-byte behaviorally unchanged at this candidate.",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004c/client.rs:152-155 starts refresh when the model is created and model.rs:164-180 can start it again at mount. model.rs:189-264 has no creation/loading promise join; adopt/connect at 303-370 can therefore run duplicate attachment generations.",
+      "severity": "major",
+      "status": "static-exact; fleet44 runtime symptom still applicable",
+      "title": "Fresh terminal creation can mount read-only because refresh/connect work is not coalesced like the oracle"
+    },
+    {
+      "fleet44_overlap": "residual (fleet44 sync-terminal-settings STS-005 cross-lane overlap)",
+      "id": "T45-9",
+      "oracle": "packages/api/terminal-controller/src/client/model.ts:308-320 explicitly awaits this.creation before remote.close because even a refused or lost creation response may leave an allocation to close.",
+      "reproduction": "Start terminal creation on a slow Host/shell and close the tab before creation settles. The close can become a missing/no-op close, after which create commits and leaves an orphaned terminal.",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004c/model.rs:692-721 closes after only close_lock, detach, and remote.close; it never awaits the in-flight refresh/create operation.",
+      "severity": "major",
+      "status": "static-exact",
+      "title": "Client close does not await in-flight creation before remote.close"
+    },
+    {
+      "fleet44_overlap": "residual (fleet44 sync-terminal-settings STS-006 cross-lane overlap)",
+      "id": "T45-10",
+      "oracle": "packages/api/terminal-controller/src/client/model.ts:327-343 tracks each detached stream cleanup in detaching and dispose() awaits Promise.all(this.detaching).",
+      "reproduction": "Mount a terminal with slow input/render or detach during output, then dispose the view/plugin. Dispose returns after cancellation signals rather than after active and previously detached stream iterators close.",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004c/model.rs:723-762 aborts lifetime/attachments and returns; no detached-cleanup collection is tracked or awaited.",
+      "severity": "major",
+      "status": "static-exact",
+      "title": "Client dispose returns without attachment/stream/input cleanup quiescence"
+    },
+    {
+      "fleet44_overlap": "new (not a fleet44 defect row; underlying input gap predates fleet44 and central028 parity helper is still unwired)",
+      "id": "T45-11",
+      "oracle": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:102-108 constructs xterm.js and lines 119-121 forward xterm-encoded onData to model.write, so xterm owns standard modified-key and paste encoding.",
+      "reproduction": "Focus a terminal and press Shift+Tab or a modified arrow in an application that reads key input. Oracle xterm emits the modified escape sequence; integrated GPUI sends the unmodified key. Paste into a bracketed-paste application likewise lacks the bracketed-paste wrapper.",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:14058-14105 hard-codes a small key table: Shift+Tab still sends TAB and modified arrows/function keys are not xterm sequences; paste sends raw clipboard text. Exact-candidate grep finds no evaluate_terminal_key/terminal_paste_data use in main.rs even though u168c/input.rs:184-235 and 340-370 now implement those semantics.",
+      "severity": "major",
+      "status": "static-exact",
+      "title": "Integrated terminal keyboard/paste encoding remains simplified and does not use the xterm parity implementation"
+    },
+    {
+      "fleet44_overlap": "new (not a fleet44 defect row; central028 selection parity helper landed but is still unwired)",
+      "id": "T45-12",
+      "oracle": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:102-108 embeds xterm.js in the terminal surface; xterm provides pointer selection/copy behavior on the rendered terminal.",
+      "reproduction": "Drag across terminal output in the native sidebar and attempt to copy a range. There is no integrated selection model or mouse-drag lifecycle; oracle xterm selects the range.",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:15930-16004 renders rows as static styled text and installs only key-down plus mouse-down focus handlers; exact-candidate grep finds no terminal_selection_text/terminal_cell_in_selection/terminal_word_selection use outside u168c tests. u168c/selection.rs:130-175 implements extraction but nothing consumes it.",
+      "severity": "major",
+      "status": "static-exact",
+      "title": "Terminal output remains non-selectable/non-copyable in the integrated sidebar despite the selection implementation"
+    }
+  ],
+  "oracle": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "terminal_controller_diff_from_fleet44_candidate": "empty for rust/crates/api/terminal-controller"
+}

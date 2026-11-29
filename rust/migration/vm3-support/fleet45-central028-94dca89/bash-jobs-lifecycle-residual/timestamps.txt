@@ -1,0 +1,6 @@
+artifact_generation_started_or_completed_utc=2026-11-29T06:08:44.500516Z
+manifest_built_at=2026-11-29T06:01:22.763363+00:00
+binary_mtime_dsh=2026-11-29T06:01:22.555485+00:00
+binary_mtime_dsh_gpui=2026-11-29T06:01:22.634499+00:00
+runtime_launch_time=
+screenshot_time=

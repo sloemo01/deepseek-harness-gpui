@@ -1,0 +1,30 @@
+## main transcript/view integration grep
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:108:    browser_rows_tail_within, enforce_row_budget, merge_turn_tail_rows,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:19753:            let browser_rows = browser_rows_tail_within(
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:19795:            let mut transcript_rows = merge_turn_tail_rows(base_rows, turn_tail_rows);
+
+## transcript settings grep in main
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:5671:                    TranscriptPreferenceSelection::Mode(mode) => ("transcriptView", mode.as_str()),
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:5673:                        ("collapseTiming", timing.as_str())
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:5676:                        ("foldedReplies", replies.as_str())
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:7281:            self.setting("ui-chat", "transcriptView")
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:7286:            .setting("ui-chat", "collapseTiming")
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:7291:            .setting("ui-chat", "foldedReplies")
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:7410:            self.setting("ui-chat", "transcriptView")
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:7415:            .setting("ui-chat", "collapseTiming")
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:7420:            .setting("ui-chat", "foldedReplies")
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:8291:                    json!({"op": "set", "path": ["transcriptView"], "value": process}),
+
+## process group implementation grep in ui-chat
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u115a/view.rs:51:    ToggleProcessGroup(String),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u115a/view.rs:82:        ChatGesture::ToggleProcessGroup(key) => {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u115a/view.rs:974:fn process_group_row(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u115a/view.rs:1012:            toggle_dispatch(ChatGesture::ToggleProcessGroup(key.clone()), window, cx)
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u115a/view.rs:1395:        render_chat_node_with_process(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u115a/view.rs:1410:fn render_chat_node_with_process(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u115a/view.rs:1451:pub fn render_chat_node_with_state(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u115a/view.rs:1459:    render_chat_node_with_process(node, group_part, policy, store, None, None, dispatch, cx)
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u115a/view.rs:1463:pub fn render_chat_node(node: &ChatNode, dispatch: &ChatDispatch, cx: &App) -> AnyElement {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u115a/view.rs:1464:    render_chat_node_with_state(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u115a/view.rs:1810:pub fn render_chat(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u115a/view.rs:1871:                        seat = seat.child(process_group_row(

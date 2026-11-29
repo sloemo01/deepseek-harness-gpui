@@ -1,0 +1,95 @@
+{
+  "matrix": [
+    {
+      "surface": "composer upload intake/rail/send gate/retry wiring",
+      "fleet44": "fixed-static",
+      "fleet45": "pass-static-still-fixed",
+      "evidence": "main.rs:5089-5095 retry/remove events, 12114-12123 retry_file_upload, 19153-19156 attachment slot, input_bar.rs:425-505 pending/held semantics"
+    },
+    {
+      "surface": "fileUploads/upload access",
+      "fleet44": "fixed-static",
+      "fleet45": "pass-static-still-fixed",
+      "evidence": "main.rs:11915-11918 reads remoteAccess fileUploads/upload live"
+    },
+    {
+      "surface": "session/prompt + session/cancel access",
+      "fleet44": "residual D1",
+      "fleet45": "fail-residual",
+      "defect_id": "D1",
+      "evidence": "main.rs:19042-19043 constants vs oracle InputBar.tsx:63-64"
+    },
+    {
+      "surface": "image non-ready upload service rejection",
+      "fleet44": "residual D2",
+      "fleet45": "fail-residual",
+      "defect_id": "D2",
+      "evidence": "service.rs:483-494 and main.rs:2009-2033 inline fallback vs oracle service.ts:252-264"
+    },
+    {
+      "surface": "stale retry progress isolation/supersession",
+      "fleet44": "residual D3",
+      "fleet45": "fail-residual",
+      "defect_id": "D3",
+      "evidence": "service.rs:827-839 no operation identity vs oracle service.ts:394-396"
+    },
+    {
+      "surface": "prompt acceptance race",
+      "fleet44": "fixed-static",
+      "fleet45": "pass-static-still-fixed",
+      "evidence": "main.rs:13403-13447 on_accept channel raced with prompt completion; generation guard at 13467-13470"
+    },
+    {
+      "surface": "echo retirement attachment ownership",
+      "fleet44": "residual-mitigated D4",
+      "fleet45": "fail-residual",
+      "defect_id": "D4",
+      "evidence": "main.rs:1895 on_retire None and release at admission 13485-13488 vs oracle service.ts:285-319"
+    },
+    {
+      "surface": "disposal quiescence",
+      "fleet44": "residual-mitigated D5",
+      "fleet45": "fail-residual",
+      "defect_id": "D5",
+      "evidence": "service.rs:687-701 no await vs oracle service.ts:194-205"
+    },
+    {
+      "surface": "continuable subagent image inline semantics",
+      "fleet44": "new D6",
+      "fleet45": "fail-residual",
+      "defect_id": "D6",
+      "evidence": "main.rs:12048 upload_images=true vs oracle apply.ts:526-528"
+    },
+    {
+      "surface": "non-continuable subagent/picker intake gates",
+      "fleet44": "new D7",
+      "fleet45": "fail-residual",
+      "defect_id": "D7",
+      "evidence": "main.rs:12002-12005,12057-12060,12517-12519 vs oracle InputBar.tsx:248-249,277"
+    },
+    {
+      "surface": "file-upload host exact-Session/rollback/subagent/byte-limit gates",
+      "fleet44": "pass-static",
+      "fleet45": "pass-static",
+      "evidence": "host.rs:31-46 SessionKey,165 exact-key tables,190-225 rollback,356-359 byte limit,576-584 subagent refusal; file byte-identical to fleet44"
+    },
+    {
+      "surface": "raw upload HTTP gates",
+      "fleet44": "pass-static",
+      "fleet45": "pass-static",
+      "evidence": "http.rs:80-85 POST/405+allow,93-94 octet-stream/415,104-105 sessionId/400,167 no-store; file byte-identical to fleet44"
+    },
+    {
+      "surface": "cross-session draft movement/rebind",
+      "fleet44": "pass-static",
+      "fleet45": "pass-static",
+      "evidence": "apply.rs:464-510 move-after-accept with rebind; file byte-identical to fleet44"
+    },
+    {
+      "surface": "runtime GUI probe",
+      "fleet44": "not-run lock contention",
+      "fleet45": "blocked-lock-contention",
+      "evidence": "runtime-summary.json and logs/runtime-actions.jsonl; lock owner memory-payload-node-attribution at 06:04:51Z, memory-base-light at 06:06:44Z; never stolen"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+[
+  {
+    "fleet44_id": "CEF-01",
+    "status": "residual",
+    "reason": "command_handlers.rs and compact unit blobs are byte-identical; no compact arm or production use appeared"
+  },
+  {
+    "fleet44_id": "CEF-02",
+    "status": "residual",
+    "reason": "command_handlers.rs and feedback unit blobs are byte-identical; wrong kind/identity/result metadata remain"
+  },
+  {
+    "fleet44_id": "CEF-03",
+    "status": "residual",
+    "reason": "session.rs and ui-commands surface blobs are byte-identical; GPUI diff is unrelated model-picker insertion and detached path remains lossy"
+  },
+  {
+    "fleet44_id": "CEF-04",
+    "status": "residual",
+    "reason": "export handler blob byte-identical; no production command/executed use or GPUI download controller wiring appeared"
+  },
+  {
+    "fleet44_id": "CEF-05",
+    "status": "residual",
+    "reason": "same JSON snapshot write logic remains, shifted only by unrelated insertions"
+  },
+  {
+    "fleet44_id": "CEF-06",
+    "status": "residual",
+    "reason": "archive crate blob byte-identical; still inactive and non-oracle-equivalent"
+  }
+]

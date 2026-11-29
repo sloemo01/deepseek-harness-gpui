@@ -1,0 +1,2 @@
+dsh-gpui: backend Starting
+dsh-gpui: backend Error { message: "dsh desktop host Remote composition failed: desktop host backend failed to open: duplicate JSONL session id \"session-45111111-2222-4333-8444-555555555555\" appears in multiple project directories" }

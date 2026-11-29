@@ -1,0 +1,61 @@
+   100	    shells
+   101	        .iter()
+   102	        .find(|shell| shell_kind(&shell.path) == kind)
+   103	        .cloned()
+   104	}
+   105	
+   106	pub fn executable_name(path: &str) -> String {
+   107	    let slash = path.rfind('/').map_or(0, |index| index + 1);
+   108	    let backslash = path.rfind('\\').map_or(0, |index| index + 1);
+   109	    path[slash.max(backslash)..].to_owned()
+   110	}
+   111	
+   112	pub fn shell_kind(path: &str) -> String {
+   113	    let mut name = executable_name(path).to_lowercase();
+   114	    if name.ends_with(".exe") {
+   115	        name.truncate(name.len() - 4);
+   116	    }
+   117	    name
+   118	}
+   119	
+   120	/// List verified candidates after the configured or environment-default shell, one per executable name ignoring
+   121	/// case and `.exe`. PATH lookup can reach the default through another directory on merged-`/usr` systems.
+   122	pub async fn discover_shells(
+   123	    runtime: &dyn TerminalShellRuntime,
+   124	    configured: Option<&TerminalShell>,
+   125	    candidates: &[String],
+   126	    cancellation: &CancelToken,
+   127	) -> Result<Vec<TerminalShell>, ShellResolutionError> {
+   128	    let preferred = resolve_shell(runtime, configured, cancellation).await?;
+   129	    let mut seen = HashSet::from([shell_kind(&preferred.path)]);
+   130	    let mut shells = vec![preferred];
+   131	    for candidate in candidates {
+   132	        let result = resolve_shell(runtime, Some(&shell_profile(candidate)), cancellation).await;
+   133	        if is_not_found(&result) {
+   134	            continue;
+   135	        }
+   136	        let shell = result?;
+   137	        if seen.insert(shell_kind(&shell.path)) {
+   138	            shells.push(shell);
+   139	        }
+   140	    }
+   141	    Ok(shells)
+   142	}
+   143	
+   144	#[cfg(test)]
+   145	mod tests {
+   146	    use super::*;
+   147	
+   148	    #[test]
+   149	    fn profiles_match_shell_family() {
+   150	        assert_eq!(shell_profile("/bin/zsh").args, vec!["-i"]);
+   151	        assert_eq!(
+   152	            shell_profile("C:\\PowerShell\\pwsh.exe").args,
+   153	            vec!["-NoLogo"]
+   154	        );
+   155	        assert!(shell_profile("cmd.exe").args.is_empty());
+   156	    }
+   157	
+   158	    #[test]
+   159	    fn shell_lookup_ignores_case_and_exe() {
+   160	        let shells = vec![

@@ -1,0 +1,280 @@
+     1	//! xterm keyboard and paste data encoding.
+     2	
+     3	/// Keyboard modifiers in xterm's bitwise order.
+     4	#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+     5	pub struct TerminalKeyModifiers {
+     6	    pub shift: bool,
+     7	    pub alt: bool,
+     8	    pub control: bool,
+     9	    pub meta: bool,
+    10	}
+    11	
+    12	impl TerminalKeyModifiers {
+    13	    pub const fn number(self) -> usize {
+    14	        (self.shift as usize)
+    15	            | ((self.alt as usize) << 1)
+    16	            | ((self.control as usize) << 2)
+    17	            | ((self.meta as usize) << 3)
+    18	    }
+    19	
+    20	    pub const fn only_control(self) -> bool {
+    21	        self.control && !self.shift && !self.alt && !self.meta
+    22	    }
+    23	}
+    24	
+    25	/// Logical key input. `key` uses GPUI/browser-style lowercase names such as
+    26	/// `enter`, `up`, `f1`, or one printable character; `key_char` is the
+    27	/// platform-composed character when one exists.
+    28	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    29	pub struct TerminalKeyInput<'a> {
+    30	    pub key: &'a str,
+    31	    pub key_char: Option<&'a str>,
+    32	    pub modifiers: TerminalKeyModifiers,
+    33	    pub application_cursor_keys: bool,
+    34	    pub is_mac: bool,
+    35	    pub mac_option_is_meta: bool,
+    36	}
+    37	
+    38	/// xterm's keyboard result projected for a native renderer.
+    39	#[derive(Clone, Debug, PartialEq, Eq)]
+    40	pub enum TerminalKeyAction {
+    41	    SendKey(String),
+    42	    PageUp,
+    43	    PageDown,
+    44	    SelectAll,
+    45	    Ignored,
+    46	}
+    47	
+    48	fn modified_sequence(final_byte: &str, modifiers: TerminalKeyModifiers) -> String {
+    49	    format!("\x1b[1;{}{}", modifiers.number() + 1, final_byte)
+    50	}
+    51	
+    52	fn modified_tilde_sequence(number: usize, modifiers: TerminalKeyModifiers) -> String {
+    53	    format!("\x1b[{number};{}~", modifiers.number() + 1)
+    54	}
+    55	
+    56	fn arrow(key: &str, application: bool, modifiers: TerminalKeyModifiers) -> TerminalKeyAction {
+    57	    if modifiers.meta {
+    58	        return TerminalKeyAction::Ignored;
+    59	    }
+    60	    let final_byte = match key {
+    61	        "up" => "A",
+    62	        "down" => "B",
+    63	        "right" => "C",
+    64	        "left" => "D",
+    65	        _ => return TerminalKeyAction::Ignored,
+    66	    };
+    67	    let data = if modifiers.number() != 0 {
+    68	        modified_sequence(final_byte, modifiers)
+    69	    } else if application {
+    70	        format!("\x1bO{final_byte}")
+    71	    } else {
+    72	        format!("\x1b[{final_byte}")
+    73	    };
+    74	    TerminalKeyAction::SendKey(data)
+    75	}
+    76	
+    77	fn control_character(key: &str) -> Option<String> {
+    78	    let ch = key.chars().next()?.to_ascii_lowercase();
+    79	    match ch {
+    80	        'a'..='z' if key.chars().count() == 1 => Some(char::from(ch as u8 - b'a' + 1).to_string()),
+    81	        '3'..='7' => Some(char::from(ch as u8 - b'3' + 27).to_string()),
+    82	        '8' => Some("\x7f".into()),
+    83	        '[' => Some("\x1b".into()),
+    84	        '\\' => Some("\x1c".into()),
+    85	        ']' => Some("\x1d".into()),
+    86	        ' ' => Some("\0".into()),
+    87	        _ => None,
+    88	    }
+    89	}
+    90	
+    91	fn function_key(key: &str, modifiers: TerminalKeyModifiers) -> Option<String> {
+    92	    let number = key.strip_prefix('f')?.parse::<usize>().ok()?;
+    93	    if !(1..=12).contains(&number) {
+    94	        return None;
+    95	    }
+    96	    Some(match number {
+    97	        1 => {
+    98	            if modifiers.number() != 0 {
+    99	                modified_sequence("P", modifiers)
+   100	            } else {
+   101	                "\x1bOP".into()
+   102	            }
+   103	        }
+   104	        2 => {
+   105	            if modifiers.number() != 0 {
+   106	                modified_sequence("Q", modifiers)
+   107	            } else {
+   108	                "\x1bOQ".into()
+   109	            }
+   110	        }
+   111	        3 => {
+   112	            if modifiers.number() != 0 {
+   113	                modified_sequence("R", modifiers)
+   114	            } else {
+   115	                "\x1bOR".into()
+   116	            }
+   117	        }
+   118	        4 => {
+   119	            if modifiers.number() != 0 {
+   120	                modified_sequence("S", modifiers)
+   121	            } else {
+   122	                "\x1bOS".into()
+   123	            }
+   124	        }
+   125	        5 => {
+   126	            if modifiers.number() != 0 {
+   127	                modified_tilde_sequence(15, modifiers)
+   128	            } else {
+   129	                "\x1b[15~".into()
+   130	            }
+   131	        }
+   132	        6 => {
+   133	            if modifiers.number() != 0 {
+   134	                modified_tilde_sequence(17, modifiers)
+   135	            } else {
+   136	                "\x1b[17~".into()
+   137	            }
+   138	        }
+   139	        7 => {
+   140	            if modifiers.number() != 0 {
+   141	                modified_tilde_sequence(18, modifiers)
+   142	            } else {
+   143	                "\x1b[18~".into()
+   144	            }
+   145	        }
+   146	        8 => {
+   147	            if modifiers.number() != 0 {
+   148	                modified_tilde_sequence(19, modifiers)
+   149	            } else {
+   150	                "\x1b[19~".into()
+   151	            }
+   152	        }
+   153	        9 => {
+   154	            if modifiers.number() != 0 {
+   155	                modified_tilde_sequence(20, modifiers)
+   156	            } else {
+   157	                "\x1b[20~".into()
+   158	            }
+   159	        }
+   160	        10 => {
+   161	            if modifiers.number() != 0 {
+   162	                modified_tilde_sequence(21, modifiers)
+   163	            } else {
+   164	                "\x1b[21~".into()
+   165	            }
+   166	        }
+   167	        11 => {
+   168	            if modifiers.number() != 0 {
+   169	                modified_tilde_sequence(23, modifiers)
+   170	            } else {
+   171	                "\x1b[23~".into()
+   172	            }
+   173	        }
+   174	        _ => {
+   175	            if modifiers.number() != 0 {
+   176	                modified_tilde_sequence(24, modifiers)
+   177	            } else {
+   178	                "\x1b[24~".into()
+   179	            }
+   180	        }
+   181	    })
+   182	}
+   183	
+   184	/// Evaluate one key event with xterm 6's escape-sequence semantics. The host
+   185	/// still owns paste shortcut recognition, IME composition and scrolling side
+   186	/// effects; this function encodes the data xterm would emit.
+   187	pub fn evaluate_terminal_key(input: TerminalKeyInput<'_>) -> TerminalKeyAction {
+   188	    let key = input.key.to_ascii_lowercase();
+   189	    let modifiers = input.modifiers;
+   190	    if key == "backspace" {
+   191	        let mut data = String::from(if modifiers.control { "\x08" } else { "\x7f" });
+   192	        if modifiers.alt {
+   193	            data.insert(0, '\x1b');
+   194	        }
+   195	        return TerminalKeyAction::SendKey(data);
+   196	    }
+   197	    if key == "tab" {
+   198	        return TerminalKeyAction::SendKey(if modifiers.shift {
+   199	            "\x1b[Z".into()
+   200	        } else {
+   201	            "\t".into()
+   202	        });
+   203	    }
+   204	    if key == "enter" {
+   205	        return TerminalKeyAction::SendKey(if modifiers.alt {
+   206	            "\x1b\r".into()
+   207	        } else {
+   208	            "\r".into()
+   209	        });
+   210	    }
+   211	    if key == "escape" {
+   212	        return TerminalKeyAction::SendKey(if modifiers.alt {
+   213	            "\x1b\x1b".into()
+   214	        } else {
+   215	            "\x1b".into()
+   216	        });
+   217	    }
+   218	    if matches!(key.as_str(), "up" | "down" | "left" | "right") {
+   219	        return arrow(&key, input.application_cursor_keys, modifiers);
+   220	    }
+   221	    if key == "insert" {
+   222	        return if !modifiers.shift && !modifiers.control {
+   223	            TerminalKeyAction::SendKey("\x1b[2~".into())
+   224	        } else {
+   225	            TerminalKeyAction::Ignored
+   226	        };
+   227	    }
+   228	    if key == "delete" {
+   229	        return TerminalKeyAction::SendKey(if modifiers.number() != 0 {
+   230	            modified_tilde_sequence(3, modifiers)
+   231	        } else {
+   232	            "\x1b[3~".into()
+   233	        });
+   234	    }
+   235	    if key == "home" || key == "end" {
+   236	        let final_byte = if key == "home" { "H" } else { "F" };
+   237	        let data = if modifiers.number() != 0 {
+   238	            modified_sequence(final_byte, modifiers)
+   239	        } else if input.application_cursor_keys {
+   240	            format!("\x1bO{final_byte}")
+   241	        } else {
+   242	            format!("\x1b[{final_byte}")
+   243	        };
+   244	        return TerminalKeyAction::SendKey(data);
+   245	    }
+   246	    if key == "pageup" {
+   247	        return if modifiers.shift {
+   248	            TerminalKeyAction::PageUp
+   249	        } else if modifiers.control {
+   250	            TerminalKeyAction::SendKey(modified_tilde_sequence(5, modifiers))
+   251	        } else {
+   252	            TerminalKeyAction::SendKey("\x1b[5~".into())
+   253	        };
+   254	    }
+   255	    if key == "pagedown" {
+   256	        return if modifiers.shift {
+   257	            TerminalKeyAction::PageDown
+   258	        } else if modifiers.control {
+   259	            TerminalKeyAction::SendKey(modified_tilde_sequence(6, modifiers))
+   260	        } else {
+   261	            TerminalKeyAction::SendKey("\x1b[6~".into())
+   262	        };
+   263	    }
+   264	    if let Some(data) = function_key(&key, modifiers) {
+   265	        return TerminalKeyAction::SendKey(data);
+   266	    }
+   267	    if modifiers.only_control()
+   268	        && let Some(data) = control_character(&key)
+   269	    {
+   270	        return TerminalKeyAction::SendKey(data);
+   271	    }
+   272	    if (!input.is_mac || input.mac_option_is_meta) && modifiers.alt && !modifiers.meta {
+   273	        if key == " " {
+   274	            return TerminalKeyAction::SendKey(if modifiers.control {
+   275	                "\x1b\0".into()
+   276	            } else {
+   277	                "\x1b ".into()
+   278	            });
+   279	        }
+   280	        if let Some(text) = input.key_char.filter(|text| text.chars().count() == 1) {

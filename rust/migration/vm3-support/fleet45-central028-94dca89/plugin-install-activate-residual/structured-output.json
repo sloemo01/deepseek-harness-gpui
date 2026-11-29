@@ -1,0 +1,9 @@
+{
+  "lane": "plugin-install-activate-residual",
+  "status": "fail",
+  "summary": "All 16 fleet44 plugin install/activation defects remain residual at exact candidate 94dca89161d346718661593dcac0d0b06be36273. Mechanical diff shows decisive Rust boot plugin-manager, operations, git transport, and app-boot inventory files unchanged; wave26 only changed plugin artwork/failure presentation, model-picker wiring, and two hard-coded settings input ids. Fresh exact-candidate binaries were hash-verified, but GUI runtime/relaunch validation was blocked because /tmp/dsh45-runtime-lock remained owned by other lanes; no lock was stolen and no process was launched. Static evidence is decisive for fail.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/plugin-install-activate-residual",
+  "defect_count": 16,
+  "central_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "binary_built_at": ""
+}

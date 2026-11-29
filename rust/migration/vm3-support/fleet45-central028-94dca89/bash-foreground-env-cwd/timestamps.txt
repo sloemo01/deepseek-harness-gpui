@@ -1,0 +1,8 @@
+binary_manifest_built_at=2026-11-29T06:01:22.763363+00:00
+binary_file_mtime_local=Nov 28 22:01:22 2026
+binary_hash_verified_utc=2026-11-29T06:03:33Z
+static_comparison_utc=2026-11-29T06:03:33Z-2026-11-29T06:05:57Z
+runtime_lock_attempts_utc=2026-11-29T06:04:36Z..2026-11-29T06:05:26Z
+runtime_launch_time=
+screenshot_time=
+runtime_blocked_final_utc=2026-11-29T06:06:18Z

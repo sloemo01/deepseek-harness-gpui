@@ -1,0 +1,74 @@
+--- git grep exact candidate: classify_file_intake ---
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:565:pub fn classify_file_intake(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:700:        let plan = classify_file_intake(&files, &dirs, Some(&Paths)).unwrap();
+
+--- git grep exact candidate: handle_paste ---
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u121b/keymap.rs:329:    pub fn handle_paste(
+
+--- git grep exact candidate: ComposerFileIntake ---
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:913:pub struct ComposerFileIntakeTarget {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:919:pub type ComposerFileIntakeDisposer = Box<dyn FnOnce() + Send>;
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:921:pub type ComposerFileIntake =
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:922:    Arc<dyn Fn(ComposerFileIntakeTarget) -> ComposerFileIntakeDisposer + Send + Sync>;
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:928:    pub register_file_intake: ComposerFileIntake,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:68:pub trait ComposerFileIntakeTarget {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:94:pub struct ComposerFileIntake {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:102:    targets: Vec<Arc<dyn ComposerFileIntakeTarget>>,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:106:impl ComposerFileIntake {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:109:    pub fn register(&mut self, target: Arc<dyn ComposerFileIntakeTarget>) -> impl FnMut() + use<> {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:154:    ) -> impl Iterator<Item = &'a Arc<dyn ComposerFileIntakeTarget>> {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:159:    pub fn paste_target(&self) -> Option<Arc<dyn ComposerFileIntakeTarget>> {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:219:    impl ComposerFileIntakeTarget for Target {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:285:        let mut intake = ComposerFileIntake::default();
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:314:        let mut intake = ComposerFileIntake::default();
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u125a/mod.rs:9:    AttachmentPickerGate, ClipboardFile, ComposerFileIntake, ComposerFileIntakeTarget, PasteEvent,
+
+--- git grep exact candidate: ComposerBarInjected ---
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:927:pub struct ComposerBarInjected {
+
+--- git grep exact candidate: register_file_intake ---
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:928:    pub register_file_intake: ComposerFileIntake,
+
+--- git grep exact candidate: drag_enter ---
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-attachment/src/units/u146a/view.rs:230:    pub fn drag_enter(&mut self, drag: Drag, over_composer: bool, cx: &mut Context<Self>) -> bool {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:30:    pub fn on_drag_enter(&mut self) {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:133:        s.on_drag_enter();
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:134:        s.on_drag_enter();
+
+--- git grep exact candidate: drop_items ---
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-attachment/src/units/u146a/view.rs:249:    pub fn drop_items<T>(
+
+--- git grep exact candidate: render_file_drag_overlay ---
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:58:pub fn render_file_drag_overlay(state: &FileDragState, locale: Locale, cx: &App) -> Option<Div> {
+
+--- git grep exact candidate: FileDragState ---
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:23:pub struct FileDragState {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:29:impl FileDragState {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:58:pub fn render_file_drag_overlay(state: &FileDragState, locale: Locale, cx: &App) -> Option<Div> {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:132:        let mut s = FileDragState::default();
+
+--- git grep exact candidate: composer_draft_files_from_paths ---
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:1917:fn composer_draft_files_from_paths(paths: Vec<std::path::PathBuf>) -> Vec<DraftFile> {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:4862:                        composer_draft_files_from_paths(paths.clone()),
+
+--- git grep exact candidate: InputBarEvent::ExternalFiles ---
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:4860:                InputBarEvent::ExternalFiles(paths) => {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1034:                    cx.emit(InputBarEvent::ExternalFiles(paths.paths().to_vec()));
+
+--- git grep exact candidate: InputBarEvent::PasteFiles ---
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:4866:                InputBarEvent::PasteFiles(files) => {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:660:                    cx.emit(InputBarEvent::PasteFiles(paste_image_files(images)));
+
+--- git grep exact candidate: LocalAttachmentStore ---
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/command_plane.rs:784:        dsh_attachment_attachment_local::units::u009b::canonical_store::LocalAttachmentStore::open(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:170:pub struct LocalAttachmentStore {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:177:impl LocalAttachmentStore {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:282:impl AttachmentStore for LocalAttachmentStore {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:535:pub fn shared(store: LocalAttachmentStore) -> Arc<dyn AttachmentStore> {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/app-boot/src/units/u093a/factories.rs:23:use dsh_attachment_attachment_local::units::u009b::canonical_store::LocalAttachmentStore;
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/app-boot/src/units/u093a/factories.rs:194:    store: Arc<LocalAttachmentStore>,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/app-boot/src/units/u093a/factories.rs:311:            store: Arc::new(LocalAttachmentStore::with_policy(
+
+--- git grep -F exact candidate: .on_drop in composer/attachment/shell paths ---
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:18583:            .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1033:                card.on_drop(cx.listener(|_, paths: &ExternalPaths, _, cx| {

@@ -1,0 +1,260 @@
+     1	//! Native input-trigger pipeline core.
+     2	//!
+     3	//! This unit owns the trigger grammar, menu state machine, source roster, and
+     4	//! provider-facing contracts of the TypeScript slash/reference pipeline. The
+     5	//! reducer is pure and total; orchestration types use narrow async traits so a
+     6	//! GPUI shell can drive them without exposing JavaScript, React, or Cordis.
+     7	
+     8	use std::collections::BTreeMap;
+     9	use std::fmt;
+    10	use std::future::Future;
+    11	use std::pin::Pin;
+    12	use std::rc::Rc;
+    13	
+    14	use dsh_ui_prelude::async_trait;
+    15	
+    16	/// Trigger character a source binds to.
+    17	#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+    18	pub enum TriggerChar {
+    19	    /// Slash command trigger.
+    20	    Slash,
+    21	    /// File/session reference trigger.
+    22	    At,
+    23	}
+    24	
+    25	impl TriggerChar {
+    26	    /// User-visible character.
+    27	    pub fn as_char(self) -> char {
+    28	        match self {
+    29	            Self::Slash => '/',
+    30	            Self::At => '@',
+    31	        }
+    32	    }
+    33	}
+    34	
+    35	impl fmt::Display for TriggerChar {
+    36	    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    37	        f.write_str(self.as_char().encode_utf8(&mut [0; 4]))
+    38	    }
+    39	}
+    40	
+    41	/// Trigger availability tier derived from the input phase.
+    42	#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+    43	pub enum GuardTier {
+    44	    /// `/` and `@` are live.
+    45	    Plain,
+    46	    /// `/` is claimed by command mode; `@` remains live.
+    47	    Claimed,
+    48	    /// No trigger is live.
+    49	    Frozen,
+    50	}
+    51	
+    52	/// Guard input for detection.
+    53	#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+    54	pub struct TriggerGuard {
+    55	    /// Availability tier.
+    56	    pub tier: GuardTier,
+    57	}
+    58	
+    59	/// Where the trigger token sits in the draft.
+    60	#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+    61	pub enum TriggerPosition {
+    62	    /// The first non-whitespace content begins with this token.
+    63	    Leading,
+    64	    /// The token occurs later in the draft.
+    65	    Inline,
+    66	}
+    67	
+    68	/// Pick path.
+    69	#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+    70	pub enum PickVia {
+    71	    /// Candidate was picked from the menu.
+    72	    Menu,
+    73	    /// Leading token was completed with Space.
+    74	    Space,
+    75	    /// Draft was adjudicated with Enter.
+    76	    Enter,
+    77	}
+    78	
+    79	/// Settling pick or in-place drill.
+    80	#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+    81	pub enum PickAction {
+    82	    /// Resolve the candidate.
+    83	    Pick,
+    84	    /// Refine the query in place.
+    85	    Drill,
+    86	}
+    87	
+    88	/// Pick-time draft span guarded by the input revision.
+    89	#[derive(Clone, Debug, Eq, PartialEq)]
+    90	pub struct TokenSpan {
+    91	    /// Byte offset of the trigger character.
+    92	    pub start: usize,
+    93	    /// Byte offset of the caret at detection time.
+    94	    pub end: usize,
+    95	    /// Draft revision used for compare-and-swap mutation.
+    96	    pub draft_rev: u64,
+    97	}
+    98	
+    99	/// A detected trigger token under the caret.
+   100	#[derive(Clone, Debug, Eq, PartialEq)]
+   101	pub struct TriggerHit {
+   102	    /// Trigger character.
+   103	    pub trigger: TriggerChar,
+   104	    /// Text between the trigger character and the caret.
+   105	    pub query: String,
+   106	    /// True only for an open quoted `@file` token.
+   107	    pub quoted: bool,
+   108	    /// Leading or inline placement.
+   109	    pub position: TriggerPosition,
+   110	    /// Token span; detection stamps revision zero and the input shell replaces it.
+   111	    pub span: TokenSpan,
+   112	}
+   113	
+   114	/// Leading glyph token of one menu candidate.
+   115	#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+   116	pub enum InputTriggerCandidateIcon {
+   117	    /// File glyph.
+   118	    File,
+   119	    /// Folder glyph.
+   120	    Folder,
+   121	    /// Session glyph.
+   122	    Session,
+   123	}
+   124	
+   125	/// One menu candidate. Pure display data — no behavior declaration.
+   126	#[derive(Clone, Debug, Eq, PartialEq)]
+   127	pub struct InputTriggerCandidate {
+   128	    /// Identity, exact-match key, and first search key.
+   129	    pub name: String,
+   130	    /// Display title; the name itself when absent.
+   131	    pub label: Option<String>,
+   132	    /// Explanatory second line.
+   133	    pub description: Option<String>,
+   134	    /// Reference glyph token. Custom icons are supplied by GPUI render bindings,
+   135	    /// not by this serializable candidate model.
+   136	    pub icon: Option<InputTriggerCandidateIcon>,
+   137	    /// Trailing keyboard/command hint.
+   138	    pub hint: Option<String>,
+   139	    /// Visual section heading shared by adjacent candidates.
+   140	    pub section: Option<String>,
+   141	    /// Opaque source-owned pick payload.
+   142	    pub value: Option<String>,
+   143	    /// Whether Tab/chevron drills instead of settling.
+   144	    pub drill: bool,
+   145	}
+   146	
+   147	impl InputTriggerCandidate {
+   148	    /// Construct a candidate carrying only its mandatory identity.
+   149	    pub fn new(name: impl Into<String>) -> Self {
+   150	        Self {
+   151	            name: name.into(),
+   152	            label: None,
+   153	            description: None,
+   154	            icon: None,
+   155	            hint: None,
+   156	            section: None,
+   157	            value: None,
+   158	            drill: false,
+   159	        }
+   160	    }
+   161	
+   162	    /// Effective display title.
+   163	    pub fn display_label(&self) -> &str {
+   164	        self.label.as_deref().unwrap_or(&self.name)
+   165	    }
+   166	
+   167	    /// Whether the label differs beyond letter case and therefore needs the trailing alias.
+   168	    pub fn needs_alias(&self) -> bool {
+   169	        self.label
+   170	            .as_deref()
+   171	            .is_some_and(|label| !label.eq_ignore_ascii_case(&self.name))
+   172	    }
+   173	}
+   174	
+   175	/// One crumb of a source menu header.
+   176	#[derive(Clone, Debug, Eq, PartialEq)]
+   177	pub struct InputTriggerCrumb {
+   178	    /// Rendered text of this step.
+   179	    pub label: String,
+   180	    /// Opaque source-owned pick payload.
+   181	    pub value: String,
+   182	    /// The step currently shown; rendered unclickable.
+   183	    pub current: bool,
+   184	}
+   185	
+   186	/// Structured reference inserted by a source.
+   187	#[derive(Clone, Debug, Eq, PartialEq)]
+   188	pub struct ReferenceInsert {
+   189	    /// Owning source name.
+   190	    pub source: String,
+   191	    /// Owner-scoped reference id.
+   192	    pub reference: String,
+   193	    /// Chip/display label.
+   194	    pub label: String,
+   195	    /// Optional chip glyph.
+   196	    pub appearance: Option<InputTriggerCandidateIcon>,
+   197	    /// Clipboard/persistence projection.
+   198	    pub clipboard_text: String,
+   199	}
+   200	
+   201	/// Serialized non-text submission envelope visible to enter adjudication.
+   202	#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+   203	pub struct SubmitEnvelope {
+   204	    /// Number of attachments accompanying the draft.
+   205	    pub attachments: usize,
+   206	}
+   207	
+   208	/// Candidate request passed to a source.
+   209	#[derive(Clone, Debug, Eq, PartialEq)]
+   210	pub struct CandidateRequest {
+   211	    /// Query between trigger and caret.
+   212	    pub query: String,
+   213	    /// Whether the active `@file` token is open quoted.
+   214	    pub quoted: bool,
+   215	    /// Leading or inline placement.
+   216	    pub position: TriggerPosition,
+   217	    /// Whether this menu was opened or re-scoped by drill.
+   218	    pub drilled: bool,
+   219	}
+   220	
+   221	/// Header request passed to a source.
+   222	#[derive(Clone, Debug, Eq, PartialEq)]
+   223	pub struct HeaderRequest {
+   224	    /// Query between trigger and caret.
+   225	    pub query: String,
+   226	    /// Whether the active `@file` token is open quoted.
+   227	    pub quoted: bool,
+   228	    /// Whether this menu was opened or re-scoped by drill.
+   229	    pub drilled: bool,
+   230	}
+   231	
+   232	/// Stable session projection handed to trigger providers.
+   233	#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+   234	pub struct ClientSessionContext {
+   235	    /// Stable session identity.
+   236	    pub session_id: String,
+   237	}
+   238	
+   239	/// Everything a source receives on pick.
+   240	#[derive(Clone, Debug, Eq, PartialEq)]
+   241	pub struct InputTriggerPick {
+   242	    /// Picked candidate.
+   243	    pub candidate: InputTriggerCandidate,
+   244	    /// Stable session projection.
+   245	    pub session: ClientSessionContext,
+   246	    /// Leading or inline placement.
+   247	    pub position: TriggerPosition,
+   248	    /// Pick path.
+   249	    pub via: PickVia,
+   250	    /// Settling or drill action.
+   251	    pub action: PickAction,
+   252	    /// Span snapshot for compare-and-swap mutation.
+   253	    pub span: TokenSpan,
+   254	}
+   255	
+   256	/// Command-mode credential supplied by one source. The submit closure belongs
+   257	/// to the provider implementation and is represented by its opaque handle here.
+   258	#[derive(Clone, Debug, Eq, PartialEq)]
+   259	pub struct CommandClaim {
+   260	    /// Catalog command name without the leading slash.

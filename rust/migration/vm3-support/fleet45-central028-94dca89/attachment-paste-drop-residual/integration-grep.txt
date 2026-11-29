@@ -1,0 +1,41 @@
+--- paste-or-clipboard in composer/input shell: git grep -n -E 'paste|clipboard' 94dca89161d346718661593dcac0d0b06be36273 -- rust/crates/ui-prelude/src/composer_view.rs ---
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/ui-prelude/src/composer_view.rs:285:                        cx.write_to_clipboard(ClipboardItem::new_string(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/ui-prelude/src/composer_view.rs:295:                    if let Some(item) = cx.read_from_clipboard() {
+
+--- paste/drop intake in composer input bar: git grep -n -E 'PasteFiles|ExternalFiles|paste_image_files|on_drop' 94dca89161d346718661593dcac0d0b06be36273 -- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs ---
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:532:    ExternalFiles(Vec<PathBuf>),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:533:    PasteFiles(Vec<DraftFile>),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:596:fn paste_image_files(images: &[ComposerClipboardImage]) -> Vec<DraftFile> {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:660:                    cx.emit(InputBarEvent::PasteFiles(paste_image_files(images)));
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1033:                card.on_drop(cx.listener(|_, paths: &ExternalPaths, _, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1034:                    cx.emit(InputBarEvent::ExternalFiles(paths.paths().to_vec()));
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1637:        let files = paste_image_files(&[
+
+--- document paste router identifiers: git grep -n -E 'ComposerFileIntake|PasteEvent|clipboard_files|paste_target' 94dca89161d346718661593dcac0d0b06be36273 -- rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs ---
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:19:pub fn clipboard_files(items: &[ClipboardFile]) -> (Vec<ClipboardFile>, BTreeSet<String>) {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:68:pub trait ComposerFileIntakeTarget {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:86:pub struct PasteEvent {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:94:pub struct ComposerFileIntake {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:102:    targets: Vec<Arc<dyn ComposerFileIntakeTarget>>,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:106:impl ComposerFileIntake {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:109:    pub fn register(&mut self, target: Arc<dyn ComposerFileIntakeTarget>) -> impl FnMut() + use<> {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:154:    ) -> impl Iterator<Item = &'a Arc<dyn ComposerFileIntakeTarget>> {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:159:    pub fn paste_target(&self) -> Option<Arc<dyn ComposerFileIntakeTarget>> {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:176:    pub fn paste(&self, event: PasteEvent) -> bool {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:180:        let Some(target) = self.paste_target() else {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:219:    impl ComposerFileIntakeTarget for Target {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:285:        let mut intake = ComposerFileIntake::default();
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:303:        assert!(intake.paste(PasteEvent {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:314:        let mut intake = ComposerFileIntake::default();
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:323:        assert!(!intake.paste(PasteEvent {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:328:        assert!(!intake.paste(PasteEvent {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:333:        assert!(intake.paste(PasteEvent {
+
+--- attachment drag surface identifiers: git grep -n -E 'drag_enter|drag_leave|drop_items|overlay' 94dca89161d346718661593dcac0d0b06be36273 -- rust/crates/client/ui-attachment/src/units/u146a/view.rs ---
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-attachment/src/units/u146a/view.rs:230:    pub fn drag_enter(&mut self, drag: Drag, over_composer: bool, cx: &mut Context<Self>) -> bool {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-attachment/src/units/u146a/view.rs:238:    pub fn drag_leave(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-attachment/src/units/u146a/view.rs:249:    pub fn drop_items<T>(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-attachment/src/units/u146a/view.rs:749:    fn overlay(&self, viewport_width: f32, cx: &App) -> Div {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1353:        if self.surface.overlay() {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1357:                        self.overlay(viewport.width.into(), cx)
+

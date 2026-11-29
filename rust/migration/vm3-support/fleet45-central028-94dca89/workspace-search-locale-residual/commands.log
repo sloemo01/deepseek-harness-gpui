@@ -1,0 +1,17 @@
+commands_run_at_utc=2026-11-29T06:08:32Z
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/workspace-search-locale-residual
+cat /Users/devin/dsh-fleet45-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+stat -f '%N %m %Sm %z' /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 94dca89161d346718661593dcac0d0b06be36273
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H%n%ci%n%s' 94dca89161d346718661593dcac0d0b06be36273
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/crates/client/ui-sidebar-files rust/apps/dsh-gpui/src/workspace_files.rs rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:<path> (read-only exact-candidate extraction into /tmp/dsh45-wsl-src)
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'SearchOmissions\|set_search_omissions\|set_search_incomplete\|set_search_failure\|set_search_pending\|RetrySearch' 94dca89161d346718661593dcac0d0b06be36273 -- 'rust/**/*.rs'
+python3 compare_sidebar_files_locales.py /Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-files/src/client/locales.ts /tmp/dsh45-wsl-src/rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs
+python3 scan_rendered_keys.py
+python3 probe_unicode_order_highlight.py
+node -e Intl.Collator probe embedded in probe_unicode_order_highlight.py
+mkdir /tmp/dsh45-runtime-lock (atomic attempts; failed because owned at 2026-11-29T06:10:59Z, 06:12:40Z, 06:14:53Z; no process launched)
+rm -rf /tmp/dsh45-rgprobe && mkdir /tmp/dsh45-rgprobe && echo x >real.txt && ln -s real.txt link.txt && (cd /tmp/dsh45-rgprobe && rg --files --sort=path --null --path-separator=/ | tr '\0' '\n') # symlink probe output: real.txt only; probe directory removed
+python3 JSON validation for result/defects/pass-fail/scans

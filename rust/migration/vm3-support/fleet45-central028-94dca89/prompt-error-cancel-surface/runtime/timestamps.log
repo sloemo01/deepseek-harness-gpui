@@ -1,0 +1,4 @@
+2026-11-29T06:04:26Z removing stale lock owner pid=29045
+2026-11-29T06:04:26Z lock unavailable after stale cleanup
+2026-11-29T06:07:15Z waiter started pid=69912
+2026-11-29T06:10:04Z waiter terminated by lane before acquisition because serialized runtime queue remained occupied; no app process launched

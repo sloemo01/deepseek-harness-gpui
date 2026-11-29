@@ -1,0 +1,41 @@
+{
+  "lane": "tool-rows-residual",
+  "status": "fail",
+  "central_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/tool-rows-residual",
+  "generated_at": "2026-11-29T06:20:58.724660Z",
+  "defect_count": 9,
+  "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+  "binary_sha256": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f",
+  "runtime_status": "fresh-binary-smoke-passed; row-runtime-inconclusive-due-to-lane-fixture-hydration",
+  "defect_ids": [
+    "TOOLROWS-002",
+    "TOOLROWS-003",
+    "TOOLROWS-004",
+    "TOOLROWS-005",
+    "TOOLROWS-008",
+    "TOOLROWS-009",
+    "TOOLROWS-010",
+    "TOOLROWS-011",
+    "TOOLROWS-012"
+  ],
+  "critical_defects": [
+    "TOOLROWS-010"
+  ],
+  "major_defects": [
+    "TOOLROWS-002",
+    "TOOLROWS-003",
+    "TOOLROWS-004",
+    "TOOLROWS-005",
+    "TOOLROWS-008",
+    "TOOLROWS-009",
+    "TOOLROWS-011",
+    "TOOLROWS-012"
+  ],
+  "pass_count": 6,
+  "matrix": "pass-fail-matrix.json",
+  "evidence": "evidence.md",
+  "summary": "9 oracle-parity defects remain, including critical production bypass of process/activity group composition; runtime binary freshness was verified and the app launched, but seeded transcript hydration was inconclusive and did not alter static verdicts."
+}

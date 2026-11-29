@@ -1,0 +1,50 @@
+{
+  "old_candidate": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "new_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "files": [
+    {
+      "path": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+      "fleet44_blob": "fa5ad867bc586342a06ef671cc3238b3466c419c",
+      "candidate_blob": "fa5ad867bc586342a06ef671cc3238b3466c419c",
+      "byte_identical_to_fleet44": true
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs",
+      "fleet44_blob": "3a12599e62ba374b5150b81b988f858adadd7b58",
+      "candidate_blob": "3a12599e62ba374b5150b81b988f858adadd7b58",
+      "byte_identical_to_fleet44": true
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "fleet44_blob": "455b2fb239dcbb5c3ce0eb93ef9e082bc2fcfc2a",
+      "candidate_blob": "455b2fb239dcbb5c3ce0eb93ef9e082bc2fcfc2a",
+      "byte_identical_to_fleet44": true
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "fleet44_blob": "87c975d5c919fabf2c1cff4dc3ffbd4fe50e9bde",
+      "candidate_blob": "2029d100da008ff61b9ecdc3b2544d224c0dc71d",
+      "byte_identical_to_fleet44": false,
+      "zero_context_diff": "diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs\nindex 87c975d5c..2029d100d 100644\n--- a/rust/apps/dsh-gpui/src/main.rs\n+++ b/rust/apps/dsh-gpui/src/main.rs\n@@ -3,0 +4 @@ mod launch;\n+mod model_picker;\n@@ -155,0 +157,4 @@ use dsh_client_ui_input_trigger::units::u141b::{GuardTier, TriggerGuard, detect_\n+use dsh_client_ui_model_selection::units::u142b::{\n+    DirectoryStatus as ModelDirectoryStatus, ModelCatalog, ModelDirectoryState, ModelSelection,\n+    model_selection_projection_from_json,\n+};\n@@ -350,0 +356 @@ use futures::{SinkExt, StreamExt};\n+use model_picker::{ModelPicker, ModelPickerEvent};\n@@ -4334,0 +4341,7 @@ struct HarnessShell {\n+    model_picker: Entity<ModelPicker>,\n+    model_catalog: Option<ModelCatalog>,\n+    model_catalog_status: ModelDirectoryStatus,\n+    model_catalog_error: Option<String>,\n+    model_catalog_generation: u64,\n+    model_selection_generation: u64,\n+    model_selection_pending: Option<ModelSelection>,\n@@ -5744,0 +5758,6 @@ impl HarnessShell {\n+        let model_picker = cx.new(|cx| ModelPicker::new(locale, cx));\n+        let model_picker_events = cx.subscribe(&model_picker, |this, _, event, cx| match event {\n+            ModelPickerEvent::Open | ModelPickerEvent::RetryLoad => this.request_model_catalog(cx),\n+            ModelPickerEvent::Select(selection) => this.select_model(selection.clone(), cx),\n+        });\n+\n@@ -5858,0 +5878,7 @@ impl HarnessShell {\n+            model_picker,\n+            model_catalog: None,\n+            model_catalog_status: ModelDirectoryStatus::Idle,\n+            model_catalog_error: None,\n+            model_catalog_generation: 0,\n+            model_selection_generation: 0,\n+            model_selection_pending: None,\n@@ -6123,0 +6150 @@ impl HarnessShell {\n+                model_picker_events,\n@@ -6515,0 +6543,134 @@ impl HarnessShell {\n+    fn model_current_selection(&self, cx: &App) -> Option<ModelSelection> {\n+        let projection = self\n+            .runtime\n+            .read(cx)\n+            .session\n+            .as_ref()?\n+            .projections\n+            .get(\"modelSelection\")?;\n+        model_selection_projection_from_json(&projection)?.next\n+    }\n+\n+    fn model_directory_state(&self, cx: &App) -> ModelDirectoryState {\n+        let current = self.model_current_selection(cx).or_else(|| {\n+            self.model_catalog\n+                .as_ref()\n+                .map(|catalog| catalog.default.clone())\n+        });\n+        let routable = match (&current, &self.model_catalog) {\n+            (Some(selection), Some(catalog)) => Some(catalog.groups.iter().any(|group| {\n+                group.id == selection.provider\n+                    && group.models.iter().any(|model| model.id == selection.model)\n+            })),\n+            (Some(_), None) => None,\n+            _ => Some(false),\n+        };\n+        ModelDirectoryState {\n+            current,\n+            retained_effort: None,\n+            routable,\n+            groups: self\n+                .model_catalog\n+                .as_ref()\n+                .map_or_else(Vec::new, |catalog| catalog.groups.clone()),\n+            failures: self\n+                .model_catalog\n+                .as_ref()\n+                .map_or_else(Vec::new, |catalog| catalog.failures.clone()),\n+            status: if self.model_selection_pending.is_some() {\n+                ModelDirectoryStatus::Selecting\n+            } else {\n+                self.model_catalog_status.clone()\n+            },\n+            pending: self.model_selection_pending.clone(),\n+            error: self.model_catalog_error.clone(),\n+        }\n+    }\n+\n+    fn project_model_picker(&mut self, locked: bool, cx: &mut Context<Self>) {\n+        let state = self.model_directory_state(cx);\n+        let locale = cx.global::<Catalog>().locale();\n+        self.model_picker.update(cx, |picker, cx| {\n+            picker.project(state, locked, locale, cx);\n+        });\n+    }\n+\n+    fn request_model_catalog(&mut self, cx: &mut Context<Self>) {\n+        if self.model_catalog_status == ModelDirectoryStatus::Loading {\n+            return;\n+        }\n+        self.model_catalog_generation = self.model_catalog_generation.saturating_add(1);\n+        let generation = self.model_catalog_generation;\n+        self.model_catalog_status = ModelDirectoryStatus::Loading;\n+        self.model_catalog_error = None;\n+        let bridge = self.host_bridge.clone();\n+        cx.spawn(async move |entity, cx| {\n+            let result = bridge\n+                .rpc_local_object(\"session/modelCatalog\", json!({}))\n+                .await\n+                .map_err(|error| format!(\"{}: {}\", error.code, error.message))\n+                .and_then(|value| {\n+                    serde_json::from_value::<ModelCatalog>(value)\n+                        .map_err(|error| format!(\"invalid model catalog: {error}\"))\n+                });\n+            let _ = entity.update(cx, |this, cx| {\n+                if generation != this.model_catalog_generation {\n+                    return;\n+                }\n+                match result {\n+                    Ok(catalog) => {\n+                        this.model_catalog = Some(catalog);\n+                        this.model_catalog_status = ModelDirectoryStatus::Ready;\n+                        this.model_catalog_error = None;\n+                    }\n+                    Err(error) => {\n+                        this.model_catalog_status = ModelDirectoryStatus::Error;\n+                        this.model_catalog_error = Some(error);\n+                    }\n+                }\n+                this.project_model_picker(false, cx);\n+                cx.notify();\n+            });\n+        })\n+        .detach();\n+    }\n+\n+    fn select_model(&mut self, selection: ModelSelection, cx: &mut Context<Self>) {\n+        let Some(session_id) = self.runtime.read(cx).active_session_id.clone() else {\n+            return;\n+        };\n+        self.model_selection_generation = self.model_selection_generation.saturating_add(1);\n+        let generation = self.model_selection_generation;\n+        self.model_selection_pending = Some(selection.clone());\n+        self.project_model_picker(false, cx);\n+        let bridge = self.host_bridge.clone();\n+        cx.spawn(async move |entity, cx| {\n+            let result = bridge\n+                .rpc_local_object(\n+                    \"session/selectModel\",\n+                    json!({\n+                        \"sessionId\": session_id.as_str(),\n+                        \"provider\": selection.provider,\n+                        \"model\": selection.model,\n+                        \"reasoningEffort\": selection.reasoning_effort,\n+                    }),\n+                )\n+                .await\n+                .map_err(|error| format!(\"{}: {}\", error.code, error.message));\n+            let _ = entity.update(cx, |this, cx| {\n+                if generation != this.model_selection_generation {\n+                    return;\n+                }\n+                this.model_selection_pending = None;\n+                if let Err(error) = result {\n+                    this.model_catalog_error = Some(error);\n+                } else {\n+                    this.model_catalog_error = None;\n+                }\n+                this.project_model_picker(false, cx);\n+                cx.notify();\n+            });\n+        })\n+        .detach();\n+    }\n+\n@@ -18915,0 +19077 @@ impl HarnessShell {\n+        self.project_model_picker(composer_decision.locked, cx);\n@@ -18916,0 +19079 @@ impl HarnessShell {\n+        let model_seat = self.model_picker.clone();\n@@ -18997,0 +19161,3 @@ impl HarnessShell {\n+                        if slot == InputBarSlot::Model {\n+                            return Some(model_seat.clone().into_any_element());\n+                        }\n",
+      "relevant_behavior_terms_changed": false
+    },
+    {
+      "path": "rust/crates/client/ui-core/src/locale/generated.rs",
+      "fleet44_blob": "470757de52d21729b193ce014c59dbe42d219c62",
+      "candidate_blob": "470757de52d21729b193ce014c59dbe42d219c62",
+      "byte_identical_to_fleet44": true
+    },
+    {
+      "path": "rust/crates/client/ui-core/src/chat/format.rs",
+      "fleet44_blob": "a63010f8e19943d2b3116e52caf9c5c15153aed3",
+      "candidate_blob": "a63010f8e19943d2b3116e52caf9c5c15153aed3",
+      "byte_identical_to_fleet44": true
+    },
+    {
+      "path": "rust/crates/client/ui-chat/src/units/u116b/controls.rs",
+      "fleet44_blob": "046feaae7af4bd8f23151491b6a6160f2debf3f2",
+      "candidate_blob": "046feaae7af4bd8f23151491b6a6160f2debf3f2",
+      "byte_identical_to_fleet44": true
+    }
+  ]
+}

@@ -1,0 +1,437 @@
+### oracle export host registration
+    70	const REQUESTED: CommandResult = {
+    71	  kind: 'success',
+    72	  text: 'Session log download requested.',
+    73	}
+    74	
+    75	/**
+    76	 * Register the `/export` command and authenticated ZIP download and Markdown copy routes.
+    77	 * @param ctx - Host context carrying the human-command registry.
+    78	 * @param config - resolved compression policy.
+    79	 */
+    80	export function apply(ctx: Context, config: Config = {}): void {
+    81	  ctx.effect(() => ctx.commands.register({
+    82	    definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-session-log-export'),
+    83	    name: 'export',
+    84	    description: 'Download this Session log as a ZIP archive',
+    85	    handler: invocation => Promise.resolve(invocation.rawInput.trim() === ''
+    86	      ? REQUESTED
+    87	      : { kind: 'error', text: 'The Web /export command does not accept a path.' }),
+    88	  }), 'session-log-download: command')
+    89	  connectionOf(ctx).fetch.register({
+    90	    path: SESSION_LOG_EXPORT_PATH,
+    91	    methods: ['GET', 'HEAD'],
+    92	    requestBody: 'buffered',
+    93	    fetch: async (request) => {
+    94	      const response = await sessionLogExportResponse(
+    95	        ctx,
+    96	        request,
+    97	        config.compressionLevel ?? DEFAULT_SESSION_LOG_COMPRESSION_LEVEL,
+    98	      )
+    99	      if (request.method === 'GET') return response
+   100	      await response.body?.cancel()
+   101	      return new Response(null, { status: response.status, headers: response.headers })
+   102	    },
+   103	  })
+   104	  connectionOf(ctx).fetch.register({
+   105	    path: SESSION_MARKDOWN_EXPORT_PATH,
+   106	    methods: ['GET', 'HEAD'],
+   107	    requestBody: 'buffered',
+   108	    fetch: async (request) => {
+   109	      const response = await sessionMarkdownResponse(ctx, request)
+   110	      if (request.method === 'GET') return response
+   111	      await response.body?.cancel()
+   112	      return new Response(null, { status: response.status, headers: response.headers })
+   113	    },
+   114	  })
+   115	}
+   173	async function sessionLogExportResponse(
+   174	  ctx: Context,
+   175	  request: Request,
+   176	  compressionLevel: SessionLogCompressionLevel,
+   177	): Promise<Response> {
+   178	  const url = new URL(request.url)
+   179	  const query = Object.fromEntries(url.searchParams)
+   180	  const sessionIdValue = query['sessionId']
+   181	  const descendantsValue = query['includeDescendants']
+   182	  if (sessionIdValue === undefined || sessionIdValue.length === 0
+   183	    || (descendantsValue !== undefined && descendantsValue !== 'true' && descendantsValue !== 'false')) {
+   184	    return new Response('missing or invalid sessionId query parameter', { status: 400 })
+   185	  }
+   186	  const sessionId = brandString<SessionId>(sessionIdValue)
+   187	  const deps = sessionLogExportDeps(ctx)
+   188	  if (deps.sessionQuery === undefined
+   189	    || deps.sessionPersistence === undefined
+   190	    || deps.attachments === undefined) {
+   191	    return new Response(
+   192	      'session log export is unavailable: missing session-query, session-persistence, or attachments service',
+   193	      { status: 500 },
+   194	    )
+   195	  }
+   196	  const ready: SessionLogExportReady = {
+   197	    sessionQuery: deps.sessionQuery,
+   198	    sessionPersistence: deps.sessionPersistence,
+   199	    attachments: deps.attachments,
+   200	    sessions: deps.sessions,
+   201	  }
+   202	  let rootContent: string | undefined
+   203	  try {
+   204	    await flushLiveSessionLog(deps, sessionId, request.signal)
+   205	    rootContent = await readSessionLogText(deps.sessionPersistence, sessionId, request.signal)
+   206	    request.signal.throwIfAborted()
+   207	  } catch {
+   208	    request.signal.throwIfAborted()
+   209	    // Root preparation failure (flush, open, or read): answer 500 without
+   210	    // echoing the error, which may carry absolute host paths into the
+   211	    // browser error bar.
+   212	    return new Response('session log export failed to read the stored log', { status: 500 })
+   213	  }
+   214	  if (rootContent === undefined) {
+   215	    return new Response('session not found', { status: 404 })
+   216	  }
+   217	  const response = new Response(
+   218	    streamSessionLogZip(
+   219	      ready,
+   220	      rootContent,
+   221	      sessionId,
+   222	      descendantsValue === 'true',
+   223	      compressionLevel,
+   224	      request.signal,
+   225	    ),
+   226	    {
+   227	      headers: {
+   228	        'content-type': 'application/zip',
+   229	        'content-disposition': `attachment; filename="${sessionLogZipFilename(sessionId)}"`,
+   230	      },
+   231	    },
+   232	  )
+   233	  return response
+### oracle client listener
+    40	export function apply(ctx: ClientContext): void {
+    41	  const controller = new SessionLogDownloadController()
+    42	  const copyController = new SessionMarkdownCopyController()
+    43	  ctx.provide('sessionLogDownload', controller)
+    44	  ctx.effect(() => async () => { await controller.dispose() }, 'session-log-download: browser download lifecycle')
+    45	  ctx.effect(() => async () => { await copyController.dispose() }, 'session-log-download: browser Markdown copy lifecycle')
+    46	  ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'session-log-download: browser dictionaries')
+    47	  const feedbackAvailable = createSnapshotStore(false)
+    48	  ctx.inject(['feedbackUi'], (scope: ClientContext) => {
+    49	    scope.effect(() => {
+    50	      feedbackAvailable.set(true)
+    51	      return () => { feedbackAvailable.set(false) }
+    52	    }, 'session-log-download: feedback availability')
+    53	  })
+    54	  const t = ctx.locale.bind(NS)
+    55	  ctx.slots.inject('contextMenu.icon', function* () {
+    56	    for (const [key, Icon] of Object.entries({
+    57	      'session-log-download.copy': IconCopyOutlineRegular,
+    58	      'session-log-download.download': IconDownloadOutlineRegular,
+    59	      'session-log-download.feedback': IconPaperPlaneOutlineRegular,
+    60	    })) yield ctx.slots.register({ name: 'contextMenu.icon', key }, Icon)
+    61	  })
+    62	  ctx.effect(() => ctx.contextMenus.register({
+    63	    id: 'session-log-download.export', target: 'sessionHeader', order: 100,
+    64	    observe: () => [controller.store, copyController.store, ctx.locale],
+    65	    resolve: ({ sessionId }) => [
+    66	      { id: 'copy', label: t('menu.copyMarkdown'), icon: { key: 'session-log-download.copy' },
+    67	        disabled: copyController.store.getSnapshot().copying, run: () => copyController.copy(sessionId) },
+    68	      { id: 'download', label: t('menu.download'), icon: { key: 'session-log-download.download' },
+    69	        disabled: controller.store.getSnapshot().bySession[sessionId]?.status === 'downloading',
+    70	        run: () => controller.download(sessionId) },
+    71	    ],
+    72	  }), 'session-log-download: Header exports')
+    73	  ctx.effect(() => ctx.contextMenus.register({
+    74	    id: 'session-log-download.feedback', target: 'sessionHeader', order: 600,
+    75	    observe: () => [feedbackAvailable, ctx.locale],
+    76	    resolve: ({ sessionId }) => feedbackAvailable.getSnapshot() ? [{
+    77	      id: 'feedback', label: t('menu.feedback'), icon: { key: 'session-log-download.feedback' }, separatorBefore: true,
+    78	      // The feedback plugin can unload between menu preparation and selection.
+    79	      run: () => { ctx.get('feedbackUi')?.openSession(sessionId) },
+    80	    }] : [],
+    81	  }), 'session-log-download: Header feedback')
+    82	  ctx.on('command/executed', (sessionId, commandName, result) => {
+    83	    if (commandName === 'export' && result.kind === 'success') void controller.download(sessionId)
+    84	  })
+    85	  ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+    86	    name: 'shell.overlay',
+    87	    id: 'session-log-download.copy-toast',
+    88	    locale: NS,
+    89	    inject: (): SessionMarkdownCopyToastInjected => ({
+    90	      hooks: { sessionMarkdownCopy: copyController.store },
+    91	      dismiss: () => { copyController.dismiss() },
+    92	    }),
+    93	  }, SessionMarkdownCopyToast))
+    94	  ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+    95	    name: 'shell.overlay',
+    96	    id: 'session-log-download',
+    97	    locale: NS,
+    98	    inject: (): SessionLogDownloadDialogInjected => ({
+    99	      hooks: { sessionLogDownload: controller.store },
+   100	      dismiss: (sessionId: SessionId) => { controller.dismiss(sessionId) },
+   101	    }),
+   102	  }, SessionLogDownloadDialog))
+   103	}
+### oracle download controller
+    56	/** Owns one in-flight browser download per Session and publishes modal state. */
+    57	export class SessionLogDownloadController {
+    58	  /** Stable snapshot source for the root modal and menu availability. */
+    59	  readonly store: SnapshotStore<SessionLogDownloadState> = createSnapshotStore(INITIAL)
+    60	
+    61	  private readonly active = new Map<SessionId, { readonly abort: AbortController; readonly done: Promise<void> }>()
+    62	  private disposed = false
+    63	  private nextOrder = 0
+    64	
+    65	  /**
+    66	   * @param fetcher - HTTP carrier used to read the host-streamed ZIP.
+    67	   * @param save - browser save operation.
+    68	   */
+    69	  constructor(
+    70	    private readonly fetcher: Fetch = (input, init) => fetch(input, init),
+    71	    private readonly save: Save = downloadUrl,
+    72	  ) {}
+    73	
+    74	  /**
+    75	   * Download one Session tree; concurrent gestures for the same Session share one operation.
+    76	   * Different Sessions run concurrently; each new operation joins the modal FIFO.
+    77	   * @param sessionId - root Session whose ZIP includes descendants and attachments.
+    78	   * @returns after the browser save starts, an error state is published, or a late post-disposal request is ignored.
+    79	   */
+    80	  download(sessionId: SessionId): Promise<void> {
+    81	    const existing = this.active.get(sessionId)
+    82	    if (existing !== undefined) return existing.done
+    83	    if (this.disposed) return Promise.resolve()
+    84	    const abort = new AbortController()
+    85	    const done = this.run(sessionId, abort.signal, this.nextOrder++).finally(() => {
+    86	      this.active.delete(sessionId)
+    87	    })
+    88	    this.active.set(sessionId, { abort, done })
+    89	    return done
+    90	  }
+    91	
+    92	  /**
+    93	   * Close one Session's dialog without cancelling an in-flight browser download.
+    94	   * @param sessionId - Session whose modal closes.
+    95	   */
+    96	  dismiss(sessionId: SessionId): void {
+    97	    const current = this.store.getSnapshot().bySession[String(sessionId)]
+    98	    if (current === undefined || !current.open) return
+    99	    this.publish(sessionId, { ...current, open: false })
+   100	  }
+   101	
+   102	  /**
+   103	   * Abort active fetches and reach quiescence.
+   104	   * @returns after every active operation settles.
+   105	   */
+   106	  async dispose(): Promise<void> {
+   107	    this.disposed = true
+   108	    const active = [...this.active.values()]
+   109	    for (const operation of active) operation.abort.abort()
+   110	    await Promise.allSettled(active.map(operation => operation.done))
+   111	  }
+   112	
+   113	  private async run(sessionId: SessionId, signal: AbortSignal, order: number): Promise<void> {
+   114	    this.publish(sessionId, { order, open: true, status: 'downloading', error: null })
+   115	    try {
+   116	      const query = new URLSearchParams({ sessionId, includeDescendants: 'true' })
+   117	      const route = `${SESSION_LOG_EXPORT_ROUTE}?${query.toString()}`
+   118	      const response = await this.fetcher(route, { method: 'HEAD', signal })
+   119	      if (!response.ok) {
+   120	        const detail = await response.text().catch(() => '')
+   121	        throw new Error(`Export failed: HTTP ${response.status}${detail === '' ? '' : ` ${detail}`}`)
+   122	      }
+   123	      if (signal.aborted) return
+   124	      this.save(route, sessionLogZipFilename(sessionId))
+   125	      const open = this.store.getSnapshot().bySession[String(sessionId)]?.open ?? true
+   126	      this.publish(sessionId, { order, open, status: 'success', error: null })
+   127	    } catch (error: unknown) {
+   128	      if (signal.aborted) return
+   129	      const open = this.store.getSnapshot().bySession[String(sessionId)]?.open ?? true
+   130	      this.publish(sessionId, { order, open, status: 'error', error: messageOf(error) })
+   131	    }
+   132	  }
+### oracle archive
+     1	/**
+     2	 * Host-side session-log download: streams one ZIP archive whose files are the
+     3	 * sessions' logical session logs plus every referenced attachment. Each log
+     4	 * is read through a persistence read handle and serialized here as canonical
+     5	 * JSONL — one header line, then one line per validated event — so every
+     6	 * backend (JSONL, SQLite, future) exports identically. The root log uses the
+     7	 * current generation's canonical `session[.vN].jsonl` name; each subagent
+     8	 * descendant uses `subagents/<id>/session[.vN].jsonl`; each image referenced by any included log
+     9	 * under `media/<attachmentId>.<ext>` (content-addressed, so one archive never
+    10	 * duplicates a shared image); each generic file sits under
+    11	 * `files/<prefix>/<digest>/<name>` and streams from the attachment store. No
+    12	 * manifest is written. Before each live session's log read, the SessionStore
+    13	 * flush barrier makes the current in-memory log durable; cold sessions need no
+    14	 * barrier. Request abort and response-consumer cancellation share one producer
+    15	 * signal and terminate the active compressor.
+    16	 * Compression runs on the host with fflate's streaming Zip API, so the archive
+    17	 * bytes are produced incrementally and the host never holds the whole archive
+    18	 * in one buffer; production waits for consumer pull whenever the response queue
+    19	 * reaches its byte high-water mark, so a slow consumer bounds accumulation to
+    20	 * the fixed 64 KiB response queue plus one synchronous fflate push.
+    94	/** One exported file: a serialized session log or one referenced attachment object. */
+    95	export type SessionLogZipEntry =
+    96	  | { readonly path: string; readonly content: string }
+    97	  | { readonly path: string; readonly data: Uint8Array }
+    98	  | { readonly path: string; readonly chunks: AsyncIterable<Uint8Array> }
+    99	
+   100	/** The current generation's canonical base filename for every exported session log. */
+   101	export const SESSION_LOG_FILENAME = sessionFormatLogFilename(SESSION_FORMAT_VERSION)
+   102	
+   103	/**
+   104	 * Serialize one session's logical log as canonical JSONL text: the header
+   105	 * line, then one line per event, with a trailing newline.
+   106	 * @param header - the session's immutable header.
+   107	 * @param events - the validated committed events in seq order.
+   108	 * @returns the JSONL text.
+   109	 */
+   110	export function serializeSessionLog(
+   347	export async function* sessionLogZipEntries(
+   348	  deps: SessionLogExportReady,
+   349	  rootContent: string,
+   350	  sessionId: SessionId,
+   351	  includeDescendants: boolean,
+   352	  signal?: AbortSignal,
+   353	): AsyncGenerator<SessionLogZipEntry> {
+   354	  const media = new Map<string, ImageAttachmentRef>()
+   355	  const files = new Map<string, FileAttachmentRef>()
+   356	  const rememberAttachments = (content: string): void => {
+   357	    const refs = attachmentRefsInArtifact(content)
+   358	    for (const [id, ref] of refs.images) media.set(id, ref)
+   359	    for (const [id, ref] of refs.files) files.set(id, ref)
+   360	  }
+   361	  rememberAttachments(rootContent)
+   362	  yield { path: SESSION_LOG_FILENAME, content: rootContent }
+   363	  if (includeDescendants) {
+   364	    const seen = new Set<SessionId>([sessionId])
+   365	    const collect = async function* (
+   366	      nodes: readonly SessionLineageNode[],
+   367	    ): AsyncGenerator<SessionLogZipEntry> {
+   368	      for (const node of nodes) {
+   369	        signal?.throwIfAborted()
+   370	        const id = node.session.header.id
+   371	        if (seen.has(id)) continue
+   372	        seen.add(id)
+   373	        await flushLiveSessionLog(deps, id, signal)
+   374	        const content = await readSessionLogText(deps.sessionPersistence, id, signal)
+   375	        signal?.throwIfAborted()
+   376	        if (content === undefined) {
+   377	          throw new Error(`subagent "${id}" has no stored log`)
+   378	        }
+   379	        rememberAttachments(content)
+   380	        yield {
+   381	          path: `subagents/${safeSessionIdSegment(id)}/${SESSION_LOG_FILENAME}`,
+   382	          content,
+   383	        }
+   384	        yield* collect(node.descendants)
+   385	      }
+   386	    }
+   387	    const lineage = await deps.sessionQuery.traceSession(sessionId, signal)
+   388	    signal?.throwIfAborted()
+   389	    yield* collect(lineage.descendants)
+   390	  }
+   391	  const missing: string[] = []
+   392	  const openStreams = new Set<() => Promise<void>>()
+   393	  try {
+   394	    for (const ref of media.values()) {
+   395	      signal?.throwIfAborted()
+   396	      try {
+   397	        const stored = await deps.attachments.readImage(ref, signal)
+   398	        signal?.throwIfAborted()
+   399	        yield { path: mediaEntryPath(ref), data: stored.data }
+   400	      } catch (error) {
+   401	        if (!isUnreadableReference(error)) throw error
+   402	        missing.push(`${mediaEntryPath(ref)}\t${error.message}`)
+   403	      }
+   404	    }
+   405	    for (const ref of files.values()) {
+   406	      signal?.throwIfAborted()
+   407	      let chunks: AsyncIterable<Uint8Array>
+   408	      try {
+   409	        chunks = await headOf(deps.attachments.readFileStream(ref, signal), openStreams)
+   410	      } catch (error) {
+   411	        if (!isUnreadableReference(error)) throw error
+   412	        missing.push(`${fileEntryPath(ref)}\t${error.message}`)
+   413	        continue
+   414	      }
+   415	      yield { path: fileEntryPath(ref), chunks }
+   416	    }
+   417	  } finally {
+   418	    // A consumer that stops early leaves its entry's stream open. One close
+   419	    // failing must not keep the others open or replace the failure in flight.
+   420	    await Promise.allSettled([...openStreams].map(close => close()))
+   421	  }
+   422	  if (missing.length > 0) {
+   423	    yield { path: MISSING_ATTACHMENTS_FILENAME, content: `${missing.join('\n')}\n` }
+   424	  }
+   425	}
+   426	
+   427	/** Zip entry naming the attachment objects this export could not include. */
+   428	const MISSING_ATTACHMENTS_FILENAME = 'attachments-missing.txt'
+   496	/** How many code units of Session-log text one zip push carries (bounded encode memory). */
+   497	const PUSH_CHUNK_CODE_UNITS = 1 << 16
+   498	
+   499	/** How many bytes of media one zip push carries (bounded memory; images are already size-capped). */
+   500	const PUSH_CHUNK_BYTES = 1 << 16
+   501	
+   502	/** Byte capacity retained by the response stream before ZIP production waits for pull. */
+   503	const RESPONSE_HIGH_WATER_MARK_BYTES = 1 << 16
+   504	
+   505	/** One producer waiter released only when ReadableStream pull restores capacity. */
+   620	/**
+   621	 * Stream one session-log ZIP as a WHATWG ReadableStream. The root log is read
+   622	 * and serialized by the caller before this is called (a missing root or
+   623	 * missing services answer cleanly before any byte is produced); each entry is
+   624	 * then encoded and deflated in bounded chunks as it is produced, so the
+   625	 * archive bytes arrive incrementally. A descendant that fails to read errors
+   626	 * the stream (fail-loud, never silent under-export).
+   627	 * @param deps - the mounted export services (the caller answered 500 before this runs).
+   628	 * @param rootContent - the already-serialized root log (first zip entry).
+   629	 * @param sessionId - the root session id.
+   630	 * @param includeDescendants - whether to include every subagent descendant.
+   631	 * @param compressionLevel - validated fflate DEFLATE level for every ZIP entry.
+   632	 * @param signal - request cancellation combined with response-consumer cancellation.
+   633	 * @returns the zip byte stream.
+   634	 */
+   635	export function streamSessionLogZip(
+   636	  deps: SessionLogExportReady,
+   637	  rootContent: string,
+   638	  sessionId: SessionId,
+   639	  includeDescendants: boolean,
+   640	  compressionLevel: SessionLogCompressionLevel,
+   641	  signal: AbortSignal,
+   642	): ReadableStream<Uint8Array> {
+   643	  const consumerAbort = new AbortController()
+   644	  const producerSignal = AbortSignal.any([signal, consumerAbort.signal])
+   645	  let zip: Zip | undefined
+   646	  let zipTerminated = false
+   647	  const capacity = new ResponseCapacityGate()
+   648	  const terminateZip = (): void => {
+   649	    if (zip === undefined || zipTerminated) return
+   650	    zipTerminated = true
+   651	    zip.terminate()
+   652	  }
+   653	  return new ReadableStream<Uint8Array>({
+   654	    start(controller) {
+   655	      // fflate invokes the callback synchronously per compressed chunk, so a
+   656	      // single push can enqueue ahead of a slow consumer; the capacity gate
+   657	      // waits for pull between pushes once the byte queue is full, bounding
+   658	      // accumulation to the queue high-water mark plus one synchronous push.
+   659	      const archive = new Zip((error, data, final) => {
+   660	        /* v8 ignore next 3 -- fflate reports only internal zip failures, unreachable for valid inputs */
+
+### oracle core current session format
+    84	 * Same-version readers retain earlier representations: the adjacent migration
+    85	 * chain does not run when stored and current versions match. A subsequent
+    86	 * migration must account for all supported representations of its source.
+    87	 * Compatibility review and the retained migration obligations are recorded in
+    88	 * `.agents/notes/implemented/process/2026-10-08-session-reader-compatibility-review.md`.
+    89	 */
+    90	export const SESSION_FORMAT_VERSION = 4
+    91	
+    92	/**
+    93	 * Immutable validated storage metadata, kept outside the conversation event log.
+    94	 */
+    95	export interface SessionHeader {
+    96	  /**

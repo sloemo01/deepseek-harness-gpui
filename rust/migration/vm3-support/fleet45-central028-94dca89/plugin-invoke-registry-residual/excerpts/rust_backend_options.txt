@@ -1,0 +1,196 @@
+--- candidate rust/apps/web/src/backend.rs lines 1520-1565
+ 1520	/// Explicit backend-composition choices that the oracle exposes as Workspace
+ 1521	/// controller and directory-picker configuration.
+ 1522	pub struct BrowserBackendOptions {
+ 1523	    pub documents_directory: Option<String>,
+ 1524	    pub documents_lookup_timeout: Duration,
+ 1525	    pub directory_picker: DirectoryPickerBackendKind,
+ 1526	    pub legacy_tools: Option<LegacyToolingConfig>,
+ 1527	}
+ 1528	
+ 1529	impl Default for BrowserBackendOptions {
+ 1530	    fn default() -> Self {
+ 1531	        Self {
+ 1532	            documents_directory: None,
+ 1533	            documents_lookup_timeout: Duration::from_secs(10),
+ 1534	            directory_picker: DirectoryPickerBackendKind::Browse,
+ 1535	            legacy_tools: None,
+ 1536	        }
+ 1537	    }
+ 1538	}
+ 1539	
+ 1540	/// Oracle legacy-tooling composition for the command plane.
+ 1541	///
+ 1542	/// In the TypeScript oracle the builtin tools activate as Cordis plugins
+ 1543	/// against the live runtime. In the hybrid composition they execute inside
+ 1544	/// the isolated Node compatibility worker; `entries` activate in order
+ 1545	/// (service providers before consumers, exactly like the oracle tree) and
+ 1546	/// their `ctx.tools.register` calls mirror into the command plane's native
+ 1547	/// registry. `payload_root` is a materialized legacy payload directory
+ 1548	/// containing `node_modules` (see `apps/dsh/src/assets/
+ 1549	/// legacy-payload-materializer.mjs`).
+ 1550	#[derive(Debug, Clone)]
+ 1551	pub struct LegacyToolingConfig {
+ 1552	    pub payload_root: PathBuf,
+ 1553	    pub entries: Vec<LegacyToolingEntry>,
+ 1554	}
+ 1555	
+ 1556	#[derive(Debug, Clone)]
+ 1557	pub struct LegacyToolingEntry {
+ 1558	    pub id: String,
+ 1559	    pub specifier: String,
+ 1560	    pub config: Value,
+ 1561	}
+ 1562	
+ 1563	fn bridged_tokio_cancellation(
+ 1564	    signal: &dsh_api_gateway::units::u001::types::CancelToken,
+ 1565	) -> (TokioCancellationToken, tokio::task::JoinHandle<()>) {
+--- candidate rust/apps/web/src/backend.rs lines 2979-2986
+ 2979	    pub async fn open(state_root: &Path) -> Result<Arc<Self>, String> {
+ 2980	        Self::open_with_options(state_root, BrowserBackendOptions::default()).await
+ 2981	    }
+ 2982	
+ 2983	    pub async fn open_with_options(
+ 2984	        state_root: &Path,
+ 2985	        options: BrowserBackendOptions,
+ 2986	    ) -> Result<Arc<Self>, String> {
+--- candidate rust/apps/web/src/backend.rs lines 3101-3140
+ 3101	        let attachments = crate::command_plane::open_attachment_store(state_root);
+ 3102	        let tool_registry = Arc::new(ToolRegistry::new());
+ 3103	        let jobs_service = Arc::new(
+ 3104	            JobsService::new(Default::default(), Some(Arc::new(runtime.agents())), None)
+ 3105	                .map_err(|error| error.message)?,
+ 3106	        );
+ 3107	        jobs_service.bind_agents();
+ 3108	        let jobs_controller = jobs_service.registry().attach_controller(None, "tool-jobs");
+ 3109	        let bash_registration =
+ 3110	            register_native_bash_tool(&tool_registry, &cwd, Some(jobs_service.clone()))?;
+ 3111	        let (job_tool_registrations, _jobs_tool_controller) = register_tool_jobs_tools(
+ 3112	            &tool_registry,
+ 3113	            jobs_service.clone(),
+ 3114	            dsh_jobs_tool_jobs::units::u037b::Config::default().resolve(),
+ 3115	        )?;
+ 3116	        let file_registrations = register_native_file_tools(&tool_registry, &cwd)?;
+ 3117	        let legacy_runtime = match &options.legacy_tools {
+ 3118	            Some(tooling) => {
+ 3119	                Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
+ 3120	            }
+ 3121	            None => None,
+ 3122	        };
+ 3123	        let (services, shared) = crate::command_plane::command_plane_services(
+ 3124	            workspace.clone(),
+ 3125	            projections.clone(),
+ 3126	            settings.clone(),
+ 3127	            api_key_resolver.clone(),
+ 3128	            attachments,
+ 3129	            runtime.clone(),
+ 3130	            TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+ 3131	                tool_registry,
+ 3132	                api_key_resolver,
+ 3133	            ),
+ 3134	            crate::command_plane::ComposedModelRoute {
+ 3135	                provider: default_model.provider.clone(),
+ 3136	                model: default_model.model.clone(),
+ 3137	            },
+ 3138	            cwd.clone(),
+ 3139	        );
+ 3140	        runtime.install_projection_runtime(projections.clone());
+--- candidate rust/apps/web/src/backend.rs lines 3150-3157
+ 3150	        let command_runtime = Arc::new(CommandRuntime::new());
+ 3151	        let command_context = Arc::new(crate::command_handlers::NativeCommandHandlerContext::new(
+ 3152	            agent_host.clone(),
+ 3153	        )?);
+ 3154	        let command_registrations = crate::command_handlers::register_oracle_command_catalog(
+ 3155	            &command_runtime,
+ 3156	            command_context,
+ 3157	        )?;
+--- candidate rust/apps/web/src/backend.rs lines 3262-3307
+ 3262	    /// Execute one oracle slash command against the resolved live/cold-resumed
+ 3263	    /// Agent. The interaction-command runtime owns parsing, durable run/done
+ 3264	    /// pairing, attachment admission, and settlement; this host layer only
+ 3265	    /// bridges identity, cancellation, and wire errors.
+ 3266	    async fn commands_execute(
+ 3267	        &self,
+ 3268	        agent_id: String,
+ 3269	        line: String,
+ 3270	        submitted_attachments: Vec<CommandSubmitAttachment>,
+ 3271	        cancellation: dsh_api_gateway::units::u001::types::CancelToken,
+ 3272	    ) -> Result<Value, RemoteFailure> {
+ 3273	        CommandAgentResolver::resolve_agent(&self.agent_host, &agent_id)
+ 3274	            .await
+ 3275	            .map_err(|error| failure_with_details(&error.code, error.message, error.details))?;
+ 3276	        let id = CoreSessionId::from(agent_id.as_str());
+ 3277	        let live_agent = self.agent_host.live_registry().get(&id).ok_or_else(|| {
+ 3278	            failure(
+ 3279	                "commands/agent-unavailable",
+ 3280	                "activated agent missing from live registry",
+ 3281	            )
+ 3282	        })?;
+ 3283	        let agent = Arc::new(BackendCommandAgent::new(live_agent));
+ 3284	        let (controller, signal) = CommandAbortController::new();
+ 3285	        tokio::spawn(async move {
+ 3286	            cancellation.wait().await;
+ 3287	            controller.abort(cancellation.reason());
+ 3288	        });
+ 3289	        let execution = self
+ 3290	            .command_runtime
+ 3291	            .execute(agent, &line, &submitted_attachments, &signal)
+ 3292	            .await
+ 3293	            .map_err(|error| {
+ 3294	                if error.is_abort() {
+ 3295	                    failure("commands/aborted", error.message)
+ 3296	                } else {
+ 3297	                    failure("commands/execute-failed", error.message)
+ 3298	                }
+ 3299	            })?;
+ 3300	        encode(execution)
+ 3301	    }
+ 3302	
+ 3303	    /// The backend-owned slash-command registry. Mirrors the oracle
+ 3304	    /// `commands` service: one runtime every command plugin registers into.
+ 3305	    pub fn command_runtime(&self) -> Arc<CommandRuntime> {
+ 3306	        self.command_runtime.clone()
+ 3307	    }
+--- candidate rust/apps/web/src/backend.rs lines 5138-5155
+ 5138	    allows_remote_authorities: bool,
+ 5139	) -> Result<(TypertGatewayDispatcher, Arc<BrowserBackend>), String> {
+ 5140	    let environment = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
+ 5141	    let facts = sample_host_facts(
+ 5142	        bind_host,
+ 5143	        allows_remote_authorities,
+ 5144	        environment,
+ 5145	        environment,
+ 5146	    );
+ 5147	    let backend = BrowserBackend::open_with_options(
+ 5148	        &state_root(),
+ 5149	        BrowserBackendOptions {
+ 5150	            directory_picker: resolve_directory_picker_backend(&facts),
+ 5151	            ..BrowserBackendOptions::default()
+ 5152	        },
+ 5153	    )
+ 5154	    .await?;
+ 5155	    Ok((compose_dispatcher_with_backend(backend.clone()), backend))
+--- candidate rust/apps/web/src/backend.rs lines 5365-5372
+ 5365	            Box::pin(async move { Ok(backend.workspace_follow_stream()) })
+ 5366	        })
+ 5367	    });
+ 5368	
+ 5369	    register_commands_execute(&mut dispatcher, backend.clone());
+ 5370	
+ 5371	    register_unary(
+ 5372	        &mut dispatcher,
+--- candidate rust/apps/web/src/backend.rs lines 5405-5418
+ 5405	    // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` —
+ 5406	    // name-sorted effective descriptors of the receiving agent's scope after
+ 5407	    // scoped shadowing, read live from the one backend-owned registry.
+ 5408	    register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+ 5409	        let backend = backend.clone();
+ 5410	        Arc::new(move |args, _invocation| {
+ 5411	            let backend = backend.clone();
+ 5412	            Box::pin(async move {
+ 5413	                let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+ 5414	                let scope = ScopeKey::new(agent_id);
+ 5415	                encode(backend.command_runtime().list(Some(&scope)))
+ 5416	            })
+ 5417	        })
+ 5418	    });

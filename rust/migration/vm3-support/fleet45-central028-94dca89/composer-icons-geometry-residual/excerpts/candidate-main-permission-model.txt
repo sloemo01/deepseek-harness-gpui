@@ -1,0 +1,78 @@
+--- rust/apps/dsh-gpui/src/main.rs 6520,6596p
+  6520	    fn project_permission_session_picker(&mut self, locked: bool, cx: &mut Context<Self>) {
+  6521	        let Some(current) = self.permission_session_current(cx) else {
+  6522	            return;
+  6523	        };
+  6524	        let catalog = self.permission_directory.value().cloned();
+  6525	        let locale = cx.global::<Catalog>().locale();
+  6526	        self.permission_session_picker.update(cx, |picker, cx| {
+  6527	            picker.project(
+  6528	                catalog,
+  6529	                PermissionSurface::Session {
+  6530	                    current,
+  6531	                    locked,
+  6532	                    compact: false,
+  6533	                },
+  6534	                locale,
+  6535	                cx,
+  6536	            );
+  6537	        });
+  6538	    }
+  6539	
+  6540	    /// Session picks use the oracle's existing `/permission <preset>` command
+  6541	    /// writer rather than the settings mutation path used by the general
+  6542	    /// settings row.
+  6543	    fn model_current_selection(&self, cx: &App) -> Option<ModelSelection> {
+  6544	        let projection = self
+  6545	            .runtime
+  6546	            .read(cx)
+  6547	            .session
+  6548	            .as_ref()?
+  6549	            .projections
+  6550	            .get("modelSelection")?;
+  6551	        model_selection_projection_from_json(&projection)?.next
+  6552	    }
+  6553	
+  6554	    fn model_directory_state(&self, cx: &App) -> ModelDirectoryState {
+  6555	        let current = self.model_current_selection(cx).or_else(|| {
+  6556	            self.model_catalog
+  6557	                .as_ref()
+  6558	                .map(|catalog| catalog.default.clone())
+  6559	        });
+  6560	        let routable = match (&current, &self.model_catalog) {
+  6561	            (Some(selection), Some(catalog)) => Some(catalog.groups.iter().any(|group| {
+  6562	                group.id == selection.provider
+  6563	                    && group.models.iter().any(|model| model.id == selection.model)
+  6564	            })),
+  6565	            (Some(_), None) => None,
+  6566	            _ => Some(false),
+  6567	        };
+  6568	        ModelDirectoryState {
+  6569	            current,
+  6570	            retained_effort: None,
+  6571	            routable,
+  6572	            groups: self
+  6573	                .model_catalog
+  6574	                .as_ref()
+  6575	                .map_or_else(Vec::new, |catalog| catalog.groups.clone()),
+  6576	            failures: self
+  6577	                .model_catalog
+  6578	                .as_ref()
+  6579	                .map_or_else(Vec::new, |catalog| catalog.failures.clone()),
+  6580	            status: if self.model_selection_pending.is_some() {
+  6581	                ModelDirectoryStatus::Selecting
+  6582	            } else {
+  6583	                self.model_catalog_status.clone()
+  6584	            },
+  6585	            pending: self.model_selection_pending.clone(),
+  6586	            error: self.model_catalog_error.clone(),
+  6587	        }
+  6588	    }
+  6589	
+  6590	    fn project_model_picker(&mut self, locked: bool, cx: &mut Context<Self>) {
+  6591	        let state = self.model_directory_state(cx);
+  6592	        let locale = cx.global::<Catalog>().locale();
+  6593	        self.model_picker.update(cx, |picker, cx| {
+  6594	            picker.project(state, locked, locale, cx);
+  6595	        });
+  6596	    }

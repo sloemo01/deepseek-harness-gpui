@@ -1,0 +1,23 @@
+{
+  "binary_verification": {
+    "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+    "candidate_commit_matches": true,
+    "manifest_candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+    "manifest_sha256": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f",
+    "mtime_epoch": 1795932082.6344986,
+    "mtime_utc": "2026-11-29T06:01:22.634499Z",
+    "sha256": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f",
+    "sha256_matches": true,
+    "verified_at": "2026-11-29T06:07:03.998075Z"
+  },
+  "corroborating_runtime_provenance": "corroborating-runtime-provenance.json",
+  "lock_owner_at_termination": "lane=tool-rows-residual\npid=36164\nacquired=2026-11-29T06:12:59.135621Z\n",
+  "note": "Exact-candidate runtime corroboration from workspace-relaunch-autoselect was used for visual confirmation; this lane itself launched no dsh/dsh-gpui process.",
+  "own_lock_acquired": false,
+  "own_process_launched": false,
+  "own_screenshots": [],
+  "probe_started_after_verification_at": "2026-11-29T06:07:03.998075Z",
+  "reason": "runtime lock contention; lane did not steal another fleet45 mkdir lock and terminated its probe before independent launch after a multi-minute serialized wait",
+  "status": "blocked-before-launch",
+  "terminated_at": "2026-11-29T06:18:37.489340Z"
+}

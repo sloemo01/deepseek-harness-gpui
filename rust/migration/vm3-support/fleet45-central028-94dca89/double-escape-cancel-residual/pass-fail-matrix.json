@@ -1,0 +1,77 @@
+[
+  {
+    "check": "production first/second Escape cancellation path exists",
+    "status": "pass_static",
+    "evidence": "main.rs:9320-9464 resolves a live target, stop_sequence.rs:83-128 presses/cancels, main.rs:9433-9444 enqueues session/cancel-request."
+  },
+  {
+    "check": "default stop interval is 500 ms",
+    "status": "pass_static",
+    "evidence": "main.rs:1824-1828 fallback 500 and validated upper/lower bounds; main.rs:5814 atomic initial value 500."
+  },
+  {
+    "check": "inclusive endpoint and expiry behavior",
+    "status": "pass_static",
+    "evidence": "stop_sequence.rs:101 now <= deadline; stop_sequence.rs:124 interval+1 expiry; timer-generation guard at stop_sequence.rs:69-75."
+  },
+  {
+    "check": "volatile stopSequenceMs reread",
+    "status": "pass_static",
+    "evidence": "main.rs:7370-7374 syncs Host setting into atomic; main.rs:5976-5979 closure reads atomic; stop_sequence.rs:84 invokes closure per press."
+  },
+  {
+    "check": "session/turn/generation/region identity comparison",
+    "status": "partial_fail",
+    "evidence": "stop_sequence.rs:97-101 compares all four stored fields, but production region is only integer 1/2 at main.rs:9445-9458 rather than oracle Element identity, and lifecycle invalidation is absent."
+  },
+  {
+    "check": "non-Escape local key input resets the armed sequence",
+    "status": "fail",
+    "evidence": "oracle stop-shortcut.ts:34 resets whenever gesture.code is not Escape; candidate main.rs:9134-9177 routes non-Escape keys to shortcut dispatch without any stop_sequence.reset call."
+  },
+  {
+    "check": "pointer/focus/blur/composition/modal-mutation reset",
+    "status": "fail",
+    "evidence": "main.rs:20615-20621 pointer capture has no reset; reset call sites are only main.rs:9345,9353,9375,9428; production release closure is empty at main.rs:5976-5979."
+  },
+  {
+    "check": "Conversation target/region containment",
+    "status": "fail",
+    "evidence": "main.rs:9387-9414 always resolves active runtime session; no data-conversation-session/data-conversation-region or native hit-test ownership equivalent; oracle stop-shortcut.ts:37-44 requires containment."
+  },
+  {
+    "check": "modal/menu/defaultPrevented/local-control gating",
+    "status": "fail",
+    "evidence": "main.rs:20613 capture registration routes Escape at main.rs:9134-9136 and stops propagation at main.rs:9463; input_bar.rs:843-851 child menu handler is preempted; no defaultPrevented equivalent."
+  },
+  {
+    "check": "pending approval/question interaction blocks and invalidates cancellation",
+    "status": "fail",
+    "evidence": "oracle stop-shortcut.ts:48-50 uses uiSession.pendingInteractions and test lines 124-139 require reset across approval appearance/disappearance; candidate main.rs:9391-9397 instead inspects inbox.next_step user-source queue rows, so approvals/questions do not make the target unavailable or invalidate an armed press."
+  },
+  {
+    "check": "repeat/composition/modifier/terminal gating",
+    "status": "pass_static_partial",
+    "evidence": "main.rs:9334-9378 explicitly filters held/composition/modifiers/modal and terminal region, subject to capture/target defects."
+  },
+  {
+    "check": "keyboard cancellation uses same scoped cancellation as Stop button",
+    "status": "pass_static",
+    "evidence": "double Escape host event reaches cancel_active_session; Stop button calls stop_composer then same cancel_active_session at main.rs:13539-13544; generation checked at main.rs:13502-13508."
+  },
+  {
+    "check": "response.stop fixed registration and Esc Esc reference",
+    "status": "fail",
+    "evidence": "apply.rs:394-406 dead helper; shortcuts.rs:249-266 registers only ui::fixed_commands; fixed.rs:27-52 contains only move/select/dismiss."
+  },
+  {
+    "check": "lower-level cancellation failure records promptError op stop",
+    "status": "pass_static",
+    "evidence": "rust/crates/api/session-controller/src/units/u003/session.rs:625-630."
+  },
+  {
+    "check": "cancellation failure composer toast surface",
+    "status": "fail",
+    "evidence": "main.rs:19049 hardcodes toast None; main.rs has no prompt_error reference; failure written to runtime.error at main.rs:13521-13530."
+  }
+]

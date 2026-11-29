@@ -1,0 +1,73 @@
+    70	  return (
+    71	    <ToolCall
+    72	      renderSlot={renderSlot}
+    73	      callId={call.block.callId}
+    74	      toolName={callName(call)}
+    75	      call={call}
+    76	      openFile={openFile}
+    77	      renderFallback={renderFallback}
+    78	      cwd={cwd}
+    79	      home={home}
+    80	      inspectCall={inspectCall}
+    81	      useDisclosure={useDisclosure}
+    82	      loadImage={loadImage}
+    83	    >
+    84	      {call.phase !== 'preparing' && call.block.subCalls.length > 0 ? (
+    85	        <div className={css.subCalls} data-subcalls>
+    86	          {call.block.subCalls.map(child => (
+    87	            <ToolCallBranch
+    88	              key={child.callId}
+    89	              renderSlot={renderSlot}
+    90	              block={child}
+    91	              cwd={cwd}
+    92	              home={home}
+    93	              openFile={openFile}
+    94	              renderFallback={renderFallback}
+    95	              inspectCall={inspectCall}
+    96	              useDisclosure={useDisclosure}
+    97	              loadImage={loadImage}
+    98	            />
+    99	          ))}
+   100	        </div>
+   101	      ) : null}
+   102	    </ToolCall>
+   103	  )
+   104	})
+
+     1	.callRow {
+     2	  border-radius: var(--dsw-radius-sm);
+     3	}
+     4	
+     5	.subCalls {
+     6	  display: flex;
+     7	  flex-direction: column;
+     8	  gap: 4px;
+     9	  margin: 4px 0 2px 22px;
+    10	  padding-left: 8px;
+    11	  border-left: 0.5px solid var(--dsw-alias-border-l2);
+    12	}
+
+   385	  const variant = classifyTool(toolName)
+   386	  const titleKey = toolTitleKey(toolName)
+   387	  const done = 'kind' in block
+   388	  const argsRaw = done ? block.call?.argsRaw ?? '' : block.phase === 'start' ? block.argsRaw : null
+   389	  // Result metadata marks a settled call that did not finish every requested effect.
+   390	  const stopped = done && typeof block.meta === 'object' && block.meta !== null
+   391	    && !Array.isArray(block.meta) && (block.meta as Record<string, unknown>).stopped === true
+   392	  const patch = toolName === 'apply_patch' ? patchSummary(block.args, cwd, home) : undefined
+   393	  const primary = patch ?? argumentSummary(variant, block.args, cwd, home)
+   394	  const argumentPath = primary.filePath ?? (argsRaw === null ? undefined : deriveFilePath(variant, argsRaw))
+   395	  const recordedPath = done ? recordedAbsolutePath(block.meta, 'path') : undefined
+   396	  const usableArgumentPath = (path: string) => isAbsoluteWorkspacePath(path)
+   397	    || done && !block.isError && block.parentCallId === undefined
+   398	  const canUseArgumentPath = argumentPath !== undefined && usableArgumentPath(argumentPath)
+   399	  // A lone added or updated file keeps the whole-summary link; several files or a move link each file.
+   400	  const fileTargets = patch !== undefined && (patch.targets.length > 1 || patch.targets.some(target => target.from !== undefined))
+   401	    ? patch.targets.map(target => target.filePath === undefined || usableArgumentPath(target.filePath) ? target
+   402	      : { ...target, filePath: undefined })
+   403	    : undefined
+   404	  const filePath = argumentPath === undefined ? undefined
+   405	    : recordedPath ?? (canUseArgumentPath ? argumentPath : undefined)
+   406	  const state: ToolRowState = !done ? block.phase === 'preparing' ? 'preparing' : 'running'
+   407	    : block.error?.code === 'interrupted' ? 'stopped'
+   408	      : block.isError || stopped ? 'error' : 'ok'

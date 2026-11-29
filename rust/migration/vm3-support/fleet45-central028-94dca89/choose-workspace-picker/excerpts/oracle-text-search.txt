@@ -1,0 +1,110 @@
+===== packages/util/text-search/src/index.ts @4b399c39 =====
+--- lines 70-110 ---
+   70	/**
+   71	 * Whether the code point at UTF-16 offset `index` of `text` starts a word: after a separator,
+   72	 * at a camel-case hump, or in an unspaced script.
+   73	 */
+   74	function wordStart(text: string, index: number): boolean {
+   75	  if (index === 0) return true
+   76	  const char = codePointAt(text, index)
+   77	  const previous = codePointBefore(text, index)
+   78	  return !WORD_CHAR.test(previous) || UNSPACED.test(char) || (UPPER.test(char) && LOWER.test(previous))
+   79	}
+   80	
+   81	const PRINTABLE_ASCII = /^[\x20-\x7e]*$/
+   82	
+   83	/** Combining diacritical marks; other scripts' combining marks, such as kana voicing or Indic vowel signs, change the letter and stay. */
+   84	const DIACRITIC = /[\u0300-\u036f]/gu
+   85	
+   86	/** Letters with a built-in stroke that decomposition leaves intact, mapped to their base letter. */
+   87	const STROKED: Readonly<Record<string, string>> = {
+   88	  'ø': 'o', 'Ø': 'O', 'ł': 'l', 'Ł': 'L', 'đ': 'd', 'Đ': 'D', 'ð': 'd', 'Ð': 'D', 'ı': 'i', 'ħ': 'h', 'Ħ': 'H', 'ŧ': 't', 'Ŧ': 'T',
+   89	}
+   90	const STROKED_CHAR = /[øØłŁđĐðÐıħĦŧŦ]/gu
+   91	
+   92	/** Width- and diacritic-insensitive form that keeps case, so camel-case humps survive for word starts. */
+   93	function strip(value: string): string {
+   94	  // Printable ASCII has no width forms or combining marks, and most keys are ASCII.
+   95	  if (PRINTABLE_ASCII.test(value)) return value
+   96	  return value.normalize('NFKD').replace(DIACRITIC, '').normalize('NFKC').replace(STROKED_CHAR, char => STROKED[char] as string)
+   97	}
+   98	
+   99	/** Case-, width-, and diacritic-insensitive form used for substring tests. */
+  100	function fold(value: string): string {
+  101	  return strip(value).toLowerCase()
+  102	}
+  103	
+  104	/** One fuzzy key prepared at build; word starts and fuzzysort targets fill in on first fuzzy attempt. */
+  105	interface PreparedName {
+  106	  readonly stripped: string
+  107	  readonly folded: string
+  108	  /** Word-start positions of `stripped`, computed on the first fuzzy attempt. */
+  109	  starts: readonly number[] | undefined
+  110	  /** fuzzysort targets of `stripped` from one word start onward, prepared on first use. */
+
+--- lines 178-220 ---
+  178	/**
+  179	 * The best fuzzysort score of a term over the subsequences of `name` that start at a word start.
+  180	 * fuzzysort reports one alignment per target, so each word start whose character equals the term's
+  181	 * first character is tried as its own target.
+  182	 */
+  183	function fuzzyNameScore(term: Term, name: PreparedName): number | undefined {
+  184	  if (!inOrder(term.folded, name.folded)) return undefined
+  185	  if (name.starts === undefined) {
+  186	    const starts: number[] = []
+  187	    let index = 0
+  188	    for (const char of name.stripped) {
+  189	      if (wordStart(name.stripped, index)) starts.push(index)
+  190	      index += char.length
+  191	    }
+  192	    name.starts = starts
+  193	  }
+  194	  const first = codePointAt(term.stripped, 0).toLowerCase()
+  195	  let best: number | undefined
+  196	  for (const start of name.starts) {
+  197	    if (codePointAt(name.stripped, start).toLowerCase() !== first) continue
+  198	    let tail = name.tails.get(start)
+  199	    if (tail === undefined) {
+  200	      // An uncached target: fuzzysort's own target cache would grow with every distinct name for the process lifetime.
+  201	      tail = fuzzysort.prepare(name.stripped.slice(start))
+  202	      name.tails.set(start, tail)
+  203	    }
+  204	    const result = fuzzysort.single(term.stripped, tail)
+  205	    if (result !== null && wordStart(name.stripped, start + (result.indexes[0] as number))) {
+  206	      best = best === undefined ? result.score : Math.max(best, result.score)
+  207	    }
+  208	  }
+  209	  return best
+  210	}
+  211	
+  212	/** The best score of one term over one item's keys, or undefined when no key matches. */
+  213	function termScore(term: Term, keys: PreparedKeys): number | undefined {
+  214	  let best: number | undefined
+  215	  const take = (score: number): void => { best = best === undefined ? score : Math.max(best, score) }
+  216	  for (const name of keys.fuzzy) {
+  217	    const at = name.folded.indexOf(term.folded)
+  218	    if (at === 0) take(FUZZY_PREFIX)
+  219	    else if (at > 0) take(FUZZY_SUBSTRING)
+  220	    else {
+
+===== packages/util/text-search/tests/text-search.spec.ts @4b399c39 =====
+--- lines 74-92 ---
+   74	  it('finds a word-start match when an earlier letter mid-word would align first', () => {
+   75	    // fuzzysort aligns `plg` on the `p` inside `Open` and `cpt` on the `c` inside `Script`.
+   76	    expect(ids('plg', [{ id: 'Open plugin manager' }])).toEqual(['Open plugin manager'])
+   77	    expect(ids('cpt', [{ id: 'Script compact' }])).toEqual(['Script compact'])
+   78	  })
+   79	
+   80	  it('scores every term of a multi-term query against the same key', () => {
+   81	    // Both terms reach the fuzzy tier on one name and share its word starts.
+   82	    expect(ids('plgn mngr', [{ id: 'Open plugin manager' }, { id: 'Open plugin list' }])).toEqual(['Open plugin manager'])
+   83	    expect(ids('plgn plg', [{ id: 'Open plugin manager' }])).toEqual(['Open plugin manager'])
+   84	  })
+   85	
+   86	  it('matches opaque ids passed as substring keys only by substring', () => {
+   87	    const items: readonly Row[] = [
+   88	      { id: 'title-only', description: 'session-3f2a9c1d-77aa-4b1e-9d0e-5a6b7c8d9e0f' },
+   89	      { id: 'other', description: 'session-a1b2c3d4-0000-4000-8000-000000000000' },
+   90	    ]
+   91	    expect(ids('a1', items)).toEqual(['other'])
+   92	    expect(ids('3f2a9c', items)).toEqual(['title-only'])

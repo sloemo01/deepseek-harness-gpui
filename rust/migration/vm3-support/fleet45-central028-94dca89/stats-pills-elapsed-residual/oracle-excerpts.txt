@@ -1,0 +1,288 @@
+TypeScript oracle excerpts.
+
+--- packages/client/ui-chat/src/client/contract/turn-metrics.ts:30-45 (oracle working tree HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+30:  * Read one assistant node's TTFT, decode wall time, and output tokens.
+31:  * @param node - A settled assistant node.
+32:  * @returns Per-part readings with `null` for unrecorded values.
+33:  */
+34: export function assistantStepReading(node: AssistantNode): StepReading {
+35:   const timing = node.timing
+36:   const ttftMs = timing !== undefined && timing.stepStartTime !== null && timing.firstTokenTime !== null
+37:     ? Math.max(0, timing.firstTokenTime - timing.stepStartTime)
+38:     : null
+39:   const decodeMs = timing !== undefined && timing.firstTokenTime !== null
+40:     ? Math.max(0, timing.completedTime - timing.firstTokenTime)
+41:     : null
+42:   return { ttftMs, decodeMs, outputTokens: usageOutputTokens(node.usage) }
+43: }
+
+--- packages/client/ui-chat/src/client/chat/StatsPills.tsx:55-85 (oracle working tree HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+55:   let steps = 0
+56:   let llmMs = 0
+57:   let toolMs = 0
+58:   let ttftMs = 0
+59:   let ttftSteps = 0
+60:   let decodeMs = 0
+61:   let decodeTokens = 0
+62:   for (const node of nodes) {
+63:     if (node.kind === 'tool-result') {
+64:       if (node.callTime !== null) toolMs += Math.max(0, node.time - node.callTime)
+65:       continue
+66:     }
+67:     if (node.kind !== 'assistant') continue
+68:     turns.add(node.turn)
+69:     steps += 1
+70:     if (node.timing !== undefined && node.timing.stepStartTime !== null) {
+71:       llmMs += Math.max(0, node.timing.completedTime - node.timing.stepStartTime)
+72:     }
+73:     const reading = assistantStepReading(node)
+74:     if (reading.ttftMs !== null) {
+75:       ttftMs += reading.ttftMs
+76:       ttftSteps += 1
+77:     }
+78:     if (reading.decodeMs !== null && reading.outputTokens !== null) {
+79:       decodeMs += reading.decodeMs
+80:       decodeTokens += reading.outputTokens
+81:     }
+82:   }
+83:   return { turns: turns.size, steps, llmMs, toolMs, ttftMs, ttftSteps, decodeMs, decodeTokens }
+84: }
+85: 
+
+--- packages/client/ui-chat/src/client/chat/StatsPills.tsx:170-265 (oracle working tree HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+170: }
+171: 
+172: function decodeSpeed(stats: WindowStats, t: Translate): string {
+173:   return t('message.tokensPerSecond', {
+174:     tps: formatTokensPerSecond(stats.decodeTokens / (stats.decodeMs / 1_000)),
+175:   })
+176: }
+177: 
+178: /** The full reading above a pill, only while an ellipsis cuts its label; the delay matches the dock's context meter. */
+179: const FULL_READING_TOOLTIP = { side: 'top', portal: true, delayMs: 200, onlyWhenClipped: true } as const
+180: 
+181: /** A static reading: used when the pill has no dialog rows or the mode is Compact. */
+182: function PlainPill({ stat, icon, label, text }: PillContent) {
+183:   return (
+184:     <span className={css.anchor} data-composer-stat={stat}>
+185:       {/* No dialog carries a static reading, so a tap also pins the full text. */}
+186:       <Tooltip label={text} {...FULL_READING_TOOLTIP} openOnClick>
+187:         <span className={css.pill}>
+188:           {icon}
+189:           <span className={css.label}>{label}</span>
+190:         </span>
+191:       </Tooltip>
+192:     </span>
+193:   )
+194: }
+195: 
+196: /**
+197:  * A pill button opening its own portaled dialog. Each pill owns its open
+198:  * state; useStatDialog closes it on Escape or an outside pointerdown or click,
+199:  * so at most one dialog is open across the dock.
+200:  */
+201: function DialogPill({ stat, icon, label, text, title, titleValue, children }: PillContent & {
+202:   title: string
+203:   titleValue?: string
+204:   children: ReactNode
+205: }) {
+206:   const { open, setOpen, rootRef, panelRef, anchorName } = useStatDialog()
+207:   return (
+208:     <span ref={rootRef} style={{ anchorName }} className={css.anchor} data-composer-stat={stat}>
+209:       {/* The open dialog already shows every figure; a tooltip would cover it. */}
+210:       <Tooltip label={text} {...FULL_READING_TOOLTIP} disabled={open}>
+211:         <button
+212:           type="button"
+213:           className={css.pill}
+214:           aria-haspopup="dialog"
+215:           aria-expanded={open}
+216:           aria-label={text}
+217:           onClick={() => { setOpen(!open) }}
+218:         >
+219:           {icon}
+220:           <span className={css.label}>{label}</span>
+221:         </button>
+222:       </Tooltip>
+223:       {open && createPortal(
+224:         <div
+225:           ref={panelRef}
+226:           className={dialogCss.panel}
+227:           role="dialog"
+228:           aria-label={title}
+229:           style={{ positionAnchor: anchorName }}
+230:         >
+231:           <div className={dialogCss.title}>
+232:             <span className={dialogCss.titleLabel}>
+233:               {icon}
+234:               {title}
+235:             </span>
+236:             {titleValue !== undefined && <span className={dialogCss.titleValue}>{titleValue}</span>}
+237:           </div>
+238:           <div className={dialogCss.titleRule} aria-hidden />
+239:           {children}
+240:         </div>,
+241:         document.body,
+242:       )}
+243:     </span>
+244:   )
+245: }
+246: 
+247: /**
+248:  * Turn and step counts with whole-session speed, opening the time and speed
+249:  * dialog; Compact keeps only the speed reading.
+250:  */
+251: export const ActivityPill = memo(function ActivityPill({ useChat, useProjection, usePerformanceUsage, t }: StatPillProps) {
+252:   const mode = usePerformanceUsage(value => value)
+253:   const stats = useSessionStats(useChat, useProjection)
+254:   const speed = stats.decodeMs > 0 ? decodeSpeed(stats, t) : null
+255:   const icon = <IconGaugeOutlineRegular />
+256:   if (mode === 'compact') return speed === null ? null : <PlainPill stat="activity" icon={icon} {...reading(speed, null)} />
+257:   if (stats.steps === 0) return null
+258:   const counts = t('stats.counts', { turns: stats.turns, steps: stats.steps })
+259:   const content: PillContent = { stat: 'activity', icon, ...reading(counts, speed) }
+260:   // A window without one timed figure has no dialog rows to show, so the pill
+261:   // stays a plain reading instead of a button opening an empty dialog.
+262:   if (stats.llmMs <= 0 && stats.toolMs <= 0 && stats.ttftSteps <= 0 && speed === null) return <PlainPill {...content} />
+263:   return (
+264:     // The counts head the dialog, so a cut-off reading stays complete once the dialog opens.
+265:     <DialogPill {...content} title={t('stats.dialog.title')} titleValue={counts}>
+
+--- packages/client/ui-chat/src/client/chat/stat-dialog.ts:30-48 (oracle working tree HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+30:   // activation of a sibling trigger fires click without pointerdown; the
+31:   // capture phase lets that click close this dialog before the sibling opens.
+32:   // Escape closes.
+33:   useDismissOnOutsidePointer(rootRef, open, setOpen, panelRef)
+34:   useEffect(() => {
+35:     if (!open) return
+36:     const onKeyDown = (e: KeyboardEvent): void => {
+37:       if (e.key === 'Escape') setOpen(false)
+38:     }
+39:     const onClick = (e: MouseEvent): void => {
+40:       if (e.target instanceof Node
+41:         && rootRef.current?.contains(e.target) !== true
+42:         && panelRef.current?.contains(e.target) !== true) {
+43:         setOpen(false)
+44:       }
+45:     }
+46:     document.addEventListener('keydown', onKeyDown)
+47:     document.addEventListener('click', onClick, true)
+48:     return () => {
+
+--- packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:1-40 (oracle working tree HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+1: /**
+2:  * Outside-pointer dismissal for trigger-owned popovers (jobs list, Cordis
+3:  * panel): while the surface is open, a pointerdown outside the root closes it.
+4:  */
+5: import { useEffect } from 'react'
+6: import type { RefObject } from 'react'
+7: 
+8: /**
+9:  * Close an open popover when a pointerdown lands outside its root element.
+10:  * @param root - element containing both the trigger and the open surface.
+11:  * @param open - whether the surface is showing; false detaches the listener.
+12:  * @param setOpen - state setter invoked with false on an outside pointerdown.
+13:  * @param portal - surface portaled outside the root (a `document.body` dialog)
+14:  * that also counts as inside; omit when the root contains the whole popover.
+15:  */
+16: export function useDismissOnOutsidePointer(
+17:   root: RefObject<HTMLElement | null>,
+18:   open: boolean,
+19:   setOpen: (open: boolean) => void,
+20:   portal?: RefObject<HTMLElement | null>,
+21: ): void {
+22:   useEffect(() => {
+23:     if (!open) return
+24:     const closeOutside = (event: PointerEvent): void => {
+25:       if (event.target instanceof Node
+26:         && root.current?.contains(event.target) !== true
+27:         && portal?.current?.contains(event.target) !== true) {
+28:         setOpen(false)
+29:       }
+30:     }
+31:     document.addEventListener('pointerdown', closeOutside)
+32:     return () => { document.removeEventListener('pointerdown', closeOutside) }
+33:   }, [root, open, setOpen, portal])
+34: }
+
+--- packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx:55-85 (oracle working tree HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+55: 
+56: export function ContextMeter({ useProjection, t }: ContextMeterProps) {
+57:   const pressure = useProjection('contextPressure')
+58:   const breakdown = useProjection('contextBreakdown')
+59:   const [open, setOpen] = useState(false)
+60:   const rootRef = useRef<HTMLSpanElement | null>(null)
+61:   const panelRef = useRef<HTMLDivElement | null>(null)
+62:   const context = contextOccupancy(pressure)
+63:   const available = context !== null
+64:   const anchorName = `--dsh-context-${useId().replaceAll(':', '')}`
+65:   useDismissOnOutsidePointer(rootRef, open && available, setOpen, panelRef)
+66: 
+67:   // A model switch can temporarily remove capacity while this component stays
+68:   // mounted. Close the now-unavailable panel instead of preserving stale UI.
+69:   useEffect(() => {
+70:     if (!available && open) setOpen(false)
+71:   }, [available, open])
+72: 
+73:   useEffect(() => {
+74:     if (!open || !available) return
+75:     const onKeyDown = (e: KeyboardEvent): void => {
+76:       if (e.key === 'Escape') setOpen(false)
+77:     }
+78:     document.addEventListener('keydown', onKeyDown)
+79:     return () => { document.removeEventListener('keydown', onKeyDown) }
+80:   }, [available, open])
+81: 
+82:   if (context === null) return null
+83:   const percent = context.percent
+84:   const reading = `${percent}%`
+85:   const [headBefore = '', headAfter = ''] = t('context.aria', { percent: READING_SLOT })
+
+--- packages/client/ui-conversation/src/client/context-occupancy.ts:1-30 (oracle working tree HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+1: import type { ContextPressureProjection } from '@deepseek-ai/dsh-token-meter/client'
+2: 
+3: /** Context usage rendered by conversation and Chat status surfaces. */
+4: export interface ContextOccupancy {
+5:   percent: number
+6:   usedTokens: number
+7:   contextWindow: number
+8: }
+9: 
+10: /**
+11:  * Resolve bounded display occupancy from independently updated pressure fields.
+12:  * @param pressure - latest token-meter projection.
+13:  * @returns occupancy, or null until numerator and capacity are known.
+14:  */
+15: export function contextOccupancy(
+16:   pressure: ContextPressureProjection | undefined,
+17: ): ContextOccupancy | null {
+18:   const usedTokens = pressure?.projectedTokens ?? pressure?.pressureTokens
+19:   if (usedTokens === undefined || pressure?.contextWindow === undefined) return null
+20:   return {
+21:     percent: Math.min(100, Math.round(usedTokens / pressure.contextWindow * 100)),
+22:     usedTokens,
+23:     contextWindow: pressure.contextWindow,
+24:   }
+25: }
+
+--- packages/client/ui-conversation/tests/context-meter.client.spec.tsx:55-75 (oracle working tree HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+55:     fireEvent.click(trigger)
+56:     const panel = view.queryByRole('dialog')!
+57:     expect(panel.textContent).toContain('~32K / 128K')
+58:     expect(panel.textContent).toContain('25%')
+59:     expect(panel.textContent).toContain('上下文已用')
+60:     expect(panel.textContent).toContain('系统提示词~120')
+61:     expect(panel.textContent).toContain('工具定义~21.5K')
+62:     expect(panel.textContent).toContain('对话消息~477K')
+63:     // The occupancy bar splits into one colored segment per composition row.
+64:     expect(panel.getElementsByClassName(segmentClass)).toHaveLength(3)
+65:     // Clicking the trigger again toggles the panel shut.
+66:     fireEvent.click(trigger)
+67:     expect(view.queryByRole('dialog')).toBeNull()
+68:   })
+69: 
+70:   it('renders its reading tooltip outside the composer subtree', () => {
+71:     vi.useFakeTimers()
+72:     try {
+73:       const view = meter({ contextPressure: { pressureTokens: 32_000, contextWindow: 128_000 } })
+74:       fireEvent.pointerEnter(view.getByRole('button', { name: '上下文已用 25%' }))
+75:       act(() => { vi.advanceTimersByTime(200) })

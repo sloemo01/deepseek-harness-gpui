@@ -1,0 +1,289 @@
+   328	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+   329	#[serde(rename_all = "camelCase")]
+   330	pub struct BrowserToolCall {
+   331	    pub call_id: String,
+   332	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   333	    pub parent_call_id: Option<String>,
+   334	    pub name: String,
+   335	    pub turn: u32,
+   336	    pub step: u32,
+   337	    /// Oracle stage time: call start for running rows and the result-event
+   338	    /// time for settled rows. The paired call time stays in `call_time`.
+   339	    pub time: f64,
+   340	    pub phase: String,
+   341	    pub args_raw: String,
+   342	    /// Paired call head on a result; `None` is the oracle's window-truncated
+   343	    /// root-result edge state, not an empty argument string.
+   344	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   345	    pub call: Option<BrowserToolCallSummary>,
+   346	    /// Unix epoch milliseconds of the paired call on a result.
+   347	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   348	    pub call_time: Option<f64>,
+   349	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   350	    pub result_seq: Option<f64>,
+   351	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   352	    pub result_time: Option<f64>,
+   353	    #[serde(default)]
+   354	    pub result_content: Vec<Value>,
+   355	    pub is_error: bool,
+   356	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   357	    pub error: Option<BrowserToolError>,
+   358	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   359	    pub meta: Option<Value>,
+   360	    #[serde(default)]
+   361	    pub sub_calls: Vec<BrowserToolCall>,
+   362	}
+   363	
+
+  1227	    fn browser_tool_call(&self, block: &tool::ToolCallBlock) -> BrowserToolCall {
+  1228	        match block {
+  1229	            tool::ToolCallBlock::Preparing(call) => BrowserToolCall {
+  1230	                call_id: call.head.call_id.clone(),
+  1231	                parent_call_id: call.head.parent_call_id.clone(),
+  1232	                name: call.head.name.clone(),
+  1233	                turn: call.head.turn,
+  1234	                step: call.head.step,
+  1235	                time: call.head.time,
+  1236	                phase: "preparing".into(),
+  1237	                args_raw: self
+  1238	                    .preparing_args
+  1239	                    .get(&call.head.call_id)
+  1240	                    .cloned()
+  1241	                    .unwrap_or_default(),
+  1242	                call: None,
+  1243	                call_time: None,
+  1244	                result_seq: None,
+  1245	                result_time: None,
+  1246	                result_content: Vec::new(),
+  1247	                is_error: false,
+  1248	                error: None,
+  1249	                meta: None,
+  1250	                sub_calls: call
+  1251	                    .head
+  1252	                    .sub_calls
+  1253	                    .iter()
+  1254	                    .map(|child| self.browser_tool_call(child))
+  1255	                    .collect(),
+  1256	            },
+  1257	            tool::ToolCallBlock::Start(call) => BrowserToolCall {
+  1258	                call_id: call.head.call_id.clone(),
+  1259	                parent_call_id: call.head.parent_call_id.clone(),
+  1260	                name: call.head.name.clone(),
+  1261	                turn: call.head.turn,
+  1262	                step: call.head.step,
+  1263	                time: call.head.time,
+  1264	                phase: "start".into(),
+  1265	                args_raw: call.args_raw.clone(),
+  1266	                call: None,
+  1267	                call_time: None,
+  1268	                result_seq: None,
+  1269	                result_time: None,
+  1270	                result_content: Vec::new(),
+  1271	                is_error: false,
+  1272	                error: None,
+  1273	                meta: None,
+  1274	                sub_calls: call
+  1275	                    .head
+  1276	                    .sub_calls
+  1277	                    .iter()
+  1278	                    .map(|child| self.browser_tool_call(child))
+  1279	                    .collect(),
+  1280	            },
+  1281	            tool::ToolCallBlock::Result(result) => BrowserToolCall {
+  1282	                call_id: result.call_id.clone(),
+  1283	                parent_call_id: result.parent_call_id.clone(),
+  1284	                name: result.name.clone(),
+  1285	                turn: 0,
+  1286	                step: 0,
+  1287	                time: result.time,
+  1288	                phase: "result".into(),
+  1289	                args_raw: result
+  1290	                    .call
+  1291	                    .as_ref()
+  1292	                    .map(|call| call.args_raw.clone())
+  1293	                    .unwrap_or_default(),
+  1294	                call: result.call.as_ref().map(|call| BrowserToolCallSummary {
+  1295	                    name: call.name.clone(),
+  1296	                    args_raw: call.args_raw.clone(),
+  1297	                }),
+  1298	                call_time: result.call_time,
+  1299	                result_seq: Some(result.seq),
+  1300	                result_time: Some(result.time),
+  1301	                result_content: result.content.clone(),
+  1302	                is_error: result.is_error,
+  1303	                error: result.error.as_ref().map(|error| BrowserToolError {
+  1304	                    name: error.name.clone(),
+  1305	                    code: error.code.clone(),
+  1306	                    reason: error.reason.clone(),
+  1307	                }),
+  1308	                meta: result.meta.clone(),
+  1309	                sub_calls: result
+  1310	                    .sub_calls
+  1311	                    .iter()
+  1312	                    .map(|child| self.browser_tool_call(child))
+  1313	                    .collect(),
+  1314	            },
+
+   470	            serde_json::json!({"name": error.name, "code": error.code, "reason": error.reason}),
+   471	        );
+   472	    }
+   473	    if let Some(meta) = &call.meta {
+   474	        metadata.insert("meta".into(), meta.clone());
+   475	    }
+   476	    let metadata = if metadata.is_empty() {
+   477	        None
+   478	    } else {
+   479	        Some(compact_json(&serde_json::Value::Object(metadata)))
+   480	    };
+   481	    rows(Row::Tool {
+   482	        seq: browser_seq(call.result_seq.unwrap_or(call.time)),
+   483	        call_id: call.call_id.clone(),
+   484	        name: call.name.clone(),
+   485	        phase: call.phase.clone(),
+   486	        depth,
+   487	        args_raw: call.args_raw.clone(),
+   488	        result_text,
+   489	        result_content: call.result_content.clone(),
+   490	        is_error: call.is_error,
+   491	        metadata,
+   492	    });
+   493	    for child in &call.sub_calls {
+   494	        push_browser_tool(rows, child, depth + 1);
+   495	    }
+   496	}
+
+  1552	#[allow(clippy::too_many_arguments)]
+  1553	fn exact_tool_block(
+  1554	    seq: u64,
+  1555	    call_id: &str,
+  1556	    name: &str,
+  1557	    phase: &str,
+  1558	    args_raw: &str,
+  1559	    result_content: &[serde_json::Value],
+  1560	    is_error: bool,
+  1561	    metadata: Option<&str>,
+  1562	) -> ExactToolCallBlock {
+  1563	    let durable_seq = (seq / 1024) as i64;
+  1564	    if phase == "result" {
+  1565	        ExactToolCallBlock::Result(ToolResultNode {
+  1566	            kind: "tool-result".into(),
+  1567	            seq: durable_seq,
+  1568	            time: durable_seq,
+  1569	            call_id: call_id.into(),
+  1570	            parent_call_id: None,
+  1571	            name: name.into(),
+  1572	            args: ToolArgs::from_text(args_raw),
+  1573	            call: Some(ToolCallHead {
+  1574	                name: name.into(),
+  1575	                args_raw: args_raw.into(),
+  1576	            }),
+  1577	            call_time: Some(durable_seq),
+  1578	            content: result_content
+  1579	                .iter()
+  1580	                .filter_map(ToolContentBlock::from_value)
+  1581	                .collect(),
+  1582	            is_error,
+  1583	            error: exact_error_from_metadata(metadata),
+  1584	            meta: exact_meta_from_metadata(metadata),
+  1585	            sub_calls: Vec::new(),
+  1586	        })
+  1587	    } else {
+  1588	        ExactToolCallBlock::Running(RunningToolCall {
+  1589	            phase: if phase == "preparing" {
+  1590	                RunningPhase::Preparing
+  1591	            } else {
+  1592	                RunningPhase::Start
+  1593	            },
+  1594	            call_id: call_id.into(),
+  1595	            parent_call_id: None,
+  1596	            name: name.into(),
+  1597	            args: ToolArgs::streaming(args_raw),
+  1598	            args_raw: Some(args_raw.into()),
+  1599	            sub_calls: Vec::new(),
+  1600	        })
+  1601	    }
+  1602	}
+
+  1754	    let block = exact_tool_block(
+  1755	        seq,
+  1756	        call_id,
+  1757	        name,
+  1758	        phase,
+  1759	        args_raw,
+  1760	        result_content,
+  1761	        is_error,
+  1762	        metadata,
+  1763	    );
+  1764	    let locale = render_locale(cx).code().to_owned();
+  1765	    let translate = translate_conversation(cx);
+  1766	    let actions = ToolRowActions {
+  1767	        toggle: interaction.and_then(|state| {
+  1768	            if state.open || phase == "result" || !args_raw.is_empty() {
+  1769	                Some(state.toggle.clone())
+  1770	            } else {
+  1771	                None
+  1772	            }
+  1773	        }),
+  1774	        open_file: None,
+  1775	        inspect: None,
+  1776	        open_url: None,
+  1777	        panel: None,
+  1778	    };
+  1779	    let row = render_assembled_tool_row(
+  1780	        &block,
+  1781	        name,
+  1782	        None,
+  1783	        None,
+  1784	        &locale,
+  1785	        interaction.is_some_and(|state| state.open),
+  1786	        &actions,
+  1787	        &translate,
+  1788	        cx,
+  1789	    );
+  1790	    div()
+  1791	        .pl(px((depth as f32) * 16.0))
+  1792	        .child(row)
+  1793	        .into_any_element()
+  1794	}
+
+   155	    let diffs = record.get("diffs")?;
+   156	    let array = diffs.as_array()?;
+   157	    if array.is_empty() {
+   158	        return Some(AppliedDiffs::Empty);
+   159	    }
+   160	    narrow_diffs(diffs).map(AppliedDiffs::Diffs)
+   161	}
+   162	
+   163	/// Derive running or applied file-mutation diffs.
+   164	pub fn diff_card_model(block: &ToolCallBlock) -> Option<DiffCardModel> {
+   165	    if block.parent_call_id().is_some() {
+   166	        return None;
+   167	    }
+   168	    let intended = intended_diff(block);
+   169	    if intended.is_none() {
+   170	        let result = block.result()?;
+
+  1146	}
+  1147	
+  1148	/// Identify a settled root call from the persistent Bash or PowerShell tool.
+  1149	pub fn is_settled_persistent_shell_call(block: &ToolCallBlock) -> bool {
+  1150	    if block.parent_call_id().is_some() || !block.is_result() {
+  1151	        return false;
+  1152	    }
+  1153	    parsed_tool_call(block)
+  1154	        .and_then(|(name, args)| shell_call(&name, &args))
+  1155	        .is_some_and(|call| call.persistent)
+
+   610	    let argument_path = primary
+   611	        .1
+   612	        .or_else(|| args_raw.and_then(|raw| derive_file_path(variant, raw)));
+   613	    let recorded_path =
+   614	        done.and_then(|result| recorded_absolute_path(result.meta.as_ref(), "path"));
+   615	    let usable_argument_path = |path: &str| {
+   616	        is_absolute_workspace_path(path)
+   617	            || done.is_some_and(|result| !result.is_error && result.parent_call_id.is_none())
+   618	    };
+   619	    let can_use_argument_path = argument_path.as_deref().is_some_and(usable_argument_path);
+   620	    let file_targets = patch.as_ref().and_then(|patch| {
+   621	        (patch.targets.len() > 1 || patch.targets.iter().any(|target| target.from.is_some())).then(
+   622	            || {

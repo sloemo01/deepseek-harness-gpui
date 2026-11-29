@@ -1,0 +1,71 @@
+ 21480	                                            tokio::pin!(workspace_changed, sessions_changed);
+ 21481	                                            let alive = tokio::select! {
+ 21482	                                                changed = &mut workspace_changed => changed.is_ok(),
+ 21483	                                                changed = &mut sessions_changed => changed.is_ok(),
+ 21484	                                            };
+ 21485	                                            if !alive {
+ 21486	                                                break;
+ 21487	                                            }
+ 21488	                                            if runtime_for_invalidations
+ 21489	                                                .update(cx, |_, cx| cx.notify())
+ 21490	                                                .is_err()
+ 21491	                                            {
+ 21492	                                                break;
+ 21493	                                            }
+ 21494	                                        }
+ 21495	                                    })
+ 21496	                                    .detach();
+ 21497	                                    let _ = cx.update(|cx| {
+ 21498	                                        install_session_runtime(
+ 21499	                                            runtime.clone(),
+ 21500	                                            sessions,
+ 21501	                                            terminals,
+ 21502	                                            id,
+ 21503	                                            hint,
+ 21504	                                            cx,
+ 21505	                                        )
+ 21506	                                    });
+ 21507	                                }
+ 21508	                                Err(error) => {
+ 21509	                                    let _ = runtime.update(cx, |runtime, cx| {
+ 21510	                                        runtime.error = Some(error);
+ 21511	                                        cx.notify();
+ 21512	                                    });
+ 21513	                                }
+ 21514	                            }
+ 21515	                        }
+ 21516	                    }
+ 21517	                }
+ 21518	            })
+ 21519	            .detach();
+ 21520	        }
+ 21521	        launch.start_backend();
+ 21522	        open_main_window(runtime.clone(), host_bridge.clone(), cx);
+ 21523	        cx.activate(true);
+ 21524	    });
+ 21525	}
+ 21526	
+ 21527	#[cfg(test)]
+ 21528	mod permission_settings_tests {
+ 21529	    use super::*;
+ 21530	
+ 21531	    fn preset(value: &str) -> Value {
+ 21532	        json!({
+ 21533	            "value": value,
+ 21534	            "name": value,
+ 21535	            "description": format!("{value} preset"),
+ 21536	        })
+ 21537	    }
+ 21538	
+ 21539	    #[test]
+ 21540	    fn permission_catalog_parse_preserves_host_options_and_default() {
+ 21541	        let catalog = parse_permission_catalog(json!({
+ 21542	            "options": [preset("read-only"), preset("workspace-write"), preset("danger-full-access"), preset("auto")],
+ 21543	            "defaultOptions": [preset("read-only"), preset("workspace-write"), preset("danger-full-access")],
+ 21544	            "defaultPreset": "workspace-write",
+ 21545	        }))
+ 21546	        .expect("valid permission catalog");
+ 21547	        assert_eq!(catalog.session_options.len(), 4);
+ 21548	        assert_eq!(catalog.default_options.len(), 3);
+ 21549	        assert_eq!(catalog.default_preset, "workspace-write");
+ 21550	        assert_eq!(

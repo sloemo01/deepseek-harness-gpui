@@ -1,0 +1,24 @@
+{"action": "runtime_lock_wait", "existing": "lane=memory-payload-node-attribution\npid=8597\nacquired=2026-11-29T06:04:26Z\n", "utc": "2026-11-29T06:05:14.659575Z"}
+{"action": "runtime_lock_wait", "existing": "lane=settings-chat-effects-popovers\npid=17447\nacquired=2026-11-29T06:11:57Z\n", "utc": "2026-11-29T06:12:09.934679Z"}
+{"action": "runtime_lock_acquired", "owner": "lane=tool-rows-residual\npid=36164\nacquired=2026-11-29T06:12:59.135621Z\n", "utc": "2026-11-29T06:12:59.135884Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet45-runtime/dsh-gpui", "binary_built_at": "2026-11-29T06:01:22.763363+00:00", "launched_at": "2026-11-29T06:12:59.136216Z", "pid": 39841, "utc": "2026-11-29T06:12:59.138288Z"}
+{"action": "backend_ready", "exit": null, "ready": true, "utc": "2026-11-29T06:13:20.890950Z"}
+{"action": "screenshot", "bytes": 1460804, "captured_at": "2026-11-29T06:13:23.067761Z", "file": "screenshots/00-launch.png", "sha256": "7594e529197bf9668586e3abdf27ef0bab89e191176d8a25da8ea3bab4eda196", "utc": "2026-11-29T06:13:23.067878Z"}
+{"action": "window_ids", "output": "381 layer=0 bounds=[\"Y\": 190, \"Height\": 820, \"X\": 160, \"Width\": 1280]", "utc": "2026-11-29T06:13:24.100912Z"}
+{"action": "ready_for_interaction", "pid": 39841, "utc": "2026-11-29T06:13:24.101100Z"}
+{"utc": "2026-11-29T06:13:45.200878Z", "action": "interaction_click_and_screenshot", "click": [240, 555], "file": "screenshots/01-after-session-click.png", "sha256": "96a451969a593339ae4ae80df9387bf2762fa06ea5114e86e074c014ee14cbef", "bytes": 176379}
+{"utc": "2026-11-29T06:14:21.543040Z", "action": "interaction_click_and_screenshot", "click": [240, 555], "file": "screenshots/02-session-selected.png", "sha256": "d61be9f8734e0445f22c07a0a265adada8afaef397348d68592483ea325bd2d5", "bytes": 173664}
+{"utc": "2026-11-29T06:14:34.093438Z", "action": "wait_and_screenshot", "file": "screenshots/03-session-wait.png", "sha256": "3d2eadb9848f379b47721870fa27d2f5f8ed13313f817781abf2263cc1336935", "bytes": 163884}
+{"utc": "2026-11-29T06:15:33.686828Z", "action": "copy_canonical_session_click_and_screenshot", "click": [240, 570], "file": "screenshots/04-after-canonical-copy-select.png", "sha256": "3d2eadb9848f379b47721870fa27d2f5f8ed13313f817781abf2263cc1336935", "bytes": 163884}
+{"utc": "2026-11-29T06:16:05.336089Z", "action": "manual_relaunch_after_canonical_seed", "old_pid": 39841, "pid": 45875, "binary": "/Users/devin/dsh-fleet45-runtime/dsh-gpui"}
+{"utc": "2026-11-29T06:16:17.367578Z", "action": "relaunch_screenshot", "file": "screenshots/05-relaunch-seeded.png", "sha256": "5b6f53202ecb65d207383150cb9802e540c452d846748d9e208d2946d1e9f54d", "bytes": 175203}
+{"utc": "2026-11-29T06:17:05.436843Z", "action": "manual_relaunch_canonical_cwd_seed", "pid": 47200, "old_pid": 45875}
+{"utc": "2026-11-29T06:17:18.003512Z", "action": "manual_relaunch_after_removing_duplicate_project_key", "pid": 47365, "old_pid": 47200}
+{"utc": "2026-11-29T06:17:43.557343Z", "action": "manual_relaunch_after_killing_duplicate_error_process", "pid": 47848}
+{"utc": "2026-11-29T06:17:58.373119Z", "action": "final_seeded_launch_screenshot", "file": "screenshots/06-final-seeded-launch.png", "sha256": "270a3fee6361fd6a740f7041868fcc61a9a42eb3dd7b91a028ee825fbabbac27", "bytes": 173639}
+{"utc": "2026-11-29T06:18:14.698602Z", "action": "choose_workspace_click_screenshot", "click": [720, 587], "file": "screenshots/07-workspace-picker.png", "sha256": "bc3cb003d5c7da29d1041d46f1d448e1ac2531e4f1dadc8de1f71e5d77591361", "bytes": 179551}
+{"utc": "2026-11-29T06:18:30.575072Z", "action": "choose_workspace_corrected_click_screenshot", "click": [720, 565], "file": "screenshots/08-workspace-picker-open.png", "sha256": "fed9a9955f9bab5c22d6736241a07e8a094360752e8c79c628e29497bebc8664", "bytes": 175957}
+{"utc": "2026-11-29T06:18:50.121757Z", "action": "manual_processes_terminated_before_release", "pids": [45875, 47200, 47365, 47848]}
+{"action": "finish_request_seen", "exists": true, "utc": "2026-11-29T06:18:50.280769Z"}
+{"action": "process_tree_finished", "exit": -15, "pid": 39841, "utc": "2026-11-29T06:18:50.550936Z"}
+{"action": "runtime_lock_released", "utc": "2026-11-29T06:18:50.552851Z"}

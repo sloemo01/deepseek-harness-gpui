@@ -1,0 +1,114 @@
+===== rust/crates/api/gateway/src/units/u001/stream_server.rs:440-470
+   440	    }
+   441	
+   442	    heartbeat_cancel.cancel("socket closed");
+   443	    let _ = heartbeat.await;
+   444	    watcher_stop.cancel("socket closed");
+   445	    let _ = peer_watch.await;
+   446	    let active_streams = active
+   447	        .lock()
+   448	        .map(|mut streams| {
+   449	            streams
+   450	                .drain()
+   451	                .map(|(_, stream)| stream)
+   452	                .collect::<Vec<_>>()
+   453	        })
+   454	        .unwrap_or_default();
+   455	    for stream in &active_streams {
+   456	        stream.cancel.cancel("Remote stream socket closed");
+   457	        stream.inbox.fail(RemoteFailure::new(
+   458	            "gateway/cancelled",
+   459	            "Remote stream socket closed",
+   460	        ));
+   461	        stream.done.abort();
+   462	    }
+   463	    for stream in active_streams {
+   464	        let _ = stream.done.await;
+   465	    }
+   466	    drop(outbox);
+   467	    // Give an already queued close frame a bounded opportunity to flush, then
+   468	    // terminate the carrier. A stalled TCP peer must not pin service disposal.
+   469	    let writer_finished =
+   470	        tokio::time::timeout(std::time::Duration::from_millis(1_000), &mut writer_task).await;
+===== rust/apps/web/src/backend.rs:3725-3760
+  3725	            .terminals
+  3726	            .attach(
+  3727	                &session,
+  3728	                &id,
+  3729	                input_receiver,
+  3730	                cancellation.token.clone(),
+  3731	                input_window,
+  3732	            )
+  3733	            .await
+  3734	            .map_err(terminal_failure)?;
+  3735	        Ok(stream! {
+  3736	            let _cancellation = cancellation;
+  3737	            loop {
+  3738	                match attachment.next().await {
+  3739	                    Ok(Some(frame)) => yield encode(frame).map(Some),
+  3740	                    Ok(None) => break,
+  3741	                    Err(error) => {
+  3742	                        yield Err(follower_failure(error));
+  3743	                        break;
+  3744	                    }
+  3745	                }
+  3746	            }
+  3747	            attachment.detach().await;
+  3748	        }
+  3749	        .boxed())
+  3750	    }
+  3751	
+  3752	    async fn workspace_initialize_default(
+  3753	        &self,
+  3754	        signal: dsh_api_gateway::units::u001::types::CancelToken,
+  3755	    ) -> Result<Value, RemoteFailure> {
+  3756	        let lookup_signal = NativeCommandSignal::new();
+  3757	        if signal.is_cancelled() {
+  3758	            if let Some(reason) = signal.reason() {
+  3759	                lookup_signal.abort_with_reason(reason);
+  3760	            } else {
+===== rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:295-338
+   295	impl Render for TerminalBodyView {
+   296	    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+   297	        let p = cx.theme().palette;
+   298	        let state = &self.state;
+   299	        let missing = state.issue == Some(TerminalIssue::MissingTerminal);
+   300	        let mut root = div()
+   301	            .flex()
+   302	            .flex_col()
+   303	            .size_full()
+   304	            .bg(p.alias_bg_base)
+   305	            .pt(px(8.0))
+   306	            .text_size(px(13.0))
+   307	            .text_color(p.alias_label_primary)
+   308	            .font_family(cx.theme().typography.text_family.clone());
+   309	        if missing {
+   310	            return root.child(
+   311	                div()
+   312	                    .flex()
+   313	                    .flex_col()
+   314	                    .flex_1()
+   315	                    .items_center()
+   316	                    .justify_center()
+   317	                    .gap(px(16.0))
+   318	                    .p(px(24.0))
+   319	                    .child(icon("api-outline").size(36.0))
+   320	                    .child(
+   321	                        div()
+   322	                            .text_color(p.alias_label_secondary)
+   323	                            .child(terminal_copy(cx, "missingTerminal", &[])),
+   324	                    )
+   325	                    .child(
+   326	                        Self::button(
+   327	                            "terminal-new-missing",
+   328	                            terminal_copy(cx, "new", &[]),
+   329	                            true,
+   330	                            cx,
+   331	                        )
+   332	                        .on_click(cx.listener(|this, _, _, cx| {
+   333	                            if let Some(callback) = this.on_new {
+   334	                                callback(cx)
+   335	                            }
+   336	                        })),
+   337	                    ),
+   338	            );

@@ -1,0 +1,13 @@
+{
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "central_commit": "028c2cb85",
+  "binary": "/Users/devin/dsh-fleet45-runtime/dsh-gpui",
+  "sha256": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f",
+  "sha256_matches": true,
+  "size_bytes": 58362464,
+  "size_matches": true,
+  "mtime_epoch": 1795932082.6344986,
+  "manifest_mtime": "2026-11-29T06:01:22.634499+00:00",
+  "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+  "verified_at": "2026-11-29T06:12:09.933522Z"
+}

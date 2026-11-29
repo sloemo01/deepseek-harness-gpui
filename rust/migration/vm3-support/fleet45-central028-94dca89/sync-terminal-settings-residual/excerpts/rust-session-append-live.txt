@@ -1,0 +1,10 @@
+  1358	    /// Append one stream-validated live event.
+  1359	    fn append_live(self: &Arc<Self>, entry: SessionWireEvent) -> bool {
+  1360	        let awaiting_first_turn = self.lock().first_prompt_pending_turn;
+  1361	        if entry.event_type == "turn/start" {
+  1362	            self.lock().first_prompt_pending_turn = false;
+  1363	        }
+  1364	        self.event_source
+  1365	            .append(SessionEventLikeEntry::Event(entry.clone()));
+  1366	        self.observe_submission_event(&entry);
+  1367	        awaiting_first_turn != self.lock().first_prompt_pending_turn

@@ -1,0 +1,370 @@
+{
+  "lane": "file-rwe-tools-residual",
+  "status": "fail",
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "central_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+  "binary_sha256": {
+    "dsh": "e3ab2e75bf9c8fe9a5e3835c134476f0238ec1ceb3d524620738c95bd363f73e",
+    "dsh_gpui": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f"
+  },
+  "runtime": {
+    "status": "completed",
+    "lock": "/tmp/dsh45-runtime-lock acquired atomically; no foreign lock removed",
+    "lock_acquired_at": "2026-11-29T06:12:19Z",
+    "host_launch_at": "2026-11-29T06:12:19Z",
+    "host_ready_at": "2026-11-29T06:12:45Z",
+    "turn_settled_at": "2026-11-29T06:12:53Z",
+    "driver_finished_at": "2026-11-29T06:12:59Z",
+    "screenshot_at": null,
+    "screenshot_note": "No GUI screenshot: unary RPC backend validation; presentation checked through exact GPUI card derivation and durable metadata.",
+    "tool_events": {
+      "tool_call": 7,
+      "tool_result": 7,
+      "turn_end": 1
+    },
+    "ordinary_file_effect": "probe.py exactly omega\\nbeta\\ndelta\\n",
+    "confirmations": {
+      "RWE-01": "big.txt read returned FS_TOO_LARGE for 10485761 bytes",
+      "RWE-02": "capped read emitted ordinary line-limit footer instead of Output capped",
+      "RWE-03": "read metadata lacked lang; write/edit metadata lacked diffs",
+      "RWE-04": "system-prompt sections empty",
+      "RWE-08-wire": "write/edit schemas lacked sandbox_permissions and justification"
+    }
+  },
+  "static": {
+    "status": "completed",
+    "source_identity": "production-relevant file-tool/backend/card/composer sources byte-identical to fleet44 candidate; see source-identity-fleet44-vs-candidate.txt",
+    "matrix": [
+      {
+        "check": "binary manifest exact candidate and sha256/mtime",
+        "result": "PASS",
+        "evidence": "binary-verification.txt; manifest candidate_commit and validation_head exactly 94dca89161d346718661593dcac0d0b06be36273; both sha256 values match"
+      },
+      {
+        "check": "relevant Rust source changed since fleet44",
+        "result": "NO CHANGE",
+        "evidence": "source-identity-fleet44-vs-candidate.txt: backend.rs, u107a/mod.rs, window.rs, text.rs, fs-local/local.rs, ui-tool/cards.rs, composer.rs are byte-identical"
+      },
+      {
+        "check": "base read input wire schema",
+        "result": "PASS-static",
+        "evidence": "candidate backend.rs:1793-1800 matches oracle read.ts:78-85 for name/description/file_path/offset/limit"
+      },
+      {
+        "check": "base write/edit input wire schema (unconfined subset)",
+        "result": "PASS-static subset only",
+        "evidence": "candidate backend.rs:1835-1874 matches oracle write.ts:74-85 and edit.ts:86-99 only after removing oracle escalation fields; production oracle is confining, so RWE-08 fails the production wire"
+      },
+      {
+        "check": "sandbox policy/escalation wire and enforcement",
+        "result": "FAIL",
+        "evidence": "RWE-08"
+      },
+      {
+        "check": "file-tool system-prompt guidance",
+        "result": "FAIL",
+        "evidence": "RWE-04"
+      },
+      {
+        "check": "native direct registration and cwd basis",
+        "result": "PASS-static",
+        "evidence": "backend.rs:2053-2075 registers read/write/edit; backend.rs:1708-1713 uses agent header cwd, backend.rs:3116 installs them"
+      },
+      {
+        "check": "canonical structured output paths and before/after mutation values",
+        "result": "PASS-static",
+        "evidence": "u107a/mod.rs:184,230 emit canonical display_path plus before/after; output schema at backend.rs:1842-1874 mirrors oracle mutation-result.ts:15-20"
+      },
+      {
+        "check": "normal successful read/write/edit model-facing result envelope",
+        "result": "PASS-static",
+        "evidence": "backend.rs:1808-1888 render functions mirror oracle formatReadOutput/formatWriteOutput/formatEditOutput for ordinary cases"
+      },
+      {
+        "check": "read byte-cap footer",
+        "result": "FAIL",
+        "evidence": "RWE-02"
+      },
+      {
+        "check": "read of file >=10 MiB",
+        "result": "FAIL",
+        "evidence": "RWE-01"
+      },
+      {
+        "check": "long-line astral-boundary truncation",
+        "result": "FAIL",
+        "evidence": "RWE-07"
+      },
+      {
+        "check": "durable read metadata",
+        "result": "FAIL",
+        "evidence": "RWE-03 lang missing"
+      },
+      {
+        "check": "durable write/edit metadata",
+        "result": "FAIL",
+        "evidence": "RWE-03 computed diffs missing"
+      },
+      {
+        "check": "GPUI client card derivation shape",
+        "result": "PASS-static",
+        "evidence": "u127a/cards.rs:153-224 mirrors oracle diff-card-model.ts:102-118; read metadata shape is supported at cards.rs:227-249; failure is producer metadata"
+      },
+      {
+        "check": "mutation ordering/freshness serialization",
+        "result": "FAIL",
+        "evidence": "RWE-05"
+      },
+      {
+        "check": "session-wide observation ownership",
+        "result": "FAIL",
+        "evidence": "RWE-06"
+      },
+      {
+        "check": "runtime wire/events/results proof",
+        "result": "COMPLETED-with-confirming-failures",
+        "evidence": "runtime-analysis.json: serialized lock acquired 06:12:19Z, host launched 06:12:19Z, ready 06:12:45Z, turn settled 06:12:53Z; 7 tool/call + 7 tool/result events; normal durable file effect passed; runtime confirms RWE-01/02/03/04 and wire-schema aspect of RWE-08"
+      }
+    ]
+  },
+  "defect_count": 8,
+  "defects": [
+    {
+      "id": "RWE-08",
+      "severity": "critical",
+      "fleet44_classification": "new",
+      "fleet45_classification": "residual",
+      "title": "Write/edit bypass the oracle sandbox policy/approval seam and omit escalation wire fields",
+      "areas": [
+        "wire",
+        "results",
+        "durable effects",
+        "safety policy"
+      ],
+      "oracle": [
+        "packages/bundle/base/cordis.patch.yml:551-554 mounts @deepseek-ai/dsh-fs-sandbox in the real base composition",
+        "packages/fs/fs-sandbox/src/index.ts:1-24,47-67,80-88 fences mutations according to session sandbox policy",
+        "packages/fs/tool-fs/src/write.ts:45-55,77-85 advertises sandbox_permissions/justification under a confining backend; write.ts:113-130 resolves/passes policy before mutation",
+        "packages/fs/tool-fs/src/edit.ts:26-38,86-99 and edit.ts:120-147 do the same for edit"
+      ],
+      "candidate": [
+        "rust/apps/dsh/src/desktop_remote.rs:670-680 opens BrowserBackend::open(state_root); permission preset composition is only used for the separate permissionPresets/catalog endpoint at desktop_remote.rs:699-706",
+        "rust/apps/web/src/backend.rs:1766-1777 constructs plain LocalFileSystem directly",
+        "rust/apps/web/src/backend.rs:1835-1874 write/edit parameter schemas contain no sandbox_permissions or justification fields",
+        "rust/apps/web/src/backend.rs:1923-1931 executes FsTool directly with no policy resolution, approval, or sandbox enforcement hook",
+        "rust/apps/web/src/backend.rs:3116,2053-2075 registers these direct native file tools in the integrated backend"
+      ],
+      "reproduction": "Create a session whose workspace is a test directory, then ask write or edit to mutate a harmless probe path in the user home outside that workspace while the session standing mode is workspace-write. Oracle either denies with the shared sandbox marker or requires the advertised escalation/approval flow; candidate accepts the call schema without escalation fields and performs an unfenced host filesystem mutation through plain LocalFileSystem. Not executed because it intentionally writes outside assigned artifact/temp scope.",
+      "static_status": "confirmed-residual",
+      "runtime_evidence": "request/header write/edit schemas contain no sandbox_permissions or justification; see runtime-analysis.json model_wire booleans. Enforcement bypass remains static-only because the outside-workspace mutation probe is intentionally not executed."
+    },
+    {
+      "id": "RWE-01",
+      "severity": "major",
+      "fleet44_classification": "residual",
+      "fleet45_classification": "residual",
+      "title": "Large-file read hard-fails at 10 MiB instead of streaming a bounded window",
+      "areas": [
+        "results",
+        "wire/model-visible result",
+        "durable effects"
+      ],
+      "oracle": [
+        "packages/fs/tool-fs/src/read.ts:17-21 defines streamMinSize=10MiB",
+        "packages/fs/tool-fs/src/read.ts:144-148 streams files whose size is unknown or >= streamMinSize"
+      ],
+      "candidate": [
+        "rust/crates/fs/tool-fs/src/units/u107a/mod.rs:156 calls provider.read_bytes(..., caps.max_file_bytes)",
+        "rust/crates/fs/fs-local/src/local.rs:358-389 returns FS_TOO_LARGE when metadata/content exceeds the max"
+      ],
+      "reproduction": "Create a UTF-8 text file of 10 MiB + 1 byte in the session cwd. Invoke read with file_path set to it, offset=1, limit=1. Oracle streams and returns a one-line bounded read result; candidate returns a tool error containing \"bytes exceeds the 10485760-byte limit\".",
+      "static_status": "confirmed-residual",
+      "runtime_evidence": "big.txt read with offset=1 limit=1 returned FS_TOO_LARGE: 10485761 bytes exceeds the 10485760-byte limit."
+    },
+    {
+      "id": "RWE-02",
+      "severity": "major",
+      "fleet44_classification": "residual",
+      "fleet45_classification": "residual",
+      "title": "Read byte-cap continuation footer is never propagated to the model-facing renderer",
+      "areas": [
+        "results",
+        "wire/model-visible result"
+      ],
+      "oracle": [
+        "packages/fs/tool-fs/src/read.ts:108-120 infers truncatedByBytes from args/result and passes it to formatReadOutput",
+        "packages/fs/tool-fs/src/read-render.ts:175-180 emits \"(Output capped...)\" only for byte truncation"
+      ],
+      "candidate": [
+        "rust/crates/fs/tool-fs/src/units/u107a/window.rs:15-20 production ReadResult has no truncatedByBytes field",
+        "rust/crates/fs/tool-fs/src/units/u107a/window.rs:44-45,67-70 detects byte capping only in a local variable and drops it",
+        "rust/apps/web/src/backend.rs:1813-1822 reconstructs truncated_by_bytes as false when absent",
+        "rust/crates/fs/tool-fs/src/units/u107a/text.rs:245-257 selects the capped footer solely from outcome.truncated_by_bytes"
+      ],
+      "reproduction": "Create a UTF-8 text file whose selected lines exceed 50 KiB but remain below 10 MiB; call read with offset=1 and limit=2000. Oracle emits \"(Output capped. Showing lines ... Use offset=... to continue.)\". Candidate emits the ordinary line-limit footer \"(Showing lines ... of ...)\" because the byte-cap bit is dropped before render.",
+      "static_status": "confirmed-residual",
+      "runtime_evidence": "capped.txt byte-capped at 1248 of 2599 lines but footer was \"(Showing lines 1-1248 of 2599...)\" rather than \"(Output capped...)\"."
+    },
+    {
+      "id": "RWE-03",
+      "severity": "major",
+      "fleet44_classification": "residual",
+      "fleet45_classification": "residual",
+      "title": "Durable presentation metadata omits read lang and write/edit diffs, so settled cards diverge or disappear",
+      "areas": [
+        "durable effects",
+        "presentation",
+        "results"
+      ],
+      "oracle": [
+        "packages/fs/tool-fs/src/read.ts:122-133 persists path/offset/lines/totalLines plus lang",
+        "packages/fs/tool-fs/src/write.ts:104-110 persists operation/path/diffs for updates",
+        "packages/fs/tool-fs/src/edit.ts:114-118 persists path/diffs",
+        "packages/util/code-language/src/index.ts:218-233 owns language hints",
+        "packages/client/ui-tool/src/client/tool/models/diff-card-model.ts:102-118 consumes meta.diffs; settled edit without diffs produces no applied card",
+        "packages/client/ui-tool/src/client/tool/models/read-card-model.ts:49-71,100-118 consumes persisted lines/totalLines/lang"
+      ],
+      "candidate": [
+        "rust/apps/web/src/backend.rs:1898-1915 copies only path/operation/offset/lines/totalLines and never computes lang or diffs",
+        "rust/crates/client/ui-tool/src/units/u127a/cards.rs:153-224 mirrors the oracle client and requires meta.diffs for settled applied diffs",
+        "rust/crates/client/ui-tool/src/units/u127a/cards.rs:227-249 models optional read lang from metadata"
+      ],
+      "reproduction": "Run one update write or one successful edit, then reload/replay the session. Oracle durable tool/result meta contains computed hunk diffs and the diff card shows actual before/after hunks. Candidate meta lacks diffs; edit settles with no diff card and write falls back to the intended create-style diff rather than actual hunks. Read probe.py: oracle meta has lang=\"python\"; candidate meta has no lang, losing syntax highlighting.",
+      "static_status": "confirmed-residual",
+      "runtime_evidence": "read probe.py metadata keys are path/offset/lines/totalLines only (no lang); write metadata keys path/operation only and edit metadata path only (no diffs)."
+    },
+    {
+      "id": "RWE-04",
+      "severity": "major",
+      "fleet44_classification": "residual",
+      "fleet45_classification": "residual",
+      "title": "Integrated direct backend has no read/write/edit system-prompt guidance",
+      "areas": [
+        "wire/model-visible prompt"
+      ],
+      "oracle": [
+        "packages/fs/tool-fs/src/read.ts:68-76 registers guidance to use read instead of cat/sed/head/tail",
+        "packages/fs/tool-fs/src/write.ts:62-72 registers read-before-overwrite/prefer-edit guidance",
+        "packages/fs/tool-fs/src/edit.ts:76-84 registers read-before-edit guidance"
+      ],
+      "candidate": [
+        "rust/apps/web/src/backend.rs:3123-3133 passes TurnCompositionServices::nvidia_nim_with_api_key_resolver",
+        "rust/crates/api/session-controller/src/units/u002/composer.rs:2075-2085 constructs Arc::new(SystemPrompt::new()) with no file-tool sections",
+        "rust/apps/web/src/backend.rs:2053-2075 registers native tools but no prompt-section equivalent",
+        "git grep for TOOL_READ/TOOL_WRITE/TOOL_EDIT or the oracle guidance text in the candidate backend/composer finds no production hit"
+      ],
+      "reproduction": "Inspect or log the composed system prompt for a desktop session exposing read/write/edit. Oracle contains the three scope-aware file-tool guidance sections; candidate contains none. This is model-visible even when schemas otherwise match.",
+      "static_status": "confirmed-residual",
+      "runtime_evidence": "system/message source is {\"kind\":\"system-prompt\",\"sections\":[]} and content count is 0 in the actual model request events."
+    },
+    {
+      "id": "RWE-05",
+      "severity": "major",
+      "fleet44_classification": "residual",
+      "fleet45_classification": "residual",
+      "title": "Filesystem mutation serialization is per-call rather than shared, so guarded mutation ordering can race across calls/agents",
+      "areas": [
+        "durable effects",
+        "results",
+        "concurrency"
+      ],
+      "oracle": [
+        "packages/fs/fs-local/src/index.ts:108-146 keeps a provider-owned per-target lock map and serializes same-target mutations in lexical lock order",
+        "packages/fs/tool-fs/src/read.ts:136-137 documents fail-close guarded mutation semantics relying on in-lock version rechecks"
+      ],
+      "candidate": [
+        "rust/crates/fs/fs-local/src/local.rs:13-18,87-91,160-166,206-212 places the mutation mutex inside each LocalFileSystem provider",
+        "rust/apps/web/src/backend.rs:1766-1777 constructs a new LocalFileSystem inside native_fs_tool for every tool execution",
+        "rust/apps/web/src/backend.rs:1923-1931 invokes that fresh tool/provider per call"
+      ],
+      "reproduction": "Arrange overlapping write/edit calls to the same canonical target from concurrent agents or executions after prior observation. Oracle serializes freshness check plus mutation through the shared provider lock. Candidate constructs independent providers/lock state, so the guarded version check and atomic publish in separate calls are not mutually ordered; a stale mutation can interleave and overwrite a newer observed version instead of deterministically failing closed.",
+      "static_status": "confirmed-residual"
+    },
+    {
+      "id": "RWE-06",
+      "severity": "moderate",
+      "fleet44_classification": "residual",
+      "fleet45_classification": "residual",
+      "title": "Observation state is keyed by agent id rather than the shared session owner",
+      "areas": [
+        "durable effects",
+        "results",
+        "multi-agent correctness"
+      ],
+      "oracle": [
+        "packages/fs/fs-observation-policy/src/index.ts:21-40 keys observation state by actor.agent.session"
+      ],
+      "candidate": [
+        "rust/apps/web/src/backend.rs:1732-1745 keys native observation state by agent.id().as_str()"
+      ],
+      "reproduction": "In one session, observe/read a file in the parent agent and then edit it from a subagent/delegated agent sharing the session (or vice versa). Oracle treats both actors as the same session owner; candidate treats them as distinct observation owners, producing spurious not-observed/stale behavior or missing cross-agent freshness propagation.",
+      "static_status": "confirmed-residual"
+    },
+    {
+      "id": "RWE-07",
+      "severity": "minor",
+      "fleet44_classification": "residual",
+      "fleet45_classification": "residual",
+      "title": "Long-line truncation corrupts an astral character at the 2000 UTF-16-unit boundary",
+      "areas": [
+        "results",
+        "wire/model-visible result"
+      ],
+      "oracle": [
+        "packages/fs/tool-fs/src/read-render.ts:69-70 uses JavaScript substring/length semantics, preserving exact leading UTF-16 units including a lone surrogate when the cut lands inside an astral pair"
+      ],
+      "candidate": [
+        "rust/crates/fs/tool-fs/src/units/u107a/window.rs:53-62 collects UTF-16 units then uses String::from_utf16_lossy, replacing an unpaired surrogate with U+FFFD"
+      ],
+      "reproduction": "Create a line whose 2000th UTF-16 code unit is the high surrogate of an astral character and invoke read. Oracle returns JavaScript substring semantics exactly; candidate emits U+FFFD in the truncated prefix. The edge is rare because the cap is 2000 units, but it is externally visible.",
+      "static_status": "confirmed-residual",
+      "runtime": "completed"
+    }
+  ],
+  "fleet44_overlap": {
+    "fixed": [],
+    "stale": [],
+    "residual": [
+      "RWE-08",
+      "RWE-01",
+      "RWE-02",
+      "RWE-03",
+      "RWE-04",
+      "RWE-05",
+      "RWE-06",
+      "RWE-07"
+    ],
+    "new": []
+  },
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/file-rwe-tools-residual",
+  "artifacts": [
+    "evidence.md",
+    "result.json",
+    "static-analysis.json",
+    "runtime-analysis.json",
+    "runtime-events.jsonl",
+    "runtime-rwe-durable-events.json",
+    "oracle-file-tools-excerpts.txt",
+    "candidate-file-tools-excerpts.txt",
+    "candidate-desktop-remote-excerpt.txt",
+    "source-identity-fleet44-vs-candidate.txt",
+    "binary-verification.txt",
+    "commands.log",
+    "run_locked.sh",
+    "drive_desktop_host.py",
+    "lock-wait.log",
+    "host-stderr.log",
+    "host-stdout.log",
+    "driver-stdout.txt",
+    "driver-stderr.txt"
+  ],
+  "cleanup": {
+    "tmp_roots_removed": true,
+    "artifact_approx_size": "796KiB",
+    "forbidden_payloads_copied": false
+  },
+  "generated_at": "2026-11-29T06:16:29Z",
+  "summary": "FAIL: exact static oracle comparison plus serialized real-NIM desktop-host runtime show all eight fleet44 read/write/edit defects remain residual at 94dca89161d346718661593dcac0d0b06be36273; no fixed, stale, or new defect classifications. Runtime confirmed missing sandbox escalation wire fields, empty file-tool prompt guidance, FS_TOO_LARGE for a 10 MiB+1 read, wrong byte-cap footer, missing lang/diffs metadata, and correct ordinary durable write/read/edit file effects."
+}

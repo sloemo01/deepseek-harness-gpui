@@ -1,0 +1,56 @@
+{
+  "oracle_repo": "/Users/devin/repos/deepseek-harness",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "files": [
+    {
+      "path": "packages/client/ui-conversation/src/client/service.ts",
+      "sha256": "b29e4bd4cfc078913595674680645fc1c41f30007dd81fa1d203437b92525123",
+      "lines": 653,
+      "needle_lines": {
+        "throw new Error('conversation.sendSession: one or more files have not finished uploading')": [
+          255
+        ],
+        "onRetire: (settlement) => {": [
+          297
+        ],
+        "if (this.fileUploadOperations.get(attachment.id)?.controller !== controller) return": [
+          395,
+          414,
+          430
+        ],
+        "await Promise.allSettled([...this.pendingFileUploads])": [
+          197
+        ]
+      }
+    },
+    {
+      "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+      "sha256": "15c941869aa1cf9cf0a98033174514f6de0d05b3c8835c0ad91975e7afd09e4a",
+      "lines": 606,
+      "needle_lines": {
+        "const promptDenied = useAccess('session/prompt') === false": [
+          63
+        ],
+        "const cancelDenied = useAccess('session/cancel') === false": [
+          64
+        ],
+        "if (uploadDenied || locked || machineBusy || (subagent !== null && !continuable)": [
+          248
+        ]
+      }
+    },
+    {
+      "path": "packages/client/ui-conversation/src/client/apply.ts",
+      "sha256": "c6f348c9f78d5d0e786b29c43b591617e7c69625358c679aa6a5ba4462ffe96d",
+      "lines": 594,
+      "needle_lines": {
+        "const ordinary = sessions.binding(sessionId)?.session.getSnapshot().subagent === null": [
+          527
+        ],
+        "const drafts = conversation.createDrafts(sessionId, uploads, ordinary)": [
+          528
+        ]
+      }
+    }
+  ]
+}

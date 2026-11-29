@@ -1,0 +1,22 @@
+{
+  "binary": "/Users/devin/dsh-fleet45-runtime/dsh-gpui",
+  "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+  "binary_verified_at": "2026-11-29T06:05:01Z",
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "last_observed_owner": "lane=tool-rows-residual pid=36164 acquired=2026-11-29T06:12:59.135621Z",
+  "launch_at": "",
+  "launched": false,
+  "lock": "/tmp/dsh45-runtime-lock",
+  "lock_acquired": false,
+  "lock_stolen": false,
+  "nvidia_models_probe": {
+    "finished_at": "2026-11-29T06:14:49.172542Z",
+    "meaning": "endpoint reachability only; no app runtime evidence",
+    "started_at": "2026-11-29T06:14:49.087393Z",
+    "status": 200
+  },
+  "runtime_result": "blocked-lock-contention-static-only",
+  "runtime_state_removed": true,
+  "screenshots": [],
+  "wrapper_terminated_at": "2026-11-29T06:14:34Z"
+}

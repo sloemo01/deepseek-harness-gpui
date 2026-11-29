@@ -1,0 +1,15 @@
+{
+  "oracle_pass": true,
+  "candidate_static_pass": true,
+  "checks": {
+    "desktop_registers_dispatcher_inventory": true,
+    "commands_list_dispatcher_implemented": true,
+    "backend_test_exact_oracle_catalog": true,
+    "actual_registration_literals_match_oracle": true,
+    "runtime_sorts_by_name": true,
+    "wire_omits_absent_optional_fields": true,
+    "gpui_calls_commands_list": true,
+    "host_returns_404_only_for_unregistered_endpoint": true,
+    "unary_client_surfaces_non_success_http": true
+  }
+}

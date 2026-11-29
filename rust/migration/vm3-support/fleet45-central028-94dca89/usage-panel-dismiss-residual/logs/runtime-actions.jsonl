@@ -1,0 +1,335 @@
+{"action": "seeded_runtime", "output": "{\"session_id\": \"session-11111111-2222-4333-8444-555555555555\", \"session_file\": \"/tmp/dsh45-usage-panel-runtime/home/profiles/desktop/desktop-backend/sessions/--private-tmp-dsh45-usage-panel-runtime-workspace--/session-11111111-2222-4333-8444-555555555555/session.v4.jsonl.zstd\", \"workspace\": \"/private/tmp/dsh45-usage-panel-runtime/workspace\"}", "utc": "2026-11-29T06:08:19.308099Z"}
+{"action": "seeded_runtime", "output": "{\"session_id\": \"session-11111111-2222-4333-8444-555555555555\", \"session_file\": \"/tmp/dsh45-usage-panel-runtime/home/profiles/desktop/desktop-backend/sessions/--private-tmp-dsh45-usage-panel-runtime-workspace--/session-11111111-2222-4333-8444-555555555555/session.v4.jsonl.zstd\", \"workspace\": \"/private/tmp/dsh45-usage-panel-runtime/workspace\"}", "preseeded_selection": "session-11111111-2222-4333-8444-555555555555", "utc": "2026-11-29T06:16:48.908832Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:30.599742Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:30.843489Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:31.084194Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:31.323609Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:31.565466Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:31.808936Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:32.049807Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:32.292180Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:32.533280Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:32.777285Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:33.020208Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:33.262141Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:33.503274Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:33.744943Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:33.983654Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:34.224523Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:34.470885Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:34.713723Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:34.953188Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:35.197733Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:35.440932Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:35.686200Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:35.928949Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:36.170107Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:36.415591Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:37.297486Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:37.541912Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:37.782996Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:38.025546Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:38.272280Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:38.691961Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=49866\nacquired_at=2026-11-29T06:20:56.282344Z\n", "utc": "2026-11-29T06:21:38.931921Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:39.185552Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:39.460165Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:39.739851Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:40.038089Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:40.294097Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:40.541633Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:40.816653Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:41.066366Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:41.313095Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:41.579093Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:41.845418Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:42.096857Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:42.340851Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:42.582614Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:42.858498Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:43.105842Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:43.347941Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:43.597974Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:43.842321Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:44.085311Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:44.330520Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:44.569579Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:44.814364Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:45.058272Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:45.304103Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:45.546015Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:45.790456Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:46.031810Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:46.271941Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:46.512773Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:46.754655Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:46.995898Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:47.238680Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:47.483064Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:47.719813Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:47.961506Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:48.202697Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:48.447314Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:48.687482Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:48.924940Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:49.170988Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:49.415791Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:49.667654Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:49.925833Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:50.178868Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:50.425065Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:50.670899Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:50.926456Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:51.177643Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:51.433306Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:51.679112Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:51.930539Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:52.179698Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:52.440335Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:52.690596Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:52.936721Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:53.181154Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:53.427447Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:53.676501Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:53.923202Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:54.166955Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:54.418635Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:54.669304Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:54.916973Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:55.170030Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:55.415894Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:55.653505Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:55.892042Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:56.134451Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:56.377102Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:56.619914Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:56.861828Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:57.103149Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:57.344349Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:57.586299Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:57.828361Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:58.069100Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:58.312700Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:58.554883Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:58.795860Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:59.038619Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:59.279058Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:59.530271Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:21:59.772886Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:00.026353Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:00.275084Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:00.514987Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:00.758768Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:01.000174Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:01.247925Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:01.493590Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:01.736282Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:01.979126Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:02.229795Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:02.473487Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:02.715731Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:02.959104Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:03.205498Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:03.442861Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:03.685630Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:03.931604Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:04.175279Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:04.418401Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:04.662146Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:04.904726Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:05.144253Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:05.393308Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:05.642188Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:07.331142Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:07.579518Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:07.823614Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:08.076218Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:08.321291Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:08.569221Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:08.816264Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:09.062733Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:09.311612Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:09.561198Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:09.797715Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:10.042198Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:10.293432Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:10.547849Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:10.783056Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:11.036472Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:11.278219Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:11.520119Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:11.761715Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:12.008844Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:12.254094Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:12.498600Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:12.740493Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:12.984924Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:13.226524Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:13.467943Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:13.711756Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:13.952755Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:14.201188Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:14.453579Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:14.699947Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:14.944871Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:15.193052Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:15.438918Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:15.682581Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:15.923305Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:16.169328Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:16.407097Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:16.659141Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:16.899531Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:17.142316Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:17.383005Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:17.625091Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:17.872256Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:18.112900Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:18.356340Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:18.610477Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:18.855899Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n", "utc": "2026-11-29T06:22:19.094927Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:19.368415Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:19.632137Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:19.886688Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:20.155929Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:20.408572Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:20.676834Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:20.928753Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:21.214449Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:21.460095Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:21.733277Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:22.002290Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:22.257135Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:22.505013Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:22.750076Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:23.000587Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:23.249286Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:23.489234Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:23.732965Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:23.976475Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:24.218693Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:24.474629Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:24.720997Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:24.959536Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:25.203915Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:25.448051Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:25.699959Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:25.945393Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:26.191290Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:26.434485Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:26.681048Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:26.921888Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:27.166309Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:27.407032Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:27.656742Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:27.903266Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:28.145451Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:28.389481Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:28.635349Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:28.874567Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:29.120108Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:29.369888Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:29.607599Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:29.857190Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:30.100267Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:30.344049Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:30.591234Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:30.835066Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:31.079150Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:31.328038Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:31.570018Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:31.816309Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:32.061501Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:32.302722Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:32.554148Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:32.800288Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:33.047866Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:33.288082Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:33.528328Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:33.769788Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:34.012817Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:34.254297Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:34.500549Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:34.741640Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:34.986677Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:35.231375Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:35.470248Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:35.715438Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:35.958765Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:36.199517Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:36.444469Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:36.688145Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:36.931563Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:37.180500Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:37.433403Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:37.683312Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:37.930338Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:38.172250Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:38.421420Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:38.663850Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:38.911236Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:39.155820Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:39.410691Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:39.657933Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:39.909742Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:40.156614Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:40.396895Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:40.634096Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:40.871246Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:41.110577Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:41.360738Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:41.605669Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:41.840952Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:42.088387Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:42.332353Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:42.577955Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:42.818870Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:43.059907Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:43.316983Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:43.573454Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:43.816483Z"}
+{"action": "runtime_lock_blocked", "owner": "lane=thinking-rows-residual pid=50545 acquired=2026-11-29T06:22:19.123053Z\n", "utc": "2026-11-29T06:22:44.055720Z"}
+{"action": "runtime_lock_acquired", "pid": 51232, "utc": "2026-11-29T06:22:44.300276Z"}
+2026-11-29T06:23:14Z runtime_lock_acquired holder=51232
+{"action": "binary_verification", "binaries": {"dsh": {"expected_mtime": "2026-11-29T06:01:22.555485+00:00", "expected_sha256": "e3ab2e75bf9c8fe9a5e3835c134476f0238ec1ceb3d524620738c95bd363f73e", "expected_size": 59586688, "mtime_epoch": 1795932082.5554848, "mtime_local": "2026-11-28T22:01:22.555485", "path": "/Users/devin/dsh-fleet45-runtime/dsh", "sha256": "e3ab2e75bf9c8fe9a5e3835c134476f0238ec1ceb3d524620738c95bd363f73e", "sha256_match": true, "size": 59586688, "size_match": true}, "dsh-gpui": {"expected_mtime": "2026-11-29T06:01:22.634499+00:00", "expected_sha256": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f", "expected_size": 58362464, "mtime_epoch": 1795932082.6344986, "mtime_local": "2026-11-28T22:01:22.634499", "path": "/Users/devin/dsh-fleet45-runtime/dsh-gpui", "sha256": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f", "sha256_match": true, "size": 58362464, "size_match": true}}, "binary_built_at": "2026-11-29T06:01:22.763363+00:00", "candidate_match": true, "manifest_candidate_commit": "94dca89161d346718661593dcac0d0b06be36273", "ok": true, "required_candidate_commit": "94dca89161d346718661593dcac0d0b06be36273", "utc": "2026-11-29T06:23:14.718818Z", "verified_at": "2026-11-29T06:23:14.673484Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet45-runtime/dsh-gpui", "binary_built_at": "2026-11-29T06:01:22.763363+00:00", "launched_at": "2026-11-29T06:23:14.719043Z", "pid": 52050, "utc": "2026-11-29T06:23:14.720959Z"}
+{"action": "status", "alive": true, "backend_ready": true, "checked_at": "2026-11-29T06:23:25.769118Z", "pid": 52050, "utc": "2026-11-29T06:23:25.769408Z"}
+{"action": "window_metrics", "captured_at": "2026-11-29T06:23:32.045617Z", "h": 820, "utc": "2026-11-29T06:23:32.046086Z", "w": 1280, "x": 160, "y": 190}
+{"action": "screenshot", "bytes": 78364, "captured_at": "2026-11-29T06:23:32.324438Z", "file": "screenshots/00-initial-session.png", "mode": "window-481", "sha256": "88390b6fa14a6e3f2112da0374462c8308b3ffdc84f1cc01014c06bb2617cf1b", "utc": "2026-11-29T06:23:32.324745Z", "window": {"h": "820", "id": "481", "owner": "dsh-gpui", "pid": "52050", "raw": "481|52050|dsh-gpui|160|190|1280|820", "w": "1280", "x": "160", "y": "190"}}
+{"action": "screenshot", "bytes": 78364, "captured_at": "2026-11-29T06:23:43.266039Z", "file": "screenshots/01-after-select.png", "mode": "window-481", "sha256": "88390b6fa14a6e3f2112da0374462c8308b3ffdc84f1cc01014c06bb2617cf1b", "utc": "2026-11-29T06:23:43.266291Z", "window": {"h": "820", "id": "481", "owner": "dsh-gpui", "pid": "52050", "raw": "481|52050|dsh-gpui|160|190|1280|820", "w": "1280", "x": "160", "y": "190"}}
+{"action": "click", "utc": "2026-11-29T06:23:51.498619Z", "x": 250.0, "y": 535.0}
+{"action": "screenshot", "bytes": 62322, "captured_at": "2026-11-29T06:23:53.953898Z", "file": "screenshots/01-after-select.png", "mode": "window-481", "sha256": "2328bd6c5cc45ffa28300b62d16d5dfd380f5602a07f09dc95022022f457b577", "utc": "2026-11-29T06:23:53.954360Z", "window": {"h": "820", "id": "481", "owner": "dsh-gpui", "pid": "52050", "raw": "481|52050|dsh-gpui|160|190|1280|820", "w": "1280", "x": "160", "y": "190"}}
+{"action": "screenshot", "bytes": 62322, "captured_at": "2026-11-29T06:24:08.287790Z", "file": "screenshots/02-after-wait.png", "mode": "window-481", "sha256": "2328bd6c5cc45ffa28300b62d16d5dfd380f5602a07f09dc95022022f457b577", "utc": "2026-11-29T06:24:08.288174Z", "window": {"h": "820", "id": "481", "owner": "dsh-gpui", "pid": "52050", "raw": "481|52050|dsh-gpui|160|190|1280|820", "w": "1280", "x": "160", "y": "190"}}
+{"action": "binary_verification", "binaries": {"dsh": {"expected_mtime": "2026-11-29T06:01:22.555485+00:00", "expected_sha256": "e3ab2e75bf9c8fe9a5e3835c134476f0238ec1ceb3d524620738c95bd363f73e", "expected_size": 59586688, "mtime_epoch": 1795932082.5554848, "mtime_local": "2026-11-28T22:01:22.555485", "path": "/Users/devin/dsh-fleet45-runtime/dsh", "sha256": "e3ab2e75bf9c8fe9a5e3835c134476f0238ec1ceb3d524620738c95bd363f73e", "sha256_match": true, "size": 59586688, "size_match": true}, "dsh-gpui": {"expected_mtime": "2026-11-29T06:01:22.634499+00:00", "expected_sha256": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f", "expected_size": 58362464, "mtime_epoch": 1795932082.6344986, "mtime_local": "2026-11-28T22:01:22.634499", "path": "/Users/devin/dsh-fleet45-runtime/dsh-gpui", "sha256": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f", "sha256_match": true, "size": 58362464, "size_match": true}}, "binary_built_at": "2026-11-29T06:01:22.763363+00:00", "candidate_match": true, "manifest_candidate_commit": "94dca89161d346718661593dcac0d0b06be36273", "ok": true, "required_candidate_commit": "94dca89161d346718661593dcac0d0b06be36273", "utc": "2026-11-29T06:25:31.086192Z", "verified_at": "2026-11-29T06:25:31.035102Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet45-runtime/dsh-gpui", "binary_built_at": "2026-11-29T06:01:22.763363+00:00", "launched_at": "2026-11-29T06:25:31.086558Z", "pid": 57023, "utc": "2026-11-29T06:25:31.088363Z"}
+{"action": "status", "alive": true, "backend_ready": false, "checked_at": "2026-11-29T06:25:44.644296Z", "pid": 57023, "utc": "2026-11-29T06:25:44.644513Z"}
+{"action": "activate", "pid": 57023, "utc": "2026-11-29T06:25:44.696903Z"}
+{"action": "screenshot", "bytes": 72149, "captured_at": "2026-11-29T06:25:46.292365Z", "file": "screenshots/03-relaunch-runtime.png", "mode": "window-494", "sha256": "df28a1cd798ba65a4646b7edc15cac4f8ae7577c0f514593af4a0783ae50ebb9", "utc": "2026-11-29T06:25:46.293201Z", "window": {"h": "820", "id": "494", "owner": "dsh-gpui", "pid": "57023", "raw": "494|57023|dsh-gpui|160|190|1280|820", "w": "1280", "x": "160", "y": "190"}}
+{"action": "status", "alive": true, "backend_ready": true, "checked_at": "2026-11-29T06:25:58.171163Z", "pid": 57023, "utc": "2026-11-29T06:25:58.171470Z"}
+{"action": "screenshot", "bytes": 74790, "captured_at": "2026-11-29T06:25:58.486649Z", "file": "screenshots/04-relaunch-ready.png", "mode": "window-494", "sha256": "361bbf0115b825e1d56f9f37846d734c757837dc227e5dae9b17acfdb3f006b2", "utc": "2026-11-29T06:25:58.487080Z", "window": {"h": "820", "id": "494", "owner": "dsh-gpui", "pid": "57023", "raw": "494|57023|dsh-gpui|160|190|1280|820", "w": "1280", "x": "160", "y": "190"}}
+{"action": "click", "utc": "2026-11-29T06:26:07.191376Z", "x": 250.0, "y": 535.0}
+{"action": "screenshot", "bytes": 62322, "captured_at": "2026-11-29T06:26:11.662028Z", "file": "screenshots/05-after-select-correct-runtime.png", "mode": "window-494", "sha256": "2328bd6c5cc45ffa28300b62d16d5dfd380f5602a07f09dc95022022f457b577", "utc": "2026-11-29T06:26:11.662283Z", "window": {"h": "820", "id": "494", "owner": "dsh-gpui", "pid": "57023", "raw": "494|57023|dsh-gpui|160|190|1280|820", "w": "1280", "x": "160", "y": "190"}}
+{"action": "binary_verification", "binaries": {"dsh": {"expected_mtime": "2026-11-29T06:01:22.555485+00:00", "expected_sha256": "e3ab2e75bf9c8fe9a5e3835c134476f0238ec1ceb3d524620738c95bd363f73e", "expected_size": 59586688, "mtime_epoch": 1795932082.5554848, "mtime_local": "2026-11-28T22:01:22.555485", "path": "/Users/devin/dsh-fleet45-runtime/dsh", "sha256": "e3ab2e75bf9c8fe9a5e3835c134476f0238ec1ceb3d524620738c95bd363f73e", "sha256_match": true, "size": 59586688, "size_match": true}, "dsh-gpui": {"expected_mtime": "2026-11-29T06:01:22.634499+00:00", "expected_sha256": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f", "expected_size": 58362464, "mtime_epoch": 1795932082.6344986, "mtime_local": "2026-11-28T22:01:22.634499", "path": "/Users/devin/dsh-fleet45-runtime/dsh-gpui", "sha256": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f", "sha256_match": true, "size": 58362464, "size_match": true}}, "binary_built_at": "2026-11-29T06:01:22.763363+00:00", "candidate_match": true, "manifest_candidate_commit": "94dca89161d346718661593dcac0d0b06be36273", "ok": true, "required_candidate_commit": "94dca89161d346718661593dcac0d0b06be36273", "utc": "2026-11-29T06:26:22.460435Z", "verified_at": "2026-11-29T06:26:22.407421Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet45-runtime/dsh-gpui", "binary_built_at": "2026-11-29T06:01:22.763363+00:00", "launched_at": "2026-11-29T06:26:22.460696Z", "pid": 58853, "utc": "2026-11-29T06:26:22.462075Z"}
+{"action": "status", "alive": true, "backend_ready": true, "checked_at": "2026-11-29T06:26:43.228195Z", "pid": 58853, "utc": "2026-11-29T06:26:43.228442Z"}
+{"action": "activate", "pid": 58853, "utc": "2026-11-29T06:26:43.260541Z"}
+{"action": "screenshot", "bytes": 74790, "captured_at": "2026-11-29T06:26:44.165201Z", "file": "screenshots/06-live-boot.png", "mode": "window-505", "sha256": "361bbf0115b825e1d56f9f37846d734c757837dc227e5dae9b17acfdb3f006b2", "utc": "2026-11-29T06:26:44.165514Z", "window": {"h": "820", "id": "505", "owner": "dsh-gpui", "pid": "58853", "raw": "505|58853|dsh-gpui|160|190|1280|820", "w": "1280", "x": "160", "y": "190"}}
+{"action": "click", "utc": "2026-11-29T06:26:48.338450Z", "x": 760.0, "y": 605.0}
+{"action": "type", "text": "Reply with exactly OK.", "utc": "2026-11-29T06:26:48.845666Z"}
+{"action": "screenshot", "bytes": 76865, "captured_at": "2026-11-29T06:26:49.279943Z", "file": "screenshots/07-prompttyped.png", "mode": "window-505", "sha256": "6eedba5e2dff936f95ab4c3e8a253c574dfc2f323060d81673d688a584ee2a03", "utc": "2026-11-29T06:26:49.280282Z", "window": {"h": "820", "id": "505", "owner": "dsh-gpui", "pid": "58853", "raw": "505|58853|dsh-gpui|160|190|1280|820", "w": "1280", "x": "160", "y": "190"}}
+{"action": "key", "code": 36, "mods": [], "utc": "2026-11-29T06:26:49.314824Z"}
+{"action": "screenshot", "bytes": 76865, "captured_at": "2026-11-29T06:26:54.712565Z", "file": "screenshots/08-after-submit-5s.png", "mode": "window-505", "sha256": "6eedba5e2dff936f95ab4c3e8a253c574dfc2f323060d81673d688a584ee2a03", "utc": "2026-11-29T06:26:54.713217Z", "window": {"h": "820", "id": "505", "owner": "dsh-gpui", "pid": "58853", "raw": "505|58853|dsh-gpui|160|190|1280|820", "w": "1280", "x": "160", "y": "190"}}
+{"action": "click", "utc": "2026-11-29T06:27:06.447466Z", "x": 1160.0, "y": 672.0}
+{"action": "screenshot", "bytes": 97538, "captured_at": "2026-11-29T06:27:08.107287Z", "file": "screenshots/09-model-picker.png", "mode": "window-505", "sha256": "410e7c464d6b9d4cf1d45cc9cc0a3e234685e880d0b9861f4f4337acc3fd16d6", "utc": "2026-11-29T06:27:08.107614Z", "window": {"h": "820", "id": "505", "owner": "dsh-gpui", "pid": "58853", "raw": "505|58853|dsh-gpui|160|190|1280|820", "w": "1280", "x": "160", "y": "190"}}
+{"action": "click", "utc": "2026-11-29T06:27:41.185263Z", "x": 1097.0, "y": 600.0}
+{"action": "click", "utc": "2026-11-29T06:27:41.798699Z", "x": 910.0, "y": 638.0}
+{"action": "key", "code": 9, "mods": ["8"], "utc": "2026-11-29T06:27:42.290116Z"}
+{"action": "screenshot", "bytes": 78390, "captured_at": "2026-11-29T06:27:43.177541Z", "file": "screenshots/10-after-paste.png", "mode": "window-505", "sha256": "d5587a99c60d8967f7e38bb46a44f802171065a77dd37e6e50a4d2437b7fda89", "utc": "2026-11-29T06:27:43.177904Z", "window": {"h": "820", "id": "505", "owner": "dsh-gpui", "pid": "58853", "raw": "505|58853|dsh-gpui|160|190|1280|820", "w": "1280", "x": "160", "y": "190"}}
+{"action": "click", "utc": "2026-11-29T06:27:48.369590Z", "x": 910.0, "y": 638.0}
+{"action": "key", "code": 9, "mods": ["command down"], "utc": "2026-11-29T06:27:48.773144Z"}
+{"action": "screenshot", "bytes": 76018, "captured_at": "2026-11-29T06:27:49.660313Z", "file": "screenshots/10-after-paste.png", "mode": "window-505", "sha256": "151b9af111978b5ba11b8284c77e551a5c9456536a211ab386dd295d41c37b7a", "utc": "2026-11-29T06:27:49.660635Z", "window": {"h": "820", "id": "505", "owner": "dsh-gpui", "pid": "58853", "raw": "505|58853|dsh-gpui|160|190|1280|820", "w": "1280", "x": "160", "y": "190"}}
+{"action": "key", "code": 36, "mods": [], "utc": "2026-11-29T06:28:09.937759Z"}
+{"action": "screenshot", "bytes": 66016, "captured_at": "2026-11-29T06:28:18.332175Z", "file": "screenshots/11-turn-8s.png", "mode": "window-505", "sha256": "3705fc9445f84cf13af6325d3bb2c2f5cdfdd0fabf81f9bdb8865d286535a482", "utc": "2026-11-29T06:28:18.332612Z", "window": {"h": "820", "id": "505", "owner": "dsh-gpui", "pid": "58853", "raw": "505|58853|dsh-gpui|160|190|1280|820", "w": "1280", "x": "160", "y": "190"}}
+{"action": "screenshot", "bytes": 66098, "captured_at": "2026-11-29T06:28:55.485037Z", "file": "screenshots/12-turn-16s.png", "mode": "window-505", "sha256": "5d6a0e3c2afbbb7b0d0038bc6396bc65089c5688224797ec2b4885031958a7c1", "utc": "2026-11-29T06:28:55.485390Z", "window": {"h": "820", "id": "505", "owner": "dsh-gpui", "pid": "58853", "raw": "505|58853|dsh-gpui|160|190|1280|820", "w": "1280", "x": "160", "y": "190"}}
+{"action": "cleanup", "finished_at": "2026-11-29T06:31:01.349196Z", "runtime_state_removed": true, "utc": "2026-11-29T06:31:01.349527Z"}

@@ -1,0 +1,47 @@
+# exact candidate 94dca89161d346718661593dcac0d0b06be36273:rust/crates/shell/shell-env/src/units/u114a/mod.rs
+# obtained with git show; line numbers are file line numbers
+--- lines 334,377
+   334	    pub fn collect(&self, facts: &ExecutionFacts<'_>) -> Result<ManagedEnvironment, ShellEnvError> {
+   335	        let contributions = self
+   336	            .contributors
+   337	            .lock()
+   338	            .expect("shell environment registry")
+   339	            .clone();
+   340	        let mut values = ManagedEnvironment::from([
+   341	            (DSH_HOME_ENV.into(), self.home.as_os_str().into()),
+   342	            (DSH_SHELL_KEY.into(), "1".into()),
+   343	        ]);
+   344	        if let Some(session_id) = facts.session_id {
+   345	            values.insert(DSH_SESSION_ID_KEY.into(), session_id.into());
+   346	        }
+   347	        if let Some(profile) = &facts.profile {
+   348	            values.insert(DSH_PROFILE_KEY.into(), profile.name.into());
+   349	            values.insert(
+   350	                DSH_PROFILE_DIR_KEY.into(),
+   351	                profile.directory.as_os_str().into(),
+   352	            );
+   353	            let install_dir = profile
+   354	                .install_anchor
+   355	                .parent()
+   356	                .filter(|path| !path.as_os_str().is_empty())
+   357	                .unwrap_or(Path::new("."));
+   358	            values.insert(DSH_INSTALL_DIR_KEY.into(), install_dir.as_os_str().into());
+   359	        }
+   360	        if let Some(node) = facts.node_executable {
+   361	            values.insert(DSH_NODE_EXECUTABLE_KEY.into(), node.as_os_str().into());
+   362	        }
+   363	        for (name, contribution) in contributions {
+   364	            for (key, value) in contribution.resolver.resolve(facts) {
+   365	                if !contribution.variables.contains_key(&key) {
+   366	                    return Err(ShellEnvError::new(
+   367	                        format!(
+   368	                            "bash env contributor \"{name}\" returned undeclared key \"{key}\""
+   369	                        ),
+   370	                        ShellEnvErrorCode::ContributionInvalid,
+   371	                    ));
+   372	                }
+   373	                values.insert(OsString::from(key), value.into());
+   374	            }
+   375	        }
+   376	        Ok(values)
+   377	    }

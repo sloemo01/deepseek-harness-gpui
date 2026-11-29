@@ -1,0 +1,51 @@
+# Exact command provenance (representative reproducible commands; artifact scripts contain full runtime implementation)
+# All times UTC.
+
+2026-11-29T06:02:04Z
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/commands-compact-export-feedback-residual
+cat /Users/devin/dsh-fleet45-runtime/build-manifest.json
+
+2026-11-29T06:02:05Z
+shasum -a 256 /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+stat -f '%N %m %z %Sm' /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+
+2026-11-29T06:02:04Z..06:04:30Z
+cd /Users/devin/repos/deepseek-harness-gpui
+git cat-file -t 94dca89161d346718661593dcac0d0b06be36273
+git show --no-patch --format='%H %ci %s' 94dca89161d346718661593dcac0d0b06be36273
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/command_handlers.rs
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/feedback/command-feedback/src/units/u004c/mod.rs
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/session-query/session-log-export/src/units/u030b/archive.rs
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/session-query/session-log-export/src/units/u030b/routes.rs
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/session-query/session-log-export/src/units/u030b/client.rs
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-commands/src/units/u144b/surface.rs
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/api/session-controller/src/units/u003/session.rs
+git diff 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs
+git rev-parse 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:<relevant-path> / 94dca89161d346718661593dcac0d0b06be36273:<relevant-path>  # through the recorded Python blob comparison
+git grep -n -E 'execute_compact|CommandCompact|command/executed|feedback/record|append_session_event\("feedback"|zip_route_response|markdown_route_response|session_log_zip_entries' 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps rust/crates
+
+cd /Users/devin/repos/deepseek-harness
+git rev-parse HEAD
+nl -ba packages/compaction/command-compact/src/index.ts
+nl -ba packages/feedback/command-feedback/src/index.ts
+nl -ba packages/identity/anonymous-user-id/src/index.ts
+nl -ba packages/client/ui-commands/src/client/service.ts
+nl -ba packages/session-query/session-log-export/src/index.ts
+nl -ba packages/session-query/session-log-export/src/client/index.ts
+nl -ba packages/session-query/session-log-export/src/client/controller.ts
+nl -ba packages/session-query/session-log-export/src/archive.ts
+nl -ba packages/core/session/src/types.ts
+
+2026-11-29T06:11:16Z
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/commands-compact-export-feedback-residual/run_when_lock_free.sh
+# when lock is acquired this invokes:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/commands-compact-export-feedback-residual/validate_runtime.py
+# validate_runtime.py posix-spawns:
+/Users/devin/dsh-fleet45-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh45-cef-residual-<random>/project
+# then performs authenticated HTTP unary session/create, commands/execute, session/events and raw HEAD/GET /api/session.export measurements; see runtime-evidence.jsonl when present.
+
+# completion audit
+python3 -m json.tool result.json >/dev/null && python3 -m json.tool defects.json >/dev/null && python3 -m json.tool pass-fail-matrix.json >/dev/null
+find artifact -type f -size +1M -print  # no output

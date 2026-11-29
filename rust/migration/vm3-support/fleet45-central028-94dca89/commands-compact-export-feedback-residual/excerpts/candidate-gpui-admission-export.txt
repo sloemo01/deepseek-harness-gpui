@@ -1,0 +1,281 @@
+### gpui submit dispatch
+  4868	                }
+  4869	                InputBarEvent::Submit { draft, mode, .. } => {
+  4870	                    let trimmed = draft.trim();
+  4871	                    if this.execute_claimed_command(trimmed.to_owned(), cx) {
+  4872	                        return;
+  4873	                    }
+  4874	                    let command = trimmed
+  4875	                        .strip_prefix('/')
+  4876	                        .and_then(|line| line.split_whitespace().next())
+  4877	                        .and_then(|name| {
+  4878	                            let session_id = this.runtime.read(cx).active_session_id.clone()?;
+  4879	                            this.command_catalog
+  4880	                                .get(session_id.as_str())
+  4881	                                .and_then(|commands| resolve_native_command(name, commands))
+  4882	                                .cloned()
+  4883	                        });
+  4884	                    if let Some(command) = command {
+  4885	                        let bare = trimmed.find(char::is_whitespace).is_none();
+  4886	                        if bare && command.input.is_none() {
+  4887	                            if !this.composer_attachment_ids.is_empty() {
+  4888	                                let text = cx
+  4889	                                    .t(ns::CONVERSATION, "command.attachmentsUnsupported")
+  4890	                                    .to_string();
+  4891	                                this.runtime.update(cx, |runtime, cx| {
+  4892	                                    runtime.error = Some(text);
+  4893	                                    cx.notify();
+  4894	                                });
+  4895	                                return;
+  4896	                            }
+  4897	                            this.execute_command_line(format!("/{}", command.name), true, cx);
+  4898	                            return;
+  4899	                        }
+  4900	                    }
+  4901	                    this.submit_composer_admission(draft.clone(), *mode, cx);
+  4902	                }
+### gpui claimed command path
+ 12283	    fn execute_claimed_command(&mut self, line: String, cx: &mut Context<Self>) -> bool {
+ 12284	        let trimmed = line.trim();
+ 12285	        if !trimmed.starts_with('/') {
+ 12286	            return false;
+ 12287	        }
+ 12288	        let separator = trimmed.find(char::is_whitespace);
+ 12289	        let token = separator.map_or(trimmed, |index| &trimmed[..index]);
+ 12290	        let typed_name = &token[1..];
+ 12291	        if typed_name.is_empty() {
+ 12292	            return false;
+ 12293	        }
+ 12294	        let (client, session_id, claim) = {
+ 12295	            let runtime = self.runtime.read(cx);
+ 12296	            let Some(session_id) = runtime.active_session_id.clone() else {
+ 12297	                return false;
+ 12298	            };
+ 12299	            let Some(claim) = runtime.session_client.as_ref().and_then(|client| {
+ 12300	                self.command_catalog
+ 12301	                    .get(session_id.as_str())
+ 12302	                    .and_then(|commands| resolve_native_command(typed_name, commands))
+ 12303	                    .cloned()
+ 12304	                    .map(|claim| (client.clone(), claim))
+ 12305	            }) else {
+ 12306	                return false;
+ 12307	            };
+ 12308	            (claim.0, session_id, claim.1)
+ 12309	        };
+ 12310	        if claim.input.is_none() {
+ 12311	            return false;
+ 12312	        }
+ 12313	        let accepts_attachments = claim.input.as_ref().is_some_and(|input| input.attachments);
+ 12314	        if !accepts_attachments && !self.composer_attachment_ids.is_empty() {
+ 12315	            let text = cx
+ 12316	                .t(ns::CONVERSATION, "command.attachmentsUnsupported")
+ 12317	                .to_string();
+ 12318	            self.runtime.update(cx, |runtime, cx| {
+ 12319	                runtime.error = Some(text);
+ 12320	                cx.notify();
+ 12321	            });
+ 12322	            return true;
+ 12323	        }
+ 12324	        let args = separator
+ 12325	            .map(|index| trimmed[index..].trim_start())
+ 12326	            .unwrap_or("");
+ 12327	        let line = if args.is_empty() {
+ 12328	            format!("/{} ", claim.name)
+ 12329	        } else {
+ 12330	            format!("/{} {}", claim.name, args)
+ 12331	        };
+ 12332	        let submitted_draft = trimmed.to_owned();
+ 12333	        let attachment_ids = self.composer_attachment_ids.clone();
+ 12334	        let submitted_attachment_ids = attachment_ids.clone();
+ 12335	        let controller = self.composer_controller.clone();
+ 12336	        cx.spawn(async move |this, cx| {
+ 12337	            let serialized = if attachment_ids.is_empty() {
+ 12338	                Ok(Vec::new())
+ 12339	            } else if let Some(controller) = controller {
+ 12340	                controller
+ 12341	                    .serialize_draft_attachments(&attachment_ids)
+ 12342	                    .await
+ 12343	                    .map(|result| {
+ 12344	                        result
+ 12345	                            .attachments
+ 12346	                            .into_iter()
+ 12347	                            .map(|attachment| {
+ 12348	                                serde_json::to_value(attachment).unwrap_or(Value::Null)
+ 12349	                            })
+ 12350	                            .collect::<Vec<_>>()
+ 12351	                    })
+ 12352	            } else {
+ 12353	                Err(
+ 12354	                    "conversation.serializeDraftAttachments: attachment store is unavailable"
+ 12355	                        .to_owned(),
+ 12356	                )
+ 12357	            };
+ 12358	            let outcome = match serialized {
+ 12359	                Ok(attachments) => client
+ 12360	                    .unary_args::<Option<Value>>(
+ 12361	                        "commands/execute",
+ 12362	                        json!({
+ 12363	                            "agentId": session_id,
+ 12364	                            "line": line.clone(),
+ 12365	                            "submittedAttachments": attachments,
+ 12366	                        }),
+ 12367	                    )
+ 12368	                    .await
+ 12369	                    .map_err(|error| error.to_string())
+ 12370	                    .and_then(|value| {
+ 12371	                        let Some(value) = value else {
+ 12372	                            return Err(format!("unknown or malformed command: {line}"));
+ 12373	                        };
+ 12374	                        if value
+ 12375	                            .get("result")
+ 12376	                            .and_then(|result| result.get("kind"))
+ 12377	                            .and_then(Value::as_str)
+ 12378	                            == Some("error")
+ 12379	                            && !submitted_attachment_ids.is_empty()
+ 12380	                        {
+ 12381	                            Err(value
+ 12382	                                .get("result")
+ 12383	                                .and_then(|result| result.get("text"))
+ 12384	                                .and_then(Value::as_str)
+ 12385	                                .unwrap_or("Command failed")
+ 12386	                                .to_owned())
+ 12387	                        } else {
+ 12388	                            Ok(())
+ 12389	                        }
+ 12390	                    }),
+ 12391	                Err(error) => Err(error),
+ 12392	            };
+ 12393	            let _ = this.update(cx, |this, cx| {
+ 12394	                match outcome {
+ 12395	                    Ok(()) => {
+ 12396	                        if this.composer_draft_text(cx).trim() == submitted_draft {
+ 12397	                            this.composer.update(cx, |bar, cx| {
+ 12398	                                bar.editor().update(cx, |input, cx| {
+ 12399	                                    input.set_draft(Draft::new(""), cx);
+ 12400	                                });
+ 12401	                            });
+ 12402	                        }
+ 12403	                        this.release_composer_attachment_ids(&submitted_attachment_ids);
+ 12404	                        this.composer_claim = None;
+ 12405	                    }
+ 12406	                    Err(error) => {
+ 12407	                        this.runtime.update(cx, |runtime, cx| {
+ 12408	                            runtime.error = Some(error);
+ 12409	                            cx.notify();
+ 12410	                        });
+ 12411	                    }
+ 12412	                }
+ 12413	                cx.notify();
+ 12414	            });
+ 12415	        })
+ 12416	        .detach();
+ 12417	        true
+ 12418	    }
+### gpui detached no-input path
+ 12420	    fn execute_command_line(&mut self, line: String, clear_draft: bool, cx: &mut Context<Self>) {
+ 12421	        let Some(session) = self.runtime.read(cx).session.clone() else {
+ 12422	            return;
+ 12423	        };
+ 12424	        if clear_draft {
+ 12425	            self.composer.update(cx, |bar, cx| {
+ 12426	                bar.editor().update(cx, |input, cx| {
+ 12427	                    input.set_draft(Draft::new(""), cx);
+ 12428	                });
+ 12429	            });
+ 12430	        }
+ 12431	        let runtime_entity = self.runtime.clone();
+ 12432	        cx.spawn(async move |_, cx| {
+ 12433	            if let Err(error) = session.command(line).await {
+ 12434	                let _ = runtime_entity.update(cx, |runtime, cx| {
+ 12435	                    runtime.error = Some(error.to_string());
+ 12436	                    cx.notify();
+ 12437	                });
+ 12438	            }
+ 12439	        })
+ 12440	        .detach();
+ 12441	    }
+ 12511	    fn pick_command_candidate(
+ 12512	        &mut self,
+ 12513	        command: NativeCommandDescriptor,
+ 12514	        hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+ 12515	        cx: &mut Context<Self>,
+ 12516	    ) {
+ 12517	        if command.name == "file" {
+ 12518	            self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+ 12519	            self.pick_composer_files(cx);
+ 12520	        } else if command.input.is_some() {
+ 12521	            let shown = if matches!(
+ 12522	                command.name.as_str(),
+ 12523	                "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+ 12524	            ) {
+ 12525	                cx.t("command", &format!("token.{}", command.name))
+ 12526	                    .to_string()
+ 12527	            } else {
+ 12528	                command.name.clone()
+ 12529	            };
+ 12530	            self.replace_composer_span(hit.span.start, hit.span.end, &format!("/{shown} "), cx);
+ 12531	        } else {
+ 12532	            self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+ 12533	            self.composer_claim = None;
+ 12534	            self.execute_command_line(format!("/{}", command.name), false, cx);
+ 12535	        }
+ 12536	    }
+### gpui session download menu
+ 20322	            } else {
+ 20323	                let markdown = native_session_markdown(&snapshot);
+ 20324	                let copy_close = close.clone();
+ 20325	                rows = rows.child(native_header_menu_row(
+ 20326	                    "session-copy-markdown",
+ 20327	                    "copy-outline",
+ 20328	                    "Copy Session as Markdown",
+ 20329	                    move |_, _, cx| {
+ 20330	                        cx.write_to_clipboard(ClipboardItem::new_string(markdown.clone()));
+ 20331	                        copy_close(cx);
+ 20332	                    },
+ 20333	                    cx,
+ 20334	                ));
+ 20335	                let log = serde_json::to_string_pretty(&snapshot).unwrap_or_default();
+ 20336	                let download_close = close.clone();
+ 20337	                rows = rows.child(native_header_menu_row(
+ 20338	                    "session-download-log",
+ 20339	                    "download-outline",
+ 20340	                    "Download session log",
+ 20341	                    move |_, _, cx| {
+ 20342	                        let path = std::env::var("HOME")
+ 20343	                            .map(|home| format!("{home}/Downloads/dsh-session-log.json"))
+ 20344	                            .unwrap_or_else(|_| "dsh-session-log.json".to_owned());
+ 20345	                        let _ = std::fs::write(path, log.clone());
+ 20346	                        download_close(cx);
+ 20347	                    },
+ 20348	                    cx,
+ 20349	                ));
+ 20350	                rows = rows.child(div().h(px(1.0)).my(px(4.0)).bg(p.alias_border_l3));
+ 20351	                let open_path = self.session_open_path_cell.borrow().clone();
+ 20352	                let open_close = close.clone();
+ 20353	                rows = rows.child(native_header_menu_row(
+ 20354	                    "session-open-in",
+ 20355	                    "folder-open-outline",
+ 20356	                    "Open in",
+ 20357	                    move |_, _, cx| {
+ 20358	                        if let Some(path) = &open_path {
+ 20359	                            let _ = std::process::Command::new("open").arg(path).spawn();
+ 20360	                        }
+ 20361	                        open_close(cx);
+ 20362	                    },
+ 20363	                    cx,
+ 20364	                ));
+ 20365	                rows = rows.child(div().h(px(1.0)).my(px(4.0)).bg(p.alias_border_l3));
+ 20366	                let feedback_close = close.clone();
+ 20367	                rows = rows.child(native_header_menu_row(
+ 20368	                    "session-feedback",
+ 20369	                    "share-outline",
+ 20370	                    "Feedback",
+ 20371	                    move |_, _, cx| {
+ 20372	                        let _ = std::process::Command::new("open")
+ 20373	                            .arg("https://github.com/deepseek-ai/deepseek-harness/issues")
+ 20374	                            .spawn();
+ 20375	                        feedback_close(cx);
+ 20376	                    },
+ 20377	                    cx,
+ 20378	                ));
+ 20379	            }

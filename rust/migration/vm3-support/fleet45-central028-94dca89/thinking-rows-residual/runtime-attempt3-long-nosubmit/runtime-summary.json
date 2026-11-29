@@ -1,0 +1,125 @@
+{
+  "backend_ready": true,
+  "backend_wait_ended_at": "2026-11-29T06:22:20.311816Z",
+  "binary": "/Users/devin/dsh-fleet45-runtime/dsh-gpui",
+  "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+  "binary_verification": {
+    "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+    "expected_sha256": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f",
+    "expected_size_bytes": 58362464,
+    "manifest_mtime": "2026-11-29T06:01:22.634499+00:00",
+    "mtime_epoch": 1795932082.6344986,
+    "mtime_utc": "2026-11-29T06:01:22.634499Z",
+    "sha256": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f",
+    "size_bytes": 58362464,
+    "verified": true
+  },
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "central_commit": "028c2cb85",
+  "elapsed_after_submit_seconds": 17.833,
+  "finished_at": "2026-11-29T06:22:44.217752Z",
+  "launched_at": "2026-11-29T06:22:19.157924Z",
+  "lock_owner_observations": [
+    {
+      "at": "2026-11-29T06:21:54.049833Z",
+      "owner": "lane=stop-click-cancel-residual\npid=50177\nacquired_at=2026-11-29T06:21:39.038006Z\n"
+    }
+  ],
+  "mock_completion_requests": 0,
+  "mock_completion_wait_result": false,
+  "pid": 50858,
+  "process_exit": 0,
+  "runtime_result": "completed-probe",
+  "runtime_state_removed": true,
+  "screenshots": [
+    {
+      "bytes": 75654,
+      "captured_at": "2026-11-29T06:22:20.666410Z",
+      "file": "screenshots/00-backend-ready.png",
+      "sha256": "fe2375f0cbd50d72763c747820b9a4dbd6a1d51eaa6b569ae58075fbd29163ed",
+      "window_id": "468"
+    },
+    {
+      "bytes": 75654,
+      "captured_at": "2026-11-29T06:22:23.092267Z",
+      "file": "screenshots/01-composer-ready.png",
+      "sha256": "fe2375f0cbd50d72763c747820b9a4dbd6a1d51eaa6b569ae58075fbd29163ed",
+      "window_id": "468"
+    },
+    {
+      "bytes": 78940,
+      "captured_at": "2026-11-29T06:22:24.872014Z",
+      "file": "screenshots/02-prompt-pasted.png",
+      "sha256": "a492398ca2d4a209cffd19c44dc7fe42d09e66113455a982564468c1cd5634b5",
+      "window_id": "468"
+    },
+    {
+      "bytes": 81732,
+      "captured_at": "2026-11-29T06:22:26.965527Z",
+      "file": "screenshots/10-reasoning-early.png",
+      "sha256": "d8657b4c1eacc3c8f4be9bc1eb852cbb093eadca4d14d02eb36219bc4c92ccfe",
+      "window_id": "468"
+    },
+    {
+      "bytes": 81732,
+      "captured_at": "2026-11-29T06:22:28.967986Z",
+      "file": "screenshots/11-reasoning-mid.png",
+      "sha256": "d8657b4c1eacc3c8f4be9bc1eb852cbb093eadca4d14d02eb36219bc4c92ccfe",
+      "window_id": "468"
+    },
+    {
+      "bytes": 81732,
+      "captured_at": "2026-11-29T06:22:30.463712Z",
+      "file": "screenshots/12-reasoning-late-or-transition.png",
+      "sha256": "d8657b4c1eacc3c8f4be9bc1eb852cbb093eadca4d14d02eb36219bc4c92ccfe",
+      "window_id": "468"
+    },
+    {
+      "bytes": 81732,
+      "captured_at": "2026-11-29T06:22:30.751785Z",
+      "file": "screenshots/20-running-rapid-a.png",
+      "sha256": "d8657b4c1eacc3c8f4be9bc1eb852cbb093eadca4d14d02eb36219bc4c92ccfe",
+      "window_id": "468"
+    },
+    {
+      "bytes": 81732,
+      "captured_at": "2026-11-29T06:22:31.340110Z",
+      "file": "screenshots/21-running-rapid-b.png",
+      "sha256": "d8657b4c1eacc3c8f4be9bc1eb852cbb093eadca4d14d02eb36219bc4c92ccfe",
+      "window_id": "468"
+    },
+    {
+      "bytes": 81732,
+      "captured_at": "2026-11-29T06:22:31.927644Z",
+      "file": "screenshots/22-running-rapid-c.png",
+      "sha256": "d8657b4c1eacc3c8f4be9bc1eb852cbb093eadca4d14d02eb36219bc4c92ccfe",
+      "window_id": "468"
+    },
+    {
+      "bytes": 81732,
+      "captured_at": "2026-11-29T06:22:34.408528Z",
+      "file": "screenshots/23-content-streaming.png",
+      "sha256": "d8657b4c1eacc3c8f4be9bc1eb852cbb093eadca4d14d02eb36219bc4c92ccfe",
+      "window_id": "468"
+    },
+    {
+      "bytes": 81732,
+      "captured_at": "2026-11-29T06:22:42.805203Z",
+      "file": "screenshots/30-settled-or-late.png",
+      "sha256": "d8657b4c1eacc3c8f4be9bc1eb852cbb093eadca4d14d02eb36219bc4c92ccfe",
+      "window_id": "468"
+    }
+  ],
+  "session_summary": {
+    "contains_probe_prompt": false,
+    "copied_raw": true,
+    "event_count": 1,
+    "event_counts": {
+      "session": 1
+    },
+    "raw_bytes": 205,
+    "raw_contains_reasoning": false,
+    "source_in_temporary_profile": "/tmp/dsh45-thinking-rows-residual/project/desktop-backend/sessions/--private-tmp-dsh45-thinking-rows-residual-workspace--/session-dd92bb24-5f16-4ee7-bd4a-ca86f949b202/session.v4.jsonl.zstd",
+    "user_texts": []
+  }
+}

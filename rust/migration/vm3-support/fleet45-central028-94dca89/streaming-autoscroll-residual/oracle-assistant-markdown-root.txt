@@ -1,0 +1,13 @@
+   140	            key={i}
+   141	            label={t('message.unknownBlock')}
+   142	            payload={block.block}
+   143	            truncatedLabel={total => t('json.truncated', { total })}
+   144	          />,
+   145	        )
+   146	    }
+   147	  }
+   148	  return (
+   149	    <div className={css.root} data-streaming={streaming || undefined}>
+   150	      <div className={css.body}>
+   151	        {rendered}
+   152	        {interrupted && (groupPart === undefined || groupPart === 'response'

@@ -1,0 +1,9 @@
+{"action": "probe_started", "pid": 97292, "utc": "2026-11-29T06:09:12.514697Z"}
+{"action": "lock_busy", "owner": "lane=memory-base-light\npid=13468\nacquired=2026-11-29T06:06:38Z\n", "utc": "2026-11-29T06:09:12.516074Z"}
+{"action": "lock_busy", "owner": "lane=commands-catalog-residual\npid=67323\nacquired_at=2026-11-29T06:09:26Z\n", "utc": "2026-11-29T06:09:26.579427Z"}
+{"action": "lock_busy", "owner": "lane=composer-submit-draft-paste\npid=95081\nacquired=2026-11-29T06:09:30.099376Z\n", "utc": "2026-11-29T06:09:30.592988Z"}
+{"action": "lock_busy", "owner": "lane=workspace-relaunch-autoselect\npid=4636\nacquired=2026-11-29T06:09:44.365317Z\n", "utc": "2026-11-29T06:09:44.650972Z"}
+{"action": "lock_busy", "owner": "lane=sync-session-multiclient-residual\npid=4795\nacquired=2026-11-29T06:10:02Z\n", "utc": "2026-11-29T06:10:02.741503Z"}
+{"action": "lock_busy", "owner": "lane=right-sidebar-start-cards-residual\npid=13688\nacquired=2026-11-29T06:11:03Z\n", "utc": "2026-11-29T06:11:04.017797Z"}
+{"action": "lock_busy", "owner": "lane=settings-chat-effects-popovers\npid=17447\nacquired=2026-11-29T06:11:57Z\n", "utc": "2026-11-29T06:11:58.221457Z"}
+{"action": "lock_busy", "owner": "lane=file-rwe-tools-residual\npid=36768\nacquired_at=2026-11-29T06:12:19Z\n", "utc": "2026-11-29T06:12:19.330788Z"}

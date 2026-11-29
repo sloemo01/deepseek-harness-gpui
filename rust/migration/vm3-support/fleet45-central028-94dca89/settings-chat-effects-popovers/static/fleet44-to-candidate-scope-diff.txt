@@ -1,0 +1,46 @@
+# exact candidate diff versus fleet44 candidate (scope paths)
+old=2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+candidate=94dca89161d346718661593dcac0d0b06be36273
+
+ rust/apps/dsh-gpui/Cargo.toml  |   1 +
+ rust/apps/dsh-gpui/src/main.rs | 166 +++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 167 insertions(+)
+
+name-status:
+M	rust/apps/dsh-gpui/Cargo.toml
+M	rust/apps/dsh-gpui/src/main.rs
+
+scope-relevant hunks:
+@@ -1,6 +1,7 @@
+@@ -153,6 +154,10 @@ use dsh_client_ui_entry_customization::units::u139c::{
+@@ -348,6 +353,7 @@ use dsh_ui_prelude::{
+@@ -4332,6 +4338,13 @@ struct HarnessShell {
+     permission_connection_generation: u64,
+     permission_picker: Entity<PermissionPicker>,
+     permission_session_picker: Entity<PermissionPicker>,
+     permission_error: Option<String>,
+     permission_descriptor_error: Option<String>,
+     permission_refresh_after_pending: bool,
+@@ -5742,6 +5755,12 @@ impl HarnessShell {
+                 this.select_session_permission_preset(mutation.clone(), cx);
+@@ -5856,6 +5875,13 @@ impl HarnessShell {
+             permission_connection_generation: 1,
+             permission_picker,
+             permission_session_picker,
+             permission_error: None,
+             permission_descriptor_error: None,
+             permission_refresh_after_pending: false,
+@@ -6121,6 +6147,7 @@ impl HarnessShell {
+                 permission_events,
+                 permission_session_events,
+         this.request_permission_catalog(cx);
+@@ -6513,6 +6540,140 @@ impl HarnessShell {
+     /// Session picks use the oracle's existing `/permission <preset>` command
+     fn select_session_permission_preset(
+@@ -18913,7 +19074,9 @@ impl HarnessShell {
+         let permission_current = self.permission_session_current(cx);
+         self.project_permission_session_picker(composer_decision.locked, cx);
+         let permission_seat = self.permission_session_picker.clone();
+@@ -18995,6 +19158,9 @@ impl HarnessShell {
+                         if slot == InputBarSlot::Permission && permission_current.is_some() {
+                             return Some(permission_seat.clone().into_any_element());

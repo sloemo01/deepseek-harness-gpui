@@ -1,0 +1,12 @@
+{
+  "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+  "blocker": "/tmp/dsh45-runtime-lock remained owned by other lanes (last observed lane=tool-rows-residual pid=36164 acquired=2026-11-29T06:12:59.135621Z); this lane did not steal it. Corrected double-click probe was terminated while waiting.",
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "first_launch_time_utc": "2026-11-29T06:09:30.100118Z",
+  "first_lock_release_time_utc": "2026-11-29T06:09:44.365224Z",
+  "interpretation": "No runtime product failure is claimed. The first run reached the verified candidate binary but the initial macOS synthetic click was consumed as window activation, so paste/freeze screenshots did not validly focus the composer and are not evidence against the product. Static exact-candidate analysis independently establishes D1-D3.",
+  "status": "blocked-for-corrected-interaction; first launch interaction-invalid",
+  "updated_utc": "2026-11-29T06:14:57.580236Z",
+  "verified_binary": "/Users/devin/dsh-fleet45-runtime/dsh-gpui",
+  "verified_sha256": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f"
+}

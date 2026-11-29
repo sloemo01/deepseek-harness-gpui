@@ -1,0 +1,67 @@
+{
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "matrix": [
+    {
+      "behavior": "detail rows set, order, optional facts, compact/exact token formatting, cache-hit rounding, reasoning suffix",
+      "oracle": "packages/client/ui-chat/src/client/chat/TurnUsagePanel.tsx:34-104; token-format.ts:9-98",
+      "candidate": "rust/crates/client/ui-chat/src/units/u116b/usage.rs:47-118; rust/crates/client/ui-core/src/chat/format.rs:8-123",
+      "verdict": "pass",
+      "evidence": "exact algorithms match; u116b unit projections cover route/cache/input/output/reasoning rows"
+    },
+    {
+      "behavior": "outside pointerdown closes the panel",
+      "oracle": "stat-dialog.ts:28-33; useDismissOnOutsidePointer.ts:24-33",
+      "candidate": "usage.rs:325-332 on_mouse_down_out -> CloseOutside; main.rs:20124-20148 dispatch -> apply_turn_usage_gesture",
+      "verdict": "pass",
+      "fleet44_overlap": "D1 remains fixed"
+    },
+    {
+      "behavior": "same-trigger click does not reopen after outside close in the same click sequence",
+      "oracle": "browser pointerdown capture precedes trigger click",
+      "candidate": "usage.rs:126-174 position-keyed suppression; main.rs:20615-20618 clears stale suppressions at a new pointer sequence",
+      "verdict": "pass for completed click sequence",
+      "caveat": "the implementation closes at press time before that click; see D6"
+    },
+    {
+      "behavior": "plain Escape closes usage panels",
+      "oracle": "stat-dialog.ts:34-52 document keydown closes on e.key === Escape",
+      "candidate": "main.rs:20613 live capture listener -> escape_key_down; main.rs:9381-9385 usage branch -> close_stats_popover_on_escape main.rs:7377-7392",
+      "verdict": "pass for unmodified non-held Escape outside filtered regions",
+      "fleet44_overlap": "D2 remains fixed in the basic path"
+    },
+    {
+      "behavior": "trigger activation occurs on click/release, not mouse press; press-drag-release-away leaves an open panel open",
+      "oracle": "trigger is inside rootRef at TurnUsagePanel.tsx:41-51, so useDismissOnOutsidePointer.ts:24-33 never treats its press as outside; only onClick toggles at TurnUsagePanel.tsx:47",
+      "candidate": "trigger is outside the deferred panel; usage.rs:325-332 fires CloseOutside on mouse-down at the trigger itself",
+      "verdict": "fail",
+      "defect": "D6"
+    },
+    {
+      "behavior": "only one sibling usage panel is open after keyboard activation of another turn's trigger",
+      "oracle": "stat-dialog.ts:39-47 capture-phase document click closes an existing dialog even when keyboard activation produced no pointerdown",
+      "candidate": "usage_open_turns is BTreeSet<u32> (main.rs:4516); apply_turn_usage_gesture usage.rs:147-174 never evicts siblings; keyboard Toggle carries no position",
+      "verdict": "fail",
+      "defect": "D3"
+    },
+    {
+      "behavior": "Escape closes with modifiers/held/composition/terminal-region focus/active modal exactly as document-level oracle behavior",
+      "oracle": "stat-dialog.ts:36-38 has no modifier, repeat, composition, or focus-region filter",
+      "candidate": "escape_key_down returns early for Terminal at main.rs:9351-9354 and filters held/composition/control/alt/shift/platform/modal at main.rs:9356-9379 before the usage close branch at 9381-9385",
+      "verdict": "fail",
+      "defect": "D7"
+    },
+    {
+      "behavior": "panel placement clamps/flips within viewport and scrolls long content",
+      "oracle": "stat-dialog.module.css:24-34 max-height/overflow/insets/position-try fallbacks; fallbacks at 106-149",
+      "candidate": "usage.rs:321-323 fixed absolute bottom 36px left 0; no max_h/overflow scroll anywhere in the panel implementation",
+      "verdict": "fail",
+      "defect": "D4"
+    },
+    {
+      "behavior": "session switch/session replacement does not leave stale usage panels",
+      "oracle": "component remounts with session",
+      "candidate": "main.rs:10577-10578, 11758-11759, 20484-20485 clear usage state",
+      "verdict": "pass"
+    }
+  ]
+}

@@ -1,0 +1,291 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/double-escape-cancel-residual",
+  "artifacts": [
+    "binary-verification.json",
+    "candidate-excerpts.txt",
+    "commands.log",
+    "evidence.md",
+    "find-window.swift",
+    "fleet44-comparison.json",
+    "macgui.py",
+    "oracle-excerpts.txt",
+    "pass-fail-matrix.json",
+    "result.json",
+    "run_runtime.py",
+    "runtime-actions.jsonl",
+    "runtime-driver.stderr.log",
+    "runtime-driver.stdout.log",
+    "runtime-status.json",
+    "static-checks.json",
+    "static_validate.py",
+    "u121c-usage-grep.txt"
+  ],
+  "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+  "central_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "defect_count": 6,
+  "defects": [
+    {
+      "classification": "residual",
+      "id": "R1",
+      "note": "Expanded relative to fleet44 by isolating the non-Escape-key reset miss.",
+      "oracle_evidence": [
+        "packages/client/shortcuts/src/client/dom.ts:37-62",
+        "packages/client/shortcuts/src/client/dom.ts:95-101",
+        "packages/client/ui-conversation/src/client/stop-shortcut.ts:31-36",
+        "packages/client/ui-conversation/src/client/stop-shortcut.ts:58-62"
+      ],
+      "reproduction": "During a live stream with composer focus, press Escape once, click inside the composer or type any ordinary non-Escape key within 500 ms, then press Escape again within the original interval. Oracle reset makes the final key only a new first press; GPUI keeps the first press armed and cancels.",
+      "rust_evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:5976-5979 empty release closure",
+        "rust/apps/dsh-gpui/src/main.rs:9134-9177 non-Escape path never calls stop_sequence.reset",
+        "rust/apps/dsh-gpui/src/main.rs:20615-20621 capture_any_mouse_down never calls stop_sequence.reset",
+        "rust/apps/dsh-gpui/src/main.rs:9345,9353,9375,9428 are the only reset call sites"
+      ],
+      "severity": "major",
+      "title": "Non-Escape input, pointer, focus, blur, composition, modal, and lifecycle invalidation do not reset an armed first Escape"
+    },
+    {
+      "classification": "residual",
+      "id": "R2",
+      "oracle_evidence": [
+        "packages/client/ui-conversation/src/client/stop-shortcut.ts:37-44",
+        "packages/client/ui-conversation/tests/stop-shortcut.client.spec.ts:96-110,152-164"
+      ],
+      "reproduction": "During a live stream, focus a sidebar/session-list or other shell control outside the Conversation and press Escape twice quickly. Oracle rejects because the target is outside data-conversation-session/data-conversation-region; GPUI uses the active session and matching scalar region 2, so it can cancel.",
+      "rust_evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:9089-9099 non-terminal/non-editable focus defaults to Page",
+        "rust/apps/dsh-gpui/src/main.rs:9350-9355 rejects only Terminal",
+        "rust/apps/dsh-gpui/src/main.rs:9387-9414 always resolves the active runtime session without conversation containment",
+        "rust/apps/dsh-gpui/src/main.rs:9445-9458 maps region to scalar 1 or 2"
+      ],
+      "severity": "major",
+      "title": "Escape cancellation is accepted from non-Conversation page/shell focus and region identity is overbroad"
+    },
+    {
+      "classification": "residual",
+      "id": "R3",
+      "oracle_evidence": [
+        "packages/client/shortcuts/src/client/dom.ts:64-100",
+        "packages/client/ui-conversation/src/client/stop-shortcut.ts:34-36",
+        "packages/client/ui-conversation/src/client/input/editor/keymap.ts:299-307"
+      ],
+      "reproduction": "During a live stream, open the composer slash/reference menu and press Escape twice quickly. Oracle local/menu handling consumes/prevents the first Escape, so no cancellation; GPUI capture handles both keys before the menu child handler and can arm/cancel.",
+      "rust_evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:20613 installs capture_key_down(Self::shortcut_key_down)",
+        "rust/apps/dsh-gpui/src/main.rs:9134-9136 routes Escape immediately in capture",
+        "rust/apps/dsh-gpui/src/main.rs:9463 stops propagation after valid target handling",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:843-851 composer menu Escape handling is only a child key handler",
+        "rust/apps/dsh-gpui/src/main.rs:9311-9318 surface guard omits composer command/reference menus"
+      ],
+      "severity": "major",
+      "title": "Root capture routing preempts local menu/defaultPrevented arbitration"
+    },
+    {
+      "classification": "new",
+      "id": "R6",
+      "oracle_evidence": [
+        "packages/client/ui-conversation/src/client/stop-shortcut.ts:48-50",
+        "packages/client/ui-session/src/client/index.ts:284-294,398-417",
+        "packages/client/ui-conversation/tests/stop-shortcut.client.spec.ts:124-139"
+      ],
+      "reproduction": "During a live stream, press Escape once, have an approval or user question appear and then be answered within the interval, then press Escape again while the same turn is still running. Oracle invalidates the first press; GPUI never models that pending interaction and can cancel. Double Escape while the approval/question is pending is likewise not blocked by the correct source.",
+      "rust_evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:9391-9397 pending_interaction means inbox.next_step user-source rows",
+        "rust/crates/client/ui-conversation/src/units/u121b/hub.rs:143-151 is_user_source is only a queued-message source predicate"
+      ],
+      "severity": "major",
+      "title": "Approval/question pending-interaction eligibility uses inbox user-queue rows instead of the uiSession pending-interaction service"
+    },
+    {
+      "classification": "residual",
+      "id": "R4",
+      "oracle_evidence": [
+        "packages/client/ui-conversation/src/client/apply.ts:289-296"
+      ],
+      "reproduction": "Open shortcut reference/conflict metadata or inspect Stop control shortcut metadata while streaming. Oracle publishes response.stop with Esc Esc; GPUI never registers it.",
+      "rust_evidence": [
+        "rust/crates/client/ui-conversation/src/units/u121a/apply.rs:394-406 dead fixed_stop_shortcut()",
+        "rust/apps/dsh-gpui/src/shortcuts.rs:249-266 production registry registers only ui::fixed_commands(locale)",
+        "rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs:27-52 contains only fixed.move/fixed.select/fixed.dismiss"
+      ],
+      "severity": "minor",
+      "title": "Fixed response.stop registration and Esc Esc shortcut reference remain absent"
+    },
+    {
+      "classification": "residual",
+      "id": "R5",
+      "oracle_evidence": [
+        "packages/api/session-controller/src/client/sessions/session.ts:371-388",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:123-141"
+      ],
+      "reproduction": "Force session cancellation or subagent interruption failure while streaming, then use Stop or double-Escape. Oracle composer toast shows message plus code; GPUI leaves composer toast absent and routes failure to runtime.error/transcript presentation.",
+      "rust_evidence": [
+        "rust/crates/api/session-controller/src/units/u003/session.rs:625-630 lower layer records prompt_error op stop",
+        "rust/apps/dsh-gpui/src/main.rs:19049 hardcodes InputBarFacts toast: None",
+        "rust/apps/dsh-gpui/src/main.rs:13521-13530 writes failure to runtime.error; main.rs has no prompt_error reference"
+      ],
+      "severity": "major",
+      "title": "Cancellation failure is not surfaced in the oracle composer toast slot"
+    }
+  ],
+  "fleet44_overlap": [
+    {
+      "classification": "fixed",
+      "item": "D1 no production double-Escape cancellation path",
+      "note": "Production capture Escape reaches StopSequence and a matching second press reaches the scoped cancellation route."
+    },
+    {
+      "classification": "changed/partially fixed",
+      "item": "D2 timing/config/generation semantics absent or dead",
+      "note": "Default/config/inclusive expiry/volatile reread and tuple comparison exist, but reset invalidation, target ownership, pending-interaction source, and region identity defects remain."
+    },
+    {
+      "classification": "residual",
+      "item": "D3 cancellation failure not surfaced in composer error slot",
+      "note": "InputBarFacts toast remains hardcoded None; failure goes to runtime.error."
+    },
+    {
+      "classification": "residual",
+      "item": "response.stop fixed registration/reference missing",
+      "note": "fixed_stop_shortcut remains dead and production fixed registry contains only menu commands."
+    },
+    {
+      "classification": "residual",
+      "item": "fleet44 R1 reset invalidation",
+      "note": "Same byte-identical implementation; this lane additionally isolates non-Escape-key reset absence."
+    },
+    {
+      "classification": "residual",
+      "item": "fleet44 R2 Conversation target containment",
+      "note": "Escape routing block is byte-identical."
+    },
+    {
+      "classification": "residual",
+      "item": "fleet44 R3 capture/menu/defaultPrevented ordering",
+      "note": "Capture registration and escape block are byte-identical."
+    },
+    {
+      "classification": "new",
+      "item": "approval/question pending-interaction source mismatch",
+      "note": "Present in fleet44 byte-identical code but not isolated there; newly reported in this lane."
+    }
+  ],
+  "generated_at": "2026-11-29T06:17:08.884917Z",
+  "integrated_central_commit": "028c2cb85",
+  "lane": "double-escape-cancel-residual",
+  "oracle": {
+    "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "references": [
+      "packages/client/ui-conversation/src/client/stop-sequence.ts:14-52",
+      "packages/client/ui-conversation/src/client/stop-shortcut.ts:18-64",
+      "packages/client/ui-conversation/src/client/apply.ts:262-296",
+      "packages/client/shortcuts/src/index.ts:9-12",
+      "packages/client/shortcuts/src/client/dom.ts:37-101",
+      "packages/client/shortcuts/src/client/native.ts:15-31",
+      "packages/client/ui-conversation/src/client/input/editor/keymap.ts:299-307",
+      "packages/client/ui-session/src/client/index.ts:284-294,398-417",
+      "packages/api/session-controller/src/client/sessions/session.ts:371-388",
+      "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:123-141",
+      "packages/client/ui-conversation/tests/stop-shortcut.client.spec.ts:74-210"
+    ],
+    "repository": "/Users/devin/repos/deepseek-harness"
+  },
+  "pass_fail_matrix": [
+    {
+      "check": "production first/second Escape cancellation path exists",
+      "evidence": "main.rs:9320-9464 resolves a live target, stop_sequence.rs:83-128 presses/cancels, main.rs:9433-9444 enqueues session/cancel-request.",
+      "status": "pass_static"
+    },
+    {
+      "check": "default stop interval is 500 ms",
+      "evidence": "main.rs:1824-1828 fallback 500 and validated upper/lower bounds; main.rs:5814 atomic initial value 500.",
+      "status": "pass_static"
+    },
+    {
+      "check": "inclusive endpoint and expiry behavior",
+      "evidence": "stop_sequence.rs:101 now <= deadline; stop_sequence.rs:124 interval+1 expiry; timer-generation guard at stop_sequence.rs:69-75.",
+      "status": "pass_static"
+    },
+    {
+      "check": "volatile stopSequenceMs reread",
+      "evidence": "main.rs:7370-7374 syncs Host setting into atomic; main.rs:5976-5979 closure reads atomic; stop_sequence.rs:84 invokes closure per press.",
+      "status": "pass_static"
+    },
+    {
+      "check": "session/turn/generation/region identity comparison",
+      "evidence": "stop_sequence.rs:97-101 compares all four stored fields, but production region is only integer 1/2 at main.rs:9445-9458 rather than oracle Element identity, and lifecycle invalidation is absent.",
+      "status": "partial_fail"
+    },
+    {
+      "check": "non-Escape local key input resets the armed sequence",
+      "evidence": "oracle stop-shortcut.ts:34 resets whenever gesture.code is not Escape; candidate main.rs:9134-9177 routes non-Escape keys to shortcut dispatch without any stop_sequence.reset call.",
+      "status": "fail"
+    },
+    {
+      "check": "pointer/focus/blur/composition/modal-mutation reset",
+      "evidence": "main.rs:20615-20621 pointer capture has no reset; reset call sites are only main.rs:9345,9353,9375,9428; production release closure is empty at main.rs:5976-5979.",
+      "status": "fail"
+    },
+    {
+      "check": "Conversation target/region containment",
+      "evidence": "main.rs:9387-9414 always resolves active runtime session; no data-conversation-session/data-conversation-region or native hit-test ownership equivalent; oracle stop-shortcut.ts:37-44 requires containment.",
+      "status": "fail"
+    },
+    {
+      "check": "modal/menu/defaultPrevented/local-control gating",
+      "evidence": "main.rs:20613 capture registration routes Escape at main.rs:9134-9136 and stops propagation at main.rs:9463; input_bar.rs:843-851 child menu handler is preempted; no defaultPrevented equivalent.",
+      "status": "fail"
+    },
+    {
+      "check": "pending approval/question interaction blocks and invalidates cancellation",
+      "evidence": "oracle stop-shortcut.ts:48-50 uses uiSession.pendingInteractions and test lines 124-139 require reset across approval appearance/disappearance; candidate main.rs:9391-9397 instead inspects inbox.next_step user-source queue rows, so approvals/questions do not make the target unavailable or invalidate an armed press.",
+      "status": "fail"
+    },
+    {
+      "check": "repeat/composition/modifier/terminal gating",
+      "evidence": "main.rs:9334-9378 explicitly filters held/composition/modifiers/modal and terminal region, subject to capture/target defects.",
+      "status": "pass_static_partial"
+    },
+    {
+      "check": "keyboard cancellation uses same scoped cancellation as Stop button",
+      "evidence": "double Escape host event reaches cancel_active_session; Stop button calls stop_composer then same cancel_active_session at main.rs:13539-13544; generation checked at main.rs:13502-13508.",
+      "status": "pass_static"
+    },
+    {
+      "check": "response.stop fixed registration and Esc Esc reference",
+      "evidence": "apply.rs:394-406 dead helper; shortcuts.rs:249-266 registers only ui::fixed_commands; fixed.rs:27-52 contains only move/select/dismiss.",
+      "status": "fail"
+    },
+    {
+      "check": "lower-level cancellation failure records promptError op stop",
+      "evidence": "rust/crates/api/session-controller/src/units/u003/session.rs:625-630.",
+      "status": "pass_static"
+    },
+    {
+      "check": "cancellation failure composer toast surface",
+      "evidence": "main.rs:19049 hardcodes toast None; main.rs has no prompt_error reference; failure written to runtime.error at main.rs:13521-13530.",
+      "status": "fail"
+    }
+  ],
+  "runtime": {
+    "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+    "binary_verified": true,
+    "binary_verified_at": "2026-11-29T06:07:43.056354Z",
+    "dsh_gpui_sha256": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f",
+    "dsh_sha256": "e3ab2e75bf9c8fe9a5e3835c134476f0238ec1ceb3d524620738c95bd363f73e",
+    "launched_at": "",
+    "lock_acquired": false,
+    "lock_path": "/tmp/dsh45-runtime-lock",
+    "manifest_candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+    "manifest_path": "/Users/devin/dsh-fleet45-runtime/build-manifest.json",
+    "note": "The mandatory mkdir lock remained owned by other lanes during the measurement attempt. The lock was never stolen or removed; no dsh/dsh-gpui process was launched. Static exact-source evidence is decisive for the reported defects.",
+    "process_launched": false,
+    "runtime_claimed": false,
+    "runtime_driver_started_at": "2026-11-29T06:07:42.998391Z",
+    "runtime_driver_terminated_before_lock": true,
+    "runtime_status": "blocked_lock_contention",
+    "screenshot_at": ""
+  },
+  "status": "fail",
+  "summary": "Exact-candidate static revalidation confirms the production double-Escape path, 500 ms configurable timing, inclusive expiry, volatile reread, and basic tuple comparison exist. The lane still fails: reset invalidation is missing (including pointer and ordinary key input), shell focus outside Conversation can cancel, capture routing preempts menu/defaultPrevented arbitration, approval/question pending interactions are checked through the wrong inbox predicate, response.stop metadata is absent, and cancellation failure is not projected to the composer toast. Runtime measurement was not claimed because the mandatory shared lock stayed owned by other lanes; binaries were hash-verified but no process launched."
+}

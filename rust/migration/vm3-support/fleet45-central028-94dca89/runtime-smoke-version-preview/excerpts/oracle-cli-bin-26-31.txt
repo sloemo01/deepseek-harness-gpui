@@ -1,0 +1,6 @@
+    26	export async function runCli(options: RunCliOptions = {}): Promise<void> {
+    27	  const version = getDshRuntimeVersion()
+    28	  const { manageDesktopProfile, ...profileOptions } = options
+    29	  const invocation = parseDshArgs(process.argv.slice(2), version, manageDesktopProfile)
+    30	
+    31	  switch (invocation.mode) {

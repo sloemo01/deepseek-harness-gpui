@@ -1,0 +1,35 @@
+{
+  "endpoint": "session/create",
+  "request_body": {
+    "type": "client-request",
+    "rpcId": "commands-catalog-create-1",
+    "method": "session/create",
+    "payload": {
+      "args": {
+        "request": {
+          "cwd": "/tmp/dsh45-commands-catalog-4i4_fdep/workspace"
+        }
+      }
+    }
+  },
+  "started_at": "2026-11-29T06:09:29.974122Z",
+  "finished_at": "2026-11-29T06:09:29.984708Z",
+  "http_status": 200,
+  "http_reason": "OK",
+  "headers": {
+    "content-type": "application/json",
+    "content-length": "152",
+    "date": "Sun, 29 Nov 2026 06:09:29 GMT"
+  },
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"commands-catalog-create-1\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"session-fcfe724c-d2d6-4e5a-a9a5-2ea498c1108b\"}}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "commands-catalog-create-1",
+    "result": {
+      "ok": true,
+      "value": {
+        "sessionId": "session-fcfe724c-d2d6-4e5a-a9a5-2ea498c1108b"
+      }
+    }
+  }
+}

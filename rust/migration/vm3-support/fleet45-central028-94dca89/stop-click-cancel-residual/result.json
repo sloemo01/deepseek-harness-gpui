@@ -1,0 +1,192 @@
+{
+  "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+  "binary_verification": {
+    "dsh": {
+      "manifest": {
+        "mtime": "2026-11-29T06:01:22.555485+00:00",
+        "sha256": "e3ab2e75bf9c8fe9a5e3835c134476f0238ec1ceb3d524620738c95bd363f73e",
+        "size": 59586688
+      },
+      "mtime_epoch": 1795932082.5554848,
+      "path": "/Users/devin/dsh-fleet45-runtime/dsh",
+      "sha256": "e3ab2e75bf9c8fe9a5e3835c134476f0238ec1ceb3d524620738c95bd363f73e",
+      "sha256_matches": true,
+      "size": 59586688,
+      "size_matches": true
+    },
+    "dsh-gpui": {
+      "manifest": {
+        "mtime": "2026-11-29T06:01:22.634499+00:00",
+        "sha256": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f",
+        "size": 58362464
+      },
+      "mtime_epoch": 1795932082.6344986,
+      "path": "/Users/devin/dsh-fleet45-runtime/dsh-gpui",
+      "sha256": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f",
+      "sha256_matches": true,
+      "size": 58362464,
+      "size_matches": true
+    },
+    "exact_commit_matches": true,
+    "manifest_built_at": "2026-11-29T06:01:22.763363+00:00",
+    "manifest_candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+    "verified_at": "2026-11-29T06:21:18.043549Z"
+  },
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "central_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "defect_count": 1,
+  "defects": [
+    {
+      "classification": "residual from fleet44; central028/model-picker delta did not wire the surface",
+      "exact_candidate_evidence": [
+        "rust/crates/api/session-controller/src/units/u003/session.rs:625-631 correctly records object-state prompt_error on cancellation failure",
+        "rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:54-75 ports the oracle promptError copy, but git grep finds no prompt_error/promptError consumer under rust/apps",
+        "rust/apps/dsh-gpui/src/main.rs:13521-13530 stores cancellation failure in runtime.error",
+        "rust/apps/dsh-gpui/src/main.rs:19048-19049 hardcodes InputBarFacts notice/toast to None",
+        "rust/apps/dsh-gpui/src/main.rs:19261-19262 clones runtime.error and main.rs:19945-19949 appends it as transcript Row::Error"
+      ],
+      "fleet44_overlap": "residual",
+      "id": "SCC-1",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:71 reads session.promptError",
+        "InputBar.tsx:131-141 derives toast copy including session/writer-held special copy",
+        "InputBar.tsx:439-447 renders keyed Toast",
+        "packages/client/ui-conversation/src/client/apply.ts:262-266 swallows cancel rejection because promptError is the surface",
+        "packages/client/ui-conversation/src/client/service.ts:553-558 documents queue preservation and promptError failure surfacing"
+      ],
+      "reproduction": [
+        "Open a live ordinary GPUI session and start a turn.",
+        "Make session cancellation fail or be rejected (for example writer-held/session-in-use or an injected host cancellation failure).",
+        "Click the composer square Stop control.",
+        "Oracle expectation: transient composer promptError toast, with session-in-use copy for writer-held; no shell-created transcript error row.",
+        "Candidate actual by exact-source routing: failure text is assigned to runtime.error and rendered as Row::Error in the transcript; InputBarFacts.toast is always None so the ported promptError surface cannot appear."
+      ],
+      "severity": "user-visible failure-reporting defect",
+      "status": "open",
+      "title": "Stop/cancel failures still bypass the InputBar promptError toast and are rendered as shell transcript error rows",
+      "validation": "proven statically at exact candidate; runtime normal-cancellation path was live-validated separately and accepted, so this defect concerns the failure branch"
+    }
+  ],
+  "files": {
+    "artifact_hashes": "artifact-hashes.json",
+    "commands": "commands.txt",
+    "gpui_stderr": "gpui-stderr.log",
+    "pass_fail_matrix": "pass-fail-matrix.json",
+    "runtime_actions": "runtime-actions.jsonl",
+    "runtime_summary": "runtime-summary.json",
+    "screenshots": [
+      "01-initial.png",
+      "02-streaming-before-queue.png",
+      "03-after-queue-submit-streaming.png",
+      "04-immediately-after-stop-click.png",
+      "05-after-cancel-settle.png",
+      "06-after-second-stop-or-inert-click.png",
+      "07-final-ui-reset.png"
+    ],
+    "session_analysis": "session-analysis.json",
+    "static_analysis": "static-analysis.json"
+  },
+  "fleet44_overlap": {
+    "SCC-1": "residual",
+    "central028 delta": "relevant cancellation files unchanged; main.rs delta is model-picker wiring and does not consume prompt_error",
+    "fleet44 live streaming/queue/UI-reset inconclusive": "now pass at fleet45 exact candidate in valid runtime measurement"
+  },
+  "generated_at": "2026-11-29T06:23:46.622272Z",
+  "lane": "stop-click-cancel-residual",
+  "pass_fail_matrix": [
+    {
+      "check": "runtime binary manifest exactness and sha256/mtime freshness",
+      "evidence": "binary-verification.json; manifest candidate exactly matched; dsh/dsh-gpui sha256 and size matched; manifest built_at 2026-11-29T06:01:22.763363+00:00; verified_at 2026-11-29T06:21:18.043549Z",
+      "result": "pass"
+    },
+    {
+      "check": "Rust InputBar primary-stop derivation mechanically matches oracle shape",
+      "evidence": "candidate input_bar.rs:179-197 vs oracle InputBar.tsx:376-384; excerpts in static/rust-input-bar.txt and static/oracle-inputbar.txt",
+      "result": "pass-static"
+    },
+    {
+      "check": "Rust primary click emits Stop and reaches session.cancel",
+      "evidence": "input_bar.rs:725-742 and main.rs:4911; runtime gpui-stderr.log lines report composer Stop event, invoking session.cancel generation=1, accepted",
+      "result": "pass-static+runtime"
+    },
+    {
+      "check": "Cancel operation preserves queued inbox work",
+      "evidence": "static session.rs:608-633, commands.rs:858-880, live.rs:297-301, agent/live.rs:980-1008; runtime queue inserted seq7 before turn1 end seq10, then turn2 seq11/remove seq12/user-message seq14",
+      "result": "pass-static+runtime"
+    },
+    {
+      "check": "Live streaming Stop click cancellation",
+      "evidence": "stream time0 2026-11-29T06:22:07.534Z; queued prompt inserted 06:22:08.284Z; detected stop clicked 06:22:09.020251Z; cancel accepted; assistant interrupted; turn/end seq10 at 06:22:09.449Z reason aborted/user",
+      "result": "pass"
+    },
+    {
+      "check": "Live queue preservation after Stop",
+      "evidence": "seq7 inserted queued message while turn1 active; cancellation did not drop it; seq11 turn2 start, seq12 removedCount=1, seq14 same queued user message, seq17 turn2 completed",
+      "result": "pass"
+    },
+    {
+      "check": "Live UI reset after cancellation/queued completion",
+      "evidence": "05-after-cancel-settle.png through 07-final-ui-reset.png show pale idle send control; saturated-active-stop detector found zero circular blue components at 2026-11-29T06:22:17.876637Z",
+      "result": "pass"
+    },
+    {
+      "check": "Cancellation failure uses composer promptError toast rather than shell transcript error row",
+      "defect": "SCC-1",
+      "evidence": "main.rs:13521-13530 writes failure to runtime.error; main.rs:19048-19049 hardcodes notice/toast None; main.rs:19945-19949 renders runtime.error as Row::Error; rust/apps has no prompt_error consumer",
+      "result": "fail"
+    }
+  ],
+  "runtime": {
+    "backend_ready_at": "2026-11-29T06:22:01.860000Z",
+    "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+    "binary_verified_at": "2026-11-29T06:21:18.043549Z",
+    "event_times_utc": {
+      "assistant_stream_time0": "2026-11-29T06:22:07.534000Z",
+      "final_screenshot": "2026-11-29T06:22:17.448759Z",
+      "queued_insert": "2026-11-29T06:22:08.284000Z",
+      "turn1_aborted_user": "2026-11-29T06:22:09.449000Z",
+      "turn1_start": "2026-11-29T06:22:05.990000Z",
+      "turn2_completed": "2026-11-29T06:22:10.275000Z"
+    },
+    "final_saturated_blue_circular_count": 0,
+    "interference": "none after valid measurement; lock was acquired/released by this lane and process tree killed; an earlier invalid run aborted before Stop due transient System Events window-metrics failure and is retained separately as invalid-run1-*",
+    "launch_time": "2026-11-29T06:21:42.716559Z",
+    "lock_acquired_at": "2026-11-29T06:21:39.038297Z",
+    "process_id": 50401,
+    "queue_preservation": "seq7 inserted during active turn1; seq10 turn1 aborted/user; seq11 turn2 started; seq12 queue occurrence removed for normal consumption; seq14 same queued message became user/message; seq17 turn2 completed",
+    "screenshot_times": {
+      "01-initial.png": "2026-11-29T06:22:05.265062Z",
+      "02-streaming-before-queue.png": "2026-11-29T06:22:07.668956Z",
+      "03-after-queue-submit-streaming.png": "2026-11-29T06:22:08.590396Z",
+      "04-immediately-after-stop-click.png": "2026-11-29T06:22:10.309771Z",
+      "05-after-cancel-settle.png": "2026-11-29T06:22:14.413213Z",
+      "06-after-second-stop-or-inert-click.png": "2026-11-29T06:22:15.156400Z",
+      "07-final-ui-reset.png": "2026-11-29T06:22:17.448759Z"
+    },
+    "stop_click": {
+      "action": "click",
+      "label": "primary-square-stop",
+      "source": "detected-blue-stop",
+      "utc": "2026-11-29T06:22:09.020251Z",
+      "x": 1260,
+      "y": 960
+    },
+    "stop_click_screen_xy": [
+      1260,
+      960
+    ],
+    "stop_detected_window_relative_center": [
+      1099.5,
+      769.5
+    ],
+    "temp_cleanup": "/tmp/dsh45-stop-click-cancel-residual removed; runtime lock released before another lane acquired it",
+    "trace": [
+      "composer Stop event received generation=1",
+      "invoking session.cancel generation=1",
+      "session.cancel accepted"
+    ],
+    "valid_measurement": true
+  },
+  "status": "fail",
+  "typescript_oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+}

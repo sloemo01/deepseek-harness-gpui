@@ -1,0 +1,111 @@
+  1875	            .await
+  1876	            .map_err(transport_error)?;
+  1877	        let (mut writer, mut reader) = socket.split();
+  1878	        let control_stream_id = uuid::Uuid::new_v4().to_string();
+  1879	        let events_stream_id = uuid::Uuid::new_v4().to_string();
+  1880	        // Oracle client subscriptions are installed before the control carrier
+  1881	        // restarts. Opening `$events` first preserves that ordering on one mux.
+  1882	        for (stream_id, endpoint) in [
+  1883	            (&events_stream_id, "$events"),
+  1884	            (&control_stream_id, "session/control"),
+  1885	        ] {
+  1886	            let open = json!({
+  1887	                "type": "open",
+  1888	                "streamId": stream_id,
+  1889	                "endpoint": endpoint,
+  1890	                "payload": { "args": {} },
+  1891	            });
+  1892	            writer
+  1893	                .send(Message::Text(open.to_string().into()))
+  1894	                .await
+  1895	                .map_err(transport_error)?;
+  1896	        }
+  1897	        // The carrier is open: realign every projection sequence space before
+  1898	        // the generation's opening baseline, mirroring the oracle's
+  1899	        // connection-generation `handleConnected` ordering.
+  1900	        sessions.handle_connected();
+  1901	        let mut baseline = false;
+  1902	        while let Some(message) = reader.next().await {
+  1903	            let message = message.map_err(transport_error)?;
+  1904	            let Message::Text(text) = message else {
+  1905	                if matches!(message, Message::Close(_)) {
+  1906	                    break;
+  1907	                }
+  1908	                continue;
+  1909	            };
+  1910	            let frame: Value = serde_json::from_str(&text).map_err(transport_error)?;
+  1911	            let stream_id = frame
+  1912	                .get("streamId")
+  1913	                .and_then(Value::as_str)
+  1914	                .unwrap_or_default();
+  1915	            match frame.get("type").and_then(Value::as_str) {
+  1916	                Some("item") if stream_id == control_stream_id.as_str() => {
+  1917	                    let value = frame.get("value").cloned().unwrap_or(Value::Null);
+  1918	                    let control_frame: SessionControlFrame = serde_json::from_value(value)
+  1919	                        .map_err(|error| failure("gateway/result-invalid", error.to_string()))?;
+  1920	                    match (&control_frame, baseline) {
+  1921	                        (SessionControlFrame::Baseline { .. }, true) => {
+  1922	                            return Err(failure(
+  1923	                                "gateway/result-invalid",
+  1924	                                "session/control emitted more than one baseline",
+  1925	                            ));
+  1926	                        }
+  1927	                        (SessionControlFrame::Baseline { .. }, false) => baseline = true,
+  1928	                        (SessionControlFrame::Projection { .. }, false) => {
+  1929	                            return Err(failure(
+  1930	                                "gateway/result-invalid",
+  1931	                                "session/control emitted a projection before its baseline",
+  1932	                            ));
+  1933	                        }
+  1934	                        _ => {}
+  1935	                    }
+  1936	                    sessions.handle_control_frame(control_frame);
+  1937	                }
+  1938	                Some("item") if stream_id == events_stream_id.as_str() => {
+  1939	                    let value = frame.get("value").cloned().unwrap_or(Value::Null);
+  1940	                    if value.get("type").and_then(Value::as_str) == Some("emit") {
+  1941	                        let event = value
+  1942	                            .get("event")
+  1943	                            .and_then(Value::as_str)
+  1944	                            .unwrap_or_default();
+  1945	                        let empty = Vec::new();
+  1946	                        let args = value
+  1947	                            .get("args")
+  1948	                            .and_then(Value::as_array)
+  1949	                            .unwrap_or(&empty);
+  1950	                        apply_api_session_host_event(&sessions, event, args)?;
+  1951	                    }
+  1952	                }
+  1953	                Some("error") => {
+  1954	                    let error = frame.get("error").cloned().unwrap_or(Value::Null);
+  1955	                    let remote: RemoteFailure =
+  1956	                        serde_json::from_value(error).unwrap_or_else(|_| {
+  1957	                            failure("gateway/internal", "Remote control stream failed")
+  1958	                        });
+  1959	                    return Err(remote);
+  1960	                }
+  1961	                Some("end") if stream_id == control_stream_id.as_str() => {
+  1962	                    return Err(failure(
+  1963	                        "gateway/internal",
+  1964	                        "session/control stream ended without a terminal result",
+  1965	                    ));
+  1966	                }
+  1967	                _ => {}
+  1968	            }
+  1969	        }
+  1970	        if baseline {
+  1971	            Ok(())
+  1972	        } else {
+  1973	            Err(failure(
+  1974	                "gateway/internal",
+  1975	                "session/control disconnected before its baseline",
+  1976	            ))
+  1977	        }
+  1978	    }
+  1979	    .await;
+  1980	    if let Err(error) = result {
+  1981	        eprintln!("dsh-gpui: session control stream generation failed: {error}");
+  1982	    }
+  1983	}
+  1984	
+  1985	/// Complete generated Remote facade bundle for one authenticated Host.

@@ -1,0 +1,451 @@
+{
+  "lane": "commands-catalog-residual",
+  "status": "pass",
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "central_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "integrated_central_commit_from_manifest": "028c2cb85",
+  "oracle_repo_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+  "generated_at": "2026-11-29T06:10:28.529627Z",
+  "defect_count": 0,
+  "runtime": {
+    "manifest_path": "/Users/devin/dsh-fleet45-runtime/build-manifest.json",
+    "binary_path": "/Users/devin/dsh-fleet45-runtime/dsh",
+    "binary_sha256": "e3ab2e75bf9c8fe9a5e3835c134476f0238ec1ceb3d524620738c95bd363f73e",
+    "binary_sha256_verified": true,
+    "binary_mtime_utc": "2026-11-29T06:01:22.555485Z",
+    "runtime_source_root": "/Users/devin/dsh41-integrated-build",
+    "runtime_source_root_head": "94dca89161d346718661593dcac0d0b06be36273",
+    "runtime_source_root_clean": true,
+    "lock_acquired_at": "2026-11-29T06:09:26Z",
+    "launch_at": "2026-11-29T06:09:26.224797Z",
+    "host_ready_at": "2026-11-29T06:09:29.974043Z",
+    "commands_list_started_at": "2026-11-29T06:09:29.985018Z",
+    "commands_list_finished_at": "2026-11-29T06:09:29.985408Z",
+    "screenshot_timestamp": "",
+    "screenshot_note": "not applicable: HTTP/Remote catalog lane; machine-readable unary response is the required evidence",
+    "shutdown_returncode": 0,
+    "lock_released_at": "2026-11-29T06:09:30Z",
+    "temp_state_cleaned": true
+  },
+  "http_measurements": {
+    "session_create_status": 200,
+    "commands_list_status": 200,
+    "commands_list_not_404": true,
+    "commands_list_result_ok": true,
+    "exact_oracle_catalog_equal": true,
+    "actual_names": [
+      "compact",
+      "export",
+      "feedback",
+      "goal",
+      "permission",
+      "plan"
+    ]
+  },
+  "expected_catalog": [
+    {
+      "definitionId": "@deepseek-ai/dsh-command-compact",
+      "name": "compact",
+      "description": "Compact older conversation history"
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-session-log-export",
+      "name": "export",
+      "description": "Download this Session log as a ZIP archive"
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-command-feedback",
+      "name": "feedback",
+      "description": "Record feedback about this session",
+      "input": {
+        "hint": "<text>"
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-command-goal",
+      "name": "goal",
+      "description": "Set or view the goal for a long-running task",
+      "input": {
+        "hint": "[<objective>|clear|edit <objective>|pause|resume]",
+        "attachments": true
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-permission-presets",
+      "name": "permission",
+      "description": "Switch the permission preset (sandbox mode + approval policy)",
+      "input": {
+        "hint": "<preset>"
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-plan-mode",
+      "name": "plan",
+      "description": "Enter or leave plan mode",
+      "input": {
+        "hint": "[off|message]",
+        "attachments": true
+      }
+    }
+  ],
+  "pass_fail_matrix": [
+    {
+      "surface": "binary freshness",
+      "expected": "manifest candidate 94dca89161d346718661593dcac0d0b06be36273 and exact sha256/size",
+      "actual": "dsh and dsh-gpui sha256/size match manifest; dsh built at 2026-11-29T06:01:22.763363+00:00",
+      "status": "pass"
+    },
+    {
+      "surface": "exact-source static inspection",
+      "expected": "candidate blobs read through git show at exact commit; runtime source root exact and clean",
+      "actual": "runtime source root HEAD 94dca89161d346718661593dcac0d0b06be36273; clean=true",
+      "status": "pass"
+    },
+    {
+      "surface": "oracle catalog metadata",
+      "expected": "exact six first-party registrations and input/attachment normalization",
+      "actual": "all oracle registration checks pass",
+      "status": "pass"
+    },
+    {
+      "surface": "candidate catalog literals",
+      "expected": "candidate registration literals exactly match oracle metadata",
+      "actual": "actual_registration_literals_match_oracle=true; backend regression expectation equals oracle",
+      "status": "pass"
+    },
+    {
+      "surface": "catalog ordering",
+      "expected": "compact, export, feedback, goal, permission, plan",
+      "actual": "static sort_by_name plus runtime actual_names exactly match",
+      "status": "pass"
+    },
+    {
+      "surface": "commands/list static no-404 control flow",
+      "expected": "desktop host registers dispatcher unary inventory containing commands/list",
+      "actual": "desktop_registers_dispatcher_inventory=true; commands_list_dispatcher_implemented=true",
+      "status": "pass"
+    },
+    {
+      "surface": "runtime serialization",
+      "expected": "mkdir lock held for entire measurement and removed only after process shutdown",
+      "actual": "acquired 2026-11-29T06:09:26Z, released 2026-11-29T06:09:30Z; never stolen",
+      "status": "pass"
+    },
+    {
+      "surface": "desktop host startup",
+      "expected": "production desktop-host ready through fd-3 control channel",
+      "actual": "ready at 2026-11-29T06:09:29.974043Z",
+      "status": "pass"
+    },
+    {
+      "surface": "session setup",
+      "expected": "session/create HTTP 200 result.ok=true",
+      "actual": "HTTP 200",
+      "status": "pass"
+    },
+    {
+      "surface": "commands/list no 404",
+      "expected": "HTTP 2xx, specifically not 404",
+      "actual": "HTTP 200; not_404=true",
+      "status": "pass"
+    },
+    {
+      "surface": "commands/list exact runtime catalog",
+      "expected": "decoded result.value exactly equals oracle-catalog.expected.json",
+      "actual": "exact_oracle_catalog_equal=true",
+      "status": "pass"
+    },
+    {
+      "surface": "cleanup",
+      "expected": "shutdown controlled, temp runtime root removed, no large state in artifacts",
+      "actual": "shutdown_returncode=0; no /tmp/dsh45-commands-catalog-* remains; artifacts are text/json/logs only",
+      "status": "pass"
+    }
+  ],
+  "oracle_references": {
+    "compact": {
+      "file": "packages/compaction/command-compact/src/index.ts",
+      "lines": {
+        "definitionId": 3,
+        "name": 104,
+        "description": 105
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "no_input_in_registration": true
+      }
+    },
+    "export": {
+      "file": "packages/session-query/session-log-export/src/index.ts",
+      "lines": {
+        "definitionId": 82,
+        "name": 83,
+        "description": 84
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "no_input_in_registration": true
+      }
+    },
+    "feedback": {
+      "file": "packages/feedback/command-feedback/src/index.ts",
+      "lines": {
+        "definitionId": 8,
+        "name": 122,
+        "description": 123
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_not_true_in_registration": true
+      }
+    },
+    "goal": {
+      "file": "packages/goal/command-goal/src/index.ts",
+      "lines": {
+        "definitionId": 3,
+        "name": 195,
+        "description": 196
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_true": true
+      }
+    },
+    "permission": {
+      "file": "packages/interaction/permission-presets/src/index.ts",
+      "lines": {
+        "definitionId": 264,
+        "name": 265,
+        "description": 266
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_not_true_in_registration": true
+      }
+    },
+    "plan": {
+      "file": "packages/plan/plan-mode/src/index.ts",
+      "lines": {
+        "definitionId": 22,
+        "name": 252,
+        "description": 253
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_true": true
+      }
+    },
+    "list_sort": {
+      "file": "packages/interaction/commands/src/index.ts",
+      "lines": {
+        "remote_list": 315,
+        "sort": 319
+      }
+    },
+    "descriptor_projection": {
+      "file": "packages/interaction/commands/src/index.ts",
+      "lines": {
+        "descriptor": 218
+      }
+    }
+  },
+  "candidate_references": {
+    "dispatcher_registration": {
+      "file": "rust/apps/web/src/backend.rs",
+      "lines": {
+        "oracle_anchor": 5405,
+        "register_commands_list": 5408,
+        "live_registry_read": 5415
+      }
+    },
+    "catalog_registration": {
+      "file": "rust/apps/web/src/command_handlers.rs",
+      "lines": {
+        "register_oracle_catalog": 763,
+        "compact_definition_id": 769,
+        "export_definition_id": 777,
+        "feedback_definition_id": 785,
+        "goal_definition_id": 793,
+        "permission_definition_id": 804,
+        "plan_definition_id": 812
+      }
+    },
+    "runtime_sort": {
+      "file": "rust/crates/interaction/commands/src/units/u007c/runtime.rs",
+      "lines": {
+        "list": 684,
+        "sort_by_name": 691
+      }
+    },
+    "wire_shape": {
+      "file": "rust/crates/interaction/commands/src/units/u007c/types.rs",
+      "lines": {
+        "input_attachments_skip_none": 141,
+        "descriptor_struct": 179,
+        "descriptor_rename_camel_case": 178
+      }
+    },
+    "desktop_router": {
+      "file": "rust/apps/dsh/src/desktop_remote.rs",
+      "lines": {
+        "inventory_capture": 689,
+        "inventory_loop": 718,
+        "route_register": 723,
+        "missing_route_defect_comment": 713
+      }
+    },
+    "router_404": {
+      "file": "rust/crates/host/src/rpc.rs",
+      "lines": {
+        "lookup": 224,
+        "not_found": 227
+      }
+    },
+    "gpui_caller": {
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": {
+        "commands_list_literal": 12142
+      }
+    }
+  },
+  "fleet44_overlap": {
+    "fleet44_lane_result": "pass at 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1; no lane defect",
+    "classification": "fixed",
+    "revalidation_not_copied": "exact candidate blobs mechanically re-read; backend/catalog/desktop/runtime/types/host/remote relevant files byte-identical to fleet44, while changed gpui main has byte-identical 80-line commands/list caller neighborhood; fresh fleet45 runtime HTTP 200 exact catalog independently confirms",
+    "fleet40_404_defect": "still fixed, not residual; no new or changed defect in contracted surface"
+  },
+  "defects": [],
+  "artifacts": {
+    "binary-verification.json": {
+      "bytes": 2007,
+      "sha256": "c95527e78e4e128af30fcb1678afdc76769af15c85f684801ab570354ea8198d"
+    },
+    "build-manifest-copy.json": {
+      "bytes": 597,
+      "sha256": "339b6724eeaa97612cec77fb01e630bb4bbe9b0a90e401f746f52f861755853a"
+    },
+    "candidate-source-excerpts.txt": {
+      "bytes": 13556,
+      "sha256": "9da966ff64a64239483599ed47095c771a70c6cd71cd2c192b9ddd3bf619c813"
+    },
+    "commands-list-comparison.json": {
+      "bytes": 3074,
+      "sha256": "ca3e0a7f508c230afc2c1fcb6933f762630cc962490472c45f7d8df1aa72d4f5"
+    },
+    "commands-list-response.json": {
+      "bytes": 3316,
+      "sha256": "36223b4c80f837e3e95ba6f27103b2289d895c56e7493b31ff11b249dcd557bf"
+    },
+    "commands.log": {
+      "bytes": 1861,
+      "sha256": "77e93a516989f630f811af7d193b12826653f8df749b1f0cdd7c9ffd3ca73ca3"
+    },
+    "defects.json": {
+      "bytes": 3,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    "fleet44-relevant-blob-comparison.json": {
+      "bytes": 2665,
+      "sha256": "1772bdffcb6fe90089c4f07e779d9047a25280d1f85daa8657c95f72be800f09"
+    },
+    "gpui-commands-list-snippet-diff.txt": {
+      "bytes": 65,
+      "sha256": "ea023acb4f715b859eb58cf55b3572f4464013112527fc9164c7f5b3de1b5c01"
+    },
+    "host.stderr.log": {
+      "bytes": 23879,
+      "sha256": "eaf274c6023af9a95b7bc21a1a722d0648956b999c8dbcf12a50f0308ca5ebb1"
+    },
+    "host.stdout.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "lock.log": {
+      "bytes": 106,
+      "sha256": "21ec2fc0f294d8a04325506976407c811e3665ef95bfa38a4dff278313a1f47b"
+    },
+    "oracle-catalog.expected.json": {
+      "bytes": 1183,
+      "sha256": "b68271096d485c6294e5fd0f0ec33810f297f6e4d5d68c4c05355c3a97a24148"
+    },
+    "oracle-source-excerpts.txt": {
+      "bytes": 9085,
+      "sha256": "ebe98e06dff19638c83765125f6722c5bf535f5bad6c3b95a6f265cc6ec2b2a8"
+    },
+    "pass-fail-matrix.json": {
+      "bytes": 2790,
+      "sha256": "108a744898a477d86343f4b9bf183e32b703191a2d864bd84a3b496f6a90a3b8"
+    },
+    "run_when_locked.sh": {
+      "bytes": 652,
+      "sha256": "b0dc4dbbd6ea0d9a2a6158913e57763deca81860718ac87f0e2a8a924c9e9ae8"
+    },
+    "runtime-evidence.jsonl": {
+      "bytes": 7895,
+      "sha256": "b02b7d6248abd3496e947228de5611630328173cf2037e0b942e4abe04374af0"
+    },
+    "runtime-summary.json": {
+      "bytes": 1026,
+      "sha256": "60def1562f330b7f0968fb31687c9267af6920bc546efdb1b3bfd5b50d650670"
+    },
+    "session-create-response.json": {
+      "bytes": 998,
+      "sha256": "0d6ab3432dcd4abc5eba2aee7c0012d0819510e1d4f6df595c36cb54aac1069e"
+    },
+    "static-analysis.json": {
+      "bytes": 10714,
+      "sha256": "0ae6b66ab99d6be2703e37c2bfd389f1cd393c7f4ac6474f023a98627d138e91"
+    },
+    "static_validate.py": {
+      "bytes": 13662,
+      "sha256": "79b7932d33963cac341434192b1c6d6fe0be2c444fb4396a32751ca9a8424603"
+    },
+    "static_validate.stderr.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "static_validate.stdout.json": {
+      "bytes": 514,
+      "sha256": "d90cbddfc05dc1a577f3f4fa2be74a43aef2d8756f4900bb41095f1fadd42026"
+    },
+    "validate_runtime.py": {
+      "bytes": 14615,
+      "sha256": "7cfb3b24ffb2b668f13d307aa3f8ffabeb4b2700b054a8b893b6e85938042832"
+    },
+    "validate_runtime.stderr.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "validate_runtime.stdout.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "constraints_observed": {
+    "product_source_edited": false,
+    "commit_push_pr": false,
+    "parent_branch_switched": false,
+    "cargo_build_or_dependency_install": false,
+    "runtime_lock_stolen": false,
+    "large_runtime_state_copied": false
+  },
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/commands-catalog-residual",
+  "summary": "PASS: fresh exact-candidate desktop-host runtime returned HTTP 200 for commands/list, with result.value exactly matching the six-command oracle catalog order and metadata (compact, export, feedback, goal, permission, plan); no 404 and no defects. fleet44 overlap remains fixed, not residual."
+}

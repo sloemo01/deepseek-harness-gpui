@@ -1,0 +1,55 @@
+# session.ts oracle
+--- lines 366,390
+   366	  /** Apply one operation to a still-pending queue occurrence. */
+   367	  async updateQueue(itemId: MessageId, action: QueueAction): Promise<RemoteResult<{ accepted: true }>> {
+   368	    return this.remote.session.updateQueue({ sessionId: this.sessionId, itemId, action })
+   369	  }
+   370	
+   371	  /**
+   372	   * Stop the active turn while the Host preserves pending inbox work; failures
+   373	   * land in promptError (same error-strip display slot). A subagent address
+   374	   * routes through `subagents.interruptByUser`, authorized on the target Session
+   375	   * without requiring a live parent Agent.
+   376	   * @returns the cancel result.
+   377	   */
+   378	  async cancel(): Promise<RemoteResult<{ accepted: true }>> {
+   379	    const address = this.address
+   380	    const result = address !== undefined
+   381	      ? await this.remote.subagents.interruptByUser(address.childSessionId)
+   382	      : await this.remote.session.cancel({ sessionId: this.sessionId })
+   383	    if (!result.ok) {
+   384	      this.promptError = { op: 'stop', error: result.error }
+   385	      this.notifier.markDirty()
+   386	    }
+   387	    return result
+   388	  }
+   389	
+   390	  /**
+# commands.ts oracle
+--- lines 520,545
+   520	    return { accepted: true }
+   521	  }
+   522	
+   523	  /**
+   524	   * Cancel one live ordinary Agent while retaining pending inbox work.
+   525	   * @param request - Session whose active Agent turn is cancelled.
+   526	   * @returns acknowledgement that cancellation was requested.
+   527	   */
+   528	  cancel(request: SessionCancelRequest): SessionCancelValue {
+   529	    const agent = this.ctx.agents.get(request.sessionId)
+   530	    if (agent === undefined) {
+   531	      throw new RemoteError(
+   532	        'session/not-found',
+   533	        `session "${request.sessionId}" not found (not attached)`,
+   534	        { sessionId: request.sessionId },
+   535	      )
+   536	    }
+   537	    if (hasApiSessionSubagentOwner(agent.session)) {
+   538	      throw apiSessionSubagentOwnershipError(request.sessionId)
+   539	    }
+   540	    agent.cancel({ kind: 'user' }, { keepInbox: true })
+   541	    return { accepted: true }
+   542	  }
+   543	
+   544	  private async resolveAgent(sessionId: SessionId): Promise<Agent> {
+   545	    const found = await this.agents.resolveAgent(sessionId)

@@ -1,0 +1,4 @@
+2026-11-29T06:07:30Z locked attempt=1 owner=lane=memory-base-light;pid=13468;acquired=2026-11-29T06:06:38Z;
+2026-11-29T06:08:30Z locked attempt=2 owner=lane=memory-base-light;pid=13468;acquired=2026-11-29T06:06:38Z;
+2026-11-29T06:09:30Z locked attempt=3 owner=lane=composer-submit-draft-paste;pid=95081;acquired=2026-11-29T06:09:30.099376Z;
+2026-11-29T06:10:30Z locked attempt=4 owner=lane=sync-session-multiclient-residual;pid=4795;acquired=2026-11-29T06:10:02Z;

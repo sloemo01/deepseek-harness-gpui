@@ -1,0 +1,37 @@
+[
+ {
+  "check": "binaries_exist_and_match_manifest",
+  "pass": true,
+  "detail": "sha256 exact match for both runtime binaries and manifest candidate commit exact"
+ },
+ {
+  "check": "backend_ready",
+  "pass": true,
+  "detail": "desktop backend log contained Ready"
+ },
+ {
+  "check": "whole_app_rss_base_under_150mib",
+  "pass": false,
+  "detail": "quiescent final 313.6 MiB vs 150 MiB budget; breakdown {'dsh-gpui': 89.1, 'dsh-host': 52.0, 'node-worker': 172.5}"
+ },
+ {
+  "check": "whole_app_rss_light_use_under_150mib",
+  "pass": false,
+  "detail": "light-use peak 314.0 MiB vs 150 MiB budget; final 273.9 MiB"
+ },
+ {
+  "check": "quiescent_growth_under_16mib",
+  "pass": true,
+  "detail": "0.2 MiB growth from first to last quiescent sample"
+ },
+ {
+  "check": "process_tree_cleanup",
+  "pass": true,
+  "detail": "0 remaining processes after SIGTERM teardown"
+ },
+ {
+  "check": "boot_transient_peak",
+  "pass": false,
+  "detail": "startup peak 910.5 MiB at 2026-11-29T06:06:50Z (11600ms); npm/materializer evidence rows=11; legacy_payload_kib=737448"
+ }
+]

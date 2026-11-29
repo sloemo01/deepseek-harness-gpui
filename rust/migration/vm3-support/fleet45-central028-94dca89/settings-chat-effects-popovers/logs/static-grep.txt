@@ -1,0 +1,13 @@
+# exact candidate grep, commands executed in /Users/devin/repos/deepseek-harness-gpui
+git grep -n popupSelect 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui rust/crates/client/ui-permission-presets
+
+git grep -n command.decorate 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui rust/crates/client/ui-permission-presets
+
+git grep -n permissionPresets/catalog 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs rust/apps/dsh/src
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:3748:        | "permissionPresets/catalog" => {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:6423:                .rpc_local_object("permissionPresets/catalog", json!({}))
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh/src/desktop_remote.rs:621:        empty_arguments("permissionPresets/catalog", &payload)?;
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh/src/desktop_remote.rs:702:            "permissionPresets/catalog",
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh/src/desktop_remote.rs:1271:        let catalog = unary(state, "permissionPresets/catalog", json!({})).await;
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh/src/desktop_remote.rs:1274:            "permissionPresets/catalog failed: {catalog}"
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh/src/runtime_boot.rs:1887:                "permissionPresets/catalog",

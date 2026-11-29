@@ -1,0 +1,2 @@
+{"action": "probe_started", "pid": 47515, "utc": "2026-11-29T06:17:23.650142Z"}
+{"action": "lock_busy", "owner": "lane=tool-rows-residual\npid=36164\nacquired=2026-11-29T06:12:59.135621Z\n", "utc": "2026-11-29T06:17:23.650587Z"}

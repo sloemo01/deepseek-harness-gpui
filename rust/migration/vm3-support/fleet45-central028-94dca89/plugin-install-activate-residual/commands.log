@@ -1,0 +1,89 @@
+# Exact command provenance (validation lane plugin-install-activate-residual)
+# Times UTC. Commands were run from the existing repositories; no branch was switched and no source file was edited.
+
+2026-11-29T06:01:xxZ
+mkdir -p "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/plugin-install-activate-residual"
+ls -la "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/plugin-install-activate-residual"
+
+2026-11-29T06:01:xxZ
+cat /Users/devin/dsh-fleet45-runtime/build-manifest.json   # read through file tool; content copied into freshness-runtime.log
+ls -la /Users/devin/dsh-fleet45-runtime
+shasum -a 256 /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+
+2026-11-29T06:02:xxZ
+if mkdir /tmp/dsh45-runtime-lock 2>/dev/null; then echo "owner=plugin-install-activate-residual pid=$$ acquired=$(date -u +%Y-%m-%dT%H:%M:%SZ)" > /tmp/dsh45-runtime-lock/owner; echo acquired; else echo locked; cat /tmp/dsh45-runtime-lock/owner 2>/dev/null; ls -la /tmp/dsh45-runtime-lock 2>/dev/null; fi
+# Result: lock already owned by commands-goal-plan-permission-residual pid=8521; not stolen.
+
+2026-11-29T06:02:xxZ
+git -C /Users/devin/repos/deepseek-harness-gpui ls-tree -r --name-only 94dca89161d346718661593dcac0d0b06be36273 rust | grep -Ei 'plugin|registry|install' | head -200
+find /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d -maxdepth 2 -type f | grep -Ei 'plugin|install|activation|registry' | head -100
+
+2026-11-29T06:02:xxZ
+cd /Users/devin/repos/deepseek-harness-gpui && git rev-parse 94dca89161d346718661593dcac0d0b06be36273 && git grep -n -E 'ui_plugin_market|ui-plugin-market|Discover|discover' 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui || true
+cd /Users/devin/repos/deepseek-harness-gpui && git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/Cargo.toml | nl -ba | sed -n '1,100p'
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n -E 'PLUGIN_MANAGER_INSTALL_LOG_EVENT|PLUGIN_MANAGER_UPDATE_STATE_EVENT|applying\s*[:=]|applying =|ChangeApplication::Overridden|refresh_packages|installed_from|stop-profile|bundle-in-use|management-required|check_git|git_transport|check_registry' 94dca89161d346718661593dcac0d0b06be36273 -- rust/crates/boot/plugin-manager/src | head -200
+
+2026-11-29T06:03:xxZ
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness status --short | head -20
+git -C /Users/devin/repos/deepseek-harness log -1 --format='%H %cI %s'
+
+2026-11-29T06:03:xxZ
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui rust/crates/boot/plugin-manager rust/crates/client/ui-plugin-manager rust/crates/client/ui-plugin-market
+git -C /Users/devin/repos/deepseek-harness-gpui diff 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/Cargo.toml rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/plugin_manager.rs rust/crates/client/ui-plugin-manager/Cargo.toml rust/crates/client/ui-plugin-market/Cargo.toml
+git -C /Users/devin/repos/deepseek-harness-gpui log --oneline --no-merges 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1..94dca89161d346718661593dcac0d0b06be36273 -- rust/crates/boot/plugin-manager rust/apps/dsh-gpui/src/plugin_manager.rs rust/crates/client/ui-plugin-market rust/crates/client/ui-plugin-manager
+git -C /Users/devin/repos/deepseek-harness-gpui show --stat --oneline 79dd3032d --
+git -C /Users/devin/repos/deepseek-harness-gpui show --format=fuller --no-ext-diff --unified=20 79dd3032d -- rust/crates/client/ui-plugin-manager/src/units/u151a/page_view.rs rust/crates/client/ui-plugin-market/src/units/u157a/view.rs
+
+2026-11-29T06:04:08Z
+printf 'lock-check %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"; cat /tmp/dsh45-runtime-lock/owner 2>/dev/null || echo free; ps -p $(awk -F'[ =]' '/pid=/{print $NF}' /tmp/dsh45-runtime-lock/owner 2>/dev/null | head -1) -o pid,comm 2>/dev/null || true
+# Result: lock owned by prompt-error-cancel-surface pid=29045; not stolen.
+
+2026-11-29T06:04:xxZ
+cd /Users/devin/repos/deepseek-harness-gpui && for range in '240,275' '755,865' '865,1015' '1020,1160' '1260,1365' '1395,1520' '1525,1740' '1775,1790' '2110,2140'; do echo "--- manager.rs:$range"; git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs | nl -ba | sed -n "${range}p"; done
+cd /Users/devin/repos/deepseek-harness-gpui && git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094c/operations.rs | nl -ba | sed -n '850,890p;920,1040p'
+cd /Users/devin/repos/deepseek-harness-gpui && git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/app-boot/src/units/u093a/inventory.rs | nl -ba | sed -n '255,270p'
+cd /Users/devin/repos/deepseek-harness-gpui && git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/plugin_manager.rs | nl -ba | sed -n '470,500p;770,835p;1395,1520p'
+
+2026-11-29T06:04:xxZ
+cd /Users/devin/repos/deepseek-harness && git rev-parse HEAD
+cd /Users/devin/repos/deepseek-harness && git show HEAD:packages/boot/plugin-manager/src/index.ts | nl -ba | sed -n '650,730p;740,810p;850,950p;995,1060p;1075,1155p;1150,1195p;1220,1265p;1270,1370p'
+cd /Users/devin/repos/deepseek-harness && git show HEAD:packages/client/ui-plugin-market/src/client/index.ts | nl -ba | sed -n '30,65p'
+cd /Users/devin/repos/deepseek-harness && git show HEAD:packages/client/ui-plugin-manager/src/client/config-ledger.ts | nl -ba | sed -n '45,95p'
+cd /Users/devin/repos/deepseek-harness && git show HEAD:packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx | nl -ba | sed -n '720,735p;845,858p'
+cd /Users/devin/repos/deepseek-harness && git show HEAD:packages/bundle/base/cordis.patch.yml | nl -ba | sed -n '25,32p'
+
+2026-11-29T06:04:xxZ
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n -E 'dsh-client-ui-plugin-market|dsh_client_ui_plugin_market' 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps rust/crates | head -100 || true
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n -E 'PluginManager|plugin_manager|plugins\.tab|Discover|Market' 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/plugin_manager.rs rust/apps/dsh-gpui/src/main.rs | head -100 || true
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n 'on_output' 94dca89161d346718661593dcac0d0b06be36273 -- rust/crates/boot/plugin-manager/src/units/u094b/manager.rs rust/crates/boot/plugin-manager/src/units/u094c/operations.rs || true
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n 'PLUGIN_MANAGER_INSTALL_LOG_EVENT' 94dca89161d346718661593dcac0d0b06be36273 -- rust/crates/boot/plugin-manager/src || true
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n 'PLUGIN_MANAGER_UPDATE_STATE_EVENT' 94dca89161d346718661593dcac0d0b06be36273 -- rust/crates/boot/plugin-manager/src || true
+cd /Users/devin/repos/deepseek-harness-gpui && git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs | grep -n -E 'applying\s*(=|:)|\.applying' || true
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n -E 'HmrPlugin|dsh_boot_hmr|dsh-boot-hmr|@deepseek-ai/dsh-hmr|HMR_SERVICE' 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps rust/crates/boot rust/crates/bundle | head -160 || true
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n -E 'HmrPlugin|@deepseek-ai/dsh-hmr' 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps rust/crates/boot/app-boot rust/crates/bundle || true
+cd /Users/devin/repos/deepseek-harness-gpui && git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/plugin_manager.rs | grep -n -E 'ledger\.(items|bundles|rows|sections)|ConfigLedger::default|render_config_slots|official' | head -100
+
+2026-11-29T06:05:xxZ
+cd /Users/devin/repos/deepseek-harness-gpui && for p in rust/crates/boot/plugin-manager/src/units/u094b/manager.rs rust/crates/boot/plugin-manager/src/units/u094c/operations.rs rust/crates/boot/plugin-manager/src/units/u094a/git_transport.rs rust/crates/boot/app-boot/src/units/u093a/inventory.rs rust/apps/dsh-gpui/src/plugin_manager.rs rust/apps/dsh-gpui/Cargo.toml rust/crates/client/ui-plugin-manager/src/units/u151a/page_view.rs rust/crates/client/ui-plugin-market/src/units/u157a/view.rs; do git ls-tree 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 -- "$p"; git ls-tree 94dca89161d346718661593dcac0d0b06be36273 -- "$p"; done
+
+2026-11-29T06:05:31Z
+stat -f '%N size=%z mtime=%Sm' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+shasum -a 256 /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+cat /tmp/dsh45-runtime-lock/owner 2>/dev/null || echo free
+# Result: lock owned by memory-payload-node-attribution pid=8597; not stolen.
+
+Artifact generation:
+python3 - <<'PY'
+# wrote result.json with the defect/pass-fail matrix; validated with python3 -m json.tool
+PY
+
+2026-11-29T06:08:54Z
+printf 'final-lock-check %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"; if [ -d /tmp/dsh45-runtime-lock ]; then cat /tmp/dsh45-runtime-lock/owner 2>/dev/null; else echo free; fi
+# Result: lock owned by memory-base-light pid=13468; not stolen.
+
+2026-11-29T06:06:xxZ-06:09:xxZ
+python3 - <<'PY'
+# rewrote result.json to append the final lock observation; validated with python3 -m json.tool
+PY
+# evidence.md and commands.log were written only inside the assigned artifact directory.

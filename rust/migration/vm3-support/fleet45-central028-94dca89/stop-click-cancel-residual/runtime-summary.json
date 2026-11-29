@@ -1,0 +1,51 @@
+{
+  "backend_ready_at": "2026-11-29T06:22:01.860000Z",
+  "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+  "binary_verified_at": "2026-11-29T06:21:18.043549Z",
+  "event_times_utc": {
+    "assistant_stream_time0": "2026-11-29T06:22:07.534000Z",
+    "final_screenshot": "2026-11-29T06:22:17.448759Z",
+    "queued_insert": "2026-11-29T06:22:08.284000Z",
+    "turn1_aborted_user": "2026-11-29T06:22:09.449000Z",
+    "turn1_start": "2026-11-29T06:22:05.990000Z",
+    "turn2_completed": "2026-11-29T06:22:10.275000Z"
+  },
+  "final_saturated_blue_circular_count": 0,
+  "interference": "none after valid measurement; lock was acquired/released by this lane and process tree killed; an earlier invalid run aborted before Stop due transient System Events window-metrics failure and is retained separately as invalid-run1-*",
+  "launch_time": "2026-11-29T06:21:42.716559Z",
+  "lock_acquired_at": "2026-11-29T06:21:39.038297Z",
+  "process_id": 50401,
+  "queue_preservation": "seq7 inserted during active turn1; seq10 turn1 aborted/user; seq11 turn2 started; seq12 queue occurrence removed for normal consumption; seq14 same queued message became user/message; seq17 turn2 completed",
+  "screenshot_times": {
+    "01-initial.png": "2026-11-29T06:22:05.265062Z",
+    "02-streaming-before-queue.png": "2026-11-29T06:22:07.668956Z",
+    "03-after-queue-submit-streaming.png": "2026-11-29T06:22:08.590396Z",
+    "04-immediately-after-stop-click.png": "2026-11-29T06:22:10.309771Z",
+    "05-after-cancel-settle.png": "2026-11-29T06:22:14.413213Z",
+    "06-after-second-stop-or-inert-click.png": "2026-11-29T06:22:15.156400Z",
+    "07-final-ui-reset.png": "2026-11-29T06:22:17.448759Z"
+  },
+  "stop_click": {
+    "action": "click",
+    "label": "primary-square-stop",
+    "source": "detected-blue-stop",
+    "utc": "2026-11-29T06:22:09.020251Z",
+    "x": 1260,
+    "y": 960
+  },
+  "stop_click_screen_xy": [
+    1260,
+    960
+  ],
+  "stop_detected_window_relative_center": [
+    1099.5,
+    769.5
+  ],
+  "temp_cleanup": "/tmp/dsh45-stop-click-cancel-residual removed; runtime lock released before another lane acquired it",
+  "trace": [
+    "composer Stop event received generation=1",
+    "invoking session.cancel generation=1",
+    "session.cancel accepted"
+  ],
+  "valid_measurement": true
+}

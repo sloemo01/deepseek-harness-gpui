@@ -1,0 +1,8 @@
+# exact-candidate integration search
+command: git grep -n "working-directory\\|workingDirectory" 94dca89161d346718661593dcac0d0b06be36273 -- rust/crates/boot rust/crates/shell rust/apps/dsh rust/apps/dsh-gpui
+# output relevant/complete for those paths follows
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:22057:            "workingDirectory".to_owned(),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/app-boot/src/units/u093a/inventory.rs:547:        name: "@deepseek-ai/dsh-working-directory",
+
+command: git grep -n "workingDirectory" 94dca... -- rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+(no matches)

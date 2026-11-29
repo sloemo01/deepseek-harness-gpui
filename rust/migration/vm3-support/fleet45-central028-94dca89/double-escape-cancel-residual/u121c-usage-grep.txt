@@ -1,0 +1,11 @@
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:147:use dsh_client_ui_conversation::units::u121c::{
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u121c/mod.rs:49:pub use shortcut::{EscapeKeyEvent, EscapeSessionBinding, EscapeShortcut, EscapeTargetFacts};
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:4://! [`EscapeKeyEvent`]/[`EscapeTargetFacts`]. The ordering and invalidation rules
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:39:pub struct EscapeTargetFacts {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:50:impl EscapeTargetFacts {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:75:pub struct EscapeShortcut {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:80:impl EscapeShortcut {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:95:        target: &EscapeTargetFacts,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:162:        let mut shortcut = EscapeShortcut::new(Duration::from_millis(800), Arc::new(Binding));
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:166:        let facts = EscapeTargetFacts {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:169:            ..EscapeTargetFacts::default()

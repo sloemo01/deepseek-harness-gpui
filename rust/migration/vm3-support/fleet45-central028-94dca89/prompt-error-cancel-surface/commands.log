@@ -1,0 +1,80 @@
+# Exact command surface for lane prompt-error-cancel-surface
+# All candidate source inspection ran in /Users/devin/repos/deepseek-harness-gpui without switching branches.
+# ART=/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/prompt-error-cancel-surface
+# C=94dca89161d346718661593dcac0d0b06be36273
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/prompt-error-cancel-surface
+cat /Users/devin/dsh-fleet45-runtime/build-manifest.json
+find /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d -maxdepth 2 -type f \( -name result.json -o -name evidence.md \)
+cat /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/prompt-error-cancel-surface/result.json
+cat /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/prompt-error-cancel-surface/evidence.md
+
+cd /Users/devin/repos/deepseek-harness-gpui
+git rev-parse HEAD
+git cat-file -t 94dca89161d346718661593dcac0d0b06be36273
+git grep -n -E 'prompt_error|PromptError|promptError' 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps
+git grep -n -E 'prompt_error|PromptError|promptError' 94dca89161d346718661593dcac0d0b06be36273 -- rust/crates/client/ui-conversation rust/crates/api/session-controller
+git grep -n -E 'session\.cancel|runtime\.error|Row::Error' 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs
+git grep -n -E '\btoast\b|InputBarFacts' 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs
+git grep -n -E 'struct InputBarFacts|toast:|facts\.toast|Toast' 94dca89161d346718661593dcac0d0b06be36273 -- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git grep -n -E 'toast|fade|dismiss' 94dca89161d346718661593dcac0d0b06be36273 -- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git grep -n 'runtime_error' 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs
+
+git show -s --format='%H%n%ci%n%an%n%s' 94dca89161d346718661593dcac0d0b06be36273
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/api/session-controller/src/units/u003/session.rs | nl -ba | sed -n '608,632p'
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/api/session-controller/src/units/u003/session.rs | nl -ba | sed -n '100,150p;390,410p;455,535p'
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/api/session-controller/src/units/u003/wire.rs | nl -ba | sed -n '126,129p'
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs | nl -ba | sed -n '1,125p'
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs | nl -ba | sed -n '43,86p'
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs | nl -ba | sed -n '874,891p'
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '4805,4860p'
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '13497,13536p'
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '19020,19057p'
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '19225,19310p'
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '19935,19960p'
+
+git diff --stat 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs rust/crates/api/session-controller/src/units/u003/session.rs rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs
+git diff --unified=3 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs | grep -n -E -C 8 'toast: None|session\.cancel failed|runtime\.error = Some\(failure\)|Row::Error'
+
+cd /Users/devin/repos/deepseek-harness
+git rev-parse HEAD
+git show -s --format='%H%n%ci%n%s' HEAD
+nl -ba packages/api/session-controller/src/client/sessions/session.ts | sed -n '371,388p'
+nl -ba packages/client/ui-conversation/src/client/skeleton/InputBar.tsx | sed -n '105,141p'
+nl -ba packages/client/ui-conversation/src/client/skeleton/InputBar.tsx | sed -n '437,447p'
+nl -ba packages/client/ui-conversation/src/client/apply.ts | sed -n '262,265p'
+nl -ba packages/client/ui-primitives/src/Toast.tsx | sed -n '7,20p;46,60p;75,100p'
+grep -n -E 'boom \(session/agent-busy\)|promptError with op=stop|cancel business error|successful cancel leaves no promptError' packages/client/ui-conversation/tests/input-bar.client.spec.tsx packages/api/session-controller/tests/session.client.spec.ts
+
+shasum -a 256 /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+stat -f '%N %Sm %z' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+python3 - <<'PY'  # wrote logs/binary-verification.json with sha256/size/mtime comparison
+python3 - <<'PY'  # wrote pass-fail-matrix.json
+python3 - <<'PY'  # updated runtime row in pass-fail-matrix.json
+python3 - <<'PY'  # wrote result.json
+python3 -m json.tool result.json
+python3 -m json.tool pass-fail-matrix.json
+python3 -m json.tool logs/binary-verification.json
+
+# Runtime serialization commands/observations
+ls -ld /tmp/dsh45-runtime-lock
+cat /tmp/dsh45-runtime-lock/owner /tmp/dsh45-runtime-lock/pid
+ps -p 8521 -o pid,ppid,stat,etime,command
+ps -p 8597 -o pid,stat,etime,command
+ps -p 13468 -o pid,stat,etime,command
+ps -p 4636 -o pid,stat,etime,command
+ps -p 4795 -o pid,stat,etime,command
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/prompt-error-cancel-surface/run-runtime-smoke.sh
+# first script invocation returned 3 before launch after losing re-acquisition to an active lane
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/prompt-error-cancel-surface/run-runtime-smoke.sh
+# second invocation was edited before start to wait only on atomic mkdir; it never acquired and was terminated before launch
+kill 69912 69899
+ls -d /tmp/dsh45-prompt-error-profile-* 2>/dev/null || true
+rm -rf /tmp/dsh45-prompt-error-profile-* 2>/dev/null || true
+ps aux | grep '[p]rompt-error-cancel-surface/run-runtime-smoke.sh' || echo 'no lane runtime waiter remains'
+
+# Artifact discipline/final checks
+find /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/prompt-error-cancel-surface -maxdepth 3 -type f -print0 | xargs -0 ls -lh
+du -sh /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/prompt-error-cancel-surface
+find /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/prompt-error-cancel-surface -type f \( -name 'dsh' -o -name 'dsh-gpui' -o -path '*/node_modules/*' -o -path '*/target/*' \) -print
+cd /Users/devin/repos/deepseek-harness-gpui && git status --short

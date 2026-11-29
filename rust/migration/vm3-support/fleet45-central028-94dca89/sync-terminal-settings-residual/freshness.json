@@ -1,0 +1,48 @@
+{
+  "binaries": {
+    "dsh": {
+      "local_mtime": "2026-11-29T06:01:22.555485Z",
+      "manifest_mtime": "2026-11-29T06:01:22.555485+00:00",
+      "path": "/Users/devin/dsh-fleet45-runtime/dsh",
+      "sha256_manifest": "e3ab2e75bf9c8fe9a5e3835c134476f0238ec1ceb3d524620738c95bd363f73e",
+      "sha256_match": true,
+      "sha256_verified": "e3ab2e75bf9c8fe9a5e3835c134476f0238ec1ceb3d524620738c95bd363f73e",
+      "size_manifest": 59586688,
+      "size_match": true,
+      "size_verified": 59586688
+    },
+    "dsh-gpui": {
+      "local_mtime": "2026-11-29T06:01:22.634499Z",
+      "manifest_mtime": "2026-11-29T06:01:22.634499+00:00",
+      "path": "/Users/devin/dsh-fleet45-runtime/dsh-gpui",
+      "sha256_manifest": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f",
+      "sha256_match": true,
+      "sha256_verified": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f",
+      "size_manifest": 58362464,
+      "size_match": true,
+      "size_verified": 58362464
+    }
+  },
+  "candidate_match": true,
+  "manifest": {
+    "binaries": {
+      "dsh": {
+        "mtime": "2026-11-29T06:01:22.555485+00:00",
+        "sha256": "e3ab2e75bf9c8fe9a5e3835c134476f0238ec1ceb3d524620738c95bd363f73e",
+        "size": 59586688
+      },
+      "dsh-gpui": {
+        "mtime": "2026-11-29T06:01:22.634499+00:00",
+        "sha256": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f",
+        "size": 58362464
+      }
+    },
+    "built_at": "2026-11-29T06:01:22.763363+00:00",
+    "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+    "central_commit": "028c2cb85",
+    "validation_head": "94dca89161d346718661593dcac0d0b06be36273"
+  },
+  "runtime_launch": null,
+  "runtime_not_run_reason": "static-only lane: exact-source oracle mismatches are decisive; no dsh/dsh-gpui process was launched, so /tmp/dsh45-runtime-lock was not acquired or held",
+  "verified_at": "2026-11-29T06:06:15.592373Z"
+}

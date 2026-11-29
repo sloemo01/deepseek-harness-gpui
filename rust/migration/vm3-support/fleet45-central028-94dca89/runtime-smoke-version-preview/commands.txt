@@ -1,0 +1,62 @@
+# Exact validation/extraction commands — lane runtime-smoke-version-preview
+# Paths are written literally here even where the original shell used equivalent variables.
+
+# 1. Artifact directory
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/runtime-smoke-version-preview
+
+# 2. Manifest and binary freshness inspection
+cat /Users/devin/dsh-fleet45-runtime/build-manifest.json
+ls -l /Users/devin/dsh-fleet45-runtime/
+shasum -a 256 /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+cp /Users/devin/dsh-fleet45-runtime/build-manifest.json /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/runtime-smoke-version-preview/build-manifest-copy.json
+# An inline Python verifier additionally hashed/stat'ed both binaries and wrote:
+# /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/runtime-smoke-version-preview/binary-verification.json
+
+# 3. Exact commit/oracle identity (read-only; no branch switch)
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e '94dca89161d346718661593dcac0d0b06be36273^{commit}'
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%ci%n%D%n%s' 94dca89161d346718661593dcac0d0b06be36273
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%P' 94dca89161d346718661593dcac0d0b06be36273
+git -C /Users/devin/repos/deepseek-harness show -s --format='%H%n%ci%n%s' HEAD
+
+# 4. Exact-candidate mechanical drift/static comparison
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh/src/config.rs rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs rust/crates/client/ui-settings-models/src/units/u155c/copy.rs rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-core/src/layout/metrics.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=0 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-core/src/layout/metrics.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/Cargo.lock
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -e '--version' 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'reduce_motion' 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'is_visible()' 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs
+
+# Exact-candidate excerpt extraction form used for each Rust file (representative literal example;
+# the complete set of output files/ranges is enumerated by excerpts/ and static-analysis.json):
+git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs | nl -ba | sed -n '193,331p' > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/runtime-smoke-version-preview/excerpts/rust-welcome-render-193-331.txt
+git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh/src/config.rs | nl -ba | sed -n '71,116p' > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/runtime-smoke-version-preview/excerpts/rust-dsh-config-71-116.txt
+
+# Oracle excerpt extraction examples (same nl/sed form for every oracle file in excerpts/):
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-settings-models/src/client/WelcomeNotice.tsx | sed -n '53,76p' > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/runtime-smoke-version-preview/excerpts/oracle-WelcomeNotice-53-76.txt
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/useModalLayer.ts | sed -n '37,110p' > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/runtime-smoke-version-preview/excerpts/oracle-useModalLayer-37-110.txt
+
+# 5. Runtime validation, serialized by atomic mkdir lock /tmp/dsh45-runtime-lock
+# Direct final driver invocation:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/runtime-smoke-version-preview/run_validation.py
+
+# Inside run_validation.py, before launch it compiled only this temporary locator helper:
+swiftc /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/runtime-smoke-version-preview/find-window.swift -o /tmp/dsh45-rsvp-find-window
+
+# Inside run_validation.py, while holding /tmp/dsh45-runtime-lock:
+/Users/devin/dsh-fleet45-runtime/dsh --version
+/Users/devin/dsh-fleet45-runtime/dsh-gpui
+
+# GUI primitives invoked by the driver (actual pid was 48679, actual window id 415):
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/runtime-smoke-version-preview/macgui.py activate 48679
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/runtime-smoke-version-preview/macgui.py key 53
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/runtime-smoke-version-preview/macgui.py click 1412 224
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/runtime-smoke-version-preview/macgui.py key 48
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/runtime-smoke-version-preview/macgui.py key 36
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/runtime-smoke-version-preview/macgui.py click 1012 744
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/runtime-smoke-version-preview/macgui.py click 1094 641
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/runtime-smoke-version-preview/macgui.py type 'preview dismissal probe'
+/usr/sbin/screencapture -x -o -l415 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/runtime-smoke-version-preview/screenshots/04-settled-preview-modal.png
+
+# 6. Post-processing
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/runtime-smoke-version-preview/analyze_runtime.py
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/runtime-smoke-version-preview/result.json

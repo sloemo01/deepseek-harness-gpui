@@ -1,0 +1,24 @@
+--- rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:410-432 production adapter delegates to primitive renderer and passes handler through ---
+410: /// Render a complete assistant Markdown document in source order.
+411: ///
+412: /// This adapter deliberately delegates block geometry, raw-HTML policy,
+413: /// footnotes, images, file mentions, code chrome, and link identity to the
+414: /// shared primitive migrated from `MarkdownText`; keeping a second renderer
+415: /// here previously made assistant prose visibly diverge from the oracle.
+416: pub fn markdown_document_with_variant(
+417:     source: &str,
+418:     handler: Option<&MarkdownLinkHandler>,
+419:     variant: dsh_client_ui_primitives::units::u130c::MarkdownVariant,
+420:     cx: &App,
+421: ) -> AnyElement {
+422:     let options = dsh_client_ui_primitives::units::u130c::MarkdownRenderOptions {
+423:         labels: Some(primitive_markdown_labels(
+424:             cx.try_global::<dsh_ui_prelude::locale::Catalog>()
+425:                 .map_or_else(dsh_ui_prelude::Locale::detect, |catalog| catalog.locale()),
+426:         )),
+427:         variant,
+428:         omit_html: false,
+429:         link_handler: handler.cloned(),
+430:         ..Default::default()
+431:     };
+432:     dsh_client_ui_primitives::units::u130c::markdown_document(source, &options, cx)

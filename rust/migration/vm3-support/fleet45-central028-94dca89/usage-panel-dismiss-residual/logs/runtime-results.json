@@ -1,0 +1,66 @@
+{
+  "status": "blocked-for-usage-panel-interaction; no runtime product-failure claim for lane behaviors",
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+  "verified_binary": "/Users/devin/dsh-fleet45-runtime/dsh-gpui",
+  "verified_sha256": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f",
+  "lock": {
+    "path": "/tmp/dsh45-runtime-lock",
+    "acquired_at": "2026-11-29T06:22:44.299330Z",
+    "owner_pid": 51232,
+    "released_at": "2026-11-29T06:31:01Z",
+    "release_verified": "lock directory absent after killing only this lane holder/acquisition processes; no other lane lock was stolen"
+  },
+  "launches": [
+    {
+      "pid": 52050,
+      "launched_at": "2026-11-29T06:23:14.719043Z",
+      "backend_ready_at": "2026-11-29T06:23:25.769118Z",
+      "note": "initial isolated runtime; seeded transcript selected but blank"
+    },
+    {
+      "pid": 57023,
+      "launched_at": "2026-11-29T06:25:31.086558Z",
+      "backend_ready_at": "2026-11-29T06:25:58.171163Z",
+      "note": "relaunched with DSH_DESKTOP_RUNTIME_DIR=/Users/devin/dsh41-integrated-build; seeded transcript still blank"
+    },
+    {
+      "pid": 58853,
+      "launched_at": "2026-11-29T06:26:22.460696Z",
+      "backend_ready_at": "2026-11-29T06:26:43.228195Z",
+      "note": "live-turn attempt with correct desktop runtime payload"
+    }
+  ],
+  "key_screenshots": [
+    {
+      "file": "screenshots/05-after-select-correct-runtime.png",
+      "captured_at": "2026-11-29T06:26:11.662028Z",
+      "observation": "seeded session selected; transcript area blank"
+    },
+    {
+      "file": "screenshots/09-model-picker.png",
+      "captured_at": "2026-11-29T06:27:08.107287Z",
+      "observation": "model picker opened; DeepSeek-V4.1-Flash row checked"
+    },
+    {
+      "file": "screenshots/10-after-paste.png",
+      "captured_at": "2026-11-29T06:27:49.660313Z",
+      "observation": "prompt successfully pasted into composer"
+    },
+    {
+      "file": "screenshots/12-turn-16s.png",
+      "captured_at": "2026-11-29T06:28:55.485037Z",
+      "observation": "newly created session selected; transcript area still blank, so no usage pill was reachable"
+    }
+  ],
+  "live_turn": {
+    "session_id": "session-54466250-9e96-40ad-a137-440eb1f2af63",
+    "prompt": "Reply with exactly OK.",
+    "submitted_at": "2026-11-29T06:28:09.937759Z",
+    "copied_log": "logs/live-session-54466250.v4.jsonl",
+    "outcome": "backend wrote user/message, request/header, assistant/attempt, step/end, and turn/end; attempt ended AUTH because selected catalog entry resolved to provider nvidia-nim model nvidia/nemotron-3.5-bolt-e4b without a credential. No usage fact event/pill was produced."
+  },
+  "blocker": "Neither the seeded valid v4 transcript nor the backend-generated live transcript exposed any visible turn content/usage pill in the GPUI transcript within the serialized measurement window. Because this lane specifically validates usage-panel interactions, click/Escape/outside dismissal could not be runtime-driven without guessing at invisible UI. This is recorded as a runtime blockage, not as an additional counted lane defect: the controlled runtime/payload mismatch or seed compatibility may be implicated, and no source-level usage dismissal conclusion depends on it.",
+  "cleanup": "process tree for pid 58853 terminated; isolated /tmp/dsh45-usage-panel-runtime removed at 2026-11-29T06:31:01.349196Z; lane lock holder cleaned and lock directory removed",
+  "updated_utc": "2026-11-29T06:32:14.173753Z"
+}

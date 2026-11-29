@@ -1,0 +1,125 @@
+{
+  "lane": "attachment-picker-chips",
+  "generated_utc": "2026-11-29T06:09:52.065060Z",
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "overall": "fail",
+  "matrix": [
+    {
+      "id": "APC-001",
+      "requirement_area": "Picked pathful non-image files are uploaded as chips",
+      "oracle_pass": true,
+      "candidate_pass": false,
+      "status": "open",
+      "fleet44_classification": "residual",
+      "severity": "major"
+    },
+    {
+      "id": "APC-002",
+      "requirement_area": "The synthetic File row is always offered and its action bypasses the live picker-availabil",
+      "oracle_pass": true,
+      "candidate_pass": false,
+      "status": "open",
+      "fleet44_classification": "residual",
+      "severity": "major"
+    },
+    {
+      "id": "APC-003",
+      "requirement_area": "Images in continuable subagent composers are forced through file upload",
+      "oracle_pass": true,
+      "candidate_pass": false,
+      "status": "open",
+      "fleet44_classification": "residual",
+      "severity": "major"
+    },
+    {
+      "id": "APC-004",
+      "requirement_area": "Upload-state changes do not wake the GPUI composer, so chip progress/ready/error states ca",
+      "oracle_pass": true,
+      "candidate_pass": false,
+      "status": "open",
+      "fleet44_classification": "residual",
+      "severity": "major"
+    },
+    {
+      "id": "APC-005",
+      "requirement_area": "Stale progress callbacks from a superseded upload can overwrite retry state",
+      "oracle_pass": true,
+      "candidate_pass": false,
+      "status": "open",
+      "fleet44_classification": "residual",
+      "severity": "major"
+    },
+    {
+      "id": "APC-006",
+      "requirement_area": "A non-ready image upload silently falls back to inline image content",
+      "oracle_pass": true,
+      "candidate_pass": false,
+      "status": "open",
+      "fleet44_classification": "residual",
+      "severity": "medium"
+    },
+    {
+      "id": "APC-007",
+      "requirement_area": "Prompt echo/admission ownership does not implement the oracle paint/retire/settlement life",
+      "oracle_pass": true,
+      "candidate_pass": false,
+      "status": "open",
+      "fleet44_classification": "residual/changed",
+      "severity": "major"
+    },
+    {
+      "id": "APC-008",
+      "requirement_area": "Shared/free prompt and cancel access states are not projected into the input bar",
+      "oracle_pass": true,
+      "candidate_pass": false,
+      "status": "open",
+      "fleet44_classification": "residual/changed",
+      "severity": "major"
+    },
+    {
+      "id": "APC-009",
+      "requirement_area": "The File row now has Add-section ordering but still lacks the oracle localized label and p",
+      "oracle_pass": true,
+      "candidate_pass": false,
+      "status": "open",
+      "fleet44_classification": "partially fixed/residual",
+      "severity": "minor"
+    },
+    {
+      "id": "APC-010",
+      "requirement_area": "Refusal explanations remain hover-only and cannot be pinned by click/tap",
+      "oracle_pass": true,
+      "candidate_pass": false,
+      "status": "open",
+      "fleet44_classification": "residual",
+      "severity": "minor"
+    },
+    {
+      "id": "APC-011",
+      "requirement_area": "Preview lightbox keyboard focus does not match the oracle close-control focus/Tab trap",
+      "oracle_pass": true,
+      "candidate_pass": false,
+      "status": "open",
+      "fleet44_classification": "residual",
+      "severity": "minor"
+    },
+    {
+      "id": "APC-012",
+      "requirement_area": "Upload access is checked on the global resource",
+      "oracle_pass": true,
+      "candidate_pass": false,
+      "status": "open",
+      "fleet44_classification": "new",
+      "severity": "major"
+    },
+    {
+      "id": "APC-013",
+      "requirement_area": "Non-continuable subagent image intake is not refused at the owner admission boundary",
+      "oracle_pass": true,
+      "candidate_pass": false,
+      "status": "open",
+      "fleet44_classification": "new",
+      "severity": "major"
+    }
+  ]
+}

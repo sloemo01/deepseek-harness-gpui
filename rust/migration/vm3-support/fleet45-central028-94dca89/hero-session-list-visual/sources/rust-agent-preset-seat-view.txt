@@ -1,0 +1,48 @@
+# exact candidate 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-agent-preset/src/units/u154a/views.rs lines 385-431
+  385	                    ("seat-icon", run as usize),
+  386	                    Animation::new(Duration::from_millis(intro::TEXT_DELAY_MS))
+  387	                        .with_easing(|t| motion::cubic_bezier(intro::ICON_EASE, t)),
+  388	                    |el, t| el.opacity(t),
+  389	                ),
+  390	            );
+  391	        }
+  392	        let chip = div()
+  393	            .id("agent-preset-seat")
+  394	            .track_focus(&self.focus)
+  395	            .focus_ring(cx)
+  396	            .flex()
+  397	            .items_center()
+  398	            .gap(px(style::seat::GAP))
+  399	            .min_w(px(style::seat::ANCHOR_MIN))
+  400	            .max_w(px(style::seat::MAX_WIDTH))
+  401	            .min_h(px(style::seat::MIN_HEIGHT))
+  402	            .px(px(style::seat::PAD_X))
+  403	            .rounded(px(radius::SM))
+  404	            .text_size(px(style::seat::FONT))
+  405	            .line_height(px(style::seat::LINE))
+  406	            .font_weight(gpui::FontWeight::MEDIUM)
+  407	            .whitespace_nowrap()
+  408	            .text_color(if disabled {
+  409	                p.alias_label_dimmed
+  410	            } else {
+  411	                p.alias_label_primary
+  412	            })
+  413	            .when(expanded, |el| el.bg(p.alias_interactive_bg_hover))
+  414	            .tooltip(tooltip(seat_title(&self.state, &self.copy)))
+  415	            .child(glyph)
+  416	            .child(self.label_element(label))
+  417	            .child(
+  418	                icon("chevron-down-outline")
+  419	                    .size(style::seat::CHEVRON)
+  420	                    .color(p.alias_label_caption),
+  421	            );
+  422	        let chip = if disabled {
+  423	            chip.cursor_default()
+  424	        } else {
+  425	            chip.cursor_pointer()
+  426	                .hover(move |s| s.bg(p.alias_interactive_bg_hover))
+  427	                .on_click(cx.listener(|this, _, _, cx| {
+  428	                    this.open = !this.open;
+  429	                    cx.notify();
+  430	                }))
+  431	        };

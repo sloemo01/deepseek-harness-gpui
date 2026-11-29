@@ -1,0 +1,13 @@
+   108	    try {
+   109	      yield baseline
+   110	      yield* follower.read(signal)
+   111	    } finally {
+   112	      this.followers.delete(follower)
+   113	      follower.close()
+   114	      if (this.controller === follower) {
+   115	        this.controller = undefined
+   116	        this.broadcastState()
+   117	      }
+   118	      // Gateway's uplink return wakes pending reads before attachment cleanup joins the input pump.
+   119	      await uplink.return?.()
+   120	      await commands

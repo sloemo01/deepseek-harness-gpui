@@ -1,0 +1,20 @@
+on_output assignments in manager/operations:
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094c/operations.rs:91:    pub on_output: Option<Arc<dyn Fn(&str, InstallLogStream) + Send + Sync>>,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094c/operations.rs:112:            on_output: None,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094c/operations.rs:558:        let callback = options.on_output.clone();
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094c/operations.rs:753:            if let Some(callback) = &options.on_output {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094c/operations.rs:811:        if let Some(callback) = &options.on_output {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094c/operations.rs:875:        if let Some(callback) = &options.on_output {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094c/operations.rs:919:        if let Some(callback) = &options.on_output {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094c/operations.rs:1020:                    if let Some(callback) = &options.on_output {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094c/operations.rs:1074:        if let Some(callback) = &options.on_output {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094c/operations.rs:1090:            if let Some(callback) = &options.on_output {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094c/operations.rs:1138:                if let Some(callback) = &options.on_output {
+install log const refs:
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1783:pub const PLUGIN_MANAGER_INSTALL_LOG_EVENT: &str = "plugin-manager/install-log";
+update state const refs:
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1785:pub const PLUGIN_MANAGER_UPDATE_STATE_EVENT: &str = "plugin-manager/update-state";
+applying mutations:
+106:    applying: bool,
+1049:                        applying: false,
+1273:                .map(|control| (control.cancellation.clone(), control.applying))

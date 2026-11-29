@@ -1,0 +1,21 @@
+{
+  "status": "blocked",
+  "blocked_reason": "runtime lock held",
+  "lock_owner": {
+    "owner": "lane=memory-payload-node-attribution\npid=8597\nacquired=2026-11-29T06:04:26Z",
+    "pid": "8597"
+  },
+  "at": "2026-11-29T06:06:14.846522Z",
+  "binary_facts": {
+    "path": "/Users/devin/dsh-fleet45-runtime/dsh",
+    "manifest_path": "/Users/devin/dsh-fleet45-runtime/build-manifest.json",
+    "manifest_candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+    "manifest_validation_head": "94dca89161d346718661593dcac0d0b06be36273",
+    "manifest_built_at": "2026-11-29T06:01:22.763363+00:00",
+    "manifest_dsh_sha256": "e3ab2e75bf9c8fe9a5e3835c134476f0238ec1ceb3d524620738c95bd363f73e",
+    "actual_sha256": "e3ab2e75bf9c8fe9a5e3835c134476f0238ec1ceb3d524620738c95bd363f73e",
+    "actual_size": 59586688,
+    "actual_mtime_epoch": 1795932082.5554848,
+    "verified_exact_manifest_match": true
+  }
+}

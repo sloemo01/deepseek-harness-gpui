@@ -1,0 +1,70 @@
+{
+  "status": "inconclusive-fixture-hydration",
+  "binary": "/Users/devin/dsh-fleet45-runtime/dsh-gpui",
+  "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+  "binary_sha256": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f",
+  "binary_verified_at": "2026-11-29T06:12:09.933522Z",
+  "lock_acquired_at": "2026-11-29T06:12:59.135884Z",
+  "initial_launch_at": "2026-11-29T06:12:59.136216Z",
+  "backend_ready_at": "2026-11-29T06:13:20.890617Z",
+  "first_screenshot_at": "2026-11-29T06:13:23.067761Z",
+  "final_screenshot_at": "2026-11-29T06:18:30.575072Z",
+  "lock_released_at": "2026-11-29T06:18:50.552851Z",
+  "processes_terminated": [
+    45875,
+    47200,
+    47365,
+    47848
+  ],
+  "original_driver_pid": 39841,
+  "screenshots": [
+    {
+      "file": "screenshots/00-launch.png",
+      "bytes": 1460804,
+      "sha256": "7594e529197bf9668586e3abdf27ef0bab89e191176d8a25da8ea3bab4eda196"
+    },
+    {
+      "file": "screenshots/01-after-session-click.png",
+      "bytes": 176379,
+      "sha256": "96a451969a593339ae4ae80df9387bf2762fa06ea5114e86e074c014ee14cbef"
+    },
+    {
+      "file": "screenshots/02-session-selected.png",
+      "bytes": 173664,
+      "sha256": "d61be9f8734e0445f22c07a0a265adada8afaef397348d68592483ea325bd2d5"
+    },
+    {
+      "file": "screenshots/03-session-wait.png",
+      "bytes": 163884,
+      "sha256": "3d2eadb9848f379b47721870fa27d2f5f8ed13313f817781abf2263cc1336935"
+    },
+    {
+      "file": "screenshots/04-after-canonical-copy-select.png",
+      "bytes": 163884,
+      "sha256": "3d2eadb9848f379b47721870fa27d2f5f8ed13313f817781abf2263cc1336935"
+    },
+    {
+      "file": "screenshots/05-relaunch-seeded.png",
+      "bytes": 175203,
+      "sha256": "5b6f53202ecb65d207383150cb9802e540c452d846748d9e208d2946d1e9f54d"
+    },
+    {
+      "file": "screenshots/06-final-seeded-launch.png",
+      "bytes": 173639,
+      "sha256": "270a3fee6361fd6a740f7041868fcc61a9a42eb3dd7b91a028ee825fbabbac27"
+    },
+    {
+      "file": "screenshots/07-workspace-picker.png",
+      "bytes": 179551,
+      "sha256": "bc3cb003d5c7da29d1041d46f1d448e1ac2531e4f1dadc8de1f71e5d77591361"
+    },
+    {
+      "file": "screenshots/08-workspace-picker-open.png",
+      "bytes": 175957,
+      "sha256": "fed9a9955f9bab5c22d6736241a07e8a094360752e8c79c628e29497bebc8664"
+    }
+  ],
+  "outcome": "The exact fresh binary launched and reached backend Ready. The offline seeded transcript did not become a usable selected transcript: the first /tmp-key seed appeared as Untitled with a blank transcript; canonical /private/tmp reseeding exposed a duplicate-project-key error, after whose correction the shell showed no selectable workspace/session in the lane fixture. Screenshots therefore evidence only launch/hero/blank-session states, not row parity or additional row defects.",
+  "fixture_note": "macOS canonicalizes /tmp to /private/tmp in the backend project key. The lane corrected the seed and removed the duplicate inside its own temp root, but insufficient serialized time remained to rebuild a selectable workspace fixture. No product-runtime defect is claimed from this fixture failure.",
+  "temp_cleanup": "/tmp/dsh45-tool-rows-runtime removed after logs/screenshots were copied; runtime lock released before cleanup."
+}

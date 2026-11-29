@@ -1,0 +1,4 @@
+busy
+lane=settings-chat-effects-popovers pid=17447 acquired=2026-11-29T06:11:57Z 
+busy
+lane=tool-rows-residual pid=36164 acquired=2026-11-29T06:12:59.135621Z 

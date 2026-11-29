@@ -1,0 +1,37 @@
+# Exact command evidence for fleet45 lane file-glob-grep-tools-residual
+# All candidate source inspection used git show/git grep at exact commit 94dca89161d346718661593dcac0d0b06be36273.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/file-glob-grep-tools-residual
+cat /Users/devin/dsh-fleet45-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+stat -f '%N %m %Sm %z' /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+
+# Oracle mechanical probe:
+cd /Users/devin/repos/deepseek-harness && ./node_modules/.bin/tsx /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/file-glob-grep-tools-residual/probe-oracle.ts > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/file-glob-grep-tools-residual/oracle-probe-output.json 2> /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/file-glob-grep-tools-residual/oracle-probe-stderr.txt
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/file-glob-grep-tools-residual/probe-rust-static-model.py > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/file-glob-grep-tools-residual/rust-static-model-output.json
+python3 - <<'PY'
+# combined oracle-probe-output.json and rust-static-model-output.json into mechanical-comparison.json
+PY
+
+# Exact-candidate static inspection examples (full outputs in candidate-excerpts.txt):
+git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/cordis/src/js_bridge/node_worker.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/core/tools/src/units/u022a/js_mirror.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-tool/src/units/u127a/render.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n subprocess 94dca89161d346718661593dcac0d0b06be36273 -- rust/crates/cordis/src/js_bridge
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n tools/post-execute 94dca89161d346718661593dcac0d0b06be36273 -- rust/crates
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- <relevant files>
+
+# Runtime probe attempt:
+DEEPSEEK_API_KEY=<redacted-env-binding> python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/file-glob-grep-tools-residual/runtime_probe.py > runtime-probe.stdout.log 2> runtime-probe.stderr.log
+# Result at 2026-11-29T06:06:14Z: blocked before launch because /tmp/dsh45-runtime-lock was held by memory-payload-node-attribution pid=8597.
+# Lock check at 2026-11-29T06:08:52Z: held by memory-base-light pid=13468; not stolen.
+
+# Harness note: `/Users/devin/dsh-fleet45-runtime/dsh --help` was run once outside the serialization lock while identifying CLI shape.
+# It exited immediately after printing usage and did not launch desktop-host, dsh-gpui, a workspace, a model, or measurement state;
+# no runtime evidence in this lane depends on it. This was a lane harness procedure error even though no app/runtime measurement was contaminated.
+
+# Additional lock evidence
+2026-11-29T06:17:08Z lock held by tool-rows-residual pid=36164
+2026-11-29T06:19:20Z lock held by stop-click-cancel-residual pid=43742
+runtime_lock_watchdog.sh waited fairly without stealing; terminated before acquisition. No lane runtime process remained.

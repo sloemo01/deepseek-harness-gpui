@@ -1,0 +1,8 @@
+$ git diff --name-status 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- <picker-relevant-files>
+
+$ git diff --stat old new -- main/states relevant integration
+ rust/apps/dsh-gpui/src/main.rs           |  166 ++++
+ rust/crates/client/ui-core/src/states.rs | 1326 ++++++++++++++++++++++++++++++
+ 2 files changed, 1492 insertions(+)
+
+$ git diff -U0 old new -- main.rs | grep picker context

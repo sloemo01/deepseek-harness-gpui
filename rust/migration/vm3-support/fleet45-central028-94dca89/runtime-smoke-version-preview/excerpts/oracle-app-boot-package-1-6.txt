@@ -1,0 +1,6 @@
+     1	{
+     2	  "name": "@deepseek-ai/dsh-app-boot",
+     3	  "description": "Shared boot glue for the app bins: .env loading, fail-loud Loader guards, snapshot-aware config resolution, and the Loader boot sequence",
+     4	  "version": "0.2.3-alpha.2",
+     5	  "publishConfig": {
+     6	    "access": "public"

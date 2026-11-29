@@ -1,0 +1,127 @@
+[
+  {
+    "evidence": "sha256, size, and mtime epoch in binary-verification.json match /Users/devin/dsh-fleet45-runtime/build-manifest.json; candidate_commit/validation_head are exact",
+    "result": "pass",
+    "surface": "binary freshness"
+  },
+  {
+    "evidence": "null",
+    "result": "not-run",
+    "surface": "terminal/environment limits"
+  },
+  {
+    "evidence": "null",
+    "result": "pass-static/not-runtime",
+    "surface": "shell discovery content and default-first order"
+  },
+  {
+    "evidence": "{\"create_id\": null, \"create_shell\": null, \"create_idempotent_equal\": null}",
+    "result": "not-run/inconclusive",
+    "surface": "terminal/create and same-id idempotency"
+  },
+  {
+    "evidence": "null",
+    "result": "not-run/inconclusive",
+    "surface": "attach baseline ordering"
+  },
+  {
+    "evidence": "{\"input_ack_seen\": null, \"output_marker_seen\": null}",
+    "result": "not-run/inconclusive",
+    "surface": "typed input ack and end-to-end output"
+  },
+  {
+    "evidence": "{\"resize_ack_seen\": null, \"gap_error_seen\": null}",
+    "result": "not-run/inconclusive",
+    "surface": "resize ack and sequence-gap rejection"
+  },
+  {
+    "evidence": "list_after_close_count=null",
+    "result": "not-run/inconclusive",
+    "surface": "explicit close/idempotent close/list cleanup"
+  },
+  {
+    "evidence": "remaining_ids=null",
+    "result": "not-run/inconclusive",
+    "surface": "exited terminal close cleanup"
+  },
+  {
+    "evidence": "postrestart_count=null",
+    "result": "not-run/inconclusive",
+    "surface": "host restart inventory cleanup"
+  },
+  {
+    "evidence": "leaks=null ids=null",
+    "result": "not-run/inconclusive",
+    "surface": "direct Host close/create overlap cleanup"
+  },
+  {
+    "evidence": "T45-2 created=null listed=null; implementation remains unordered HashMap values",
+    "result": "fail-static",
+    "surface": "deterministic insertion-ordered terminal list"
+  },
+  {
+    "evidence": "T45-1 state_broadcast=null",
+    "result": "fail-static",
+    "surface": "attachment drop release broadcast"
+  },
+  {
+    "evidence": "T45-3",
+    "result": "fail-static",
+    "surface": "agent creation total-capacity accounting"
+  },
+  {
+    "evidence": "T45-4",
+    "result": "fail-static",
+    "surface": "retry after terminal-list failure"
+  },
+  {
+    "evidence": "T45-5",
+    "result": "fail-static",
+    "surface": "ended terminal replacement action"
+  },
+  {
+    "evidence": "T45-6",
+    "result": "fail-static",
+    "surface": "missing terminal empty state"
+  },
+  {
+    "evidence": "T45-7",
+    "result": "fail-static",
+    "surface": "agent roster removal cleanup"
+  },
+  {
+    "evidence": "T45-8",
+    "result": "fail-static",
+    "surface": "fresh terminal initial writability"
+  },
+  {
+    "evidence": "T45-9",
+    "result": "fail-static",
+    "surface": "client close/create ordering"
+  },
+  {
+    "evidence": "T45-10",
+    "result": "fail-static",
+    "surface": "dispose cleanup quiescence"
+  },
+  {
+    "evidence": "T45-11",
+    "result": "fail-static",
+    "surface": "keyboard/paste xterm encoding"
+  },
+  {
+    "evidence": "T45-12",
+    "result": "fail-static",
+    "surface": "terminal output selection/copy"
+  },
+  {
+    "evidence": "u168c/locales.rs EN entries match oracle locales.ts for lifecycle/presentation strings inspected",
+    "result": "pass-static",
+    "surface": "sidebar English copy keys"
+  },
+  {
+    "evidence": "fixed; no residual defect",
+    "result": "pass-static",
+    "surface": "single scaled cursor presentation"
+  }
+]

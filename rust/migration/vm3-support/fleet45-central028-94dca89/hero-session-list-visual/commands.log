@@ -1,0 +1,12 @@
+# Exact command families used (validation/evidence only; no product edits, builds, tests, commits, pushes, or branch switches)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/hero-session-list-visual/{sources,logs,screenshots}
+cat /Users/devin/dsh-fleet45-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+stat -f '%N mtime=%Sm size=%z' /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 94dca89161d346718661593dcac0d0b06be36273
+git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:<path> | nl -ba | sed -n <exact ranges>
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- <relevant paths>
+nl -ba /Users/devin/repos/deepseek-harness/<oracle-path> | sed -n <exact ranges>
+python3 compare-icons.py > logs/icon-comparison.json
+python3 - <<'PY' ...write exact source excerpts and logs/static-checks.json... PY
+./run-runtime.sh  # only when /tmp/dsh45-runtime-lock is free; see runtime logs for outcome

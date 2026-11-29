@@ -1,0 +1,77 @@
+--- interaction commands types.ts ---
+    50	  /** Pairing id carried by this execution's lifecycle events. */
+    51	  readonly commandId: CommandId
+    52	  /** The handler's normalized outcome. */
+    53	  readonly result: CommandResult
+    54	}
+    55	
+    56	/** Handler-free immutable command view returned to UI adapters. */
+    57	export interface CommandDescriptor {
+    58	  /** Stable plugin-owned identity; absent for definitions without identity-based client behavior. */
+    59	  readonly definitionId?: CommandDefinitionId
+    60	  /** Lowercase command name without the leading slash. */
+    61	  readonly name: string
+    62	  /** Human-readable summary used in discovery UI. */
+    63	  readonly description: string
+    64	  /** Optional free-form input hint advertised to capable clients. */
+    65	  readonly input?: CommandInputDescriptor
+    66	}
+    67	
+    68	/**
+    69	 * Producer record for one command invocation (the `command/run` event's
+    70	 * source slot). Merge-extensible sum type mirroring `MessageSourceMap`'s
+    71	 * shape; minimal because every executor caller is a human-facing UI
+    72	 * surface dispatching a human-typed line, so the sole variant is `user`.
+    73	 */
+    74	export interface CommandSourceMap {
+    75	  user: { kind: 'user' }
+--- interaction commands builtin.ts ---
+     1	/** First-party command identities and input spellings shared by Host and Client adapters. */
+     2	import type { CommandDescriptor } from './types.ts'
+     3	
+     4	const BUILTINS = {
+     5	  goal: '@deepseek-ai/dsh-command-goal',
+     6	  plan: '@deepseek-ai/dsh-plan-mode',
+     7	  feedback: '@deepseek-ai/dsh-command-feedback',
+     8	  compact: '@deepseek-ai/dsh-command-compact',
+     9	  permission: '@deepseek-ai/dsh-permission-presets',
+    10	  export: '@deepseek-ai/dsh-session-log-export',
+    11	} as const
+    12	
+    13	/** Stable first-party capabilities, independent of their registered command names. */
+    14	export type BuiltinCommandName = keyof typeof BUILTINS
+    15	
+    16	/** English and Simplified Chinese spellings recognized by command input. */
+    17	export const builtinCommandTokens = {
+    18	  en: { goal: 'goal', plan: 'plan', feedback: 'feedback', compact: 'compact', permission: 'permission', export: 'export' },
+    19	  zh: { goal: '目标', plan: '计划', feedback: '反馈', compact: '压缩', permission: '权限', export: '导出' },
+    20	} as const satisfies Record<'en' | 'zh', Record<BuiltinCommandName, string>>
+    21	
+    22	/**
+    23	 * Identify a first-party definition after scoped shadowing.
+    24	 * @param descriptor - effective descriptor from the receiving Agent's catalog.
+    25	 * @returns its capability name, or undefined for another definition.
+    26	 */
+    27	export function builtinCommandName(descriptor: CommandDescriptor): BuiltinCommandName | undefined {
+    28	  return (Object.keys(BUILTINS) as BuiltinCommandName[])
+    29	    .find(name => descriptor.definitionId === BUILTINS[name])
+    30	}
+    31	
+    32	const TOKEN_ALIASES = new Map<string, BuiltinCommandName>(
+    33	  (Object.keys(BUILTINS) as BuiltinCommandName[]).flatMap(name =>
+    34	    [builtinCommandTokens.zh[name], builtinCommandTokens.en[name]].map(token => [token, name] as const)),
+    35	)
+    36	
+    37	/**
+    38	 * Resolve typed spelling without overriding an exact scoped command name.
+    39	 * @param token - typed name without its leading slash.
+    40	 * @param descriptors - effective descriptors in the receiving Agent's catalog.
+    41	 * @returns the matching descriptor; aliases only select their first-party definition.
+    42	 */
+    43	export function resolveCommand(token: string, descriptors: readonly CommandDescriptor[]): CommandDescriptor | undefined {
+    44	  const exact = descriptors.find(descriptor => descriptor.name === token)
+    45	  if (exact !== undefined) return exact
+    46	  const name = TOKEN_ALIASES.get(token)
+    47	  if (name === undefined) return undefined
+    48	  return descriptors.find(descriptor => descriptor.definitionId === BUILTINS[name])
+    49	}

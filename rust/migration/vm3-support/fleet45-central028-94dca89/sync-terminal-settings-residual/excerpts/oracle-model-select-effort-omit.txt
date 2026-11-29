@@ -1,0 +1,25 @@
+   115	  const choices = useMemo(() => groups.flatMap(group =>
+   116	    group.models.map(model => ({
+   117	      group,
+   118	      model,
+   119	      selection: {
+   120	        provider: group.id,
+   121	        model: model.id,
+   122	        ...model.reasoning?.defaultEffort === undefined
+   123	          ? {}
+   124	          : { reasoningEffort: model.reasoning.defaultEffort },
+   125	      } satisfies ModelSelection,
+   126	    }))), [groups])
+   426	  const chooseEffort = (effort: string | undefined): void => {
+   427	    if (state.current === null) return
+   428	    if (effectiveEffort === effort) {
+   429	      closeAfterSelection()
+   430	      return
+   431	    }
+   432	    const selection: ModelSelection = {
+   433	      provider: state.current.provider,
+   434	      model: state.current.model,
+   435	      ...effort === undefined ? {} : { reasoningEffort: effort },
+   436	    }
+   437	    submit(selection)
+   438	  }

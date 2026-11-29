@@ -1,0 +1,72 @@
+{
+  "binary_freshness": {
+    "evidence": "manifest candidate exact; dsh sha256/size exact",
+    "result": "pass",
+    "runtime_key": "binary_verification"
+  },
+  "blankness_recheck_timing": {
+    "observed": "u002 resume_agent activates/publishes before is_blank recheck",
+    "oracle": "reuseSetup rechecks blankness pre-publication under acquired writer",
+    "result": "fail-static"
+  },
+  "create_command_plane_wiring": {
+    "observed": "production unary registration calls backend.session_create direct runtime.create_session/flush despite installed command port",
+    "oracle": "SessionCommandController.create delegates to agents.createSession",
+    "result": "fail-static"
+  },
+  "cross_process_create_writer_held": {
+    "observed": "Host B returned session-dcca231c-37a1-4853-8240-b343e10c2b28, not held id",
+    "oracle": "held written blank session stays unchanged; contender mints replacement",
+    "result": "pass-limited"
+  },
+  "cross_process_rename_writer_held": {
+    "observed": "session/unavailable, details {}, message says already owned by active write handle",
+    "oracle": "session/writer-held with sessionId detail",
+    "result": "fail"
+  },
+  "foreign_write_not_committed": {
+    "observed": "cross process rename occurrences 0; owner rename occurrences 1",
+    "oracle": "foreign rename must not enter durable log",
+    "result": "pass"
+  },
+  "kernel_lease_primitive": {
+    "observed": "u020b/mod.rs:1075-1148 implements flock + inode/dev verification + Drop unlock",
+    "oracle": "nonblocking exclusive kernel lock plus inode/dev verification and close release",
+    "result": "pass-static"
+  },
+  "owner_rename": {
+    "observed": "seq 0, title owner rename",
+    "oracle": "owning writer can append title",
+    "result": "pass"
+  },
+  "relaunch_after_sigkill_reuses_blank": {
+    "observed": "after SIGKILL Host C create returned wo-held-1795932393",
+    "oracle": "kernel lock release permits recovery; prior blank is reclaimed, not duplicated",
+    "result": "pass"
+  },
+  "rename_command_plane_wiring": {
+    "observed": "production unary registration calls backend.session_rename direct append_events; no owner resolution",
+    "oracle": "rename first resolves owning Agent",
+    "result": "fail-static"
+  },
+  "runtime_serialization": {
+    "evidence": "mkdir lock acquired after 234.56s; owner lane=workspace-ownership-race pid=13420; released after cleanup",
+    "result": "pass",
+    "runtime_key": "runtime_lock"
+  },
+  "same_process_concurrent_create": {
+    "observed": "8/8 concurrent calls returned wo-held-1795932393; no errors",
+    "oracle": "ordered claims for one named blank session; no duplicates",
+    "result": "pass"
+  },
+  "session_list_duplication": {
+    "observed": "held_occurrences 1",
+    "oracle": "held id appears once",
+    "result": "pass"
+  },
+  "write_handle_rollback": {
+    "observed": "flush/registration/activation failure paths leave detach_without_close/asynchronous cleanup rather than rollback-covered close completion",
+    "oracle": "creation/resume failure rejects only after acquired write handle cleanup completes",
+    "result": "fail-static"
+  }
+}

@@ -1,0 +1,93 @@
+  5080	            AttachmentView::new(
+  5081	                AttachmentPresentation::Composer,
+  5082	                cx.global::<Catalog>().locale(),
+  5083	                cx,
+  5084	            )
+  5085	        });
+  5086	        let composer_attachment_view_events = cx.subscribe(
+  5087	            &composer_attachment_view,
+  5088	            |this, _, event, cx| match event {
+  5089	                RailAttachmentEvent::Retry(id) => {
+  5090	                    let id = id.clone();
+  5091	                    this.retry_composer_upload(&id, cx);
+  5092	                }
+  5093	                RailAttachmentEvent::Remove(id) => {
+  5094	                    let id = id.clone();
+  5095	                    this.remove_composer_attachment(&id, cx);
+  5096	                }
+  5097	            },
+  5098	        );
+  5099	        let sidebar_entity = entity.clone();
+  5100	        let sidebar_dispatch: sidebar_shell::Dispatch = Rc::new(move |action, window, cx| {
+  5101	            let _ = sidebar_entity.update(cx, |this, cx| {
+  5102	                this.handle_sidebar_action(action, window, cx)
+ 12104	    fn remove_composer_attachment(&mut self, id: &str, cx: &mut Context<Self>) {
+ 12105	        if let Some(controller) = &self.composer_controller {
+ 12106	            controller.release_draft_attachment(id);
+ 12107	        }
+ 12108	        self.composer_attachment_ids
+ 12109	            .retain(|candidate| candidate != id);
+ 12110	        self.composer_uploads.remove(id);
+ 12111	        cx.notify();
+ 12112	    }
+ 12113	
+ 12114	    fn retry_composer_upload(&mut self, id: &str, cx: &mut Context<Self>) {
+ 12115	        let (Some(session_id), Some(controller)) = (
+ 12116	            self.composer_attachment_session.clone(),
+ 12117	            self.composer_controller.clone(),
+ 12118	        ) else {
+ 12119	            return;
+ 12120	        };
+ 12121	        controller.retry_file_upload(&session_id, id);
+ 12122	        self.composer_uploads = controller.file_uploads().snapshot();
+ 12123	        cx.notify();
+ 12124	    }
+ 12125	
+ 12126	    fn ensure_command_catalog(&mut self, cx: &mut Context<Self>) {
+ 12127	        let (client, session_id) = {
+ 12128	            let runtime = self.runtime.read(cx);
+ 12129	            match (&runtime.session_client, &runtime.active_session_id) {
+ 12130	                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+ 12131	                _ => return,
+ 12132	            }
+ 12133	        };
+ 12134	        let key = session_id.as_str().to_owned();
+ 12135	        if self.command_catalog.contains_key(&key) || self.command_catalog_loading.contains(&key) {
+ 12136	            return;
+ 12137	        }
+ 12138	        self.command_catalog_loading.insert(key.clone());
+ 12139	        cx.spawn(async move |this, cx| {
+ 12140	            let result = client
+ 12141	                .unary_args::<Vec<NativeCommandDescriptor>>(
+ 12142	                    "commands/list",
+ 12143	                    json!({ "agentId": session_id }),
+ 12144	                )
+ 12145	                .await;
+ 19145	                    },
+ 19146	                    language: language.into(),
+ 19147	                    render_slot: Some(Box::new(move |slot, locked, viewport, cx| {
+ 19148	                        if slot == InputBarSlot::Overlay && !locked {
+ 19149	                            if let Some(menu) = command_menu.borrow_mut().take() {
+ 19150	                                return Some(menu);
+ 19151	                            }
+ 19152	                        }
+ 19153	                        if slot == InputBarSlot::Attachments {
+ 19154	                            if let Some(rail) = attachment_slot.borrow_mut().take() {
+ 19155	                                return Some(rail);
+ 19156	                            }
+ 19157	                        }
+ 19158	                        if slot == InputBarSlot::Permission && permission_current.is_some() {
+ 19159	                            return Some(permission_seat.clone().into_any_element());
+ 19160	                        }
+ 19161	                        if slot == InputBarSlot::Model {
+ 19162	                            return Some(model_seat.clone().into_any_element());
+ 19163	                        }
+ 19164	                        stats_renderer(slot, locked, viewport, cx)
+ 19165	                    })),
+ 19166	                },
+ 19167	                cx,
+ 19168	            );
+ 19169	        });
+ 19170	        self.composer.clone()
+ 19171	    }
+ 19172	

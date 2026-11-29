@@ -1,0 +1,49 @@
+    12	/// Callback used by row-local disclosure and action controls.
+    13	pub type RowCallback = Rc<dyn Fn(&mut Window, &mut App)>;
+    14	
+    15	/// Callback used by controls that need to inspect the activating click. Mouse
+    16	/// clicks carry their original pointer-down position; keyboard activation does
+    17	/// not, matching the browser event distinction used by the oracle popovers.
+    18	pub type ClickRowCallback = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+    19	
+    20	/// Window position of the pointer-down half of a mouse click. Keyboard clicks
+    21	/// intentionally have no position, just like activation events in the oracle.
+    22	pub fn click_mouse_down_position(event: &ClickEvent) -> Option<(f32, f32)> {
+    23	    match event {
+    24	        ClickEvent::Mouse(mouse) => Some((
+    25	            f32::from(mouse.down.position.x),
+    26	            f32::from(mouse.down.position.y),
+    27	        )),
+    28	        ClickEvent::Keyboard(_) => None,
+    29	    }
+    30	}
+    31	
+    32	/// Window position carried by a pointer-down event as plain floats so popover
+    33	/// reducers stay independent of GPUI geometry types.
+    34	pub fn mouse_down_position(event: &MouseDownEvent) -> (f32, f32) {
+    35	    (f32::from(event.position.x), f32::from(event.position.y))
+    36	}
+    37	
+    38	/// Keyboard- and pointer-operable row control. Enter and Space activate once;
+    39	/// held key repeats do not, matching the browser button activation shape.
+    40	pub fn action_control_with_click(
+    41	    id: impl Into<ElementId>,
+    42	    element: Div,
+    43	    action: ClickRowCallback,
+    44	    cx: &App,
+    45	) -> Stateful<Div> {
+    46	    let click = action.clone();
+    47	    element
+    48	        .id(id)
+    49	        .focusable()
+    50	        .tab_index(0)
+    51	        .focus_ring(cx)
+    52	        .cursor_pointer()
+    53	        .on_click(move |event, window, cx| click(event, window, cx))
+    54	        .on_key_down(move |event, window, cx| {
+    55	            if !event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space") {
+    56	                cx.stop_propagation();
+    57	                action(&ClickEvent::default(), window, cx);
+    58	            }
+    59	        })
+    60	}

@@ -1,0 +1,504 @@
+--- GuideBody.tsx 129-178
+   129	/** The guide tab's body, replaceable through its chain child. */
+   130	export function GuideBody({
+   131	  useTabInfo, useGuideEntries, renderSlot, renderSlotChain, useShortcuts, useEntryPins, useEntryActions, setPinned, t,
+   132	}: GuideBodyProps): ReactNode {
+   133	  const shortcuts = useShortcuts(entries => entries)
+   134	  const { tab } = useTabInfo()
+   135	  const entries = useGuideEntries(entries => entries)
+   136	  const unpinned = useEntryPins(ids => ids)
+   137	  const hasEntryActions = useEntryActions(registered => registered)
+   138	  // A new page replaces the guide; a page already in its pane is revealed, and the guide then closes itself.
+   139	  const open = (kind: string): void => {
+   140	    tab.actions.openTab(kind, { replaceTab: true })
+   141	    tab.actions.close()
+   142	  }
+   143	  const visibleEntries = entries.filter(entry => entry.kind === FIXED_GUIDE_KIND || !unpinned.includes(guideEntryId(entry)))
+   144	  const options = {
+   145	    hookContext: useTabInfo,
+   146	    fallback: (
+   147	      <ShippedGuide>{visibleEntries.map((entry) => {
+   148	        const described = visibleEntries.length <= MAX_DESCRIBED_ENTRIES
+   149	        const description = described ? entry.description?.() : undefined
+   150	        return <div key={JSON.stringify([entry.providerId, entry.id])} className={css.entryCell}>
+   151	          {renderSlot('sidebar.right.tab.guide.entry', {
+   152	            entryId: entry.id, kind: entry.kind, title: entry.title(),
+   153	            ...description === undefined ? {} : { description },
+   154	          }, {
+   155	            entryKey: entry.providerId, hookContext: useTabInfo,
+   156	            fallback: <EntryBox entry={entry} described={described} shortcut={shortcuts.find(shortcut => shortcut.id === entry.commandId)}
+   157	              onPick={(selected) => { open(selected.kind) }} />,
+   158	          })}
+   159	        </div>
+   160	      })}
+   161	      {hasEntryActions && (
+   162	        <GuideMoreMenu
+   163	          label={t('tab.guide.more')}
+   164	          entries={entries.filter(entry => entry.kind !== FIXED_GUIDE_KIND)
+   165	            .map(entry => ({ id: guideEntryId(entry), label: entry.title(), pinned: !unpinned.includes(guideEntryId(entry)) }))}
+   166	          onOpen={(id) => {
+   167	            const entry = entries.find(candidate => guideEntryId(candidate) === id)
+   168	            if (entry !== undefined) open(entry.kind)
+   169	          }}
+   170	          onPinnedChange={setPinned}
+   171	          renderSlot={renderSlot}
+   172	        />
+   173	      )}
+   174	      </ShippedGuide>
+   175	    ),
+   176	  } satisfies ChainRenderOpts & { hookContext: HookContextOf<'sidebar.right.tab.guide'> }
+   177	  return renderSlotChain('sidebar.right.tab.guide', {}, options)
+   178	}
+--- GuideBody.module.css 1-110
+     1	/* The guide body's own sheet: its domain owns these rules, so the shell's
+     2	   stylesheet does not carry them. Tokens only. */
+     3	
+     4	/* The capsules form one centred column at the column's own 14px gap, lifted
+     5	   above the body's middle by the spacer below. The guide fills the tab body,
+     6	   which clips, and scrolls itself; `safe` centring starts a guide taller than
+     7	   the pane at its top so every capsule stays reachable. The block padding
+     8	   keeps a scrolled-to-end capsule's focus ring off the pane's edge. */
+     9	.guide {
+    10	  --dsl-guide-entry-radius: var(--dsw-radius-xl);
+    11	  display: flex;
+    12	  flex: 1 1 auto;
+    13	  flex-direction: column;
+    14	  gap: 14px;
+    15	  align-items: center;
+    16	  justify-content: safe center;
+    17	  box-sizing: border-box;
+    18	  padding: 14px 24px;
+    19	  overflow-y: auto;
+    20	}
+    21	
+    22	/* The lift, as a share of the pane's height (a column flex basis resolves
+    23	   against it): the centred column rises 5% of the pane, and a short pane
+    24	   gives it up before the column overflows. */
+    25	.guide::after {
+    26	  content: '';
+    27	  flex: 0 1 10%;
+    28	}
+    29	
+    30	/* The guide tab's own compass above the capsules, at 56px on watermark ink —
+    31	   not a control. The ink uses the pure-gray guide-hero token
+    32	   because the label aliases all ride the bluish ramp, whose cast shows at
+    33	   this size. Its margin over the column's gap holds the first capsule 30px
+    34	   below it; the capsules keep the bare gap between them. */
+    35	.hero {
+    36	  display: flex;
+    37	  margin-bottom: 16px;
+    38	  color: var(--dsw-specific-guide-hero);
+    39	}
+    40	
+    41	/* A filled pill, 380px wide by default, its icon and text anchored at the
+    42	   left inset; `max-width: 100%` shrinks it inside the column's own 24px
+    43	   insets, so a narrow pane still keeps that gutter. The 56px minimum is the
+    44	   title-only height; a capsule with a description grows on its vertical
+    45	   padding. Long text ellipsizes inside rather than widening it. */
+    46	.entry {
+    47	  display: flex;
+    48	  gap: 14px;
+    49	  align-items: center;
+    50	  box-sizing: border-box;
+    51	  width: 380px;
+    52	  max-width: 100%;
+    53	  min-height: 56px;
+    54	  padding: 14px 20px;
+    55	  color: var(--dsw-alias-label-primary);
+    56	  font: inherit;
+    57	  text-align: left;
+    58	  background: var(--dsw-alias-bg-layer-1);
+    59	  border: 0.5px solid var(--dsw-alias-border-l3);
+    60	  border-radius: var(--dsl-guide-entry-radius);
+    61	  cursor: pointer;
+    62	}
+    63	
+    64	@media (hover: hover) {
+    65	  .entry:hover {
+    66	    background: var(--dsw-alias-interactive-bg-hover);
+    67	  }
+    68	}
+    69	
+    70	/* A fixed 26px box — the described glyph's size — so an entry's glyph sits
+    71	   centred and every capsule's words start at the same left edge while glyph
+    72	   sizes differ. */
+    73	.entryIcon {
+    74	  display: flex;
+    75	  flex: none;
+    76	  align-items: center;
+    77	  justify-content: center;
+    78	  width: 26px;
+    79	  height: 26px;
+    80	  color: var(--dsw-alias-label-secondary);
+    81	}
+    82	
+    83	/* The capsule's placeholder cube on ink one step quieter than a registered
+    84	   glyph's, marking the unclaimed slot. */
+    85	.placeholderInk {
+    86	  color: var(--dsw-alias-label-tertiary);
+    87	}
+    88	
+    89	/* The capsule's words in one column beside the glyph: the title, and the
+    90	   description while the guide shows one. */
+    91	.entryText {
+    92	  display: flex;
+    93	  flex: 1;
+    94	  flex-direction: column;
+    95	  gap: 3px;
+    96	  min-width: 0;
+    97	}
+    98	
+    99	.entryTitle {
+   100	  overflow: hidden;
+   101	  font-size: 14px;
+   102	  line-height: 1.4;
+   103	  white-space: nowrap;
+   104	  text-overflow: ellipsis;
+   105	}
+   106	
+   107	/* One line under the title on the quieter ink; it ellipsizes like the title. */
+   108	.entryDescription {
+   109	  overflow: hidden;
+   110	  color: var(--dsw-alias-label-tertiary);
+--- SidebarRight.tsx 231-248,358-372
+   231	/**
+   232	 * Dispatch a tab's body to its registered type.
+   233	 *
+   234	 * A kind with no registrant is a real state, not a defect: a session log can
+   235	 * carry a tab whose type shipped in a plugin that is no longer mounted. Saying so
+   236	 * is better than an empty pane.
+   237	 */
+   238	function bodiesFor(panel: PanelProps): TabRenderer {
+   239	  const { t, ...rest } = panel
+   240	  // Slot dispatch selects a type; the record key separates bodies of that type.
+   241	  return tab => (
+   242	    <TabSlot
+   243	      key={tab.id}
+   244	      {...rest}
+   245	      tab={tab}
+   246	      seat="sidebar.right.pane.tab"
+   247	      fallback={<p className={css.unavailable} data-sidebar-right-unavailable>{t('tab.unavailable')}</p>}
+   248	    />
+   358	      <div className={css.panelBody}>
+   359	        <DockLayout
+   360	          state={surface.layout}
+   361	          canSplit={canSplit(surface.layout) && dockPaneIds(surface.layout).length < 2}
+   362	          dropZones="horizontal"
+   363	          minPaneFraction={0.2}
+   364	          canAddTab={paneId => guideIn(surface.layout, paneId) === undefined}
+   365	          canCloseTab={tabId => canCloseTab(surface, tabId)}
+   366	          intents={intentsFor(sessionId, actions, openTab, panel.closeTab, panel.splitPane)}
+   367	          labels={dockLabels(t, panel.shortcuts.find(entry => entry.id === 'pane.split'), panel.shortcuts.find(entry => entry.id === 'page.close'))}
+   368	          renderTab={bodiesFor(panel)}
+   369	          renderTabTitle={titlesFor(panel)}
+   370	          active={panel.active}
+   371	          keepMounted={tab => retainsBody(tab, types.find(type => type.kind === tab.kind))}
+   372	          getTabTriggerProps={panel.getTabTriggerProps} tabMenuOpen={panel.tabMenuOpen}
+--- browser definition.tsx 14-27
+    14	/** Build the Browser type with locale-live copy. */
+    15	export function browserDefinition(t: TranslateNS<'sidebarBrowser'>): SidebarRightTabDefinition {
+    16	  return {
+    17	    id: BROWSER_ID,
+    18	    kind: BROWSER_KIND,
+    19	    multiple: true,
+    20	    priority: 'builtin',
+    21	    title: () => t('type.label'),
+    22	    guide: [{
+    23	      id: 'new', commandId: 'browser.new' as ShortcutCommandId, order: 30, title: () => t('guide.title'),
+    24	      description: () => t('guide.description'), icon: GuideArtworkBrowser,
+    25	    }],
+    26	  }
+    27	}
+--- browser index.ts 42-75
+    42	/** Register the Browser type, localized guide entry, body, and title. */
+    43	export function apply(ctx: Context): void {
+    44	  const namespace = 'sidebarBrowser'
+    45	  const t = ctx.locale.bind(namespace)
+    46	  ctx.inject(['shortcuts'], (ctx) => {
+    47	    ctx.effect(() => ctx.shortcuts.register({
+    48	      id: 'browser.new' as ShortcutCommandId, label: () => t('guide.title'), aliases: ['browser', 'new browser tab'],
+    49	      defaults: {
+    50	        'desktop:macos': { code: 'KeyT', modifiers: ['primary'] },
+    51	        'desktop:windows': { code: 'KeyT', modifiers: ['primary'] },
+    52	        'desktop:linux': { code: 'KeyT', modifiers: ['primary'] },
+    53	        'web:macos': { code: 'KeyT', modifiers: ['primary', 'alt'] },
+    54	        'web:windows': { code: 'KeyT', modifiers: ['primary', 'alt'] },
+    55	      },
+    56	      // Each tab plugin owns its command's availability, localized refusal, and tab kind.
+    57	      /* jscpd:ignore-start */
+    58	      regions: ['page', 'editable', 'terminal'], modals: [],
+    59	      resolve: ({ target: element }) => {
+    60	        const target = ctx.sidebarRight.commandTarget(element)
+    61	        if (target === undefined) return { status: 'blocked', reason: t('shortcut.noSession') }
+    62	        return { status: 'handled', run: () => { ctx.sidebarRight.openTabFromTarget('browser', target) } }
+    63	      },
+    64	      /* jscpd:ignore-end */
+    65	    }), 'ui-sidebar-browser: shortcut')
+    66	  })
+    67	  const store = createBrowserStore()
+    68	  const openTabs = ctx.sidebarRight.openTabs
+    69	  const carrier = (globalThis as typeof globalThis & {
+    70	    dshDesktop?: { readonly protocolVersion: number; readonly browser?: DesktopBrowserBridge }
+    71	  }).dshDesktop
+    72	  const desktop = carrier?.protocolVersion === 1 ? carrier.browser : undefined
+    73	  ctx.effect(() => ctx.locale.register(namespace, { zh, en, ja, es, fr, de, ru, pt }), 'ui-sidebar-browser.copy')
+    74	  ctx.effect(() => ctx.sidebarRightTabs.register({ ...browserDefinition(t), keepMounted: desktop !== undefined }), 'ui-sidebar-browser.type')
+    75	  const installFrames = (scope: Context, factory: (sessionId: BrowserBodyProps['sessionId']) => BrowserPageFactory): void => {
+--- BrowserBody.tsx 60-130
+    60	  const [draft, setDraft] = useBrowserDraft(target?.url ?? initialUrl.current, state?.addressRevision ?? 0)
+    61	
+    62	  useLayoutEffect(() => {
+    63	    const hide = mount({
+    64	      tabId: tab.id, signal: tab.signal, viewportId, applicationOrigin: window.location.origin,
+    65	      initial: initial.current, initialUrl: initialUrl.current,
+    66	      openTab: (url) => { tab.actions.openTab('browser', { params: { url }, revealIfOpened: false }) },
+    67	    })
+    68	    setMountEpoch(value => value + 1)
+    69	    return hide
+    70	  }, [mount, tab.id, tab.signal, tab.actions, viewportId, props.actions])
+    71	
+    72	  const unknown = frame.address === 'unknown'
+    73	  const externalUrl = unknown ? undefined : target?.url
+    74	  const sandboxed = frame.sandboxEnabled
+    75	  const failure = state?.addressFailure
+    76	  const error = frame.error
+    77	  const submit = (event: FormEvent): void => { event.preventDefault(); loadUrl(tab.id, draft) }
+    78	
+    79	  return (
+    80	    <div className={css.root}>
+    81	      <form className={css.toolbar} onSubmit={submit}>
+    82	        <button type="button" className={css.tool} aria-label={t('back')} title={t('back')} disabled={!frame.canGoBack} onClick={() => { goBack(tab.id) }}><IconChevronLeftOutlineRegular /></button>
+    83	        <button type="button" className={css.tool} aria-label={t('forward')} title={t('forward')} disabled={!frame.canGoForward} onClick={() => { goForward(tab.id) }}><IconChevronRightOutlineRegular /></button>
+    84	        <Tooltip label={t('reload')} shortcutKeys={tab.refreshShortcut?.keys} side="bottom" delayMs={500}>
+    85	          <button type="button" className={css.tool} aria-label={t('reload')} aria-keyshortcuts={tab.refreshShortcut?.aria} disabled={target === undefined || mountEpoch === 0} onClick={() => { reload(tab.id) }}><IconRefreshOutlineRegular /></button>
+    86	        </Tooltip>
+    87	        <div className={css.addressBox}>
+    88	          <input
+    89	            className={[css.address, unknown ? css.addressUnknown : ''].join(' ')}
+    90	            value={draft}
+    91	            aria-label={t('address.placeholder')}
+    92	            placeholder={t('address.placeholder')}
+    93	            spellCheck={false}
+    94	            onChange={(event) => { setDraft(event.currentTarget.value) }}
+    95	          />
+    96	          {unknown && <span className={css.addressChanged}>{t('address.changed')}</span>}
+    97	          <button type="submit" className={[css.tool, css.addressGo].join(' ')} aria-label={t('go')} title={t('go')}><IconLinkOutlineRegular /></button>
+    98	        </div>
+    99	        <button type="button" className={css.tool} aria-label={t('external')} title={t('external')} disabled={externalUrl === undefined}
+   100	          onClick={externalUrl === undefined ? undefined : () => { window.open(externalUrl, '_blank', 'noopener,noreferrer') }}
+   101	        ><IconRightUpOutlineRegular size={14} /></button>
+   102	        {sandboxed !== undefined && <button
+   103	          type="button"
+   104	          className={[css.tool, sandboxed ? '' : css.sandboxOff].join(' ')}
+   105	          aria-label={t(sandboxed ? 'sandbox.disable' : 'sandbox.enable')}
+   106	          title={t(sandboxed ? 'sandbox.disable' : 'sandbox.enable')}
+   107	          aria-pressed={!sandboxed}
+   108	          onClick={() => { setSandbox(tab.id, !sandboxed) }}
+   109	        ><SandboxPolicyIcon sandboxed={sandboxed} /></button>}
+   110	      </form>
+   111	      {sandboxed === false && <div className={css.sandboxWarning} role="status">{t('sandbox.warning')}</div>}
+   112	      {error !== undefined && <div className={css.failure} role="status">{error.code !== undefined && error.description !== undefined
+   113	        ? t('load.failed.detail', { code: String(error.code), description: error.description })
+   114	        : t('load.failed')}</div>}
+   115	      {failure !== undefined && <div className={css.failure} role="alert">{t(`error.${failure}`)}</div>}
+   116	      <div className={css.content} aria-busy={frame.loading}>
+   117	        <div id={viewportId} className={css.viewport} aria-label={t('type.label')} />
+   118	        {restoreTarget !== undefined && <section className={css.restore} aria-label={t('restore.previous')}>
+   119	          <p className={css.restoreLabel}>{t('restore.previous')}</p>
+   120	          <p className={css.restoreTitle}>{restoreTarget.title}</p>
+   121	          <p className={css.restoreUrl}>{restoreTarget.url}</p>
+   122	          <Button variant="primary" size="sm" disabled={mountEpoch === 0} onClick={() => { restore(tab.id) }}>
+   123	            {t('restore.action')}
+   124	          </Button>
+   125	        </section>}
+   126	        {restoreTarget === undefined && (target === undefined || frame.loading) && error === undefined && <div className={css.placeholder}>
+   127	          <div className={css.start}>{t(target === undefined ? 'start' : 'loading')}</div>
+   128	        </div>}
+   129	      </div>
+   130	      {unknown && <p className={css.limit}>{t('address.unknown')}</p>}
+--- IframeImpl.ts 84-98
+    84	  private load(request: ReturnType<BrowserNavigation['navigate']> | undefined): void {
+    85	    if (request === undefined) return
+    86	    this.error = undefined
+    87	    this.publish()
+    88	    this.presentation.show({ target: request.target, revision: request.revision, sandboxed: this.sandboxed })
+    89	  }
+    90	
+    91	  private snapshot(): BrowserFrameState {
+    92	    const state = this.navigation.snapshot
+    93	    const target = BrowserNavigation.current(state)
+    94	    return { target, address: target === undefined ? 'empty' : state.navigation.status === 'unknown' ? 'unknown' : 'requested',
+    95	      loading: state.navigation.status === 'loading' && this.error === undefined,
+    96	      canGoBack: this.navigation.canGoBack, canGoForward: this.navigation.canGoForward,
+    97	      error: this.error, sandboxEnabled: this.sandboxed }
+    98	  }
+--- ElectronWebViewImpl.ts 52-85
+    52	  /** A physical mount may recreate a lost guest; ordinary Sidebar hiding never calls this. */
+    53	  attach(): void {
+    54	    if (this.lifetime.signal.aborted) return
+    55	    this.attachment = new AbortController()
+    56	    this.pending ??= this.store.getSnapshot().target
+    57	    if (this.pending !== undefined) {
+    58	      this.store.set({ ...this.store.getSnapshot(), address: 'requested', loading: true,
+    59	        canGoBack: false, canGoForward: false, error: undefined })
+    60	      this.initialize()
+    61	    }
+    62	  }
+    63	
+    64	  /** Invalidate pending attachment before the containing DOM is removed. */
+    65	  detach(): void {
+    66	    this.attachment?.abort()
+    67	    this.attachment = undefined
+    68	    this.pending = this.store.getSnapshot().target
+    69	    void this.dropGuest()
+    70	  }
+    71	
+    72	  /** @param target - validated address, loaded without replacing the guest. */
+    73	  loadUrl(target: BrowserTarget): void {
+    74	    if (this.lifetime.signal.aborted) return
+    75	    const current = this.store.getSnapshot()
+    76	    if (this.ready && current.address === 'observed' && current.target?.url === target.url) {
+    77	      this.reload()
+    78	      return
+    79	    }
+    80	    this.revision++
+    81	    this.pending = target
+    82	    this.store.set({ ...current, target, address: 'requested', loading: true, error: undefined })
+    83	    this.persist(target)
+    84	    if (this.ready) this.loadPending()
+    85	    else this.initialize()
+--- terminal.tsx 24-68
+    24	export function TerminalBody({ useTabInfo, useTerminal, useTheme, view, t }: TerminalBodyProps): ReactNode {
+    25	  const { tab } = useTabInfo()
+    26	  const theme = useTheme(value => value)
+    27	  const model = view(tab.id)
+    28	  const state = useTerminal(tab.id)
+    29	  useEffect(() => model.mount(), [model])
+    30	  if (state === undefined) return null
+    31	  const newTerminal = <Button variant="primary" size={state.issue === 'missingTerminal' ? 'md' : 'sm'}
+    32	    icon={<span className={css.actionIcon} aria-hidden="true"><IconPlusOutlineRegular /></span>}
+    33	    onClick={() => { tab.actions.openTab('terminal', { replaceTab: true }) }}>
+    34	    {t('new')}
+    35	  </Button>
+    36	  if (state.issue === 'missingTerminal') return <section className={css.root} data-sidebar-terminal>
+    37	    <div className={css.empty}>
+    38	      <svg width="36" height="36" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+    39	        <rect x="3" y="5" width="22" height="19" rx="3" fill="#17191d" />
+    40	        <path d="m8 10 4 4-4 4M15 18h5" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    41	      </svg>
+    42	      <p className={css.emptyMessage} role="alert">{t('missingTerminal')}</p>
+    43	      {newTerminal}
+    44	    </div>
+    45	  </section>
+    46	  const error = state.phase === 'disconnected' ? undefined : state.issue === undefined ? state.error ?? state.info?.error : t(state.issue)
+    47	  let status: string | undefined
+    48	  if (state.phase === 'idle' || state.phase === 'loading') status = t('loading')
+    49	  else if (state.phase === 'creating' || state.phase === 'connecting' || state.phase === 'disconnected') status = t(state.phase)
+    50	  else if (state.info?.state === 'exited') status = t('exited', { code: String(state.info.exitCode ?? '—') })
+    51	  else if (state.info?.state === 'failed') status = t('unavailable')
+    52	  else if (state.phase === 'closed') status = t('closed')
+    53	  const ended = state.info?.state === 'exited' || state.phase === 'closed'
+    54	  const retry = !ended && (state.phase === 'failed' || state.phase === 'disconnected')
+    55	  const readOnly = state.phase === 'connected' && state.info?.state === 'running' && !state.writable
+    56	  return (
+    57	    <section className={css.root} data-sidebar-terminal>
+    58	      {(status !== undefined || retry || readOnly) && <div className={css.status} role="status">
+    59	        {status}
+    60	        {readOnly && <>{t('readonly')} <Button variant="outline" size="sm" onClick={() => { model.connect() }}>{t('control')}</Button></>}
+    61	        {retry && (state.info === undefined
+    62	          ? <Button variant="outline" size="sm" onClick={() => { void model.refresh() }}>{t(state.phase === 'disconnected' ? 'reconnect' : 'retry')}</Button>
+    63	          : <Button variant="outline" size="sm" onClick={() => { model.connect() }}>{t('reconnect')}</Button>)}
+    64	        {ended && newTerminal}
+    65	      </div>}
+    66	      {state.info !== undefined && <TerminalScreen state={state} model={model} visible={tab.visible} label={t('title')} theme={theme} />}
+    67	      {error !== undefined && <p className={css.error} role="alert">{t('failed', { message: error })}</p>}
+    68	    </section>
+--- terminal index shortcuts 50-70
+    50	      params !== undefined && 'shellPath' in params ? params.shellPath : undefined)
+    51	  }
+    52	  const namespace = 'sidebarTerminal'
+    53	  const id = '@deepseek-ai/dsh-client-ui-sidebar-terminal'
+    54	  const t = ctx.locale.bind(namespace)
+    55	  ctx.effect(() => ctx.shortcuts.register({
+    56	    id: 'terminal.new' as ShortcutCommandId, label: () => t('new'), aliases: ['new terminal', 'shell'],
+    57	    defaults: {
+    58	      'desktop:macos': { code: 'Backquote', modifiers: ['control'] },
+    59	      'desktop:windows': { code: 'Backquote', modifiers: ['control'] },
+    60	      'desktop:linux': { code: 'Backquote', modifiers: ['control'] },
+    61	      'web:macos': { code: 'Backquote', modifiers: ['control'] },
+    62	      'web:windows': { code: 'Backquote', modifiers: ['control'] },
+    63	    },
+    64	    regions: ['page', 'editable', 'terminal'], modals: [],
+    65	    resolve: ({ target: element }) => {
+    66	      const target = ctx.sidebarRight.commandTarget(element)
+    67	      if (target === undefined) return { status: 'blocked', reason: t('shortcut.noSession') }
+    68	      return { status: 'handled', run: () => { ctx.sidebarRight.openTabFromTarget('terminal', target) } }
+    69	    },
+    70	  }), 'ui-sidebar-terminal: shortcut')
+--- files index shortcuts 130-139
+   130	  ctx.inject(['shortcuts'], (ctx) => {
+   131	    ctx.effect(() => ctx.shortcuts.register({
+   132	      id: 'workspace.files' as ShortcutCommandId, label: () => t('guide.title'), aliases: ['workspace files', 'files'],
+   133	      defaults: {
+   134	        'desktop:macos': { code: 'KeyP', modifiers: ['primary'] },
+   135	        'desktop:windows': { code: 'KeyP', modifiers: ['primary'] },
+   136	        'desktop:linux': { code: 'KeyP', modifiers: ['primary'] },
+   137	        'web:macos': { code: 'KeyP', modifiers: ['primary', 'alt'] },
+   138	        'web:windows': { code: 'KeyP', modifiers: ['primary', 'alt'] },
+   139	      },
+--- columns.ts 10-64
+    10	/** Center width protected while the normal right column is open. */
+    11	export const CENTER_MIN = 400
+    12	/** Sidebar drag clamp floor. */
+    13	export const SIDEBAR_MIN = 264
+    14	/** Sidebar drag clamp ceiling. */
+    15	export const SIDEBAR_MAX = 420
+    16	/** Sidebar width before any user drag. */
+    17	export const SIDEBAR_DEFAULT = 280
+    18	/** Closed-sidebar rail: a 24px icon column between 16px horizontal paddings. */
+    19	export const SIDEBAR_COLLAPSED = 56
+    20	/** Frame width below which the sidebar overlays the main content without a rail. */
+    21	export const SIDEBAR_DRAWER_BREAKPOINT = 768
+    22	/** Viewport width below which the sidebar auto-collapses to the rail (deepsuite
+    23	 * LG breakpoint); a manual toggle below it re-expands over the squeezed center
+    24	 * (stores.ts narrowExpanded). */
+    25	export const SIDEBAR_AUTO_COLLAPSE = 1024
+    26	/** Right column drag clamp floor. */
+    27	export const RIGHTBAR_MIN = 300
+    28	/** Maximum normal right panel width as a fraction of the frame. */
+    29	export const RIGHTBAR_MAX_RATIO = 0.7
+    30	/** First-open right panel preference as a fraction of the frame. */
+    31	export const RIGHTBAR_DEFAULT_RATIO = 0.45
+    32	
+    33	/**
+    34	 * Clamp a panel width into its contract range.
+    35	 * @param px - requested width.
+    36	 * @param min - range lower bound.
+    37	 * @param max - range upper bound.
+    38	 * @returns the clamped width.
+    39	 */
+    40	export function clampWidth(px: number, min: number, max: number): number {
+    41	  return Math.min(max, Math.max(min, Math.round(px)))
+    42	}
+    43	
+    44	/**
+    45	 * Solve the three column widths for one viewport frame.
+    46	 * @param viewport - available frame width in px.
+    47	 * @param sidebar - sidebar width preference in px (0 = closed).
+    48	 * @param rightbar - requested right panel width in px (0 = no track).
+    49	 * @param collapsedWidth - track width of the closed sidebar; the default keeps
+    50	 *   the icon rail, 0 hides the column entirely (macOS desktop).
+    51	 * @param centeredSidebar - place an expanded sidebar's edge at the frame midpoint.
+    52	 * @returns actual widths after shrinking or removing the right track; only
+    53	 *   without that track may the center fall below its minimum, down to zero.
+    54	 */
+    55	export function computeColumns(
+    56	  viewport: number, sidebar: number, rightbar: number, collapsedWidth = SIDEBAR_COLLAPSED, centeredSidebar = false,
+    57	): Columns {
+    58	  const s = sidebar === 0 ? collapsedWidth : centeredSidebar ? viewport / 2 : clampWidth(sidebar, SIDEBAR_MIN, SIDEBAR_MAX)
+    59	  const available = viewport - s - CENTER_MIN
+    60	  const r = rightbar === 0 || available < RIGHTBAR_MIN
+    61	    ? 0
+    62	    : Math.min(available, clampWidth(rightbar, RIGHTBAR_MIN, viewport * RIGHTBAR_MAX_RATIO))
+    63	  return { sidebar: s, center: Math.max(0, viewport - s - r), rightbar: r }
+    64	}

@@ -1,0 +1,467 @@
+===== rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:450-535 =====
+   450	    }
+   451	    let Some((prev_index, prev)) = prev_char(draft, index) else {
+   452	        return true;
+   453	    };
+   454	    if prev.is_whitespace() {
+   455	        return true;
+   456	    }
+   457	    if is_word_char(prev) {
+   458	        return false;
+   459	    }
+   460	    if prev == '/' {
+   461	        return false;
+   462	    }
+   463	    if prev == ':' {
+   464	        if let Some((_, before_colon)) = prev_char(draft, prev_index) {
+   465	            if !before_colon.is_whitespace() {
+   466	                return false;
+   467	            }
+   468	        }
+   469	    }
+   470	    true
+   471	}
+   472	
+   473	/// Detect a trigger token at the caret under the guard tier.
+   474	pub fn detect_trigger(draft: &str, caret: usize, guard: TriggerGuard) -> Option<TriggerHit> {
+   475	    if guard.tier == GuardTier::Frozen {
+   476	        return None;
+   477	    }
+   478	    let caret = floor_char_boundary(draft, caret);
+   479	    if let Some((start, query, quoted)) = active_at_token(draft, caret) {
+   480	        return Some(TriggerHit {
+   481	            trigger: TriggerChar::At,
+   482	            query,
+   483	            quoted,
+   484	            position: token_position(draft, start),
+   485	            span: TokenSpan {
+   486	                start,
+   487	                end: caret,
+   488	                draft_rev: 0,
+   489	            },
+   490	        });
+   491	    }
+   492	    let mut index = caret;
+   493	    while let Some((slash_index, ch)) = prev_char(draft, index) {
+   494	        if ch.is_whitespace() {
+   495	            return None;
+   496	        }
+   497	        if ch != '/' {
+   498	            index = slash_index;
+   499	            continue;
+   500	        }
+   501	        if guard.tier != GuardTier::Claimed && boundary_ok(draft, slash_index) {
+   502	            return Some(TriggerHit {
+   503	                trigger: TriggerChar::Slash,
+   504	                query: draft.get(slash_index + 1..caret)?.to_string(),
+   505	                quoted: false,
+   506	                position: token_position(draft, slash_index),
+   507	                span: TokenSpan {
+   508	                    start: slash_index,
+   509	                    end: caret,
+   510	                    draft_rev: 0,
+   511	                },
+   512	            });
+   513	        }
+   514	        index = slash_index;
+   515	    }
+   516	    None
+   517	}
+   518	
+   519	/// Replace the group roster with pending groups in menu order.
+   520	pub fn seed_groups(state: &MenuState, sources: &[(String, bool)]) -> MenuState {
+   521	    MenuState {
+   522	        groups: sources
+   523	            .iter()
+   524	            .map(|(source, show_group_title)| MenuGroup {
+   525	                source: source.clone(),
+   526	                show_group_title: *show_group_title,
+   527	                status: MenuGroupStatus::Pending,
+   528	                items: Vec::new(),
+   529	            })
+   530	            .collect(),
+   531	        highlight: None,
+   532	        ..state.clone()
+   533	    }
+   534	}
+   535	
+===== rust/crates/ui-prelude/src/composer_view.rs:120-225 =====
+   120	    pub fn set_enter_arbitration(&mut self, claim: impl FnMut(&Draft) -> bool + 'static) {
+   121	        self.claim_enter = Box::new(claim);
+   122	    }
+   123	
+   124	    /// Return true while a trigger/completion menu owns navigation keys.
+   125	    pub fn set_menu_open(&mut self, open: impl FnMut(&Draft) -> bool + 'static) {
+   126	        self.menu_open = Box::new(open);
+   127	    }
+   128	
+   129	    fn edited(&mut self, changed: bool, cx: &mut Context<Self>) {
+   130	        self.preferred_x = None;
+   131	        if changed {
+   132	            self.layout = None;
+   133	            cx.emit(ComposerInputEvent::DraftChanged);
+   134	        }
+   135	        cx.notify();
+   136	    }
+   137	
+   138	    fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+   139	        let key = event.keystroke.key.as_str();
+   140	        let mods = event.keystroke.modifiers;
+   141	        // Trigger/completion overlays are rendered by the InputBar owner, outside
+   142	        // this editor entity. GPUI key propagation does not cross that entity
+   143	        // boundary into the owner, so the focused editor publishes their owned
+   144	        // keys explicitly instead of relying on bubble propagation.
+   145	        let menu_open = (self.menu_open)(&self.draft) && !self.draft.composition_guard();
+   146	        if menu_open {
+   147	            let menu_key = match key {
+   148	                "up" | "down" | "escape" => Some(key),
+   149	                "tab" if mods.shift || (self.claim_enter)(&self.draft) => {
+   150	                    Some(if mods.shift { "tabBack" } else { "tab" })
+   151	                }
+   152	                _ => None,
+   153	            };
+   154	            if let Some(menu_key) = menu_key {
+   155	                cx.emit(ComposerInputEvent::CommandKey(menu_key.to_owned()));
+   156	                window.prevent_default();
+   157	                cx.stop_propagation();
+   158	                return;
+   159	            }
+   160	        }
+   161	        if key == "escape" {
+   162	            cx.emit(ComposerInputEvent::Escape(ComposerEscapeKey {
+   163	                held: event.is_held,
+   164	                composing: self.draft.is_composing(),
+   165	                control: mods.control,
+   166	                alt: mods.alt,
+   167	                shift: mods.shift,
+   168	                platform: mods.platform,
+   169	            }));
+   170	            window.prevent_default();
+   171	            cx.stop_propagation();
+   172	            return;
+   173	        }
+   174	        let mut overlay_claimed_enter = false;
+   175	        if key == "enter" {
+   176	            let mut gesture = EnterGesture {
+   177	                shift: mods.shift,
+   178	                control: mods.control,
+   179	                command: mods.platform,
+   180	                alt: mods.alt,
+   181	                composing: self.draft.composition_guard(),
+   182	                repeat: event.is_held,
+   183	                ..EnterGesture::default()
+   184	            };
+   185	            if gesture.resolve() == EnterAction::Consume {
+   186	                gesture.claimed_by_overlay = !gesture.composing && (self.claim_enter)(&self.draft);
+   187	                overlay_claimed_enter = gesture.claimed_by_overlay;
+   188	                if !gesture.claimed_by_overlay && !gesture.repeat {
+   189	                    gesture.can_submit = (self.can_submit)(&self.draft);
+   190	                }
+   191	            }
+   192	            match gesture.resolve() {
+   193	                EnterAction::Pass => return,
+   194	                EnterAction::Consume => {
+   195	                    if overlay_claimed_enter {
+   196	                        cx.emit(ComposerInputEvent::CommandKey("enter".to_owned()));
+   197	                    }
+   198	                }
+   199	                EnterAction::Newline => {
+   200	                    let changed = self.draft.insert("\n");
+   201	                    self.edited(changed, cx);
+   202	                }
+   203	                EnterAction::Submit { modified } => {
+   204	                    cx.emit(ComposerInputEvent::Submit { modified })
+   205	                }
+   206	            }
+   207	        } else {
+   208	            if self.draft.is_composing() {
+   209	                return;
+   210	            }
+   211	            let mac = cfg!(target_os = "macos");
+   212	            let shortcut = if mac {
+   213	                mods.platform && !mods.control
+   214	            } else {
+   215	                mods.control && !mods.platform
+   216	            };
+   217	            let word = if mac {
+   218	                mods.alt && !mods.control && !mods.platform
+   219	            } else {
+   220	                shortcut && !mods.alt
+   221	            };
+   222	            let plain = !mods.alt && !mods.control && !mods.platform;
+   223	            let horizontal = |left| match (left, word, mac && shortcut) {
+   224	                (true, true, _) => Motion::WordLeft,
+   225	                (false, true, _) => Motion::WordRight,
+===== rust/crates/ui-prelude/src/composer_view.rs:300-345 =====
+   300	                                ClipboardEntry::Image(image) => Some(ComposerClipboardImage {
+   301	                                    media_type: image.format.mime_type().to_owned(),
+   302	                                    bytes: image.bytes.clone(),
+   303	                                }),
+   304	                                ClipboardEntry::String(_) => None,
+   305	                            })
+   306	                            .collect::<Vec<_>>();
+   307	                        if !images.is_empty() {
+   308	                            cx.emit(ComposerInputEvent::PasteImages(images));
+   309	                        }
+   310	                        if let Some(text) = item.text() {
+   311	                            changed = self.draft.insert(&text);
+   312	                        }
+   313	                    }
+   314	                    false
+   315	                }
+   316	                _ => return,
+   317	            };
+   318	            if !vertical {
+   319	                self.edited(changed, cx);
+   320	            }
+   321	        }
+   322	        window.prevent_default();
+   323	        // A completion menu owns this Enter, but the menu itself is rendered by
+   324	        // the InputBar parent. Let that parent see the key instead of consuming
+   325	        // it here; ordinary editing/submission keys still stop at the editor.
+   326	        if !overlay_claimed_enter {
+   327	            cx.stop_propagation();
+   328	        }
+   329	    }
+   330	
+   331	    fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+   332	        self.focus.focus(window);
+   333	        self.mouse_selecting = true;
+   334	        if let Some(layout) = &self.layout {
+   335	            self.draft
+   336	                .select_to(layout.index(event.position), event.modifiers.shift);
+   337	            self.edited(false, cx);
+   338	        }
+   339	    }
+   340	
+   341	    fn mouse_move(&mut self, event: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
+   342	        if self.mouse_selecting
+   343	            && event.pressed_button == Some(MouseButton::Left)
+   344	            && let Some(layout) = &self.layout
+   345	        {
+===== rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:590-735 =====
+   590	            .child(self.0.clone())
+   591	    }
+   592	}
+   593	
+   594	type EntityInput = dsh_ui_prelude::gpui::Entity<ComposerInput>;
+   595	
+   596	fn paste_image_files(images: &[ComposerClipboardImage]) -> Vec<DraftFile> {
+   597	    images
+   598	        .iter()
+   599	        .map(|image| {
+   600	            let extension = match image.media_type.as_str() {
+   601	                "image/jpeg" => "jpg",
+   602	                "image/webp" => "webp",
+   603	                "image/gif" => "gif",
+   604	                _ => "png",
+   605	            };
+   606	            DraftFile::new(
+   607	                format!("pasted-image.{extension}"),
+   608	                image.media_type.clone(),
+   609	                image.bytes.clone(),
+   610	            )
+   611	        })
+   612	        .collect()
+   613	}
+   614	
+   615	impl EventEmitter<InputBarEvent> for InputBar {}
+   616	
+   617	impl InputBar {
+   618	    pub fn new(props: InputBarProps, window: &mut Window, cx: &mut Context<Self>) -> Self {
+   619	        let decision = derive_input_bar(&props.facts);
+   620	        let can_submit = Rc::new(Cell::new(decision.editable));
+   621	        let enter_claimed = Rc::new(Cell::new(props.facts.enter_claimed));
+   622	        let menu_open = Rc::new(Cell::new(props.facts.command_menu_open));
+   623	        let editor = cx.new(|cx| {
+   624	            let mut input = ComposerInput::new(Draft::new(&props.facts.draft), "", cx);
+   625	            let submit_gate = Rc::clone(&can_submit);
+   626	            input.set_can_submit(move |_| submit_gate.get());
+   627	            let enter_gate = Rc::clone(&enter_claimed);
+   628	            input.set_enter_arbitration(move |_| enter_gate.get());
+   629	            let menu_gate = Rc::clone(&menu_open);
+   630	            input.set_menu_open(move |_| menu_gate.get());
+   631	            input
+   632	        });
+   633	        let subscription =
+   634	            cx.subscribe_in(&editor, window, |this, editor, event, _, cx| match event {
+   635	                ComposerInputEvent::DraftChanged => {
+   636	                    let text = editor.read(cx).draft().text().to_owned();
+   637	                    this.props.facts.draft = text.clone();
+   638	                    cx.emit(InputBarEvent::DraftChanged(text));
+   639	                    cx.notify();
+   640	                }
+   641	                ComposerInputEvent::Submit { modified } => {
+   642	                    let decision = derive_input_bar(&this.props.facts);
+   643	                    match enter_submission_effect(&this.props.facts, &decision, *modified) {
+   644	                        EnterSubmissionEffect::Ignore => {}
+   645	                        EnterSubmissionEffect::SteerQueue => cx.emit(InputBarEvent::SteerQueue),
+   646	                        EnterSubmissionEffect::UploadsHeld => cx.emit(InputBarEvent::UploadsHeld(
+   647	                            this.props.facts.uploads_held_text.clone(),
+   648	                        )),
+   649	                        EnterSubmissionEffect::Submit { mode } => {
+   650	                            let draft = editor.read(cx).draft().text().to_owned();
+   651	                            cx.emit(InputBarEvent::Submit {
+   652	                                draft,
+   653	                                mode,
+   654	                                source: SubmissionSource::Enter,
+   655	                            });
+   656	                        }
+   657	                    }
+   658	                }
+   659	                ComposerInputEvent::PasteImages(images) => {
+   660	                    cx.emit(InputBarEvent::PasteFiles(paste_image_files(images)));
+   661	                }
+   662	                ComposerInputEvent::CommandKey(key) => {
+   663	                    cx.emit(InputBarEvent::CommandMenuKey(key.clone()));
+   664	                }
+   665	                ComposerInputEvent::Escape(escape) => {
+   666	                    cx.emit(InputBarEvent::Escape(*escape));
+   667	                }
+   668	            });
+   669	        let applied_draft_rev = props.facts.draft_rev;
+   670	        let mut context_meter = ContextMeterState::default();
+   671	        context_meter.update(props.facts.context_pressure, props.facts.context_breakdown);
+   672	        Self {
+   673	            props,
+   674	            editor,
+   675	            subscription,
+   676	            applied_draft_rev,
+   677	            context_meter,
+   678	            can_submit,
+   679	            enter_claimed,
+   680	            menu_open,
+   681	            workspace_focus: cx.focus_handle(),
+   682	            accessory_renderer: None,
+   683	        }
+   684	    }
+   685	
+   686	    pub fn editor(&self) -> EntityInput {
+   687	        self.editor.clone()
+   688	    }
+   689	
+   690	    /// Render the owner-prop accessory row above the draft without changing the
+   691	    /// resident composer tree. Native hosts install a renderer because GPUI
+   692	    /// elements are single-use values rather than cloneable React nodes.
+   693	    pub fn set_accessory_renderer(
+   694	        &mut self,
+   695	        renderer: Option<Rc<dyn Fn(&App) -> AnyElement>>,
+   696	        cx: &mut Context<Self>,
+   697	    ) {
+   698	        self.accessory_renderer = renderer;
+   699	        cx.notify();
+   700	    }
+   701	
+   702	    /// Publish fresh owner facts. External draft revisions replace the native
+   703	    /// document without resetting undo history on every echo of the same text.
+   704	    pub fn update(&mut self, props: InputBarProps, cx: &mut Context<Self>) {
+   705	        let replace_draft = props.facts.draft_rev != self.applied_draft_rev
+   706	            && props.facts.draft != self.editor.read(cx).draft().text();
+   707	        let decision = derive_input_bar(&props.facts);
+   708	        self.can_submit.set(decision.editable);
+   709	        self.enter_claimed.set(props.facts.enter_claimed);
+   710	        self.menu_open.set(props.facts.command_menu_open);
+   711	
+   712	        self.editor.update(cx, |editor, cx| {
+   713	            editor.set_placeholder("", cx);
+   714	            if replace_draft {
+   715	                editor.set_draft(Draft::new(&props.facts.draft), cx);
+   716	            }
+   717	        });
+   718	        self.applied_draft_rev = props.facts.draft_rev;
+   719	        self.context_meter
+   720	            .update(props.facts.context_pressure, props.facts.context_breakdown);
+   721	        self.props = props;
+   722	        cx.notify();
+   723	    }
+   724	
+   725	    fn emit_primary(&mut self, cx: &mut Context<Self>) {
+   726	        let decision = derive_input_bar(&self.props.facts);
+   727	        if decision.primary_disabled {
+   728	            return;
+   729	        }
+   730	        if decision.primary_stops {
+   731	            cx.emit(InputBarEvent::Stop);
+   732	        } else if decision.primary_retries {
+   733	            cx.emit(InputBarEvent::RetryContinuation);
+   734	        } else {
+   735	            let draft = self.editor.read(cx).draft().text().to_owned();
+===== rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:830-870 =====
+   830	        let command_label = l10n::t(&language, "input.commands", &[]);
+   831	
+   832	        let composer_text = cx.theme().typography.composer();
+   833	        let mut root = div()
+   834	            .flex()
+   835	            .flex_col()
+   836	            .items_center()
+   837	            .w_full()
+   838	            .pb(px(if hero { 0.0 } else { 4.0 }))
+   839	            .px(px(axis.side_clearance))
+   840	            .text_size(px(composer_text.size))
+   841	            .line_height(px(composer_text.line_height))
+   842	            .text_color(palette.alias_label_primary)
+   843	            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+   844	                if !this.props.facts.command_menu_open {
+   845	                    return;
+   846	                }
+   847	                let key = event.keystroke.key.as_str();
+   848	                if matches!(key, "up" | "down" | "enter" | "tab" | "escape") {
+   849	                    cx.stop_propagation();
+   850	                    cx.emit(InputBarEvent::CommandMenuKey(key.to_owned()));
+   851	                }
+   852	            }));
+   853	
+   854	        if let Some((kind, text, seq)) = &facts.notice
+   855	            && *kind == NoticeKind::Info
+   856	        {
+   857	            root = root.child(
+   858	                div()
+   859	                    .id(SharedString::from(format!("input-notice-{seq}")))
+   860	                    .w_full()
+   861	                    .max_w(px(axis.composer_card_max_width))
+   862	                    .mb(px(6.0))
+   863	                    .px(px(8.0))
+   864	                    .py(px(4.0))
+   865	                    .rounded(px(radius::MD))
+   866	                    .bg(palette.alias_interactive_bg_hover)
+   867	                    .text_size(px(12.0))
+   868	                    .line_height(px(18.0))
+   869	                    .text_color(palette.alias_label_secondary)
+   870	                    .child(text.clone()),
+===== rust/crates/api/session-controller/src/units/u003/session.rs:635-670 =====
+   635	    /// Rename and settle the title projection under higher-seq-wins.
+   636	    pub async fn rename(&self, title: impl Into<String>) -> RemoteResult<SessionRenameValue> {
+   637	        let value = self
+   638	            .remote
+   639	            .session
+   640	            .rename(SessionRenameRequest {
+   641	                session_id: self.session_id.clone(),
+   642	                title: title.into(),
+   643	            })
+   644	            .await?;
+   645	        self.projections
+   646	            .apply("title", Value::String(value.title.clone()), value.seq);
+   647	        Ok(value)
+   648	    }
+   649	
+   650	    /// Execute one slash-command line against this session's agent.
+   651	    pub async fn command(&self, line: impl Into<String>) -> RemoteResult<bool> {
+   652	        self.remote
+   653	            .commands
+   654	            .execute(self.session_id.clone(), line.into(), Vec::new())
+   655	            .await
+   656	            .map(|value| value.is_some())
+   657	    }
+   658	
+   659	    /// First open: pull the tail page and follow the live journal.
+   660	    pub async fn open(self: &Arc<Self>) -> RemoteResult<()> {
+   661	        if self.lock().open_state == OpenState::Open {
+   662	            return Ok(());
+   663	        }
+   664	        let _permit = self.open_lock.lock().await;
+   665	        if self.lock().open_state == OpenState::Open {
+   666	            return Ok(());
+   667	        }
+   668	        let generation = {
+   669	            let mut state = self.lock();
+   670	            state.open_state = OpenState::Loading;

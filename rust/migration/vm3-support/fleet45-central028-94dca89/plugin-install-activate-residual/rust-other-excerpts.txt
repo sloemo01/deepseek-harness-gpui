@@ -1,0 +1,498 @@
+--- operations.rs:850,890
+   850	        if let Ok(Some(manifest)) =
+   851	            named_spec_manifest(&dir, &anchored, options, &environment, &registry_flags).await
+   852	        {
+   853	            if let Some(issue) =
+   854	                compatibility_issue(&manifest, &exemptions, &options.runtime_version)?
+   855	            {
+   856	                preflight.push(format!(
+   857	                    "Plugin {}@{} is incompatible with dsh {}: requirements {}",
+   858	                    issue.name,
+   859	                    issue.version,
+   860	                    issue.runtime_version,
+   861	                    serde_json::to_string(&issue.requirements).unwrap_or_else(|_| "{}".into())
+   862	                ));
+   863	                incompatible.push(issue);
+   864	            }
+   865	        }
+   866	    }
+   867	    if !preflight.is_empty() {
+   868	        let diagnostic = format!(
+   869	            "\ndsh: installation rejected: {}\ndsh: nothing was installed.\n",
+   870	            preflight.join("\n")
+   871	        );
+   872	        if let Ok(mut file) = log_file.lock() {
+   873	            let _ = file.write_all(diagnostic.as_bytes());
+   874	        }
+   875	        if let Some(callback) = &options.on_output {
+   876	            callback(&diagnostic, InstallLogStream::Stderr);
+   877	        }
+   878	        let mut result = PackageResult::new(
+   879	            1,
+   880	            diagnostic.clone(),
+   881	            diagnostic.len() > options.output_bytes,
+   882	            log_path.display().to_string(),
+   883	        );
+   884	        result.incompatible = (!incompatible.is_empty()).then_some(incompatible);
+   885	        return Ok(result);
+   886	    }
+   887	
+   888	    let anchored: Vec<String> = args
+   889	        .iter()
+   890	        .map(|arg| anchor_path_spec(arg, &context.cwd))
+--- operations.rs:920,1040
+   920	            callback(&notice, InstallLogStream::Stderr);
+   921	        }
+   922	        output.push_str(&notice);
+   923	    }
+   924	
+   925	    let mut warnings = Vec::new();
+   926	    let mut unmet: Option<PackageUnmet> = None;
+   927	    if exit_code == 0 && !stalled {
+   928	        let after = read_profile_manifest("dsh", &dir)?;
+   929	        let mut seen = false;
+   930	        for (name, spec) in direct_dependencies(&after) {
+   931	            let package_dir = dir.join("node_modules").join(&name);
+   932	            let Ok(Some(installed)) = optional_file(&package_dir.join("package.json")) else {
+   933	                continue;
+   934	            };
+   935	            let untouched = before_dependencies.get(&name) == Some(&spec)
+   936	                && installed_before
+   937	                    .get(&name)
+   938	                    .is_some_and(|before| before.as_deref() == Some(installed.as_str()));
+   939	            let mut found = Vec::new();
+   940	            let mut issues = Vec::new();
+   941	            match read_profile_manifest("dsh", &package_dir) {
+   942	                Ok(manifest) => {
+   943	                    let installed_as =
+   944	                        format!("{}@{}", name, manifest.version.clone().unwrap_or_default());
+   945	                    if let Some(expected) = &options.expected {
+   946	                        let wanted = format!("{}@{}", expected.name, expected.version);
+   947	                        if name == expected.name {
+   948	                            seen = true;
+   949	                            if installed_as != wanted {
+   950	                                if unmet != Some(PackageUnmet::UnexpectedPackage) {
+   951	                                    unmet = Some(PackageUnmet::UnexpectedPackage);
+   952	                                }
+   953	                                found.push(format!(
+   954	                                    "{installed_as} is installed where {wanted} was expected"
+   955	                                ));
+   956	                            } else if manifest.bundle().is_none() {
+   957	                                if unmet != Some(PackageUnmet::UnexpectedPackage) {
+   958	                                    unmet = Some(PackageUnmet::NotBundle);
+   959	                                }
+   960	                                found.push(format!("{installed_as} declares no bundle"));
+   961	                            } else if let Err(error) = patch_files_validate(&package_dir, &manifest)
+   962	                            {
+   963	                                found.push(error);
+   964	                            }
+   965	                        } else if !untouched {
+   966	                            unmet = Some(PackageUnmet::UnexpectedPackage);
+   967	                            found.push(format!(
+   968	                                "{installed_as} is installed where {wanted} was expected"
+   969	                            ));
+   970	                        }
+   971	                    }
+   972	                    let mut candidates = vec![manifest_value(&manifest)];
+   973	                    candidates.extend(
+   974	                        bundle_component_manifests(
+   975	                            &manifest,
+   976	                            &package_dir,
+   977	                            &context.install_anchor,
+   978	                        )
+   979	                        .iter()
+   980	                        .map(manifest_value),
+   981	                    );
+   982	                    for candidate in candidates {
+   983	                        match compatibility_issue(
+   984	                            &candidate,
+   985	                            &read_profile_version_exemptions(&dir),
+   986	                            &options.runtime_version,
+   987	                        ) {
+   988	                            Ok(Some(issue)) => {
+   989	                                found.push(format!(
+   990	                                    "Plugin {}@{} is incompatible with dsh {}: requirements {}",
+   991	                                    issue.name,
+   992	                                    issue.version,
+   993	                                    issue.runtime_version,
+   994	                                    serde_json::to_string(&issue.requirements)
+   995	                                        .unwrap_or_else(|_| "{}".into())
+   996	                                ));
+   997	                                issues.push(issue);
+   998	                            }
+   999	                            Ok(None) => {}
+  1000	                            Err(error) => found.push(error),
+  1001	                        }
+  1002	                    }
+  1003	                }
+  1004	                Err(error) => {
+  1005	                    found.push(format!("Cannot validate installed package {name}: {error}"))
+  1006	                }
+  1007	            }
+  1008	            if !found.is_empty() {
+  1009	                if !untouched {
+  1010	                    warnings.extend(found);
+  1011	                    incompatible.extend(issues);
+  1012	                } else {
+  1013	                    let notice = format!(
+  1014	                        "\ndsh: warning: {}\ndsh: it stays installed but profile startup denies it until you grant an exemption for those exact versions.\n",
+  1015	                        found.join("\n")
+  1016	                    );
+  1017	                    if let Ok(mut file) = log_file.lock() {
+  1018	                        let _ = file.write_all(notice.as_bytes());
+  1019	                    }
+  1020	                    if let Some(callback) = &options.on_output {
+  1021	                        callback(&notice, InstallLogStream::Stderr);
+  1022	                    }
+  1023	                }
+  1024	            }
+  1025	        }
+  1026	        if let Some(expected) = &options.expected {
+  1027	            if !seen {
+  1028	                unmet = Some(PackageUnmet::UnexpectedPackage);
+  1029	                warnings.push(format!(
+  1030	                    "{}@{} is not installed",
+  1031	                    expected.name, expected.version
+  1032	                ));
+  1033	            }
+  1034	        }
+  1035	    }
+  1036	    if !warnings.is_empty() {
+  1037	        restore_files(&saved_files)?;
+  1038	        let had_lockfile = saved_files
+  1039	            .iter()
+  1040	            .any(|(path, text)| path.ends_with("pnpm-lock.yaml") && text.is_some());
+--- inventory.rs:255,270
+   255	        name: "@deepseek-ai/dsh-headless",
+   256	        reason: "first-party product compatibility admission pending native factory implementation",
+   257	    },
+   258	    LegacyAdmission {
+   259	        name: "@deepseek-ai/dsh-headless/startup",
+   260	        reason: "first-party product compatibility admission pending native factory implementation",
+   261	    },
+   262	    LegacyAdmission {
+   263	        name: "@deepseek-ai/dsh-hmr",
+   264	        reason: "first-party product compatibility admission pending native factory implementation",
+   265	    },
+   266	    LegacyAdmission {
+   267	        name: "@deepseek-ai/dsh-host-directory-picker-auto",
+   268	        reason: "host integration compatibility admission pending its owning migration unit",
+   269	    },
+   270	    LegacyAdmission {
+--- dsh-gpui Cargo.toml:1,90
+     1	[package]
+     2	name = "dsh-gpui"
+     3	version = "0.0.0"
+     4	edition = "2024"
+     5	license = "MIT"
+     6	publish = false
+     7	
+     8	[[bin]]
+     9	name = "dsh-gpui"
+    10	path = "src/main.rs"
+    11	
+    12	[dependencies]
+    13	dsh-client-web = { path = "../../crates/client/web" }
+    14	dsh-client-ui-settings = { path = "../../crates/client/ui-settings" }
+    15	dsh-ui-prelude = { path = "../../crates/ui-prelude" }
+    16	dsh-prelude = { path = "../../crates/prelude" }
+    17	dsh-client-central-workflows = { path = "../../crates/client/central-workflows" }
+    18	dsh-client-ui-workflow-run = { path = "../../crates/client/ui-workflow-run" }
+    19	dsh-client-ui-chat = { path = "../../crates/client/ui-chat" }
+    20	dsh-client-ui-conversation = { path = "../../crates/client/ui-conversation" }
+    21	dsh-client-ui-attachment = { path = "../../crates/client/ui-attachment" }
+    22	dsh-client-ui-model-selection = { path = "../../crates/client/ui-model-selection" }
+    23	dsh-client-ui-input-trigger = { path = "../../crates/client/ui-input-trigger" }
+    24	dsh-client-file-upload = { path = "../../crates/client/file-upload" }
+    25	dsh-api-remote-access = { path = "../../crates/api/remote-access" }
+    26	bytes.workspace = true
+    27	dsh-util-text-search = { path = "../../crates/util/text-search" }
+    28	dsh-util-workspace-path = { path = "../../crates/util/workspace-path" }
+    29	dsh-client-ui-skill = { path = "../../crates/client/ui-skill" }
+    30	dsh-client-ui-workspace = { path = "../../crates/client/ui-workspace" }
+    31	dsh-client-ui-directory-picker-native = { path = "../../crates/client/ui-directory-picker-native" }
+    32	dsh-client-ui-sidebar-right = { path = "../../crates/client/ui-sidebar-right" }
+    33	dsh-client-ui-sidebar = { path = "../../crates/client/ui-sidebar" }
+    34	dsh-client-ui-entry-customization = { path = "../../crates/client/ui-entry-customization" }
+    35	dsh-client-ui-settings-general = { path = "../../crates/client/ui-settings-general" }
+    36	dsh-client-ui-settings-account = { path = "../../crates/client/ui-settings-account" }
+    37	dsh-client-ui-account-notifications = { path = "../../crates/client/ui-account-notifications" }
+    38	dsh-client-ui-settings-models = { path = "../../crates/client/ui-settings-models" }
+    39	dsh-client-ui-settings-session-log = { path = "../../crates/client/ui-settings-session-log" }
+    40	dsh-client-ui-action-cards = { path = "../../crates/client/ui-action-cards" }
+    41	dsh-client-ui-theme = { path = "../../crates/client/ui-theme" }
+    42	dsh-client-ui-primitives = { path = "../../crates/client/ui-primitives" }
+    43	dsh-client-ui-permission-presets = { path = "../../crates/client/ui-permission-presets" }
+    44	dsh-client-ui-agent-preset = { path = "../../crates/client/ui-agent-preset" }
+    45	dsh-client-ui-plugin-manager = { path = "../../crates/client/ui-plugin-manager" }
+    46	dsh-client-ui-settings-agent-loop = { path = "../../crates/client/ui-settings-agent-loop" }
+    47	dsh-client-ui-settings-shell = { path = "../../crates/client/ui-settings-shell" }
+    48	dsh-client-ui-settings-subagent = { path = "../../crates/client/ui-settings-subagent" }
+    49	dsh-client-ui-settings-web-search = { path = "../../crates/client/ui-settings-web-search" }
+    50	dsh-client-ui-schedule = { path = "../../crates/client/ui-schedule" }
+    51	gpui = { workspace = true }
+    52	dsh-host = { path = "../../crates/host", default-features = false }
+    53	tokio = { workspace = true }
+    54	dsh-api-session-controller = { path = "../../crates/api/session-controller" }
+    55	dsh-api-workspace-controller = { path = "../../crates/api/workspace-controller" }
+    56	dsh-api-terminal-controller = { path = "../../crates/api/terminal-controller" }
+    57	serde = { workspace = true }
+    58	serde_json = { workspace = true }
+    59	async-trait = { workspace = true }
+    60	futures = { workspace = true }
+    61	reqwest = { workspace = true }
+    62	tokio-tungstenite = { workspace = true }
+    63	uuid = { workspace = true }
+    64	chrono = { workspace = true }
+    65	dsh-api-workspace-files = { path = "../../crates/api/workspace-files" }
+    66	dsh-client-ui-sidebar-files = { path = "../../crates/client/ui-sidebar-files" }
+    67	dsh-client-ui-sidebar-documentpreview = { path = "../../crates/client/ui-sidebar-documentpreview" }
+    68	dsh-client-ui-open-in-app = { path = "../../crates/client/ui-open-in-app" }
+    69	dsh-client-ui-reference = { path = "../../crates/client/ui-reference" }
+    70	dsh-client-ui-file-drag = { path = "../../crates/client/ui-file-drag" }
+    71	dsh-workspace-workspace = { path = "../../crates/workspace/workspace" }
+    72	dsh-fs-fs = { path = "../../crates/fs/fs" }
+    73	dsh-fs-fs-local = { path = "../../crates/fs/fs-local" }
+    74	dsh-host-open-in-app = { path = "../../crates/host/open-in-app" }
+    75	vt100 = "0.18.1"
+    76	dsh-client-ui-sidebar-terminal = { path = "../../crates/client/ui-sidebar-terminal" }
+    77	dsh-client-ui-sidebar-browser = { path = "../../crates/client/ui-sidebar-browser" }
+    78	dsh-client-shortcuts = { path = "../../crates/client/shortcuts" }
+    79	dsh-client-ui-shortcuts = { path = "../../crates/client/ui-shortcuts" }
+    80	dsh-client-store = { path = "../../crates/client/store" }
+    81	dsh-client-remote-connection = { path = "../../crates/client/remote-connection" }
+    82	dsh-client-ui-trajectory = { path = "../../crates/client/ui-trajectory" }
+    83	dsh-client-ui-session-panel = { path = "../../crates/client/ui-session-panel" }
+    84	dsh-client-ui-context-menu = { path = "../../crates/client/ui-context-menu" }
+    85	
+    86	[target.'cfg(unix)'.dependencies]
+    87	libc = "0.2"
+    88	
+    89	[target.'cfg(target_os = "macos")'.dependencies]
+    90	cocoa = "0.26.0"
+--- plugin_manager.rs:470,500
+   470	                let sequence = REQUESTS.fetch_add(1, AtomicOrdering::Relaxed);
+   471	                RequestId(format!("gpui-{sequence}-{}", uuid::Uuid::new_v4()))
+   472	            },
+   473	            |left, right| left.cmp(right),
+   474	        );
+   475	
+   476	        let entity = cx.entity();
+   477	        let dispatch: Dispatch = Rc::new(move |gesture, _window, cx| {
+   478	            let _ = entity.update(cx, |surface, cx| surface.gesture(gesture, cx));
+   479	        });
+   480	        let mut this = Self {
+   481	            host_bridge,
+   482	            host_events,
+   483	            manager,
+   484	            navigation: Navigation::default(),
+   485	            ledger: ConfigLedger::default(),
+   486	            tabs: Vec::new(),
+   487	            locale,
+   488	            dispatch,
+   489	            settings_writable: false,
+   490	            settings_served: BTreeSet::new(),
+   491	            agent_loop: agent_loop_card::Controller::default(),
+   492	            shell: shell_card::ShellCardController::default(),
+   493	            subagent_limits: subagent_card::SubagentLimitsController::default(),
+   494	            subagent_models: subagent_card::SubagentModelSelectionController::default(),
+   495	            web_search: web_search_card::WebSearchCardController::default(),
+   496	            settings_inputs: HashMap::new(),
+   497	            settings_input_subscriptions: HashMap::new(),
+   498	            web_provider_read: 0,
+   499	            web_providers_loading: false,
+   500	            web_credential_read: 0,
+--- plugin_manager.rs:770,835
+   770	                        .publish_credential(web_search_card::CredentialStatus::default());
+   771	                }
+   772	            }
+   773	            _ => {}
+   774	        }
+   775	    }
+   776	
+   777	    fn rebuild_official_items(&mut self) {
+   778	        let locale = self.locale;
+   779	        let label = |lookup: fn(Locale, &str) -> Option<&'static str>, key| {
+   780	            lookup(locale, key).unwrap_or(key).to_owned()
+   781	        };
+   782	        let mut items = Vec::new();
+   783	        if self.settings_served.contains(subagent_card::SUBAGENT_NS)
+   784	            || self
+   785	                .settings_served
+   786	                .contains(subagent_card::SUBAGENT_MODEL_SELECTION_NS)
+   787	        {
+   788	            items.push((
+   789	                10,
+   790	                OfficialItem {
+   791	                    id: subagent_card::ENTRY_ID.into(),
+   792	                    label: label(subagent_card::locales::lookup, "subagentTitle"),
+   793	                },
+   794	            ));
+   795	        }
+   796	        if self.settings_served.contains(web_search_card::WEB_NS) {
+   797	            items.push((
+   798	                20,
+   799	                OfficialItem {
+   800	                    id: web_search_card::ENTRY_ID.into(),
+   801	                    label: label(web_search_card::locales::lookup, "title"),
+   802	                },
+   803	            ));
+   804	        }
+   805	        if self.settings_served.contains(agent_loop_card::NAMESPACE) {
+   806	            items.push((
+   807	                30,
+   808	                OfficialItem {
+   809	                    id: agent_loop_card::NAMESPACE.into(),
+   810	                    label: label(agent_loop_card::locales::lookup, "title"),
+   811	                },
+   812	            ));
+   813	        }
+   814	        if self.settings_served.contains(shell_card::BASH_NS)
+   815	            || self.settings_served.contains(shell_card::PWSH_NS)
+   816	        {
+   817	            items.push((
+   818	                40,
+   819	                OfficialItem {
+   820	                    id: shell_card::ENTRY_ID.into(),
+   821	                    label: label(shell_card::locales::lookup, "title"),
+   822	                },
+   823	            ));
+   824	        }
+   825	        items.sort_by_key(|(order, _)| *order);
+   826	        self.ledger.items = items.into_iter().map(|(_, item)| item).collect();
+   827	    }
+   828	
+   829	    fn parse_provider_entries(
+   830	        value: &Value,
+   831	        key: &str,
+   832	    ) -> Option<Vec<web_search_card::WebProviderInfo>> {
+   833	        let entries = value.get(key)?.as_array()?;
+   834	        if entries.len() > 128 {
+   835	            return None;
+--- plugin_manager.rs:1395,1520
+  1395	                    }
+  1396	                }
+  1397	            }
+  1398	            let _ = entity.update(cx, |surface, cx| {
+  1399	                surface.web_search.finish_save(accepted);
+  1400	                cx.notify();
+  1401	            });
+  1402	        })
+  1403	        .detach();
+  1404	    }
+  1405	
+  1406	    /// Render the four official plugin configuration cards through the same
+  1407	    /// slot content boundary the native page consumes. The page remains
+  1408	    /// feature-isolated: it receives elements, never the cards' controllers.
+  1409	    fn render_config_slots(&self, window: &mut Window, cx: &mut Context<Self>) -> SlotContent {
+  1410	        let mut slots = SlotContent::default();
+  1411	        let input = self.settings_input_seat();
+  1412	        let locale = self.locale;
+  1413	        let summary =
+  1414	            |text: &'static str| vec![dsh_ui_prelude::div().child(text).into_any_element()];
+  1415	        let entity = cx.entity();
+  1416	
+  1417	        for item in &self.ledger.items {
+  1418	            match item.id.as_str() {
+  1419	                subagent_card::ENTRY_ID => {
+  1420	                    slots.item_summaries.insert(
+  1421	                        item.id.clone(),
+  1422	                        summary(subagent_card::render_summary(locale)),
+  1423	                    );
+  1424	                    let limits = self.subagent_limits.state();
+  1425	                    let models = self.subagent_models.state();
+  1426	                    let surface = entity.clone();
+  1427	                    let dispatch: subagent_card::Dispatch = Rc::new(move |gesture, _window, cx| {
+  1428	                        let _ = surface.update(cx, |surface, cx| {
+  1429	                            surface.subagent_gesture(gesture, cx);
+  1430	                        });
+  1431	                    });
+  1432	                    slots.item_pages.insert(
+  1433	                        item.id.clone(),
+  1434	                        vec![
+  1435	                            subagent_card::render_page(
+  1436	                                &limits, &models, locale, &input, &dispatch, window, cx,
+  1437	                            )
+  1438	                            .into_any_element(),
+  1439	                        ],
+  1440	                    );
+  1441	                }
+  1442	                web_search_card::ENTRY_ID => {
+  1443	                    slots.item_summaries.insert(
+  1444	                        item.id.clone(),
+  1445	                        summary(web_search_card::render_summary(locale)),
+  1446	                    );
+  1447	                    let state = self.web_search.state();
+  1448	                    let surface = entity.clone();
+  1449	                    let dispatch: web_search_card::Dispatch =
+  1450	                        Rc::new(move |gesture, _window, cx| {
+  1451	                            let _ = surface.update(cx, |surface, cx| {
+  1452	                                surface.web_search_gesture(gesture, cx);
+  1453	                            });
+  1454	                        });
+  1455	                    slots.item_pages.insert(
+  1456	                        item.id.clone(),
+  1457	                        vec![
+  1458	                            web_search_card::render_page(
+  1459	                                &state, locale, &input, &dispatch, window, cx,
+  1460	                            )
+  1461	                            .into_any_element(),
+  1462	                        ],
+  1463	                    );
+  1464	                }
+  1465	                agent_loop_card::NAMESPACE => {
+  1466	                    slots.item_summaries.insert(
+  1467	                        item.id.clone(),
+  1468	                        summary(agent_loop_card::render_summary(locale)),
+  1469	                    );
+  1470	                    let state = self.agent_loop.state();
+  1471	                    let surface = entity.clone();
+  1472	                    let dispatch: agent_loop_card::Dispatch =
+  1473	                        Rc::new(move |gesture, _window, cx| {
+  1474	                            let _ = surface.update(cx, |surface, cx| {
+  1475	                                surface.agent_loop_gesture(gesture, cx);
+  1476	                            });
+  1477	                        });
+  1478	                    slots.item_pages.insert(
+  1479	                        item.id.clone(),
+  1480	                        vec![
+  1481	                            agent_loop_card::render_page(
+  1482	                                &state, locale, &input, &dispatch, window, cx,
+  1483	                            )
+  1484	                            .into_any_element(),
+  1485	                        ],
+  1486	                    );
+  1487	                }
+  1488	                shell_card::ENTRY_ID => {
+  1489	                    slots
+  1490	                        .item_summaries
+  1491	                        .insert(item.id.clone(), summary(shell_card::render_summary(locale)));
+  1492	                    let state = self.shell.state();
+  1493	                    let surface = entity.clone();
+  1494	                    let dispatch: shell_card::Dispatch = Rc::new(move |gesture, _window, cx| {
+  1495	                        let _ = surface.update(cx, |surface, cx| {
+  1496	                            surface.shell_gesture(gesture, cx);
+  1497	                        });
+  1498	                    });
+  1499	                    slots.item_pages.insert(
+  1500	                        item.id.clone(),
+  1501	                        vec![
+  1502	                            shell_card::render_page(&state, locale, &input, &dispatch, window, cx)
+  1503	                                .into_any_element(),
+  1504	                        ],
+  1505	                    );
+  1506	                }
+  1507	                _ => {}
+  1508	            }
+  1509	        }
+  1510	        slots
+  1511	    }
+  1512	
+  1513	    fn ensure_settings_inputs(&mut self, cx: &mut Context<Self>) {
+  1514	        for id in SETTINGS_INPUT_IDS {
+  1515	            if self.settings_inputs.contains_key(id) {
+  1516	                continue;
+  1517	            }
+  1518	            let editor = cx.new(|cx| ComposerInput::new(Draft::new(""), "", cx));
+  1519	            let Some(target) = settings_input_target(id) else {
+  1520	                continue;

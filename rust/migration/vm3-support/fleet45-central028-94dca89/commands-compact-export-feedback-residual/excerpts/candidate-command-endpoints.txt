@@ -1,0 +1,127 @@
+### backend native command runtime composition
+  3149	        let command_port = composition.command_port.clone();
+  3150	        let command_runtime = Arc::new(CommandRuntime::new());
+  3151	        let command_context = Arc::new(crate::command_handlers::NativeCommandHandlerContext::new(
+  3152	            agent_host.clone(),
+  3153	        )?);
+  3154	        let command_registrations = crate::command_handlers::register_oracle_command_catalog(
+  3155	            &command_runtime,
+  3156	            command_context,
+  3157	        )?;
+  3158	        let backend = Arc::new(Self {
+  3262	    /// Execute one oracle slash command against the resolved live/cold-resumed
+  3263	    /// Agent. The interaction-command runtime owns parsing, durable run/done
+  3264	    /// pairing, attachment admission, and settlement; this host layer only
+  3265	    /// bridges identity, cancellation, and wire errors.
+  3266	    async fn commands_execute(
+  3267	        &self,
+  3268	        agent_id: String,
+  3269	        line: String,
+  3270	        submitted_attachments: Vec<CommandSubmitAttachment>,
+  3271	        cancellation: dsh_api_gateway::units::u001::types::CancelToken,
+  3272	    ) -> Result<Value, RemoteFailure> {
+  3273	        CommandAgentResolver::resolve_agent(&self.agent_host, &agent_id)
+  3274	            .await
+  3275	            .map_err(|error| failure_with_details(&error.code, error.message, error.details))?;
+  3276	        let id = CoreSessionId::from(agent_id.as_str());
+  3277	        let live_agent = self.agent_host.live_registry().get(&id).ok_or_else(|| {
+  3278	            failure(
+  3279	                "commands/agent-unavailable",
+  3280	                "activated agent missing from live registry",
+  3281	            )
+  3282	        })?;
+  3283	        let agent = Arc::new(BackendCommandAgent::new(live_agent));
+  3284	        let (controller, signal) = CommandAbortController::new();
+  3285	        tokio::spawn(async move {
+  3286	            cancellation.wait().await;
+  3287	            controller.abort(cancellation.reason());
+  3288	        });
+  3289	        let execution = self
+  3290	            .command_runtime
+  3291	            .execute(agent, &line, &submitted_attachments, &signal)
+  3292	            .await
+  3293	            .map_err(|error| {
+  3294	                if error.is_abort() {
+  3295	                    failure("commands/aborted", error.message)
+  3296	                } else {
+  3297	                    failure("commands/execute-failed", error.message)
+  3298	                }
+  3299	            })?;
+  3300	        encode(execution)
+  3301	    }
+### command runtime execute lifecycle
+   746	    /// Parse and execute a known command without sending it to the model.
+   747	    ///
+   748	    /// A resolved command's lifecycle is logged: `command/run` is appended
+   749	    /// before the handler is invoked and `command/done` after settlement (a
+   750	    /// thrown or aborted handler settles as `kind: 'error'`). Admission
+   751	    /// misses (syntax or unknown name) log nothing. A `command/run` append
+   752	    /// failure fails the execution loud; a `command/done` append failure on
+   753	    /// the handler-failure path is contained so the handler's own error stays
+   754	    /// the reported failure.
+   755	    ///
+   756	    /// Returns `Ok(None)` when syntax or name does not resolve.
+   757	    pub async fn execute(
+   758	        &self,
+   759	        agent: Arc<dyn CommandAgent>,
+   760	        line: &str,
+   761	        submitted_attachments: &[CommandSubmitAttachment],
+   762	        signal: &AbortSignal,
+   763	    ) -> Result<Option<CommandExecution>, CommandExecuteError> {
+   764	        let Some(parsed) = parse_command(line) else {
+   765	            return Ok(None);
+   766	        };
+   767	        let scope = agent.scope_key();
+   768	        let Some(command) = self.view(Some(&scope)).get(&parsed.name).cloned() else {
+   769	            return Ok(None);
+   770	        };
+   771	        if let Some(message) = signal.cancellation() {
+   772	            return Err(CommandExecuteError::aborted(message));
+   773	        }
+   774	        let command_id = self.mint_command_id();
+   775	        let log = agent.session_log();
+   776	        log.append_command_run(CommandRunEvent {
+   777	            command_id: command_id.clone(),
+   778	            name: parsed.name.clone(),
+   779	            args: match command.record_input {
+   780	                Some(false) => None,
+   781	                _ => Some(parsed.raw_input.clone()),
+   782	            },
+   783	            source: CommandSource::User,
+   784	        })
+   785	        .map_err(CommandExecuteError::log)?;
+   786	        let settle = |result: CommandResult| -> Result<CommandExecution, CommandExecuteError> {
+   787	            let (kind, text, source_event_seq) = match &result {
+   788	                CommandResult::Success {
+   789	                    text,
+   790	                    source_event_seq,
+   791	                } => (CommandDoneKind::Success, text.clone(), *source_event_seq),
+   792	                CommandResult::Error { text } => (CommandDoneKind::Error, Some(text.clone()), None),
+   793	            };
+   794	            log.append_command_done(CommandDoneEvent {
+   795	                command_id: command_id.clone(),
+   796	                kind,
+   797	                text,
+   798	                source_event_seq: match kind {
+   799	                    CommandDoneKind::Success => source_event_seq,
+   800	                    CommandDoneKind::Error => None,
+   801	                },
+   802	            })
+   803	            .map_err(CommandExecuteError::log)?;
+   804	            Ok(CommandExecution {
+   805	                command_id: command_id.clone(),
+   806	                result,
+   807	            })
+   808	        };
+   809	        let mut attachments: Vec<CommandAttachmentBlock> = Vec::new();
+   810	        if !submitted_attachments.is_empty() {
+   811	            let accepts = command
+   812	                .descriptor
+   813	                .input
+   814	                .as_ref()
+   815	                .and_then(|input| input.attachments)
+   816	                == Some(true);
+   817	            if !accepts {
+   818	                return settle(CommandResult::Error {
+   819	                    text: format!("/{} does not accept attachments", parsed.name),
+   820	                })

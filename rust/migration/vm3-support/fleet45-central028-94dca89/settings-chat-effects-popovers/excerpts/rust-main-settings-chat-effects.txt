@@ -1,0 +1,305 @@
+--- rust/apps/dsh-gpui/src/main.rs:7280-7301 settings values only update row view ---
+7280:         let transcript_mode = TranscriptViewMode::parse_saved(
+7281:             self.setting("ui-chat", "transcriptView")
+7282:                 .and_then(Value::as_str),
+7283:             TranscriptViewMode::Standard,
+7284:         );
+7285:         let collapse_timing = self
+7286:             .setting("ui-chat", "collapseTiming")
+7287:             .and_then(Value::as_str)
+7288:             .and_then(CollapseTiming::parse)
+7289:             .unwrap_or_default();
+7290:         let folded_replies = self
+7291:             .setting("ui-chat", "foldedReplies")
+7292:             .and_then(Value::as_str)
+7293:             .and_then(FoldedReplies::parse)
+7294:             .unwrap_or_default();
+7295:         self.transcript_settings.update(cx, |view, cx| {
+7296:             view.mode = transcript_mode;
+7297:             view.collapse_timing = collapse_timing;
+7298:             view.folded_replies = folded_replies;
+7299:             view.width = self.last_viewport;
+7300:             cx.notify();
+7301:         });
+--- rust/apps/dsh-gpui/src/main.rs:7408-7432 sync row state ---
+7408:     fn sync_chat_preference_rows(&mut self, cx: &mut Context<Self>) {
+7409:         let mode = TranscriptViewMode::parse_saved(
+7410:             self.setting("ui-chat", "transcriptView")
+7411:                 .and_then(Value::as_str),
+7412:             TranscriptViewMode::Standard,
+7413:         );
+7414:         let timing = self
+7415:             .setting("ui-chat", "collapseTiming")
+7416:             .and_then(Value::as_str)
+7417:             .and_then(CollapseTiming::parse)
+7418:             .unwrap_or_default();
+7419:         let replies = self
+7420:             .setting("ui-chat", "foldedReplies")
+7421:             .and_then(Value::as_str)
+7422:             .and_then(FoldedReplies::parse)
+7423:             .unwrap_or_default();
+7424:         let width = self.last_viewport;
+7425:         self.transcript_settings.update(cx, |row, cx| {
+7426:             row.mode = mode;
+7427:             row.collapse_timing = timing;
+7428:             row.folded_replies = replies;
+7429:             row.width = width;
+7430:             cx.notify();
+7431:         });
+7432:     }
+--- rust/apps/dsh-gpui/src/main.rs:19738-19794 production filtering omits preferences ---
+19738:             let latest_completed_turn_start = turn_statuses
+19739:                 .iter()
+19740:                 .filter_map(|turn| turn.process_seq.or(turn.start_seq))
+19741:                 .max()
+19742:                 .map(|start| start.saturating_mul(1024).saturating_sub(1));
+19743:             for turn in &turn_statuses {
+19744:                 if let Some(start) = turn.start_seq {
+19745:                     let control = turn.process_seq.unwrap_or(start);
+19746:                     turn_ranges.push((
+19747:                         start.saturating_mul(1024),
+19748:                         turn.seq.saturating_mul(1024),
+19749:                         control.saturating_mul(1024).saturating_sub(1),
+19750:                     ));
+19751:                 }
+19752:             }
+19753:             let browser_rows = browser_rows_tail_within(
+19754:                 &snapshot,
+19755:                 chat_language,
+19756:                 self.transcript_limits.max_item_bytes,
+19757:                 self.transcript_limits.max_items,
+19758:                 self.transcript_limits.max_bytes,
+19759:             );
+19760:             let mut base_rows = browser_rows;
+19761:             base_rows.extend(terminal_rows);
+19762:             base_rows.sort_by_key(Row::seq);
+19763:             if !turn_ranges.is_empty() {
+19764:                 let session_prefix = compaction_session
+19765:                     .as_ref()
+19766:                     .map(|session| session.as_str().to_owned())
+19767:                     .unwrap_or_else(|| "offline".to_owned());
+19768:                 let open_rows = self.process_open_rows.borrow();
+19769:                 base_rows.retain(|row| {
+19770:                     let process = matches!(
+19771:                         row,
+19772:                         Row::Reasoning { .. } | Row::Tool { .. } | Row::Process { .. }
+19773:                     );
+19774:                     if !process {
+19775:                         return true;
+19776:                     }
+19777:                     let seq = row.seq();
+19778:                     turn_ranges.iter().all(|(start, end, control)| {
+19779:                         if seq < *start || seq >= *end {
+19780:                             return true;
+19781:                         }
+19782:                         {
+19783:                             let key = format!("{session_prefix}:turn:{control}");
+19784:                             let manually_toggled = open_rows.contains(&key);
+19785:                             let default_open = latest_completed_turn_start == Some(*control);
+19786:                             if manually_toggled {
+19787:                                 !default_open
+19788:                             } else {
+19789:                                 default_open
+19790:                             }
+19791:                         }
+19792:                     })
+19793:                 });
+19794:             }
+--- rust/apps/dsh-gpui/src/main.rs:20031-20053 row expansion uses manual/latest-turn only ---
+20031:                     let process_key = match &transcript_rows[index] {
+20032:                         Row::Reasoning { seq, .. } => Some(format!("reasoning:{seq}")),
+20033:                         Row::Tool { seq, call_id, .. } => Some(format!("tool:{seq}:{call_id}")),
+20034:                         Row::TurnStatus { seq, .. } => Some(format!("turn:{seq}")),
+20035:                         _ => None,
+20036:                     };
+20037:                     if let Some(identity) = process_key {
+20038:                         let key = format!("{transcript_session_key}:{identity}");
+20039:                         let manually_toggled = shell_entity
+20040:                             .read(cx)
+20041:                             .process_open_rows
+20042:                             .borrow()
+20043:                             .contains(&key);
+20044:                         let default_open = matches!(&transcript_rows[index], Row::TurnStatus { seq, .. } if latest_completed_turn_start == Some(*seq));
+20045:                         let open = if matches!(&transcript_rows[index], Row::TurnStatus { .. }) {
+20046:                             if manually_toggled {
+20047:                                 !default_open
+20048:                             } else {
+20049:                                 default_open
+20050:                             }
+20051:                         } else {
+20052:                             manually_toggled
+20053:                         };
+--- rust/apps/dsh-gpui/src/main.rs:5666-5707 chat mutations omit revision and local publish ---
+5666:         let transcript_bridge = host_bridge.clone();
+5667:         let transcript_events = host_events.clone();
+5668:         let transcript_settings = cx.new(|_| {
+5669:             TranscriptViewRowView::new(Arc::new(move |selection, _, _| {
+5670:                 let (key, value) = match selection {
+5671:                     TranscriptPreferenceSelection::Mode(mode) => ("transcriptView", mode.as_str()),
+5672:                     TranscriptPreferenceSelection::CollapseTiming(timing) => {
+5673:                         ("collapseTiming", timing.as_str())
+5674:                     }
+5675:                     TranscriptPreferenceSelection::FoldedReplies(replies) => {
+5676:                         ("foldedReplies", replies.as_str())
+5677:                     }
+5678:                 };
+5679:                 transcript_bridge.spawn_rpc(
+5680:                     "settings/mutate",
+5681:                     vec![
+5682:                         json!("ui-chat"),
+5683:                         json!([{ "op": "set", "path": [key], "value": value }]),
+5684:                     ],
+5685:                     transcript_events.clone(),
+5686:                 );
+5687:             }))
+5688:         });
+5689:         let enter_bridge = host_bridge.clone();
+5690:         let enter_events = host_events.clone();
+5691:         let enter_behavior_row = cx.new(|cx| {
+5692:             EnterBehaviorRow::new(
+5693:                 InputSubmitMode::Queue,
+5694:                 move |behavior| {
+5695:                     let value = match behavior {
+5696:                         InputSubmitMode::Queue => "queue",
+5697:                         InputSubmitMode::Steer => "steer",
+5698:                     };
+5699:                     enter_bridge.spawn_rpc(
+5700:                         "settings/mutate",
+5701:                         vec![
+5702:                             json!("ui-conversation"),
+5703:                             json!([{ "op": "set", "path": ["busyEnter"], "value": value }]),
+5704:                         ],
+5705:                         enter_events.clone(),
+5706:                     );
+5707:                 },
+--- rust/apps/dsh-gpui/src/main.rs:18084-18154 link opening and performance rows ---
+18084:         let link_opening = self
+18085:             .setting("ui-chat", "linkOpening")
+18086:             .and_then(Value::as_str)
+18087:             .and_then(LinkOpening::parse)
+18088:             .unwrap_or_default();
+18089:         let link_label = chat_t(
+18090:             locale,
+18091:             match link_opening {
+18092:                 LinkOpening::Sidebar => "settings.links.sidebar",
+18093:                 LinkOpening::NewTab => "settings.links.newTab",
+18094:             },
+18095:         );
+18096:         col = col.child(self.settings_row(
+18097:             chat_t(locale, "settings.links.title"),
+18098:             Some(chat_t(locale, "settings.links.description").into()),
+18099:             Some(self.settings_button(
+18100:                 "settings-link-opening",
+18101:                 link_label.into(),
+18102:                 |this, _, cx| {
+18103:                     let current = this
+18104:                         .setting("ui-chat", "linkOpening")
+18105:                         .and_then(Value::as_str)
+18106:                         .and_then(LinkOpening::parse)
+18107:                         .unwrap_or_default();
+18108:                     let next = match current {
+18109:                         LinkOpening::Sidebar => LinkOpening::NewTab,
+18110:                         LinkOpening::NewTab => LinkOpening::Sidebar,
+18111:                     };
+18112:                     this.persist_setting("ui-chat", "linkOpening", json!(next.as_str()));
+18113:                     cx.notify();
+18114:                 },
+18115:                 cx,
+18116:             )),
+18117:             cx,
+18118:         ));
+18119: 
+18120:         col = col.child(self.enter_behavior_row.clone());
+18121: 
+18122:         let performance = self
+18123:             .setting("ui-chat", "performanceUsage")
+18124:             .and_then(Value::as_str)
+18125:             .and_then(PerformanceUsageMode::parse)
+18126:             .unwrap_or_default();
+18127:         let performance_label = chat_t(
+18128:             locale,
+18129:             match performance {
+18130:                 PerformanceUsageMode::Compact => "settings.performance.compact",
+18131:                 PerformanceUsageMode::Detailed => "settings.performance.detailed",
+18132:             },
+18133:         );
+18134:         col = col.child(self.settings_row(
+18135:             chat_t(locale, "settings.performance.title"),
+18136:             Some(chat_t(locale, "settings.performance.description").into()),
+18137:             Some(self.settings_button(
+18138:                 "settings-performance-usage",
+18139:                 performance_label.into(),
+18140:                 |this, _, cx| {
+18141:                     let current = this
+18142:                         .setting("ui-chat", "performanceUsage")
+18143:                         .and_then(Value::as_str)
+18144:                         .and_then(PerformanceUsageMode::parse)
+18145:                         .unwrap_or_default();
+18146:                     let next = match current {
+18147:                         PerformanceUsageMode::Compact => PerformanceUsageMode::Detailed,
+18148:                         PerformanceUsageMode::Detailed => PerformanceUsageMode::Compact,
+18149:                     };
+18150:                     this.persist_setting("ui-chat", "performanceUsage", json!(next.as_str()));
+18151:                     cx.notify();
+18152:                 },
+18153:                 cx,
+18154:             )),
+--- rust/apps/dsh-gpui/src/main.rs:17878-17917 permission error appended below row ---
+17878:         let permission_unavailable =
+17879:             self.settings_descriptor_ready && !self.settings_values.contains_key("permission");
+17880:         if !permission_unavailable {
+17881:             col = col.child(self.permission_picker.clone());
+17882:             let mut permission_error = self
+17883:                 .permission_descriptor_error
+17884:                 .clone()
+17885:                 .or_else(|| self.permission_directory.failure().cloned())
+17886:                 .or_else(|| self.permission_error.clone());
+17887:             if permission_error.is_none()
+17888:                 && let Some(catalog) = self.permission_directory.value()
+17889:             {
+17890:                 let configured = self
+17891:                     .setting("permission", "defaultPreset")
+17892:                     .and_then(Value::as_str);
+17893:                 let revision = self
+17894:                     .settings_values
+17895:                     .get("permission")
+17896:                     .and_then(|namespace| namespace.get("revision"))
+17897:                     .and_then(Value::as_u64)
+17898:                     .unwrap_or(0);
+17899:                 if catalog
+17900:                     .default_choices(configured, revision, self.settings_writable)
+17901:                     .is_err()
+17902:                 {
+17903:                     permission_error =
+17904:                         Some("permission catalog does not advertise its current default".into());
+17905:                 }
+17906:             }
+17907:             if let Some(error) = permission_error {
+17908:                 col = col.child(
+17909:                     div()
+17910:                         .py(px(6.0))
+17911:                         .text_size(px(12.0))
+17912:                         .line_height(px(18.0))
+17913:                         .text_color(p.alias_label_tertiary)
+17914:                         .child(Self::bounded_text(&error, 240)),
+17915:                 );
+17916:             }
+17917:         }
+--- rust/apps/dsh-gpui/src/main.rs:6520-6536 session permission compact always false ---
+6520:     fn project_permission_session_picker(&mut self, locked: bool, cx: &mut Context<Self>) {
+6521:         let Some(current) = self.permission_session_current(cx) else {
+6522:             return;
+6523:         };
+6524:         let catalog = self.permission_directory.value().cloned();
+6525:         let locale = cx.global::<Catalog>().locale();
+6526:         self.permission_session_picker.update(cx, |picker, cx| {
+6527:             picker.project(
+6528:                 catalog,
+6529:                 PermissionSurface::Session {
+6530:                     current,
+6531:                     locked,
+6532:                     compact: false,
+6533:                 },
+6534:                 locale,
+6535:                 cx,
+6536:             );

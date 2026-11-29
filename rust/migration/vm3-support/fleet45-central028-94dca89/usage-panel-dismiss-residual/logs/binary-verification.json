@@ -1,0 +1,31 @@
+{
+  "binaries": {
+    "dsh": {
+      "expected_mtime": "2026-11-29T06:01:22.555485+00:00",
+      "expected_sha256": "e3ab2e75bf9c8fe9a5e3835c134476f0238ec1ceb3d524620738c95bd363f73e",
+      "expected_size": 59586688,
+      "mtime_epoch": 1795932082.5554848,
+      "sha256": "e3ab2e75bf9c8fe9a5e3835c134476f0238ec1ceb3d524620738c95bd363f73e",
+      "sha256_match": true,
+      "size": 59586688,
+      "size_match": true
+    },
+    "dsh-gpui": {
+      "expected_mtime": "2026-11-29T06:01:22.634499+00:00",
+      "expected_sha256": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f",
+      "expected_size": 58362464,
+      "mtime_epoch": 1795932082.6344986,
+      "sha256": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f",
+      "sha256_match": true,
+      "size": 58362464,
+      "size_match": true
+    }
+  },
+  "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+  "candidate_match": true,
+  "manifest_candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "required_candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "sha256_match_manifest": true,
+  "size_match_manifest": true,
+  "verified_at_utc": "2026-11-29T06:18:03.771499Z"
+}

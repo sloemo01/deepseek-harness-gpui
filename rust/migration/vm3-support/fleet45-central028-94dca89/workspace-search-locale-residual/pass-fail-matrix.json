@@ -1,0 +1,133 @@
+{
+  "matrix": [
+    {
+      "check": "candidate-exact-commit-source",
+      "status": "pass",
+      "evidence": "all Rust citations read with git show 94dca89161d346718661593dcac0d0b06be36273 into /tmp/dsh45-wsl-src; no branch switch or product-source edit"
+    },
+    {
+      "check": "runtime-manifest-freshness",
+      "status": "pass",
+      "evidence": "binary-verification.txt: manifest candidate_commit exact; sha256/size/mtime match; built_at 2026-11-29T06:01:22.763363+00:00"
+    },
+    {
+      "check": "serialized-runtime-launch",
+      "status": "blocked",
+      "evidence": "/tmp/dsh45-runtime-lock was owned by other fleet45 lanes at exactly timestamped atomic mkdir attempts 2026-11-29T06:10:59Z, 06:12:40Z, and 06:14:53Z; no dsh/dsh-gpui process launched and no lock stolen"
+    },
+    {
+      "check": "sidebar-files-locale-dictionary-parity",
+      "status": "pass",
+      "evidence": "sidebar-files-locale-diff.json: 424 oracle keys and 424 Rust keys, zero missing/extra/mismatches over 8 locales"
+    },
+    {
+      "check": "rendered-file-search-keys-present",
+      "status": "pass",
+      "evidence": "rendered-key-scan.json: every direct/dynamic renderable files_copy key is present; no current raw-key fallback render"
+    },
+    {
+      "check": "unicode-input-and-ime",
+      "status": "fail",
+      "defect": "D1",
+      "fleet44_overlap": "residual"
+    },
+    {
+      "check": "empty-state-filter-explanations",
+      "status": "fail",
+      "defect": "D2",
+      "fleet44_overlap": "residual/changed"
+    },
+    {
+      "check": "incomplete-versus-truncated-status",
+      "status": "fail",
+      "defect": "D3",
+      "fleet44_overlap": "residual"
+    },
+    {
+      "check": "localized-search-failure-and-retry",
+      "status": "fail",
+      "defect": "D4",
+      "fleet44_overlap": "residual/changed"
+    },
+    {
+      "check": "locale-owned-workspace-files-copy",
+      "status": "fail",
+      "defect": "D5",
+      "fleet44_overlap": "residual/changed"
+    },
+    {
+      "check": "per-directory-empty-hidden-truncation-notes",
+      "status": "fail",
+      "defect": "D6",
+      "fleet44_overlap": "residual/changed"
+    },
+    {
+      "check": "noWorkspace-localized-state",
+      "status": "fail",
+      "defect": "D7",
+      "fleet44_overlap": "residual"
+    },
+    {
+      "check": "result-count-semantics",
+      "status": "fail",
+      "defect": "D8",
+      "fleet44_overlap": "residual"
+    },
+    {
+      "check": "locale-fallback-and-interpolation-semantics",
+      "status": "fail",
+      "defect": "D9",
+      "fleet44_overlap": "residual/latent"
+    },
+    {
+      "check": "nested-row-fill-geometry",
+      "status": "fail",
+      "defect": "D10",
+      "fleet44_overlap": "residual"
+    },
+    {
+      "check": "natural-sibling-ordering",
+      "status": "fail",
+      "defect": "D11",
+      "fleet44_overlap": "residual/changed",
+      "note": "ASCII numeric ordering fixed; Unicode collation still diverges"
+    },
+    {
+      "check": "backend-search-contract-parity",
+      "status": "fail",
+      "defect": "D12",
+      "fleet44_overlap": "residual/changed"
+    },
+    {
+      "check": "search-pending-status",
+      "status": "fail",
+      "defect": "D13",
+      "fleet44_overlap": "new"
+    },
+    {
+      "check": "unicode-highlight-range-safety",
+      "status": "fail",
+      "defect": "D14",
+      "fleet44_overlap": "new"
+    },
+    {
+      "check": "refresh-preserves-ready-tree-rows",
+      "status": "fail",
+      "defect": "D15",
+      "fleet44_overlap": "new"
+    },
+    {
+      "check": "fleet44-dead-hardcoded-copy-examples",
+      "status": "stale",
+      "evidence": "workspace_panel exists at main.rs:18420 but has no call sites at candidate; its strings are not counted as active-ui proof, though active hardcoded copy remains in D5"
+    }
+  ],
+  "totals": {
+    "pass": 4,
+    "blocked": 1,
+    "fail": 15,
+    "stale": 1
+  },
+  "runtime": "blocked_before_launch_by_shared_lock",
+  "defect_count": 15
+}

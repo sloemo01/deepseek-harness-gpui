@@ -1,0 +1,266 @@
+18790:         self.ensure_command_catalog(cx);
+18791:         self.ensure_composer_file_lifecycle(cx);
+18792:         self.pump_composer_uploads();
+18793:         self.ensure_skill_catalog(cx);
+18794:         let draft = self.composer_draft_text(cx);
+18795:         self.sync_composer_claim(&draft, cx);
+18796:         let attachments = self.composer_attachments();
+18797:         let uploads_pending =
+18798:             dsh_client_ui_conversation::units::u119c::input_bar::draft_uploads_pending(
+18799:                 &attachments,
+18800:                 &self.composer_uploads,
+18801:             );
+18802:         let uploads_held_text =
+18803:             dsh_client_ui_conversation::units::u119c::input_bar::uploads_held_text(
+18804:                 language,
+18805:                 &attachments,
+18806:                 &self.composer_uploads,
+18807:                 self.current_composer_image_limits(cx),
+18808:             );
+18809:         let caret = self.composer.read(cx).editor().read(cx).draft().caret();
+18810:         let trigger_hit = detect_trigger(
+18811:             &draft,
+18812:             caret,
+18813:             TriggerGuard {
+18814:                 tier: GuardTier::Plain,
+18815:             },
+18816:         );
+18817:         if let Some(hit) = &trigger_hit {
+18818:             self.ensure_reference_menu(hit, cx);
+18819:         } else {
+18820:             self.reference_menu.replace(None);
+18821:             self.reference_menu_highlight = 0;
+18822:             self.reference_menu_dismissed = None;
+18823:             self.reference_menu_drilled = None;
+18824:             self.command_menu_dismissed = None;
+18825:         }
+18826:         let reference_trigger_open = trigger_hit.as_ref().is_some_and(|hit| {
+18827:             hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::At
+18828:         }) && self.reference_menu.borrow().is_some();
+18829:         let command_menu_dismissed = trigger_hit.as_ref().is_some_and(|hit| {
+18830:             self.command_menu_dismissed
+18831:                 .as_ref()
+18832:                 .is_some_and(|(start, query)| {
+18833:                     *start == hit.span.start && hit.query.starts_with(query)
+18834:                 })
+18835:         });
+18836:         let slash_trigger_open = !command_menu_dismissed
+18837:             && trigger_hit.as_ref().is_some_and(|hit| {
+18838:                 hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
+18839:             })
+18840:             && self
+18841:                 .runtime
+18842:                 .read(cx)
+18843:                 .active_session_id
+18844:                 .as_ref()
+18845:                 .is_some_and(|session_id| {
+18846:                     let key = session_id.as_str();
+18847:                     self.command_catalog_loading.contains(key)
+18848:                         || self.skill_catalog_loading.contains(key)
+18849:                         || self
+18850:                             .command_catalog
+18851:                             .get(key)
+18852:                             .is_some_and(|commands| !commands.is_empty())
+18853:                         || self
+18854:                             .skill_catalog
+18855:                             .get(key)
+18856:                             .is_some_and(|skills| !skills.is_empty())
+18857:                 });
+18858:         let (
+18859:             projections,
+18860:             session_present,
+18861:             running,
+18862:             subagent,
+18863:             removed,
+18864:             open_state,
+18865:             pending_submissions,
+18866:             queue_len,
+18867:             pending_human_input,
+18868:             retryable_failure,
+18869:             plan_active,
+18870:             has_goal,
+18871:         ) = {
+18872:             let runtime = self.runtime.read(cx);
+18873:             let session_facts = runtime.session.as_ref().map(|session| {
+18874:                 let snapshot = session.snapshot();
+18875:                 let inbox = session
+18876:                     .projections
+18877:                     .get("inbox")
+18878:                     .map(|inbox| decode_inbox_projection(&inbox));
+18879:                 let plan_active = session
+18880:                     .projections
+18881:                     .get("plan")
+18882:                     .and_then(|plan| {
+18883:                         let active = plan.get("active").and_then(Value::as_bool)?;
+18884:                         let pending = plan
+18885:                             .get("pending")
+18886:                             .and_then(Value::as_bool)
+18887:                             .unwrap_or(false);
+18888:                         Some(if pending { !active } else { active })
+18889:                     })
+18890:                     .unwrap_or(false);
+18891:                 (
+18892:                     snapshot.running,
+18893:                     snapshot.subagent,
+18894:                     snapshot.removed,
+18895:                     Some(snapshot.open_state),
+18896:                     !snapshot.pending_submissions.is_empty(),
+18897:                     inbox.as_ref().map_or(0, |inbox| inbox.next_turn.len()),
+18898:                     inbox.as_ref().is_some_and(|inbox| {
+18899:                         inbox.next_step.iter().any(HubQueuedMessage::is_user_source)
+18900:                     }),
+18901:                     session
+18902:                         .projections
+18903:                         .get("conversationContinuation")
+18904:                         .is_some(),
+18905:                     plan_active,
+18906:                     session
+18907:                         .projections
+18908:                         .get("goal")
+18909:                         .is_some_and(|goal| !goal.is_null()),
+18910:                 )
+18911:             });
+18912:             match session_facts {
+18913:                 Some((
+18914:                     running,
+18915:                     subagent,
+18916:                     removed,
+18917:                     open_state,
+18918:                     submission_pending,
+18919:                     queue_len,
+18920:                     pending_human_input,
+18921:                     retryable_failure,
+18922:                     plan_active,
+18923:                     has_goal,
+18924:                 )) => (
+18925:                     runtime.composer_projections,
+18926:                     true,
+18927:                     running,
+18928:                     subagent,
+18929:                     removed,
+18930:                     open_state,
+18931:                     submission_pending,
+18932:                     queue_len,
+18933:                     pending_human_input,
+18934:                     retryable_failure,
+18935:                     plan_active,
+18936:                     has_goal,
+18937:                 ),
+18938:                 None => (
+18939:                     runtime.composer_projections,
+18940:                     false,
+18941:                     false,
+18942:                     None,
+18943:                     false,
+18944:                     None,
+18945:                     false,
+18946:                     0,
+18947:                     false,
+18948:                     false,
+18949:                     false,
+18950:                     false,
+18951:                 ),
+18952:             }
+18953:         };
+18954:         let continuable_subagent = subagent
+18955:             .as_ref()
+18956:             .is_some_and(|address| address.mode == api::SubagentMode::Continuable);
+18957:         let stats: WindowStats = projections
+18958:             .session_stats
+18959:             .map(Into::into)
+18960:             .unwrap_or_else(|| derive_stats_from_browser_rows(&transcript.rows));
+18961:         let activity = (!hero && session_present)
+18962:             .then(|| activity_pill_model(stats, performance_mode, locale))
+18963:             .flatten();
+18964:         let usage = (!hero && session_present)
+18965:             .then(|| usage_pill_model(projections.token_usage.as_ref(), performance_mode, locale))
+18966:             .flatten();
+18967:         let placeholder_key = match self.composer_placeholder_mode {
+18968:             ComposerPlaceholderMode::Hero => "placeholder.hero",
+18969:             ComposerPlaceholderMode::Session => "placeholder.default",
+18970:         };
+18971:         let command_claim = if draft.starts_with('/') {
+18972:             self.runtime
+18973:                 .read(cx)
+18974:                 .active_session_id
+18975:                 .as_ref()
+18976:                 .and_then(|session_id| self.command_catalog.get(session_id.as_str()))
+18977:                 .and_then(|commands| {
+18978:                     commands.iter().find_map(|command| {
+18979:                         let input = command.input.as_ref()?;
+18980:                         let shown = if matches!(
+18981:                             command.name.as_str(),
+18982:                             "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+18983:                         ) {
+18984:                             cx.t("command", &format!("token.{}", command.name))
+18985:                                 .to_string()
+18986:                         } else {
+18987:                             command.name.clone()
+18988:                         };
+18989:                         let token = format!("/{shown} ");
+18990:                         draft.starts_with(&token).then(|| CommandClaim {
+18991:                             name: command.name.clone(),
+18992:                             token,
+18993:                             hint: Some(input.hint.clone()),
+18994:                             attachments: input.attachments.then_some(true),
+18995:                         })
+18996:                     })
+18997:                 })
+18998:         } else {
+18999:             None
+19000:         };
+19001:         let facts = InputBarFacts {
+19002:             live_input: session_present,
+19003:             live_keyboard: session_present,
+19004:             live_actions: session_present,
+19005:             draft: draft.clone(),
+19006:             draft_rev: 0,
+19007:             attachment_count: attachments.len(),
+19008:             queue_len,
+19009:             phase: if self.composer_submitting {
+19010:                 InputPhase::Sending
+19011:             } else if command_claim.is_some() {
+19012:                 InputPhase::Claimed
+19013:             } else {
+19014:                 InputPhase::Plain
+19015:             },
+19016:             claim: command_claim,
+19017:             inert: !session_present,
+19018:             blocked: false,
+19019:             removed,
+19020:             running,
+19021:             retryable_failure,
+19022:             retry_available: false,
+19023:             pending_human_input,
+19024:             history_open: open_state == Some(api::OpenState::Open),
+19025:             submission_pending: pending_submissions,
+19026:             subagent: subagent.is_some(),
+19027:             continuable_subagent,
+19028:             plan_active,
+19029:             has_goal,
+19030:             command_menu_open: slash_trigger_open || reference_trigger_open,
+19031:             enter_claimed: (slash_trigger_open
+19032:                 && !self.command_menu_candidates.borrow().is_empty()
+19033:                 && self.command_menu_highlight < self.command_menu_candidates.borrow().len())
+19034:                 || self.reference_menu.borrow().as_ref().is_some_and(|menu| {
+19035:                     !menu.loading
+19036:                         && !menu.rows.is_empty()
+19037:                         && self.reference_menu_highlight < menu.rows.len()
+19038:                 }),
+19039:             busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+19040:             workspace_trigger_available: true,
+19041:             workspace_picker_open: self.workspace_picker_open,
+19042:             prompt_denied: false,
+19043:             cancel_denied: false,
+19044:             upload_denied: self.composer_upload_denied,
+19045:             file_intake_available: session_present && self.composer_controller.is_some(),
+19046:             uploads_pending,
+19047:             uploads_held_text: uploads_held_text.into(),
+19048:             notice: None,
+19049:             toast: None,
+19050:             owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+19051:             session_present,
+19052:             column_width: column,
+19053:             user_width: None,
+19054:             activity_expanded: false,
+19055:             context_pressure: projections.context_pressure,

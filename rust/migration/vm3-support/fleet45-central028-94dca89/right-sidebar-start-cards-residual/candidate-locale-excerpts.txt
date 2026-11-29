@@ -1,0 +1,42 @@
+--- rust browser locale exact candidate
+    42	    ("load.failed.detail", "页面加载失败 ({code}): {description}"),
+    43	    ("address.unknown", "页面已跳转；当前载体无法读取新的 URL。"),
+    44	];
+    45	
+    46	pub const EN: &[(&str, &str)] = &[
+    47	    ("type.label", "Browser"),
+    48	    ("guide.title", "Browser"),
+    49	    ("guide.description", "Browse web pages"),
+    50	    ("shortcut.noSession", "Open a session first"),
+    51	    ("address.placeholder", "Enter an HTTP(S) address"),
+    52	    ("address.changed", "URL changed"),
+    53	    ("back", "Back"),
+    54	    ("forward", "Forward"),
+    55	    ("reload", "Reload"),
+--- rust files locale exact candidate
+    86	];
+    87	
+    88	pub const EN: &[(&str, &str)] = &[
+    89	    ("shortcut.noSession", "Select a session first"),
+    90	    ("type.label", "Files"),
+    91	    ("guide.title", "Workspace files"),
+    92	    (
+    93	        "guide.description",
+    94	        "Browse files in this session's workspace",
+    95	    ),
+    96	    ("loading", "Reading…"),
+    97	    ("empty", "Empty directory"),
+    98	    ("emptyHidden", "Hidden entries are not shown"),
+    99	    ("truncated", "Too many entries, showing only some of them."),
+--- rust terminal locale exact candidate
+    55	    ("recoveryFailed", "Terminal recovery failed: {message}"),
+    56	    ("retryRecovery", "Retry terminal recovery"),
+    57	    ("shell", "Choose shell"),
+    58	    ("shellLoading", "Loading shells…"),
+    59	    ("shellEmpty", "No shells available"),
+    60	    ("description", "Run commands in the Session workspace"),
+    61	    ("title", "Terminal"),
+    62	    ("new", "New terminal"),
+    63	    ("loading", "Reading terminal environment…"),
+    64	    ("creating", "Starting…"),
+    65	    ("connecting", "Connecting…"),

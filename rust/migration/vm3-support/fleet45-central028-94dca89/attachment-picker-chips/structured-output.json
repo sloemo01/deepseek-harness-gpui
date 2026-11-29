@@ -1,0 +1,9 @@
+{
+  "lane": "attachment-picker-chips",
+  "status": "fail",
+  "summary": "Exact-candidate static validation found 13 open defects across picker admission, host-path reference insertion, chip upload state, preview/removal/access UI states, and echo ownership. fleet44 APC-001..APC-011 are residual or partially fixed/residual; APC-012 and APC-013 are newly identified integration defects. Fresh binaries were hash/mtime-verified, but runtime interaction was not launched because /tmp/dsh45-runtime-lock remained continuously owned by other lanes.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/attachment-picker-chips",
+  "defect_count": 13,
+  "central_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "binary_built_at": "2026-11-29T06:01:22.763363+00:00"
+}

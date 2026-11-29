@@ -1,0 +1,109 @@
+   892	        if event.kind != "assistant/live-chunk" {
+   893	            return;
+   894	        }
+   895	        let Some(chunk) = event.data.get("chunk") else {
+   896	            return;
+   897	        };
+   898	        if chunk.get("type").and_then(Value::as_str) != Some("tool-call-delta") {
+   899	            return;
+   900	        }
+   901	        let id = chunk
+   902	            .get("id")
+   903	            .map(|value| match value {
+   904	                Value::String(text) => text.clone(),
+   905	                other => other.to_string(),
+   906	            })
+   907	            .unwrap_or_default();
+   908	        if id.is_empty() {
+   909	            return;
+   910	        }
+   911	        let delta = chunk
+   912	            .get("argumentsDelta")
+   913	            .and_then(Value::as_str)
+   914	            .unwrap_or_default();
+   915	        // The exact Tool Definition skips unnamed leading deltas. Only a named
+   916	        // delta opens the streaming argument view; later deltas may omit the
+   917	        // name because the call id already identifies the open view.
+   918	        let named = chunk
+   919	            .get("name")
+   920	            .and_then(Value::as_str)
+   921	            .is_some_and(|name| !name.is_empty());
+   922	        if !named && !self.preparing_args.contains_key(&id) {
+   923	            return;
+   924	        }
+   925	        if self.preparing_total_bytes + delta.len() > MAX_PREPARING_TOTAL_BYTES {
+   926	            self.push_diagnostic(format!(
+   927	                "preparing tool argument budget exhausted after {MAX_PREPARING_TOTAL_BYTES} bytes"
+   928	            ));
+   929	            return;
+   930	        }
+   931	        let args = self.preparing_args.entry(id).or_default();
+   932	        let remaining = MAX_PREPARING_ARGUMENT_BYTES.saturating_sub(args.len());
+   933	        let mut accepted = delta.len().min(remaining);
+   934	        while !delta.is_char_boundary(accepted) {
+   935	            accepted -= 1;
+   936	        }
+   937	        args.push_str(&delta[..accepted]);
+   938	        self.preparing_total_bytes += accepted;
+   939	        if accepted < delta.len() {
+   940	            self.push_diagnostic(format!(
+   941	                "preparing tool arguments truncated at {MAX_PREPARING_ARGUMENT_BYTES} bytes"
+   942	            ));
+   943	        }
+   944	    }
+   945	
+   946	    fn fold_assistant(&mut self, event: &BrowserEvent) {
+   947	        let exact = event.exact_event();
+   948	        let Some(result) = assistant::match_event(&exact) else {
+   949	            return;
+   950	        };
+   951	        let id = result.id.clone();
+   952	        let role = result.role;
+   953	        let conversation_match = self.exact_match(&exact, role);
+   954	        if !self.assistant_contexts.contains_key(&id) {
+   955	            let mut context = ExactContext::new("assistant-step", &id);
+   956	            if role == ConversationMatchRole::Start {
+   957	                match assistant::start(&context.context, &conversation_match) {
+   958	                    Ok(state) => {
+   959	                        context.context.state = Some(state);
+   960	                        context.context.start = Some(conversation_match.clone());
+   961	                    }
+   962	                    Err(error) => self.diagnostics.push(error),
+   963	                }
+   964	            }
+   965	            // The oracle assembler retains update-before-start matches in a
+   966	            // stateless Context; partial windows use fallback_state from those
+   967	            // matches instead of dropping the row.
+   968	            push_context_match(&mut context.context.matches, conversation_match);
+   969	            self.assistant_contexts.insert(id, context);
+   970	            return;
+   971	        }
+   972	        let context = self
+   973	            .assistant_contexts
+   974	            .get_mut(&id)
+   975	            .expect("existence checked");
+   976	        if context.context.state.is_none() {
+   977	            // Stateless partial-window contexts accumulate evidence only;
+   978	            // fallback_state projects them. The oracle never synthesizes a
+   979	            // start state from an update event.
+   980	            push_context_match(&mut context.context.matches, conversation_match);
+   981	            return;
+   982	        }
+   983	        let state = context.context.state.clone();
+   984	        if let Some(state) = state {
+   985	            let mut update_context = context.context.clone();
+   986	            update_context.state = Some(state);
+   987	            context.context.state = Some(assistant::update(&update_context, &conversation_match));
+   988	        }
+   989	        push_context_match(&mut context.context.matches, conversation_match);
+   990	    }
+   991	
+   992	    fn fold_tool(&mut self, event: &BrowserEvent) {
+   993	        let exact = event.exact_event();
+   994	        let Some(result) = tool::match_event(&exact) else {
+   995	            return;
+   996	        };
+   997	        let id = result.id.clone();
+   998	        let role = result.role;
+   999	        let conversation_match = self.exact_match(&exact, role);
+  1000	        if !self.tool_contexts.contains_key(&id) {

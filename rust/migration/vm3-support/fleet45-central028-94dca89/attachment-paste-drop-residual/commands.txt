@@ -1,0 +1,21 @@
+# Exact command/evidence trail (artifact paths abbreviated as $ART)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/attachment-paste-drop-residual
+ls -la /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/attachment-paste-drop-residual
+python3 -m json.tool /Users/devin/dsh-fleet45-runtime/build-manifest.json
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 94dca89161d346718661593dcac0d0b06be36273
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %cI %s' 94dca89161d346718661593dcac0d0b06be36273
+git -C /Users/devin/repos/deepseek-harness log -1 --format='%H %cI %s'
+# Verified exact manifest candidate and binary sha256/size/mtime with the Python snippet recorded in binary-verification.json.
+# Compared fleet44 baseline and candidate file bytes with git show ... | shasum -a 256; results in revision-facts.txt.
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/crates/ui-prelude/src/composer_view.rs rust/crates/client/ui-conversation rust/crates/client/ui-attachment rust/crates/attachment/attachment-local rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/attachment-paste-drop-residual/extract-evidence.py
+# Exact-use grep commands are embedded in usage-grep.txt; representative forms:
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n classify_file_intake 94dca89161d346718661593dcac0d0b06be36273 -- rust/crates rust/apps
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n handle_paste 94dca89161d346718661593dcac0d0b06be36273 -- rust/crates rust/apps
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n ComposerFileIntake 94dca89161d346718661593dcac0d0b06be36273 -- rust/crates rust/apps
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n drag_enter 94dca89161d346718661593dcac0d0b06be36273 -- rust/crates rust/apps
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n drop_items 94dca89161d346718661593dcac0d0b06be36273 -- rust/crates rust/apps
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -F .on_drop 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation rust/crates/client/ui-attachment
+# Runtime lock attempt (no process launched):
+if mkdir /tmp/dsh45-runtime-lock 2>/dev/null; then ...; else echo occupied; cat /tmp/dsh45-runtime-lock/owner; fi

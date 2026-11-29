@@ -1,0 +1,44 @@
+# Exact command forms used by lane thinking-rows-residual
+# All candidate source reads used the exact commit; no branch was switched.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/thinking-rows-residual
+
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 94dca89161d346718661593dcac0d0b06be36273
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H%n%ci%n%s' 94dca89161d346718661593dcac0d0b06be36273
+
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-chat/src/units/u116b/reasoning.rs rust/crates/client/ui-chat/src/units/u126a/running.rs rust/crates/client/ui-chat/src/units/u126a/turn_process_view.rs rust/crates/client/ui-primitives/src/units/u131b/controls.rs rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=3 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 | grep -Ei 'reason|running|turn|transcript|shimmer|presentation|chat|gpui|Cargo|whale|process'
+
+# Exact-source excerpts were generated with commands of this form:
+git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:<path> | nl -ba | sed -n '<range>'
+nl -ba /Users/devin/repos/deepseek-harness/<oracle-path> | sed -n '<range>'
+
+# Pure helper corpus:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/thinking-rows-residual/mechanical_compare.py
+
+# Freshness, without copying binaries:
+shasum -a 256 /Users/devin/dsh-fleet45-runtime/dsh-gpui /Users/devin/dsh-fleet45-runtime/dsh
+stat -f '%N size=%z mtime=%Sm' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet45-runtime/dsh-gpui /Users/devin/dsh-fleet45-runtime/dsh
+python3 <inline sha256/size/mtime verifier recorded in binary-verification.json>
+
+# Asset comparison, streaming bytes only (no asset copied):
+python3 <inline git-show/hash comparison recorded in apng-asset-comparison.json>
+
+# Structural exact-source checks:
+python3 <inline exact-source structural checker recorded in static-structural-checks.json>
+
+# Serialized runtime probe (it alone mkdirs /tmp/dsh45-runtime-lock, writes owner/pid,
+# launches only /Users/devin/dsh-fleet45-runtime/dsh-gpui, kills its process tree, removes
+# /tmp/dsh45-thinking-rows-residual, and releases only its own lock):
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/thinking-rows-residual/run-runtime.py
+# The final runtime probe was started with NVIDIA_NIM_API_KEY bound in its process environment by the executor.
+# The secret value was never written to any artifact or source file. The lane-local mock server file remains only as
+# evidence of the abandoned deterministic attempt; exact-source inspection showed the integrated native backend
+# hard-codes NVIDIA NIM, so the final probe uses the live provider.
+2026-11-29T06:19:37Z runtime attempt1: acquired /tmp/dsh45-runtime-lock, launched verified dsh-gpui pid 49165, clicked y=0.865h; interaction invalid because hero composer was at y=0.54h; released lock 06:20:03Z.
+2026-11-29T06:20:31Z runtime attempt2: corrected composer click to y=0.54h, acquired lock, launched verified dsh-gpui pid 49805 with NVIDIA_NIM_API_KEY only in process environment, pasted/submitted validation prompt, captured screenshots through 06:20:54Z, copied 8,157-byte session event excerpt, killed process tree, removed /tmp/dsh45-thinking-rows-residual, released lock 06:20:56Z.
+2026-11-29T06:22:19Z runtime attempt3: long-output/high-effort probe launched pid 50858; paste appeared visually but Enter did not create a user/session turn (session had only the session event), so this interaction was invalid for visual validation; process tree killed, temp removed, lock released 06:22:44Z.
+2026-11-29T06:23Z rewrote binary-verification.json to record both manifest binaries; no product source edited.

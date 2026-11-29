@@ -1,0 +1,6 @@
+git grep -n --version in shipped rust/apps/dsh at candidate:
+
+git grep -n reduce_motion at candidate:
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:8400:                            reduce_motion: false,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:23:    pub reduce_motion: bool,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:301:        let (mask, dialog) = if self.overlay.reduce_motion {

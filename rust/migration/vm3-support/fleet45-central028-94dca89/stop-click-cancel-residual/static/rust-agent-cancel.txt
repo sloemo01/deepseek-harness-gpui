@@ -1,0 +1,57 @@
+# rust/crates/core/agent/src/live.rs @ 94dca89161d346718661593dcac0d0b06be36273
+--- lines 975,1012
+   975	    /// and similar producers queue.
+   976	    pub fn inject_user_message(&self, text: &str, source_kind: &str) -> Result<(), AgentError> {
+   977	        self.inject(UserMessage::new_text(text, source_kind))
+   978	    }
+   979	
+   980	    /// Clear queued and steering work — unless `keep_inbox` — and abort the
+   981	    /// active turn or between-turn task. First cause wins. Queue-write
+   982	    /// failures still abort the activity and propagate to the caller.
+   983	    pub fn cancel(&self, cause: CancelCause, keep_inbox: bool) -> Result<(), AgentError> {
+   984	        let mut result = Ok(());
+   985	        if !keep_inbox {
+   986	            result = self.clear_inbox();
+   987	        }
+   988	        let mut guard = self.inner.phase.lock().expect("agent phase lock poisoned");
+   989	        match &mut guard.phase {
+   990	            Phase::Idle { .. } => {}
+   991	            Phase::Maintenance {
+   992	                cancel,
+   993	                wake_requested,
+   994	                ..
+   995	            }
+   996	            | Phase::Running {
+   997	                cancel,
+   998	                wake_requested,
+   999	                ..
+  1000	            } => {
+  1001	                if !keep_inbox {
+  1002	                    *wake_requested = false;
+  1003	                }
+  1004	                cancel.cancel(cause);
+  1005	            }
+  1006	        }
+  1007	        result
+  1008	    }
+  1009	
+  1010	    /// Resolve after the current whole-agent activity reaches quiescence.
+  1011	    pub async fn when_idle(&self) {
+  1012	        let mut receiver = self.inner.idle_watch.subscribe();
+--- lines 1545,1560
+  1545	            ]
+  1546	        );
+  1547	    }
+  1548	
+  1549	    #[test]
+  1550	    fn cancel_with_keep_inbox_preserves_pending_work() {
+  1551	        let agent = compose("s-10");
+  1552	        agent
+  1553	            .followup(UserMessage::new_text("kept", "user"))
+  1554	            .unwrap();
+  1555	        agent.cancel(CancelCause::User, true).unwrap();
+  1556	        assert_eq!(agent.inbox_state().next_turn.len(), 1);
+  1557	    }
+  1558	
+  1559	    #[test]
+  1560	    fn splice_marks_removals_canceled_and_notifies_replacement_insertions() {

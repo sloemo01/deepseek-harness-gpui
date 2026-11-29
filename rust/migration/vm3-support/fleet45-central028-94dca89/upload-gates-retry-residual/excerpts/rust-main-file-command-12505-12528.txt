@@ -1,0 +1,24 @@
+ 12505	                cx.notify();
+ 12506	            }
+ 12507	            _ => {}
+ 12508	        }
+ 12509	    }
+ 12510	
+ 12511	    fn pick_command_candidate(
+ 12512	        &mut self,
+ 12513	        command: NativeCommandDescriptor,
+ 12514	        hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+ 12515	        cx: &mut Context<Self>,
+ 12516	    ) {
+ 12517	        if command.name == "file" {
+ 12518	            self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+ 12519	            self.pick_composer_files(cx);
+ 12520	        } else if command.input.is_some() {
+ 12521	            let shown = if matches!(
+ 12522	                command.name.as_str(),
+ 12523	                "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+ 12524	            ) {
+ 12525	                cx.t("command", &format!("token.{}", command.name))
+ 12526	                    .to_string()
+ 12527	            } else {
+ 12528	                command.name.clone()

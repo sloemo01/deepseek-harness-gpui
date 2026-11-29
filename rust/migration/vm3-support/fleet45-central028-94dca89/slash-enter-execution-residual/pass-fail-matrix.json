@@ -1,0 +1,183 @@
+{
+  "basis": "static exact-commit mechanical comparison; GUI runtime not launched because /tmp/dsh45-runtime-lock stayed owned by other lanes",
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "cases": [
+    {
+      "candidate_reading": "execute_claimed_command resolves cached descriptor and invokes commands/execute with canonical name",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:12283-12417"
+      ],
+      "case": "warm catalog, typed input command such as /goal args",
+      "id": "PF01",
+      "oracle_expectation": "strong-ready catalog resolves args-tolerantly; canonical command.execute; never prompt sink",
+      "oracle_refs": [
+        "packages/client/ui-commands/src/client/service.ts:321-367",
+        "packages/client/ui-commands/src/client/service.ts:420-435"
+      ],
+      "verdict": "static-pass-shaped"
+    },
+    {
+      "candidate_reading": "submit handler synchronously reads command_catalog and falls through to submit_composer_admission on a cache miss",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:4869-4901",
+        "rust/apps/dsh-gpui/src/main.rs:13357-13415"
+      ],
+      "case": "cold catalog, typed known slash command Enter",
+      "defect": "D1",
+      "id": "PF02",
+      "oracle_expectation": "matchEnter awaits directory.ensureReady before adjudicating",
+      "oracle_refs": [
+        "packages/client/ui-commands/src/client/service.ts:321-345",
+        "packages/client/ui-conversation/src/client/input/machine.ts:138-153"
+      ],
+      "verdict": "fail"
+    },
+    {
+      "candidate_reading": "error is cached as Vec::new, so later known commands are indistinguishable from unknown and fall to prompt admission",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:12139-12159",
+        "rust/apps/dsh-gpui/src/main.rs:4901"
+      ],
+      "case": "commands/list failure",
+      "defect": "D1",
+      "id": "PF03",
+      "oracle_expectation": "warmup failure rejects adjudication, surfaces error notice, never silently downgrades to prompt",
+      "oracle_refs": [
+        "packages/client/ui-commands/src/client/service.ts:305-345",
+        "packages/client/ui-conversation/src/client/input/machine.ts:178-183"
+      ],
+      "verdict": "fail"
+    },
+    {
+      "candidate_reading": "sync_composer_claim exists, but trigger detection is hardcoded GuardTier::Plain and detect_trigger suppresses slash only for Claimed",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:18795",
+        "rust/apps/dsh-gpui/src/main.rs:18810-18816",
+        "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:473-517"
+      ],
+      "case": "slash-like token inside claimed command arguments",
+      "defect": "D2",
+      "id": "PF04",
+      "oracle_expectation": "input machine phase Claimed feeds GuardTier claimed into trigger tracking, suppressing slash reopen",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/facade.ts:96-103",
+        "packages/client/ui-conversation/src/client/input/facade.ts:245-260"
+      ],
+      "verdict": "fail"
+    },
+    {
+      "candidate_reading": "enter_claimed is computed before command_menu_overlay repopulates command_menu_candidates; first nonempty render carries false, so ComposerInput treats Enter as ordinary submit",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:19001-19038",
+        "rust/apps/dsh-gpui/src/main.rs:19080-19137",
+        "rust/apps/dsh-gpui/src/main.rs:13125-13128",
+        "rust/crates/ui-prelude/src/composer_view.rs:174-205"
+      ],
+      "case": "fresh slash menu with ready rows, keyboard Enter",
+      "defect": "D3",
+      "id": "PF05",
+      "oracle_expectation": "ready highlighted row is picked; Enter does not reach submit",
+      "oracle_refs": [
+        "packages/client/ui-input-trigger/src/client/controller.ts:287-295",
+        "packages/client/ui-conversation/src/client/input/editor/keymap.ts:330-340"
+      ],
+      "verdict": "fail"
+    },
+    {
+      "candidate_reading": "raw slash_trigger_open remains true and the previous nonempty cache can make enter_claimed true for one render; after overlay writes an empty cache, handle_command_menu_key returns without action",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:18836-18857",
+        "rust/apps/dsh-gpui/src/main.rs:19031-19038",
+        "rust/apps/dsh-gpui/src/main.rs:12479-12482",
+        "rust/apps/dsh-gpui/src/main.rs:13125-13128"
+      ],
+      "case": "filter transition to empty result set, keyboard Enter",
+      "defect": "D3",
+      "id": "PF06",
+      "oracle_expectation": "all-ready-empty menu auto-closes; with no highlight Enter passes to normal adjudication",
+      "oracle_refs": [
+        "packages/client/ui-input-trigger/src/core/menu.ts:77-120",
+        "packages/client/ui-input-trigger/src/client/controller.ts:287-295"
+      ],
+      "verdict": "fail"
+    },
+    {
+      "candidate_reading": "command_menu_open is raw trigger/catalog state, ComposerInput captures up/down, then handle_command_menu_key drops them because candidates is empty",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:19030",
+        "rust/crates/ui-prelude/src/composer_view.rs:145-159",
+        "rust/apps/dsh-gpui/src/main.rs:12479-12482"
+      ],
+      "case": "empty result set, up/down arrow keys",
+      "defect": "D3",
+      "id": "PF07",
+      "oracle_expectation": "empty ready menu closes and editor navigation resumes",
+      "oracle_refs": [
+        "packages/client/ui-input-trigger/src/core/menu.ts:77-120"
+      ],
+      "verdict": "fail"
+    },
+    {
+      "candidate_reading": "commands/execute None or transport error becomes runtime.error and draft is cleared only after success, but this is only the settled-failure half of the oracle transaction",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:12358-12417"
+      ],
+      "case": "input-claim transport/unknown-command failure retention only",
+      "id": "PF08",
+      "oracle_expectation": "draft/claim retained or error notice; no silent loss",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/machine.ts:185-203",
+        "packages/client/ui-commands/src/client/service.ts:420-435"
+      ],
+      "verdict": "narrow-static-pass-shaped; does not close D4"
+    },
+    {
+      "candidate_reading": "execute_claimed_command spawns commands/execute without setting composer_submitting/composer_submit_gate or any per-command in-flight state; the composer remains editable and repeated Enter can spawn overlapping executions",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:12283-12417",
+        "rust/apps/dsh-gpui/src/main.rs:13363-13421",
+        "rust/apps/dsh-gpui/src/main.rs:19009-19015"
+      ],
+      "case": "input-claim in-flight freeze and repeated Enter during commands/execute",
+      "defect": "D4",
+      "id": "PF08B",
+      "oracle_expectation": "claimed commands occupy one frozen in-flight slot; Enter in adjudicating/submitting/sending is ignored and the editor/attachments stay read-only until settlement",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/machine.ts:1-9,138-145",
+        "packages/client/ui-conversation/src/client/input/facade.ts:105-108"
+      ],
+      "verdict": "fail"
+    },
+    {
+      "candidate_reading": "session.command maps None to false, but execute_command_line handles only Err and discards Ok(false)",
+      "candidate_refs": [
+        "rust/crates/api/session-controller/src/units/u003/session.rs:650-657",
+        "rust/apps/dsh-gpui/src/main.rs:12420-12440"
+      ],
+      "case": "bare no-input command detached admission miss",
+      "defect": "D4",
+      "id": "PF09",
+      "oracle_expectation": "matched:false/undefined outcome has no durable lifecycle, so composer receives an error notice",
+      "oracle_refs": [
+        "packages/client/ui-commands/src/client/service.ts:460-478"
+      ],
+      "verdict": "fail"
+    },
+    {
+      "candidate_reading": "uses commands/execute/session.command host lanes; runtime confirmation not performed in this lane",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:12358-12368",
+        "rust/apps/dsh-gpui/src/main.rs:12431-12439"
+      ],
+      "case": "host command lifecycle shape",
+      "id": "PF10",
+      "oracle_expectation": "matched command execution logs command/run and command/done rather than a model turn",
+      "oracle_refs": [
+        "packages/client/ui-commands/src/client/service.ts:409-435"
+      ],
+      "verdict": "static-pass-shaped-only"
+    }
+  ],
+  "generated_at": "2026-11-29T06:11:04.879413Z",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+}

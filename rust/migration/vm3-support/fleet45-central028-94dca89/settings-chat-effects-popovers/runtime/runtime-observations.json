@@ -1,0 +1,61 @@
+{
+ "generated_at": "2026-11-29T06:14:43Z",
+ "attempt": "attempt2-overlayed",
+ "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+ "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+ "launch_at": "2026-11-29T06:11:57Z",
+ "backend_ready_at": "2026-11-29T06:11:58Z",
+ "screenshot_window": "2026-11-29T06:12:09Z..2026-11-29T06:12:17Z",
+ "lock_acquired_at": "2026-11-29T06:11:57Z",
+ "lock_released_at": "2026-11-29T06:12:19Z",
+ "pid": 34006,
+ "window_metrics": [
+  160,
+  190,
+  1280,
+  820
+ ],
+ "permission_catalog_runtime": "pass: Settings > General selector visibly displays Workspace Write rather than Unavailable/HTTP 404 in 01-settings-general.png; because the GPUI fallback path renders Unavailable when no catalog exists, this confirms catalog data reached the picker",
+ "menu_interaction": "blocked/inconclusive in attempt2: first-run Preview Notice overlay intercepted clicks; 02 and 03 are byte-identical and no menu opened",
+ "risk_confirmation": "not reached in attempt2 for same overlay reason",
+ "settings_persistence_scan": {
+  "utc": "2026-11-29T06:12:19Z",
+  "hits": []
+ },
+ "screenshots": [
+  {
+   "file": "01-settings-general.png",
+   "sha256": "a7cd517e4bb233f48d9b3cea19477e080e9f75dbdfb3432c2b3f97bf1f64a077",
+   "bytes": 1463172
+  },
+  {
+   "file": "02-permission-menu-open.png",
+   "sha256": "6e08611ce596ea84c193b81c63184beb9cc0d81973f47d41958d9493c7038f80",
+   "bytes": 1463440
+  },
+  {
+   "file": "03-permission-menu-after-outside-click.png",
+   "sha256": "6e08611ce596ea84c193b81c63184beb9cc0d81973f47d41958d9493c7038f80",
+   "bytes": 1463440
+  },
+  {
+   "file": "04-full-access-confirmation.png",
+   "sha256": "a7cd517e4bb233f48d9b3cea19477e080e9f75dbdfb3432c2b3f97bf1f64a077",
+   "bytes": 1463172
+  },
+  {
+   "file": "05-risk-acknowledged.png",
+   "sha256": "6e08611ce596ea84c193b81c63184beb9cc0d81973f47d41958d9493c7038f80",
+   "bytes": 1463440
+  },
+  {
+   "file": "06-after-risk-enable.png",
+   "sha256": "6e08611ce596ea84c193b81c63184beb9cc0d81973f47d41958d9493c7038f80",
+   "bytes": 1463440
+  }
+ ],
+ "notes": [
+  "attempt1 was a validation-script cwd error before product launch",
+  "attempt3 pre-seeds welcome acknowledgement and is pending/serialized; this file should be superseded if it completes"
+ ]
+}

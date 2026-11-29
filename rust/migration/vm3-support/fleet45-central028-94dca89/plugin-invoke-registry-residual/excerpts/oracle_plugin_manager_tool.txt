@@ -1,0 +1,75 @@
+--- oracle packages/boot/plugin-manager/src/tools.ts lines 90-163
+   90	    parameters: {
+   91	      action: { type: 'string', required: true, enum: ['list_plugins', 'list_bundles', 'set_plugin', 'set_bundle', 'install_bundle', 'remove_bundle', 'list_version_exemptions', 'set_version_exemption'], description: 'Management operation.' },
+   92	      target: { type: 'string', description: 'Plugin entry id, bundle package name, or installation spec, according to action. For an Official catalog entry, pass list_bundles installTarget.spec to install_bundle.' },
+   93	      enabled: { type: 'boolean', description: 'Required for set operations; defaults to true for installation. For set_version_exemption, true grants and false revokes.' },
+   94	      runtimeVersion: { type: 'string', description: 'For set_version_exemption: exact DSH version from list_version_exemptions. Target must be the manifest package-name@version, not an alias or version range.' },
+   95	      acceptRisk: { type: 'boolean', description: 'For granting an exemption: true only after warning the user about possible crashes and data loss and receiving explicit permission for this exact plugin/runtime pair. General installation permission is not enough.' },
+   96	      approvedBuilds: { type: 'array', items: { type: 'string' }, description: 'For install_bundle: pass names from pendingBuilds only after the user explicitly approves running their install scripts in the conversation. This grants persistent permission for this profile.' },
+   97	      registry: { type: 'string', description: 'For install_bundle: the npm registry URL asked first, when the user names one; otherwise the configured registry is asked, and its configured fallbacks while a registry is unreachable.' },
+   98	      offset: { type: 'number', description: 'Zero-based list offset; defaults to 0.' },
+   99	      limit: { type: 'number', description: 'List page size, from 1 to 100; defaults to 25.' },
+  100	    },
+  101	    output: {
+  102	      schema: { type: 'string' },
+  103	      render: (_args, value) => [{ type: 'text', text: value }],
+  104	    },
+  105	    async execute(args, exec) {
+  106	      const policy = ctx.sandboxPolicy.resolve(exec.agent === undefined ? {} : { session: exec.agent.session })
+  107	      await approveEscalation({
+  108	        requestedMode: 'danger-full-access', effectiveMode: policy.mode, subject: 'plugin management operation',
+  109	        justification: `plugin_manager ${JSON.stringify(args)}. Profile changes persist across sessions; installed Host code runs outside the workspace sandbox.`,
+  110	      }, { approver: ctx.get('approval'), agent: exec.agent, callId: exec.callId,
+  111	        toolName: 'plugin_manager', signal: exec.signal })
+  112	      exec.signal.throwIfAborted()
+  113	      const manager = ctx.pluginManager
+  114	      switch (args.action) {
+  115	        case 'list_version_exemptions':
+  116	          return JSON.stringify({ runtimeVersion: getDshRuntimeVersion(), ...manager.listVersionExemptions() })
+  117	        case 'set_version_exemption':
+  118	          if (args.target === undefined || args.runtimeVersion === undefined || args.enabled === undefined) {
+  119	            throw new ToolArgsError(['target package-name@version, runtimeVersion, and enabled are required'])
+  120	          }
+  121	          return JSON.stringify(withNextStep(
+  122	            await manager.setVersionExemption(args.target, args.runtimeVersion, args.enabled, args.acceptRisk)))
+  123	        case 'list_plugins':
+  124	        case 'list_bundles': {
+  125	          const offset = args.offset ?? 0
+  126	          const limit = args.limit ?? 25
+  127	          if (!Number.isInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+  128	            throw new ToolArgsError(['offset must be a non-negative integer and limit must be an integer from 1 to 100'])
+  129	          }
+  130	          const rows = args.action === 'list_plugins' ? await manager.listPlugins() : await manager.listBundles()
+  131	          const entries = rows.slice(offset, offset + limit).map(({ meta: _meta, ...row }) =>
+  132	            'rows' in row
+  133	              // GUI listing and update eligibility do not change the tool's management operations.
+  134	              ? (({ update: _update, listedByDefault: _listedByDefault, ...bundle }) => ({
+  135	                ...bundle, rows: bundle.rows.map(({ meta: _rowMeta, ...declared }) => declared),
+  136	              }))(row)
+  137	              : row)
+  138	          return JSON.stringify({ entries, total: rows.length,
+  139	            nextOffset: offset + entries.length < rows.length ? offset + entries.length : null })
+  140	        }
+  141	        case 'set_plugin':
+  142	        case 'set_bundle': {
+  143	          if (args.target === undefined || args.enabled === undefined) throw new ToolArgsError(['target and enabled are required'])
+  144	          return JSON.stringify(withNextStep(await (args.action === 'set_plugin'
+  145	            ? manager.setPluginEnabled(args.target as PluginEntryId, args.enabled)
+  146	            : manager.setBundleEnabled(args.target, args.enabled))))
+  147	        }
+  148	        case 'install_bundle':
+  149	          if (args.target === undefined) throw new ToolArgsError(['target package spec is required'])
+  150	          return JSON.stringify(withNextStep(await manager.installBundle(args.target, {
+  151	            ...args.enabled === undefined ? {} : { enabled: args.enabled },
+  152	            ...args.approvedBuilds === undefined ? {} : { approvedBuilds: args.approvedBuilds },
+  153	            ...args.registry === undefined ? {} : { registry: args.registry },
+  154	          })))
+  155	        case 'remove_bundle':
+  156	          if (args.target === undefined) throw new ToolArgsError(['target bundle name is required'])
+  157	          return JSON.stringify(withNextStep(await manager.removeBundle(args.target)))
+  158	        /* v8 ignore next -- tool JSON validation rejects actions outside the declared enum */
+  159	        default: return assertNever(args.action)
+  160	      }
+  161	    },
+  162	    presentCall: args => ({ card: 'generic', title: 'Manage profile plugins', kind: args.action.startsWith('list_') ? 'read' : 'other', rawInput: args }),
+  163	  }))

@@ -1,0 +1,170 @@
+     1	//! Native filesystem-tool execution facade.
+     2	//!
+     3	//! The Cordis plugin registry is still being ported by the core lanes. This
+     4	//! facade owns the complete provider-facing operation behavior independently:
+     5	//! validation, resolution, read windows, guarded writes/edits, patch preflight,
+     6	//! sequential commit, partial outcome truthfulness, and presentation metadata.
+     7	
+     8	use super::diff::{FileDiff, compute_hunk_diffs};
+     9	use super::patch::{
+    10	    ApplyHunksResult, PatchExecutionReport, PatchFailure, PatchFileChange, PatchHunk,
+    11	    PatchOperation, PatchOperationOutcome, PatchOperationRecord, PatchRefusal, PatchToolValue,
+    12	    apply_hunks, parse_patch, patch_tool_value,
+    13	};
+    14	use super::text::{
+    15	    FileReadOutcome, ReadWindow, WindowResult, build_window, format_edit_output,
+    16	    format_read_output, format_write_output,
+    17	};
+    18	use dsh_fs_fs::{
+    19	    EditRequest, EntryKind, FileSystem, FsError, FsErrorCode, FsResult, FsTarget, FsVersion,
+    20	    WriteIntent,
+    21	};
+    22	use dsh_prelude::serde::{Deserialize, Serialize};
+    23	use std::collections::HashMap;
+    24	use std::path::{Path, PathBuf};
+    25	
+    26	#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    27	pub struct ReadToolCaps {
+    28	    pub limit: usize,
+    29	    pub max_line_length: usize,
+    30	    pub max_bytes: usize,
+    31	    pub stream_min_size: u64,
+    32	}
+    33	
+    34	impl Default for ReadToolCaps {
+    35	    fn default() -> Self {
+    36	        Self {
+    37	            limit: super::text::READ_LIMIT,
+    38	            max_line_length: super::text::READ_MAX_LINE_LENGTH,
+    39	            max_bytes: super::text::READ_MAX_BYTES,
+    40	            stream_min_size: super::text::STREAM_MIN_SIZE,
+    41	        }
+    42	    }
+    43	}
+    44	
+    45	#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    46	pub struct ReadToolValue {
+    47	    pub path: String,
+    48	    pub offset: usize,
+    49	    pub lines: Vec<super::text::FileTextLine>,
+    50	    #[serde(rename = "totalLines")]
+    51	    pub total_lines: usize,
+    52	    #[serde(rename = "truncatedByBytes", default, skip_serializing_if = "is_false")]
+    53	    pub truncated_by_bytes: bool,
+    54	}
+    55	
+    56	fn is_false(value: &bool) -> bool {
+    57	    !*value
+    58	}
+    59	
+    60	#[derive(Debug, Clone, PartialEq, Eq)]
+    61	pub struct ReadToolResult {
+    62	    pub value: ReadToolValue,
+    63	    pub text: String,
+    64	    pub meta: super::text::FsReadMeta,
+    65	}
+    66	
+    67	pub fn language_hint_for_path(path: &str) -> Option<&'static str> {
+    68	    let extension = Path::new(path).extension()?.to_str()?.to_ascii_lowercase();
+    69	    Some(match extension.as_str() {
+    70	        "ts" | "tsx" | "mts" | "cts" => "ts",
+    71	        "js" | "jsx" | "mjs" | "cjs" => "js",
+    72	        "rs" => "rust",
+    73	        "py" | "pyi" => "python",
+    74	        "json" => "json",
+    75	        "md" | "markdown" => "markdown",
+    76	        "html" | "htm" => "html",
+    77	        "css" => "css",
+    78	        "sh" | "bash" => "bash",
+    79	        "zsh" => "zsh",
+    80	        "yml" | "yaml" => "yaml",
+    81	        "toml" => "toml",
+    82	        "xml" => "xml",
+    83	        "go" => "go",
+    84	        "java" => "java",
+    85	        "c" | "h" => "c",
+    86	        "cc" | "cpp" | "cxx" | "hpp" => "cpp",
+    87	        "rb" => "ruby",
+    88	        "swift" => "swift",
+    89	        "kt" | "kts" => "kotlin",
+    90	        "sql" => "sql",
+    91	        _ => return None,
+    92	    })
+    93	}
+    94	
+    95	/// Read one regular UTF-8 file through the provider and render the bounded
+    96	/// model-facing window. The provider performs binary/UTF-8 validation.
+    97	pub fn read_file(
+    98	    fs: &dyn FileSystem,
+    99	    requested_path: &Path,
+   100	    offset: usize,
+   101	    limit: usize,
+   102	    caps: ReadToolCaps,
+   103	) -> FsResult<ReadToolResult> {
+   104	    let target = fs.resolve(requested_path)?;
+   105	    let Some(info) = fs.stat(&target)? else {
+   106	        return Err(FsError::at(
+   107	            FsErrorCode::NotFound,
+   108	            "read",
+   109	            &target.display_path,
+   110	            "not found",
+   111	        ));
+   112	    };
+   113	    if info.kind != EntryKind::File {
+   114	        return Err(FsError::at(
+   115	            FsErrorCode::NotRegularFile,
+   116	            "read",
+   117	            &target.display_path,
+   118	            "not a regular file",
+   119	        ));
+   120	    }
+   121	    let text = fs.read_text(&target)?;
+   122	    let normalized = dsh_fs_fs::normalize_line_endings(&text);
+   123	    let window: WindowResult = build_window(
+   124	        [normalized.as_str()],
+   125	        ReadWindow {
+   126	            offset,
+   127	            limit: limit.min(caps.limit),
+   128	            max_line_length: caps.max_line_length,
+   129	            max_bytes: caps.max_bytes,
+   130	        },
+   131	        &target.display_path.display().to_string(),
+   132	    )?;
+   133	    let display = target.display_path.display().to_string();
+   134	    let outcome = FileReadOutcome {
+   135	        offset,
+   136	        lines: window.lines.clone(),
+   137	        total_lines: window.total_lines,
+   138	        truncated_by_bytes: window.truncated_by_bytes,
+   139	    };
+   140	    let path = target.key.display().to_string();
+   141	    Ok(ReadToolResult {
+   142	        value: ReadToolValue {
+   143	            path: path.clone(),
+   144	            offset,
+   145	            lines: window.lines.clone(),
+   146	            total_lines: window.total_lines,
+   147	            truncated_by_bytes: window.truncated_by_bytes,
+   148	        },
+   149	        text: format_read_output(&display, &outcome),
+   150	        meta: super::text::FsReadMeta {
+   151	            path,
+   152	            offset,
+   153	            lines: window.lines,
+   154	            total_lines: window.total_lines,
+   155	            lang: language_hint_for_path(&display).map(str::to_owned),
+   156	        },
+   157	    })
+   158	}
+   159	
+   160	#[derive(Debug, Clone, PartialEq, Eq)]
+   161	pub struct MutationToolResult {
+   162	    pub path: String,
+   163	    pub operation: Option<String>,
+   164	    pub before: Option<String>,
+   165	    pub after: String,
+   166	    pub text: String,
+   167	    pub diffs: Vec<FileDiff>,
+   168	}
+   169	
+   170	pub fn write_file(

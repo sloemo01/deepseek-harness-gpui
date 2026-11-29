@@ -1,0 +1,28 @@
+uses of ui-plugin-market crate in rust/apps and workspace members (exact candidate):
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-market/Cargo.toml:2:name = "dsh-client-ui-plugin-market"
+plugins tab labels/composition in app:
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:6:mod plugin_manager;
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:176:use dsh_client_ui_plugin_manager::units::u153b::presentation::translate as plugin_copy;
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:4389:    plugin_manager_surface: Entity<plugin_manager::PluginManagerSurface>,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:5642:        let plugin_manager_surface = cx.new(|cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:5643:            plugin_manager::PluginManagerSurface::new(
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:5923:            plugin_manager_surface,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:6411:        self.plugin_manager_surface.update(cx, |surface, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:6861:                    self.plugin_manager_surface.update(cx, |surface, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:6865:                    self.plugin_manager_surface.update(cx, |surface, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:6876:                    self.plugin_manager_surface.update(cx, |surface, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:6880:                    self.plugin_manager_surface.update(cx, |surface, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:7218:        let plugin_manager_namespaces: Vec<Value> = namespaces_retained.values().cloned().collect();
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:7219:        let plugin_manager_writable = self.settings_writable;
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:7222:        self.plugin_manager_surface.update(cx, |surface, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:7224:                &plugin_manager_namespaces,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:7225:                plugin_manager_writable,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:19197:            "plugins" => Some(self.plugin_manager_surface.clone().into_any_element()),
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/plugin_manager.rs:13:use dsh_client_ui_plugin_manager::units::{
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/plugin_manager.rs:16:        render_plugin_manager_page,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/plugin_manager.rs:417:pub struct PluginManagerSurface {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/plugin_manager.rs:457:impl PluginManagerSurface {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/plugin_manager.rs:1913:                    dsh_client_ui_plugin_manager::units::u153b::state::UpdateSource::Registry(
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/plugin_manager.rs:1918:                    dsh_client_ui_plugin_manager::units::u153b::state::UpdateSource::Git {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/plugin_manager.rs:2160:impl Render for PluginManagerSurface {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/plugin_manager.rs:2189:        let page = render_plugin_manager_page(input, self.dispatch.clone(), cx);

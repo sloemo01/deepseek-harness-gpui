@@ -1,0 +1,15 @@
+2026-11-29T06:04:33Z lock acquisition attempt: /tmp/dsh45-runtime-lock was occupied; not stolen.
+owner observed:
+lane=memory-payload-node-attribution
+pid=8597
+acquired=2026-11-29T06:04:26Z
+
+2026-11-29T06:06:55Z lock re-check: still occupied by another lane; not stolen.
+owner observed:
+lane=memory-base-light
+pid=13468
+acquired=2026-11-29T06:06:38Z
+
+runtime decision: no dsh/dsh-gpui process was launched. Exact immutable source plus mechanical TypeScript-oracle comparison is conclusive for the listed absent wiring/branches, and runtime observation could not contradict those source-proven absences.
+
+2026-11-29T06:14:11Z lock re-check: still occupied by another lane; not stolen. owner: lane=tool-rows-residual;pid=36164;acquired=2026-11-29T06:12:59.135621Z;

@@ -1,0 +1,6 @@
+--- packages/client/ui-conversation/src/client/input/editor/view-binding.ts:164-168 ---
+164:     intakeFiles: (files, directories) => { gate.current.intakeFiles(files, directories) },
+165:     pasteText: (text) => {
+166:       if (gate.current.machineBusy || gate.current.locked) return
+167:       keyboard.paste(text)
+168:     },

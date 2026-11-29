@@ -1,0 +1,12 @@
+Runtime serialization evidence (reconstructed after lock-status overwrite by an auxiliary waiter; all timestamps UTC):
+
+- 2026-11-29T06:03:45Z through about 2026-11-29T06:10:00Z: /tmp/dsh45-runtime-lock was owned by other fleet45 lanes (observed owners included prompt-error-cancel-surface, memory-payload-node-attribution, memory-base-light, commands-catalog-residual, workspace-relaunch-autoselect). This lane never removed or altered another lane's lock.
+- 2026-11-29T06:10:02Z: observed owner file exactly:
+  lane=sync-session-multiclient-residual
+  pid=4795
+  acquired=2026-11-29T06:10:02Z
+- 2026-11-29T06:10:02Z: this lane's desktop-host probe launched while that lock was owned.
+- 2026-11-29T06:10:30Z: probe finished and runtime_validate.py removed /tmp/sync-session-multiclient-residual-runtime after host shutdown.
+- 2026-11-29T06:11:03Z: observed owner file lane=right-sidebar-start-cards-residual pid=13688 acquired=2026-11-29T06:11:03Z, proving this lane's lock directory had been released before the next serialized runtime began.
+- An auxiliary Python lock waiter (run_runtime_locked.py) was created while the lock was contended. It never acquired the lock, did not launch any process, and was killed after the completed probe was discovered. It truncated the original runtime-lock-status file while waiting, so this reconstruction is the authoritative lock note for the lane.
+- Post-check: no sync-session-multiclient-residual runtime processes remain; /tmp/sync-session-multiclient-residual-runtime is absent.

@@ -1,0 +1,10 @@
+git diff --name-status 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/web/src/command_handlers.rs rust/apps/dsh/src/desktop_remote.rs rust/crates/interaction/permission-presets/src/units/u006b/service.rs rust/crates/goal/command-goal/src/units/u035b/mod.rs rust/crates/goal/goal-round-driver/src/units/u029b/driver.rs rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+(empty means byte-identical relevant files)
+
+broader relevant subtree changes:
+M	rust/apps/dsh-gpui/Cargo.toml
+M	rust/apps/dsh-gpui/src/main.rs
+A	rust/apps/dsh-gpui/src/model_picker.rs
+M	rust/apps/dsh-gpui/src/plugin_manager.rs
+M	rust/crates/boot/app-boot/src/units/u093a/mod.rs
+M	rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs

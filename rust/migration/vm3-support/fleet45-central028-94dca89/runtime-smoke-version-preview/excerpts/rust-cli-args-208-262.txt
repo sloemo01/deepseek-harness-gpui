@@ -1,0 +1,55 @@
+   208	    version: &str,
+   209	    manage_desktop_profile: bool,
+   210	) -> Result<DshInvocation, ArgsError> {
+   211	    if argv.is_empty() {
+   212	        return Err(ArgsError::usage("--profile <name> is required"));
+   213	    }
+   214	    if argv.len() == 1 && matches!(argv[0].as_str(), "-V" | "--version") {
+   215	        return Ok(DshInvocation::Version(version.to_owned()));
+   216	    }
+   217	    if argv.len() == 1 && matches!(argv[0].as_str(), "-h" | "--help") {
+   218	        return Ok(DshInvocation::Help(dsh_help(version)));
+   219	    }
+   220	    if argv[0] == "plugin" {
+   221	        return parse_plugin(argv, manage_desktop_profile);
+   222	    }
+   223	
+   224	    let mut profile: Option<String> = None;
+   225	    let mut patches = Vec::new();
+   226	    let mut from_default_profile = None;
+   227	    let mut dump_config = false;
+   228	    let mut dump_default_config = false;
+   229	    let mut dump_config_schema = false;
+   230	    let mut inner = Vec::new();
+   231	    let mut index = 0;
+   232	
+   233	    // Profile shorthand expansion: `dsh web ...` is exactly `--profile web`.
+   234	    if !argv[index].starts_with('-') {
+   235	        profile = Some(argv[index].clone());
+   236	        index += 1;
+   237	    }
+   238	
+   239	    while index < argv.len() {
+   240	        match argv[index].as_str() {
+   241	            "--profile" => {
+   242	                if profile.is_some() {
+   243	                    return Err(ArgsError::usage("select a profile only once"));
+   244	                }
+   245	                profile = Some(take_value(argv, &mut index, "--profile <name>")?);
+   246	            }
+   247	            "--from-default-profile" => {
+   248	                from_default_profile = Some(take_value(
+   249	                    argv,
+   250	                    &mut index,
+   251	                    "--from-default-profile <name>",
+   252	                )?);
+   253	            }
+   254	            "--patch" => patches.push(take_value(argv, &mut index, "--patch <path>")?),
+   255	            "--dump-config" => dump_config = true,
+   256	            "--dump-config-schema" => dump_config_schema = true,
+   257	            "--dump-default-config" => dump_default_config = true,
+   258	            "-V" | "--version" => return Ok(DshInvocation::Version(version.to_owned())),
+   259	            _ => {
+   260	                inner.extend_from_slice(&argv[index..]);
+   261	                break;
+   262	            }

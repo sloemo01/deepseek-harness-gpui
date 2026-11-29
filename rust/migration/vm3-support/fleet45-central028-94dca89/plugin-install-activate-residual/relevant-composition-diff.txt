@@ -1,0 +1,300 @@
+diff --git a/rust/apps/dsh-gpui/Cargo.toml b/rust/apps/dsh-gpui/Cargo.toml
+index 33f144696..b96c450b7 100644
+--- a/rust/apps/dsh-gpui/Cargo.toml
++++ b/rust/apps/dsh-gpui/Cargo.toml
+@@ -19,6 +19,7 @@ dsh-client-ui-workflow-run = { path = "../../crates/client/ui-workflow-run" }
+ dsh-client-ui-chat = { path = "../../crates/client/ui-chat" }
+ dsh-client-ui-conversation = { path = "../../crates/client/ui-conversation" }
+ dsh-client-ui-attachment = { path = "../../crates/client/ui-attachment" }
++dsh-client-ui-model-selection = { path = "../../crates/client/ui-model-selection" }
+ dsh-client-ui-input-trigger = { path = "../../crates/client/ui-input-trigger" }
+ dsh-client-file-upload = { path = "../../crates/client/file-upload" }
+ dsh-api-remote-access = { path = "../../crates/api/remote-access" }
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+index 87c975d5c..2029d100d 100644
+--- a/rust/apps/dsh-gpui/src/main.rs
++++ b/rust/apps/dsh-gpui/src/main.rs
+@@ -1,6 +1,7 @@
+ //! Native GPUI shell for DeepSeek Harness: AppFrame columns, sidebar, conversation and composer.
+ 
+ mod launch;
++mod model_picker;
+ mod models_settings;
+ mod plugin_manager;
+ mod qr;
+@@ -153,6 +154,10 @@ use dsh_client_ui_entry_customization::units::u139c::{
+     EntryMenuFocusHandles, Region as EntryRegion,
+ };
+ use dsh_client_ui_input_trigger::units::u141b::{GuardTier, TriggerGuard, detect_trigger};
++use dsh_client_ui_model_selection::units::u142b::{
++    DirectoryStatus as ModelDirectoryStatus, ModelCatalog, ModelDirectoryState, ModelSelection,
++    model_selection_projection_from_json,
++};
+ use dsh_client_ui_open_in_app::units::u169a::{
+     applications::app_label_key,
+     locales::message as open_in_app_message,
+@@ -348,6 +353,7 @@ use dsh_ui_prelude::{
+ use dsh_util_workspace_path::units::u076c::{FileAddress, file_address_for, parse_file_address};
+ use futures::future::{FutureExt, LocalBoxFuture};
+ use futures::{SinkExt, StreamExt};
++use model_picker::{ModelPicker, ModelPickerEvent};
+ use models_settings::NativeModelsSection;
+ use resilience::ResidencyLimits;
+ use serde_json::{Value, json};
+@@ -4332,6 +4338,13 @@ struct HarnessShell {
+     permission_connection_generation: u64,
+     permission_picker: Entity<PermissionPicker>,
+     permission_session_picker: Entity<PermissionPicker>,
++    model_picker: Entity<ModelPicker>,
++    model_catalog: Option<ModelCatalog>,
++    model_catalog_status: ModelDirectoryStatus,
++    model_catalog_error: Option<String>,
++    model_catalog_generation: u64,
++    model_selection_generation: u64,
++    model_selection_pending: Option<ModelSelection>,
+     permission_error: Option<String>,
+     permission_descriptor_error: Option<String>,
+     permission_refresh_after_pending: bool,
+@@ -5742,6 +5755,12 @@ impl HarnessShell {
+                 this.select_session_permission_preset(mutation.clone(), cx);
+             });
+ 
++        let model_picker = cx.new(|cx| ModelPicker::new(locale, cx));
++        let model_picker_events = cx.subscribe(&model_picker, |this, _, event, cx| match event {
++            ModelPickerEvent::Open | ModelPickerEvent::RetryLoad => this.request_model_catalog(cx),
++            ModelPickerEvent::Select(selection) => this.select_model(selection.clone(), cx),
++        });
++
+         let desktop_channel_path = launch::instance_directory().join("desktop/settings.json");
+         let desktop_channel_bridge = Rc::new(DesktopChannelFileBridge::new(
+             desktop_channel_path.clone(),
+@@ -5856,6 +5875,13 @@ impl HarnessShell {
+             permission_connection_generation: 1,
+             permission_picker,
+             permission_session_picker,
++            model_picker,
++            model_catalog: None,
++            model_catalog_status: ModelDirectoryStatus::Idle,
++            model_catalog_error: None,
++            model_catalog_generation: 0,
++            model_selection_generation: 0,
++            model_selection_pending: None,
+             permission_error: None,
+             permission_descriptor_error: None,
+             permission_refresh_after_pending: false,
+@@ -6121,6 +6147,7 @@ impl HarnessShell {
+                 shortcut_write_events,
+                 permission_events,
+                 permission_session_events,
++                model_picker_events,
+             ],
+         };
+         this.request_permission_catalog(cx);
+@@ -6513,6 +6540,140 @@ impl HarnessShell {
+     /// Session picks use the oracle's existing `/permission <preset>` command
+     /// writer rather than the settings mutation path used by the general
+     /// settings row.
++    fn model_current_selection(&self, cx: &App) -> Option<ModelSelection> {
++        let projection = self
++            .runtime
++            .read(cx)
++            .session
++            .as_ref()?
++            .projections
++            .get("modelSelection")?;
++        model_selection_projection_from_json(&projection)?.next
++    }
++
++    fn model_directory_state(&self, cx: &App) -> ModelDirectoryState {
++        let current = self.model_current_selection(cx).or_else(|| {
++            self.model_catalog
++                .as_ref()
++                .map(|catalog| catalog.default.clone())
++        });
++        let routable = match (&current, &self.model_catalog) {
++            (Some(selection), Some(catalog)) => Some(catalog.groups.iter().any(|group| {
++                group.id == selection.provider
++                    && group.models.iter().any(|model| model.id == selection.model)
++            })),
++            (Some(_), None) => None,
++            _ => Some(false),
++        };
++        ModelDirectoryState {
++            current,
++            retained_effort: None,
++            routable,
++            groups: self
++                .model_catalog
++                .as_ref()
++                .map_or_else(Vec::new, |catalog| catalog.groups.clone()),
++            failures: self
++                .model_catalog
++                .as_ref()
++                .map_or_else(Vec::new, |catalog| catalog.failures.clone()),
++            status: if self.model_selection_pending.is_some() {
++                ModelDirectoryStatus::Selecting
++            } else {
++                self.model_catalog_status.clone()
++            },
++            pending: self.model_selection_pending.clone(),
++            error: self.model_catalog_error.clone(),
++        }
++    }
++
++    fn project_model_picker(&mut self, locked: bool, cx: &mut Context<Self>) {
++        let state = self.model_directory_state(cx);
++        let locale = cx.global::<Catalog>().locale();
++        self.model_picker.update(cx, |picker, cx| {
++            picker.project(state, locked, locale, cx);
++        });
++    }
++
++    fn request_model_catalog(&mut self, cx: &mut Context<Self>) {
++        if self.model_catalog_status == ModelDirectoryStatus::Loading {
++            return;
++        }
++        self.model_catalog_generation = self.model_catalog_generation.saturating_add(1);
++        let generation = self.model_catalog_generation;
++        self.model_catalog_status = ModelDirectoryStatus::Loading;
++        self.model_catalog_error = None;
++        let bridge = self.host_bridge.clone();
++        cx.spawn(async move |entity, cx| {
++            let result = bridge
++                .rpc_local_object("session/modelCatalog", json!({}))
++                .await
++                .map_err(|error| format!("{}: {}", error.code, error.message))
++                .and_then(|value| {
++                    serde_json::from_value::<ModelCatalog>(value)
++                        .map_err(|error| format!("invalid model catalog: {error}"))
++                });
++            let _ = entity.update(cx, |this, cx| {
++                if generation != this.model_catalog_generation {
++                    return;
++                }
++                match result {
++                    Ok(catalog) => {
++                        this.model_catalog = Some(catalog);
++                        this.model_catalog_status = ModelDirectoryStatus::Ready;
++                        this.model_catalog_error = None;
++                    }
++                    Err(error) => {
++                        this.model_catalog_status = ModelDirectoryStatus::Error;
++                        this.model_catalog_error = Some(error);
++                    }
++                }
++                this.project_model_picker(false, cx);
++                cx.notify();
++            });
++        })
++        .detach();
++    }
++
++    fn select_model(&mut self, selection: ModelSelection, cx: &mut Context<Self>) {
++        let Some(session_id) = self.runtime.read(cx).active_session_id.clone() else {
++            return;
++        };
++        self.model_selection_generation = self.model_selection_generation.saturating_add(1);
++        let generation = self.model_selection_generation;
++        self.model_selection_pending = Some(selection.clone());
++        self.project_model_picker(false, cx);
++        let bridge = self.host_bridge.clone();
++        cx.spawn(async move |entity, cx| {
++            let result = bridge
++                .rpc_local_object(
++                    "session/selectModel",
++                    json!({
++                        "sessionId": session_id.as_str(),
++                        "provider": selection.provider,
++                        "model": selection.model,
++                        "reasoningEffort": selection.reasoning_effort,
++                    }),
++                )
++                .await
++                .map_err(|error| format!("{}: {}", error.code, error.message));
++            let _ = entity.update(cx, |this, cx| {
++                if generation != this.model_selection_generation {
++                    return;
++                }
++                this.model_selection_pending = None;
++                if let Err(error) = result {
++                    this.model_catalog_error = Some(error);
++                } else {
++                    this.model_catalog_error = None;
++                }
++                this.project_model_picker(false, cx);
++                cx.notify();
++            });
++        })
++        .detach();
++    }
++
+     fn select_session_permission_preset(
+         &mut self,
+         mutation: PermissionMutation,
+@@ -18913,7 +19074,9 @@ impl HarnessShell {
+         }
+         let permission_current = self.permission_session_current(cx);
+         self.project_permission_session_picker(composer_decision.locked, cx);
++        self.project_model_picker(composer_decision.locked, cx);
+         let permission_seat = self.permission_session_picker.clone();
++        let model_seat = self.model_picker.clone();
+         let command_menu = if reference_trigger_open {
+             self.reference_menu
+                 .borrow()
+@@ -18995,6 +19158,9 @@ impl HarnessShell {
+                         if slot == InputBarSlot::Permission && permission_current.is_some() {
+                             return Some(permission_seat.clone().into_any_element());
+                         }
++                        if slot == InputBarSlot::Model {
++                            return Some(model_seat.clone().into_any_element());
++                        }
+                         stats_renderer(slot, locked, viewport, cx)
+                     })),
+                 },
+diff --git a/rust/apps/dsh-gpui/src/plugin_manager.rs b/rust/apps/dsh-gpui/src/plugin_manager.rs
+index 2f3015940..59cd755d5 100644
+--- a/rust/apps/dsh-gpui/src/plugin_manager.rs
++++ b/rust/apps/dsh-gpui/src/plugin_manager.rs
+@@ -173,10 +173,10 @@ fn settings_input_target(id: &str) -> Option<SettingsInputTarget> {
+         shell_card::OUTPUT_INPUT_ID => Some(SettingsInputTarget::Shell(
+             shell_card::ShellField::MaxOutputBytes,
+         )),
+-        "plugin-config-subagent-max-depth" => Some(SettingsInputTarget::SubagentLimit(
++        "plugin-config-subagent-depth" => Some(SettingsInputTarget::SubagentLimit(
+             subagent_card::LimitField::MaxDepth,
+         )),
+-        "plugin-config-subagent-max-active" => Some(SettingsInputTarget::SubagentLimit(
++        "plugin-config-subagent-capacity" => Some(SettingsInputTarget::SubagentLimit(
+             subagent_card::LimitField::MaxActiveSubagents,
+         )),
+         "plugin-config-web-search-count" => Some(SettingsInputTarget::Web(
+@@ -199,8 +199,8 @@ const SETTINGS_INPUT_IDS: [&str; 9] = [
+     agent_loop_card::INPUT_ID,
+     shell_card::TIMEOUT_INPUT_ID,
+     shell_card::OUTPUT_INPUT_ID,
+-    "plugin-config-subagent-max-depth",
+-    "plugin-config-subagent-max-active",
++    "plugin-config-subagent-depth",
++    "plugin-config-subagent-capacity",
+     "plugin-config-web-search-count",
+     "plugin-config-web-search-key",
+     "plugin-config-web-search-endpoint",
+diff --git a/rust/crates/client/ui-plugin-manager/Cargo.toml b/rust/crates/client/ui-plugin-manager/Cargo.toml
+index 3588b9144..04f4000cb 100644
+--- a/rust/crates/client/ui-plugin-manager/Cargo.toml
++++ b/rust/crates/client/ui-plugin-manager/Cargo.toml
+@@ -8,5 +8,6 @@ publish = false
+ [dependencies]
+ dsh-prelude = { path = "../../prelude" }
+ dsh-ui-prelude = { path = "../../ui-prelude" }
++dsh-client-ui-primitives = { path = "../ui-primitives" }
+ unicode-normalization = "0.1.26"
+ dsh-util-official-bundles = { path = "../../util/official-bundles" }
+diff --git a/rust/crates/client/ui-plugin-market/Cargo.toml b/rust/crates/client/ui-plugin-market/Cargo.toml
+index 448c356c8..c376a131c 100644
+--- a/rust/crates/client/ui-plugin-market/Cargo.toml
++++ b/rust/crates/client/ui-plugin-market/Cargo.toml
+@@ -8,6 +8,7 @@ publish = false
+ [dependencies]
+ dsh-prelude = { path = "../../prelude" }
+ dsh-ui-prelude = { path = "../../ui-prelude" }

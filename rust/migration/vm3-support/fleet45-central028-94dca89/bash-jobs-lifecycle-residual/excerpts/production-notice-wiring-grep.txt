@@ -1,0 +1,59 @@
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'deliver_settlement|JobEventFilter|attach_controller|SystemPrompt|subscribe\(' 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/web/src rust/apps/dsh-gpui/src rust/apps/dsh/src/desktop_remote.rs rust/apps/dsh/src/desktop.rs | sed -n '1,180p'
+exit 0
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:107:    CompactionRowBinding, ProcessRowInteraction, Row, SystemPromptInteraction, TurnTailInteraction,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:2214:                let unsubscribe_events = source.subscribe(Arc::new(move || {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:3928:    fn subscribe(&self, listener: DesktopUpdateListener) -> Unsubscribe {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:3949:            unsubscribe();
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:3952:            unsubscribe();
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:4120:    fn subscribe(&self, listener: Arc<dyn Fn() + Send + Sync>) -> models_join::Subscription {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:4992:        let workspace_events = cx.subscribe(&workspace_browser, |this, _, event, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:5001:        let session_rename_events = cx.subscribe(&session_rename_dialog, |this, _, event, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:5014:        let workspace_dialog_events = cx.subscribe(&workspace_dialogs, |this, _, event, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:5030:        let archive_confirm_events = cx.subscribe(&archive_confirm_dialog, |this, _, event, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:5043:        let workspace_toast_events = cx.subscribe(&workspace_toast, |this, _, event, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:5086:        let composer_attachment_view_events = cx.subscribe(
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:5381:        let account_events = cx.subscribe(&account_ui, |this, _, command, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:5397:            notification_client.notices.subscribe(Arc::new(move || {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:5409:        let notice_events = cx.subscribe(&notice_stack, |this, _, interaction, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:5527:        let files_context_events = cx.subscribe(&files_navigator, |this, _, event, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:5538:        let document_events = cx.subscribe(&document_preview, |this, _, event, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:5587:        let shortcut_registry_unsubscribe = shortcut_registry.subscribe(Box::new(move || {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:5622:        let shortcut_write_events = cx.subscribe(&shortcut_reference, |this, _, event, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:5739:        let permission_events = cx.subscribe(&permission_picker, |this, _, mutation, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:5754:            cx.subscribe(&permission_session_picker, |this, _, mutation, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:5759:        let model_picker_events = cx.subscribe(&model_picker, |this, _, event, cx| match event {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:5802:            desktop_update_bridge.subscribe(Box::new(move |presentation| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:5808:            desktop_channel_bridge.subscribe(Box::new(move |state| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:8426:                let subscription = cx.subscribe(&entity, |this, _, _: &OnboardingComplete, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:10761:        let subscription = cx.subscribe(&picker, |this, _, event, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11032:        let workspace_unsubscriber = workspaces.subscribe(Arc::new(move || {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11947:            let subscription = controller.file_uploads().subscribe(move || {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:17088:                unsubscribe.push(store.subscribe(Box::new(move || {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:20002:                    if let Row::SystemPrompt { seq, .. } = &transcript_rows[index] {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:20027:                        system_prompt_interaction = Some(SystemPromptInteraction { open, toggle });
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:1280:        subscriptions.push(cx.subscribe(&key, |view, _, event, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:1291:        subscriptions.push(cx.subscribe(&display_name, |view, input, event, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:1297:        subscriptions.push(cx.subscribe(&base_url, |view, input, event, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:1303:        subscriptions.push(cx.subscribe(&protocol, |view, input, event, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:1310:            subscriptions.push(cx.subscribe(editor, |view, editor, event, cx| match event {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:1319:            subscriptions.push(cx.subscribe(editor, |view, editor, event, cx| match event {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:1332:            subscriptions.push(cx.subscribe(editor, |view, editor, _, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:2577:        let subscription = cx.subscribe(&editor, |view, _, event, cx| match event {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:2616:        let subscription = cx.subscribe(&editor, |view, _, event, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/plugin_manager.rs:1522:            let subscription = cx.subscribe(&editor, move |this, editor, event, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/plugin_manager.rs:2057:                let subscription = cx.subscribe(&editor, |this, editor, event, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/plugin_manager.rs:2075:                let subscription = cx.subscribe(&editor, |this, editor, event, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/plugin_manager.rs:2126:            let subscription = cx.subscribe(&editor, move |this, editor, event, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs:705:            .subscribe()
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/account_backend.rs:413:        let mut cancelled = cancel.subscribe();
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/backend.rs:2847:        let subscription = jobs.registry().subscribe(
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/backend.rs:2849:            dsh_jobs_jobs_local::units::u039c::JobEventFilter::OwnersAll,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/backend.rs:2929:    fn subscribe(&self) -> broadcast::Receiver<api_jobs::JobRegistryEvent> {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/backend.rs:2930:        self.inner.events.subscribe()
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/backend.rs:3108:        let jobs_controller = jobs_service.registry().attach_controller(None, "tool-jobs");
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/backend.rs:3571:        let mut receiver = self.control_events.subscribe();
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/backend.rs:4197:        let mut receiver = self.workspace_events.subscribe();
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/backend.rs:4852:        let mut receiver = self.session_events.subscribe();
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/backend.rs:8522:        let controller = jobs.registry().attach_controller(None, "tool-jobs");
+
+Interpretation: backend.rs:2847-2873 is API/UI event forwarding only; no production direct path invokes ToolJobsController.handle_event or deliver_settlement, and register_tool_jobs_tools registers only the three tools.

@@ -1,0 +1,21 @@
+{
+  "candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "changed_relevant_files": [
+    "rust/apps/dsh-gpui/src/main.rs"
+  ],
+  "classification": {
+    "attachment-paste-drop-D2-narrow-image-plus-text": "remains fixed/pass for this lane row: PasteImages emission and text insertion are unchanged",
+    "composer-submit-draft-paste-D1": "residual: ComposerInput mutation sites and absence of an editability gate are unchanged; integrated command execution remains outside the busy phase",
+    "composer-submit-draft-paste-D2": "residual: exact-equality clear remains, line shifted in main.rs from 13316 to 13477 by unrelated model-picker integration; analogous command exact-equality remains at 12396",
+    "composer-submit-draft-paste-D3": "residual: live paste path and Draft.insert are unchanged and still lack the oracle placeholder sanitizer"
+  },
+  "fleet44_candidate": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "generated_utc": "2026-11-29T06:13:57.432151Z",
+  "main_rs_relevant_delta": "only model-picker integration in the fleet44-to-candidate diff; no composer submission/draft/paste logic changed",
+  "method": "exact git object comparison plus targeted source-pattern inspection; mutable parent checkout not used for candidate source",
+  "unchanged_lane_files": [
+    "rust/crates/ui-prelude/src/composer_view.rs",
+    "rust/crates/client/ui-core/src/composer/draft_state.rs",
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs"
+  ]
+}

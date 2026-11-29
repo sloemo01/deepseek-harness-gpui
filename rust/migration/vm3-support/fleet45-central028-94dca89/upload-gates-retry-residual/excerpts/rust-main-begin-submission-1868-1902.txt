@@ -1,0 +1,35 @@
+  1868	        self.assembler.replace(entries.iter().map(runtime_event));
+  1869	        self.pending_central_events = Some(central_events);
+  1870	        self.composer_projections = composer_projections;
+  1871	        self.revision = self.revision.saturating_add(1);
+  1872	    }
+  1873	
+  1874	    fn take_central_events(&mut self) -> Option<Vec<CentralEvent>> {
+  1875	        self.pending_central_events.take()
+  1876	    }
+  1877	
+  1878	    fn begin_text_submission(
+  1879	        &mut self,
+  1880	        text: String,
+  1881	        content: Vec<api::PromptContentPart>,
+  1882	        attachments: Vec<api::session::PendingSubmissionAttachment>,
+  1883	        mode: PromptMode,
+  1884	        on_accept: Option<api::session::AcceptCallback>,
+  1885	    ) -> Option<ComposerPromptSubmission> {
+  1886	        let Some(session) = self.session.clone() else {
+  1887	            self.error = Some("Host session is not connected".into());
+  1888	            return None;
+  1889	        };
+  1890	        let submission = session.begin_submission(BeginSubmissionInput {
+  1891	            mode,
+  1892	            text: text.clone(),
+  1893	            attachments,
+  1894	            on_accept,
+  1895	            on_retire: None,
+  1896	        });
+  1897	        Some(ComposerPromptSubmission {
+  1898	            session,
+  1899	            request_id: submission.request_id,
+  1900	            generation: self.session_generation,
+  1901	            mode,
+  1902	            content,

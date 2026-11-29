@@ -1,0 +1,240 @@
+commit 79dd3032dad6d5c76515deef3a14b73925335663
+Author:     Nehal K <sloemodzn@gmail.com>
+AuthorDate: Sat Nov 28 21:17:26 2026 -0800
+Commit:     Nehal K <sloemodzn@gmail.com>
+CommitDate: Sat Nov 28 21:17:26 2026 -0800
+
+    fix: match plugin oracle failure and artwork
+    
+    Co-Authored-By: Devin AI <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+
+diff --git a/rust/crates/client/ui-plugin-manager/src/units/u151a/page_view.rs b/rust/crates/client/ui-plugin-manager/src/units/u151a/page_view.rs
+index 424b687ab..34e2d6976 100644
+--- a/rust/crates/client/ui-plugin-manager/src/units/u151a/page_view.rs
++++ b/rust/crates/client/ui-plugin-manager/src/units/u151a/page_view.rs
+@@ -1,35 +1,36 @@
+ //! Native GPUI render adapter for `PluginManagerPage`.
+ //!
+ //! The adapter is deliberately data-in/gesture-out: stores, Host calls, slot
+ //! rendering, focus retention, and scroll measurement remain owned by the
+ //! composition layer while this file reproduces the source page's render tree,
+ //! hit behavior, copy resolution, and geometry.
+ 
+ use std::{
+     cell::Cell,
+     collections::HashMap,
+     rc::Rc,
+     sync::OnceLock,
+     time::{Duration, Instant},
+ };
+ 
++use dsh_client_ui_primitives::units::u131b::artwork::{PluginArtworkKind, plugin_artwork_image};
+ use dsh_ui_prelude::{
+     ActiveTheme, FocusRing, Locale,
+     composer::ComposerInput,
+     div,
+     gpui::{
+         self, Animation, AnimationExt, AnyElement, App, Div, ElementId, Entity, FontWeight, Hsla,
+         SharedString, Window, canvas, deferred, point, prelude::*, rgba,
+     },
+     icon,
+     metrics::{motion, radius},
+     px,
+ };
+ 
+ use crate::units::{
+     u153a::config_ledger::{ConfigLedger, OfficialItem, row_config_key},
+     u153b::{
+         effects::Action as ManagerAction,
+         navigation::{Navigation, Origin, View},
+         presentation::management_text,
+         protocol::{Availability, FiberPhase, LocalizedText},
+@@ -587,76 +588,71 @@ fn switch(
+     };
+     let body = div()
+         .flex()
+         .flex_none()
+         .items_center()
+         .w(px(36.0))
+         .h(px(20.0))
+         .px(px(2.0))
+         .rounded_full()
+         .bg(track)
+         .when(checked, |el| el.justify_end())
+         .child(
+             div()
+                 .size(px(16.0))
+                 .rounded_full()
+                 .bg(p.alias_label_primary_foreground),
+         );
+     clickable(body, id.into(), enabled, gesture, dispatch, cx).into_any_element()
+ }
+ 
+-fn item_glyph(id: &str) -> &'static str {
++fn item_artwork_kind(id: &str) -> PluginArtworkKind {
+     match id {
+-        "shell" => "terminal-outline",
+-        "agent-loop" => "refresh-outline",
+-        "subagent" => "agent-preset-outline",
+-        "web-search" => "search-outline",
+-        _ => "cordis-plugin-outline",
++        "shell" => PluginArtworkKind::Terminal,
++        "agent-loop" => PluginArtworkKind::Loop,
++        "subagent" => PluginArtworkKind::Subagent,
++        "web-search" => PluginArtworkKind::Search,
++        _ => PluginArtworkKind::Default,
+     }
+ }
+ 
+ fn artwork(
+     source: Option<&str>,
+-    glyph: &'static str,
++    fallback: PluginArtworkKind,
+     size: f32,
+     row: bool,
+     cx: &App,
+ ) -> AnyElement {
+     let p = cx.theme().palette;
+     let edge = if row { 40.0 } else { style::cards::ICON };
+     div()
+         .flex()
+         .flex_none()
+         .items_center()
+         .justify_center()
+         .size(px(edge))
+         .rounded(px(radius::LG))
+         .border(px(0.5))
+         .border_color(p.alias_border_l3)
+         .text_color(p.alias_label_secondary)
+         .child(source.map_or_else(
+-            || {
+-                icon(glyph)
+-                    .size(size)
+-                    .color(p.alias_label_secondary)
+-                    .into_any_element()
+-            },
++            || plugin_artwork_image(fallback, Some(size)).into_any_element(),
+             |source| {
+                 dsh_ui_prelude::gpui::img(SharedString::from(source.to_owned()))
+                     .size(px(size))
+                     .into_any_element()
+             },
+         ))
+         .into_any_element()
+ }
+ 
+ fn status_tag(status: PackageStatus, locale: Locale, cx: &App) -> Option<AnyElement> {
+     status.tag_key().map(|key| {
+         tag(
+             tr0(locale, key),
+             Some(cx.theme().palette.alias_state_error_primary.into()),
+             cx,
+         )
+     })
+ }
+ 
+ fn reason_line(text: String, cx: &App) -> AnyElement {
+@@ -709,40 +705,41 @@ fn enable_switch(
+                 }),
+         )
+         .child(switch(
+             ElementId::Name(SharedString::from(format!("enable-{}", pkg.name))),
+             pkg.enabled,
+             enabled,
+             PageGesture::Manager(ManagerAction::SetEnabled {
+                 package: name,
+                 enabled: !pkg.enabled,
+             }),
+             dispatch,
+             cx,
+         ))
+         .into_any_element()
+ }
+ 
+ fn card_head(
+     id_prefix: &str,
+     title: &str,
+     description: Option<String>,
++    description_elements: Vec<AnyElement>,
+     tags: Vec<AnyElement>,
+     artwork_el: AnyElement,
+     end: Option<AnyElement>,
+     open: PageGesture,
+     dispatch: Dispatch,
+     cx: &App,
+ ) -> AnyElement {
+     let p = cx.theme().palette;
+     let open_title = clickable(
+         div()
+             .max_w_full()
+             .text_size(px(style::cards::TITLE_FONT))
+             .line_height(px(style::cards::TITLE_LINE))
+             .font_weight(FontWeight::MEDIUM)
+             .text_color(p.alias_label_primary)
+             .whitespace_nowrap()
+             .text_ellipsis()
+             .overflow_hidden()
+             .child(title.to_owned()),
+         ElementId::Name(SharedString::from(format!("{id_prefix}-open"))),
+@@ -767,41 +764,55 @@ fn card_head(
+                 .child(
+                     div()
+                         .flex()
+                         .items_center()
+                         .flex_wrap()
+                         .gap(px(style::cards::TITLE_ROW_GAP))
+                         .min_w_0()
+                         .child(open_title)
+                         .children(tags),
+                 )
+                 .children(description.map(|description| {
+                     text(
+                         description,
+                         style::cards::DESCRIPTION_FONT,
+                         style::cards::DESCRIPTION_LINE,
+                         p.alias_label_tertiary,
+                     )
+                     .line_clamp(1)
+                     .overflow_hidden()
+                     .into_any_element()
+-                })),
++                }))
++                .children(if description_elements.is_empty() {
++                    Vec::new()
++                } else {
++                    vec![
++                        div()
++                            .text_size(px(style::cards::DESCRIPTION_FONT))
++                            .line_height(px(style::cards::DESCRIPTION_LINE))
++                            .text_color(p.alias_label_tertiary)
++                            .max_h(px(style::cards::DESCRIPTION_LINE))
++                            .overflow_hidden()
++                            .children(description_elements)
++                            .into_any_element(),
++                    ]
++                }),
+         )
+         .children(end)
+         .into_any_element()
+ }
+ 
+ fn package_card(
+     pkg: &PackageView,
+     locale: Locale,
+     busy: bool,
+     highlighted: bool,
+     newer: Option<&str>,
+     in_more: bool,
+     dispatch: Dispatch,
+     cx: &App,
+ ) -> AnyElement {
+     let p = cx.theme().palette;
+     let (title, description, beta) = display_package(pkg, |text| resolve_text(text, locale));
+     let status = package_status(pkg);
+     let mut tags = Vec::new();
+     if beta {
+@@ -829,44 +840,45 @@ fn package_card(
+     if update_available(pkg) || newer.is_some() {
+         tags.push(tag(
+             tr0(locale, "statusUpdateAvailable"),
+             Some(p.alias_state_business_primary),

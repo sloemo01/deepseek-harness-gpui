@@ -1,0 +1,18 @@
+# Exact commands run by lane commands-catalog-residual (times UTC)
+
+## Static / freshness
+- `mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/commands-catalog-residual`
+- `cat /Users/devin/dsh-fleet45-runtime/build-manifest.json`
+- `git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 94dca89161d346718661593dcac0d0b06be36273`
+- `git -C /Users/devin/repos/deepseek-harness-gpui rev-parse HEAD` (mutable parent head recorded only as context; candidate reads use `git show 94dca89161d346718661593dcac0d0b06be36273:...`)
+- `git -C /Users/devin/dsh41-integrated-build rev-parse HEAD` => exact candidate
+- `git -C /Users/devin/repos/deepseek-harness rev-parse HEAD` => `4b399c39a6d1479cd84ca591b4d7c88e24d38a96`
+- `python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/commands-catalog-residual/static_validate.py`
+- `shasum -a 256 /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui`
+- Python artifact-local extraction wrote oracle/candidate excerpts and fleet44/current blob comparison; every candidate blob was read via `git show 94dca89161d346718661593dcac0d0b06be36273:rust/<path>`.
+
+## Serialized runtime
+- `sh /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/commands-catalog-residual/run_when_locked.sh`
+  - waits for mkdir lock `/tmp/dsh45-runtime-lock`, writes owner/pid/acquired time, invokes `validate_runtime.py`, then removes only its acquired lock directory.
+  - child command inside validator: `/Users/devin/dsh-fleet45-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh45-commands-catalog-<random>/project` with fd-3 production control channel.
+  - HTTP unary posts: `/api/session/create`, then `/api/commands/list` using GPUI-shaped client-request envelopes.

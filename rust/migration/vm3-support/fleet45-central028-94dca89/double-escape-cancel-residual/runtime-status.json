@@ -1,0 +1,12 @@
+{
+  "runtime_status": "blocked_lock_contention",
+  "lock_path": "/tmp/dsh45-runtime-lock",
+  "lock_acquired": false,
+  "process_launched": false,
+  "binary_verified": true,
+  "binary_verified_at": "2026-11-29T06:07:43.056354Z",
+  "runtime_driver_started_at": "2026-11-29T06:07:42.998391Z",
+  "runtime_driver_terminated_before_lock": true,
+  "runtime_claimed": false,
+  "note": "The mandatory mkdir lock remained owned by other lanes during the measurement attempt. The lock was never stolen or removed; no dsh/dsh-gpui process was launched. Static exact-source evidence is decisive for the reported defects."
+}

@@ -1,0 +1,177 @@
+COMMIT
+94dca89161d346718661593dcac0d0b06be36273
+APP_MARKET_GREP
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:2310:/// returns an unreasonable discovery result.
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:3764:        "llm/discoverModels" => named(method, args, &["settingsNs", "request"]),
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:13652:    /// Start one menu-lifetime shell discovery. Like the oracle AbortSignal,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:22897:    fn shell_discovery_is_count_bounded() {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:22905:    fn shell_discovery_is_byte_bounded_without_splitting_entries() {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_host.rs:5://! credential set and endpoint-discovery requests; no read path retains one.
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_host.rs:14:    u150a::{DiscoveryOutcome, ModelListHost, ModelListReply},
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_host.rs:16:        CustomProviderHost, DiscoveredModel as EditorDiscoveredModel, DiscoveryRequest,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_host.rs:20:        ConfigurableProvider, CredentialInfo, ModelDiscoveryRequest, ModelsReadHost,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_host.rs:226:    async fn discover_models(
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_host.rs:229:        request: ModelDiscoveryRequest,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_host.rs:230:    ) -> RemoteAnswer<Vec<dsh_client_ui_settings_models::units::u155c::DiscoveredModel>> {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_host.rs:231:        self.rpc("llm/discoverModels", vec![json!(ns), json!(request)])
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_host.rs:359:    model: dsh_client_ui_settings_models::units::u155c::DiscoveredModel,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_host.rs:360:) -> EditorDiscoveredModel {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_host.rs:361:    EditorDiscoveredModel {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_host.rs:370:fn fuzzy_indices(candidates: &[EditorDiscoveredModel], query: &str) -> Vec<usize> {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_host.rs:438:    fn discover(
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_host.rs:441:        request: DiscoveryRequest,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_host.rs:442:    ) -> ModelsReply<Result<Vec<EditorDiscoveredModel>, String>> {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_host.rs:446:            let request = ModelDiscoveryRequest {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_host.rs:452:            match <Self as ModelsWriteHost>::discover_models(&host, &namespace, request).await {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_host.rs:460:    fn search_candidates(&self, candidates: &[EditorDiscoveredModel], query: &str) -> Vec<usize> {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_host.rs:470:    fn discover_models(
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_host.rs:473:        request: ModelDiscoveryRequest,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_host.rs:474:    ) -> ModelListReply<DiscoveryOutcome> {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_host.rs:478:            match <Self as ModelsWriteHost>::discover_models(&host, &settings_ns, request).await {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_host.rs:479:                Ok(Ok(models)) => DiscoveryOutcome::Found(models),
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_host.rs:480:                Ok(Err(error)) => DiscoveryOutcome::Refused(error.message),
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_host.rs:481:                Err(error) => DiscoveryOutcome::Failed(error.to_string()),
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_host.rs:488:        candidates: &[dsh_client_ui_settings_models::units::u155c::DiscoveredModel],
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:17:    CustomProviderHost, CustomProviderOptions, DeepSeekModelsEditor, DiscoveryRequest, FieldChange,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:23:    self as projection, ConfigurableProvider, CredentialInfo, ModelDiscoveryRequest, NativeAuth,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:598:fn discovered_to_native(model: projection::DiscoveredModel) -> deepseek_editor::DiscoveredModel {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:599:    deepseek_editor::DiscoveredModel {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:608:fn fuzzy_candidates(candidates: &[deepseek_editor::DiscoveredModel], query: &str) -> Vec<usize> {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:699:    fn discover(
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:702:        request: DiscoveryRequest,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:703:    ) -> deepseek_editor::ModelsReply<Result<Vec<deepseek_editor::DiscoveredModel>, String>> {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:715:                    "llm/discoverModels",
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:720:            let models: Vec<projection::DiscoveredModel> =
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:722:            Ok(models.into_iter().map(discovered_to_native).collect())
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:728:        candidates: &[deepseek_editor::DiscoveredModel],
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:740:    fn discover_models(
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:743:        request: ModelDiscoveryRequest,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:744:    ) -> model_list::ModelListReply<model_list::DiscoveryOutcome> {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:750:                    "llm/discoverModels",
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:759:                Err(error) if error.code == "llm/model-discovery-rejected" => {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:760:                    return model_list::DiscoveryOutcome::Refused(error.message);
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:762:                Err(error) => return model_list::DiscoveryOutcome::Failed(error.message),
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:764:            match dsh_ui_prelude::serde_json::from_value::<Vec<projection::DiscoveredModel>>(value)
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:766:                Ok(models) => model_list::DiscoveryOutcome::Found(models),
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:767:                Err(error) => model_list::DiscoveryOutcome::Failed(error.to_string()),
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:774:        candidates: &[projection::DiscoveredModel],
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/models_settings.rs:780:            .map(discovered_to_native)
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/settings_integrations.rs:491:    ConfigurableProvider, CredentialInfo, DiscoveredModel, ModelDiscoveryRequest, ModelsReadHost,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/settings_integrations.rs:689:    async fn discover_models(
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/settings_integrations.rs:692:        request: ModelDiscoveryRequest,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/settings_integrations.rs:693:    ) -> RemoteAnswer<Vec<DiscoveredModel>> {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/settings_integrations.rs:696:            "llm/discoverModels",
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/terminal.rs:27:/// Conservative Host-limit fallback used before environment discovery completes.
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/terminal.rs:29:/// Conservative row-limit fallback used before environment discovery completes.
+CARGO_MARKET
+     1	[package]
+     2	name = "dsh-gpui"
+     3	version = "0.0.0"
+     4	edition = "2024"
+     5	license = "MIT"
+     6	publish = false
+     7	
+     8	[[bin]]
+     9	name = "dsh-gpui"
+    10	path = "src/main.rs"
+    11	
+    12	[dependencies]
+    13	dsh-client-web = { path = "../../crates/client/web" }
+    14	dsh-client-ui-settings = { path = "../../crates/client/ui-settings" }
+    15	dsh-ui-prelude = { path = "../../crates/ui-prelude" }
+    16	dsh-prelude = { path = "../../crates/prelude" }
+    17	dsh-client-central-workflows = { path = "../../crates/client/central-workflows" }
+    18	dsh-client-ui-workflow-run = { path = "../../crates/client/ui-workflow-run" }
+    19	dsh-client-ui-chat = { path = "../../crates/client/ui-chat" }
+    20	dsh-client-ui-conversation = { path = "../../crates/client/ui-conversation" }
+    21	dsh-client-ui-attachment = { path = "../../crates/client/ui-attachment" }
+    22	dsh-client-ui-model-selection = { path = "../../crates/client/ui-model-selection" }
+    23	dsh-client-ui-input-trigger = { path = "../../crates/client/ui-input-trigger" }
+    24	dsh-client-file-upload = { path = "../../crates/client/file-upload" }
+    25	dsh-api-remote-access = { path = "../../crates/api/remote-access" }
+    26	bytes.workspace = true
+    27	dsh-util-text-search = { path = "../../crates/util/text-search" }
+    28	dsh-util-workspace-path = { path = "../../crates/util/workspace-path" }
+    29	dsh-client-ui-skill = { path = "../../crates/client/ui-skill" }
+    30	dsh-client-ui-workspace = { path = "../../crates/client/ui-workspace" }
+    31	dsh-client-ui-directory-picker-native = { path = "../../crates/client/ui-directory-picker-native" }
+    32	dsh-client-ui-sidebar-right = { path = "../../crates/client/ui-sidebar-right" }
+    33	dsh-client-ui-sidebar = { path = "../../crates/client/ui-sidebar" }
+    34	dsh-client-ui-entry-customization = { path = "../../crates/client/ui-entry-customization" }
+    35	dsh-client-ui-settings-general = { path = "../../crates/client/ui-settings-general" }
+    36	dsh-client-ui-settings-account = { path = "../../crates/client/ui-settings-account" }
+    37	dsh-client-ui-account-notifications = { path = "../../crates/client/ui-account-notifications" }
+    38	dsh-client-ui-settings-models = { path = "../../crates/client/ui-settings-models" }
+    39	dsh-client-ui-settings-session-log = { path = "../../crates/client/ui-settings-session-log" }
+    40	dsh-client-ui-action-cards = { path = "../../crates/client/ui-action-cards" }
+    41	dsh-client-ui-theme = { path = "../../crates/client/ui-theme" }
+    42	dsh-client-ui-primitives = { path = "../../crates/client/ui-primitives" }
+    43	dsh-client-ui-permission-presets = { path = "../../crates/client/ui-permission-presets" }
+    44	dsh-client-ui-agent-preset = { path = "../../crates/client/ui-agent-preset" }
+    45	dsh-client-ui-plugin-manager = { path = "../../crates/client/ui-plugin-manager" }
+    46	dsh-client-ui-settings-agent-loop = { path = "../../crates/client/ui-settings-agent-loop" }
+    47	dsh-client-ui-settings-shell = { path = "../../crates/client/ui-settings-shell" }
+    48	dsh-client-ui-settings-subagent = { path = "../../crates/client/ui-settings-subagent" }
+    49	dsh-client-ui-settings-web-search = { path = "../../crates/client/ui-settings-web-search" }
+    50	dsh-client-ui-schedule = { path = "../../crates/client/ui-schedule" }
+    51	gpui = { workspace = true }
+    52	dsh-host = { path = "../../crates/host", default-features = false }
+    53	tokio = { workspace = true }
+    54	dsh-api-session-controller = { path = "../../crates/api/session-controller" }
+    55	dsh-api-workspace-controller = { path = "../../crates/api/workspace-controller" }
+    56	dsh-api-terminal-controller = { path = "../../crates/api/terminal-controller" }
+    57	serde = { workspace = true }
+    58	serde_json = { workspace = true }
+    59	async-trait = { workspace = true }
+    60	futures = { workspace = true }
+    61	reqwest = { workspace = true }
+    62	tokio-tungstenite = { workspace = true }
+    63	uuid = { workspace = true }
+    64	chrono = { workspace = true }
+    65	dsh-api-workspace-files = { path = "../../crates/api/workspace-files" }
+    66	dsh-client-ui-sidebar-files = { path = "../../crates/client/ui-sidebar-files" }
+    67	dsh-client-ui-sidebar-documentpreview = { path = "../../crates/client/ui-sidebar-documentpreview" }
+    68	dsh-client-ui-open-in-app = { path = "../../crates/client/ui-open-in-app" }
+    69	dsh-client-ui-reference = { path = "../../crates/client/ui-reference" }
+    70	dsh-client-ui-file-drag = { path = "../../crates/client/ui-file-drag" }
+    71	dsh-workspace-workspace = { path = "../../crates/workspace/workspace" }
+    72	dsh-fs-fs = { path = "../../crates/fs/fs" }
+    73	dsh-fs-fs-local = { path = "../../crates/fs/fs-local" }
+    74	dsh-host-open-in-app = { path = "../../crates/host/open-in-app" }
+    75	vt100 = "0.18.1"
+    76	dsh-client-ui-sidebar-terminal = { path = "../../crates/client/ui-sidebar-terminal" }
+    77	dsh-client-ui-sidebar-browser = { path = "../../crates/client/ui-sidebar-browser" }
+    78	dsh-client-shortcuts = { path = "../../crates/client/shortcuts" }
+    79	dsh-client-ui-shortcuts = { path = "../../crates/client/ui-shortcuts" }
+    80	dsh-client-store = { path = "../../crates/client/store" }
+    81	dsh-client-remote-connection = { path = "../../crates/client/remote-connection" }
+    82	dsh-client-ui-trajectory = { path = "../../crates/client/ui-trajectory" }
+    83	dsh-client-ui-session-panel = { path = "../../crates/client/ui-session-panel" }
+    84	dsh-client-ui-context-menu = { path = "../../crates/client/ui-context-menu" }
+    85	
+    86	[target.'cfg(unix)'.dependencies]
+    87	libc = "0.2"
+    88	
+    89	[target.'cfg(target_os = "macos")'.dependencies]
+    90	cocoa = "0.26.0"
+    91	objc = "0.2"
+    92	
+    93	[dev-dependencies]
+    94	gpui = { workspace = true, features = ["test-support"] }
+MANAGER_EVENTS
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094a/diagnostic.rs:72:                    "management-required"
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094a/diagnostic.rs:80:                        | "stop-profile"
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094a/diagnostic.rs:81:                        | "bundle-in-use"
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094a/git_transport.rs:52:pub async fn choose_git_transport_with<F, Fut>(spec: &ParsedInstallSpec, mut readable: F) -> String
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094a/mod.rs:10:pub mod git_transport;
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094a/mod.rs:25:pub use git_transport::{choose_git_transport_with, ssh_git_spec};
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:106:    applying: bool,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:133:    installed_from: Arc<Mutex<HashMap<String, RegistryValue>>>,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:145:            installed_from: Arc::new(Mutex::new(HashMap::new())),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1049:                        applying: false,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1186:                    if let Ok(mut installed) = this.installed_from.lock() {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1329:            .installed_from
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1340:                if let Ok(mut installed) = self.installed_from.lock() {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1783:pub const PLUGIN_MANAGER_INSTALL_LOG_EVENT: &str = "plugin-manager/install-log";
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1785:pub const PLUGIN_MANAGER_UPDATE_STATE_EVENT: &str = "plugin-manager/update-state";
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:113:        ChangeApplication::Overridden => Some("Saved, but a higher-priority layer such as the agent preset overrides it; tell the user it is not in effect.".to_owned()),

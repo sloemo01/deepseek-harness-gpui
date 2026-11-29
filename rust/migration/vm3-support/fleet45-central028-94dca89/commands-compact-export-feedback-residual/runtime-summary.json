@@ -1,0 +1,100 @@
+{
+  "status": "fail",
+  "binary_facts": {
+    "path": "/Users/devin/dsh-fleet45-runtime/dsh",
+    "manifest_path": "/Users/devin/dsh-fleet45-runtime/build-manifest.json",
+    "manifest_candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+    "manifest_validation_head": "94dca89161d346718661593dcac0d0b06be36273",
+    "manifest_built_at": "2026-11-29T06:01:22.763363+00:00",
+    "manifest_dsh_sha256": "e3ab2e75bf9c8fe9a5e3835c134476f0238ec1ceb3d524620738c95bd363f73e",
+    "actual_sha256": "e3ab2e75bf9c8fe9a5e3835c134476f0238ec1ceb3d524620738c95bd363f73e",
+    "actual_size": 59586688,
+    "actual_mtime_epoch": 1795932082.5554848,
+    "verified_exact_manifest_match": true
+  },
+  "launch_at": "2026-11-29T06:20:03.800188Z",
+  "ready_at": "2026-11-29T06:20:07.360531Z",
+  "session_create_status": 200,
+  "command_cases": {
+    "compact-bare": {
+      "http_status": 200,
+      "result": {
+        "ok": false,
+        "error": {
+          "code": "commands/execute-failed",
+          "message": "command execution for \"/compact\" is not composed in the Rust host",
+          "details": {}
+        }
+      }
+    },
+    "export-bare": {
+      "http_status": 200,
+      "result": {
+        "ok": true,
+        "value": {
+          "commandId": "cmd-03bc785e-2",
+          "result": {
+            "kind": "success",
+            "text": "Session log download requested."
+          }
+        }
+      }
+    },
+    "export-args": {
+      "http_status": 200,
+      "result": {
+        "ok": true,
+        "value": {
+          "commandId": "cmd-03bc785e-3",
+          "result": {
+            "kind": "error",
+            "text": "The Web /export command does not accept a path."
+          }
+        }
+      }
+    },
+    "feedback-empty": {
+      "http_status": 200,
+      "result": {
+        "ok": true,
+        "value": {
+          "commandId": "cmd-03bc785e-4",
+          "result": {
+            "kind": "error",
+            "text": "Feedback text is required. Usage: /feedback <text>"
+          }
+        }
+      }
+    },
+    "feedback-text": {
+      "http_status": 200,
+      "result": {
+        "ok": true,
+        "value": {
+          "commandId": "cmd-03bc785e-5",
+          "result": {
+            "kind": "success",
+            "text": "Feedback recorded for session session-0a5efdc8-235a-4130-8626-abe8e7a4b3ec\nAnonymous user: anonymous.",
+            "sourceEventSeq": 9
+          }
+        }
+      }
+    },
+    "unmatched": {
+      "http_status": 200,
+      "result": {
+        "ok": true,
+        "value": null
+      }
+    }
+  },
+  "feedback_event_kinds": [
+    "feedback"
+  ],
+  "export_head_status": 401,
+  "export_get_status": 401,
+  "export_zip_entries": [],
+  "session_id_redacted": true,
+  "shutdown_returncode": 0,
+  "finished_at": "2026-11-29T06:20:07.479206Z"
+}

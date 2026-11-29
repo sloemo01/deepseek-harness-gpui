@@ -1,0 +1,30 @@
+{
+  "status": "blocked-lock-contention",
+  "manifest_present": true,
+  "manifest_candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "manifest_binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+  "binary_verification_time_utc": "2026-11-29T06:01:48Z",
+  "dsh_sha256_verified": "e3ab2e75bf9c8fe9a5e3835c134476f0238ec1ceb3d524620738c95bd363f73e",
+  "dsh_gpui_sha256_verified": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f",
+  "dsh_mtime_verified_utc": "2026-11-29T06:01:22.555485Z",
+  "dsh_gpui_mtime_verified_utc": "2026-11-29T06:01:22.634499Z",
+  "binary_launched": false,
+  "launch_time": null,
+  "screenshot_time": null,
+  "lock_attempts": [
+    {
+      "utc": "2026-11-29T06:04:51Z",
+      "result": "mkdir failed; owner lane=memory-payload-node-attribution pid=8597 acquired=2026-11-29T06:04:26Z"
+    },
+    {
+      "utc": "2026-11-29T06:06:44Z",
+      "result": "observed owner lane=memory-base-light pid=13468 acquired=2026-11-29T06:06:38Z; no mkdir attempt/steal"
+    },
+    {
+      "utc": "2026-11-29T06:10:20Z",
+      "result": "observed owner lane=sync-session-multiclient-residual pid=4795 acquired=2026-11-29T06:10:02Z; runtime remained blocked; temp extraction/runtime directories removed"
+    }
+  ],
+  "note": "No dsh/dsh-gpui process was launched because /tmp/dsh45-runtime-lock was continuously owned by other lanes. The lock was never stolen. Static exact-commit evidence is sufficient for the reported defects.",
+  "final_temp_cleanup": "/tmp/fleet45-upg-src and /tmp/dsh45-upload-gates-runtime absent after cleanup"
+}

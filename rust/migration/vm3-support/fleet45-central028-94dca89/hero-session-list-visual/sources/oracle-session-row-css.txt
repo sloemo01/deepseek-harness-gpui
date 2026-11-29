@@ -1,0 +1,20 @@
+# oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-workspace/src/client/rows/Rows.module.css lines 122-140
+  122	/* Session titles share the workspace icon slot and compact label gap. */
+  123	.sessionRow {
+  124	  height: 32px;
+  125	  gap: 0;
+  126	}
+  127	
+  128	.sessionRow .title {
+  129	  margin: 0 12px 0 var(--dsh-sidebar-label-gap);
+  130	}
+  131	
+  132	.slot {
+  133	  flex: none;
+  134	  width: 16px;
+  135	  height: 20px;
+  136	  display: inline-flex;
+  137	  align-items: center;
+  138	  justify-content: center;
+  139	  color: var(--dsw-alias-label-tertiary);
+  140	}

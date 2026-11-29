@@ -1,0 +1,127 @@
+### candidate desktop secret use and webserver attach
+   159	    let mut runtime = match wait_for_boot(boot, &mut reader, &events, &mut signals).await? {
+   160	        Ok(runtime) => runtime,
+   161	        Err(code) => return Ok(code),
+   162	    };
+   163	    for warning in &runtime.warnings {
+   164	        tracing::warn!("{warning}");
+   165	    }
+   166	    runtime.log_composition_diff();
+   167	
+   168	    let admission = DesktopAdmission::new(secret, DESKTOP_PEER.into());
+   169	    let mut router = RpcRouter::new(Arc::new(admission));
+   170	    let llm_runtime = runtime.booted.runtime.get::<LlmRuntime>("llm");
+   241	    let router = router.with_gateway(gateway);
+   242	    // Plugin routes registered on the composition's `webServer` service serve
+   243	    // through the same listener, exactly as the oracle's single node server.
+   244	    let host_webserver = runtime
+   245	        .booted
+   246	        .runtime
+   247	        .get::<dsh_host_webserver::units::u007c::WebServer>("webServer");
+   248	    let state = Arc::new(match host_webserver {
+   249	        Some(webserver) => HostState::new(router).with_webserver(webserver),
+   250	        None => HostState::new(router),
+### candidate api/plugin route dispatch
+   181	pub(crate) async fn handle(State(state): State<Arc<HostState>>, request: Request) -> Response {
+   182	    // Oracle `/api` is one webserver prefix route whose exact Fetch routes and
+   183	    // longer plugin prefixes win inside the webserver table. The Rust host keeps
+   184	    // a native unary adapter for endpoints that have no webserver owner, but it
+   185	    // must not shadow an explicitly registered plugin route such as
+   186	    // `/api/bili-duty` or `/api/dsh-free-search-settings/describe`.
+   187	    if state
+   188	        .webserver()
+   189	        .is_some_and(|webserver| webserver.has_named_route(request.uri().path()))
+   190	    {
+   191	        return crate::serve_webserver_route(state, request).await;
+   192	    }
+   193	    let (parts, body) = request.into_parts();
+   194	    let uri = parts.uri.clone();
+   195	    let content_type = parts
+   196	        .headers
+   197	        .get(header::CONTENT_TYPE)
+   198	        .and_then(|value| value.to_str().ok());
+   199	    let endpoint = match check_unary_http(API_PATH, parts.method.as_str(), uri.path(), content_type)
+   200	    {
+   201	        Ok(endpoint) => endpoint,
+   202	        Err(rejection) => {
+   203	            let status = StatusCode::from_u16(rejection.status()).unwrap();
+   204	            return (status, rejection.body()).into_response();
+   205	        }
+   206	    };
+   207	    let peer = match &state.remote.admission {
+   208	        Some(admission) => admission.admit(&parts.headers, &parts.method, &parts.uri),
+   209	        None => Err(Rejection::Unauthorized),
+   210	    };
+   211	    let peer = match peer {
+   212	        Ok(peer) => peer,
+   213	        Err(Rejection::Unauthorized) => {
+   214	            return (StatusCode::UNAUTHORIZED, "unauthorized").into_response();
+   215	        }
+   216	        Err(Rejection::Forbidden) => return (StatusCode::FORBIDDEN, "forbidden").into_response(),
+   217	        Err(Rejection::Unavailable) => {
+   218	            return (StatusCode::SERVICE_UNAVAILABLE, "service unavailable").into_response();
+   219	        }
+   220	    };
+   221	    let Some(handler) = state
+   222	        .remote
+   223	        .endpoints
+   224	        .get(endpoint)
+   225	        .filter(|_| parts.method == Method::POST)
+   226	    else {
+   227	        return (StatusCode::NOT_FOUND, "not found").into_response();
+   228	    };
+### candidate webserver unauthorized shape
+   168	    /// Authenticate a unary `/api` request. Browser cookies identify the one
+   169	    /// owner peer; API cookies identify only a currently live independent peer.
+   170	    pub async fn authenticate_api(
+   171	        &self,
+   172	        method: &Method,
+   173	        target: &str,
+   174	        headers: &HeaderMap,
+   175	    ) -> Result<AdmittedPeer, Response<Body>> {
+   176	        let request = auth_request(method, target, headers);
+   177	        let authenticated = {
+   178	            let runtime = self.runtime.lock().await;
+   179	            runtime.authenticate(&request, self.secure)
+   180	        };
+   181	        match authenticated {
+   182	            Some(AuthenticatedPeer::Owner) => Ok(self.browser_peer()),
+   183	            Some(AuthenticatedPeer::Api(handle)) => {
+   184	                let id = handle.id().as_str().to_owned();
+   185	                let binding = self
+   186	                    .api_peers
+   187	                    .lock()
+   188	                    .expect("api peer mutex poisoned")
+   189	                    .get(&id)
+   190	                    .cloned();
+   191	                match binding.filter(|binding| Arc::ptr_eq(&binding.handle, &handle)) {
+   192	                    Some(binding) => Ok(AdmittedPeer {
+   193	                        gateway: binding.gateway.clone(),
+   194	                        web: binding.web.clone(),
+   195	                        api: Some(binding),
+   196	                    }),
+   197	                    None => Err(unauthorized()),
+   198	                }
+   199	            }
+   200	            None => Err(unauthorized()),
+   201	        }
+   277	fn unauthorized() -> Response<Body> {
+   278	    (
+   279	        StatusCode::UNAUTHORIZED,
+   280	        [(axum::http::header::CACHE_CONTROL, "no-store")],
+   281	        "unauthorized",
+   282	    )
+   283	        .into_response()
+   284	}
+### candidate desktop auth provider crate exists but no app composition grep
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/host/authentication-desktop/Cargo.toml:2:name = "dsh-host-authentication-desktop"
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/host/authentication-desktop/src/units/u007a/mod.rs:11:    DesktopAuthenticationHandle, DesktopAuthenticationProvider, apply, authenticate_desktop_cookie,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:96:pub struct DesktopAuthenticationProvider {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:101:impl DesktopAuthenticationProvider {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:107:impl std::fmt::Debug for DesktopAuthenticationProvider {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:109:        f.debug_struct("DesktopAuthenticationProvider")
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:115:impl AuthenticationProvider for DesktopAuthenticationProvider {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:125:    provider: Arc<DesktopAuthenticationProvider>,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:138:    pub fn provider(&self) -> Arc<DesktopAuthenticationProvider> {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:195:    let provider = Arc::new(DesktopAuthenticationProvider::new(expected, peer.clone()));
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/host/authentication-desktop/src/units/u007a/types.rs:13:pub const PLUGIN_NAME: &str = "host-authentication-desktop";

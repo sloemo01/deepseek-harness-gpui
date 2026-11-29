@@ -1,0 +1,170 @@
+--- rust/apps/web native search registration scope (exact candidate; backend.rs hash same as fleet44)
+  1706	type NativeObservations = Arc<SyncMutex<HashMap<String, Arc<Observations>>>>;
+  1707	
+  1708	fn native_tool_cwd(exec: &ToolRunContext, fallback: &str) -> PathBuf {
+  1709	    exec.agent
+  1710	        .as_ref()
+  1711	        .and_then(|agent| agent.header().cwd)
+  1712	        .map(PathBuf::from)
+  1713	        .unwrap_or_else(|| PathBuf::from(fallback))
+  1714	}
+  1948	fn register_native_search_tools(
+  1949	    registry: &ToolRegistry,
+  1950	    fallback_cwd: &str,
+  1951	) -> Result<Vec<ToolRegistration>, String> {
+  1952	    let fallback_glob = fallback_cwd.to_owned();
+  1953	    let glob = define_tool(DefineToolOptions {
+  1954	        name: "glob".into(),
+  1955	        description: "Find files matching a glob pattern, sorted by modification time.".into(),
+  1956	        parameters: json!({
+  1957	            "pattern":{"type":"string","required":true,"description":"Glob pattern to match files."},
+  1958	            "path":{"type":"string","description":"Directory to search. Defaults to the session workspace."}
+  1959	        }),
+  1960	        output_schema: json!({"type":"object","additionalProperties":false,"properties":{
+  1961	            "root":{"type":"string","required":true},
+  1962	            "paths":{"type":"array","required":true,"items":{"type":"string"}}
+  1963	        }}),
+  1964	        render: Arc::new(|_args, value| {
+  1965	            let paths = value.get("paths").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect::<Vec<_>>();
+  1966	            let root = value.get("root").and_then(Value::as_str).unwrap_or(".");
+  1967	            Ok(vec![ContentBlock::Text { text: render_glob_paths(&paths, SearchCaps::default(), root, None), extra: Default::default() }])
+  1968	        }),
+  1969	        presentation_meta: None,
+  1970	        defer_loading: None,
+  1971	        timeout_ms: Some(30_000.0),
+  1972	        is_concurrency_safe: Some(Arc::new(|_| true)),
+  1973	        execute: Arc::new(move |args, exec| {
+  1974	            let fallback = fallback_glob.clone();
+  1975	            Box::pin(async move {
+  1976	                let input = parse_glob_args(
+  1977	                    args.get("pattern").and_then(Value::as_str).unwrap_or_default(),
+  1978	                    args.get("path").and_then(Value::as_str),
+  1979	                ).map_err(native_args_error)?;
+  1980	                if exec.signal().aborted() {
+  1981	                    return Err(HarnessError::abort("tool call aborted", "ABORTED"));
+  1982	                }
+  1983	                let cwd = native_tool_cwd(&exec, &fallback);
+  1984	                let value = tokio::task::spawn_blocking(move || execute_glob(&input, &cwd, SearchCaps::default()))
+  1985	                    .await
+  1986	                    .map_err(|error| HarnessError::named("SearchError", error.to_string(), "SEARCH_FAILED"))?
+  1987	                    .map_err(native_search_error)?;
+  1988	                Ok(json!({"root":value.root,"paths":value.paths}))
+  1989	            })
+  1990	        }),
+  1991	        project_content: None,
+  1992	        finalize_content: None,
+  1993	        present_call: None,
+  1994	        present_result: None,
+  1995	    }).map_err(|error| format!("native glob tool definition failed: {error}"))?;
+  1996	    let grep_fallback = fallback_cwd.to_owned();
+  1997	    let grep = define_tool(DefineToolOptions {
+  1998	        name: "grep".into(),
+  1999	        description: "Search file contents with a ripgrep regular expression.".into(),
+  2000	        parameters: json!({
+  2001	            "pattern":{"type":"string","required":true,"description":"Ripgrep regular expression to search for."},
+  2002	            "path":{"type":"string","description":"File or directory to search. Defaults to the session workspace."},
+  2003	            "include":{"type":"string","description":"One positive glob filter such as `*.rs` or `*.{ts,tsx}`."}
+  2004	        }),
+  2005	        output_schema: json!({"type":"object","additionalProperties":false,"properties":{
+  2006	            "matches":{"type":"array","required":true,"items":{"type":"object","additionalProperties":false,"properties":{
+  2007	                "path":{"type":"string","required":true},"lineNumber":{"type":"integer","required":true},"line":{"type":"string","required":true}}}}
+  2008	        }}),
+  2009	        render: Arc::new(|_args, value| {
+  2010	            let matches = serde_json::from_value::<Vec<dsh_fs_tool_fs_search::units::u110a::GrepMatch>>(value.get("matches").cloned().unwrap_or_else(|| json!([])))
+  2011	                .map_err(|error| HarnessError::type_error(error.to_string()))?;
+  2012	            let retained = retain_grep_matches(&matches, SearchCaps::default().grep_max_matches, SearchCaps::default().grep_max_line_bytes);
+  2013	            Ok(vec![ContentBlock::Text { text: format_retained_grep(&retained, None), extra: Default::default() }])
+  2014	        }),
+  2015	        presentation_meta: None,
+  2016	        defer_loading: None,
+  2017	        timeout_ms: Some(30_000.0),
+  2018	        is_concurrency_safe: Some(Arc::new(|_| true)),
+  2019	        execute: Arc::new(move |args, exec| {
+  2020	            let fallback = grep_fallback.clone();
+  2021	            Box::pin(async move {
+  2022	                let input = parse_grep_args(
+  2023	                    args.get("pattern").and_then(Value::as_str).unwrap_or_default(),
+  2024	                    args.get("path").and_then(Value::as_str),
+  2025	                    args.get("include").and_then(Value::as_str),
+  2026	                ).map_err(native_args_error)?;
+  2027	                if exec.signal().aborted() {
+  2028	                    return Err(HarnessError::abort("tool call aborted", "ABORTED"));
+  2029	                }
+  2030	                let cwd = native_tool_cwd(&exec, &fallback);
+  2031	                let value = tokio::task::spawn_blocking(move || execute_grep(&input, &cwd, SearchCaps::default()))
+  2032	                    .await
+  2033	                    .map_err(|error| HarnessError::named("SearchError", error.to_string(), "SEARCH_FAILED"))?
+  2034	                    .map_err(native_search_error)?;
+  2035	                Ok(json!({"matches":value.matches}))
+  2036	            })
+  2037	        }),
+  2038	        project_content: None,
+  2039	        finalize_content: None,
+  2040	        present_call: None,
+  2041	        present_result: None,
+  2042	    }).map_err(|error| format!("native grep tool definition failed: {error}"))?;
+  2043	    Ok(vec![
+  2044	        registry
+  2045	            .register(Arc::new(glob))
+  2046	            .map_err(|error| format!("native glob tool registration failed: {error}"))?,
+  2047	        registry
+  2048	            .register(Arc::new(grep))
+  2049	            .map_err(|error| format!("native grep tool registration failed: {error}"))?,
+  2050	    ])
+  2051	}
+  2053	fn register_native_file_tools(
+  2054	    registry: &ToolRegistry,
+  2055	    fallback_cwd: &str,
+  2056	) -> Result<Vec<ToolRegistration>, String> {
+  2057	    let observations: NativeObservations = Arc::new(SyncMutex::new(HashMap::new()));
+  2058	    let caps = FsReadCaps {
+  2059	        limit: 2_000,
+  2060	        max_line_length: 2_000,
+  2061	        max_bytes: 50 * 1024,
+  2062	        max_file_bytes: 10 * 1024 * 1024,
+  2063	    };
+  2064	    let mut registrations = Vec::new();
+  2065	    for operation in [Operation::Read(caps), Operation::Write, Operation::Edit] {
+  2066	        registrations.push(register_fs_operation(
+  2067	            registry,
+  2068	            operation,
+  2069	            fallback_cwd,
+  2070	            observations.clone(),
+  2071	        )?);
+  2072	    }
+  2073	    registrations.extend(register_native_search_tools(registry, fallback_cwd)?);
+  2074	    Ok(registrations)
+  3091	        let default_model = AgentModelSelection {
+  3092	            provider: std::env::var("DSH_BROWSER_MODEL_PROVIDER")
+  3093	                .unwrap_or_else(|_| "nvidia-nim".to_owned()),
+  3094	            model: std::env::var("DSH_BROWSER_MODEL")
+  3095	                .unwrap_or_else(|_| "nvidia/nemotron-3.5-bolt-e4b".to_owned()),
+  3096	            reasoning_effort: std::env::var("DSH_BROWSER_REASONING_EFFORT").ok(),
+  3097	        };
+  3098	        let api_key_resolver = Arc::new(BackendModelApiKeyResolver::new(
+  3099	            credentials.provider.clone(),
+  3100	        ));
+  3101	        let attachments = crate::command_plane::open_attachment_store(state_root);
+  3102	        let tool_registry = Arc::new(ToolRegistry::new());
+  3103	        let jobs_service = Arc::new(
+  3104	            JobsService::new(Default::default(), Some(Arc::new(runtime.agents())), None)
+  3105	                .map_err(|error| error.message)?,
+  3106	        );
+  3107	        jobs_service.bind_agents();
+  3108	        let jobs_controller = jobs_service.registry().attach_controller(None, "tool-jobs");
+  3109	        let bash_registration =
+  3110	            register_native_bash_tool(&tool_registry, &cwd, Some(jobs_service.clone()))?;
+  3111	        let (job_tool_registrations, _jobs_tool_controller) = register_tool_jobs_tools(
+  3112	            &tool_registry,
+  3113	            jobs_service.clone(),
+  3114	            dsh_jobs_tool_jobs::units::u037b::Config::default().resolve(),
+  3115	        )?;
+  3116	        let file_registrations = register_native_file_tools(&tool_registry, &cwd)?;
+  3117	        let legacy_runtime = match &options.legacy_tools {
+  3118	            Some(tooling) => {
+  3119	                Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
+  3120	            }
+  3121	            None => None,
+backend sha256 fleet44 vs fleet45
+2675a9d bea8ce734a03250f99bf9beefcdb594a44bef7ab15066b5989d279fdde7d5800
+94dca89 bea8ce734a03250f99bf9beefcdb594a44bef7ab15066b5989d279fdde7d5800

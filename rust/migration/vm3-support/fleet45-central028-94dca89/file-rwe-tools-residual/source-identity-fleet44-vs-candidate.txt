@@ -1,0 +1,28 @@
+rust/apps/web/src/backend.rs
+  fleet44=bea8ce734a03250f99bf9beefcdb594a44bef7ab15066b5989d279fdde7d5800
+  candidate=bea8ce734a03250f99bf9beefcdb594a44bef7ab15066b5989d279fdde7d5800
+  identical=true
+rust/crates/fs/tool-fs/src/units/u107a/mod.rs
+  fleet44=b51c8085d7ade96d0cace023805fb769f3703a852ce8742567014bd8d97c9104
+  candidate=b51c8085d7ade96d0cace023805fb769f3703a852ce8742567014bd8d97c9104
+  identical=true
+rust/crates/fs/tool-fs/src/units/u107a/window.rs
+  fleet44=ba773c056ecbc0d0a5f2c086ac6d9a4841ce5e61f8dd95a39cdedd607144fb41
+  candidate=ba773c056ecbc0d0a5f2c086ac6d9a4841ce5e61f8dd95a39cdedd607144fb41
+  identical=true
+rust/crates/fs/tool-fs/src/units/u107a/text.rs
+  fleet44=4dabfd59342cc832c6aab844ccf0eae64b63303d07da9d6b3cb7abaebac1631a
+  candidate=4dabfd59342cc832c6aab844ccf0eae64b63303d07da9d6b3cb7abaebac1631a
+  identical=true
+rust/crates/fs/fs-local/src/local.rs
+  fleet44=de38ef07b5040216e3e7982eeea92abedcff631215d1c937c979b866c1541940
+  candidate=de38ef07b5040216e3e7982eeea92abedcff631215d1c937c979b866c1541940
+  identical=true
+rust/crates/client/ui-tool/src/units/u127a/cards.rs
+  fleet44=f409840fb613068b5479e7662b700ef739ccce48e939b9179b97260c6c840ded
+  candidate=f409840fb613068b5479e7662b700ef739ccce48e939b9179b97260c6c840ded
+  identical=true
+rust/crates/api/session-controller/src/units/u002/composer.rs
+  fleet44=9bd209733edb9dfd7440701f615a2f73d669f5b9c69c537a216b927f44558ade
+  candidate=9bd209733edb9dfd7440701f615a2f73d669f5b9c69c537a216b927f44558ade
+  identical=true

@@ -1,0 +1,17 @@
+# Commands used for fleet45 choose-workspace-picker validation (all read-only against product repos)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/choose-workspace-picker
+cat /Users/devin/dsh-fleet45-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+stat -f '%N %m %Sm %z' /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+cd /Users/devin/repos/deepseek-harness-gpui && git cat-file -t 94dca89161d346718661593dcac0d0b06be36273
+cd /Users/devin/repos/deepseek-harness-gpui && git show 94dca89161d346718661593dcac0d0b06be36273:<path> > /tmp/fleet45-picker-src/<extracted-file>  # repeated only for picker-relevant Rust sources listed in excerpts/
+cd /Users/devin/repos/deepseek-harness && git rev-parse HEAD  # 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+cd /Users/devin/repos/deepseek-harness-gpui && git diff --name-status 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/crates/client/ui-workspace/src/units/u163a/view.rs rust/crates/ui-prelude/src/navigation.rs rust/crates/ui-prelude/src/panel.rs rust/crates/ui-prelude/src/composer_view.rs rust/crates/client/ui-core/src/workspace/text_search.rs rust/crates/client/ui-conversation/src/units/u117c/hero.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git diff --stat 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-core/src/states.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git diff -U0 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs | grep -E 'workspace_picker|WorkspacePicker|hero-workspace|agent_preset' || true
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/choose-workspace-picker/runtime_validate.py
+# No product source edits, no commits, no cargo builds, no dependency installs, no broad test suite.
+cd /Users/devin/repos/deepseek-harness && node --import tsx/esm /tmp/check-one-search.ts
+python3 /tmp/compare-search.py
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n 'workspace_display_title' 94dca89161d346718661593dcac0d0b06be36273 -- 'rust/**/*.rs'
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n 'derive_workspace_picker' 94dca89161d346718661593dcac0d0b06be36273 -- 'rust/**/*.rs'

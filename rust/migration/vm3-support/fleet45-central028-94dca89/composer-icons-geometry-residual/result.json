@@ -1,0 +1,244 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/composer-icons-geometry-residual",
+  "artifact_files": [
+    {
+      "bytes": 497,
+      "path": "binary-verification.json",
+      "sha256": "a3d09f100930b27ae25a140c111b25daee030fc62fc4742847cfa44e10d4b846"
+    },
+    {
+      "bytes": 4818,
+      "path": "commands.txt",
+      "sha256": "0fc0af4adb1aa10df85a3977b24b2855b72ddbfd439871986b9293ae2e639892"
+    },
+    {
+      "bytes": 14934,
+      "path": "corroborating-crops/oracle-hero-composer-crop.png",
+      "sha256": "7ae419a3c34effac951dd8d63b574435690ab33f3e3c67e039e96e565f810d11"
+    },
+    {
+      "bytes": 18290,
+      "path": "corroborating-crops/oracle-hero-control-row-crop.png",
+      "sha256": "24634a89a6f7d06b0f7ca35a7c2d72746621b92417c3ea2853dbc22b77c86446"
+    },
+    {
+      "bytes": 10975,
+      "path": "corroborating-crops/oracle-hero-workspace-row-crop.png",
+      "sha256": "c1eb0dc7f784f8a6b7ec7fb7a6f624339f21404c21780a6f8a501d2858838709"
+    },
+    {
+      "bytes": 11693,
+      "path": "corroborating-crops/workspace-relaunch-active-composer-crop.png",
+      "sha256": "ab55dd2591479f2bca9dd01bab8e32d0240426db18f0475c4f12159d22a4aa06"
+    },
+    {
+      "bytes": 17496,
+      "path": "corroborating-crops/workspace-relaunch-hero-composer-crop.png",
+      "sha256": "4cddab73d0209fee26495cfe8043081db43de4185b8d5d4ea9d0a8489763c33f"
+    },
+    {
+      "bytes": 1842,
+      "path": "corroborating-runtime-provenance.json",
+      "sha256": "0a9de6ba0ddf40ae79550f132b708e1b02d6e2ba526cd2f2a0b5cb795a029ecb"
+    },
+    {
+      "bytes": 15671,
+      "path": "evidence.md",
+      "sha256": "38570be4e0f6b71cf17b9a5af504c91385276e2f4878ad8da8c5053fcfadc5b4"
+    },
+    {
+      "bytes": 3307,
+      "path": "excerpts/candidate-icons-stop.txt",
+      "sha256": "65e5225441f0164496ce671aae08cbcb8d1886ca924c2b55825c7b3d3b897a6c"
+    },
+    {
+      "bytes": 22635,
+      "path": "excerpts/candidate-input_bar.txt",
+      "sha256": "cb8a1a3bdf0f5a0003b7c56c8bc3375d4fc6489da53fbcf896544568612ea810"
+    },
+    {
+      "bytes": 1685,
+      "path": "excerpts/candidate-layout-width.txt",
+      "sha256": "c7e5d2b3ce5ed666f05787a2755ed452494f9db097bccadf1be2b01938e0cfa9"
+    },
+    {
+      "bytes": 3456,
+      "path": "excerpts/candidate-main-permission-model.txt",
+      "sha256": "3dfdd9c42f96b3b793ec650ffec72645ae760a2d572af4b9e2f057eef8422cf9"
+    },
+    {
+      "bytes": 11228,
+      "path": "excerpts/candidate-main-slots.txt",
+      "sha256": "2d608dd77ec363ceeb66a84f679210194769ebf0710b2e6eba8aac2fa008ba83"
+    },
+    {
+      "bytes": 2689,
+      "path": "excerpts/candidate-model-icon-renderer.txt",
+      "sha256": "2acae63de0617136cb6d2fe41561f2c576788696cc48538bd0b506e5c6b2d505"
+    },
+    {
+      "bytes": 6461,
+      "path": "excerpts/candidate-model_picker.txt",
+      "sha256": "a45423f5cd5641f69e23349ef0f391ca4bd09fd31bb1856d38b1354216f2f095"
+    },
+    {
+      "bytes": 2813,
+      "path": "excerpts/candidate-permission-view.txt",
+      "sha256": "e95f13764c985ac19bc7e875e3d0c9d01e05f3d27331ee279ac8256458bb3e6b"
+    },
+    {
+      "bytes": 2429,
+      "path": "excerpts/candidate-skeleton-control-row.txt",
+      "sha256": "4a8df7b91c8bd93cf9af382082dd12eb5ecb36acb1ef69fe563ae1372faf7609"
+    },
+    {
+      "bytes": 421,
+      "path": "excerpts/candidate-width-model.txt",
+      "sha256": "faa7063dbef6121c3326cd4ec50062ce83098a6e6f52b2187ed744b063330a85"
+    },
+    {
+      "bytes": 3680,
+      "path": "excerpts/oracle-hero-and-control-row.txt",
+      "sha256": "9135be287886c8f9c366a8edf88c948fdb2ea6efae7bf7886f454a613854c3b6"
+    },
+    {
+      "bytes": 18406,
+      "path": "excerpts/oracle-inputbar.txt",
+      "sha256": "5cae7e7ad859a962cafddade02a5f4479429b43a48a8d3b87fc3552ee428b2d9"
+    },
+    {
+      "bytes": 3588,
+      "path": "excerpts/oracle-permission-model.txt",
+      "sha256": "bac6a94529edc0a661ab3dc8674285df79b2d3d5ecc20a5c3f2124e0cfb97e12"
+    },
+    {
+      "bytes": 442,
+      "path": "fleet44-to-fleet45-relevant-diff.txt",
+      "sha256": "3625909023c16aaf48b1e490b651a2a2ae882ad4f1953061be0e89d2612b822a"
+    },
+    {
+      "bytes": 2974,
+      "path": "macgui.py",
+      "sha256": "fa42358b2c42bfccf74c78973fa9dfc9b15eb98cc031a5b21a2e8e76d76ead2d"
+    },
+    {
+      "bytes": 91304,
+      "path": "oracle-hero-composer-4b399c39.png",
+      "sha256": "0e08ca6feeda2990586e10bbcbbd698565edd0ca0c3d39512c770b6bb28bb909"
+    },
+    {
+      "bytes": 11990,
+      "path": "pass-fail-matrix.csv",
+      "sha256": "03a9b014409eeb438ee901365f7255d4330e002aede10e70f3c6ee2775aac3e2"
+    },
+    {
+      "bytes": 0,
+      "path": "runtime-probe.stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 0,
+      "path": "runtime-probe.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 1326,
+      "path": "runtime-results.json",
+      "sha256": "81b47bedd752d2e7c8a6233103f7e2e6ade9487d887e6ef48a7e115ee5a1110f"
+    },
+    {
+      "bytes": 11537,
+      "path": "runtime_probe.py",
+      "sha256": "13a6f8554e7bb2002f0963648cd83c53556ce55349edaf38ba99e8b165d41ebe"
+    },
+    {
+      "bytes": 1646,
+      "path": "seed-settings.json",
+      "sha256": "bf34f16bb24843aa47a6b9bb802d694bb23385903e1cf0e379543364daa16bb9"
+    },
+    {
+      "bytes": 19387,
+      "path": "static-matrix.json",
+      "sha256": "e6a51d4d778b5c2295a689d551bb5d327f03a40c52c69a060b102ede69be61a1"
+    },
+    {
+      "bytes": 196,
+      "path": "static-validate.log",
+      "sha256": "4cbbc7576a32c1d485269799e01e0bb29ecdc74b0830992f8ed3b1f3e4f04127"
+    },
+    {
+      "bytes": 22439,
+      "path": "validate_static.py",
+      "sha256": "55ef3dab0be459e92af1c5688a2d14d84076a4bb88d572baeaf30b1affcb8767"
+    }
+  ],
+  "binary": {
+    "built_at": "2026-11-29T06:01:22.763363+00:00",
+    "manifest_candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+    "mtime_utc": "2026-11-29T06:01:22.634499Z",
+    "path": "/Users/devin/dsh-fleet45-runtime/dsh-gpui",
+    "sha256": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f",
+    "sha256_matches": true
+  },
+  "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+  "binary_sha256": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f",
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "central_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "defect_count": 11,
+  "defect_ids": [
+    "defect-sending-progress-cursor-residual",
+    "defect-spinner-reduced-motion-residual",
+    "defect-compact-row-gap-container-residual",
+    "defect-empty-hero-dock-height",
+    "defect-claim-hint-placement",
+    "defect-plan-seat-unwired",
+    "defect-hero-agent-preset-row-split",
+    "defect-control-row-model-compaction-not-driven",
+    "defect-permission-compact-hardcoded-off",
+    "defect-model-trigger-icon-seat-blank-always-present",
+    "defect-stop-glyph-wrong-asset"
+  ],
+  "evidence": {
+    "commands": "commands.txt",
+    "corroborating_runtime": "corroborating-runtime-provenance.json",
+    "csv_matrix": "pass-fail-matrix.csv",
+    "evidence_md": "evidence.md",
+    "oracle_screenshot_sha256": "0e08ca6feeda2990586e10bbcbbd698565edd0ca0c3d39512c770b6bb28bb909",
+    "runtime_results": "runtime-results.json",
+    "static_matrix": "static-matrix.json"
+  },
+  "fixed_key_fleet44_defects": [
+    "fixed-model-seat-wiring",
+    "fixed-primary-fill-token",
+    "fixed-disabled-opacity",
+    "fixed-continue-icon-scale",
+    "fixed-toolbar-layout-algorithm",
+    "fixed-input-scrollport-cap",
+    "fixed-accessory-row-renderer",
+    "fixed-activity-expanded-layout",
+    "fixed-notice-width-alignment",
+    "fixed-placeholder-clamp-and-color"
+  ],
+  "fleet44_counts": {
+    "fixed": 10,
+    "new": 2,
+    "residual": 8,
+    "residual_changed": 1,
+    "unchanged_pass": 3
+  },
+  "generated_at": "2026-11-29T06:19:03.054808Z",
+  "headline": "FAIL: exact-candidate static comparison finds 11 residual/changed/new composer icon, geometry, compaction, model, mode-row, hint, and stop-glyph defects; central028 fixed model-seat wiring, but runtime corroboration also exposes a blank unconditional model-icon seat.",
+  "integrated_central_short": "028c2cb85",
+  "lane": "composer-icons-geometry-residual",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_count": 13,
+  "runtime": {
+    "blocking_lock_owner_at_termination": "tool-rows-residual pid 36164",
+    "corroborating_exact_binary_runtime": "workspace-relaunch-autoselect lane, launch 2026-11-29T06:09:44.369639Z, screenshots represented by crops and hashes in corroborating-runtime-provenance.json",
+    "own_probe_status": "blocked-before-launch",
+    "own_process_launched": false,
+    "terminated_at": "2026-11-29T06:18:37.489340Z"
+  },
+  "status": "fail",
+  "summary": "FAIL at exact candidate 94dca89161d346718661593dcac0d0b06be36273. The fleet44 model-seat wiring defect is fixed and exact-binary corroborating screenshots show Select model. However 11 defects remain/newly emerged: progress cursor, reduced-motion spinner, compact-gap width basis, empty hero dock strip, claim-hint placement, unwired plan seat, split hero agent-preset row, undriven control-row/model compaction, hardcoded-off permission compaction, always-present blank/invalid model icon seat, and wrong generic stop glyph. Own runtime launch was blocked by another lane continuously holding the mandated lock; this lane did not steal it or launch a process, and used exact-candidate fleet45 runtime corroboration plus exact-object static evidence."
+}

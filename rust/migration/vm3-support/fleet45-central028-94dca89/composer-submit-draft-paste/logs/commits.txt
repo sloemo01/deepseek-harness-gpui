@@ -1,0 +1,15 @@
+gpui candidate:
+94dca89161d346718661593dcac0d0b06be36273
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 028c2cb85b1ba5c96cf2d330b1a6189f4fbe397d
+Sat Nov 28 21:51:08 2026 -0800
+Merge remote-tracking branch 'origin/gpui-rust-rewrite' into vm3rem27/central7ee3-integration-validation
+fleet44 baseline:
+2675a9da7b56bebc9de1c7531ad02a036ac1b2b1
+Sat Nov 28 21:19:30 2026 -0800
+Fix central26 integration compile validation
+oracle:
+4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+Sun Nov 22 16:50:28 2026 +0800
+Merge pull request #8961 from deepseek-harness/worktree-release-dsh-0.2.3-alpha.2
+mutable heads (not used for Rust candidate source):
+57a22bc1c9747bb065bf72aa8a7435697f503641

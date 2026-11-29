@@ -1,0 +1,32 @@
+{"action": "probe_started", "pid": 48204, "utc": "2026-11-29T06:18:05.693213Z"}
+{"action": "lock_busy", "owner": "lane=tool-rows-residual\npid=36164\nacquired=2026-11-29T06:12:59.135621Z\n", "utc": "2026-11-29T06:18:05.693642Z"}
+{"action": "lock_busy", "owner": "lane=runtime-smoke-version-preview\npid=47474\nacquired=2026-11-29T06:18:50.573090Z\n", "utc": "2026-11-29T06:18:50.636347Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual\npid=43742\nacquired_at=2026-11-29T06:19:04.659331Z\n", "utc": "2026-11-29T06:19:04.741986Z"}
+{"action": "lock_acquired", "pid": 48204, "utc": "2026-11-29T06:19:37.589057Z"}
+{"action": "live_model_backend_note", "note": "native backend hard-codes the NVIDIA NIM composition; NVIDIA_NIM_API_KEY is inherited only from the validation process environment and is never written to artifacts", "utc": "2026-11-29T06:19:37.617747Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet45-runtime/dsh-gpui", "binary_built_at": "2026-11-29T06:01:22.763363+00:00", "pid": 49165, "utc": "2026-11-29T06:19:37.620222Z"}
+{"action": "activate", "pid": 49165, "utc": "2026-11-29T06:19:38.788513Z"}
+{"action": "backend_ready", "exit": null, "ready": true, "utc": "2026-11-29T06:19:38.788763Z"}
+{"action": "screenshot", "bytes": 75654, "captured_at": "2026-11-29T06:19:39.766222Z", "file": "screenshots/00-backend-ready.png", "sha256": "fe2375f0cbd50d72763c747820b9a4dbd6a1d51eaa6b569ae58075fbd29163ed", "utc": "2026-11-29T06:19:39.766396Z", "window_id": "429"}
+{"action": "key", "code": 45, "mods": ["command down"], "utc": "2026-11-29T06:19:40.023764Z"}
+{"action": "screenshot", "bytes": 75654, "captured_at": "2026-11-29T06:19:42.609836Z", "file": "screenshots/01-composer-ready.png", "sha256": "fe2375f0cbd50d72763c747820b9a4dbd6a1d51eaa6b569ae58075fbd29163ed", "utc": "2026-11-29T06:19:42.609962Z", "window_id": "429"}
+{"action": "window_metrics", "h": 820, "raw": "(160, 190, 1280, 820)", "utc": "2026-11-29T06:19:42.819228Z", "w": 1280, "x": 160, "y": 190}
+{"action": "click", "name": "composer-center-input-activation", "utc": "2026-11-29T06:19:42.838117Z", "x": 864.0, "y": 899.3}
+{"action": "click", "name": "composer-center-input-focus", "utc": "2026-11-29T06:19:43.209746Z", "x": 864.0, "y": 899.3}
+{"action": "paste_prompt", "text": "Think briefly in distinct paragraphs, then count from 1 to 40 with one number per line. Do not use tools.", "utc": "2026-11-29T06:19:43.633796Z"}
+{"action": "key", "code": 9, "mods": ["command down"], "utc": "2026-11-29T06:19:43.633931Z"}
+{"action": "screenshot", "bytes": 75654, "captured_at": "2026-11-29T06:19:44.411041Z", "file": "screenshots/02-prompt-pasted.png", "sha256": "fe2375f0cbd50d72763c747820b9a4dbd6a1d51eaa6b569ae58075fbd29163ed", "utc": "2026-11-29T06:19:44.411183Z", "window_id": "429"}
+{"action": "key", "code": 36, "mods": [], "utc": "2026-11-29T06:19:44.411345Z"}
+{"action": "submit_enter", "utc": "2026-11-29T06:19:44.508248Z"}
+{"action": "screenshot", "bytes": 75654, "captured_at": "2026-11-29T06:19:46.506917Z", "file": "screenshots/10-reasoning-early.png", "sha256": "fe2375f0cbd50d72763c747820b9a4dbd6a1d51eaa6b569ae58075fbd29163ed", "utc": "2026-11-29T06:19:46.507036Z", "window_id": "429"}
+{"action": "screenshot", "bytes": 75654, "captured_at": "2026-11-29T06:19:48.501828Z", "file": "screenshots/11-reasoning-mid.png", "sha256": "fe2375f0cbd50d72763c747820b9a4dbd6a1d51eaa6b569ae58075fbd29163ed", "utc": "2026-11-29T06:19:48.501945Z", "window_id": "429"}
+{"action": "screenshot", "bytes": 75654, "captured_at": "2026-11-29T06:19:49.989715Z", "file": "screenshots/12-reasoning-late-or-transition.png", "sha256": "fe2375f0cbd50d72763c747820b9a4dbd6a1d51eaa6b569ae58075fbd29163ed", "utc": "2026-11-29T06:19:49.989861Z", "window_id": "429"}
+{"action": "screenshot", "bytes": 75654, "captured_at": "2026-11-29T06:19:50.265986Z", "file": "screenshots/20-running-rapid-a.png", "sha256": "fe2375f0cbd50d72763c747820b9a4dbd6a1d51eaa6b569ae58075fbd29163ed", "utc": "2026-11-29T06:19:50.266122Z", "window_id": "429"}
+{"action": "screenshot", "bytes": 75654, "captured_at": "2026-11-29T06:19:50.834410Z", "file": "screenshots/21-running-rapid-b.png", "sha256": "fe2375f0cbd50d72763c747820b9a4dbd6a1d51eaa6b569ae58075fbd29163ed", "utc": "2026-11-29T06:19:50.834512Z", "window_id": "429"}
+{"action": "screenshot", "bytes": 75654, "captured_at": "2026-11-29T06:19:51.392793Z", "file": "screenshots/22-running-rapid-c.png", "sha256": "fe2375f0cbd50d72763c747820b9a4dbd6a1d51eaa6b569ae58075fbd29163ed", "utc": "2026-11-29T06:19:51.392942Z", "window_id": "429"}
+{"action": "screenshot", "bytes": 75654, "captured_at": "2026-11-29T06:19:53.882038Z", "file": "screenshots/23-content-streaming.png", "sha256": "fe2375f0cbd50d72763c747820b9a4dbd6a1d51eaa6b569ae58075fbd29163ed", "utc": "2026-11-29T06:19:53.882157Z", "window_id": "429"}
+{"action": "screenshot", "bytes": 75654, "captured_at": "2026-11-29T06:20:02.277173Z", "file": "screenshots/30-settled-or-late.png", "sha256": "fe2375f0cbd50d72763c747820b9a4dbd6a1d51eaa6b569ae58075fbd29163ed", "utc": "2026-11-29T06:20:02.277331Z", "window_id": "429"}
+{"action": "session_summary", "contains_probe_prompt": false, "copied_raw": true, "event_count": 1, "raw_contains_reasoning": false, "utc": "2026-11-29T06:20:02.281800Z"}
+{"action": "finish_begin", "pid": 49165, "utc": "2026-11-29T06:20:02.281866Z"}
+{"action": "finish", "exit": 0, "runtime_state_removed": true, "utc": "2026-11-29T06:20:03.698022Z"}
+{"action": "lock_released", "utc": "2026-11-29T06:20:03.698305Z"}

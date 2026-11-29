@@ -1,0 +1,101 @@
+{
+  "created_at": "2026-11-29T06:06:05.586338+00:00",
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "fleet44_candidate_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "mechanical_diff": {
+    "changed_file_count": 41,
+    "relevant_host_client_files": {
+      "rust/apps/web/src/backend.rs": {
+        "fleet44_blob": "446fd87ab2ab39a06a3d108bdeabfb78cf9fe3cd",
+        "candidate_blob": "446fd87ab2ab39a06a3d108bdeabfb78cf9fe3cd",
+        "unchanged_since_fleet44": true
+      },
+      "rust/apps/dsh-gpui/src/remote.rs": {
+        "fleet44_blob": "5a11fb941f034f9fa87e35208d4d713f7d5a5153",
+        "candidate_blob": "5a11fb941f034f9fa87e35208d4d713f7d5a5153",
+        "unchanged_since_fleet44": true
+      },
+      "rust/crates/api/session-controller/src/units/u003/manager.rs": {
+        "fleet44_blob": "6af03d530d48981d6ece57955ade0fb78735581e",
+        "candidate_blob": "6af03d530d48981d6ece57955ade0fb78735581e",
+        "unchanged_since_fleet44": true
+      },
+      "rust/crates/api/session-controller/src/units/u003/projections.rs": {
+        "fleet44_blob": "967b396876b11776f4b28af6c727dae551068299",
+        "candidate_blob": "967b396876b11776f4b28af6c727dae551068299",
+        "unchanged_since_fleet44": true
+      },
+      "rust/crates/session/session-projection/src/integration.rs": {
+        "fleet44_blob": "248b01b00adee168acc91c29b19262647ad2f63d",
+        "candidate_blob": "248b01b00adee168acc91c29b19262647ad2f63d",
+        "unchanged_since_fleet44": true
+      },
+      "rust/crates/session/session-projection/src/units/u038a/mod.rs": {
+        "fleet44_blob": "fdb14ef9112ef6064c42b0c7f4c06d9026f41c18",
+        "candidate_blob": "fdb14ef9112ef6064c42b0c7f4c06d9026f41c18",
+        "unchanged_since_fleet44": true
+      },
+      "rust/crates/core/session/src/units/u023a/mod.rs": {
+        "fleet44_blob": "a9f20185e0aa80011dd367f27ec63adca8614cd8",
+        "candidate_blob": "a9f20185e0aa80011dd367f27ec63adca8614cd8",
+        "unchanged_since_fleet44": true
+      }
+    },
+    "central028_changed_title_ui_files": [
+      "rust/crates/client/store/src/cell.rs",
+      "rust/crates/client/ui-workspace/src/units/u163a/controller.rs",
+      "rust/crates/client/ui-workspace/src/units/u163a/mod.rs",
+      "rust/crates/client/ui-workspace/src/units/u163a/title_projection.rs"
+    ],
+    "new_title_projection_definitions_non_test_use_count": 0,
+    "new_title_projection_definitions_non_test_uses": []
+  },
+  "facts": {
+    "follow_duplicate_append_path": {
+      "observer_installed_before_append": "rust/apps/web/src/backend.rs:3484; observer forwarding at 3426-3441; core invokes observers per committed event at rust/crates/core/session/src/units/u023a/mod.rs:759-763",
+      "manual_rebroadcast_after_append": "rust/apps/web/src/backend.rs:3518-3522",
+      "immutable_cursor_no_gap_detection": "rust/apps/web/src/backend.rs:4876-4879 captures cursor; 4956-4960 only tests event.seq <= cursor and never advances or detects skipped seqs"
+    },
+    "projection_token_aliasing": {
+      "live_allocator_starts_at_one": "rust/crates/session/session-projection/src/integration.rs:146-165,235-253",
+      "backend_allocator_starts_at_one": "rust/apps/web/src/backend.rs:3173-3175,3309-3324",
+      "registry_key_is_decimal_token": "rust/crates/session/session-projection/src/units/u038a/mod.rs:1278-1304",
+      "control_publication_uses_only_backend_token_map": "rust/apps/web/src/backend.rs:3040-3066",
+      "production_live_attachment": "rust/crates/session/session-persistence/src/runtime.rs:372-389,404-413 calls attach_retained; rust/crates/session/session-projection/src/integration.rs:261-274 retains live facade attachments"
+    },
+    "native_follow_reconnect": {
+      "single_follow_task": "rust/apps/dsh-gpui/src/remote.rs:866-884",
+      "carrier_disconnect_returns_error": "rust/apps/dsh-gpui/src/remote.rs:853-855",
+      "fresh_restart_channel_fixed": "rust/apps/dsh-gpui/src/remote.rs:896-925",
+      "stored_failed_listener_never_invoked": "field stored at remote.rs:676,687-695; grep lines show no invocation/call of self.failed after construction"
+    },
+    "native_control_reconnect_deadlock": {
+      "outer_reconnect_generation": "rust/apps/dsh-gpui/src/remote.rs:1783-1793",
+      "handle_connected_before_baseline": "rust/apps/dsh-gpui/src/remote.rs:1897-1900",
+      "manager_plain_mutex": "rust/crates/api/session-controller/src/units/u003/manager.rs:136-147",
+      "listener_reenters_manager_lock": "rust/crates/api/session-controller/src/units/u003/manager.rs:398-437",
+      "handle_connected_holds_lock_while_store_clear": "rust/crates/api/session-controller/src/units/u003/manager.rs:898-926",
+      "clear_invokes_listeners_synchronously": "rust/crates/api/session-controller/src/units/u003/projections.rs:235-258"
+    },
+    "title_projection_registration": {
+      "backend_registers_ready_units_only": "rust/apps/web/src/backend.rs:3033-3039",
+      "ready_units_do_not_include_title": "rust/crates/session/session-projection/src/integration.rs:203-224",
+      "new_client_workspace_title_units_exist": "rust/crates/client/ui-workspace/src/units/u163a/title_projection.rs:47-109",
+      "new_client_workspace_title_units_registered_nowhere": "git grep at exact candidate found no non-test/non-definition use of session_title_projection_definitions",
+      "workspace_adapter_reads_projected_title_as_fallback": "rust/crates/client/ui-workspace/src/units/u163a/controller.rs:105-111; rust/crates/client/ui-workspace/src/units/u163a/title_projection.rs:111-130",
+      "app_boot_also_registers_ready_units_only": "rust/crates/boot/app-boot/src/units/u093a/factories.rs:1008-1016",
+      "service_expects_titleinput_integration": "rust/crates/session/session-title/src/units/u037c/mod.rs:745-754 says the integration layer maintains titleInput; until then service scans events"
+    },
+    "rename_owner_bypass": {
+      "dispatcher_binds_direct_backend_method": "rust/apps/web/src/backend.rs:5429-5437",
+      "backend_direct_raw_append": "rust/apps/web/src/backend.rs:4561-4578",
+      "oracle_shaped_command_exists_but_not_used": "rust/crates/api/session-controller/src/units/u002/commands.rs:416-435",
+      "composition_titles_none": "rust/crates/api/session-controller/src/units/u002/composition.rs:629"
+    },
+    "fixed_paths": {
+      "control_events_multiplexed_and_handle_connected": "rust/apps/dsh-gpui/src/remote.rs:1871-1900,1938-1951",
+      "session_events_unary_registered": "rust/apps/web/src/backend.rs:5449-5458; rust/apps/dsh/src/desktop_remote.rs:709-724,2032-2044"
+    }
+  }
+}

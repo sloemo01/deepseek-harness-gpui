@@ -1,0 +1,68 @@
+  1028	    Settling,
+  1029	    Active,
+  1030	}
+  1031	
+  1032	/// Port of `conversationPhase` plus the hero/settling decision in the
+  1033	/// TypeScript `ConversationMainPanel`. Catalog blank evidence stands in for
+  1034	/// the blank state the oracle's lazily materialized Session object already
+  1035	/// carries before its open round-trip settles.
+  1036	#[allow(clippy::too_many_arguments)]
+  1037	fn conversation_shell_phase(
+  1038	    session_present: bool,
+  1039	    live_session_blank: Option<bool>,
+  1040	    live_awaiting_first_turn: Option<bool>,
+  1041	    live_prompt_attempted: Option<bool>,
+  1042	    live_running: bool,
+  1043	    live_open_state: Option<api::OpenState>,
+  1044	    binding_pending: bool,
+  1045	    selected_session_blank: Option<bool>,
+  1046	    conversation_active: bool,
+  1047	) -> ConversationShellPhase {
+  1048	    if !session_present {
+  1049	        return ConversationShellPhase::Hero;
+  1050	    }
+  1051	    let blank = live_session_blank.or(selected_session_blank);
+  1052	    let nonblank_active = blank == Some(false) && live_awaiting_first_turn != Some(true);
+  1053	    let active = conversation_active || live_running || nonblank_active;
+  1054	    let shell_blank = !active && live_prompt_attempted != Some(true);
+  1055	    if !shell_blank {
+  1056	        return ConversationShellPhase::Active;
+  1057	    }
+  1058	    // A reference starts opening as soon as it is retained. Before the native
+  1059	    // binding is installed there is no live open state, which is the same
+  1060	    // replay-settling window rather than evidence of a blank home session.
+  1061	    let loading = binding_pending || live_open_state == Some(api::OpenState::Loading);
+  1062	    if loading && selected_session_blank != Some(true) {
+  1063	        return ConversationShellPhase::Settling;
+  1064	    }
+  1065	    if live_open_state == Some(api::OpenState::Open) || selected_session_blank == Some(true) {
+  1066	        ConversationShellPhase::Hero
+  1067	    } else {
+  1068	        ConversationShellPhase::Active
+  1069	    }
+  1070	}
+  1071	
+  1072	fn composer_placeholder_mode(
+  1073	    session_present: bool,
+  1074	    live_session_blank: Option<bool>,
+  1075	    live_open_state: Option<api::OpenState>,
+  1076	    selected_session_blank: Option<bool>,
+  1077	    transcript_has_rows: bool,
+  1078	) -> ComposerPlaceholderMode {
+  1079	    if transcript_has_rows
+  1080	        || live_session_blank == Some(false)
+  1081	        || selected_session_blank == Some(false)
+  1082	    {
+  1083	        return ComposerPlaceholderMode::Session;
+  1084	    }
+  1085	    if !session_present
+  1086	        || selected_session_blank == Some(true)
+  1087	        || (live_session_blank == Some(true) && live_open_state == Some(api::OpenState::Open))
+  1088	    {
+  1089	        ComposerPlaceholderMode::Hero
+  1090	    } else {
+  1091	        // An existing Session whose blankness is still unknown is settling,
+  1092	        // not a hero. The oracle keeps hero copy out of that loading state.
+  1093	        ComposerPlaceholderMode::Session
+  1094	    }
+  1095	}

@@ -1,0 +1,18 @@
+2026-11-29T06:03:45Z initial lock check
+2026-11-29T06:03:45Z lock exists; inspecting owner
+lane=commands-goal-plan-permission-residual
+pid=8521
+acquired_at=2026-11-29T06:02:06Z
+2026-11-29T06:03:45Z owner pid=8521 is dead/missing; removing stale lock
+2026-11-29T06:03:45Z acquired after stale cleanup oldpid=8521
+2026-11-29T06:03:45Z owner written pid=29045
+lane=prompt-error-cancel-surface
+pid=29045
+acquired_at=2026-11-29T06:03:45Z
+2026-11-29T06:10:10Z final lock observation before terminating waiter
+lane=sync-session-multiclient-residual
+pid=4795
+acquired=2026-11-29T06:10:02Z
+  PID STAT ELAPSED COMMAND
+ 4795 SNs    00:28 /bin/bash /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/sync-session-multiclient-residual/run-runtime-with-lock.sh
+2026-11-29T06:10:10Z waiter terminated before acquisition; no dsh/dsh-gpui/app process launched by this lane

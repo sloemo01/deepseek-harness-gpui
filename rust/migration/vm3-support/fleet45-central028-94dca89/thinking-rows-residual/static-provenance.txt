@@ -1,0 +1,7 @@
+candidate_commit=94dca89161d346718661593dcac0d0b06be36273
+candidate_log_merge_subject=Merge remote-tracking branch 'origin/gpui-rust-rewrite' into vm3rem27/central7ee3-integration-validation
+oracle_commit=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+oracle_relevant_files_status=clean (git status --short produced no output for every oracle file cited)
+candidate_source_access=git show 94dca89161d346718661593dcac0d0b06be36273:<path>; parent checkout branch never switched
+fleet44_baseline=2675a9da7b56bebc9de1c7531ad02a036ac1b2b1, used only as prior-defect inventory and mechanically diffed
+relevant_source_hash_comparison=ui-chat transcript/reasoning/running/turn_process, ui-primitives controls, and ui-core format are byte-identical to fleet44; main.rs differs only by the recorded +166-line model-picker/composer-slot diff

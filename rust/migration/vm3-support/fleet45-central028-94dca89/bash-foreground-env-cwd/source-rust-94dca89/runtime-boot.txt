@@ -1,0 +1,22 @@
+# exact candidate 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh/src/runtime_boot.rs
+--- lines 447,455
+   447	    let node = std::env::var_os("DSH_NODE_EXECUTABLE")
+   448	        .filter(|value| !value.is_empty())
+   449	        .map(PathBuf::from)
+   450	        .unwrap_or_else(|| PathBuf::from("node"));
+   451	    let output = Command::new(&node)
+   452	        .arg(&script_path)
+   453	        .arg(&config_path)
+   454	        .output()
+   455	        .with_context(|| format!("spawn {}", node.display()))?;
+--- lines 1018,1027
+  1018	fn bridge_with_loader(loader: Option<&Path>) -> Arc<NodeJsBridge> {
+  1019	    let mut config = NodeJsBridgeConfig::default();
+  1020	    if let Some(node) = std::env::var_os("DSH_NODE_EXECUTABLE").filter(|value| !value.is_empty()) {
+  1021	        config.node_bin = PathBuf::from(node);
+  1022	    }
+  1023	    if let Some(loader) = loader {
+  1024	        config.node_args.push("--experimental-loader".into());
+  1025	        config.node_args.push(loader.to_string_lossy().into_owned());
+  1026	    }
+  1027	    Arc::new(NodeJsBridge::new(config))

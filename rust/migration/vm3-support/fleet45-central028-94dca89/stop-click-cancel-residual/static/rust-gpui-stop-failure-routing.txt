@@ -1,0 +1,222 @@
+# rust/apps/dsh-gpui/src/main.rs @ 94dca89161d346718661593dcac0d0b06be36273
+--- lines 13497,13545
+ 13497	    fn cancel_active_session(&mut self, generation: u64, cx: &mut Context<Self>) {
+ 13498	        let Some(session) = self.runtime.read(cx).session.clone() else {
+ 13499	            stop_trace("cancel dropped: no installed session");
+ 13500	            return;
+ 13501	        };
+ 13502	        if !self.runtime.read(cx).owns_session_generation(generation) {
+ 13503	            stop_trace(format!(
+ 13504	                "cancel dropped: stale generation={generation} current={}",
+ 13505	                self.runtime.read(cx).session_generation
+ 13506	            ));
+ 13507	            return;
+ 13508	        }
+ 13509	        stop_trace(format!("invoking session.cancel generation={generation}"));
+ 13510	        let (done_tx, done_rx) = tokio::sync::oneshot::channel();
+ 13511	        self.runtime_handle.spawn(async move {
+ 13512	            let _ = done_tx.send(session.cancel().await);
+ 13513	        });
+ 13514	        let runtime_entity = self.runtime.clone();
+ 13515	        cx.spawn(async move |_, cx| {
+ 13516	            let outcome = done_rx.await;
+ 13517	            let _ = runtime_entity.update(cx, |runtime, cx| {
+ 13518	                if !runtime.owns_session_generation(generation) {
+ 13519	                    return;
+ 13520	                }
+ 13521	                let failure = match outcome {
+ 13522	                    Ok(Ok(value)) if value.accepted => None,
+ 13523	                    Ok(Ok(_)) => Some("Host did not accept turn cancellation".to_owned()),
+ 13524	                    Ok(Err(error)) => Some(error.to_string()),
+ 13525	                    Err(_) => Some("Host cancellation ended without a result".to_owned()),
+ 13526	                };
+ 13527	                if let Some(failure) = failure {
+ 13528	                    stop_trace(format!("session.cancel failed: {failure}"));
+ 13529	                    runtime.error = Some(failure);
+ 13530	                    cx.notify();
+ 13531	                } else {
+ 13532	                    stop_trace("session.cancel accepted");
+ 13533	                }
+ 13534	            });
+ 13535	        })
+ 13536	        .detach();
+ 13537	    }
+ 13538	
+ 13539	    fn stop_composer(&mut self, cx: &mut Context<Self>) {
+ 13540	        let generation = self.runtime.read(cx).session_generation;
+ 13541	        stop_trace(format!(
+ 13542	            "composer Stop event received generation={generation}"
+ 13543	        ));
+ 13544	        self.cancel_active_session(generation, cx);
+ 13545	    }
+--- lines 19001,19058
+ 19001	        let facts = InputBarFacts {
+ 19002	            live_input: session_present,
+ 19003	            live_keyboard: session_present,
+ 19004	            live_actions: session_present,
+ 19005	            draft: draft.clone(),
+ 19006	            draft_rev: 0,
+ 19007	            attachment_count: attachments.len(),
+ 19008	            queue_len,
+ 19009	            phase: if self.composer_submitting {
+ 19010	                InputPhase::Sending
+ 19011	            } else if command_claim.is_some() {
+ 19012	                InputPhase::Claimed
+ 19013	            } else {
+ 19014	                InputPhase::Plain
+ 19015	            },
+ 19016	            claim: command_claim,
+ 19017	            inert: !session_present,
+ 19018	            blocked: false,
+ 19019	            removed,
+ 19020	            running,
+ 19021	            retryable_failure,
+ 19022	            retry_available: false,
+ 19023	            pending_human_input,
+ 19024	            history_open: open_state == Some(api::OpenState::Open),
+ 19025	            submission_pending: pending_submissions,
+ 19026	            subagent: subagent.is_some(),
+ 19027	            continuable_subagent,
+ 19028	            plan_active,
+ 19029	            has_goal,
+ 19030	            command_menu_open: slash_trigger_open || reference_trigger_open,
+ 19031	            enter_claimed: (slash_trigger_open
+ 19032	                && !self.command_menu_candidates.borrow().is_empty()
+ 19033	                && self.command_menu_highlight < self.command_menu_candidates.borrow().len())
+ 19034	                || self.reference_menu.borrow().as_ref().is_some_and(|menu| {
+ 19035	                    !menu.loading
+ 19036	                        && !menu.rows.is_empty()
+ 19037	                        && self.reference_menu_highlight < menu.rows.len()
+ 19038	                }),
+ 19039	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+ 19040	            workspace_trigger_available: true,
+ 19041	            workspace_picker_open: self.workspace_picker_open,
+ 19042	            prompt_denied: false,
+ 19043	            cancel_denied: false,
+ 19044	            upload_denied: self.composer_upload_denied,
+ 19045	            file_intake_available: session_present && self.composer_controller.is_some(),
+ 19046	            uploads_pending,
+ 19047	            uploads_held_text: uploads_held_text.into(),
+ 19048	            notice: None,
+ 19049	            toast: None,
+ 19050	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+ 19051	            session_present,
+ 19052	            column_width: column,
+ 19053	            user_width: None,
+ 19054	            activity_expanded: false,
+ 19055	            context_pressure: projections.context_pressure,
+ 19056	            context_breakdown: projections.context_breakdown,
+ 19057	        };
+ 19058	        let composer_decision = derive_input_bar(&facts);
+--- lines 19820,19900
+ 19820	                .as_ref()
+ 19821	                .map(|session| session.as_str().to_owned())
+ 19822	                .unwrap_or_else(|| "offline".to_owned());
+ 19823	            let mut active_skill_keys = BTreeSet::new();
+ 19824	            let mut skill_row_entities = Vec::with_capacity(transcript_rows.len());
+ 19825	            for row in &transcript_rows {
+ 19826	                let mut item = None;
+ 19827	                if let Row::Tool {
+ 19828	                    call_id,
+ 19829	                    name,
+ 19830	                    depth,
+ 19831	                    ..
+ 19832	                } = row
+ 19833	                {
+ 19834	                    if name == "skill" {
+ 19835	                        if let Some(call) = skill_call_from_tool_row(row) {
+ 19836	                            let key = format!("{transcript_session_key_for_skills}:{call_id}");
+ 19837	                            active_skill_keys.insert(key.clone());
+ 19838	                            let entity = if let Some(existing) = self.skill_rows.get(&key).cloned()
+ 19839	                            {
+ 19840	                                let _ = existing.update(cx, |skill_row, cx| {
+ 19841	                                    skill_row.update(&call, None, cx);
+ 19842	                                });
+ 19843	                                existing
+ 19844	                            } else {
+ 19845	                                let entity = cx.new(|cx| SkillRow::new(&call, None, cx));
+ 19846	                                self.skill_rows.insert(key, entity.clone());
+ 19847	                                entity
+ 19848	                            };
+ 19849	                            item = Some((entity, *depth));
+ 19850	                        }
+ 19851	                    }
+ 19852	                }
+ 19853	                skill_row_entities.push(item);
+ 19854	            }
+ 19855	            self.skill_rows
+ 19856	                .retain(|key, _| active_skill_keys.contains(key));
+ 19857	            let compaction_available = session_connected && compaction_session.is_some();
+ 19858	            if let Some(session) = compaction_session.as_ref() {
+ 19859	                let prefix = format!("{}:", session.as_str());
+ 19860	                let mut retired = Vec::new();
+ 19861	                {
+ 19862	                    let mut states = self.compaction_interactions.borrow_mut();
+ 19863	                    for (row_seq, state) in states.iter_mut() {
+ 19864	                        if !state.identity.starts_with(&prefix)
+ 19865	                            && let Some(epoch) = state.cancel()
+ 19866	                        {
+ 19867	                            retired.push((*row_seq, epoch));
+ 19868	                        }
+ 19869	                    }
+ 19870	                    states.retain(|_, state| state.identity.starts_with(&prefix));
+ 19871	                }
+ 19872	                if !retired.is_empty() {
+ 19873	                    let mut cancellations = self.compaction_cancellations.borrow_mut();
+ 19874	                    for key in retired {
+ 19875	                        if let Some(cancellation) = cancellations.remove(&key) {
+ 19876	                            cancellation.cancel();
+ 19877	                        }
+ 19878	                    }
+ 19879	                }
+ 19880	            }
+ 19881	            let shell_weak = cx.weak_entity();
+ 19882	            let mut compaction_bindings: Vec<Option<CompactionRowBinding>> = Vec::new();
+ 19883	            for row in &transcript_rows {
+ 19884	                let Row::Compaction {
+ 19885	                    seq,
+ 19886	                    summary_event_seq,
+ 19887	                    ..
+ 19888	                } = row
+ 19889	                else {
+ 19890	                    compaction_bindings.push(None);
+ 19891	                    continue;
+ 19892	                };
+ 19893	                let available = compaction_available && summary_event_seq.is_some();
+ 19894	                let identity = format!(
+ 19895	                    "{}:{seq}:{}",
+ 19896	                    compaction_session
+ 19897	                        .as_ref()
+ 19898	                        .map(|session| session.as_str())
+ 19899	                        .unwrap_or("offline"),
+ 19900	                    summary_event_seq
+--- lines 19935,19955
+ 19935	                } else {
+ 19936	                    std::rc::Rc::new(|_: &mut Window, _: &mut App| {})
+ 19937	                        as dsh_client_ui_chat::units::u116b::controls::RowCallback
+ 19938	                };
+ 19939	                compaction_bindings.push(Some(CompactionRowBinding {
+ 19940	                    available,
+ 19941	                    interaction,
+ 19942	                    open,
+ 19943	                }));
+ 19944	            }
+ 19945	            if let Some(error) = runtime_error {
+ 19946	                transcript_rows.push(Row::Error {
+ 19947	                    seq: 0,
+ 19948	                    text: error,
+ 19949	                });
+ 19950	                compaction_bindings.push(None);
+ 19951	            }
+ 19952	            let workflow_rows: Vec<_> = workflow_nodes
+ 19953	                .iter()
+ 19954	                .filter_map(|node| self.workflow_panels.get(&node.key).cloned())
+ 19955	                .collect();
+--- lines 19258,19264
+ 19258	        ) = {
+ 19259	            let runtime_state = self.runtime.read(cx);
+ 19260	            (
+ 19261	                runtime_state.snapshot(),
+ 19262	                runtime_state.error.clone(),
+ 19263	                runtime_state.turn_statuses.clone(),
+ 19264	                runtime_state.turn_tail_rows.clone(),

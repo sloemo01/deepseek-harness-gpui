@@ -1,0 +1,12 @@
+  1196	            super::remote::SessionJournalChange::Append { entry } => {
+  1197	                let result = self.lock().assistant_stream.accept_durable(entry);
+  1198	                if let Some(result) = result {
+  1199	                    self.publish_assistant_entry(result);
+  1200	                }
+  1201	            }
+  1202	            super::remote::SessionJournalChange::AssistantStream { frame } => {
+  1203	                let result = self.lock().assistant_stream.accept_frame(frame);
+  1204	                if let Some(result) = result {
+  1205	                    self.publish_assistant_entry(result);
+  1206	                }
+  1207	            }

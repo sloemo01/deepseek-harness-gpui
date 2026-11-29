@@ -1,0 +1,31 @@
+     1	//! Geometry and motion constants transcribed from the client stylesheets.
+     2	
+     3	/// `--dsw-radius-*` (`base.css`).
+     4	pub mod radius {
+     5	    pub const XS: f32 = 4.0;
+     6	    pub const SM: f32 = 8.0;
+     7	    pub const MD: f32 = 12.0;
+     8	    pub const LG: f32 = 16.0;
+     9	    pub const XL: f32 = 20.0;
+    10	    pub const PANEL: f32 = 28.0;
+    11	    pub const PILL: f32 = 999.0;
+    12	}
+    13	
+    14	/// `--ds-transition-duration*` and `--ds-ease-in-out` (`base.css`).
+    15	pub mod motion {
+    16	    use std::time::Duration;
+    17	
+    18	    pub const FAST: Duration = Duration::from_millis(100);
+    19	    pub const STANDARD: Duration = Duration::from_millis(200);
+    20	    pub const SLOW: Duration = Duration::from_millis(300);
+    21	    /// `cubic-bezier(0.4, 0, 0.2, 1)`.
+    22	    pub const EASE_IN_OUT: (f32, f32, f32, f32) = (0.4, 0.0, 0.2, 1.0);
+    23	
+    24	    /// Evaluate [`EASE_IN_OUT`] at linear progress `t` (Newton iteration on x).
+    25	    pub fn ease_in_out(t: f32) -> f32 {
+    26	        cubic_bezier(EASE_IN_OUT, t)
+    27	    }
+    28	
+    29	    pub fn cubic_bezier((x1, y1, x2, y2): (f32, f32, f32, f32), t: f32) -> f32 {
+    30	        let t = t.clamp(0.0, 1.0);
+    31	        let bez = |a: f32, b: f32, s: f32| {

@@ -1,0 +1,123 @@
+ 12443	    fn handle_command_menu_key(&mut self, key: &str, cx: &mut Context<Self>) {
+ 12444	        let reference_menu = self.reference_menu.borrow().clone();
+ 12445	        if let Some(menu) = reference_menu {
+ 12446	            match key {
+ 12447	                "escape" | "tabBack" => {
+ 12448	                    self.reference_menu_dismissed =
+ 12449	                        Some((menu.hit.span.start, menu.hit.query.clone()));
+ 12450	                    self.reference_menu.replace(None);
+ 12451	                    self.reference_menu_highlight = 0;
+ 12452	                    cx.notify();
+ 12453	                }
+ 12454	                _ if menu.rows.is_empty() => {}
+ 12455	                "up" | "down" => {
+ 12456	                    let len = menu.rows.len();
+ 12457	                    let current = self.reference_menu_highlight.min(len - 1);
+ 12458	                    self.reference_menu_highlight = if key == "up" {
+ 12459	                        (current + len - 1) % len
+ 12460	                    } else {
+ 12461	                        (current + 1) % len
+ 12462	                    };
+ 12463	                    cx.notify();
+ 12464	                }
+ 12465	                "enter" | "tab" => {
+ 12466	                    let index = self.reference_menu_highlight.min(menu.rows.len() - 1);
+ 12467	                    let row = menu.rows[index].clone();
+ 12468	                    self.pick_reference_candidate(
+ 12469	                        row.clone(),
+ 12470	                        menu.hit.clone(),
+ 12471	                        key == "tab" && row.drill,
+ 12472	                        cx,
+ 12473	                    );
+ 12474	                }
+ 12475	                _ => {}
+ 12476	            }
+ 12477	            return;
+ 12478	        }
+ 12479	        let candidates = self.command_menu_candidates.borrow().clone();
+ 12480	        if candidates.is_empty() {
+ 12481	            return;
+ 12482	        }
+ 12483	        match key {
+ 12484	            "up" | "down" => {
+ 12485	                let len = candidates.len();
+ 12486	                let current = self.command_menu_highlight.min(len - 1);
+ 12487	                self.command_menu_highlight = if key == "up" {
+ 12488	                    (current + len - 1) % len
+ 12489	                } else {
+ 12490	                    (current + 1) % len
+ 12491	                };
+ 12492	                cx.notify();
+ 12493	            }
+ 12494	            "enter" | "tab" => {
+ 12495	                let index = self.command_menu_highlight.min(candidates.len() - 1);
+ 12496	                let (command, hit) = candidates[index].clone();
+ 12497	                self.pick_command_candidate(command, hit, cx);
+ 12498	                self.command_menu_highlight = 0;
+ 12499	            }
+ 12500	            "escape" | "tabBack" => {
+ 12501	                let index = self.command_menu_highlight.min(candidates.len() - 1);
+ 12502	                let hit = candidates[index].1.clone();
+ 12503	                self.command_menu_dismissed = Some((hit.span.start, hit.query));
+ 12504	                self.command_menu_highlight = 0;
+ 12505	                cx.notify();
+ 12506	            }
+ 12507	            _ => {}
+ 12508	        }
+ 12509	    }
+ 12510	
+ 12511	    fn pick_command_candidate(
+ 12512	        &mut self,
+ 12513	        command: NativeCommandDescriptor,
+ 12514	        hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+ 12515	        cx: &mut Context<Self>,
+ 12516	    ) {
+ 12517	        if command.name == "file" {
+ 12518	            self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+ 12519	            self.pick_composer_files(cx);
+ 12520	        } else if command.input.is_some() {
+ 12521	            let shown = if matches!(
+ 12522	                command.name.as_str(),
+ 12523	                "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+ 12524	            ) {
+ 12525	                cx.t("command", &format!("token.{}", command.name))
+ 12526	                    .to_string()
+ 12527	            } else {
+ 12528	                command.name.clone()
+ 12529	            };
+ 12530	            self.replace_composer_span(hit.span.start, hit.span.end, &format!("/{shown} "), cx);
+ 12531	        } else {
+ 12532	            self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+ 12533	            self.composer_claim = None;
+ 12534	            self.execute_command_line(format!("/{}", command.name), false, cx);
+ 12535	        }
+ 12536	    }
+ 12537	
+ 12538	    fn ensure_reference_menu(
+ 12539	        &mut self,
+ 12540	        hit: &dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+ 12541	        cx: &mut Context<Self>,
+ 12542	    ) {
+ 12543	        if hit.trigger != dsh_client_ui_input_trigger::units::u141b::TriggerChar::At {
+ 12544	            if self.reference_menu.borrow().is_some() {
+ 12545	                self.reference_menu.replace(None);
+ 12546	                self.reference_menu_highlight = 0;
+ 12547	            }
+ 12548	            return;
+ 12549	        }
+ 12550	        if self
+ 12551	            .reference_menu_dismissed
+ 12552	            .as_ref()
+ 12553	            .is_some_and(|(start, query)| *start == hit.span.start && hit.query.starts_with(query))
+ 12554	        {
+ 12555	            self.reference_menu.replace(None);
+ 12556	            return;
+ 12557	        }
+ 12558	        if self
+ 12559	            .reference_menu
+ 12560	            .borrow()
+ 12561	            .as_ref()
+ 12562	            .is_some_and(|menu| menu.hit == *hit)
+ 12563	        {
+ 12564	            return;
+ 12565	        }

@@ -1,0 +1,169 @@
+# rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs @ 94dca89161d346718661593dcac0d0b06be36273
+--- lines 160,215
+   160	    let disabled = facts.removed || facts.inert || !live || facts.blocked;
+   161	    let locked = disabled;
+   162	    let model_seat_locked = facts.removed || facts.inert || !live;
+   163	    let machine_busy = matches!(
+   164	        facts.phase,
+   165	        InputPhase::Adjudicating | InputPhase::Submitting | InputPhase::Sending
+   166	    );
+   167	    let sending = facts.phase == InputPhase::Sending;
+   168	    let workspace_trigger = facts.inert && !facts.removed && facts.workspace_trigger_available;
+   169	    let editor_disabled = facts.removed || (locked && !workspace_trigger);
+   170	    let editable = live && !locked && !machine_busy;
+   171	    let steering_available = !facts.subagent || facts.continuable_subagent;
+   172	    let can_steer_queue = !locked
+   173	        && !machine_busy
+   174	        && !facts.command_menu_open
+   175	        && empty
+   176	        && facts.running
+   177	        && steering_available
+   178	        && facts.queue_len > 0;
+   179	    let primary_stops = facts.running && !facts.subagent && !sending && (empty || facts.blocked);
+   180	    let primary_retries = !facts.running
+   181	        && !facts.subagent
+   182	        && empty
+   183	        && facts.retryable_failure
+   184	        && facts.retry_available
+   185	        && !facts.pending_human_input
+   186	        && facts.history_open
+   187	        && !facts.submission_pending
+   188	        && !disabled
+   189	        && facts.queue_len == 0
+   190	        && facts.phase == InputPhase::Plain;
+   191	    let primary_disabled = if primary_stops {
+   192	        facts.cancel_denied
+   193	    } else {
+   194	        (!primary_retries && empty) || disabled || machine_busy || facts.uploads_pending
+   195	    };
+   196	    let interruptible =
+   197	        facts.running && (facts.continuable_subagent || (sending && !facts.subagent));
+   198	    let primary_submit_mode =
+   199	        resolve_submit_mode(facts.busy_enter, facts.running, false, steering_available);
+   200	    let plain_message_draft =
+   201	        !empty && facts.phase == InputPhase::Plain && !facts.draft.trim_start().starts_with('/');
+   202	    let primary_label_key = if primary_stops {
+   203	        "input.stop"
+   204	    } else if sending {
+   205	        "input.sending"
+   206	    } else if primary_retries {
+   207	        "input.continue"
+   208	    } else if facts.running
+   209	        && steering_available
+   210	        && !disabled
+   211	        && !facts.uploads_pending
+   212	        && plain_message_draft
+   213	    {
+   214	        match primary_submit_mode {
+   215	            InputSubmitMode::Steer => "input.send.steer",
+--- lines 725,742
+   725	    fn emit_primary(&mut self, cx: &mut Context<Self>) {
+   726	        let decision = derive_input_bar(&self.props.facts);
+   727	        if decision.primary_disabled {
+   728	            return;
+   729	        }
+   730	        if decision.primary_stops {
+   731	            cx.emit(InputBarEvent::Stop);
+   732	        } else if decision.primary_retries {
+   733	            cx.emit(InputBarEvent::RetryContinuation);
+   734	        } else {
+   735	            let draft = self.editor.read(cx).draft().text().to_owned();
+   736	            cx.emit(InputBarEvent::Submit {
+   737	                draft,
+   738	                mode: decision.primary_submit_mode,
+   739	                source: SubmissionSource::Click,
+   740	            });
+   741	        }
+   742	    }
+--- lines 874,892
+   874	        if let Some((text, seq)) = &facts.toast {
+   875	            root = root.child(
+   876	                div()
+   877	                    .id(SharedString::from(format!("input-toast-{seq}")))
+   878	                    .mb(px(6.0))
+   879	                    .flex()
+   880	                    .items_center()
+   881	                    .gap(px(6.0))
+   882	                    .px(px(10.0))
+   883	                    .py(px(5.0))
+   884	                    .rounded(px(radius::MD))
+   885	                    .bg(palette.alias_state_error_secondary)
+   886	                    .text_size(px(12.0))
+   887	                    .line_height(px(18.0))
+   888	                    .text_color(palette.alias_state_error_primary)
+   889	                    .child(icon("warning-outline").size(14.0))
+   890	                    .child(text.clone()),
+   891	            );
+   892	        }
+--- lines 1194,1264
+  1194	        if decision.interruptible && !facts.cancel_denied {
+  1195	            let mut stop = Self::circular_button(
+  1196	                "composer-independent-stop",
+  1197	                stop_label.clone(),
+  1198	                false,
+  1199	                true,
+  1200	                false,
+  1201	                cx,
+  1202	            )
+  1203	            .child(icon("stop-fill").size(16.0));
+  1204	            // keepFocus in the oracle prevents the card-level editor focus grab
+  1205	            // from replacing the hit target before mouseup emits click.
+  1206	            stop = stop
+  1207	                .on_mouse_down(
+  1208	                    dsh_ui_prelude::gpui::MouseButton::Left,
+  1209	                    cx.listener(|_, _, _, cx| cx.stop_propagation()),
+  1210	                )
+  1211	                .on_click(cx.listener(|_, _, _, cx| cx.emit(InputBarEvent::Stop)));
+  1212	            trailing = trailing.child(stop);
+  1213	        }
+  1214	
+  1215	        if decision.show_primary {
+  1216	            let icon_element: AnyElement = if decision.primary_stops {
+  1217	                icon("stop-fill").size(16.0).into_any_element()
+  1218	            } else if decision.sending {
+  1219	                svg()
+  1220	                    .path(icon_asset_path(
+  1221	                        "composer-sending-exact",
+  1222	                        IconWeight::Regular,
+  1223	                    ))
+  1224	                    .size(px(16.0))
+  1225	                    .with_animation(
+  1226	                        "composer-send-spin",
+  1227	                        Animation::new(Duration::from_millis(800)).repeat(),
+  1228	                        |element, progress| {
+  1229	                            element.with_transformation(Transformation::rotate(radians(
+  1230	                                progress * std::f32::consts::TAU,
+  1231	                            )))
+  1232	                        },
+  1233	                    )
+  1234	                    .into_any_element()
+  1235	            } else if decision.primary_retries {
+  1236	                svg()
+  1237	                    .path(icon_asset_path("triangle-right-fill", IconWeight::Regular))
+  1238	                    .size(px(16.0))
+  1239	                    .with_transformation(Transformation::scale(dsh_ui_prelude::gpui::size(
+  1240	                        1.5, 1.5,
+  1241	                    )))
+  1242	                    .into_any_element()
+  1243	            } else {
+  1244	                icon("composer-send-exact").size(16.0).into_any_element()
+  1245	            };
+  1246	            let mut primary = Self::circular_button(
+  1247	                "composer-primary",
+  1248	                primary_label,
+  1249	                decision.primary_disabled,
+  1250	                true,
+  1251	                decision.sending,
+  1252	                cx,
+  1253	            )
+  1254	            .child(icon_element);
+  1255	            if decision.primary_stops {
+  1256	                primary = primary.on_mouse_down(
+  1257	                    dsh_ui_prelude::gpui::MouseButton::Left,
+  1258	                    cx.listener(|_, _, _, cx| cx.stop_propagation()),
+  1259	                );
+  1260	            }
+  1261	            if !decision.primary_disabled {
+  1262	                primary = primary.on_click(cx.listener(|this, _, _, cx| this.emit_primary(cx)));
+  1263	            }
+  1264	            trailing = trailing.child(primary);

@@ -1,0 +1,7 @@
+ rust/apps/dsh-gpui/src/main.rs                     | 166 ++++++
+ .../ui-sidebar-terminal/src/units/u168c/input.rs   | 486 +++++++++++++++
+ .../ui-sidebar-terminal/src/units/u168c/mod.rs     |  16 +-
+ .../src/units/u168c/selection.rs                   | 664 +++++++++++++++++++++
+ .../ui-sidebar-terminal/src/units/u168c/theme.rs   | 148 ++++-
+ .../ui-sidebar-terminal/src/units/u168c/view.rs    |  66 +-
+ 6 files changed, 1523 insertions(+), 23 deletions(-)

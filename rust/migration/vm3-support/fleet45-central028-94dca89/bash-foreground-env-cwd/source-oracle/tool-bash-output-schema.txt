@@ -1,0 +1,27 @@
+# oracle commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/shell/tool-bash/src/index.ts output schema excerpt
+   465	                output: { type: 'string', required: true },
+   466	              },
+   467	            },
+   468	            {
+   469	              type: 'object',
+   470	              additionalProperties: false,
+   471	              properties: {
+   472	                kind: { type: 'string', required: true, const: 'foreground' },
+   473	                cwd: { type: 'string', required: true },
+   474	                exitCode: { required: true, oneOf: [{ type: 'integer' }, { type: 'null' }] },
+   475	                signal: { required: true, oneOf: [{ type: 'string' }, { type: 'null' }] },
+   476	                timedOut: { type: 'boolean', required: true },
+   477	                aborted: { type: 'boolean', required: true },
+   478	                stopped: { type: 'string' },
+   479	                timeoutMs: { type: 'number', required: true },
+   480	                stdout: {
+   481	                  type: 'object',
+   482	                  additionalProperties: false,
+   483	                  required: true,
+   484	                  properties: {
+   485	                    text: { type: 'string', required: true },
+   486	                    truncated: { type: 'boolean', required: true },
+   487	                    spillPath: { type: 'string' },
+   488	                  },
+   489	                },
+   490	                stderr: {

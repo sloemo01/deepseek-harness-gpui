@@ -1,0 +1,10 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/composer-submit-draft-paste",
+  "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+  "central_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "defect_count": 3,
+  "lane": "composer-submit-draft-paste",
+  "status": "fail",
+  "summary": "Exact-candidate static validation finds three residual fleet44 defects: D1 in-flight composer remains mutable because ComposerInput has no editable/read-only mutation gate and command execution never enters busy phase; D2 accepted ordinary/command submissions clear only on exact draft equality, leaving sent text after in-flight drift; D3 integrated paste strips only line endings, not oracle reference placeholders U+FFFC/U+E100..U+E11D. Failure preservation, one ordinary in-flight Enter lock, local echo before Host prompt, mixed image+text paste insertion, paste normalization, single paste undo boundary, and narrow happy-path history reset remain passes/static passes. Runtime binary freshness was verified and one candidate launch completed under the lock, but the corrected runtime interaction was blocked by other lanes holding /tmp/dsh45-runtime-lock; no runtime product regression is claimed.",
+  "updated_utc": "2026-11-29T06:14:57.580236Z"
+}

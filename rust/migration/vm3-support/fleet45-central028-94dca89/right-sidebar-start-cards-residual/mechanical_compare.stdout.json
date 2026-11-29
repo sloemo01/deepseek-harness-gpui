@@ -1,0 +1,550 @@
+{
+  "generated_at": "2026-11-29T06:07:50Z",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "candidate_guide_span": [
+    16182,
+    16617
+  ],
+  "candidate_open_dock_page_span": [
+    13902,
+    13936
+  ],
+  "checks": [
+    {
+      "id": "guide-order-shape",
+      "status": "fail",
+      "oracle": [
+        {
+          "file": "files-definition.tsx",
+          "needle": "order: 10",
+          "present": true,
+          "line": 34,
+          "all_lines": [
+            34
+          ]
+        },
+        {
+          "file": "terminal-index.ts",
+          "needle": "order: 20",
+          "present": true,
+          "line": 74,
+          "all_lines": [
+            74
+          ]
+        },
+        {
+          "file": "browser-definition.tsx",
+          "needle": "order: 30",
+          "present": true,
+          "line": 23,
+          "all_lines": [
+            23
+          ]
+        },
+        {
+          "file": "tab-registry.ts",
+          "needle": ".flatMap(definition => (definition.guide ?? [])",
+          "present": true,
+          "line": 410,
+          "all_lines": [
+            410
+          ]
+        },
+        {
+          "file": "GuideBody.tsx",
+          "needle": "{hasEntryActions && (",
+          "present": true,
+          "line": 161,
+          "all_lines": [
+            161
+          ]
+        }
+      ],
+      "candidate": [
+        {
+          "file": "rust/apps/dsh-gpui/src/main.rs guide region",
+          "needle": ".id(\"guide-entry-files-workspace\")",
+          "present": true,
+          "line": 16404,
+          "all_lines": [
+            16404
+          ]
+        },
+        {
+          "file": "rust/apps/dsh-gpui/src/main.rs guide region",
+          "needle": ".id(\"terminal-guide-entry\")",
+          "present": true,
+          "line": 16462,
+          "all_lines": [
+            16462
+          ]
+        },
+        {
+          "file": "rust/apps/dsh-gpui/src/main.rs guide region",
+          "needle": ".id(\"guide-entry-more-tools\")",
+          "present": true,
+          "line": 16494,
+          "all_lines": [
+            16494
+          ]
+        },
+        {
+          "file": "rust/apps/dsh-gpui/src/main.rs guide region",
+          "needle": ".id(\"guide-entry-browser\")",
+          "present": false,
+          "line": null,
+          "all_lines": []
+        }
+      ],
+      "notes": "oracle sorted entries are files/terminal/browser then More; candidate has files/terminal/More and no browser guide-entry id"
+    },
+    {
+      "id": "card-geometry",
+      "status": "pass",
+      "oracle": [
+        {
+          "file": "GuideBody.module.css",
+          "needle": "width: 380px",
+          "present": true,
+          "line": 51,
+          "all_lines": [
+            51,
+            124,
+            127
+          ]
+        },
+        {
+          "file": "GuideBody.module.css",
+          "needle": "max-width: 100%",
+          "present": true,
+          "line": 42,
+          "all_lines": [
+            42,
+            52,
+            124,
+            127
+          ]
+        },
+        {
+          "file": "GuideBody.module.css",
+          "needle": "min-height: 56px",
+          "present": true,
+          "line": 53,
+          "all_lines": [
+            53
+          ]
+        },
+        {
+          "file": "GuideBody.module.css",
+          "needle": "padding: 14px 20px",
+          "present": true,
+          "line": 54,
+          "all_lines": [
+            54
+          ]
+        },
+        {
+          "file": "GuideBody.module.css",
+          "needle": "gap: 14px",
+          "present": true,
+          "line": 14,
+          "all_lines": [
+            14,
+            48
+          ]
+        },
+        {
+          "file": "GuideBody.module.css",
+          "needle": "border: 0.5px solid",
+          "present": true,
+          "line": 59,
+          "all_lines": [
+            59
+          ]
+        },
+        {
+          "file": "GuideBody.module.css",
+          "needle": "width: 26px",
+          "present": true,
+          "line": 78,
+          "all_lines": [
+            78
+          ]
+        },
+        {
+          "file": "GuideBody.module.css",
+          "needle": "height: 26px",
+          "present": true,
+          "line": 79,
+          "all_lines": [
+            79
+          ]
+        }
+      ],
+      "candidate": [
+        {
+          "file": "rust/apps/dsh-gpui/src/main.rs guide region",
+          "needle": ".w(px(380.0))",
+          "present": true,
+          "line": 16408,
+          "all_lines": [
+            16408,
+            16466,
+            16499
+          ]
+        },
+        {
+          "file": "rust/apps/dsh-gpui/src/main.rs guide region",
+          "needle": ".max_w_full()",
+          "present": true,
+          "line": 16409,
+          "all_lines": [
+            16409,
+            16467,
+            16500
+          ]
+        },
+        {
+          "file": "rust/apps/dsh-gpui/src/main.rs guide region",
+          "needle": ".min_h(px(56.0))",
+          "present": true,
+          "line": 16410,
+          "all_lines": [
+            16410,
+            16468,
+            16501
+          ]
+        },
+        {
+          "file": "rust/apps/dsh-gpui/src/main.rs guide region",
+          "needle": ".px(px(20.0))",
+          "present": true,
+          "line": 16411,
+          "all_lines": [
+            16411,
+            16469,
+            16502
+          ]
+        },
+        {
+          "file": "rust/apps/dsh-gpui/src/main.rs guide region",
+          "needle": ".py(px(14.0))",
+          "present": true,
+          "line": 16190,
+          "all_lines": [
+            16190,
+            16412,
+            16470,
+            16503
+          ]
+        },
+        {
+          "file": "rust/apps/dsh-gpui/src/main.rs guide region",
+          "needle": ".gap(px(14.0))",
+          "present": true,
+          "line": 16188,
+          "all_lines": [
+            16188,
+            16407,
+            16465,
+            16498
+          ]
+        },
+        {
+          "file": "rust/apps/dsh-gpui/src/main.rs guide region",
+          "needle": ".border(px(0.5))",
+          "present": true,
+          "line": 16415,
+          "all_lines": [
+            16415,
+            16473,
+            16506
+          ]
+        },
+        {
+          "file": "rust/apps/dsh-gpui/src/main.rs guide region",
+          "needle": ".w(px(26.0))",
+          "present": true,
+          "line": 16427,
+          "all_lines": [
+            16427,
+            16484,
+            16523
+          ]
+        },
+        {
+          "file": "rust/apps/dsh-gpui/src/main.rs guide region",
+          "needle": ".h(px(26.0))",
+          "present": true,
+          "line": 16428,
+          "all_lines": [
+            16428,
+            16485,
+            16524
+          ]
+        }
+      ],
+      "notes": "same numeric geometry for cards/icons/spacing/padding"
+    },
+    {
+      "id": "hero-column-tail-geometry",
+      "status": "pass",
+      "oracle": [
+        {
+          "file": "GuideBody.module.css",
+          "needle": "margin-bottom: 16px",
+          "present": true,
+          "line": 37,
+          "all_lines": [
+            37
+          ]
+        },
+        {
+          "file": "GuideBody.module.css",
+          "needle": "padding: 14px 24px",
+          "present": true,
+          "line": 18,
+          "all_lines": [
+            18
+          ]
+        },
+        {
+          "file": "GuideBody.module.css",
+          "needle": "overflow-y: auto",
+          "present": true,
+          "line": 19,
+          "all_lines": [
+            19
+          ]
+        },
+        {
+          "file": "GuideBody.module.css",
+          "needle": "flex: 0 1 10%",
+          "present": true,
+          "line": 27,
+          "all_lines": [
+            27
+          ]
+        }
+      ],
+      "candidate": [
+        {
+          "file": "rust/apps/dsh-gpui/src/main.rs guide region",
+          "needle": ".w(px(56.0))",
+          "present": true,
+          "line": 16196,
+          "all_lines": [
+            16196
+          ]
+        },
+        {
+          "file": "rust/apps/dsh-gpui/src/main.rs guide region",
+          "needle": ".h(px(56.0))",
+          "present": true,
+          "line": 16197,
+          "all_lines": [
+            16197
+          ]
+        },
+        {
+          "file": "rust/apps/dsh-gpui/src/main.rs guide region",
+          "needle": ".mb(px(16.0))",
+          "present": true,
+          "line": 16198,
+          "all_lines": [
+            16198
+          ]
+        },
+        {
+          "file": "rust/apps/dsh-gpui/src/main.rs guide region",
+          "needle": ".px(px(24.0))",
+          "present": true,
+          "line": 16189,
+          "all_lines": [
+            16189
+          ]
+        },
+        {
+          "file": "rust/apps/dsh-gpui/src/main.rs guide region",
+          "needle": ".py(px(14.0))",
+          "present": true,
+          "line": 16190,
+          "all_lines": [
+            16190,
+            16412,
+            16470,
+            16503
+          ]
+        },
+        {
+          "file": "rust/apps/dsh-gpui/src/main.rs guide region",
+          "needle": ".overflow_y_scroll()",
+          "present": true,
+          "line": 16192,
+          "all_lines": [
+            16192
+          ]
+        },
+        {
+          "file": "rust/apps/dsh-gpui/src/main.rs guide region",
+          "needle": ".h(relative(0.10))",
+          "present": true,
+          "line": 16616,
+          "all_lines": [
+            16616
+          ]
+        }
+      ],
+      "notes": "same hero/column/trailing-lift numeric geometry"
+    },
+    {
+      "id": "overflow-centering",
+      "status": "fail",
+      "oracle": [
+        {
+          "file": "GuideBody.module.css",
+          "needle": "justify-content: safe center",
+          "present": true,
+          "line": 16,
+          "all_lines": [
+            16
+          ]
+        }
+      ],
+      "candidate": [
+        {
+          "file": "rust/apps/dsh-gpui/src/main.rs guide region",
+          "needle": ".justify_center()",
+          "present": true,
+          "line": 16187,
+          "all_lines": [
+            16187,
+            16213,
+            16430,
+            16487,
+            16526
+          ]
+        }
+      ],
+      "notes": "oracle uses safe centering; candidate uses plain GPUI justify_center"
+    },
+    {
+      "id": "files-shortcut",
+      "status": "fail",
+      "oracle": [
+        {
+          "file": "files-index.ts",
+          "needle": "'desktop:macos': { code: 'KeyP', modifiers: ['primary'] }",
+          "present": true,
+          "line": 134,
+          "all_lines": [
+            134
+          ]
+        },
+        {
+          "file": "GuideBody.tsx",
+          "needle": "shortcuts.find(shortcut => shortcut.id === entry.commandId)",
+          "present": true,
+          "line": 156,
+          "all_lines": [
+            156
+          ]
+        }
+      ],
+      "candidate": [
+        {
+          "file": "rust/apps/dsh-gpui/src/main.rs guide region",
+          "needle": "vec![\"⌥\", \"⌘\", \"P\"]",
+          "present": true,
+          "line": 16394,
+          "all_lines": [
+            16394
+          ]
+        },
+        {
+          "file": "rust/apps/dsh-gpui/src/main.rs guide region",
+          "needle": "render_shortcut_keys(&files_shortcut_keys, false, cx)",
+          "present": true,
+          "line": 16457,
+          "all_lines": [
+            16457
+          ]
+        },
+        {
+          "file": "rust/apps/dsh-gpui/src/main.rs",
+          "needle": "KeyBinding::new(\"secondary-shift-f\", ToggleFiles, None)",
+          "present": true,
+          "line": 21138,
+          "all_lines": [
+            21138,
+            21159
+          ]
+        }
+      ],
+      "notes": "candidate hardcodes web modified chord and does not consult live catalog"
+    },
+    {
+      "id": "open-close-behavior",
+      "status": "fail",
+      "oracle": [
+        {
+          "file": "GuideBody.tsx",
+          "needle": "tab.actions.openTab(kind, { replaceTab: true })",
+          "present": true,
+          "line": 140,
+          "all_lines": [
+            140
+          ]
+        },
+        {
+          "file": "GuideBody.tsx",
+          "needle": "tab.actions.close()",
+          "present": true,
+          "line": 141,
+          "all_lines": [
+            141
+          ]
+        }
+      ],
+      "candidate": [
+        {
+          "file": "rust/apps/dsh-gpui/src/main.rs open_dock_page region",
+          "needle": "if let Some(key) = existing {",
+          "present": true,
+          "line": 13910,
+          "all_lines": [
+            13910
+          ]
+        },
+        {
+          "file": "rust/apps/dsh-gpui/src/main.rs open_dock_page region",
+          "needle": "self.select_terminal_tab(&key);",
+          "present": true,
+          "line": 13911,
+          "all_lines": [
+            13911
+          ]
+        },
+        {
+          "file": "rust/apps/dsh-gpui/src/main.rs open_dock_page region",
+          "needle": "return key;",
+          "present": true,
+          "line": 13914,
+          "all_lines": [
+            13914
+          ]
+        }
+      ],
+      "notes": "candidate early return cannot close source guide"
+    }
+  ],
+  "browser_entry_tokens": {
+    "oracle_browser_order30": 23,
+    "candidate_guide_entry_browser_line": null,
+    "candidate_open_browser_page_lines": [
+      13941,
+      16557
+    ]
+  }
+}

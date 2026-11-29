@@ -1,0 +1,6 @@
+attempt_at=2026-11-29T06:10:59Z owner=sync-session-multiclient-residual result=locked
+attempt_at=2026-11-29T06:12:40Z owner=file-rwe-tools-residual result=locked
+attempt_at=2026-11-29T06:14:53Z owner=tool-rows-residual result=locked
+launch_timestamp=
+screenshot_timestamp=
+outcome=blocked_before_launch_no_dsh_process_started

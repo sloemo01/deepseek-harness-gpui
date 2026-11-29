@@ -1,0 +1,39 @@
+{
+  "endpoint": "commands/execute",
+  "request_body": {
+    "type": "client-request",
+    "rpcId": "cef45-feedback-empty",
+    "method": "commands/execute",
+    "payload": {
+      "args": {
+        "agentId": "session-0a5efdc8-235a-4130-8626-abe8e7a4b3ec",
+        "line": "/feedback   ",
+        "submittedAttachments": []
+      }
+    }
+  },
+  "started_at": "2026-11-29T06:20:07.370553Z",
+  "finished_at": "2026-11-29T06:20:07.370902Z",
+  "http_status": 200,
+  "http_reason": "OK",
+  "headers": {
+    "content-type": "application/json",
+    "content-length": "203",
+    "date": "Sun, 29 Nov 2026 06:20:07 GMT"
+  },
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"cef45-feedback-empty\",\"result\":{\"ok\":true,\"value\":{\"commandId\":\"cmd-03bc785e-4\",\"result\":{\"kind\":\"error\",\"text\":\"Feedback text is required. Usage: /feedback <text>\"}}}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "cef45-feedback-empty",
+    "result": {
+      "ok": true,
+      "value": {
+        "commandId": "cmd-03bc785e-4",
+        "result": {
+          "kind": "error",
+          "text": "Feedback text is required. Usage: /feedback <text>"
+        }
+      }
+    }
+  }
+}

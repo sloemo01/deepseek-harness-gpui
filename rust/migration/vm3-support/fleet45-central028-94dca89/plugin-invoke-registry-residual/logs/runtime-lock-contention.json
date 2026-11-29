@@ -1,0 +1,41 @@
+{
+  "status": "blocked_lock_contention_static_only",
+  "lock": "/tmp/dsh45-runtime-lock",
+  "observations": [
+    {
+      "at": "2026-11-29T06:06:11Z",
+      "owner": "memory-payload-node-attribution",
+      "pid": 8597
+    },
+    {
+      "at": "2026-11-29T06:09:57Z",
+      "owner": "workspace-relaunch-autoselect",
+      "pid": 4636,
+      "approximate": true
+    },
+    {
+      "at": "2026-11-29T06:11:35Z",
+      "owner": "right-sidebar-start-cards-residual",
+      "pid": 13688
+    },
+    {
+      "at": "2026-11-29T06:11:52Z",
+      "owner": "right-sidebar-start-cards-residual",
+      "pid": 13688
+    },
+    {
+      "at": "2026-11-29T06:12:07Z",
+      "owner": "settings-chat-effects-popovers",
+      "pid": 17447
+    },
+    {
+      "at": "2026-11-29T06:13:39Z",
+      "owner": "tool-rows-residual",
+      "pid": 36164
+    }
+  ],
+  "launch_attempted": false,
+  "launch_time": "",
+  "screenshot_time": "",
+  "conclusion": "No dsh/dsh-gpui process was launched because the mandated atomic mkdir lock was continuously owned by other fleet45 lanes. Negative-composition and live-renderer wiring defects are statically decisive."
+}

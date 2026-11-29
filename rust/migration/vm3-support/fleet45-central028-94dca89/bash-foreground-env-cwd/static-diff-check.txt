@@ -1,0 +1,27 @@
+static exact-candidate continuity check
+2026-11-29T06:03:33Z
+DIFF rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs fleet44=df7e989d7a41d622d54d46284ee86e6c68c4ef223b45372dbf15f2e96f998f4e candidate=3fa15d91cfc9ef76663995b4b1bfb81f82dbc7004b075deb1a6a2dedb30708d0
+same rust/crates/boot/app-boot/src/units/u093a/inventory.rs sha256=e4cb3983bb7cb50edbb07e718273a7e29f0680bd42e1707c928d2206f0f3671e
+same rust/crates/shell/shell-env/src/units/u114a/mod.rs sha256=3bbcf5f204df532a8b58a7a1f9f39800f73737769e8e0faf833c03071fe5c389
+same rust/crates/boot/app-boot/src/units/u093b/profile_context.rs sha256=026a30a8d09342749055612befca2c27d09522176cb7a70b2f16da943ea7a7ed
+same rust/apps/dsh/src/runtime_boot.rs sha256=afdb5154c11019752c7fbc1064aee09c1d18e976b44cbe43937fc1ac3714c577
+same rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs sha256=c027f193adda3744b08251285e11b18c7d2ce9f1467e95a5bc99c197aa72d717
+same rust/crates/subprocess/subprocess/src/execution.rs sha256=0095f94140af0dc81f33bf6d5b1248518b82d32067ec2d80e3f877c97af24c8c
+same rust/crates/shell/bash-local/src/units/u110b/process.rs sha256=6f84c3254eb3e6ab7ec63af4bdee0e2e10caad21766c5be4689b51658904620f
+
+sandbox_factories diff fleet44..candidate:
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs b/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+index ed855b27c..8954b724e 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+@@ -1227,6 +1227,10 @@ impl ApprovalAgent for LiveApprovalAgent {
+             .inject(message)
+             .map_err(|error| anyhow!(error.to_string()))
+     }
++
++    fn identity(&self) -> Option<String> {
++        Some(self.agent.id().to_string())
++    }
+ }
+ 
+ struct ComposedEscalationApprover {

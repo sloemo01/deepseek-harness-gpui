@@ -1,0 +1,155 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/runtime-smoke-version-preview",
+  "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "central_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "defect_count": 4,
+  "defects": [
+    {
+      "actual": "Exact-candidate runtime screenshots 00c-paint-early-ac.png and 04-settled-preview-modal.png show the card ending immediately after the first paragraph. Neither the second paragraph nor Continue is visible. Captures 00c through 06 are byte-identical, so this is stable layout rather than a transient paint.",
+      "evidence": [
+        "screenshots/00c-paint-early-ac.png",
+        "screenshots/04-settled-preview-modal.png",
+        "screenshots/04c-settled-preview-modal-center.png",
+        "runtime-capture-analysis.json"
+      ],
+      "expected": "Oracle renders both newline-separated welcomeBody paragraphs and the primary Continue button inside a width-min(600px,100%) card whose available height at 1280\u00d7820 is sufficient for the full notice (WelcomeNotice.tsx:57-75; locales.ts:168-170; OnboardingModal.module.css:1-33; WelcomeNotice.module.css:22-35).",
+      "fleet44_overlap": "residual",
+      "fleet44_revalidation": "welcome_view.rs and copy.rs are byte-identical to the fleet44 candidate; central028/main/metrics changes are additive and do not touch this layout path. Runtime reproduced the same clipping.",
+      "id": "RSVP-001",
+      "oracle_refs": [
+        "packages/client/ui-settings-models/src/client/WelcomeNotice.tsx:57-75",
+        "packages/client/ui-settings-models/src/client/locales.ts:168-170",
+        "packages/client/ui-settings-models/src/client/OnboardingModal.module.css:1-33",
+        "packages/client/ui-settings-models/src/client/WelcomeNotice.module.css:22-35"
+      ],
+      "reproduction": [
+        "Verify /Users/devin/dsh-fleet45-runtime/dsh-gpui against build-manifest.json sha256/size/mtime.",
+        "Acquire /tmp/dsh45-runtime-lock, seed ui-settings-general without welcomeNoticeVersion and disable later credential onboarding as run_validation.py does.",
+        "Launch /Users/devin/dsh-fleet45-runtime/dsh-gpui and observe the first-run Preview Notice at 1280\u00d7820."
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:241-293",
+        "rust/crates/client/ui-settings-models/src/units/u155c/copy.rs:316-325"
+      ],
+      "severity": "high",
+      "title": "Preview notice still clips the second paragraph and Continue button at the oracle default 1280\u00d7820 geometry"
+    },
+    {
+      "actual": "Tab focused the underlying sidebar toggle, Enter collapsed the sidebar, and the modal remained visible. The hidden Continue control was neither focused nor activated. The estimated Continue click and composer probe produced byte-identical screenshots 08/09/10 because the modal remained mounted.",
+      "evidence": [
+        "screenshots/07-after-tab.png",
+        "screenshots/08-after-enter.png",
+        "screenshots/09-after-continue-click.png",
+        "screenshots/10-after-composer-probe.png",
+        "logs/runtime-actions.jsonl",
+        "excerpts/rust-welcome-inert-integration-grep.txt"
+      ],
+      "expected": "Oracle OnboardingModal marks the application root inert and the primitive modal layer owns Tab/Escape focus traversal, so keyboard interaction stays inside the blocking dialog and Enter/Space can activate Continue (OnboardingModal.tsx:26-50; useModalLayer.ts:37-110; WelcomeNotice.tsx:65-73).",
+      "fleet44_overlap": "residual",
+      "fleet44_revalidation": "The focus/key implementation is byte-identical to fleet44. Exact-candidate grep still finds no shell use of WelcomeNotice.is_visible() to make the background inert; runtime reproduced underlay activation.",
+      "id": "RSVP-002",
+      "oracle_refs": [
+        "packages/client/ui-settings-models/src/client/OnboardingModal.tsx:26-50",
+        "packages/client/ui-primitives/src/useModalLayer.ts:37-110",
+        "packages/client/ui-settings-models/src/client/WelcomeNotice.tsx:59-75"
+      ],
+      "reproduction": [
+        "With the clipped Preview Notice visible, press Tab.",
+        "Observe the focus ring move to the underlay sidebar toggle in screenshots/07-after-tab.png.",
+        "Press Enter.",
+        "Observe the sidebar collapse in screenshots/08-after-enter.png while the Preview Notice remains open."
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:26-28",
+        "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:95-190",
+        "rust/apps/dsh-gpui/src/main.rs:20877-20885"
+      ],
+      "severity": "high",
+      "title": "Blocking preview modal does not hold keyboard focus/inert the underlay; Tab reaches sidebar chrome and Enter activates it instead of Continue"
+    },
+    {
+      "actual": "Exact candidate rust/apps/dsh-gpui/src/main.rs:8400 constructs WelcomeOverlay with reduce_motion: false unconditionally, so welcome_view.rs:300-314 always takes the opacity animation path.",
+      "evidence": [
+        "excerpts/rust-main-welcome-mount-8377-8415.txt",
+        "excerpts/rust-welcome-render-193-331.txt",
+        "excerpts/oracle-Modal-css-1-61.txt",
+        "excerpts/static-grep-evidence.txt"
+      ],
+      "expected": "Oracle ui-primitives Modal.module.css:55-57 removes mask/dialog animation under prefers-reduced-motion: reduce.",
+      "fleet44_overlap": "residual",
+      "fleet44_revalidation": "The hardcoded false line and animation path are unchanged; static mechanical mismatch remains residual.",
+      "id": "RSVP-003",
+      "oracle_refs": [
+        "packages/client/ui-primitives/src/Modal.module.css:55-57"
+      ],
+      "reproduction": [
+        "Enable the operating-system Reduce Motion preference.",
+        "Launch an unacknowledged first-run profile and open the Preview Notice."
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:8400",
+        "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:300-314"
+      ],
+      "severity": "medium",
+      "title": "Reduced-motion users still get the preview notice opacity animation because the shell hardcodes reduce_motion=false"
+    },
+    {
+      "actual": "At 2026-11-29T06:18:50.641339Z the exact fresh binary exited 1, stdout was empty, and stderr was \"Error: --profile <name> is required\" plus usage.",
+      "evidence": [
+        "logs/dsh-version.stdout",
+        "logs/dsh-version.stderr",
+        "runtime-summary.json",
+        "excerpts/rust-dsh-config-71-116.txt",
+        "excerpts/rust-cli-args-208-262.txt"
+      ],
+      "expected": "Oracle exits 0 and writes exactly 0.2.3-alpha.2\\n to stdout (apps/cli/src/bin.ts:27-29; args.ts:146-155; app-boot package.json:4).",
+      "fleet44_overlap": "residual",
+      "fleet44_revalidation": "The shipped dsh config and the correct-but-unshipped cli args implementation are byte-identical to fleet44; runtime reproduced the same exit-1 behavior.",
+      "id": "RSVP-004",
+      "oracle_refs": [
+        "apps/cli/src/bin.ts:27-29",
+        "apps/cli/src/args.ts:146-155",
+        "packages/boot/app-boot/src/plugin-compatibility.ts:44-48",
+        "packages/boot/app-boot/package.json:4"
+      ],
+      "reproduction": [
+        "While holding the runtime serialization lock, run /Users/devin/dsh-fleet45-runtime/dsh --version."
+      ],
+      "rust_refs": [
+        "rust/apps/dsh/Cargo.toml:1-10",
+        "rust/apps/dsh/src/main.rs:25-49",
+        "rust/apps/dsh/src/config.rs:71-103",
+        "rust/apps/cli/src/units/u019a/args.rs:208-262",
+        "rust/apps/cli/Cargo.toml:1-8"
+      ],
+      "severity": "medium",
+      "title": "dsh --version exits 1 with empty stdout instead of printing the oracle runtime version"
+    }
+  ],
+  "fleet44_disposition": {
+    "RSVP-001": "residual",
+    "RSVP-002": "residual",
+    "RSVP-003": "residual",
+    "RSVP-004": "residual",
+    "fixed_defects": "none",
+    "new_defects": "none"
+  },
+  "integration_central_commit_short": "028c2cb85",
+  "lane": "runtime-smoke-version-preview",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_fail_matrix": "pass-fail-matrix.json",
+  "runtime": {
+    "backend_ready_detected_at": "2026-11-29T06:18:53.887297Z",
+    "cli_probe_at": "2026-11-29T06:18:50.641339Z",
+    "final_screenshot_at": "2026-11-29T06:19:03.616607Z",
+    "finished_at": "2026-11-29T06:19:04.649022Z",
+    "first_pid_window_screenshot_at": "2026-11-29T06:18:52.221005Z",
+    "gui_launched_at": "2026-11-29T06:18:50.656679Z",
+    "lock_acquired_at": "2026-11-29T06:18:50.573090Z",
+    "runtime_state_removed": true,
+    "settled_modal_screenshot_at": "2026-11-29T06:18:54.969493Z"
+  },
+  "status": "fail",
+  "summary": "FAIL: clean launch/paint and implicit dismissal passed, but all four fleet44 findings are residual at exact candidate 94dca89161d346718661593dcac0d0b06be36273: clipped preview content/Continue, broken modal keyboard isolation, ignored reduced-motion preference, and dsh --version exit 1."
+}

@@ -1,0 +1,267 @@
+{
+  "lane": "workspace-rows-icons-visual",
+  "status": "fail",
+  "summary": "Exact candidate 94dca891 static/mechanical revalidation found all 9 fleet44 row-parity defects residual and 5 prior passes still passing. The candidate u165c row implementation is byte-identical to the fleet44 extract (zero-line diff), so central028/wave26 did not fix this surface. Fresh manifest binaries matched sha256, but GUI runtime was not launched because /tmp/dsh45-runtime-lock remained owned by other lanes; static failures are independent of runtime.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/workspace-rows-icons-visual",
+  "defect_count": 9,
+  "central_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "central_integration_commit": "028c2cb85",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+  "binary": {
+    "manifest": "/Users/devin/dsh-fleet45-runtime/build-manifest.json",
+    "manifest_candidate_commit_match": true,
+    "dsh_sha256": "e3ab2e75bf9c8fe9a5e3835c134476f0238ec1ceb3d524620738c95bd363f73e",
+    "dsh_gpui_sha256": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f",
+    "hash_verified_at": "2026-11-29T06:03:00Z",
+    "stale_binary_used_as_evidence": false
+  },
+  "runtime": {
+    "attempted": false,
+    "blocked_reason": "/tmp/dsh45-runtime-lock owned by other fleet lanes on both mkdir attempts; lock never stolen",
+    "launch_timestamp": "",
+    "screenshot_timestamps": [],
+    "lock_observations": "runtime-lock-observations.log",
+    "static_failure_independent_of_runtime": true
+  },
+  "counts": {
+    "pass": 5,
+    "fail": 9,
+    "partial": 0
+  },
+  "pass_fail_matrix": [
+    {
+      "id": "icon-artwork-folder-chevron-actions",
+      "status": "pass",
+      "fleet44_overlap": "pass-unchanged",
+      "mechanical_evidence": {
+        "glyphs": {
+          "folder-close": {
+            "status": "pass",
+            "oracle_size": 16.0,
+            "rust_size": 16.0,
+            "regular_byte_identical": true,
+            "medium_byte_identical": true
+          },
+          "folder-open": {
+            "status": "pass",
+            "oracle_size": 16.0,
+            "rust_size": 16.0,
+            "regular_byte_identical": true,
+            "medium_byte_identical": true
+          },
+          "triangle-right-fill": {
+            "status": "pass",
+            "oracle_size": 14.0,
+            "rust_size": 14.0,
+            "regular_byte_identical": true,
+            "medium_byte_identical": true
+          },
+          "ellipsis-outline": {
+            "status": "pass",
+            "oracle_size": 16.0,
+            "rust_size": 16.0,
+            "regular_byte_identical": true,
+            "medium_byte_identical": true
+          },
+          "new-chat-outline": {
+            "status": "pass",
+            "oracle_size": 16.0,
+            "rust_size": 16.0,
+            "regular_byte_identical": true,
+            "medium_byte_identical": true
+          },
+          "pin-fill": {
+            "status": "pass",
+            "oracle_size": 16.0,
+            "rust_size": 16.0,
+            "regular_byte_identical": true,
+            "medium_byte_identical": true
+          },
+          "pin-outline": {
+            "status": "pass",
+            "oracle_size": 16.0,
+            "rust_size": 16.0,
+            "regular_byte_identical": true,
+            "medium_byte_identical": true
+          },
+          "archive-outline": {
+            "status": "pass",
+            "oracle_size": 20.0,
+            "rust_size": 20.0,
+            "regular_byte_identical": true,
+            "medium_byte_identical": true
+          },
+          "unarchive-outline": {
+            "status": "pass",
+            "oracle_size": 20.0,
+            "rust_size": 20.0,
+            "regular_byte_identical": true,
+            "medium_byte_identical": true
+          }
+        }
+      },
+      "note": "All nine relevant row glyph SVGs and default sizes byte-identical for regular and medium weights."
+    },
+    {
+      "id": "folder-open-close-selection",
+      "status": "pass",
+      "fleet44_overlap": "pass-unchanged",
+      "mechanical_evidence": {
+        "oracle": "expanded ? IconFolderOpenRegular : IconFolderCloseRegular",
+        "rust": "if expanded folder-open else folder-close"
+      },
+      "note": "Expanded/collapsed workspace rows choose folder-open/folder-close as oracle."
+    },
+    {
+      "id": "row-height-leading-slot",
+      "status": "pass",
+      "fleet44_overlap": "pass-unchanged",
+      "mechanical_evidence": {
+        "oracle": "32px row, 16x20 slot",
+        "rust": "ROW_HEIGHT 32, 16x20 slot"
+      },
+      "note": "32px rows and 16x20 leading slots match."
+    },
+    {
+      "id": "workspace-hover-folder-chevron-action-reveal",
+      "status": "pass",
+      "fleet44_overlap": "still-fixed",
+      "mechanical_evidence": {
+        "rust_workspace_row": "visibility swap plus row_hovered/menu_open action ownership",
+        "gpui": "no hidden() in workspace leading swap"
+      },
+      "note": "Workspace chevron/folder swap uses visibility and workspace actions are row hover/menu owned."
+    },
+    {
+      "id": "session-resting-time-pending-pin",
+      "status": "pass",
+      "fleet44_overlap": "still-fixed-in-part",
+      "mechanical_evidence": {
+        "rust": "trailing_label or sidebar_time_label(updated_at), one resting pin-fill"
+      },
+      "note": "Time/pending label and one resting pin indicator exist; slot composition remains separately defective."
+    },
+    {
+      "id": "folder-active-color-rule",
+      "status": "fail",
+      "fleet44_overlap": "residual",
+      "mechanical_evidence": {
+        "oracle": "descendant || (expanded && direct)",
+        "rust": "direct || descendant"
+      },
+      "note": "Rust ignores expanded state for direct current containment."
+    },
+    {
+      "id": "workspace-action-glyph-geometry",
+      "status": "fail",
+      "fleet44_overlap": "residual",
+      "mechanical_evidence": {
+        "oracle": "iconButton direct svg 14x14",
+        "rust_count_ellipsis_size16": 2
+      },
+      "note": "Ellipsis is rendered 16px versus oracle direct SVG 14px."
+    },
+    {
+      "id": "expanded-chevron-size-color-rotation-motion",
+      "status": "fail",
+      "fleet44_overlap": "residual",
+      "mechanical_evidence": {
+        "oracle": "14px artwork, tertiary, rotate(90deg), 150ms",
+        "rust": "16px, caption, radians(90.0), no transition token"
+      },
+      "note": "Rust uses 16px/caption/raw 90 radians/no transition versus 14px/tertiary/90deg/150ms."
+    },
+    {
+      "id": "tree-indentation-first-section-spacing",
+      "status": "fail",
+      "fleet44_overlap": "residual",
+      "mechanical_evidence": {
+        "oracle": "depth*12 on whole section; 4px only sibling sections",
+        "rust": "session depth+1; depth0 section always mt4"
+      },
+      "note": "First depth-0 section gets mt4 and own sessions are one indent level too deep."
+    },
+    {
+      "id": "session-row-base-paint-padding-geometry",
+      "status": "fail",
+      "fleet44_overlap": "residual",
+      "mechanical_evidence": {
+        "oracle": "3px transparent border + background-clip + padding subtraction",
+        "rust": "view_ring_inset=2, no PAINT_INSET usage"
+      },
+      "note": "No 3px paint inset border/clip; Rust subtracts 2px focus ring inset instead."
+    },
+    {
+      "id": "oracle-row-slot-composition",
+      "status": "fail",
+      "fleet44_overlap": "residual",
+      "mechanical_evidence": {
+        "oracle": "leading/trailing/action slots",
+        "rust": "slot ids absent; hardcoded activity/archive/pin"
+      },
+      "note": "Extensible leading/trailing/action slots absent."
+    },
+    {
+      "id": "session-hover-action-strip-display",
+      "status": "fail",
+      "fleet44_overlap": "residual-critical",
+      "mechanical_evidence": {
+        "rust": "display:none base plus visibility-only hover refinement",
+        "oracle": ".sessionRow:hover .rowActions display:inline-flex"
+      },
+      "note": "display:none base cannot be restored by visibility-only hover refinement in GPUI 0.2.2."
+    },
+    {
+      "id": "search-result-row-geometry",
+      "status": "fail",
+      "fleet44_overlap": "residual",
+      "mechanical_evidence": {
+        "oracle": "column row, radius-lg, metadata line",
+        "rust": "outer row, radius-sm, workspace on title line"
+      },
+      "note": "Search rows use radius-sm/center row/wrong metadata placement instead of oracle two-line radius-lg geometry."
+    },
+    {
+      "id": "drag-insert-marker-chevrons",
+      "status": "fail",
+      "fleet44_overlap": "residual",
+      "mechanical_evidence": {
+        "oracle": "55deg+125deg chevron strokes plus rule",
+        "rust": "2px bar only"
+      },
+      "note": "Rust paints only a 2px bar; oracle requires chevron pair plus rule."
+    }
+  ],
+  "defects": [
+    "folder-active-color-rule",
+    "workspace-action-glyph-geometry",
+    "expanded-chevron-size-color-rotation-motion",
+    "tree-indentation-first-section-spacing",
+    "session-row-base-paint-padding-geometry",
+    "oracle-row-slot-composition",
+    "session-hover-action-strip-display",
+    "search-result-row-geometry",
+    "drag-insert-marker-chevrons"
+  ],
+  "evidence_files": [
+    "evidence.md",
+    "static-auto-checks.json",
+    "static_compare_stdout.json",
+    "icon-artwork-comparison.json",
+    "icon-artwork-comparison.txt",
+    "binary-verification.txt",
+    "integration-evidence.txt",
+    "gpui-version.txt",
+    "gpui-api-semantics.txt",
+    "runtime-lock-observations.log",
+    "commands.log",
+    "rust-key-excerpts.txt",
+    "oracle-key-excerpts.txt",
+    "u165c-diff-from-fleet44.txt",
+    "rust-u165c-view.rs",
+    "rust-generated-icons.rs",
+    "oracle/"
+  ],
+  "generated_at": "2026-11-29T06:05:19Z"
+}

@@ -1,0 +1,14 @@
+{
+  "checked_at": "2026-11-29T06:07:33.380200Z",
+  "decision": "not removed or stolen; runtime launch blocked because another fleet45 lane actively owns the serialization lock",
+  "exists": true,
+  "lock_path": "/tmp/dsh45-runtime-lock",
+  "owner": {
+    "acquired": "2026-11-29T06:06:38Z",
+    "lane": "memory-base-light",
+    "pid": "13468"
+  },
+  "owner_file": "lane=memory-base-light\npid=13468\nacquired=2026-11-29T06:06:38Z\n",
+  "owner_process_ps": "13468 SN   bash /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/memory-base-light/acquire-and-run.sh",
+  "owner_process_running": true
+}

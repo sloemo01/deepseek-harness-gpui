@@ -1,0 +1,7 @@
+{
+  "pid": 57023,
+  "alive": true,
+  "backend_ready": false,
+  "stderr_tail": "dsh-gpui: backend Starting\n",
+  "checked_at": "2026-11-29T06:25:44.644296Z"
+}

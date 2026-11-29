@@ -1,0 +1,24 @@
+# exact candidate 94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/app-boot/src/units/u093b/profile_context.rs
+--- lines 21,42
+    21	/// Current profile facts; scheduling and mutation belong to their callers.
+    22	///
+    23	/// Present only in a profile launched by dsh; the Cordis service key is
+    24	/// `profileContext`, matching the oracle's declaration merging.
+    25	#[derive(Debug, Clone, PartialEq, Eq)]
+    26	pub struct ProfileContext {
+    27	    pub name: String,
+    28	    /// Packaged applications supply their bundled runtime instead of a PATH executable.
+    29	    pub package_manager: Option<ProfilePnpmInvocation>,
+    30	    pub dir: PathBuf,
+    31	    pub patch_path: PathBuf,
+    32	    pub install_anchor: PathBuf,
+    33	    pub cwd: PathBuf,
+    34	    pub home: PathBuf,
+    35	    /// Bundle packages used to start this process, before any persisted edits.
+    36	    pub started_bundles: Vec<String>,
+    37	    /// Absolute command-line overlay files in argv order, read on every
+    38	    /// composition and applied above profile and home patches.
+    39	    pub overlay_paths: Vec<PathBuf>,
+    40	    /// Launch-time `DSH_TELEMETRY_DISABLED` value; any non-empty value opts out.
+    41	    pub telemetry_disabled_env: Option<String>,
+    42	}

@@ -1,0 +1,5 @@
+{
+  "status": "no_screenshots_runtime_blocked_before_launch",
+  "reason": "shared runtime lock continuously owned by other fleet45 lanes at atomic mkdir attempts",
+  "recorded_at": "2026-11-29T06:12:45Z"
+}

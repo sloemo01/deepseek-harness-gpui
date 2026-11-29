@@ -1,0 +1,189 @@
+  1308	                tool_call_count: facts.map(|facts| facts.tool_call_count),
+  1309	                subagent_count: facts.map(|facts| facts.subagent_count),
+  1310	            })
+  1311	        })
+  1312	        .collect()
+  1313	}
+  1314	
+  1315	#[derive(Clone, Debug, serde::Deserialize)]
+  1316	struct NativeCommandInputDescriptor {
+  1317	    hint: String,
+  1318	    #[serde(default)]
+  1319	    attachments: bool,
+  1320	}
+  1321	
+  1322	#[derive(Clone, Debug, serde::Deserialize)]
+  1323	struct NativeCommandDescriptor {
+  1324	    #[serde(default, rename = "definitionId")]
+  1325	    definition_id: Option<String>,
+  1326	    name: String,
+  1327	    description: String,
+  1328	    input: Option<NativeCommandInputDescriptor>,
+  1329	}
+  1330	
+  1331	/// First-party command identity aliases exactly as `commands/builtin.ts` publishes them.
+  1332	fn native_builtin_command_name(descriptor: &NativeCommandDescriptor) -> Option<&'static str> {
+  1333	    match descriptor.definition_id.as_deref() {
+  1334	        Some("@deepseek-ai/dsh-command-goal") => Some("goal"),
+  1335	        Some("@deepseek-ai/dsh-plan-mode") => Some("plan"),
+  1336	        Some("@deepseek-ai/dsh-command-feedback") => Some("feedback"),
+  1337	        Some("@deepseek-ai/dsh-command-compact") => Some("compact"),
+  1338	        Some("@deepseek-ai/dsh-permission-presets") => Some("permission"),
+  1339	        Some("@deepseek-ai/dsh-session-log-export") => Some("export"),
+  1340	        _ => None,
+  1341	    }
+  1342	}
+  1343	
+  1344	fn native_builtin_token(name: &str, localized: bool) -> Option<&'static str> {
+  1345	    match (name, localized) {
+  1346	        ("goal", false) => Some("goal"),
+  1347	        ("plan", false) => Some("plan"),
+  1348	        ("feedback", false) => Some("feedback"),
+  1349	        ("compact", false) => Some("compact"),
+  1350	        ("permission", false) => Some("permission"),
+  1351	        ("export", false) => Some("export"),
+  1352	        ("goal", true) => Some("目标"),
+  1353	        ("plan", true) => Some("计划"),
+  1354	        ("feedback", true) => Some("反馈"),
+  1355	        ("compact", true) => Some("压缩"),
+  1356	        ("permission", true) => Some("权限"),
+  1357	        ("export", true) => Some("导出"),
+  1358	        _ => None,
+  1359	    }
+  1360	}
+  1361	
+  1362	/// Port of `resolveCommand`: an exact scoped command name wins; English and
+  1363	/// Simplified Chinese first-party aliases then resolve through definitionId.
+  1364	fn resolve_native_command<'a>(
+  1365	    token: &str,
+  1366	    descriptors: &'a [NativeCommandDescriptor],
+  1367	) -> Option<&'a NativeCommandDescriptor> {
+  1368	    if let Some(exact) = descriptors
+  1369	        .iter()
+  1370	        .find(|descriptor| descriptor.name == token)
+  1371	    {
+  1372	        return Some(exact);
+  1373	    }
+  1374	    let builtin = [
+  1375	        "goal",
+  1376	        "plan",
+  1377	        "feedback",
+  1378	        "compact",
+  1379	        "permission",
+  1380	        "export",
+  1381	    ]
+  1382	    .into_iter()
+  1383	    .find(|name| {
+  1384	        native_builtin_token(name, false) == Some(token)
+  1385	            || native_builtin_token(name, true) == Some(token)
+  1386	    })?;
+  1387	    descriptors
+  1388	        .iter()
+  1389	        .find(|descriptor| native_builtin_command_name(descriptor) == Some(builtin))
+  1390	}
+  1391	
+  1392	fn native_command_token_spellings(descriptor: &NativeCommandDescriptor) -> Vec<String> {
+  1393	    let mut spellings = vec![descriptor.name.clone()];
+  1394	    if let Some(name) = native_builtin_command_name(descriptor) {
+  1395	        for localized in [false, true] {
+  1396	            if let Some(token) = native_builtin_token(name, localized) {
+  1397	                if !spellings.iter().any(|known| known == token) {
+  1398	                    spellings.push(token.to_owned());
+  1399	                }
+  1400	            }
+  1401	        }
+  1402	    }
+  1403	    spellings
+  1404	}
+  1405	
+  1406	/// Exact-bytes fallback for hosts whose raw upload route is unavailable.
+  1407	#[derive(Clone)]
+  1408	struct GpuiUploadRemoteFacade {
+  1409	    client: remote::HostUnaryClient,
+  1410	}
+  1411	
+  1412	#[async_trait]
+  1413	impl FileUploadRemoteFacade for GpuiUploadRemoteFacade {
+  1414	    async fn upload(
+  1415	        &self,
+ 12300	                self.command_catalog
+ 12301	                    .get(session_id.as_str())
+ 12302	                    .and_then(|commands| resolve_native_command(typed_name, commands))
+ 12303	                    .cloned()
+ 12304	                    .map(|claim| (client.clone(), claim))
+ 12305	            }) else {
+ 12306	                return false;
+ 12307	            };
+ 12308	            (claim.0, session_id, claim.1)
+ 12309	        };
+ 12310	        if claim.input.is_none() {
+ 12311	            return false;
+ 12312	        }
+ 12313	        let accepts_attachments = claim.input.as_ref().is_some_and(|input| input.attachments);
+ 12314	        if !accepts_attachments && !self.composer_attachment_ids.is_empty() {
+ 12315	            let text = cx
+ 12316	                .t(ns::CONVERSATION, "command.attachmentsUnsupported")
+ 12317	                .to_string();
+ 12318	            self.runtime.update(cx, |runtime, cx| {
+ 12319	                runtime.error = Some(text);
+ 12320	                cx.notify();
+ 12321	            });
+ 12322	            return true;
+ 12323	        }
+ 12324	        let args = separator
+ 12325	            .map(|index| trimmed[index..].trim_start())
+ 12326	            .unwrap_or("");
+ 12327	        let line = if args.is_empty() {
+ 12328	            format!("/{} ", claim.name)
+ 12329	        } else {
+ 12330	            format!("/{} {}", claim.name, args)
+ 12331	        };
+ 12332	        let submitted_draft = trimmed.to_owned();
+ 12333	        let attachment_ids = self.composer_attachment_ids.clone();
+ 12334	        let submitted_attachment_ids = attachment_ids.clone();
+ 12335	        let controller = self.composer_controller.clone();
+ 12336	        cx.spawn(async move |this, cx| {
+ 12337	            let serialized = if attachment_ids.is_empty() {
+ 12338	                Ok(Vec::new())
+ 12339	            } else if let Some(controller) = controller {
+ 12340	                controller
+ 12341	                    .serialize_draft_attachments(&attachment_ids)
+ 12342	                    .await
+ 12343	                    .map(|result| {
+ 12344	                        result
+ 12345	                            .attachments
+ 12346	                            .into_iter()
+ 12347	                            .map(|attachment| {
+ 12348	                                serde_json::to_value(attachment).unwrap_or(Value::Null)
+ 12349	                            })
+ 12350	                            .collect::<Vec<_>>()
+ 12351	                    })
+ 12352	            } else {
+ 12353	                Err(
+ 12354	                    "conversation.serializeDraftAttachments: attachment store is unavailable"
+ 12355	                        .to_owned(),
+ 12356	                )
+ 12357	            };
+ 12358	            let outcome = match serialized {
+ 12359	                Ok(attachments) => client
+ 12360	                    .unary_args::<Option<Value>>(
+ 12361	                        "commands/execute",
+ 12362	                        json!({
+ 12363	                            "agentId": session_id,
+ 12364	                            "line": line.clone(),
+ 12365	                            "submittedAttachments": attachments,
+ 12366	                        }),
+ 12367	                    )
+ 12368	                    .await
+ 12369	                    .map_err(|error| error.to_string())
+ 12370	                    .and_then(|value| {
+ 12371	                        let Some(value) = value else {
+ 12372	                            return Err(format!("unknown or malformed command: {line}"));
+ 12373	                        };
+ 12374	                        if value
+ 12375	                            .get("result")
+ 12376	                            .and_then(|result| result.get("kind"))
+ 12377	                            .and_then(Value::as_str)
+ 12378	                            == Some("error")
+ 12379	                            && !submitted_attachment_ids.is_empty()
+ 12380	                        {

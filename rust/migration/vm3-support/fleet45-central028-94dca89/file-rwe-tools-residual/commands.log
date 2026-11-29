@@ -1,0 +1,14 @@
+# fleet45 file-rwe-tools-residual exact command families (all read-only against product checkouts)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/file-rwe-tools-residual
+cat /Users/devin/dsh-fleet45-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+stat -f '%N mtime=%Sm size=%z' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+cd /Users/devin/repos/deepseek-harness-gpui && git cat-file -e 94dca89161d346718661593dcac0d0b06be36273:<path>  # for each inspected Rust source
+cd /Users/devin/repos/deepseek-harness-gpui && git show 94dca89161d346718661593dcac0d0b06be36273:<path> | nl -ba | sed -n <exact ranges recorded in *-excerpt.txt>
+cd /Users/devin/repos/deepseek-harness-gpui && git diff --stat 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/web/src/backend.rs rust/crates/fs/tool-fs/src/units/u107a rust/crates/fs/fs-local/src/local.rs rust/crates/client/ui-tool/src/units/u127a/cards.rs rust/crates/api/session-controller/src/units/u002/composer.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git show <fleet44|candidate>:<same relevant path> | shasum -a 256  # pairs in source-identity-fleet44-vs-candidate.txt
+cd /Users/devin/repos/deepseek-harness && git rev-parse HEAD
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/fs/tool-fs/src/{read,write,edit,read-render}.ts | sed -n <exact ranges in oracle-file-tools-excerpts.txt>
+python3 <line-reference extraction script recorded in shell output; results encoded in static-analysis.json>
+# Runtime serialization/driver artifacts:
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/file-rwe-tools-residual/run_locked.sh  # environment NVIDIA_NIM_API_KEY supplied as a secret reference, never written

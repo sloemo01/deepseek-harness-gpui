@@ -1,0 +1,121 @@
+{
+ "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+ "generated_at": "2026-11-29T06:14:55Z",
+ "checks": [
+  {
+   "check": "Settings General locale copy exactness",
+   "status": "pass",
+   "evidence": "locale-diff.json: 0 diffs in 65 keys \u00d7 8 locales"
+  },
+  {
+   "check": "Chat/enter/action/session-log/settings permission copy exactness",
+   "status": "pass",
+   "evidence": "copy-diff-summary.json: all checked namespaces zero-diff"
+  },
+  {
+   "check": "Settings General row order",
+   "status": "pass",
+   "evidence": "row-order.json"
+  },
+  {
+   "check": "Binary freshness/hash before runtime launch",
+   "status": "pass",
+   "evidence": "runtime/binary-verification.json; launch 2026-11-29T06:11:57Z after sha256/size match"
+  },
+  {
+   "check": "TranscriptView affects production transcript",
+   "status": "fail",
+   "defect": "F45-SCE-D1"
+  },
+  {
+   "check": "CollapseTiming affects production transcript",
+   "status": "fail",
+   "defect": "F45-SCE-D2"
+  },
+  {
+   "check": "FoldedReplies affects production transcript",
+   "status": "fail",
+   "defect": "F45-SCE-D3"
+  },
+  {
+   "check": "Content font size affects primary chat rows",
+   "status": "fail",
+   "defect": "F45-SCE-D4"
+  },
+  {
+   "check": "Code font family/size affect Markdown code",
+   "status": "fail",
+   "defect": "F45-SCE-D5"
+  },
+  {
+   "check": "Font fallback list preservation",
+   "status": "fail",
+   "defect": "F45-SCE-D6"
+  },
+  {
+   "check": "LinkOpening controls assistant links",
+   "status": "fail",
+   "defect": "F45-SCE-D7"
+  },
+  {
+   "check": "Oracle-optimistic shared chat settings publication",
+   "status": "fail",
+   "defect": "F45-SCE-D8"
+  },
+  {
+   "check": "Revision-fenced chat settings mutations",
+   "status": "fail",
+   "defect": "F45-SCE-D9"
+  },
+  {
+   "check": "/permission popupSelect composer command",
+   "status": "fail",
+   "defect": "F45-SCE-D10"
+  },
+  {
+   "check": "Permission menu outside dismissal",
+   "status": "pass",
+   "evidence": "exact candidate view.rs:528-530 static parity with oracle Menu.tsx outside dismissal"
+  },
+  {
+   "check": "Permission menu row glyph/content parity",
+   "status": "pass",
+   "evidence": "exact candidate vector.rs:14-21 oracle path data and view.rs:546-580 compact rows"
+  },
+  {
+   "check": "Risk confirmation visual/modal structure",
+   "status": "pass",
+   "evidence": "exact candidate view.rs:593-799 mask/centered dialog/warning/checkbox/buttons"
+  },
+  {
+   "check": "Risk confirmation keyboard/modal focus semantics",
+   "status": "fail",
+   "defect": "F45-SCE-D11"
+  },
+  {
+   "check": "Settings permission authoritative selected value",
+   "status": "pass",
+   "evidence": "exact candidate view.rs:359-383"
+  },
+  {
+   "check": "Compact narrow-composer permission behavior",
+   "status": "fail",
+   "defect": "F45-SCE-D12"
+  },
+  {
+   "check": "Settings permission error placement",
+   "status": "fail",
+   "defect": "F45-SCE-D13"
+  },
+  {
+   "check": "Runtime permission catalog availability",
+   "status": "pass",
+   "evidence": "runtime/01-settings-general.png shows Workspace Write; fleet44 HTTP 404/Unavailable is fixed"
+  },
+  {
+   "check": "Runtime permission menu interaction",
+   "status": "blocked",
+   "evidence": "attempt2 menu clicks were intercepted by first-run Preview Notice; preseeded attempt3 pending/serialized"
+  }
+ ]
+}

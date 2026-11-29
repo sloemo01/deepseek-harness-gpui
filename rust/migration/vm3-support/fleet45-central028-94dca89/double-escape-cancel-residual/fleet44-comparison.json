@@ -1,0 +1,54 @@
+{
+  "candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "fleet44_candidate": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "rows": [
+    {
+      "path": "rust/apps/dsh-gpui/src/stop_sequence.rs",
+      "whole_file_identical": true,
+      "whole_file_sha256_candidate": "f96cf389ff91ee65b01e86738ba2fa09122085f52b4248a4838bc28f67cbecb3",
+      "whole_file_sha256_fleet44": "f96cf389ff91ee65b01e86738ba2fa09122085f52b4248a4838bc28f67cbecb3"
+    },
+    {
+      "escape_key_down_candidate_sha256": "f7e62a02bd3c2d592f71c6c63373d7e18a6f34b12de87276e02df34e18b916bd",
+      "escape_key_down_identical": true,
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "root_capture_registration_candidate_sha256": "d22f62db777a8be7502bae80f1fe5144ec25cd55c4ce14f9a7766ee3e19b6d6c",
+      "root_capture_registration_identical": true,
+      "shortcut_routing_candidate_sha256": "0ee24ecffd00b7fc9c3209584c8380bf43fa5acfee6c742220cbc98690ca15c0",
+      "shortcut_routing_identical": true,
+      "whole_file_identical": false,
+      "whole_file_sha256_candidate": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f",
+      "whole_file_sha256_fleet44": "96a31d1fa6a47dabb45df37ce222ebea8fbed4e9345c02d9e90b81981d67f06e"
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/shortcuts.rs",
+      "whole_file_identical": true,
+      "whole_file_sha256_candidate": "e120d5a8be4d56c6836ac6ea6d9b32d071c35b13fb6fc07ea829d9b29798ec11",
+      "whole_file_sha256_fleet44": "e120d5a8be4d56c6836ac6ea6d9b32d071c35b13fb6fc07ea829d9b29798ec11"
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u121a/apply.rs",
+      "whole_file_identical": true,
+      "whole_file_sha256_candidate": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547",
+      "whole_file_sha256_fleet44": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547"
+    },
+    {
+      "path": "rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs",
+      "whole_file_identical": true,
+      "whole_file_sha256_candidate": "27024bfe9001acbe16e543274e99f7a111d9b6a7399d3224a2ad343b943fa60e",
+      "whole_file_sha256_fleet44": "27024bfe9001acbe16e543274e99f7a111d9b6a7399d3224a2ad343b943fa60e"
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "whole_file_identical": true,
+      "whole_file_sha256_candidate": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1",
+      "whole_file_sha256_fleet44": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1"
+    },
+    {
+      "path": "rust/crates/api/session-controller/src/units/u003/session.rs",
+      "whole_file_identical": true,
+      "whole_file_sha256_candidate": "a9d696a36492a613500a46d8525491cab3e5e1fffda7c385d776c8eaea966914",
+      "whole_file_sha256_fleet44": "a9d696a36492a613500a46d8525491cab3e5e1fffda7c385d776c8eaea966914"
+    }
+  ]
+}

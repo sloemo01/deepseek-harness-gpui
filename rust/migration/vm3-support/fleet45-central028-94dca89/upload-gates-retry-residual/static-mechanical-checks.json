@@ -1,0 +1,263 @@
+{
+  "old_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "focused_file_comparison": [
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "fleet44_sha256": "96a31d1fa6a47dabb45df37ce222ebea8fbed4e9345c02d9e90b81981d67f06e",
+      "candidate_sha256": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f",
+      "identical_to_fleet44": false,
+      "fleet44_lines": 22827,
+      "candidate_lines": 22993
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u119a/service.rs",
+      "fleet44_sha256": "b972f68bdd2677849c5cae9c56fe8e83e5e78826b8c3d2032f7474d634303d6b",
+      "candidate_sha256": "b972f68bdd2677849c5cae9c56fe8e83e5e78826b8c3d2032f7474d634303d6b",
+      "identical_to_fleet44": true,
+      "fleet44_lines": 1085,
+      "candidate_lines": 1085
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "fleet44_sha256": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1",
+      "candidate_sha256": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1",
+      "identical_to_fleet44": true,
+      "fleet44_lines": 1672,
+      "candidate_lines": 1672
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u121a/apply.rs",
+      "fleet44_sha256": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547",
+      "candidate_sha256": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547",
+      "identical_to_fleet44": true,
+      "fleet44_lines": 726,
+      "candidate_lines": 726
+    },
+    {
+      "path": "rust/crates/client/file-upload/src/units/u167a/host.rs",
+      "fleet44_sha256": "fcf5f778be938036776b78afe3729bf8a6f7ef730664f3e6fefa5a3e32ce8107",
+      "candidate_sha256": "fcf5f778be938036776b78afe3729bf8a6f7ef730664f3e6fefa5a3e32ce8107",
+      "identical_to_fleet44": true,
+      "fleet44_lines": 687,
+      "candidate_lines": 687
+    },
+    {
+      "path": "rust/crates/client/file-upload/src/units/u167a/http.rs",
+      "fleet44_sha256": "5ef08533c601360079be6ee37eafa75953437d3bbbb168602eba23f225841f0c",
+      "candidate_sha256": "5ef08533c601360079be6ee37eafa75953437d3bbbb168602eba23f225841f0c",
+      "identical_to_fleet44": true,
+      "fleet44_lines": 173,
+      "candidate_lines": 173
+    }
+  ],
+  "main_diff_hunks": [
+    {
+      "old_start": 1,
+      "old_len": 6,
+      "new_start": 1,
+      "new_len": 7,
+      "context": ""
+    },
+    {
+      "old_start": 153,
+      "old_len": 6,
+      "new_start": 154,
+      "new_len": 10,
+      "context": "use dsh_client_ui_entry_customization::units::u139c::{"
+    },
+    {
+      "old_start": 348,
+      "old_len": 6,
+      "new_start": 353,
+      "new_len": 7,
+      "context": "use dsh_ui_prelude::{"
+    },
+    {
+      "old_start": 4332,
+      "old_len": 6,
+      "new_start": 4338,
+      "new_len": 13,
+      "context": "struct HarnessShell {"
+    },
+    {
+      "old_start": 5742,
+      "old_len": 6,
+      "new_start": 5755,
+      "new_len": 12,
+      "context": "impl HarnessShell {"
+    },
+    {
+      "old_start": 5856,
+      "old_len": 6,
+      "new_start": 5875,
+      "new_len": 13,
+      "context": "impl HarnessShell {"
+    },
+    {
+      "old_start": 6121,
+      "old_len": 6,
+      "new_start": 6147,
+      "new_len": 7,
+      "context": "impl HarnessShell {"
+    },
+    {
+      "old_start": 6513,
+      "old_len": 6,
+      "new_start": 6540,
+      "new_len": 140,
+      "context": "impl HarnessShell {"
+    },
+    {
+      "old_start": 18913,
+      "old_len": 7,
+      "new_start": 19074,
+      "new_len": 9,
+      "context": "impl HarnessShell {"
+    },
+    {
+      "old_start": 18995,
+      "old_len": 6,
+      "new_start": 19158,
+      "new_len": 9,
+      "context": "impl HarnessShell {"
+    }
+  ],
+  "upload_relevant_new_line_ranges": {
+    "refresh_composer_access": [
+      11915,
+      11940
+    ],
+    "add_composer_draft_files_or_picker": [
+      12002,
+      12115
+    ],
+    "file_command": [
+      12511,
+      12528
+    ],
+    "acceptance_submission": [
+      13360,
+      13495
+    ],
+    "composer_facts": [
+      18790,
+      19055
+    ]
+  },
+  "hunk_overlap_note": "The only main.rs hunks after InputBarFacts construction are ModelPicker projection/seat/slot additions (new-line hunk starts 19074 and 19158). They do not alter the exact InputBarFacts prompt/cancel/upload lines at 19042-19046 or any upload helper; upload-relevant functions compare text-identical.",
+  "main_behavior_function_comparison": {
+    "refresh_composer_access": {
+      "identical_fleet44_to_candidate": true,
+      "fleet44_lines": 4,
+      "candidate_lines": 4
+    },
+    "add_composer_draft_files": {
+      "identical_fleet44_to_candidate": true,
+      "fleet44_lines": 54,
+      "candidate_lines": 54
+    },
+    "pick_composer_files": {
+      "identical_fleet44_to_candidate": true,
+      "fleet44_lines": 46,
+      "candidate_lines": 46
+    },
+    "composer_prompt_parts": {
+      "identical_fleet44_to_candidate": true,
+      "fleet44_lines": 91,
+      "candidate_lines": 91
+    },
+    "begin_text_submission": {
+      "identical_fleet44_to_candidate": true,
+      "fleet44_lines": 27,
+      "candidate_lines": 27
+    },
+    "submit_composer_prompt": {
+      "identical_fleet44_to_candidate": true,
+      "fleet44_lines": 13,
+      "candidate_lines": 13
+    }
+  },
+  "main_exact_needles": {
+    "prompt_denied: false,": {
+      "fleet44_lines": [
+        18881
+      ],
+      "candidate_lines": [
+        19042
+      ]
+    },
+    "cancel_denied: false,": {
+      "fleet44_lines": [
+        18882
+      ],
+      "candidate_lines": [
+        19043
+      ]
+    },
+    "let created = controller.create_drafts(&session_id, &files, true);": {
+      "fleet44_lines": [
+        11887
+      ],
+      "candidate_lines": [
+        12048
+      ]
+    },
+    "on_retire: None,": {
+      "fleet44_lines": [
+        1889
+      ],
+      "candidate_lines": [
+        1895
+      ]
+    },
+    "if uploads.contains_key(&progress_id) {": {
+      "fleet44_lines": [],
+      "candidate_lines": []
+    }
+  },
+  "service_exact_needles": {
+    "if uploads.contains_key(&progress_id) {": {
+      "fleet44_lines": [
+        832
+      ],
+      "candidate_lines": [
+        832
+      ]
+    },
+    "pub fn dispose(&self) {": {
+      "fleet44_lines": [
+        687
+      ],
+      "candidate_lines": [
+        687
+      ]
+    },
+    ".and_then(DraftFileUpload::ready_receipt)": {
+      "fleet44_lines": [
+        486
+      ],
+      "candidate_lines": [
+        486
+      ]
+    },
+    "let encoded = encode_image(&image.file)?;": {
+      "fleet44_lines": [
+        492
+      ],
+      "candidate_lines": [
+        492
+      ]
+    },
+    "is_some_and(|current| current.same_token(&task.cancellation))": {
+      "fleet44_lines": [
+        808,
+        882
+      ],
+      "candidate_lines": [
+        808,
+        882
+      ]
+    }
+  }
+}

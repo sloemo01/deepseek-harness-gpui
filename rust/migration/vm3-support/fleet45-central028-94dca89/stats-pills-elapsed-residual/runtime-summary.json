@@ -1,0 +1,21 @@
+{
+  "binary": "/Users/devin/dsh-fleet45-runtime/dsh-gpui",
+  "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+  "binary_verification": {
+    "binary": "/Users/devin/dsh-fleet45-runtime/dsh-gpui",
+    "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+    "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+    "candidate_matches": true,
+    "manifest_mtime": "2026-11-29T06:01:22.634499+00:00",
+    "mtime_ns": 1795932082634498547,
+    "sha256": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f",
+    "sha256_matches": true,
+    "size_bytes": 58362464,
+    "size_matches": true,
+    "verified_at": "2026-11-29T06:03:47.551512Z"
+  },
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "central_commit": "028c2cb85",
+  "screenshots": [],
+  "status": "blocked-runtime-lock"
+}

@@ -1,0 +1,180 @@
+   539	/// Project the lossless browser transcript into native display rows. Unlike
+   540	/// [`rows`], this path does not collapse tool calls into process summaries.
+   541	/// Assistant request/provider/usage/timing facts stay in typed statistics,
+   542	/// turn-tail, and running-status surfaces rather than transcript text.
+   543	fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang: &str) {
+
+   768	fn browser_rows_uncapped(snapshot: &BrowserTranscriptSnapshot, lang: &str) -> Vec<Row> {
+   769	    let mut out = Vec::new();
+   770	    for row in &snapshot.rows {
+   771	        push_browser_row(&mut |row| out.push(row), row, lang);
+   772	    }
+   773	    mark_user_action_visibility(&mut out);
+   774	    out
+   775	}
+
+ 19729	            let width = conv::chat_content_width(column);
+ 19730	            let mut terminal_rows =
+ 19731	                completed_turn_rows(&turn_statuses, &snapshot.turn_facts, chat_locale);
+ 19732	            let mut turn_ranges = Vec::new();
+ 19733	            for row in &mut terminal_rows {
+ 19734	                if let Row::TurnStatus { seq, .. } = row {
+ 19735	                    *seq = seq.saturating_mul(1024).saturating_sub(1);
+ 19736	                }
+ 19737	            }
+ 19738	            let latest_completed_turn_start = turn_statuses
+ 19739	                .iter()
+ 19740	                .filter_map(|turn| turn.process_seq.or(turn.start_seq))
+ 19741	                .max()
+ 19742	                .map(|start| start.saturating_mul(1024).saturating_sub(1));
+ 19743	            for turn in &turn_statuses {
+ 19744	                if let Some(start) = turn.start_seq {
+ 19745	                    let control = turn.process_seq.unwrap_or(start);
+ 19746	                    turn_ranges.push((
+ 19747	                        start.saturating_mul(1024),
+ 19748	                        turn.seq.saturating_mul(1024),
+ 19749	                        control.saturating_mul(1024).saturating_sub(1),
+ 19750	                    ));
+ 19751	                }
+ 19752	            }
+ 19753	            let browser_rows = browser_rows_tail_within(
+ 19754	                &snapshot,
+ 19755	                chat_language,
+ 19756	                self.transcript_limits.max_item_bytes,
+ 19757	                self.transcript_limits.max_items,
+ 19758	                self.transcript_limits.max_bytes,
+ 19759	            );
+ 19760	            let mut base_rows = browser_rows;
+ 19761	            base_rows.extend(terminal_rows);
+ 19762	            base_rows.sort_by_key(Row::seq);
+ 19763	            if !turn_ranges.is_empty() {
+ 19764	                let session_prefix = compaction_session
+ 19765	                    .as_ref()
+ 19766	                    .map(|session| session.as_str().to_owned())
+ 19767	                    .unwrap_or_else(|| "offline".to_owned());
+ 19768	                let open_rows = self.process_open_rows.borrow();
+ 19769	                base_rows.retain(|row| {
+ 19770	                    let process = matches!(
+ 19771	                        row,
+ 19772	                        Row::Reasoning { .. } | Row::Tool { .. } | Row::Process { .. }
+ 19773	                    );
+ 19774	                    if !process {
+ 19775	                        return true;
+ 19776	                    }
+ 19777	                    let seq = row.seq();
+ 19778	                    turn_ranges.iter().all(|(start, end, control)| {
+ 19779	                        if seq < *start || seq >= *end {
+ 19780	                            return true;
+ 19781	                        }
+ 19782	                        {
+ 19783	                            let key = format!("{session_prefix}:turn:{control}");
+ 19784	                            let manually_toggled = open_rows.contains(&key);
+ 19785	                            let default_open = latest_completed_turn_start == Some(*control);
+ 19786	                            if manually_toggled {
+ 19787	                                !default_open
+ 19788	                            } else {
+ 19789	                                default_open
+ 19790	                            }
+ 19791	                        }
+ 19792	                    })
+ 19793	                });
+ 19794	            }
+ 19795	            let mut transcript_rows = merge_turn_tail_rows(base_rows, turn_tail_rows);
+ 19796	            if live_open_state == Some(api::OpenState::Loading)
+
+  1810	pub fn render_chat(
+  1811	    projection: &ChatProjection,
+  1812	    chrome: &ChatChrome,
+  1813	    dispatch: &ChatDispatch,
+  1814	    cx: &App,
+  1815	) -> AnyElement {
+  1816	    let mut flow = div().flex().flex_col().gap(px(4.0)).min_w_0();
+  1817	    flow = flow.child(history_control(chrome.history_state, dispatch, cx));
+  1818	    for entry in &projection.entries {
+  1819	        match entry {
+  1820	            RenderEntry::Node { key, group_part } => {
+  1821	                if let Some(node) = projection.nodes.get(key) {
+  1822	                    flow = flow.child(
+  1823	                        div()
+  1824	                            .id(dsh_ui_prelude::gpui::ElementId::Name(
+  1825	                                format!("chat-row-{key}").into(),
+  1826	                            ))
+  1827	                            .min_w_0()
+  1828	                            .children(render_visible_node(
+  1829	                                projection,
+  1830	                                chrome,
+  1831	                                node,
+  1832	                                group_part.as_deref(),
+  1833	                                dispatch,
+  1834	                                cx,
+  1835	                            )),
+  1836	                    );
+  1837	                }
+  1838	            }
+  1839	            RenderEntry::Group { key } => {
+  1840	                if let Some(group) = projection.groups.get(key) {
+  1841	                    let open = chrome.store.process_group_open(&group.key);
+  1842	                    if group.members.first().and_then(|member| {
+  1843	                        projection.nodes.get(&member.key).map(|node| {
+  1844	                            process_member_hidden(
+  1845	                                projection,
+  1846	                                chrome,
+  1847	                                node,
+  1848	                                member.group_part.as_deref(),
+  1849	                            )
+  1850	                        })
+  1851	                    }) == Some(true)
+  1852	                    {
+  1853	                        continue;
+  1854	                    }
+  1855	                    let turn_closed = projection
+  1856	                        .process
+  1857	                        .get(&group.data.turn)
+  1858	                        .map(|presentation| presentation.turn_closed)
+  1859	                        .unwrap_or(group.data.closed);
+  1860	                    let grouped = match chrome.presentation.step_grouping {
+  1861	                        StepGrouping::Collapsed => true,
+  1862	                        StepGrouping::History => turn_closed,
+  1863	                        StepGrouping::None => false,
+  1864	                    };
+  1865	                    let mut seat = div()
+  1866	                        .id(dsh_ui_prelude::gpui::ElementId::Name(
+  1867	                            format!("chat-group-{key}").into(),
+  1868	                        ))
+  1869	                        .min_w_0();
+  1870	                    if grouped {
+  1871	                        seat = seat.child(process_group_row(
+  1872	                            group,
+  1873	                            open,
+  1874	                            chrome.presentation.live_process_detail,
+  1875	                            dispatch,
+  1876	                            cx,
+  1877	                        ));
+  1878	                    }
+  1879	                    if !grouped || open {
+  1880	                        seat = seat.child(div().flex().flex_col().gap(px(4.0)).children(
+  1881	                            group.members.iter().filter_map(|member| {
+  1882	                                projection.nodes.get(&member.key).and_then(|node| {
+  1883	                                    render_visible_node(
+  1884	                                        projection,
+  1885	                                        chrome,
+  1886	                                        node,
+  1887	                                        member.group_part.as_deref(),
+  1888	                                        dispatch,
+  1889	                                        cx,
+  1890	                                    )
+  1891	                                })
+  1892	                            }),
+  1893	                        ));
+  1894	                    }
+  1895	                    flow = flow.child(seat);
+  1896	                }
+  1897	            }
+  1898	        }
+  1899	    }
+  1900	    flow = flow.child(running_status(chrome, cx));
+  1901	
+  1902	    let column = div()
+  1903	        .flex()
+  1904	        .flex_col()
+  1905	        .w_full()

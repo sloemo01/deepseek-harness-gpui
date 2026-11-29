@@ -1,0 +1,14 @@
+# exact validation commands, in execution order
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/terminal-basic-lifecycle-residual
+cat /Users/devin/dsh-fleet45-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+python3 <binary verification script recorded in binary-verification.json>
+git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:<path> # exact-candidate static source reads
+bash /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/terminal-basic-lifecycle-residual/run-runtime-validation.sh
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 94dca89161d346718661593dcac0d0b06be36273
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/crates/api/terminal-controller rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/terminal.rs rust/crates/client/ui-sidebar-terminal
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/crates/api/terminal-controller
+git -C /Users/devin/repos/deepseek-harness-gpui grep -nE 'evaluate_terminal_key|terminal_selection_text|terminal_paste_data' 94dca89161d346718661593dcac0d0b06be36273 -- rust
+python3 -m py_compile /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/terminal-basic-lifecycle-residual/finalize.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/terminal-basic-lifecycle-residual/finalize.py

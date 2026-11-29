@@ -1,0 +1,50 @@
+# production base profile bash rows
+   245	    # sessions pin workspace-write + ask through the permission service below.
+   246	    - id: sandbox
+   247	      name: '@deepseek-ai/dsh-sandbox-local'
+   248	
+   249	    - id: sandbox-policy
+   250	      name: '@deepseek-ai/dsh-sandbox-policy'
+   251	      config:
+   252	        mode: !!js process.env.DSH_PERMISSION_MODE ?? 'workspace-write'
+   253	        workspaceRoot: !!js process.cwd()
+   254	
+   255	    - id: bash-sandbox
+   256	      name: '@deepseek-ai/dsh-bash-sandbox'
+   257	      disabled: !!js process.platform === 'win32'
+   258	      config:
+   259	        timeoutMs: 60000
+   260	
+   261	    - id: pwsh-sandbox
+   262	      name: '@deepseek-ai/dsh-pwsh-sandbox'
+   263	      disabled: !!js process.platform !== 'win32'
+   264	
+   265	    - id: approval
+   266	      name: '@deepseek-ai/dsh-user-approval'
+   267	      config:
+   268	        policy: !!js "(process.env.DSH_PERMISSION_MODE ?? 'workspace-write') === 'danger-full-access' ? 'never' : 'ask'"
+   269	
+   270	    - id: permission
+   271	      name: '@deepseek-ai/dsh-permission-presets'
+   272	      config:
+   273	        presets:
+   274	          read-only:
+   275	            sandbox: read-only
+   276	            approval: ask
+   277	          workspace-write:
+   278	            sandbox: workspace-write
+   279	            approval: ask
+   280	          danger-full-access:
+   281	            sandbox: danger-full-access
+   282	            approval: never
+   283	
+   284	    - id: shell-env
+   285	      name: '@deepseek-ai/dsh-shell-env'
+   286	
+   287	    - id: tool-bash
+   288	      name: '@deepseek-ai/dsh-tool-bash'
+   289	      disabled: !!js process.platform === 'win32'
+   290	
+   291	    - id: tool-pwsh
+   292	      name: '@deepseek-ai/dsh-tool-pwsh'
+   293	      disabled: !!js process.platform !== 'win32'

@@ -1,0 +1,91 @@
+{
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "rows": [
+    {
+      "surface": "binary/manifest freshness",
+      "status": "pass",
+      "evidence": "sha256 e3ab2e75…f73e (dsh) and 5311fb82…c9c8f (dsh-gpui) exactly match manifest for candidate; built_at 2026-11-29T06:01:22.763363+00:00"
+    },
+    {
+      "surface": "exact-candidate static source use",
+      "status": "pass",
+      "evidence": "all candidate citations extracted through git show 94dca891...; fleet44/candidate blob comparison recorded"
+    },
+    {
+      "surface": "command catalog rows compact/export/feedback",
+      "status": "pass",
+      "evidence": "catalog registration exact metadata; independently runtime-proven by commands-catalog lane; not this lane’s defect surface"
+    },
+    {
+      "surface": "/compact production execution",
+      "status": "fail",
+      "defect": "CEF-01",
+      "evidence": "registered command has no handler arm and falls to unsupported; ported execute_compact unused in production"
+    },
+    {
+      "surface": "/feedback usage and acknowledgement shape",
+      "status": "partial-pass",
+      "evidence": "fresh runtime blank-input copy exactly matched oracle; nonblank acknowledgement/durable contract fails CEF-02"
+    },
+    {
+      "surface": "/feedback durable event kind and identity",
+      "status": "fail",
+      "defect": "CEF-02",
+      "evidence": "kind feedback, literal anonymous, sourceEventSeq metadata versus oracle feedback/record and composed stable id"
+    },
+    {
+      "surface": "feedback recordInput:false privacy",
+      "status": "pass",
+      "evidence": "runtime command/run events for both feedback invocations omit args entirely; catalog registration passes Some(false)"
+    },
+    {
+      "surface": "host unmatched admission",
+      "status": "pass",
+      "evidence": "fresh runtime commands/execute for /cef45-unmatched-command returned HTTP 200 result.ok=true value=null and logged no lifecycle events"
+    },
+    {
+      "surface": "GPUI detached unmatched admission surfacing",
+      "status": "fail",
+      "defect": "CEF-03",
+      "evidence": "execute_command_line discards Ok(false); correct admit_outcome helper unused"
+    },
+    {
+      "surface": "/export bare and argument result copy",
+      "status": "pass",
+      "evidence": "fresh runtime exact copy matched oracle for /export and /export anywhere"
+    },
+    {
+      "surface": "/export post-success ZIP download/modal flow",
+      "status": "fail",
+      "defect": "CEF-04",
+      "evidence": "no production command/executed listener or GPUI download controller use"
+    },
+    {
+      "surface": "session menu Download session log artifact",
+      "status": "fail",
+      "defect": "CEF-05",
+      "evidence": "writes fixed $HOME/Downloads/dsh-session-log.json snapshot instead of oracle ZIP flow"
+    },
+    {
+      "surface": "export ZIP route owner-credential availability",
+      "status": "fail",
+      "defect": "CEF-07",
+      "evidence": "fresh runtime HEAD and GET /api/session.export with the valid desktop owner cookie both returned 401 unauthorized"
+    },
+    {
+      "surface": "Rust-native ZIP streaming/archive equivalence",
+      "status": "fail",
+      "defect": "CEF-06",
+      "evidence": "inactive; hard-coded v2 filename despite v4 current format; uncompressed in-memory root+descendant-only entries"
+    },
+    {
+      "surface": "new lane-scope defects from central028 merge",
+      "status": "none-identified",
+      "evidence": "fleet44→candidate relevant-file diff is only an unrelated 166-line model-picker insertion in main.rs; other relevant blobs byte-identical"
+    }
+  ],
+  "runtime_executed": true,
+  "launch_at": "2026-11-29T06:20:03.800188Z",
+  "ready_at": "2026-11-29T06:20:07.360531Z",
+  "finished_at": "2026-11-29T06:20:07.479206Z"
+}

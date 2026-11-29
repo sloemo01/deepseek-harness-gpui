@@ -1,0 +1,39 @@
+# exact commands, lane upload-gates-retry-residual, fleet45
+# all times UTC; repo mutations: none
+
+2026-11-29T06:01:48Z  mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/upload-gates-retry-residual
+2026-11-29T06:01:48Z  cat /Users/devin/dsh-fleet45-runtime/build-manifest.json
+2026-11-29T06:01:48Z  shasum -a 256 /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+  -> dsh e3ab2e75bf9c8fe9a5e3835c134476f0238ec1ceb3d524620738c95bd363f73e (manifest match)
+  -> dsh-gpui 5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f (manifest match)
+2026-11-29T06:01:48Z  stat -f '%N mtime=%Sm size=%z' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+  -> epoch-verified UTC mtimes 2026-11-29T06:01:22.555485Z and 2026-11-29T06:01:22.634499Z respectively
+2026-11-29T06:01:48Z  ls -ld /tmp/dsh45-runtime-lock; cat /tmp/dsh45-runtime-lock/owner
+  -> no lock at that instant
+2026-11-29T06:01:55Z  git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 94dca89161d346718661593dcac0d0b06be36273 -> commit
+2026-11-29T06:01:55Z  git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs > /tmp/fleet45-upg-src/main.rs
+2026-11-29T06:01:55Z  git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119a/service.rs > /tmp/fleet45-upg-src/service.rs
+2026-11-29T06:01:55Z  git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs > /tmp/fleet45-upg-src/input_bar.rs
+2026-11-29T06:01:55Z  git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/file-upload/src/units/u167a/host.rs > /tmp/fleet45-upg-src/upload_host.rs
+2026-11-29T06:01:55Z  git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/file-upload/src/units/u167a/http.rs > /tmp/fleet45-upg-src/upload_http.rs
+2026-11-29T06:01:55Z  git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u121a/apply.rs > /tmp/fleet45-upg-src/apply.rs
+2026-11-29T06:02:00Z  git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- <focused upload files>
+2026-11-29T06:02:00Z  git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=5 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs
+  -> 166 insertions, all ModelPicker wiring; no service/input/upload file changes
+2026-11-29T06:02:20Z  python3 - <<'PY' ... exact needle scan of /tmp/fleet45-upg-src and oracle files ... PY
+  -> wrote small numbered excerpts under artifact excerpts/ and oracle-mechanical-checks.json
+2026-11-29T06:03:20Z  python3 -m py_compile driver/runtime_smoke.py
+2026-11-29T06:04:51Z  python3 driver/runtime_smoke.py
+  -> exit 75 before verification/launch because mkdir /tmp/dsh45-runtime-lock failed; owner lane=memory-payload-node-attribution pid=8597 acquired=2026-11-29T06:04:26Z; lock not stolen
+2026-11-29T06:06:44Z  ls -ld /tmp/dsh45-runtime-lock; cat /tmp/dsh45-runtime-lock/owner
+  -> owner lane=memory-base-light pid=13468 acquired=2026-11-29T06:06:38Z; still blocked
+2026-11-29T06:07:30Z  python3 - <<'PY' ... byte-compare fleet44/fleet45 focused blobs and exact function extraction ... PY
+  -> wrote static-mechanical-checks.json; service/input/apply/host/http byte-identical; upload-relevant main functions text-identical
+2026-11-29T06:08:45Z  python3 - <<'PY' ... write defects.json pass-fail-matrix.json runtime-summary.json ... PY
+2026-11-29T06:08:50Z  rm -rf driver/__pycache__
+2026-11-29T06:08:55Z  rm -f excerpts/{main.rs,service.rs,input_bar.rs,apply.rs,upload_host.rs,upload_http.rs}
+  -> removed full-source copies from artifacts; only small excerpts remain
+2026-11-29T06:10:20Z  ls -ld /tmp/dsh45-runtime-lock; cat /tmp/dsh45-runtime-lock/owner
+  -> owner lane=sync-session-multiclient-residual pid=4795 acquired=2026-11-29T06:10:02Z; runtime remained blocked
+2026-11-29T06:10:20Z  rm -rf /tmp/fleet45-upg-src /tmp/dsh45-upload-gates-runtime
+  -> temp extraction/runtime state removed; lock untouched because it was never owned by this lane

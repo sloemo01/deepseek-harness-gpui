@@ -1,0 +1,85 @@
+[
+  {
+    "check": "manifest candidate exact",
+    "evidence": "build-manifest-copy.json candidate_commit=94dca89161d346718661593dcac0d0b06be36273; built_at=2026-11-29T06:01:22.763363+00:00",
+    "status": "pass"
+  },
+  {
+    "check": "binary sha256/size/mtime freshness",
+    "evidence": "binary-verification.json and runtime-summary.json: both sha256 and sizes exact",
+    "status": "pass"
+  },
+  {
+    "check": "runtime serialization lock discipline",
+    "evidence": "logs/lock-observation.txt; owner lane=runtime-smoke-version-preview pid=47474 acquired=2026-11-29T06:18:50.573090Z; released after cleanup",
+    "status": "pass"
+  },
+  {
+    "check": "GPUI launch/no crash/backend ready",
+    "evidence": "pid 48679 launched 2026-11-29T06:18:50.656679Z; stderr exactly backend Starting/Ready; process alive through interactions; no panic",
+    "status": "pass"
+  },
+  {
+    "check": "window geometry and macOS chrome",
+    "evidence": "pid-owned window 415 x=160 y=190 w=1280 h=820 in every window capture; screenshots show traffic lights and sidebar vibrancy",
+    "status": "pass"
+  },
+  {
+    "check": "clean boot/first observable paint",
+    "evidence": "first pid-owned capture 00a at +1.564s is fully composed; 00a/00b/00c show progressive data/modal appearance with no blank frame, torn text, partial-alpha overlap, or garbled compositing",
+    "status": "pass"
+  },
+  {
+    "check": "preview modal atomicity/compositing",
+    "evidence": "00b (+1.849s) has no modal; 00c (+2.126s) has a fully composed opaque modal byte-identical through 06. The oracle 200ms fade can fit inside the 277ms sampling gap, so intermediate alpha compositing was not directly sampled.",
+    "status": "pass-with-sampling-caveat"
+  },
+  {
+    "check": "preview copy exactness in source",
+    "evidence": "static-analysis.json copy_compare exact_literal_match=true for title/body/Continue/error",
+    "status": "pass-static"
+  },
+  {
+    "check": "preview modal initial content completeness",
+    "defect": "RSVP-001",
+    "evidence": "screenshots/00c-paint-early-ac.png and 04-settled-preview-modal.png clip second paragraph and Continue",
+    "status": "fail"
+  },
+  {
+    "check": "implicit dismissal blocked (Escape/backdrop)",
+    "evidence": "05-after-escape.png and 06-after-backdrop-click.png are byte-identical to settled modal; runtime-capture-analysis.json implicit_dismissal_static=true",
+    "status": "pass"
+  },
+  {
+    "check": "keyboard containment/inert underlay",
+    "defect": "RSVP-002",
+    "evidence": "07-after-tab.png focuses sidebar toggle; 08-after-enter.png collapses sidebar while modal remains",
+    "status": "fail"
+  },
+  {
+    "check": "positive acknowledgement/dismissal path",
+    "defects": [
+      "RSVP-001",
+      "RSVP-002"
+    ],
+    "evidence": "Continue not visible; Enter activates sidebar; 08/09/10 byte-identical after Enter/click/composer probe",
+    "status": "fail"
+  },
+  {
+    "check": "normal enter-motion oracle parity",
+    "evidence": "oracle and Rust both specify 200ms cubic-bezier opacity enter; no partial-alpha garbling observed in available captures",
+    "status": "pass-static-not-compositing-proven"
+  },
+  {
+    "check": "reduced-motion modal behavior",
+    "defect": "RSVP-003",
+    "evidence": "static exact oracle mismatch: main.rs:8400 hardcodes reduce_motion=false",
+    "status": "fail"
+  },
+  {
+    "check": "dsh --version oracle behavior",
+    "defect": "RSVP-004",
+    "evidence": "exit 1, empty stdout, --profile required stderr at 2026-11-29T06:18:50.641339Z",
+    "status": "fail"
+  }
+]

@@ -1,0 +1,24 @@
+--- packages/client/ui-conversation/src/client/input/editor/ComposerContentEditable.tsx:26-48 ---
+26: export function ComposerContentEditable({ editor, editable, ...rest }: ComposerContentEditableProps): ReactNode {
+27:   const ref = useRef<HTMLDivElement | null>(null)
+28:   useLayoutEffect(() => {
+29:     const el = ref.current
+30:     if (editor === null || el === null) return
+31:     editor.setRootElement(el)
+32:     return () => { editor.setRootElement(null) }
+33:   }, [editor])
+34:   useLayoutEffect(() => {
+35:     if (editor !== null) editor.setEditable(editable)
+36:   }, [editor, editable])
+37:   return (
+38:     <div
+39:       ref={ref}
+40:       // Lexical's setRootElement never touches contenteditable; the binding
+41:       // renders it, and setEditable above keeps the editor's own gate in step.
+42:       contentEditable={editor !== null && editable}
+43:       suppressContentEditableWarning
+44:       role="textbox"
+45:       aria-multiline="true"
+46:       data-composer-input
+47:       {...rest}
+48:     />

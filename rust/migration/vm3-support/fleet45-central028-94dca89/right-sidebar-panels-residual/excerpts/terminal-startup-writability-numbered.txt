@@ -1,0 +1,329 @@
+--- rust client view startup 113-157
+   113	    /// Return the stable model for one sidebar occurrence.
+   114	    pub fn view(
+   115	        self: &Arc<Self>,
+   116	        session: &SessionId,
+   117	        key: &str,
+   118	        content_id: &str,
+   119	        terminal_id: Option<WebTerminalId>,
+   120	        shell_path: Option<String>,
+   121	    ) -> Arc<TerminalView> {
+   122	        let mut views = self.views.lock().expect("client terminal views poisoned");
+   123	        let session_views = views.entry(session.clone()).or_default();
+   124	        if let Some(view) = session_views.get(key) {
+   125	            return Arc::clone(view);
+   126	        }
+   127	        let saved = terminal_id.or_else(|| self.bindings.get(session, content_id));
+   128	        let id = saved
+   129	            .clone()
+   130	            .unwrap_or_else(|| dsh_prelude::uuid::Uuid::new_v4().to_string());
+   131	        self.bindings.set(session, content_id, &id);
+   132	        let retain_service = Arc::clone(self);
+   133	        let retain_session = session.clone();
+   134	        let retain_id = id.clone();
+   135	        let retain: TerminalRetain = Arc::new(move |cancellation| {
+   136	            let hold = retain_service.hold(&retain_session, &retain_id);
+   137	            Box::pin(async move { hold.ready(&cancellation).await })
+   138	        });
+   139	        let view = TerminalView::new(
+   140	            session.clone(),
+   141	            Arc::clone(&self.remote),
+   142	            self.inventory(session),
+   143	            Arc::clone(&self.storage),
+   144	            id.clone(),
+   145	            saved.is_none(),
+   146	            shell_path,
+   147	            retain,
+   148	        );
+   149	        session_views.insert(key.into(), Arc::clone(&view));
+   150	        drop(views);
+   151	        self.reconcile_holds();
+   152	        let refresh = Arc::clone(&view);
+   153	        self.runtime.spawn(async move {
+   154	            let _ = refresh.refresh().await;
+   155	        });
+   156	        view
+   157	    }
+--- rust model mount/adopt/connect 164-370 selected
+   164	    /// Attach the UI lifetime, starting the chosen shell or reconnecting the saved process.
+   165	    pub fn mount(self: &Arc<Self>) -> Box<dyn FnOnce() + Send + 'static> {
+   166	        *self.mounted.lock().expect("terminal view mounted poisoned") = true;
+   167	        let state = self.state.get_snapshot();
+   168	        if state.phase == TerminalViewPhase::Idle {
+   169	            let view = Arc::clone(self);
+   170	            self.runtime.spawn(async move {
+   171	                let _ = view.refresh().await;
+   172	            });
+   173	        } else if state.info.is_some()
+   174	            && !matches!(
+   175	                state.phase,
+   176	                TerminalViewPhase::Failed | TerminalViewPhase::Closed
+   177	            )
+   178	        {
+   179	            self.connect();
+   180	        }
+   181	        let view = Arc::clone(self);
+   182	        Box::new(move || {
+   183	            *view.mounted.lock().expect("terminal view mounted poisoned") = false;
+   184	            view.detach();
+   185	        })
+   186	    }
+   187	
+   188	    /// Start or explicitly retry this tab, sharing Session discovery with other views.
+   189	    pub async fn refresh(self: &Arc<Self>) -> Result<(), String> {
+   190	        let _operation = self.operation_lock.lock().await;
+   191	        if self.lifetime.is_aborted()
+   192	            || self.state.get_snapshot().phase == TerminalViewPhase::Closing
+   193	        {
+   194	            return Ok(());
+   195	        }
+   196	        self.patch(TerminalViewState {
+   197	            phase: TerminalViewPhase::Loading,
+   198	            error: None,
+   199	            issue: None,
+   200	            ..self.state.get_snapshot()
+   201	        });
+   202	        let environment = self
+   203	            .remote
+   204	            .environment(&self.session_id, &self.lifetime)
+   205	            .await;
+   206	        let environment = match environment {
+   207	            Ok(environment) => environment,
+   208	            Err(error) => {
+   209	                self.fail(&error);
+   210	                return Err(error);
+   211	            }
+   212	        };
+   213	        if self.stopped() {
+   214	            return Ok(());
+   215	        }
+   216	        self.patch(TerminalViewState {
+   217	            environment: Some(environment.clone()),
+   218	            ..self.state.get_snapshot()
+   219	        });
+   220	
+   221	        let create = *self
+   222	            .create_when_missing
+   223	            .lock()
+   224	            .expect("terminal view creation poisoned");
+   225	        if !create {
+   226	            match self.inventory.read(false).await {
+   227	                Ok(available) => {
+   228	                    if let Some(info) = available.get(&self.id).cloned() {
+   229	                        self.adopt(info);
+   230	                        return Ok(());
+   231	                    }
+   232	                    self.fail_issue(TerminalViewIssue::MissingTerminal, "missingTerminal");
+   233	                    return Err("missingTerminal".into());
+   234	                }
+   235	                Err(error) => {
+   236	                    self.fail(&error);
+   237	                    return Err(error);
+   238	                }
+   239	            }
+   240	        }
+   241	
+   242	        let mut path = self.shell_path.clone();
+   243	        if path.is_none() {
+   244	            let shells = match self.remote.shells(&self.session_id, &self.lifetime).await {
+   245	                Ok(shells) => shells,
+   246	                Err(error) => {
+   247	                    self.fail(&error);
+   248	                    return Err(error);
+   249	                }
+   250	            };
+   251	            let previous = preferred_shell(self.storage.as_ref());
+   252	            path = shells
+   253	                .iter()
+   254	                .find(|shell| Some(&shell.path) == previous.as_ref())
+   255	                .or_else(|| shells.first())
+   256	                .map(|shell| shell.path.clone());
+   257	        }
+   258	        if self.stopped() {
+   259	            return Ok(());
+   260	        }
+   261	        if let Some(path) = path.as_ref() {
+   262	            remember_shell(self.storage.as_ref(), path);
+   263	        }
+   264	        self.create(environment, path).await
+   303	    fn adopt(self: &Arc<Self>, info: WebTerminalInfo) {
+   304	        *self
+   305	            .create_when_missing
+   306	            .lock()
+   307	            .expect("terminal view creation poisoned") = false;
+   308	        self.patch(TerminalViewState {
+   309	            title: Some(info.title.clone()),
+   310	            info: Some(info),
+   311	            ..self.state.get_snapshot()
+   312	        });
+   313	        if !*self.mounted.lock().expect("terminal view mounted poisoned") || self.stopped() {
+   314	            return;
+   315	        }
+   316	        let retain = Arc::clone(&self.retain);
+   317	        let cancellation = self.lifetime.clone();
+   318	        let view = Arc::clone(self);
+   319	        self.runtime.spawn(async move {
+   320	            match retain(cancellation).await {
+   321	                Ok(()) => {
+   322	                    if *view.mounted.lock().expect("terminal view mounted poisoned")
+   323	                        && !view.stopped()
+   324	                    {
+   325	                        view.connect();
+   326	                    }
+   327	                }
+   328	                Err(error) => {
+   329	                    if !view.stopped() {
+   330	                        view.fail(&error);
+   331	                    }
+   332	                }
+   333	            }
+   334	        });
+   335	    }
+   336	
+   337	    /// Reattach with a fresh screen and regain input control.
+   338	    pub fn connect(self: &Arc<Self>) {
+   339	        let state = self.state.get_snapshot();
+   340	        let Some(info) = state.info.clone() else {
+   341	            return;
+   342	        };
+   343	        if !*self.mounted.lock().expect("terminal view mounted poisoned") || self.stopped() {
+   344	            return;
+   345	        }
+   346	        self.detach();
+   347	        let cancellation = CancelToken::new();
+   348	        *self
+   349	            .connection
+   350	            .lock()
+   351	            .expect("terminal view connection poisoned") = Some(cancellation.clone());
+   352	        self.patch(TerminalViewState {
+   353	            phase: TerminalViewPhase::Connecting,
+   354	            writable: false,
+   355	            error: None,
+   356	            issue: None,
+   357	            render: None,
+   358	            ..self.state.get_snapshot()
+   359	        });
+   360	        let view = Arc::clone(self);
+   361	        let attach_cancellation = cancellation.clone();
+   362	        let task = self.runtime.spawn(async move {
+   363	            view.supervise_attachment(info.id, attach_cancellation)
+   364	                .await;
+   365	        });
+   366	        *self
+   367	            .connector
+   368	            .lock()
+   369	            .expect("terminal view connector poisoned") = Some(task);
+   370	    }
+--- oracle model startup/connect 104-134,182-225
+   104	  /**
+   105	   * Attach the DOM lifetime, starting the chosen shell or reconnecting the saved process.
+   106	   * @returns a detach callback that leaves the terminal process alive.
+   107	   */
+   108	  mount(): () => void {
+   109	    this.mounted = true
+   110	    const state = this.state.getSnapshot()
+   111	    if (state.phase === 'idle') void this.refresh()
+   112	    else if (state.info !== undefined && state.phase !== 'failed' && state.phase !== 'closed') this.connect()
+   113	    return () => {
+   114	      this.mounted = false
+   115	      this.detach()
+   116	    }
+   117	  }
+   118	
+   119	  /**
+   120	   * Start or explicitly retry this tab, sharing Session discovery with other views.
+   121	   * New identities allocate directly; confirmed or restored terminals cannot be replaced.
+   122	   * @returns after environment lookup and creation or recovery settle.
+   123	   */
+   124	  refresh(): Promise<void> {
+   125	    if (this.creation !== undefined) return this.creation
+   126	    if (this.loading !== undefined) return this.loading
+   127	    if (this.closing !== undefined || this.lifetime.signal.aborted) return Promise.resolve()
+   128	    const retry = this.state.getSnapshot().phase !== 'idle'
+   129	    this.patch({ phase: 'loading', error: undefined, issue: undefined })
+   130	    this.loading = (async () => {
+   131	      const [environment, available] = await Promise.all([
+   132	        this.remote.environment(this.sessionId, this.lifetime.signal),
+   133	        this.createWhenMissing ? undefined : this.inventory.read(retry),
+   134	      ])
+   182	  connect(): void {
+   183	    const info = this.state.getSnapshot().info
+   184	    if (info === undefined || !this.mounted || this.closing !== undefined || this.lifetime.signal.aborted) return
+   185	    this.detach()
+   186	    const stream = this.gateway.$stream<TerminalFrame>({
+   187	      name: 'Browser terminal output',
+   188	      open: async function* (this: TerminalView, signal: AbortSignal) {
+   189	        await this.retain?.(signal)
+   190	        signal.throwIfAborted()
+   191	        const handle = this.remote.attach(this.sessionId, info.id, signal)
+   192	        const attachment: TerminalInputAttachment = {
+   193	          handle, signal, sequence: 0, acknowledged: 0,
+   194	          pending: new Map(), queued: new Deque(), window: undefined,
+   195	          bytes: 0, bufferedBytes: 0, inFlightBytes: 0,
+   196	        }
+   197	        this.attachment = attachment
+   198	        try {
+   199	          for await (const frame of handle) {
+   200	            if (frame.type === 'snapshot') attachment.window = frame.inputWindow
+   201	            yield frame
+   202	          }
+   203	        }
+   204	        finally { if (this.attachment === attachment) this.attachment = undefined }
+   205	      }.bind(this),
+   206	      ended: () => new TerminalViewError('attachmentEnded'),
+   207	      carrierFailed: () => { if (this.stream === stream) this.patch({ phase: 'disconnected', writable: false }) },
+   208	    })
+   209	    this.stream = stream
+   210	    this.patch({ phase: 'connecting', writable: false, error: undefined, issue: undefined, render: undefined })
+   211	    void this.consume(stream)
+   212	  }
+   213	
+   214	  /**
+   215	   * Release the next stream item after xterm has parsed this frame.
+   216	   * @param revision - locally delivered render revision.
+   217	   */
+   218	  acknowledge(revision: number): void {
+   219	    if (this.pendingRender?.revision !== revision) return
+   220	    this.pendingRender.resolve()
+   221	    this.pendingRender = undefined
+   222	  }
+   223	
+   224	  /**
+   225	   * Queue input within the raw UTF-8 and encoded-frame budgets, waiting for carrier capacity.
+--- oracle terminal control 90-125
+    90	   * @param inputWindow - carrier frame capacity; absent for a carrier without an encoded-frame inbox limit.
+    91	   * @returns a screen baseline, output, per-attachment state and ordered command acknowledgements.
+    92	   */
+    93	  async *attach(input: AsyncIterable<TerminalInput>, limits: Pick<TerminalEnvironment, 'maxInputBytes' | 'maxCols' | 'maxRows'>, signal: AbortSignal, inputWindow?: RemoteUplinkWindow): AsyncIterable<TerminalFrame> {
+    94	    signal.throwIfAborted()
+    95	    const follower = new TerminalFollower(this.maxBufferedBytes)
+    96	    const baseline = await this.enqueue(() => {
+    97	      signal.throwIfAborted()
+    98	      this.controller = follower
+    99	      this.broadcastState()
+   100	      const snapshot: TerminalFrame = { type: 'snapshot', sequence: this.sequence, screen: this.serializer.serialize(), info: this.info, writable: this.writable(follower), ...inputWindow === undefined ? {} : { inputWindow } }
+   101	      this.followers.add(follower)
+   102	      return snapshot
+   103	    })
+   104	    const uplink = input[Symbol.asyncIterator]()
+   105	    const commands = this.consumeInput(uplink, follower, limits, signal).catch((error: unknown) => {
+   106	      follower.fail(error instanceof Error ? error : new Error(String(error)))
+   107	    })
+   108	    try {
+   109	      yield baseline
+   110	      yield* follower.read(signal)
+   111	    } finally {
+   112	      this.followers.delete(follower)
+   113	      follower.close()
+   114	      if (this.controller === follower) {
+   115	        this.controller = undefined
+   116	        this.broadcastState()
+   117	      }
+   118	      // Gateway's uplink return wakes pending reads before attachment cleanup joins the input pump.
+   119	      await uplink.return?.()
+   120	      await commands
+   121	    }
+   122	  }
+   123	
+   124	  private async consumeInput(input: AsyncIterator<TerminalInput>, follower: TerminalFollower, limits: Pick<TerminalEnvironment, 'maxInputBytes' | 'maxCols' | 'maxRows'>, signal: AbortSignal): Promise<void> {
+   125	    let sequence = 0

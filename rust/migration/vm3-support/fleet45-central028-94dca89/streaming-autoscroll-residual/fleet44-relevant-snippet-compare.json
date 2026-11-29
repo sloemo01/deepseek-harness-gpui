@@ -1,0 +1,92 @@
+[
+  {
+    "name": "row_enum",
+    "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+    "identical": true,
+    "new_sha256": "54d9ba2ffcc409a6b2ae0070d49ae60ab4b2c8dd91b15e0de5fd1330508383a0",
+    "old_sha256": "54d9ba2ffcc409a6b2ae0070d49ae60ab4b2c8dd91b15e0de5fd1330508383a0",
+    "new_lines": [
+      79,
+      104
+    ],
+    "fleet44_lines": [
+      79,
+      104
+    ]
+  },
+  {
+    "name": "browser_projection",
+    "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+    "identical": false,
+    "new_sha256": "27756ef60c3fbb745362235d819efc14f288e0e6f3ba642d0cfd8f080b66968a",
+    "old_sha256": "4e43e91c74c4aa83369814061e5d5b98f9a5f4c1decb3f88951becdf3518368f",
+    "new_lines": [
+      543,
+      566
+    ],
+    "fleet44_lines": [
+      539,
+      570
+    ]
+  },
+  {
+    "name": "reasoning_adapter",
+    "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+    "identical": true,
+    "new_sha256": "b70e76079d2f6bdc8dc822f9a7b7d9edfd74bd5412cb331072a6885a3e17e6ca",
+    "old_sha256": "b70e76079d2f6bdc8dc822f9a7b7d9edfd74bd5412cb331072a6885a3e17e6ca",
+    "new_lines": [
+      1619,
+      1641
+    ],
+    "fleet44_lines": [
+      1619,
+      1641
+    ]
+  },
+  {
+    "name": "assistant_render",
+    "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+    "identical": true,
+    "new_sha256": "795e3f341e8ca25454e7886464bf33e718a4d9a9ebfc26e47abb1e85bddf8ed7",
+    "old_sha256": "795e3f341e8ca25454e7886464bf33e718a4d9a9ebfc26e47abb1e85bddf8ed7",
+    "new_lines": [
+      1917,
+      1933
+    ],
+    "fleet44_lines": [
+      1917,
+      1933
+    ]
+  },
+  {
+    "name": "main_reset_scrollhandler",
+    "path": "rust/apps/dsh-gpui/src/main.rs",
+    "identical": true,
+    "new_sha256": "7bd71bd6be94501481d50da9137f9e88d070f670821cbab5460e7cb67ff42e6e",
+    "old_sha256": "7bd71bd6be94501481d50da9137f9e88d070f670821cbab5460e7cb67ff42e6e",
+    "new_lines": [
+      19956,
+      19998
+    ],
+    "fleet44_lines": [
+      19790,
+      19832
+    ]
+  },
+  {
+    "name": "main_back_bottom",
+    "path": "rust/apps/dsh-gpui/src/main.rs",
+    "identical": false,
+    "new_sha256": "135ff0b2328e964b5e1282283c6f51131e1f90c738304e8adc10391c83440991",
+    "old_sha256": "558f3ed769a17796f330d13a0526eaca3d36a2d1bc1a875d5c560eeac55a38b1",
+    "new_lines": [
+      20220,
+      20270
+    ],
+    "fleet44_lines": [
+      20055,
+      20110
+    ]
+  }
+]

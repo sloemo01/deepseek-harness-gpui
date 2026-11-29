@@ -1,0 +1,166 @@
+     1	//! Attachment drop intake, draft rail behavior, and message-image presentation state.
+     2	//!
+     3	//! The TypeScript implementation splits these rules across React components and DOM
+     4	//! listeners. This unit keeps the behavioral decisions platform-neutral here and
+     5	//! isolates GPUI composition in `view.rs`.
+     6	
+     7	mod artwork;
+     8	mod copy;
+     9	mod view;
+    10	
+    11	use std::collections::BTreeSet;
+    12	
+    13	use dsh_prelude::{anyhow, futures::future::LocalBoxFuture};
+    14	use dsh_ui_prelude::Locale;
+    15	
+    16	pub use view::{
+    17	    Attachment, AttachmentEvent, AttachmentView, MessageImageGallery, Presentation, Upload,
+    18	};
+    19	
+    20	use copy::message;
+    21	
+    22	pub const COMPOSER_SLOT: &str = "conversation.input.attachments";
+    23	pub const IMAGE_FACTORY: &str = "conversation.images.content";
+    24	pub const IMAGE_SLOTS: [&str; 4] = [
+    25	    "conversation.chat.message.images",
+    26	    "conversation.chat.user.images",
+    27	    "conversation.trajectory.images",
+    28	    "tool.call.images",
+    29	];
+    30	
+    31	/// Browser transfer marker shared with `dsh-util-file-drag`.
+    32	pub const FILE_DRAG_TOKEN_TYPE: &str = "application/x-dsh-file";
+    33	
+    34	/// Registration record matching `client/index.ts` for a future native slot integration.
+    35	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    36	pub struct SlotRegistration {
+    37	    pub name: &'static str,
+    38	    pub priority: i32,
+    39	    pub factory: bool,
+    40	}
+    41	
+    42	/// The exact registration surface owned by the attachment presentation plugin.
+    43	pub fn slot_registrations() -> [SlotRegistration; 5] {
+    44	    [
+    45	        SlotRegistration {
+    46	            name: COMPOSER_SLOT,
+    47	            priority: 0,
+    48	            factory: false,
+    49	        },
+    50	        SlotRegistration {
+    51	            name: IMAGE_SLOTS[0],
+    52	            priority: 100,
+    53	            factory: false,
+    54	        },
+    55	        SlotRegistration {
+    56	            name: IMAGE_SLOTS[1],
+    57	            priority: 100,
+    58	            factory: false,
+    59	        },
+    60	        SlotRegistration {
+    61	            name: IMAGE_SLOTS[2],
+    62	            priority: 100,
+    63	            factory: false,
+    64	        },
+    65	        SlotRegistration {
+    66	            name: IMAGE_SLOTS[3],
+    67	            priority: 100,
+    68	            factory: false,
+    69	        },
+    70	    ]
+    71	}
+    72	
+    73	/// The host half intentionally has no behavior (`src/index.ts`).
+    74	pub fn host_apply() {}
+    75	
+    76	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    77	pub enum Drag {
+    78	    Unrelated,
+    79	    ExternalFiles,
+    80	    InternalImage,
+   179	/// Whether a nonempty intake is forwarded to the owner's add-files callback.
+   180	pub fn forward_dropped<T>(files: &[Dropped<T>]) -> bool {
+   181	    !files.is_empty()
+   182	}
+   183	
+   184	#[derive(Default)]
+   185	pub struct Surface {
+   186	    drag_depth: usize,
+   187	    overlay: bool,
+   188	    preview: Option<String>,
+   189	}
+   190	
+   191	impl Surface {
+   192	    pub fn enter(&mut self, drag: Drag, over_composer: bool) -> bool {
+   193	        if !drag.recognized(over_composer) {
+   194	            return false;
+   195	        }
+   196	        self.drag_depth += 1;
+   197	        self.overlay |= drag == Drag::ExternalFiles;
+   198	        true
+   199	    }
+   200	
+   201	    pub fn leave(&mut self, drag: Drag, over_composer: bool, left_window: bool) {
+   202	        if drag.recognized(over_composer) {
+   203	            self.drag_depth = self.drag_depth.saturating_sub(1);
+   204	            if self.drag_depth == 0 || left_window {
+   205	                self.reset_drag();
+   206	            }
+   207	        }
+   208	    }
+   209	
+   210	    pub fn reset_drag(&mut self) {
+   211	        self.drag_depth = 0;
+   212	        self.overlay = false;
+   213	    }
+   214	
+   215	    pub fn overlay(&self) -> bool {
+   216	        self.overlay
+   217	    }
+   218	
+   219	    pub fn intake<T>(
+   220	        &mut self,
+   221	        drag: Drag,
+   222	        over_composer: bool,
+   223	        can_accept: bool,
+   224	        external: Vec<Dropped<T>>,
+   225	        internal: Option<T>,
+   226	    ) -> Intake<T> {
+   227	        if !drag.recognized(over_composer) {
+   228	            return Intake::Ignore;
+   229	        }
+   230	        self.reset_drag();
+   231	        if !can_accept {
+   232	            return Intake::Handled(Vec::new());
+   233	        }
+   234	        let files = if drag == Drag::InternalImage {
+   235	            internal.map_or(external, |item| {
+   236	                vec![Dropped {
+   237	                    item,
+   238	                    directory: false,
+   239	                }]
+   240	            })
+   241	        } else {
+   242	            external
+   243	        };
+   244	        Intake::Handled(files)
+   245	    }
+   246	
+   247	    pub fn open_preview(&mut self, id: String) {
+   248	        self.preview = Some(id);
+   249	    }
+   250	    pub fn close_preview(&mut self) {
+   251	        self.preview = None;
+   252	    }
+   253	    pub fn preview(&self) -> Option<&str> {
+   254	        self.preview.as_deref()
+   255	    }
+   256	    pub fn reconcile_preview<'a>(&mut self, ids: impl IntoIterator<Item = &'a str>) {
+   257	        if let Some(current) = self.preview()
+   258	            && !ids.into_iter().any(|id| id == current)
+   259	        {
+   260	            self.close_preview();
+   261	        }
+   262	    }
+   263	}
+   264	

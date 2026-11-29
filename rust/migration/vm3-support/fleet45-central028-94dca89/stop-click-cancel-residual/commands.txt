@@ -1,0 +1,40 @@
+# Exact validation commands/operations for fleet45 stop-click-cancel-residual
+# All Rust candidate source reads used exact commit 94dca89161d346718661593dcac0d0b06be36273 through git show/git grep; no mutable checkout source was treated as candidate evidence.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/stop-click-cancel-residual
+cat /Users/devin/dsh-fleet45-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+stat -f '%Sm %N' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+
+cd /Users/devin/repos/deepseek-harness-gpui
+git cat-file -e 94dca89161d346718661593dcac0d0b06be36273^{commit}
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/api/session-controller/src/units/u003/session.rs
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/api/session-controller/src/units/u002/commands.rs
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/api/session-controller/src/units/u002/live.rs
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/core/agent/src/live.rs
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs
+git grep -n -E 'prompt_error|promptError|PromptErrorToastMachine|prompt_error_text' 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps
+git diff --unified=4 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs
+
+cd /Users/devin/repos/deepseek-harness
+git rev-parse HEAD
+nl -ba packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
+nl -ba packages/client/ui-conversation/src/client/apply.ts
+nl -ba packages/client/ui-conversation/src/client/service.ts
+nl -ba packages/api/session-controller/src/client/sessions/session.ts
+nl -ba packages/api/session-controller/src/commands.ts
+
+python3 -m py_compile /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/stop-click-cancel-residual/run-runtime.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/stop-click-cancel-residual/run-runtime.py
+# Runtime secret binding: NVIDIA_NIM_API_KEY was injected into the process environment by the execution tool secret mechanism only; it was never written to artifacts.
+
+# Runtime execution notes (final valid measurement)
+# The final driver was run exactly as:
+#   python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/stop-click-cancel-residual/run-runtime.py \
+#     > .../runtime-driver.stdout.log 2> .../runtime-driver.stderr.log
+# with NVIDIA_NIM_API_KEY injected by the execution-tool secret mechanism.
+# Final valid lock acquisition: 2026-11-29T06:21:39.038297Z; final exit code: 0.
+# Earlier same-script attempts were interrupted before measurement or aborted before Stop; invalid-run1-* files preserve the only attempt that reached queue insertion.
+# Post-processing used python3 JSON scripts embedded in the validating shell to correct queue_remove_seq from explicit seq-12 evidence, write result/pass-fail/runtime-summary/evidence, and hash artifacts.

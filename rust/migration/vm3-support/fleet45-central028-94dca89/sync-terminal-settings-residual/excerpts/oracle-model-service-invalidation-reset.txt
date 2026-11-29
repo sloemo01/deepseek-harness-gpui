@@ -1,0 +1,14 @@
+    46	  constructor(ctx: Context) {
+    47	    super(ctx, 'modelDirectories')
+    48	    this.catalog = new ModelCatalogDirectory(ctx)
+    49	    void this.catalog.load().catch(() => { /* selectors expose the shared error */ })
+    50	    ctx.on('connection/reset', () => {
+    51	      this.catalog.resetGeneration()
+    52	      for (const directory of this.live.directories.values) directory.resetConnected()
+    53	    })
+    54	    ctx.remote.$on('llm/adapters-updated', () => { this.catalog.refresh() })
+    55	    ctx.remote.$on('llm/models-updated', () => { this.catalog.refresh() })
+    56	    ctx.remote.$on('settings/document-updated', () => { this.catalog.refresh() })
+    57	    ctx.remote.$on('credentials/record-updated', () => { this.catalog.refresh() })
+    58	    ctx.remote.$on('credentials/reference-updated', () => { this.catalog.refresh() })
+    59	  }

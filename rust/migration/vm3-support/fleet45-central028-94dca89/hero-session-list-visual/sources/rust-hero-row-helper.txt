@@ -1,0 +1,36 @@
+# exact candidate 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u117c/hero.rs lines 160-194
+  160	/// Hero/workspace row composition order. Slot content is supplied already
+  161	/// rendered so this unit stays inside its ownership boundary.
+  162	pub fn render_hero_workspace_row(
+  163	    chip: AnyElement,
+  164	    workspace_menu: Option<AnyElement>,
+  165	    agent_preset: Option<AnyElement>,
+  166	    options: Option<AnyElement>,
+  167	) -> AnyElement {
+  168	    let mut row = div()
+  169	        .flex()
+  170	        .items_center()
+  171	        .gap(px(metrics::WORKSPACE_ROW_GAP))
+  172	        .min_w(px(0.0))
+  173	        .mt(px(metrics::WORKSPACE_ROW_MARGIN_TOP))
+  174	        .pl(px(metrics::WORKSPACE_ROW_PADDING_LEFT))
+  175	        .pr(px(metrics::WORKSPACE_ROW_PADDING_RIGHT))
+  176	        .child(chip);
+  177	    if let Some(menu) = workspace_menu {
+  178	        row = row.child(menu);
+  179	    }
+  180	    if let Some(preset) = agent_preset {
+  181	        row = row.child(preset);
+  182	    }
+  183	    if let Some(options) = options {
+  184	        row = row.child(
+  185	            div()
+  186	                .ml_auto()
+  187	                .flex()
+  188	                .items_center()
+  189	                .gap(px(2.0))
+  190	                .child(options),
+  191	        );
+  192	    }
+  193	    row.into_any_element()
+  194	}

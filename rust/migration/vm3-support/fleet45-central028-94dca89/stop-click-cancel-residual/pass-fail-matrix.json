@@ -1,0 +1,43 @@
+[
+  {
+    "check": "runtime binary manifest exactness and sha256/mtime freshness",
+    "evidence": "binary-verification.json; manifest candidate exactly matched; dsh/dsh-gpui sha256 and size matched; manifest built_at 2026-11-29T06:01:22.763363+00:00; verified_at 2026-11-29T06:21:18.043549Z",
+    "result": "pass"
+  },
+  {
+    "check": "Rust InputBar primary-stop derivation mechanically matches oracle shape",
+    "evidence": "candidate input_bar.rs:179-197 vs oracle InputBar.tsx:376-384; excerpts in static/rust-input-bar.txt and static/oracle-inputbar.txt",
+    "result": "pass-static"
+  },
+  {
+    "check": "Rust primary click emits Stop and reaches session.cancel",
+    "evidence": "input_bar.rs:725-742 and main.rs:4911; runtime gpui-stderr.log lines report composer Stop event, invoking session.cancel generation=1, accepted",
+    "result": "pass-static+runtime"
+  },
+  {
+    "check": "Cancel operation preserves queued inbox work",
+    "evidence": "static session.rs:608-633, commands.rs:858-880, live.rs:297-301, agent/live.rs:980-1008; runtime queue inserted seq7 before turn1 end seq10, then turn2 seq11/remove seq12/user-message seq14",
+    "result": "pass-static+runtime"
+  },
+  {
+    "check": "Live streaming Stop click cancellation",
+    "evidence": "stream time0 2026-11-29T06:22:07.534Z; queued prompt inserted 06:22:08.284Z; detected stop clicked 06:22:09.020251Z; cancel accepted; assistant interrupted; turn/end seq10 at 06:22:09.449Z reason aborted/user",
+    "result": "pass"
+  },
+  {
+    "check": "Live queue preservation after Stop",
+    "evidence": "seq7 inserted queued message while turn1 active; cancellation did not drop it; seq11 turn2 start, seq12 removedCount=1, seq14 same queued user message, seq17 turn2 completed",
+    "result": "pass"
+  },
+  {
+    "check": "Live UI reset after cancellation/queued completion",
+    "evidence": "05-after-cancel-settle.png through 07-final-ui-reset.png show pale idle send control; saturated-active-stop detector found zero circular blue components at 2026-11-29T06:22:17.876637Z",
+    "result": "pass"
+  },
+  {
+    "check": "Cancellation failure uses composer promptError toast rather than shell transcript error row",
+    "defect": "SCC-1",
+    "evidence": "main.rs:13521-13530 writes failure to runtime.error; main.rs:19048-19049 hardcodes notice/toast None; main.rs:19945-19949 renders runtime.error as Row::Error; rust/apps has no prompt_error consumer",
+    "result": "fail"
+  }
+]

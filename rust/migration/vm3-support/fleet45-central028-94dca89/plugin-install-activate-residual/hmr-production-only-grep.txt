@@ -1,0 +1,2 @@
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/app-boot/src/units/u093a/inventory.rs:263:        name: "@deepseek-ai/dsh-hmr",
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/bundle/base/oracle/cordis.patch.yml:29:      name: '@deepseek-ai/dsh-hmr'

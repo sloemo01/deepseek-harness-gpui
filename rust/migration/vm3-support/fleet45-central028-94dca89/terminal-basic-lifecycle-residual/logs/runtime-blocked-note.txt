@@ -1,0 +1,2 @@
+runtime wait abandoned after lock remained continuously owned by other fleet lanes; no dsh process was launched by this lane
+post-cleanup check: /tmp/dsh45-terminal-basic-lifecycle-host absent; lane never acquired /tmp/dsh45-runtime-lock and never launched dsh/dsh-gpui

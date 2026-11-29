@@ -1,0 +1,92 @@
+ 18830	            self.command_menu_dismissed
+ 18831	                .as_ref()
+ 18832	                .is_some_and(|(start, query)| {
+ 18833	                    *start == hit.span.start && hit.query.starts_with(query)
+ 18834	                })
+ 18835	        });
+ 18836	        let slash_trigger_open = !command_menu_dismissed
+ 18837	            && trigger_hit.as_ref().is_some_and(|hit| {
+ 18838	                hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
+ 18839	            })
+ 18840	            && self
+ 18841	                .runtime
+ 18842	                .read(cx)
+ 18843	                .active_session_id
+ 18844	                .as_ref()
+ 18845	                .is_some_and(|session_id| {
+ 18846	                    let key = session_id.as_str();
+ 18847	                    self.command_catalog_loading.contains(key)
+ 18848	                        || self.skill_catalog_loading.contains(key)
+ 18849	                        || self
+ 18850	                            .command_catalog
+ 18851	                            .get(key)
+ 18852	                            .is_some_and(|commands| !commands.is_empty())
+ 18853	                        || self
+ 18854	                            .skill_catalog
+ 18855	                            .get(key)
+ 18856	                            .is_some_and(|skills| !skills.is_empty())
+ 18857	                });
+ 18858	        let (
+ 18859	            projections,
+ 18860	            session_present,
+ 18861	            running,
+ 18862	            subagent,
+ 18863	            removed,
+ 18864	            open_state,
+ 18865	            pending_submissions,
+ 18866	            queue_len,
+ 18867	            pending_human_input,
+ 18868	            retryable_failure,
+ 18869	            plan_active,
+ 18870	            has_goal,
+ 18871	        ) = {
+ 18872	            let runtime = self.runtime.read(cx);
+ 18873	            let session_facts = runtime.session.as_ref().map(|session| {
+ 18874	                let snapshot = session.snapshot();
+ 18875	                let inbox = session
+ 18876	                    .projections
+ 18877	                    .get("inbox")
+ 18878	                    .map(|inbox| decode_inbox_projection(&inbox));
+ 18879	                let plan_active = session
+ 18880	                    .projections
+ 18795	        self.sync_composer_claim(&draft, cx);
+ 18796	        let attachments = self.composer_attachments();
+ 18797	        let uploads_pending =
+ 18798	            dsh_client_ui_conversation::units::u119c::input_bar::draft_uploads_pending(
+ 18799	                &attachments,
+ 18800	                &self.composer_uploads,
+ 18801	            );
+ 18802	        let uploads_held_text =
+ 18803	            dsh_client_ui_conversation::units::u119c::input_bar::uploads_held_text(
+ 18804	                language,
+ 18805	                &attachments,
+ 18806	                &self.composer_uploads,
+ 18807	                self.current_composer_image_limits(cx),
+ 18808	            );
+ 18809	        let caret = self.composer.read(cx).editor().read(cx).draft().caret();
+ 18810	        let trigger_hit = detect_trigger(
+ 18811	            &draft,
+ 18812	            caret,
+ 18813	            TriggerGuard {
+ 18814	                tier: GuardTier::Plain,
+ 18815	            },
+ 18816	        );
+ 18817	        if let Some(hit) = &trigger_hit {
+ 18818	            self.ensure_reference_menu(hit, cx);
+ 18819	        } else {
+ 18820	            self.reference_menu.replace(None);
+ 18821	            self.reference_menu_highlight = 0;
+ 18822	            self.reference_menu_dismissed = None;
+ 18823	            self.reference_menu_drilled = None;
+ 18824	            self.command_menu_dismissed = None;
+ 18825	        }
+ 18826	        let reference_trigger_open = trigger_hit.as_ref().is_some_and(|hit| {
+ 18827	            hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::At
+ 18828	        }) && self.reference_menu.borrow().is_some();
+ 18829	        let command_menu_dismissed = trigger_hit.as_ref().is_some_and(|hit| {
+ 18830	            self.command_menu_dismissed
+ 18831	                .as_ref()
+ 18832	                .is_some_and(|(start, query)| {
+ 18833	                    *start == hit.span.start && hit.query.starts_with(query)
+ 18834	                })
+ 18835	        });

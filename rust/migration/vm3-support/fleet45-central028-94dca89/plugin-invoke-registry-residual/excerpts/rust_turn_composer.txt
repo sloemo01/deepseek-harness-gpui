@@ -1,0 +1,78 @@
+--- candidate rust/crates/api/session-controller/src/units/u002/composer.rs lines 2066-2142
+ 2066	/// Shared production services needed to compose turns for every live agent.
+ 2067	#[derive(Clone)]
+ 2068	pub struct TurnCompositionServices {
+ 2069	    pub model: Arc<dyn ModelAdapter>,
+ 2070	    pub tool_registry: Arc<ToolRegistry>,
+ 2071	    pub system_prompt: Arc<SystemPrompt>,
+ 2072	    default_executor: Option<Arc<ToolExecutorRegistration>>,
+ 2073	}
+ 2074	
+ 2075	impl TurnCompositionServices {
+ 2076	    pub fn new(model: Arc<dyn ModelAdapter>, tool_registry: Arc<ToolRegistry>) -> Self {
+ 2077	        let default_executor =
+ 2078	            dsh_core_tool_executor_native::units::u024a::apply(&tool_registry, None)
+ 2079	                .ok()
+ 2080	                .map(Arc::new);
+ 2081	        Self {
+ 2082	            model,
+ 2083	            tool_registry,
+ 2084	            system_prompt: Arc::new(SystemPrompt::new()),
+ 2085	            default_executor,
+ 2086	        }
+ 2087	    }
+ 2088	
+ 2089	    pub fn with_system_prompt(mut self, system_prompt: Arc<SystemPrompt>) -> Self {
+ 2090	        self.system_prompt = system_prompt;
+ 2091	        self
+ 2092	    }
+ 2093	
+ 2094	    pub fn nvidia_nim_smoke(tool_registry: Arc<ToolRegistry>) -> Self {
+ 2095	        Self::new(
+ 2096	            Arc::new(OpenAiCompletionsModelAdapter::nvidia_nim()),
+ 2097	            tool_registry,
+ 2098	        )
+ 2099	    }
+ 2100	
+ 2101	    /// NVIDIA NIM composition whose key resolution is owned by the host's
+ 2102	    /// credential service, with process-environment fallback inside the client.
+ 2103	    pub fn nvidia_nim_with_api_key_resolver(
+ 2104	        tool_registry: Arc<ToolRegistry>,
+ 2105	        resolver: Arc<dyn ModelApiKeyResolver>,
+ 2106	    ) -> Self {
+ 2107	        Self::new(
+ 2108	            Arc::new(OpenAiCompletionsModelAdapter::nvidia_nim().with_api_key_resolver(resolver)),
+ 2109	            tool_registry,
+ 2110	        )
+ 2111	    }
+ 2112	}
+ 2113	
+ 2114	/// React-loop-equivalent turn composer attached to one live Agent. It consumes
+ 2115	/// the durable inbox, opens the live phase seam, drives `AgentLoop`, and loops
+ 2116	/// honestly while queued input remains.
+ 2117	pub struct AgentTurnComposer {
+ 2118	    agent: Arc<Agent>,
+ 2119	    driver: Arc<AgentLoop>,
+ 2120	    session: Arc<LiveAgentTurnSession>,
+ 2121	    hooks: Arc<AgentHookDispatcher>,
+ 2122	    _retry_registration: HookRegistration,
+ 2123	    _default_executor: Option<Arc<ToolExecutorRegistration>>,
+ 2124	    driving: AtomicBool,
+ 2125	    last_error: Mutex<Option<String>>,
+ 2126	}
+ 2127	
+ 2128	impl AgentTurnComposer {
+ 2129	    pub fn install(agent: Arc<Agent>, services: TurnCompositionServices) -> Arc<Self> {
+ 2130	        let frames = Arc::new(AssistantFrameHub::default());
+ 2131	        let session = Arc::new(LiveAgentTurnSession::with_system_prompt(
+ 2132	            agent.clone(),
+ 2133	            frames,
+ 2134	            services.system_prompt.clone(),
+ 2135	        ));
+ 2136	        let tools = Arc::new(CanonicalToolResolver::new(
+ 2137	            agent.clone(),
+ 2138	            services.tool_registry,
+ 2139	        ));
+ 2140	        let hooks = Arc::new(AgentHookDispatcher::new(
+ 2141	            Some(agent.scope_key()),
+ 2142	            services.system_prompt.scope_graph(),

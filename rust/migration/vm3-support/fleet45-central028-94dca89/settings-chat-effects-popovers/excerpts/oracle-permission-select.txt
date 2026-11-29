@@ -1,0 +1,31 @@
+--- packages/client/ui-permission-presets/src/client/PermissionSelect.tsx:180-209 risk confirmation uses modal component ---
+180:             aria-label={t('mode', { name: currentLabel })}
+181:             title={current === undefined ? undefined : optionDescription(current, t)}
+182:             disabled={locked || busy}
+183:             onClick={() => { setOpen(!open) }}
+184:           >
+185:             {permissionGlyph(currentValue, 'trigger') !== undefined && (
+186:               <span className={css.triggerIcon} aria-hidden>{permissionGlyph(currentValue, 'trigger')}</span>
+187:             )}
+188:             <span className={css.triggerLabel}>{currentLabel}</span>
+189:             <span className={clsx(css.chevron, open && css.chevronOpen)} aria-hidden>
+190:               <IconChevronDownOutlineRegular />
+191:             </span>
+192:           </button>
+193:         }
+194:       />
+195:       {confirmation !== null && (
+196:         <RiskConfirmation
+197:           open
+198:           title={confirmationTitle}
+199:           description={confirmationDescription}
+200:           acknowledgeLabel={confirmationAcknowledge}
+201:           cancelLabel={t('confirm.cancel')}
+202:           closeLabel={t('close')}
+203:           confirmLabel={confirmationEnable}
+204:           acknowledged={acknowledged}
+205:           disabled={locked}
+206:           onAcknowledgedChange={setAcknowledged}
+207:           onCancel={closeConfirmation}
+208:           onConfirm={() => { confirmSelection(confirmation) }}
+209:         />

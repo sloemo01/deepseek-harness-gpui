@@ -1,0 +1,62 @@
+[
+  {
+    "check": "manifest candidate exact and binary hashes/sizes/mtimes",
+    "result": "pass",
+    "evidence": "freshness.json; build-manifest-copy.json"
+  },
+  {
+    "check": "exact-source static oracle comparison",
+    "result": "pass",
+    "evidence": "git show at exact candidate; excerpts/; diff-fleet44-to-candidate.txt"
+  },
+  {
+    "check": "ordinary settings/document-updated emit invalidation resync",
+    "result": "pass-static-caveated",
+    "evidence": "main.rs:3454-3588 coalesces settings/document-updated, reconnects the listener, and requests settings/describe on ready/invalidation; caveated by no runtime exercise and by STS-004/STS-101"
+  },
+  {
+    "check": "session/follow reconnect and stale-client notification",
+    "result": "fail",
+    "defect": "STS-001"
+  },
+  {
+    "check": "journal ordering/repair/assistant transport validation",
+    "result": "fail",
+    "defect": "STS-003"
+  },
+  {
+    "check": "forwarded remote waterfall/cancel/result behavior",
+    "result": "fail",
+    "defect": "STS-004"
+  },
+  {
+    "check": "terminal close/create ordering",
+    "result": "fail",
+    "defect": "STS-005"
+  },
+  {
+    "check": "terminal dispose quiescence",
+    "result": "fail",
+    "defect": "STS-006"
+  },
+  {
+    "check": "terminal attachment drop controller-state broadcast",
+    "result": "fail",
+    "defect": "STS-007"
+  },
+  {
+    "check": "model catalog settings invalidation and reconnect generation",
+    "result": "fail",
+    "defect": "STS-101"
+  },
+  {
+    "check": "session/selectModel optional reasoningEffort wire shape",
+    "result": "fail",
+    "defect": "STS-102"
+  },
+  {
+    "check": "runtime interaction/reconnect experiment",
+    "result": "not-run-static-only",
+    "evidence": "freshness.json runtime_not_run_reason"
+  }
+]

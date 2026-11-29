@@ -1,0 +1,100 @@
+{
+  "lane": "stop-render-oracle-residual",
+  "started_at": "2026-11-29T06:13:28Z",
+  "completed_at": "2026-11-29T06:13:29Z",
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "candidate_subject": "94dca89161d346718661593dcac0d0b06be36273 2026-11-28T21:51:08-08:00 Merge remote-tracking branch 'origin/gpui-rust-rewrite' into vm3rem27/central7ee3-integration-validation",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "fleet44_commit_compared": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "checks": [
+    {
+      "id": "glyph-oracle-rect",
+      "result": "pass",
+      "detail": "oracle exact rect occurrences=2; expected one in independent stop and one in primary stop"
+    },
+    {
+      "id": "glyph-candidate-consumer",
+      "result": "fail",
+      "detail": "candidate stop-fill consumers=2, composer-stop-exact consumers in input_bar=0; stop-fill SVG=<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\" stroke-width=\"1\"><path d=\"M12.5 2.5H3.5C2.94772 2.5 2.5 2.94772 2.5 3.5V12.5C2.5 13.0523 2.94772 13.5 3.5 13.5H12.5C13.0523 13.5 13.5 13.0523 13.5 12.5V3.5C13.5 2.94772 13.0523 2.5 12.5 2.5Z\" fill=\"currentColor\"></path></svg>"
+    },
+    {
+      "id": "glyph-exact-registered-unused",
+      "result": "info",
+      "detail": "composer-stop-exact registered=True; registration contains exact oracle rect but input_bar does not consume it"
+    },
+    {
+      "id": "primary-stops-derivation",
+      "result": "pass",
+      "detail": "running && no subagent && !sending && (empty || blocked) mechanically matches modulo Rust fact encoding"
+    },
+    {
+      "id": "interruptible-derivation",
+      "result": "pass",
+      "detail": "running && (continuable || (sending && no subagent)) mechanically matches modulo Rust fact encoding"
+    },
+    {
+      "id": "primary-disabled-stop-action-equivalence",
+      "result": "pass-with-caveat",
+      "detail": "Symbolic expressions differ, but oracle stopAction===undefined is cancelDenied for every visible Session-backed stop state because apply.ts always injects stop when sessionId exists and omits it only without a Session. fleet44 DEFECT-2 is therefore rejected as stated; the real access defect is the hardwired denial facts below."
+    },
+    {
+      "id": "access-denial-wiring",
+      "result": "fail",
+      "detail": "main.rs hardcodes prompt_denied=false and cancel_denied=false while wiring only fileUploads/upload; literal session/prompt present=False, literal session/cancel present=False; resource-scoped access API exists=True"
+    },
+    {
+      "id": "tooltip-stopkeys",
+      "result": "fail",
+      "detail": "oracle passes stopKeys to both stop tooltips and Tooltip renders ShortcutKeys plus joined aria-label; candidate ComposerTooltip is a single label SharedString with no keys parameter"
+    },
+    {
+      "id": "button-keyboard-aria-semantics",
+      "result": "fail",
+      "detail": "candidate circular controls are Stateful Div click targets; focus/key/aria term hits in shared+consumer region={'.track_focus': False, '.on_key_down': False, 'KeyDownEvent': False, 'aria-label': False, 'aria-busy': False, 'focus_handle': False}; hidden label present=True. Oracle uses native button type=button, aria-label, aria-busy, Enter/Space semantics."
+    },
+    {
+      "id": "fleet44-blob-identity-input-icons",
+      "result": "info",
+      "detail": "blob equality fleet44->fleet45: input_bar=True, icons=True, main=False; input/icon implementations are byte-identical, so visual/tooltip/semantics findings cannot have been fixed by central028"
+    }
+  ],
+  "blob_hashes": {
+    "fleet44": {
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": "455b2fb239dcbb5c3ce0eb93ef9e082bc2fcfc2a",
+      "rust/crates/ui-prelude/src/generated/icons.rs": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d",
+      "rust/apps/dsh-gpui/src/main.rs": "87c975d5c919fabf2c1cff4dc3ffbd4fe50e9bde"
+    },
+    "candidate": {
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": "455b2fb239dcbb5c3ce0eb93ef9e082bc2fcfc2a",
+      "rust/crates/ui-prelude/src/generated/icons.rs": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d",
+      "rust/apps/dsh-gpui/src/main.rs": "2029d100da008ff61b9ecdc3b2544d224c0dc71d"
+    },
+    "same": {
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": true,
+      "rust/crates/ui-prelude/src/generated/icons.rs": true,
+      "rust/apps/dsh-gpui/src/main.rs": false
+    }
+  },
+  "raw_facts": {
+    "oracle_rect_count": 2,
+    "candidate_stop_fill_consumers": 2,
+    "candidate_exact_glyph_consumers": 0,
+    "exact_glyph_registered": true,
+    "candidate_tooltip_has_keys": false,
+    "button_region_term_hits": {
+      ".track_focus": false,
+      ".on_key_down": false,
+      "KeyDownEvent": false,
+      "aria-label": false,
+      "aria-busy": false,
+      "focus_handle": false
+    },
+    "hidden_label": true,
+    "hardcoded_prompt_denied_false": true,
+    "hardcoded_cancel_denied_false": true,
+    "upload_access_wired": true,
+    "session_prompt_access_wired": false,
+    "session_cancel_access_wired": false,
+    "remote_access_resource_api": true
+  }
+}

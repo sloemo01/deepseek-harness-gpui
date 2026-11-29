@@ -1,0 +1,573 @@
+==== 1315,1465 ====
+  1315	            .flex()
+  1316	            .flex_none()
+  1317	            .relative()
+  1318	            .w_full()
+  1319	            .h(px(ROW_HEIGHT))
+  1320	            .items_center()
+  1321	            .min_w_0()
+  1322	            .mt(px(ROW_GAP))
+  1323	            .rounded(px(radius::MD))
+  1324	            .cursor_pointer()
+  1325	            .pl(px(
+  1326	                sidebar::ROW_PADDING - view_ring_inset() + TREE_INDENT * depth as f32
+  1327	            ))
+  1328	            .pr(px(8.0))
+  1329	            .text_size(px(sidebar::FONT_SIZE))
+  1330	            .line_height(px(20.0))
+  1331	            .text_color(if node.archived {
+  1332	                p.alias_label_caption
+  1333	            } else {
+  1334	                p.alias_label_primary
+  1335	            })
+  1336	            .hover(move |s| s.bg(p.alias_interactive_bg_hover));
+  1337	        if selected || menu_open {
+  1338	            row = row.bg(p.alias_interactive_bg_hover);
+  1339	        }
+  1340	        // Leading slot: pending/running state outranks unread; archived and
+  1341	        // blank rows intentionally keep this 16px cell empty.
+  1342	        let activity = primary_status.activity;
+  1343	        row = row.child(
+  1344	            div()
+  1345	                .flex()
+  1346	                .flex_none()
+  1347	                .w(px(16.0))
+  1348	                .h(px(20.0))
+  1349	                .items_center()
+  1350	                .justify_center()
+  1351	                .children(
+  1352	                    (!node.blank && !node.archived)
+  1353	                        .then(|| activity_marker(activity, cx))
+  1354	                        .flatten(),
+  1355	                ),
+  1356	        );
+  1357	        row = row.child(
+  1358	            dsh_ui_prelude::components::truncated(title.clone())
+  1359	                .flex_1()
+  1360	                .ml(px(sidebar::LABEL_GAP))
+  1361	                .mr(px(12.0)),
+  1362	        );
+  1363	        if !node.blank {
+  1364	            let trailing_text = primary_status
+  1365	                .trailing_label
+  1366	                .clone()
+  1367	                .map(SharedString::from)
+  1368	                .unwrap_or_else(|| sidebar_time_label(node.updated_at, now, copy));
+  1369	            let mut resting = div()
+  1370	                .flex_none()
+  1371	                .flex()
+  1372	                .items_center()
+  1373	                .gap(px(6.0))
+  1374	                .text_color(p.alias_label_tertiary)
+  1375	                .group_hover(row_group, |style| style.hidden())
+  1376	                .when(menu_open, |resting| resting.hidden())
+  1377	                .child(
+  1378	                    div()
+  1379	                        .flex_none()
+  1380	                        .text_size(px(10.0))
+  1381	                        .line_height(px(16.0))
+  1382	                        .mr(px(-1.0))
+  1383	                        .child(trailing_text),
+  1384	                );
+  1385	            if node.pinned && !node.archived {
+  1386	                resting = resting.child(
+  1387	                    div()
+  1388	                        .flex()
+  1389	                        .flex_none()
+  1390	                        .w(px(16.0))
+  1391	                        .h(px(20.0))
+  1392	                        .items_center()
+  1393	                        .justify_center()
+  1394	                        .child(icon("pin-fill").size(14.0).color(p.alias_label_caption)),
+  1395	                );
+  1396	            }
+  1397	            row = row.child(resting);
+  1398	
+  1399	            // Hover/menu actions in oracle order: the shared context-menu
+  1400	            // trigger first, then quick actions. Direct toggles keep the same
+  1401	            // access gates as their menu contributions.
+  1402	            let mut actions = div()
+  1403	                .id(SharedString::from(format!("session-actions:{}", node.id)))
+  1404	                .flex()
+  1405	                .flex_none()
+  1406	                .items_center()
+  1407	                .gap(px(12.0))
+  1408	                .ml(px(1.0))
+  1409	                .when(!menu_open, |actions| {
+  1410	                    actions.hidden().group_hover(row_group, |mut style| {
+  1411	                        style.visibility = Some(Visibility::Visible);
+  1412	                        style
+  1413	                    })
+  1414	                })
+  1415	                .on_click(|_, _, cx| cx.stop_propagation());
+  1416	            let menu_session = node.id.clone();
+  1417	            let menu_label = copy.t_with("actions.session.aria", &[("name", title.as_ref())]);
+  1418	            actions = actions.child(
+  1419	                div()
+  1420	                    .id(SharedString::from(format!(
+  1421	                        "session-menu-button:{}",
+  1422	                        node.id
+  1423	                    )))
+  1424	                    .flex()
+  1425	                    .flex_none()
+  1426	                    .items_center()
+  1427	                    .justify_center()
+  1428	                    .size(px(24.0))
+  1429	                    .m(px(-4.0))
+  1430	                    .rounded(px(radius::XS))
+  1431	                    .cursor_pointer()
+  1432	                    .text_color(p.alias_label_tertiary)
+  1433	                    .hover(move |s| {
+  1434	                        s.bg(p.alias_interactive_bg_hover)
+  1435	                            .text_color(p.alias_label_primary)
+  1436	                    })
+  1437	                    .tooltip(Self::tooltip_text(menu_label))
+  1438	                    .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
+  1439	                        cx.stop_propagation();
+  1440	                        let anchor = match event {
+  1441	                            gpui::ClickEvent::Mouse(mouse) => gpui::point(
+  1442	                                px((f32::from(mouse.down.position.x) - 12.0).max(0.0)),
+  1443	                                px(f32::from(mouse.down.position.y) + 12.0),
+  1444	                            ),
+  1445	                            gpui::ClickEvent::Keyboard(_) => gpui::point(px(220.0), px(32.0)),
+  1446	                        };
+  1447	                        this.session_menu = Some((menu_session.clone(), anchor));
+  1448	                        this.clear_session_hover();
+  1449	                        cx.notify();
+  1450	                    }))
+  1451	                    .child(icon("ellipsis-outline").size(16.0)),
+  1452	            );
+  1453	            let archive_allowed = access_allowed(
+  1454	                &self.snapshot.session_access,
+  1455	                &node.id,
+  1456	                if node.archived {
+  1457	                    "workspace/unarchiveSession"
+  1458	                } else {
+  1459	                    "workspace/archiveSession"
+  1460	                },
+  1461	            );
+  1462	            if archive_allowed {
+  1463	                let action_id = node.id.clone();
+  1464	                let archived = node.archived;
+  1465	                let tooltip = copy.t(if archived {
+==== 1698,1725 ====
+  1698	            } else {
+  1699	                zone.bottom_0()
+  1700	            };
+  1701	            zone = zone.on_mouse_move(cx.listener(move |this, _, _, cx| {
+  1702	                this.hover_drop_zone(&target_clone, half);
+  1703	                cx.notify();
+  1704	            }));
+  1705	            if marker == Some(half) {
+  1706	                // The 12px insertion strip: chevron pair + 2px rule in the
+  1707	                // business-primary color. GPUI has no multi-gradient paint, so
+  1708	                // the rule carries the marker on its own.
+  1709	                let bar_top = half == DropHalf::Before;
+  1710	                zones.push(
+  1711	                    div()
+  1712	                        .absolute()
+  1713	                        .left_0()
+  1714	                        .right_0()
+  1715	                        .h(px(2.0))
+  1716	                        .when(bar_top, |bar| bar.top(px(-1.0)))
+  1717	                        .when(!bar_top, |bar| bar.bottom(px(-1.0)))
+  1718	                        .bg(p.alias_state_business_primary)
+  1719	                        .into_any_element(),
+  1720	                );
+  1721	            }
+  1722	            zones.push(zone.into_any_element());
+  1723	        }
+  1724	        zones
+  1725	    }
+==== 1768,1868 ====
+  1768	        let copy = self.copy;
+  1769	        let watermark = self.watermarks.watermark_for(&group.key);
+  1770	        let baseline = SESSION_WATERMARK_BASE as f64;
+  1771	        let collapsed = watermark_rows(&group.sessions, baseline);
+  1772	        let visible: WatermarkedRows = watermark_rows(&group.sessions, watermark);
+  1773	        let sessions_expanded = visible.sessions_expanded();
+  1774	        let mut section =
+  1775	            div()
+  1776	                .flex()
+  1777	                .flex_col()
+  1778	                .relative()
+  1779	                .mt(px(if depth == 0 { 4.0 } else { ROW_GAP }));
+  1780	        // Workspace header row.
+  1781	        section = section.child(self.render_workspace_row(
+  1782	            group,
+  1783	            depth,
+  1784	            tree,
+  1785	            current_ancestors.contains(&group.key),
+  1786	            cx,
+  1787	        ));
+  1788	        // Workspace insertion zones across the whole section (header +
+  1789	        // descendants + sessions), matching the web drop target.
+  1790	        if let Some(active) = self.workspace_drag.clone() {
+  1791	            let compatible = active.workspace_id != group.key
+  1792	                && tree.parents.get(&active.workspace_id).cloned().flatten()
+  1793	                    == tree.parents.get(&group.key).cloned().flatten();
+  1794	            if compatible && group.workspace_id.is_some() {
+  1795	                let workspace_id = group.workspace_id.clone().unwrap_or_default();
+  1796	                let marker = active
+  1797	                    .over
+  1798	                    .as_ref()
+  1799	                    .filter(|over| over.id == workspace_id)
+  1800	                    .map(|over| over.half);
+  1801	                section = section.children(self.drop_zones(
+  1802	                    marker,
+  1803	                    DropZoneTarget::Workspace { workspace_id },
+  1804	                    cx,
+  1805	                ));
+  1806	            }
+  1807	        }
+  1808	        if group.expanded {
+  1809	            // Descendant workspaces first, then own session rows.
+  1810	            let child_keys = tree
+  1811	                .children
+  1812	                .get(&Some(group.key.clone()))
+  1813	                .cloned()
+  1814	                .unwrap_or_default();
+  1815	            if !child_keys.is_empty() {
+  1816	                let mut children_frame = div().flex().flex_col();
+  1817	                for child in &child_keys {
+  1818	                    children_frame = children_frame.child(self.render_group(
+  1819	                        child,
+  1820	                        depth + 1,
+  1821	                        tree,
+  1822	                        current,
+  1823	                        current_ancestors,
+  1824	                        reveal,
+  1825	                        reveal_group,
+  1826	                        cx,
+  1827	                    ));
+  1828	                }
+  1829	                section = section.child(children_frame);
+  1830	            }
+  1831	            for node in &visible.rows {
+  1832	                section = section.child(self.render_session_row(
+  1833	                    node,
+  1834	                    depth + 1,
+  1835	                    current,
+  1836	                    reveal.filter(|id| reveal_group == Some(group.key.as_str()) && *id == &node.id),
+  1837	                    &group.key,
+  1838	                    cx,
+  1839	                ));
+  1840	            }
+  1841	            if collapsed.hidden_count > 0 {
+  1842	                let label = if sessions_expanded {
+  1843	                    copy.t("sessions.collapse")
+  1844	                } else {
+  1845	                    copy.t_with(
+  1846	                        "sessions.expand",
+  1847	                        &[("n", visible.hidden_count.to_string().as_str())],
+  1848	                    )
+  1849	                };
+  1850	                let key_owned = group.key.clone();
+  1851	                let indent = sidebar::ROW_PADDING
+  1852	                    + 16.0
+  1853	                    + sidebar::LABEL_GAP
+  1854	                    + TREE_INDENT * (depth + 1) as f32;
+  1855	                section = section.child(
+  1856	                    div()
+  1857	                        .id(SharedString::from(format!("overflow:{}", group.key)))
+  1858	                        .w_full()
+  1859	                        .h(px(28.0))
+  1860	                        .flex()
+  1861	                        .items_center()
+  1862	                        .rounded(px(radius::SM))
+  1863	                        .pl(px(indent))
+  1864	                        .pr(px(sidebar::ROW_PADDING))
+  1865	                        .cursor_pointer()
+  1866	                        .text_size(px(12.0))
+  1867	                        .text_color(p.alias_label_tertiary)
+  1868	                        .hover(move |s| s.text_color(p.alias_label_secondary))
+==== 1988,2110 ====
+  1988	                }),
+  1989	            );
+  1990	        }
+  1991	        let glyph = if expanded {
+  1992	            "folder-open"
+  1993	        } else {
+  1994	            "folder-close"
+  1995	        };
+  1996	        let color = if group.contains_current || contains_current_descendant {
+  1997	            p.alias_state_business_primary
+  1998	        } else {
+  1999	            p.alias_label_tertiary
+  2000	        };
+  2001	        row = row.child(
+  2002	            div()
+  2003	                .relative()
+  2004	                .flex()
+  2005	                .flex_none()
+  2006	                .w(px(16.0))
+  2007	                .h(px(20.0))
+  2008	                .items_center()
+  2009	                .justify_center()
+  2010	                .child(
+  2011	                    div()
+  2012	                        .group_hover(row_group, |style| style.invisible())
+  2013	                        .child(icon(glyph).size(16.0).color(color)),
+  2014	                )
+  2015	                .child(
+  2016	                    div()
+  2017	                        .absolute()
+  2018	                        .inset_0()
+  2019	                        .flex()
+  2020	                        .items_center()
+  2021	                        .justify_center()
+  2022	                        .invisible()
+  2023	                        .text_color(p.alias_label_caption)
+  2024	                        .group_hover(row_group, |style| style.visible())
+  2025	                        .child(
+  2026	                            svg()
+  2027	                                .path(icon_asset_path("triangle-right-fill", IconWeight::Regular))
+  2028	                                .size(px(16.0))
+  2029	                                .with_transformation(Transformation::rotate(radians(
+  2030	                                    if expanded { 90.0 } else { 0.0 },
+  2031	                                ))),
+  2032	                        ),
+  2033	                ),
+  2034	        );
+  2035	        row = row.child(dsh_ui_prelude::components::truncated(title).flex_1());
+  2036	        if let Some(workspace_id) = workspace_id.clone() {
+  2037	            if can_reorder {
+  2038	                let drag_workspace_id = workspace_id.clone();
+  2039	                row = row.on_mouse_down(
+  2040	                    MouseButton::Left,
+  2041	                    cx.listener(move |this, event: &gpui::MouseDownEvent, _, _cx| {
+  2042	                        if event.click_count > 1 {
+  2043	                            return;
+  2044	                        }
+  2045	                        this.pending_workspace_drag = Some(PendingWorkspaceDrag {
+  2046	                            workspace_id: drag_workspace_id.clone(),
+  2047	                            origin_y: f32::from(event.position.y),
+  2048	                        });
+  2049	                    }),
+  2050	                );
+  2051	            }
+  2052	
+  2053	            // Hover/menu-open row actions in exact oracle order: workspace
+  2054	            // menu ellipsis (16px), then new-chat create (14px). Both use the
+  2055	            // 24px button box compensated by -4px margins. The strip is owned
+  2056	            // only in an active render state because CSS `display:none` cannot
+  2057	            // be reproduced by paint-time GPUI style refinements.
+  2058	            if row_hovered || menu_open {
+  2059	                let mut actions = div().flex_none().h(px(20.0)).items_center().gap(px(12.0));
+  2060	                if group.cwd.is_some() {
+  2061	                    let menu_workspace = workspace_id.clone();
+  2062	                    let aria = self
+  2063	                        .copy
+  2064	                        .t_with("actions.workspace.aria", &[("name", group.label.as_str())]);
+  2065	                    actions = actions.child(
+  2066	                        div()
+  2067	                            .id(SharedString::from(format!(
+  2068	                                "workspace-menu-button:{}",
+  2069	                                group.key
+  2070	                            )))
+  2071	                            .flex()
+  2072	                            .flex_none()
+  2073	                            .items_center()
+  2074	                            .justify_center()
+  2075	                            .size(px(24.0))
+  2076	                            .m(px(-4.0))
+  2077	                            .rounded(px(radius::XS))
+  2078	                            .cursor_pointer()
+  2079	                            .text_color(p.alias_label_tertiary)
+  2080	                            .hover(move |s| {
+  2081	                                s.bg(p.alias_interactive_bg_hover)
+  2082	                                    .text_color(p.alias_label_primary)
+  2083	                            })
+  2084	                            .tooltip(Self::tooltip_text(aria))
+  2085	                            .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
+  2086	                                cx.stop_propagation();
+  2087	                                let anchor = match event {
+  2088	                                    gpui::ClickEvent::Mouse(mouse) => gpui::point(
+  2089	                                        px((f32::from(mouse.down.position.x) - 12.0).max(0.0)),
+  2090	                                        px(f32::from(mouse.down.position.y) + 12.0),
+  2091	                                    ),
+  2092	                                    gpui::ClickEvent::Keyboard(_) => {
+  2093	                                        gpui::point(px(220.0), px(32.0))
+  2094	                                    }
+  2095	                                };
+  2096	                                this.workspace_menu = Some((menu_workspace.clone(), anchor));
+  2097	                                this.clear_workspace_hover();
+  2098	                                cx.notify();
+  2099	                            }))
+  2100	                            .child(icon("ellipsis-outline").size(16.0)),
+  2101	                    );
+  2102	                }
+  2103	                if can_create {
+  2104	                    let wid = workspace_id.clone();
+  2105	                    let new_label = self.copy.t("actions.newSession");
+  2106	                    actions = actions.child(
+  2107	                        div()
+  2108	                            .id(SharedString::from(format!("new-in:{}", group.key)))
+  2109	                            .flex()
+  2110	                            .flex_none()
+==== 2848,2998 ====
+  2848	                        "search.hasMore",
+  2849	                        &[("n", self.snapshot.search_result_limit.to_string().as_str())],
+  2850	                    )),
+  2851	            );
+  2852	        }
+  2853	        list.into_any_element()
+  2854	    }
+  2855	
+  2856	    fn render_search_result_row(
+  2857	        &mut self,
+  2858	        result: &crate::units::u163a::tree::SearchResultNode,
+  2859	        current: Option<&SessionId>,
+  2860	        cx: &mut Context<Self>,
+  2861	    ) -> AnyElement {
+  2862	        let p = cx.theme().palette;
+  2863	        let copy = self.copy;
+  2864	        let selected = current == Some(&result.id);
+  2865	        let id = result.id.clone();
+  2866	        let title = if result.title.is_empty() {
+  2867	            copy.t("session.untitled")
+  2868	        } else {
+  2869	            SharedString::from(result.title.clone())
+  2870	        };
+  2871	        let node_like = SessionNode {
+  2872	            id: result.id.clone(),
+  2873	            blank: false,
+  2874	            pending_interaction: result.pending_interaction,
+  2875	            running: result.running,
+  2876	            running_subagent_count: result.running_subagent_count,
+  2877	            completed: result.completed,
+  2878	            failed: result.failed,
+  2879	            archived: result.archived,
+  2880	            ..SessionNode::default()
+  2881	        };
+  2882	        let activity = activity_of(&node_like);
+  2883	        let mut row = div()
+  2884	            .id(SharedString::from(format!("search-result:{}", result.id)))
+  2885	            .flex()
+  2886	            .flex_none()
+  2887	            .w_full()
+  2888	            .min_h(px(48.0))
+  2889	            .items_center()
+  2890	            .min_w_0()
+  2891	            .mt(px(ROW_GAP))
+  2892	            .rounded(px(radius::SM))
+  2893	            .cursor_pointer()
+  2894	            .px(px(sidebar::ROW_PADDING))
+  2895	            .py(px(6.0))
+  2896	            .gap(px(sidebar::LABEL_GAP))
+  2897	            .text_size(px(sidebar::FONT_SIZE))
+  2898	            .line_height(px(20.0))
+  2899	            .text_color(p.alias_label_primary)
+  2900	            .hover(move |s| s.bg(p.alias_interactive_bg_hover))
+  2901	            .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
+  2902	                if event.is_keyboard() {
+  2903	                    return;
+  2904	                }
+  2905	                this.open_search_result(&id, cx);
+  2906	            }));
+  2907	        if selected {
+  2908	            row = row.bg(p.alias_interactive_bg_hover);
+  2909	        }
+  2910	        row = row.child(
+  2911	            div()
+  2912	                .flex()
+  2913	                .flex_none()
+  2914	                .w(px(16.0))
+  2915	                .h(px(20.0))
+  2916	                .items_center()
+  2917	                .justify_center()
+  2918	                .children(
+  2919	                    (!result.archived)
+  2920	                        .then(|| activity_marker(activity, cx))
+  2921	                        .flatten(),
+  2922	                ),
+  2923	        );
+  2924	        let mut text = div().flex().flex_col().flex_1().min_w_0();
+  2925	        text = text.child(
+  2926	            div()
+  2927	                .flex()
+  2928	                .items_center()
+  2929	                .gap(px(6.0))
+  2930	                .child(dsh_ui_prelude::components::truncated(title).flex_1())
+  2931	                .child(
+  2932	                    dsh_ui_prelude::components::truncated(result.workspace.clone())
+  2933	                        .max_w(relative(0.4))
+  2934	                        .text_size(px(10.0))
+  2935	                        .line_height(px(16.0))
+  2936	                        .text_color(p.alias_label_tertiary),
+  2937	                ),
+  2938	        );
+  2939	        if let Some(snippet) = &result.snippet {
+  2940	            text = text.child(
+  2941	                dsh_ui_prelude::components::truncated(snippet.clone())
+  2942	                    .text_size(px(12.0))
+  2943	                    .line_height(px(18.0))
+  2944	                    .text_color(p.alias_label_tertiary),
+  2945	            );
+  2946	        }
+  2947	        row = row.child(text);
+  2948	        // Archived results offer in-place restore.
+  2949	        if result.archived {
+  2950	            let restore_id = result.id.clone();
+  2951	            row = row.child(
+  2952	                div()
+  2953	                    .id(SharedString::from(format!("unarchive:{}", result.id)))
+  2954	                    .flex()
+  2955	                    .flex_none()
+  2956	                    .items_center()
+  2957	                    .justify_center()
+  2958	                    .size(px(24.0))
+  2959	                    .rounded(px(radius::SM))
+  2960	                    .cursor_pointer()
+  2961	                    .text_color(p.alias_label_secondary)
+  2962	                    .hover(move |s| s.bg(p.alias_interactive_bg_hover))
+  2963	                    .on_click(cx.listener(move |_, _, _, cx| {
+  2964	                        cx.emit(WorkspaceBrowserEvent::UnarchiveSession(restore_id.clone()));
+  2965	                        cx.stop_propagation();
+  2966	                    }))
+  2967	                    .child(icon("unarchive-outline").size(14.0)),
+  2968	            );
+  2969	        }
+  2970	        row.into_any_element()
+  2971	    }
+  2972	}
+  2973	
+  2974	#[derive(Clone)]
+  2975	enum DropZoneTarget {
+  2976	    Session { node_id: SessionId, blank: bool },
+  2977	    Workspace { workspace_id: WorkspaceId },
+  2978	}
+  2979	
+  2980	impl DropZoneTarget {
+  2981	    fn id(&self) -> String {
+  2982	        match self {
+  2983	            Self::Session { node_id, .. } => format!("s-{node_id}"),
+  2984	            Self::Workspace { workspace_id } => format!("w-{workspace_id}"),
+  2985	        }
+  2986	    }
+  2987	}
+  2988	
+  2989	struct TreeProjection {
+  2990	    workspaces: Vec<WorkspaceView>,
+  2991	    parents: HashMap<String, Option<WorkspaceId>>,
+  2992	    groups: Vec<GroupNode>,
+  2993	    children: HashMap<Option<String>, Vec<String>>,
+  2994	    roots: Vec<String>,
+  2995	    ungrouped: Vec<SessionId>,
+  2996	}
+  2997	
+  2998	fn activity_of(node: &SessionNode) -> SessionActivityKind {
+==== 3136,3148 ====
+  3136	            .child(self.0.clone())
+  3137	    }
+  3138	}
+  3139	
+  3140	/// The focus ring clips inside animated/rounded containers (`.iconButton`
+  3141	/// keeps its ring inside): the sidebar row padding compensates the ring width.
+  3142	pub(crate) fn view_ring_inset() -> f32 {
+  3143	    dsh_ui_prelude::metrics::focus::RING_WIDTH
+  3144	}
+  3145	
+  3146	impl Focusable for WorkspaceBrowser {
+  3147	    fn focus_handle(&self, cx: &App) -> FocusHandle {
+  3148	        self.search_input.read(cx).focus_handle(cx)

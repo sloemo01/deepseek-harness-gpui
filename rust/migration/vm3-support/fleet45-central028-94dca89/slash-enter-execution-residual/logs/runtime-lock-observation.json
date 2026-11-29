@@ -1,0 +1,10 @@
+{
+  "checked_at": "2026-11-29T06:04:36.372254Z",
+  "exists": true,
+  "lock_path": "/tmp/dsh45-runtime-lock",
+  "note": "not acquired; no lane process launched",
+  "owner_pid": 8597,
+  "owner_pid_alive": true,
+  "owner_ps": "8597 /bin/bash /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/memory-payload-node-attribution/run_measurement_locked.sh",
+  "owner_text": "lane=memory-payload-node-attribution\npid=8597\nacquired=2026-11-29T06:04:26Z\n"
+}

@@ -1,0 +1,456 @@
+--- manager.rs set bundle/plugin persistence regions
+   868	    /// Run a persistent bundle/profile enablement change.
+   869	    pub async fn set_bundle_enabled(
+   870	        &self,
+   871	        name: &str,
+   872	        enabled: bool,
+   873	    ) -> Result<ChangeResult, String> {
+   874	        self.locked(|| async {
+   875	            let mut manifest = match read_profile_manifest("dsh", &self.config.profile_dir) {
+   876	                Ok(manifest) => manifest,
+   877	                Err(error) => {
+   878	                    return Ok(self.failed_result(
+   879	                        ChangeStage::Enable,
+   880	                        name,
+   881	                        ManagementError::operation(error),
+   882	                    ));
+   883	                }
+   884	            };
+   885	            let mut bundles = manifest.bundles();
+   886	            let present = bundles.iter().position(|bundle| bundle == name);
+   887	            if enabled || present.is_none() {
+   888	                let package_dir = match resolve_bundle_dir(
+   889	                    "dsh",
+   890	                    name,
+   891	                    &self.config.install_anchor,
+   892	                    &self.config.profile_dir,
+   893	                ) {
+   894	                    Ok(dir) => dir,
+   895	                    Err(error) => {
+   896	                        return Ok(self.failed_result(
+   897	                            ChangeStage::Enable,
+   898	                            name,
+   899	                            ManagementError::operation(error),
+   900	                        ));
+   901	                    }
+   902	                };
+   903	                match read_profile_manifest("dsh", &package_dir) {
+   904	                    Ok(bundle_manifest)
+   905	                        if bundle_manifest
+   906	                            .bundle()
+   907	                            .and_then(|bundle| bundle.get("patch"))
+   908	                            .is_some() => {}
+   909	                    Ok(_) => {
+   910	                        return Ok(self.failed_result(
+   911	                            ChangeStage::Enable,
+   912	                            name,
+   913	                            ManagementError::new(ManagementErrorCode::NotBundle),
+   914	                        ));
+   915	                    }
+   916	                    Err(error) => {
+   917	                        return Ok(self.failed_result(
+   918	                            ChangeStage::Enable,
+   919	                            name,
+   920	                            ManagementError::operation(error),
+   921	                        ));
+   922	                    }
+   923	                }
+   924	            }
+   925	            let changed = match (enabled, present) {
+   926	                (true, Some(_)) | (false, None) => false,
+   927	                (true, None) => {
+   928	                    bundles.push(name.to_owned());
+   929	                    true
+   930	                }
+   931	                (false, Some(index)) => {
+   932	                    bundles.remove(index);
+   933	                    true
+   934	                }
+   935	            };
+   936	            if changed {
+   937	                manifest = manifest.with_bundles(&bundles);
+   938	                if let Err(error) =
+   939	                    write_profile_bundles(&self.config.profile_dir, &manifest, &bundles)
+   940	                {
+   941	                    return Ok(self.failed_result(
+   942	                        ChangeStage::Enable,
+   943	                        name,
+   944	                        ManagementError::operation(error),
+   945	                    ));
+   946	                }
+   947	            }
+   948	            let mut result = self.success_result(ChangeStage::Enable, name, Some(enabled));
+   949	            result.changed = changed;
+   950	            let required = if enabled {
+   951	                self.bundle_row_ids(name)
+   952	            } else {
+   953	                Vec::new()
+   954	            };
+   955	            self.apply_reload(&mut result, &required).await;
+   956	            self.emit_changed(&result, PluginChangeReason::Bundle);
+   957	            Ok(result)
+   958	        })
+   959	        .await
+   960	    }
+   961	
+   962	    /// Write one plugin enablement override through the comment-preserving patch editor.
+   963	    pub async fn set_plugin_enabled(
+   964	        &self,
+   965	        entry_id: &str,
+   966	        enabled: bool,
+   967	    ) -> Result<ChangeResult, String> {
+   968	        let inventory = self.list_plugins().unwrap_or_default();
+   969	        let Some(entry) = inventory.iter().find(|entry| entry.entry_id == entry_id) else {
+   970	            return Ok(self.failed_result(
+   971	                ChangeStage::Enable,
+   972	                entry_id,
+   973	                ManagementError::new(ManagementErrorCode::UnknownPlugin),
+   974	            ));
+   975	        };
+   976	        if entry.read_only_reason == Some(ReadOnlyReason::ManagementRequired) {
+   977	            return Ok(self.failed_result(
+   978	                ChangeStage::Enable,
+   979	                entry_id,
+   980	                ManagementError::new(ManagementErrorCode::ManagementRequired),
+   981	            ));
+   982	        }
+   983	        let Some(patch_id) = entry.patch_id.clone() else {
+   984	            return Ok(self.failed_result(
+   985	                ChangeStage::Enable,
+   986	                entry_id,
+   987	                ManagementError::new(ManagementErrorCode::Unaddressable),
+   988	            ));
+   989	        };
+   990	        self.locked(|| async {
+   991	            match write_plugin_enabled(
+   992	                &self.profile_patch_context(),
+   993	                &patch_id,
+   994	                &entry.module_name,
+   995	                enabled,
+   996	            )
+   997	            .await
+   998	            {
+   999	                Ok(changed) => {
+  1000	                    let mut result =
+  1001	                        self.success_result(ChangeStage::Enable, entry_id, Some(enabled));
+  1002	                    result.changed = changed;
+  1003	                    let required: &[String] = if enabled {
+  1004	                        std::slice::from_ref(&patch_id)
+  1005	                    } else {
+  1006	                        &[]
+  1007	                    };
+  1008	                    self.apply_reload(&mut result, required).await;
+  1009	                    self.emit_changed(&result, PluginChangeReason::Plugin);
+  1010	                    Ok(result)
+  1011	                }
+  1012	                Err(error) => Ok(self.failed_result(
+  1013	                    ChangeStage::Enable,
+  1014	                    entry_id,
+  1015	                    ManagementError::operation(error),
+--- patch writer
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:17:use crate::units::u094c::patch::{PluginPatchContext, bundle_patch_rows, write_plugin_enabled};
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:35:use dsh_util_atomic_write::{FileLockOptions, with_file_lock};
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:223:        enabled: Option<bool>,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:227:        result.enabled = enabled;
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:303:        enabled: bool,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:312:                enabled,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:323:                this.success_result(ChangeStage::Enable, package_version, Some(enabled));
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:480:            let enabled = selected.contains(&name);
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:485:            let removable = owned || (enabled && !installed && !shipped);
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:578:                    } else if enabled || offered.is_some() {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:583:            } else if enabled || offered.is_some() {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:586:            if !(enabled || installed || optional || offered.is_some() || shipped) {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:620:                enabled,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:869:    pub async fn set_bundle_enabled(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:872:        enabled: bool,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:887:            if enabled || present.is_none() {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:925:            let changed = match (enabled, present) {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:948:            let mut result = self.success_result(ChangeStage::Enable, name, Some(enabled));
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:950:            let required = if enabled {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:963:    pub async fn set_plugin_enabled(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:966:        enabled: bool,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:991:            match write_plugin_enabled(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:995:                enabled,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1001:                        self.success_result(ChangeStage::Enable, entry_id, Some(enabled));
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1003:                    let required: &[String] = if enabled {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1160:                    if options.enabled != Some(false) {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1161:                        let selected = this.set_bundle_enabled(&name, true).await?;
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1169:                        Some(options.enabled != Some(false)),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1317:        if bundle.enabled {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1318:            let change = self.set_bundle_enabled(name, false).await?;
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1637:                    enabled: Some(bundle.enabled),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1717:                    enabled: Some(bundle.enabled),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2259:                let enabled = bool_arg(&args, method, "enabled")?;
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2263:                        .set_version_exemption(&package, &runtime, enabled, accept)
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2314:                let enabled = bool_arg(&args, method, "enabled")?;
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2317:                        .set_plugin_enabled(&id, enabled)
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2325:                let enabled = bool_arg(&args, method, "enabled")?;
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2328:                        .set_bundle_enabled(&name, enabled)
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2448:    fn write_bundle(root: &tempfile::TempDir, name: &str) {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2470:            enabled: true,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2519:        inventory.0.lock().expect("inventory")[0].enabled = false;
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2522:        assert!(!second[0].enabled);
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2539:            .set_plugin_enabled("row", false)
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2543:        let enabled = manager
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2544:            .set_plugin_enabled("row", true)
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2547:        assert_eq!(enabled.application, ChangeApplication::Applied);
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2557:        write_bundle(&root, "extra");
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2566:            .set_bundle_enabled("extra", true)
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2570:            .set_bundle_enabled("extra", true)
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2581:        write_bundle(&root, "extra");
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2590:            .set_bundle_enabled("extra", true)
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094c/patch.rs:59:pub fn plugin_enabled_patch(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094c/patch.rs:65:    enabled: bool,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094c/patch.rs:67:    let desired_disabled = !enabled;
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094c/patch.rs:130:            plugin_enabled_patch(&patches, |_| vec![], &[], "x", "pkg", true),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094c/patch.rs:137:            plugin_enabled_patch(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094c/patch.rs:148:            plugin_enabled_patch(&[], |_| vec![], &[json!({"id":"x"})], "x", "pkg", false),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094c/patch.rs:161:use dsh_util_atomic_write::{WriteFileAtomicOptions, write_file_atomic};
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094c/patch.rs:346:/// before the atomic write, so the existing file is never partially replaced.
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094c/patch.rs:347:pub async fn write_plugin_enabled(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094c/patch.rs:351:    enabled: bool,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094c/patch.rs:375:    let decision = plugin_enabled_patch(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094c/patch.rs:381:        enabled,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094c/patch.rs:410:                update_item(&mut lines, span, !enabled);
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094c/patch.rs:429:    write_file_atomic(
+--- patch.rs 1-220
+     1	//! Pure enablement-patch decisions used by the comment-preserving file editor.
+     2	
+     3	use serde_json::Value;
+     4	
+     5	/// Flatten entries depth-first, following only groups addressable by patch composition.
+     6	pub fn flatten_entries(rows: &[Value]) -> Vec<Value> {
+     7	    let mut out = Vec::new();
+     8	    fn visit(row: &Value, out: &mut Vec<Value>) {
+     9	        out.push(row.clone());
+    10	        if row.get("group").and_then(Value::as_bool).unwrap_or(false) {
+    11	            if let Some(children) = row.get("config").and_then(Value::as_array) {
+    12	                for child in children {
+    13	                    visit(child, out);
+    14	                }
+    15	            }
+    16	        }
+    17	    }
+    18	    for row in rows {
+    19	        visit(row, &mut out);
+    20	    }
+    21	    out
+    22	}
+    23	
+    24	#[derive(Debug, Clone, PartialEq, Eq)]
+    25	pub enum EnabledPatchEdit {
+    26	    /// Existing matching override already carries the desired value.
+    27	    Unchanged,
+    28	    /// Replace the last matching override's `disabled` value.
+    29	    Update { index: usize, disabled: bool },
+    30	    /// Remove a switch-only override because remaining layers already imply the desired state.
+    31	    Remove { index: usize },
+    32	    /// Append `{id, disabled}` after existing insertions.
+    33	    Append { id: String, disabled: bool },
+    34	}
+    35	
+    36	fn literal_disabled(row: &Value) -> Option<bool> {
+    37	    row.get("disabled").and_then(Value::as_bool)
+    38	}
+    39	
+    40	fn implied_disabled(composed_without_patch: &[Value], id: &str) -> Option<bool> {
+    41	    flatten_entries(composed_without_patch)
+    42	        .iter()
+    43	        .rev()
+    44	        .find(|entry| entry.get("id").and_then(Value::as_str) == Some(id))
+    45	        .map(|entry| literal_disabled(entry).unwrap_or(false))
+    46	}
+    47	
+    48	fn only_switch(patch: &Value) -> bool {
+    49	    patch.as_object().is_some_and(|object| {
+    50	        object.contains_key("id")
+    51	            && object.contains_key("disabled")
+    52	            && object.keys().all(|key| key == "id" || key == "disabled")
+    53	            && object["disabled"].is_boolean()
+    54	    })
+    55	}
+    56	
+    57	/// Decide the semantic edit for one enablement request. The caller's YAML editor
+    58	/// applies this decision while preserving comments and anchors.
+    59	pub fn plugin_enabled_patch(
+    60	    patches: &[Value],
+    61	    composed_without_each: impl Fn(usize) -> Vec<Value>,
+    62	    composed_with_append: &[Value],
+    63	    id: &str,
+    64	    name: &str,
+    65	    enabled: bool,
+    66	) -> EnabledPatchEdit {
+    67	    let desired_disabled = !enabled;
+    68	    let mut target: Option<usize> = None;
+    69	    for (index, patch) in patches.iter().enumerate().rev() {
+    70	        let Some(object) = patch.as_object() else {
+    71	            continue;
+    72	        };
+    73	        if object.get("id").and_then(Value::as_str) != Some(id) || object.contains_key("insert") {
+    74	            continue;
+    75	        }
+    76	        if object
+    77	            .get("name")
+    78	            .and_then(Value::as_str)
+    79	            .is_none_or(|expected| expected == name)
+    80	        {
+    81	            target = Some(index);
+    82	            break;
+    83	        }
+    84	    }
+    85	    if let Some(index) = target {
+    86	        let patch = &patches[index];
+    87	        let implied = implied_disabled(&composed_without_each(index), id) == Some(desired_disabled);
+    88	        if only_switch(patch) && implied {
+    89	            return EnabledPatchEdit::Remove { index };
+    90	        }
+    91	        if literal_disabled(patch) == Some(desired_disabled) {
+    92	            return EnabledPatchEdit::Unchanged;
+    93	        }
+    94	        return EnabledPatchEdit::Update {
+    95	            index,
+    96	            disabled: desired_disabled,
+    97	        };
+    98	    }
+    99	    if implied_disabled(composed_with_append, id) == Some(desired_disabled) {
+   100	        EnabledPatchEdit::Unchanged
+   101	    } else {
+   102	        EnabledPatchEdit::Append {
+   103	            id: id.into(),
+   104	            disabled: desired_disabled,
+   105	        }
+   106	    }
+   107	}
+   108	
+   109	#[cfg(test)]
+   110	mod tests {
+   111	    use super::*;
+   112	    use serde_json::json;
+   113	
+   114	    #[test]
+   115	    fn flattens_group_children_depth_first() {
+   116	        let rows = vec![
+   117	            json!({"id":"a","group":true,"config":[{"id":"b","group":true,"config":[{"id":"c"}]}]}),
+   118	        ];
+   119	        let ids: Vec<_> = flatten_entries(&rows)
+   120	            .iter()
+   121	            .map(|v| v["id"].as_str().unwrap().to_owned())
+   122	            .collect();
+   123	        assert_eq!(ids, ["a", "b", "c"]);
+   124	    }
+   125	
+   126	    #[test]
+   127	    fn chooses_update_remove_append_or_unchanged() {
+   128	        let patches = vec![json!({"id":"x","name":"pkg","disabled":true})];
+   129	        assert_eq!(
+   130	            plugin_enabled_patch(&patches, |_| vec![], &[], "x", "pkg", true),
+   131	            EnabledPatchEdit::Update {
+   132	                index: 0,
+   133	                disabled: false
+   134	            }
+   135	        );
+   136	        assert_eq!(
+   137	            plugin_enabled_patch(
+   138	                &[json!({"id":"x","disabled":true})],
+   139	                |_| vec![json!({"id":"x","disabled":true})],
+   140	                &[],
+   141	                "x",
+   142	                "pkg",
+   143	                false
+   144	            ),
+   145	            EnabledPatchEdit::Remove { index: 0 }
+   146	        );
+   147	        assert_eq!(
+   148	            plugin_enabled_patch(&[], |_| vec![], &[json!({"id":"x"})], "x", "pkg", false),
+   149	            EnabledPatchEdit::Append {
+   150	                id: "x".into(),
+   151	                disabled: true
+   152	            }
+   153	        );
+   154	    }
+   155	}
+   156	
+   157	use dsh_boot_app_boot::units::u093a::{
+   158	    bundle_patch_paths, compose_entries, load_optional_patches, read_profile_manifest,
+   159	    resolve_bundle_dir,
+   160	};
+   161	use dsh_util_atomic_write::{WriteFileAtomicOptions, write_file_atomic};
+   162	use std::fs;
+   163	use std::path::PathBuf;
+   164	
+   165	/// Runtime locations needed to edit one profile patch file.
+   166	#[derive(Debug, Clone, PartialEq, Eq)]
+   167	pub struct PluginPatchContext {
+   168	    pub install_anchor: PathBuf,
+   169	    pub dir: PathBuf,
+   170	    pub patch_path: PathBuf,
+   171	}
+   172	
+   173	#[derive(Debug, Clone)]
+   174	struct ItemSpan {
+   175	    start: usize,
+   176	    end: usize,
+   177	}
+   178	
+   179	fn is_item_start(line: &str) -> bool {
+   180	    line.starts_with("- ") || line == "-" || line.starts_with("-\t")
+   181	}
+   182	
+   183	fn item_spans(lines: &[&str]) -> Vec<ItemSpan> {
+   184	    let starts: Vec<usize> = lines
+   185	        .iter()
+   186	        .enumerate()
+   187	        .filter_map(|(index, line)| is_item_start(line).then_some(index))
+   188	        .collect();
+   189	    starts
+   190	        .iter()
+   191	        .enumerate()
+   192	        .map(|(position, start)| {
+   193	            let end = starts.get(position + 1).copied().unwrap_or(lines.len());
+   194	            ItemSpan { start: *start, end }
+   195	        })
+   196	        .collect()
+   197	}
+   198	
+   199	fn yaml_string(value: &str) -> String {
+   200	    if value
+   201	        .chars()
+   202	        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '/' | '@'))
+   203	        && !value.is_empty()
+   204	    {
+   205	        value.to_owned()
+   206	    } else {
+   207	        serde_json::to_string(value).unwrap_or_else(|_| "\"\"".into())
+   208	    }
+   209	}
+   210	
+   211	fn scalar_line(disabled: bool) -> String {
+   212	    format!("  disabled: {}", if disabled { "true" } else { "false" })
+   213	}
+   214	
+   215	fn replace_inline_disabled(line: &str, disabled: bool) -> Option<String> {
+   216	    let key = "disabled:";
+   217	    let start = line.find(key)? + key.len();
+   218	    let bytes = line.as_bytes();
+   219	    let mut end = start;
+   220	    while end < bytes.len() && !matches!(bytes[end], b',' | b'}') {
+   221	        end += 1;
+   222	    }
+   223	    Some(format!("{} {}{}", &line[..start], disabled, &line[end..]))
+   224	}
+   225	
+   226	fn update_item(lines: &mut Vec<String>, span: &ItemSpan, disabled: bool) {
+   227	    if let Some(replaced) = replace_inline_disabled(&lines[span.start], disabled) {
+   228	        lines[span.start] = replaced;
+   229	        return;
+   230	    }
+   231	    if lines[span.start].contains('{') && lines[span.start].contains('}') {
+   232	        if let Some(close) = lines[span.start].rfind('}') {
+   233	            let mut line = lines[span.start].clone();
+   234	            line.insert_str(close, &format!(", disabled: {disabled}"));
+   235	            lines[span.start] = line;
+   236	            return;
+   237	        }
+   238	    }
+   239	    for index in span.start + 1..span.end {
+   240	        let line = &lines[index];

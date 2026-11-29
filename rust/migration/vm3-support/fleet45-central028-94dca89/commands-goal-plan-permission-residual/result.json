@@ -1,0 +1,145 @@
+{
+  "lane": "commands-goal-plan-permission-residual",
+  "status": "fail",
+  "central_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "candidate_commit_verified": "exact git-show static source and exact fleet45 runtime binaries",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 when excerpts were read",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/commands-goal-plan-permission-residual",
+  "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+  "binary_sha256": {
+    "dsh": "e3ab2e75bf9c8fe9a5e3835c134476f0238ec1ceb3d524620738c95bd363f73e",
+    "dsh-gpui": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f"
+  },
+  "runtime": {
+    "lock": "/tmp/dsh45-runtime-lock mkdir acquired at 2026-11-29T06:02:06Z before the first dsh launch; owner/pid file written. Measurement finished at 2026-11-29T06:04:26Z; another fleet lane then acquired the lock, so this lane did not remove a live foreign lock.",
+    "binary_verified_at": "2026-11-29T06:02:40Z",
+    "initial_direct_host_launch_at": "2026-11-29T06:02:46Z (harness setup failure: temp desktop profile did not yet exist; no product defect counted)",
+    "host_process_launch_at": "2026-11-29T06:04:02Z",
+    "desktop_host_ready_at": "2026-11-29T06:04:24Z",
+    "probe_end_at": "2026-11-29T06:04:26Z",
+    "session_id": "session-686d8afd-7dbf-443d-81bb-0203674c8844",
+    "host_pid": 33147,
+    "screenshot_times": "none: this lane used deterministic authenticated desktop-host Remote API probes; no GUI measurement was needed for the command/state/error surfaces",
+    "evidence": [
+      "runtime-probe.json",
+      "runtime-analysis.json",
+      "logs/runtime-driver.log",
+      "logs/desktop-host.stderr.log"
+    ]
+  },
+  "defect_count": 3,
+  "fleet44_overlap": {
+    "GPPR-001-permissionPresets-set-remains-unregistered-404": "residual at 94dca89161d346718661593dcac0d0b06be36273; runtime still returns HTTP 404",
+    "GPPR-002-goal-command-activation-is-not-connected-to-oracle-goal-service-or-round-driver": "residual; relevant Rust files are byte-identical to fleet44 candidate and the private activation HashMap still bypasses ctx.goals",
+    "GPPR-003-javascript-whitespace-u-feff-semantics-still-diverge-in-goal-and-permission-parsing": "residual and runtime-confirmed at the exact candidate",
+    "fleet44 passing commands/list and commands/execute integration": "still fixed/passing; no regression observed"
+  },
+  "defects": [
+    {
+      "id": "GPPR-001-permissionPresets-set-remains-unregistered-404",
+      "severity": "high",
+      "classification": "residual fleet44 defect",
+      "summary": "commands/list and commands/execute remain registered and functional, but the oracle Remote endpoint permissionPresets/set still has no desktop-host route. The exact candidate binary returns HTTP 404 for a live-session set request.",
+      "oracle_refs": [
+        "packages/interaction/permission-presets/src/index.ts:325-327",
+        "packages/interaction/permission-presets/src/index.ts:343-355"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh/src/desktop_remote.rs:699-724",
+        "rust/apps/dsh/src/desktop_remote.rs:606-611",
+        "rust/apps/dsh/src/desktop_remote.rs:637-664",
+        "rust/crates/interaction/permission-presets/src/units/u006b/service.rs:693-718"
+      ],
+      "runtime_evidence": "runtime-probe.json permission_presets_set = {\"status\":404,\"body\":\"not found\"}",
+      "reproduction": "Launch the exact fleet45 dsh binary as desktop-host with the private control socket and an initialized temp desktop profile, authenticate with the desktop-auth frame, create a session, then POST /api/permissionPresets/set with args {\"request\":{\"sessionId\":sid,\"preset\":\"read-only\"}} and the valid desktop cookie. Observe HTTP 404 before any permission/preset, sandbox/mode, or approval/policy state effect."
+    },
+    {
+      "id": "GPPR-002-goal-command-activation-is-not-connected-to-oracle-goal-service-or-round-driver",
+      "severity": "critical",
+      "classification": "residual fleet44 defect",
+      "summary": "The production /goal handler still does not call the oracle-equivalent goals service. It keeps activation in a private HashMap inside command_handlers and directly appends/folds goal/change. Runtime therefore reports Activation: armed, but the goal service used by goal-round execution never receives create/resume activation; the process-local pendingActivation/session-event commit boundary is absent.",
+      "oracle_refs": [
+        "packages/goal/command-goal/src/index.ts:136-174",
+        "packages/goal/goal/src/index.ts:180-186",
+        "packages/goal/goal/src/index.ts:256-270",
+        "packages/goal/goal/src/index.ts:608-618"
+      ],
+      "rust_refs": [
+        "rust/apps/web/src/command_handlers.rs:83-89",
+        "rust/apps/web/src/command_handlers.rs:281-305",
+        "rust/apps/web/src/command_handlers.rs:421-425",
+        "rust/apps/web/src/command_handlers.rs:489-499",
+        "rust/apps/web/src/command_handlers.rs:556-562",
+        "rust/apps/web/src/command_handlers.rs:677-687",
+        "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:242-249",
+        "rust/crates/goal/goal-round-driver/src/units/u029b/driver.rs:391-396"
+      ],
+      "runtime_evidence": "runtime-probe.json goal_create/goal_resume return Activation: armed while logs/desktop-host.stderr.log simultaneously admits legacy @deepseek-ai/dsh-goal and @deepseek-ai/dsh-goal-round-driver modules; src/fleet44-to-fleet45-diff.txt shows the relevant Rust files byte-identical to fleet44.",
+      "reproduction": "Statically trace /goal: CatalogCommandHandler constructs BackendGoalDomain and stores activation in NativeCommandHandlerContext.goal_activation rather than invoking ctx.goals/GoalService. Runtime POST /goal runtime probe then /goal resume; both report armed, but that bit is only the command handler HashMap. A goal-round driver reading the actual goals service requires active+armed and cannot inherit this bit. Externally observed goal/change events also have no oracle-style session/event disarm/commit path in the HashMap implementation."
+    },
+    {
+      "id": "GPPR-003-javascript-whitespace-u-feff-semantics-still-diverge-in-goal-and-permission-parsing",
+      "severity": "medium",
+      "classification": "residual fleet44 defect, runtime-confirmed",
+      "summary": "Rust str::trim/char::is_whitespace still do not implement JavaScript trim/\\s U+FEFF semantics. Exact runtime probes show /permission U+FEFF is unknown preset and /goal edit\\uFEFFobjective is parsed as a create-objective attempt rather than an edit.",
+      "oracle_refs": [
+        "packages/goal/command-goal/src/index.ts:35-45",
+        "packages/interaction/permission-presets/src/index.ts:271-280"
+      ],
+      "rust_refs": [
+        "rust/crates/goal/command-goal/src/units/u035b/mod.rs:263-315",
+        "rust/crates/interaction/permission-presets/src/units/u006b/service.rs:633-655"
+      ],
+      "runtime_evidence": "runtime-probe.json permission_feff text is unknown preset \"\\uFEFF\"; goal_unknown_edit text says a goal is already active instead of performing edit. logs/js-whitespace-check.log shows the oracle parses edit\\uFEFF as edit and trims U+FEFF to empty.",
+      "reproduction": "In the live exact-binary session execute /permission \\uFEFF and /goal edit\\uFEFFobjective after creating a goal. Compare with Node: /^edit(?=\\s)/iu.test(\"edit\\uFEFFobjective\") === true and \"\\uFEFF\".trim() === \"\"."
+    }
+  ],
+  "pass_fail_matrix": [
+    {
+      "surface": "commands/list production registration/catalog",
+      "result": "pass",
+      "evidence": "runtime commands/list returned compact, export, feedback, goal, permission, plan"
+    },
+    {
+      "surface": "commands/execute lifecycle ordering command/run -> state events -> command/done",
+      "result": "pass for tested successful and command-error paths",
+      "evidence": "runtime events seq 0-33"
+    },
+    {
+      "surface": "/goal create/status/pause/resume/clear durable shapes",
+      "result": "pass for direct command output and goal/change ordering; fail activation execution semantics GPPR-002",
+      "evidence": "runtime events seq 0-15"
+    },
+    {
+      "surface": "/plan on/off state effects and notices",
+      "result": "pass for no-open-turn probe",
+      "evidence": "runtime events seq 16-23: plan/mode active true/false plus agent/inbox/spliced plan-mode notices before command/done"
+    },
+    {
+      "surface": "/permission status/read-only switch ordering",
+      "result": "pass for tested command path: permission/preset before sandbox/mode before command/done; approval unchanged because both presets use ask",
+      "evidence": "runtime events seq 24-29"
+    },
+    {
+      "surface": "permissionPresets/set remote state effect",
+      "result": "fail",
+      "evidence": "HTTP 404; GPPR-001"
+    },
+    {
+      "surface": "command-scoped error surfacing",
+      "result": "pass for unknown preset and malformed objective state: kind error appears in command/done without state writes; unknown slash command returns absent value for client-side unknown-command surfacing",
+      "evidence": "runtime command_results and events seq 30-33"
+    },
+    {
+      "surface": "JavaScript whitespace edge semantics",
+      "result": "fail",
+      "evidence": "GPPR-003"
+    },
+    {
+      "surface": "GUI screenshot smoke",
+      "result": "not run/not applicable",
+      "evidence": "deterministic host API probe used; no visual or coordinate-driven claim made"
+    }
+  ],
+  "summary": "At exact candidate 94dca89161d346718661593dcac0d0b06be36273, commands/list and commands/execute continue to work and basic /goal, /plan, and /permission command state effects are observable in durable event order. Validation still fails with the same 3 residual fleet44 defects: permissionPresets/set is 404, /goal activation bypasses the oracle goal service/round driver, and U+FEFF JavaScript whitespace parsing diverges. No new defect was confirmed in this lane."
+}

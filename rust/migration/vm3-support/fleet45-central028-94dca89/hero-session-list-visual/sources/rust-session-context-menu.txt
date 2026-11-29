@@ -1,0 +1,40 @@
+# exact candidate 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-workspace/src/units/u165c/view.rs lines 1590-1628
+ 1590	        // grouped-card delay; opening its menu suppresses the card.
+ 1591	        if !node.blank {
+ 1592	            let hover_id = node.id.clone();
+ 1593	            row = row.on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+ 1594	                if *hovered {
+ 1595	                    if this.session_menu.is_none() {
+ 1596	                        this.schedule_session_hover(hover_id.clone(), cx);
+ 1597	                    }
+ 1598	                } else {
+ 1599	                    this.clear_session_hover();
+ 1600	                    cx.notify();
+ 1601	                }
+ 1602	            }));
+ 1603	        }
+ 1604	        // Context menu: secondary click opens the structured Session menu at
+ 1605	        // the pointer for this row; entries dispatch as plain intents.
+ 1606	        if !node.blank {
+ 1607	            let menu_target = node.id.clone();
+ 1608	            row = row.on_mouse_down(
+ 1609	                MouseButton::Right,
+ 1610	                cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
+ 1611	                    this.session_menu = Some((menu_target.clone(), event.position));
+ 1612	                    this.clear_session_hover();
+ 1613	                    cx.stop_propagation();
+ 1614	                    cx.notify();
+ 1615	                }),
+ 1616	            );
+ 1617	            if self
+ 1618	                .session_menu
+ 1619	                .as_ref()
+ 1620	                .is_some_and(|(open, _)| open == &node.id)
+ 1621	            {
+ 1622	                row = row.child(self.render_session_menu(node, cx));
+ 1623	            }
+ 1624	            if self.session_hover.as_deref() == Some(node.id.as_str()) && !menu_open {
+ 1625	                row = row.child(self.render_session_hover_card(node, cx));
+ 1626	            }
+ 1627	        }
+ 1628	        // Drag start: press on the row body, moved past the threshold.

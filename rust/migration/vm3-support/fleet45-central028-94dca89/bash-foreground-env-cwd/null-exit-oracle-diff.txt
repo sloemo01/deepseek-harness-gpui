@@ -1,0 +1,24 @@
+Focused pure renderer comparison, exact candidate 94dca89161d346718661593dcac0d0b06be36273 vs oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96.
+
+Input shape:
+{kind:"foreground", exitCode:null, signal:null, timedOut:true, timeoutMs:120000, stdout:{text:"",truncated:false}, stderr:{text:"",truncated:false}}
+
+Oracle packages/shell/tool-bash/src/render.ts:53-60:
+- timedOut pushes [timed out after 120000ms]
+- signal === null and exitCode !== 0 (null !== 0) pushes template interpolation of null:
+  [exit code: null]
+
+Candidate rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1133-1142:
+- as_i64() != Some(0) is true for null
+- unwrap_or_default() materializes 0:
+  [exit code: 0]
+
+Expected oracle text:
+(no output)
+[timed out after 120000ms]
+[exit code: null]
+
+Candidate text:
+(no output)
+[timed out after 120000ms]
+[exit code: 0]

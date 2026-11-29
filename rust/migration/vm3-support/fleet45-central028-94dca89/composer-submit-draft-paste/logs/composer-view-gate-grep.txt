@@ -1,0 +1,5 @@
+56:    can_submit: DraftGate,
+70:            can_submit: Box::new(|draft| !draft.text().trim().is_empty()),
+115:    pub fn set_can_submit(&mut self, gate: impl FnMut(&Draft) -> bool + 'static) {
+116:        self.can_submit = Box::new(gate);
+189:                    gesture.can_submit = (self.can_submit)(&self.draft);

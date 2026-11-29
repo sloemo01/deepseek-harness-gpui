@@ -1,0 +1,17 @@
+   300	                double-render the same wait. */}
+   301	          </div>
+   302	          {/* Fold room is reclaimed by viewport scroll, content-growth, and display-mode policies. */}
+   303	          <div className={css.turnSpacer} data-chat-turn-spacer aria-hidden="true" />
+   304	        </div>
+   305	      </div>
+   306	      {!scroll.followingTail && (
+   307	        <div className={css.toBottomSlot}>
+   308	          <button
+   309	            type="button"
+   310	            className={css.toBottom}
+   311	            aria-label={t('chat.toBottom')}
+   312	            onClick={scroll.returnToBottom}
+   313	          >
+   314	            <IconChevronDownOutlineRegular size={16} />
+   315	          </button>
+   316	        </div>

@@ -1,0 +1,76 @@
+# exact candidate 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs lines 19646-19720
+19646	        let body = if blank {
+19647	            div()
+19648	                .flex()
+19649	                .flex_1()
+19650	                .items_center()
+19651	                .justify_center()
+19652	                .min_w_0()
+19653	                .child(
+19654	                    div()
+19655	                        .flex()
+19656	                        .flex_col()
+19657	                        .items_center()
+19658	                        .gap(px(8.0))
+19659	                        .pb(px(32.0))
+19660	                        .w_full()
+19661	                        .max_w(px(cm::card_max_width(column) + 2.0 * cm::SIDE_CLEARANCE))
+19662	                        .child(
+19663	                            div()
+19664	                                .flex()
+19665	                                .flex_wrap()
+19666	                                .items_center()
+19667	                                .justify_center()
+19668	                                .gap(px(conv::HERO_HEADLINE_GAP))
+19669	                                .text_size(px(conv::HERO_HEADLINE_SIZE))
+19670	                                .line_height(px(conv::HERO_HEADLINE_LINE_HEIGHT))
+19671	                                .font_weight(FontWeight(conv::HERO_HEADLINE_WEIGHT))
+19672	                                .text_color(p.alias_label_primary)
+19673	                                .child(FishLogo::new(34.0))
+19674	                                .child(
+19675	                                    div()
+19676	                                        .flex()
+19677	                                        .items_center()
+19678	                                        .gap(px(conv::HERO_TITLE_GAP))
+19679	                                        .child(cx.t(ns::CONVERSATION, "hero.headline"))
+19680	                                        .child(
+19681	                                            div()
+19682	                                                .mt(px(2.0))
+19683	                                                .pt(px(1.0))
+19684	                                                .px(px(7.0))
+19685	                                                .border(px(0.5))
+19686	                                                .border_color(p.alias_interactive_bg_hover)
+19687	                                                .rounded(px(radius::PILL))
+19688	                                                .bg(p.alias_state_business_tertiary)
+19689	                                                .text_color(p.alias_label_primary_bluish)
+19690	                                                .font_family(typography.code_family.clone())
+19691	                                                .text_size(px(12.0))
+19692	                                                .line_height(px(18.0))
+19693	                                                .font_weight(FontWeight::MEDIUM)
+19694	                                                .whitespace_nowrap()
+19695	                                                .child(cx.t(ns::CONVERSATION, "hero.preview")),
+19696	                                        ),
+19697	                                ),
+19698	                        )
+19699	                        .child(
+19700	                            div()
+19701	                                .relative()
+19702	                                .flex()
+19703	                                .items_center()
+19704	                                .gap(px(2.0))
+19705	                                .w_full()
+19706	                                .mt(px(4.0))
+19707	                                .pl(px(20.0))
+19708	                                .pr(px(16.0))
+19709	                                .child(workspace_chip)
+19710	                                .when_some(self.workspace_picker.clone(), |row, picker| {
+19711	                                    row.child(
+19712	                                        div().absolute().top(px(30.0)).left(px(20.0)).child(picker),
+19713	                                    )
+19714	                                }),
+19715	                        )
+19716	                        .child(self.agent_preset_seat.clone())
+19717	                        .child(self.composer(true, column, &snapshot, window, cx)),
+19718	                )
+19719	                .into_any_element()
+19720	        } else if self.session_view == NativeSessionView::Trajectory {

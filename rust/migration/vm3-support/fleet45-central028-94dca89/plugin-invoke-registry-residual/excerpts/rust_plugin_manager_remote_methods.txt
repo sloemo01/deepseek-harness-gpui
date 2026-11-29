@@ -1,0 +1,111 @@
+--- candidate rust/crates/boot/plugin-manager/src/units/u094b/manager.rs lines 2216-2325
+ 2216	    pub const METHODS: [&'static str; 15] = [
+ 2217	        "readBundleDetail",
+ 2218	        "listVersionExemptions",
+ 2219	        "setVersionExemption",
+ 2220	        "listPlugins",
+ 2221	        "listBundles",
+ 2222	        "registries",
+ 2223	        "inspect",
+ 2224	        "listVersions",
+ 2225	        "updateBundle",
+ 2226	        "setPluginEnabled",
+ 2227	        "setBundleEnabled",
+ 2228	        "installBundle",
+ 2229	        "waitForInstall",
+ 2230	        "cancelInstall",
+ 2231	        "removeBundle",
+ 2232	    ];
+ 2233	
+ 2234	    pub fn new(manager: Arc<PluginManager>) -> Self {
+ 2235	        Self { manager }
+ 2236	    }
+ 2237	
+ 2238	    pub async fn invoke(
+ 2239	        &self,
+ 2240	        method: &str,
+ 2241	        args: Value,
+ 2242	    ) -> Result<Value, PluginManagerRemoteFailure> {
+ 2243	        let manager = self.manager.clone();
+ 2244	        let value = match method {
+ 2245	            "readBundleDetail" => {
+ 2246	                let name = string_arg(&args, method, "name")?;
+ 2247	                let language = string_arg(&args, method, "language")?;
+ 2248	                serde_json::to_value(
+ 2249	                    manager
+ 2250	                        .read_bundle_detail(&name, &language)
+ 2251	                        .map_err(|e| PluginManagerRemoteFailure::operation(method, e))?,
+ 2252	                )
+ 2253	                .unwrap_or(Value::Null)
+ 2254	            }
+ 2255	            "listVersionExemptions" => manager.list_version_exemptions(),
+ 2256	            "setVersionExemption" => {
+ 2257	                let package = string_arg(&args, method, "packageVersion")?;
+ 2258	                let runtime = string_arg(&args, method, "runtimeVersion")?;
+ 2259	                let enabled = bool_arg(&args, method, "enabled")?;
+ 2260	                let accept = args.get("acceptRisk").and_then(Value::as_bool);
+ 2261	                serde_json::to_value(
+ 2262	                    manager
+ 2263	                        .set_version_exemption(&package, &runtime, enabled, accept)
+ 2264	                        .await
+ 2265	                        .map_err(|e| PluginManagerRemoteFailure::operation(method, e))?,
+ 2266	                )
+ 2267	                .unwrap_or(Value::Null)
+ 2268	            }
+ 2269	            "listPlugins" => serde_json::to_value(
+ 2270	                manager
+ 2271	                    .list_plugins()
+ 2272	                    .map_err(|e| PluginManagerRemoteFailure::operation(method, e))?,
+ 2273	            )
+ 2274	            .unwrap_or(Value::Null),
+ 2275	            "listBundles" => serde_json::to_value(
+ 2276	                manager
+ 2277	                    .list_bundles()
+ 2278	                    .map_err(|e| PluginManagerRemoteFailure::operation(method, e))?,
+ 2279	            )
+ 2280	            .unwrap_or(Value::Null),
+ 2281	            "registries" => serde_json::to_value(
+ 2282	                manager
+ 2283	                    .registries()
+ 2284	                    .await
+ 2285	                    .map_err(|e| PluginManagerRemoteFailure::operation(method, e))?,
+ 2286	            )
+ 2287	            .unwrap_or(Value::Null),
+ 2288	            "inspect" => {
+ 2289	                let spec = string_arg(&args, method, "spec")?;
+ 2290	                let options = optional_object(&args)
+ 2291	                    .map(|value| decode::<InspectOptions>(value, method, "options"))
+ 2292	                    .transpose()?;
+ 2293	                serde_json::to_value(manager.inspect(&spec, options).await).unwrap_or(Value::Null)
+ 2294	            }
+ 2295	            "listVersions" => {
+ 2296	                let name = string_arg(&args, method, "name")?;
+ 2297	                let options = optional_object(&args)
+ 2298	                    .map(|value| decode::<ListVersionsOptions>(value, method, "options"))
+ 2299	                    .transpose()?;
+ 2300	                serde_json::to_value(manager.list_versions(&name, options).await)
+ 2301	                    .unwrap_or(Value::Null)
+ 2302	            }
+ 2303	            "updateBundle" => {
+ 2304	                let name = string_arg(&args, method, "name")?;
+ 2305	                let version = string_arg(&args, method, "version")?;
+ 2306	                let options = optional_object(&args)
+ 2307	                    .map(|value| decode::<UpdateBundleOptions>(value, method, "options"))
+ 2308	                    .transpose()?;
+ 2309	                serde_json::to_value(manager.update_bundle(&name, &version, options).await)
+ 2310	                    .unwrap_or(Value::Null)
+ 2311	            }
+ 2312	            "setPluginEnabled" => {
+ 2313	                let id = string_arg(&args, method, "id")?;
+ 2314	                let enabled = bool_arg(&args, method, "enabled")?;
+ 2315	                serde_json::to_value(
+ 2316	                    manager
+ 2317	                        .set_plugin_enabled(&id, enabled)
+ 2318	                        .await
+ 2319	                        .map_err(|e| PluginManagerRemoteFailure::operation(method, e))?,
+ 2320	                )
+ 2321	                .unwrap_or(Value::Null)
+ 2322	            }
+ 2323	            "setBundleEnabled" => {
+ 2324	                let name = string_arg(&args, method, "name")?;
+ 2325	                let enabled = bool_arg(&args, method, "enabled")?;

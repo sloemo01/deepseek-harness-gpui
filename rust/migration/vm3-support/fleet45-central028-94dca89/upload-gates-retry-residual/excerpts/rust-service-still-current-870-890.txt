@@ -1,0 +1,21 @@
+870:         }
+871:         ComposerAttachment::File(_) => {
+872:             provider
+873:                 .upload(&session_id, file, name, task.cancellation.clone(), progress)
+874:                 .await
+875:         }
+876:     };
+877:     let still_current = inner
+878:         .operations
+879:         .lock()
+880:         .expect("upload operations lock")
+881:         .get(&id)
+882:         .is_some_and(|current| current.same_token(&task.cancellation));
+883:     if still_current && !task.cancellation.aborted() {
+884:         inner.file_uploads.update(|uploads| {
+885:             if !uploads.contains_key(&id) {
+886:                 return;
+887:             }
+888:             match outcome {
+889:                 Ok(receipt) => {
+890:                     uploads.insert(

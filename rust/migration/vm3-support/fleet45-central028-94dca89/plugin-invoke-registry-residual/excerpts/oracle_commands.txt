@@ -1,0 +1,189 @@
+--- oracle packages/interaction/commands/README.md lines 30-53
+   30	### Registering a command
+   31	
+   32	Import `CommandDefinitionId` and `CommandId` as types from `@deepseek-ai/dsh-commands/types`. Use `brandString<T>()` from `@deepseek-ai/dsh-brand` to brand an admitted string; it neither validates nor generates ids.
+   33	
+   34	A plugin registers a command with `ctx.commands.register()`: a lowercase name, a discovery description, an optional `input` hint, and a handler. An optional branded `definitionId` gives the definition a stable, plugin-namespaced identity for adapters; it is independent of display copy and execution `commandId`. The effective descriptor carries only the selected definition's identity, so a scoped override never inherits the shadowed registration's identity.
+   35	
+   36	```text
+   37	ctx.commands.register({
+   38	  name: 'plan',
+   39	  description: 'Enter plan mode',
+   40	  input: { hint: '<message>' },
+   41	  handler: ({ agent, rawInput }) => {
+   42	    // Runs directly against the agent; no model message is created.
+   43	    return { kind: 'success', text: 'plan mode selected' }
+   44	  },
+   45	})
+   46	```
+   47	
+   48	The handler returns `success` or `error` plus optional UI text that the adapter renders. `recordInput` defaults to true; a command whose own authoritative domain event already carries the payload sets it to false so the session log does not duplicate the input. Registering the same name twice in one scope throws.
+   49	
+   50	### Command syntax
+   51	
+   52	A command line starts with a slash at byte zero, a lowercase name containing letters, digits, `_` or `-`, and then either end-of-input or whitespace. Everything after the name — including separator whitespace — is the command's `rawInput`, and the command owns its own grammar for it. Lines that are not syntactically a command, or that name an unknown command, are rejected by the adapter instead of becoming a model prompt.
+   53	
+--- oracle packages/interaction/commands/src/index.ts lines 258-320
+  258	/**
+  259	 * Human-command registry. Plain-context definitions are global; definitions
+  260	 * registered through a command-injected child of an agent context shadow
+  261	 * globals for that agent.
+  262	 */
+  263	export class CommandRuntime extends TypertRemoteService {
+  264	  private readonly layers = new ScopedLayers(
+  265	    scope => new CommandLayer(scope),
+  266	    () => { this.notifyChange() },
+  267	  )
+  268	
+  269	  /** Monotonic per-instance counter behind {@link mintCommandId}. */
+  270	  private commandSeq = 0
+  271	  /** Instance token keeping minted ids unique across process restarts over one resumed log. */
+  272	  private readonly instanceToken = randomUUID().slice(0, 8)
+  273	  /** Optional provider installed by the Session upload owner. */
+  274	  private readonly fileReceipts: { resolver: CommandFileReceiptResolver | undefined } = { resolver: undefined }
+  275	
+  276	  constructor(ctx: Context) {
+  277	    super(ctx, 'commands')
+  278	  }
+  279	
+  280	  /**
+  281	   * Register a global or calling-agent-scoped command.
+  282	   * @param definition - discovery metadata and direct UI handler.
+  283	   * @returns the exact effect disposer that unregisters this definition.
+  284	   */
+  285	  register(definition: CommandDefinition): () => void {
+  286	    const registered = normalizeDefinition(definition)
+  287	    return this.layers.effect(
+  288	      this.ctx,
+  289	      layer => layer.commands.insert(registered.definition.name, registered),
+  290	      { label: 'commands.register()' },
+  291	    )
+  292	  }
+  293	
+  294	  /**
+  295	   * Register the sole authority that resolves staged file receipts for command submissions.
+  296	   * @param resolver - Session-aware receipt resolver.
+  297	   * @returns disposer that removes this exact resolver.
+  298	   */
+  299	  registerFileReceiptResolver(resolver: CommandFileReceiptResolver): () => void {
+  300	    if (this.fileReceipts.resolver !== undefined) {
+  301	      throw new Error('commands: a file receipt resolver is already registered')
+  302	    }
+  303	    this.fileReceipts.resolver = resolver
+  304	    return () => {
+  305	      if (this.fileReceipts.resolver === resolver) this.fileReceipts.resolver = undefined
+  306	    }
+  307	  }
+  308	
+  309	  /**
+  310	   * List the effective immutable command descriptors for one agent.
+  311	   * @param agent - exact receiving agent and scoped-layer key.
+  312	   * @returns name-sorted descriptors after scoped shadowing.
+  313	   */
+  314	  @Remote
+  315	  list(agent: Agent): readonly CommandDescriptor[] {
+  316	    return Object.freeze([...this.view(agent).values()]
+  317	      .map(command => command.descriptor)
+  318	      // Names are unique in the effective view, so equality is impossible.
+  319	      .sort((left, right) => left.name < right.name ? -1 : 1))
+  320	  }
+--- oracle packages/interaction/commands/src/index.ts lines 332-430
+  332	  /**
+  333	   * Parse and execute a known command without sending it to the model.
+  334	   *
+  335	   * A resolved command's lifecycle is logged: `command/run` is appended
+  336	   * before the handler is invoked and `command/done` after settlement (a
+  337	   * thrown or aborted handler settles as `kind: 'error'`). Both are direct
+  338	   * log-only appends — no turn wraps them, and persistence drains them at
+  339	   * ordinary checkpoints. Admission misses (syntax or unknown name) log
+  340	   * nothing — they never entered a handler. A `command/run` append failure
+  341	   * fails the execution loud; a `command/done` append failure on the
+  342	   * handler-failure path is contained so the handler's own error stays the
+  343	   * reported failure.
+  344	   *
+  345	   * Attachment admission is enforced here, not in the composer: attachments sent to a
+  346	   * command that does not declare `input.attachments`, an absent attachment store,
+  347	   * and an exceeded image limit each settle as an error result before
+  348	   * the handler runs. Validation rejection starts no attachment writes;
+  349	   * a storage failure can leave only unreachable content-addressed objects
+  350	   * for deferred collection.
+  351	   *
+  352	   * @param agent - exact receiving agent.
+  353	   * @param line - complete slash-command line.
+  354	   * @param submittedAttachments - encoded images and staged file receipts accompanying the line,
+  355	   *   in submission order; empty for a plain invocation.
+  356	   * @param signal - cancellation signal owned by the UI request.
+  357	   * @returns the settled execution (result + lifecycle pairing id), or
+  358	   *   `undefined` when syntax or name does not resolve.
+  359	   */
+  360	  @Remote
+  361	  async execute(
+  362	    agent: Agent,
+  363	    line: string,
+  364	    submittedAttachments: readonly CommandSubmitAttachment[],
+  365	    signal: AbortSignal,
+  366	  ): Promise<CommandExecution | undefined> {
+  367	    const parsed = parseCommand(line)
+  368	    if (parsed === undefined) return undefined
+  369	    const command = this.view(agent).get(parsed.name)
+  370	    if (command === undefined) return undefined
+  371	    if (signal.aborted) throw abortError(signal)
+  372	    const commandId = this.mintCommandId()
+  373	    this.appendLifecycle(agent.session, 'command/run', {
+  374	      commandId,
+  375	      name: parsed.name,
+  376	      ...command.definition.recordInput === false ? {} : { args: parsed.rawInput },
+  377	      source: { kind: 'user' },
+  378	    })
+  379	    const settle = (result: CommandResult): CommandExecution => {
+  380	      this.appendLifecycle(agent.session, 'command/done', {
+  381	        commandId, kind: result.kind,
+  382	        ...result.text === undefined ? {} : { text: result.text },
+  383	        ...result.kind === 'success' && result.sourceEventSeq !== undefined
+  384	          ? { sourceEventSeq: result.sourceEventSeq }
+  385	          : {},
+  386	      })
+  387	      return Object.freeze({ commandId, result: Object.freeze(result) })
+  388	    }
+  389	    let attachments: readonly (ImageBlock | FileBlock)[] = NO_ATTACHMENTS
+  390	    if (submittedAttachments.length > 0) {
+  391	      if (command.definition.input?.attachments !== true) {
+  392	        return settle({ kind: 'error', text: `/${parsed.name} does not accept attachments` })
+  393	      }
+  394	      const store = this.ctx.get('attachments')
+  395	      if (store === undefined) {
+  396	        return settle({ kind: 'error', text: `/${parsed.name}: attachments are unavailable because no attachment store is composed` })
+  397	      }
+  398	      try {
+  399	        attachments = await admitCommandAttachments(
+  400	          store,
+  401	          submittedAttachments,
+  402	          receiptId => this.fileReceipts.resolver?.(agent, receiptId),
+  403	        )
+  404	      } catch (error: unknown) {
+  405	        if (error instanceof AttachmentError) {
+  406	          return settle({ kind: 'error', text: error.message })
+  407	        }
+  408	        this.settleThrown(agent.session, parsed.name, commandId, error)
+  409	        throw error
+  410	      }
+  411	      // Cancellation must be honored BEFORE the handler runs: admission may
+  412	      // await slow storage, and a handler entered after the caller cancelled
+  413	      // would mutate state the retrying caller then duplicates. (The committed
+  414	      // image objects stay unreferenced and are deferred-GC territory.)
+  415	      const cancelledDuringAdmission = cancellationOf(signal)
+  416	      if (cancelledDuringAdmission !== undefined) {
+  417	        this.settleThrown(agent.session, parsed.name, commandId, cancelledDuringAdmission)
+  418	        throw cancelledDuringAdmission
+  419	      }
+  420	    }
+  421	    const invocation = Object.freeze({ commandId, agent, rawInput: parsed.rawInput, attachments, signal })
+  422	    let result: CommandResult
+  423	    try {
+  424	      const output = command.definition.handler(invocation)
+  425	      result = normalizeResult(parsed.name, await withAbort(Promise.resolve(output), signal))
+  426	    } catch (error: unknown) {
+  427	      this.settleThrown(agent.session, parsed.name, commandId, error)
+  428	      throw error
+  429	    }
+  430	    return settle(result)

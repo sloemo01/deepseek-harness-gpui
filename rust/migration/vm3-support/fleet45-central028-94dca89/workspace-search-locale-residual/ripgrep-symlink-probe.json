@@ -1,0 +1,13 @@
+{
+  "probe_at": "2026-11-29T06:18:27Z",
+  "fixture": {
+    "real.txt": "regular file containing x",
+    "link.txt": "symlink to real.txt"
+  },
+  "command": "cd /tmp/dsh45-rgprobe && rg --files --sort=path --null --path-separator=/ | tr '\\0' '\\n'",
+  "output": [
+    "real.txt"
+  ],
+  "interpretation": "oracle-style ripgrep file discovery does not emit the symlink as a searchable file; candidate convert_child presents FsEntryKind::Symlink as a file leaf",
+  "cleanup": "temporary probe directory removed"
+}

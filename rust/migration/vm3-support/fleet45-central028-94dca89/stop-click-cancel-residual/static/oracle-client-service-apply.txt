@@ -1,0 +1,51 @@
+# apply.ts oracle
+--- lines 250,270
+   250	  }
+   251	  ctx.effect(() => {
+   252	    const disposeViews = slots.subscribe('conversation.view', refreshViews)
+   253	    const disposeLocale = ctx.locale.subscribe(refreshViews)
+   254	    const disposeDeveloperTools = ctx.configForms.developerTools.enabled.subscribe(refreshViews)
+   255	    return () => {
+   256	      disposeDeveloperTools()
+   257	      disposeLocale()
+   258	      disposeViews()
+   259	    }
+   260	  }, 'ui-conversation: View selection')
+   261	
+   262	  const stop = (sessionId: SessionId): void => {
+   263	    scopedConversation(sessions, sessionId).cancel().catch((_error: unknown) => {
+   264	      // Stop failure is published through Session promptError.
+   265	    })
+   266	  }
+   267	  const stopShortcut = createSnapshotStore<readonly string[]>([])
+   268	  ctx.inject(['shortcuts'], (scope) => {
+   269	    const fixedInputs: readonly ShortcutFixedCommand[] = [
+   270	      { id: 'fixed.send' as ShortcutCommandId, label: () => t('input.send'), keys: ['Enter'],
+# service.ts oracle
+--- lines 540,565
+   540	  /** Apply one operation to a pending queue occurrence. */
+   541	  async updateQueue(itemId: MessageId, action: QueueAction): Promise<void> {
+   542	    const session = this.scopedSession('updateQueue')
+   543	    const result = await session.updateQueue(itemId, action)
+   544	    if (!result.ok) {
+   545	      if (
+   546	        action.kind === 'steer'
+   547	        && (result.error.code === 'session/steer-unavailable' || result.error.code === 'session/queue-item-not-found')
+   548	      ) return
+   549	      throw new Error(`conversation.updateQueue failed: ${result.error.code}: ${result.error.message}`)
+   550	    }
+   551	  }
+   552	
+   553	  /** Cancel the scoped session's in-flight turn while preserving Queue (failures land in promptError and reject, as in send). */
+   554	  async cancel(): Promise<void> {
+   555	    const session = this.scopedSession('cancel')
+   556	    const result = await session.cancel()
+   557	    if (!result.ok) throw new Error(`conversation.cancel failed: ${result.error.code}: ${result.error.message}`)
+   558	  }
+   559	
+   560	  /** Pull one older history page for the scoped Session. */
+   561	  async loadOlder(): Promise<void> {
+   562	    await this.scopedSession('loadOlder').loadOlder()
+   563	  }
+   564	
+   565	  /** Resolve the caller scope's session face or throw on root contexts. */

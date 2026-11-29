@@ -1,0 +1,75 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/slash-enter-execution-residual",
+  "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+  "binary_freshness": {
+    "candidate_commit_match": true,
+    "dsh_gpui_sha256": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f",
+    "dsh_gpui_sha256_match": true,
+    "dsh_sha256": "e3ab2e75bf9c8fe9a5e3835c134476f0238ec1ceb3d524620738c95bd363f73e",
+    "dsh_sha256_match": true,
+    "manifest": "logs/build-manifest.json",
+    "verification": "logs/binary-verification.json",
+    "verified_at": "2026-11-29T06:02:43.926949Z"
+  },
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "central_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "completed_at": "2026-11-29T06:12:09.197425Z",
+  "defect_count": 4,
+  "defects": [
+    {
+      "fleet44_overlap": "residual",
+      "id": "D1",
+      "summary": "typed slash fallback does not strong-wait the command catalog; cold or failed catalogs can leak known command text as an ordinary prompt, and list failure is cached as empty"
+    },
+    {
+      "fleet44_overlap": "residual",
+      "id": "D2",
+      "summary": "claimed command mode is not used as the slash trigger guard; slash-like arguments can reopen completion and interfere with Enter"
+    },
+    {
+      "fleet44_overlap": "residual",
+      "id": "D3",
+      "summary": "menu keyboard arbitration remains stale-render dependent and empty menus swallow Enter/navigation instead of oracle auto-close/pass behavior"
+    },
+    {
+      "fleet44_overlap": "residual-broadened",
+      "id": "D4",
+      "summary": "detached bare-command admission misses remain silent because execute_command_line discards Ok(false); input-claim settled-error retention improved, but commands/execute still lacks the oracle frozen in-flight slot so repeated Enter/edit mutation can overlap or interfere with dispatch"
+    }
+  ],
+  "evidence": "evidence.md",
+  "exact_commands": "logs/exact-commands.log",
+  "excerpts": {
+    "fleet44_diff": "logs/fleet44-to-candidate-relevant-paths.diff",
+    "oracle": "oracle-typescript-excerpts.txt",
+    "rust_crates": "candidate-crates-excerpts.txt",
+    "rust_main": "candidate-main-excerpts.txt"
+  },
+  "fleet44_overlap": {
+    "fixed": [],
+    "new": [],
+    "note": "Relevant-path diff from fleet44 candidate 2675a9d to 94dca89 contains no slash-mechanics edits; each defect was nevertheless re-read at exact candidate and mechanically compared with the oracle. D4 is broadened beyond the fleet44 writeup because the input-claim path still lacks frozen in-flight arbitration.",
+    "residual": [
+      "D1",
+      "D2",
+      "D3",
+      "D4"
+    ],
+    "stale": []
+  },
+  "lane": "slash-enter-execution-residual",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_fail_matrix": "pass-fail-matrix.json",
+  "runtime": {
+    "conclusion": "No runtime process was launched because the serialized lock remained owned by other lanes; static failures are exact-control-flow evidence and are not inferred from fleet44.",
+    "evidence": "runtime-lock-contention.json",
+    "launch_attempted": false,
+    "launch_time": "",
+    "lock": "/tmp/dsh45-runtime-lock",
+    "screenshot_time": "",
+    "status": "blocked_lock_contention"
+  },
+  "static_analysis": "static-analysis.json",
+  "status": "fail",
+  "summary": "Exact-commit static oracle comparison revalidated all four fleet44 slash Enter defect classes at 94dca891. D1 cold/failed-catalog literal prompt leakage, D2 claimed-argument trigger guard failure, D3 stale/empty menu keyboard arbitration, and D4 incomplete command transaction/admission handling all remain residual; D4 is broadened because input-claim commands/execute lacks the oracle frozen in-flight slot even though settled-error retention improved. Fresh runtime binaries were hash/size/mtime verified, but GUI runtime validation was blocked because /tmp/dsh45-runtime-lock remained owned by other lanes; no runtime outcome was inferred."
+}

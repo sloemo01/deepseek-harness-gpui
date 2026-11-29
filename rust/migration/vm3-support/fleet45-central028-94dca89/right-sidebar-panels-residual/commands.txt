@@ -1,0 +1,43 @@
+# Exact commands/processes used by fleet45 right-sidebar-panels-residual
+# All Rust source inspection used the immutable exact candidate object. No product files were edited.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/right-sidebar-panels-residual/{logs,screenshots,excerpts,driver}
+
+# Binary freshness:
+cat /Users/devin/dsh-fleet45-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet45-runtime/dsh-gpui /Users/devin/dsh-fleet45-runtime/dsh
+stat -f '%N mtime=%Sm size=%z' /Users/devin/dsh-fleet45-runtime/dsh-gpui /Users/devin/dsh-fleet45-runtime/dsh
+# Parsed and verified manifest candidate_commit=94dca89161d346718661593dcac0d0b06be36273; result in logs/binary-verification.json.
+
+# Oracle/candidate commits:
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 94dca89161d346718661593dcac0d0b06be36273^{commit}
+
+# Exact candidate static extraction (representative commands; outputs in excerpts/*.txt):
+git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '13868,13943p;15396,16620p;20530,20545p;21130,21164p' > excerpts/rust-main-numbered.txt
+git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs | nl -ba > excerpts/rust-browser-numbered.txt
+git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs | nl -ba >> excerpts/rust-browser-numbered.txt
+git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs | nl -ba > excerpts/rust-terminal-numbered.txt
+git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/api/terminal-controller/src/units/u004c/client.rs | nl -ba | sed -n '113,157p' > excerpts/terminal-startup-writability-numbered.txt
+git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/api/terminal-controller/src/units/u004c/model.rs | nl -ba | sed -n '164,264p;303,370p' >> excerpts/terminal-startup-writability-numbered.txt
+nl -ba /Users/devin/repos/deepseek-harness/packages/api/terminal-controller/src/client/model.ts | sed -n '104,134p;182,225p' >> excerpts/terminal-startup-writability-numbered.txt
+nl -ba /Users/devin/repos/deepseek-harness/packages/api/terminal-controller/src/terminal.ts | sed -n '90,125p' >> excerpts/terminal-startup-writability-numbered.txt
+
+# Mechanical exact-candidate greps (outputs in logs/static-mechanical-checks.log):
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'BrowserRenderRequest\|pending_requests\|handle_loaded\|handle_load_failed' 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui rust/crates/client/ui-sidebar-browser/src
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'browser.new\|guide-entry-browser\|NewBrowser' 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui rust/crates/client/ui-sidebar-browser/src
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'TerminalBodyView\|terminal-new-missing\|MissingTerminal' 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-sidebar-terminal/src
+
+# Fleet44-to-fleet45 drift:
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-sidebar-browser rust/crates/client/ui-sidebar-right rust/crates/client/ui-sidebar-terminal rust/crates/client/ui-layout > logs/fleet44-to-fleet45-relevant-diff.log
+
+# Runtime serialization attempt (never acquired; no process launched; waiter later killed by this lane):
+bash /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/right-sidebar-panels-residual/run-runtime-locked.sh
+# wait log: logs/ui-lock.log
+
+# Cross-lane exact runtime evidence copied (small files only), preserving provenance:
+cp ../right-sidebar-start-cards-residual/runtime/11-start-guide-rightcrop540.png screenshots/crosslane-11-start-guide-rightcrop540.png
+cp ../right-sidebar-start-cards-residual/runtime/11-cards-zoom.png screenshots/crosslane-11-cards-zoom.png
+cp ../right-sidebar-start-cards-residual/runtime/11-files-chip-zoom.png screenshots/crosslane-11-files-chip-zoom.png
+cp ../right-sidebar-start-cards-residual/runtime/runtime-summary.json logs/crosslane-start-cards-runtime-summary.json
+cp ../right-sidebar-start-cards-residual/runtime/actions2.jsonl logs/crosslane-start-cards-actions.jsonl

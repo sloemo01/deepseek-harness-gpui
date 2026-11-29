@@ -1,0 +1,271 @@
+{
+  "title_count": 180,
+  "query_count": 154,
+  "membership_mismatch_count": 8,
+  "ordering_mismatch_count": 8,
+  "membership_examples": [
+    [
+      "wa",
+      [
+        "alphaWorkspace",
+        "betaWorkspace",
+        "compactWorkspace",
+        "fooWorkspace"
+      ],
+      []
+    ],
+    [
+      "sr",
+      [
+        "alphaScript",
+        "betaScript",
+        "compactScript",
+        "fooScript"
+      ],
+      []
+    ],
+    [
+      "wc",
+      [
+        "alphaWorkspace",
+        "betaWorkspace",
+        "compactWorkspace",
+        "fooWorkspace"
+      ],
+      []
+    ],
+    [
+      "br",
+      [
+        "alphaBar",
+        "compactBar",
+        "fooBar"
+      ],
+      []
+    ],
+    [
+      "csp",
+      [
+        "compactWorkspace",
+        "compact workspace",
+        "compact-workspace",
+        "compact_workspace"
+      ],
+      []
+    ],
+    [
+      "aab",
+      [
+        "alphaBar",
+        "alphaBaz"
+      ],
+      []
+    ],
+    [
+      "st",
+      [
+        "alphaScript",
+        "betaScript",
+        "compactScript",
+        "fooScript"
+      ],
+      []
+    ],
+    [
+      "wsp",
+      [
+        "Workspace",
+        "alpha workspace",
+        "alpha x workspace",
+        "alpha-workspace"
+      ],
+      []
+    ]
+  ],
+  "ordering_examples": [
+    [
+      "ars",
+      [
+        "alphaWorkspace",
+        "alphaRelease",
+        "alpha workspace",
+        "alpha-workspace",
+        "alpha_workspace",
+        "alpha release",
+        "alpha-release",
+        "alpha_release"
+      ],
+      [
+        "alphaRelease",
+        "alphaWorkspace",
+        "alpha release",
+        "alpha-release",
+        "alpha_release",
+        "alpha workspace",
+        "alpha-workspace",
+        "alpha_workspace"
+      ]
+    ],
+    [
+      "as",
+      [
+        "Release",
+        "alpha release",
+        "alpha x release",
+        "alpha-release",
+        "alphaRelease",
+        "alphaScript",
+        "alpha_release",
+        "alphaxxrelease"
+      ],
+      [
+        "Release",
+        "alpha release",
+        "alpha x release",
+        "alpha-release",
+        "alphaRelease",
+        "alphaScript",
+        "alpha_release",
+        "alphaxxrelease"
+      ]
+    ],
+    [
+      "bb",
+      [
+        "betaBar",
+        "betaBaz",
+        "beta bar",
+        "beta baz",
+        "beta-bar",
+        "beta-baz",
+        "beta_bar",
+        "beta_baz"
+      ],
+      [
+        "betaBar",
+        "betaBaz",
+        "beta bar",
+        "beta baz",
+        "beta-bar",
+        "beta-baz",
+        "beta_bar",
+        "beta_baz"
+      ]
+    ],
+    [
+      "bs",
+      [
+        "betaScript",
+        "beta script",
+        "beta-script",
+        "beta_script",
+        "beta x script",
+        "betaxxscript",
+        "betaWorkspace",
+        "betaRelease"
+      ],
+      [
+        "betaScript",
+        "beta script",
+        "beta-script",
+        "beta_script",
+        "betaxxscript",
+        "beta x script",
+        "betaWorkspace",
+        "betaRelease"
+      ]
+    ],
+    [
+      "cpr",
+      [
+        "compactRelease",
+        "compact release",
+        "compact-release",
+        "compact_release",
+        "compactBar",
+        "compactScript",
+        "compactWorkspace",
+        "compactxxrelease"
+      ],
+      [
+        "compactBar",
+        "compactRelease",
+        "compact bar",
+        "compact-bar",
+        "compact_bar",
+        "compact release",
+        "compact-release",
+        "compact_release"
+      ]
+    ],
+    [
+      "cr",
+      [
+        "Script",
+        "Transcript",
+        "alpha script",
+        "alpha x script",
+        "alpha-script",
+        "alphaScript",
+        "alpha_script",
+        "alphaxxscript"
+      ],
+      [
+        "Script",
+        "Transcript",
+        "alpha script",
+        "alpha x script",
+        "alpha-script",
+        "alphaScript",
+        "alpha_script",
+        "alphaxxscript"
+      ]
+    ],
+    [
+      "ac",
+      [
+        "Compact",
+        "Workspace",
+        "alpha workspace",
+        "alpha x workspace",
+        "alpha-workspace",
+        "alphaCopy",
+        "alphaWorkspace",
+        "alpha_workspace"
+      ],
+      [
+        "Compact",
+        "Workspace",
+        "alpha workspace",
+        "alpha x workspace",
+        "alpha-workspace",
+        "alphaCopy",
+        "alphaWorkspace",
+        "alpha_workspace"
+      ]
+    ],
+    [
+      "apr",
+      [
+        "alphaRelease",
+        "alpha release",
+        "alpha-release",
+        "alpha_release",
+        "alphaBar",
+        "alphaScript",
+        "alphaWorkspace",
+        "alphaxxrelease"
+      ],
+      [
+        "alphaRelease",
+        "alphaBar",
+        "alpha release",
+        "alpha-release",
+        "alpha_release",
+        "alpha bar",
+        "alpha-bar",
+        "alpha_bar"
+      ]
+    ]
+  ]
+}

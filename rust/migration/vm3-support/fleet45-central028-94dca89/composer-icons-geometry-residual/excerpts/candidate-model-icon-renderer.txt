@@ -1,0 +1,59 @@
+--- ui-model-selection/u142b/mod.rs 1636-1645
+  1636	/// Icon artwork keys used by this surface (`ui-primitives` product-icon keys).
+  1637	pub mod model_select_icons {
+  1638	    /// Trigger and `/model` command glyph (`IconDataOutlineRegular`).
+  1639	    pub const DATA_OUTLINE: &str = "data-outline/regular";
+  1640	    /// Collapsed trigger chevron (`IconChevronDownOutlineRegular`).
+  1641	    pub const CHEVRON_DOWN_OUTLINE: &str = "chevron-down-outline/regular";
+  1642	    /// Root-cell drill chevron (`IconChevronRightOutlineRegular`).
+  1643	    pub const CHEVRON_RIGHT_OUTLINE: &str = "chevron-right-outline/regular";
+  1644	    /// Selected row check (`IconCheckOutlineRegular`).
+  1645	    pub const CHECK_OUTLINE: &str = "check-outline/regular";
+--- ui-prelude/icons.rs 67-98,118-132
+    67	pub fn artwork(glyph: &str) -> Option<&'static IconArtwork> {
+    68	    ICON_ARTWORK.iter().find(|a| a.glyph == glyph)
+    69	}
+    70	
+    71	/// `dsw-icon-${glyph}-${weight}`, the key icon replacements (theme plugins) use.
+    72	pub fn icon_symbol_id(glyph: &str, weight: IconWeight) -> String {
+    73	    format!("dsw-icon-{glyph}-{}", weight.as_str())
+    74	}
+    75	
+    76	/// Asset path served by [`crate::assets::DshAssets`].
+    77	pub fn icon_asset_path(glyph: &str, weight: IconWeight) -> SharedString {
+    78	    format!("icons/{glyph}-{}.svg", weight.as_str()).into()
+    79	}
+    80	
+    81	/// A product icon painted in `currentColor` (the text colour unless overridden).
+    82	#[derive(IntoElement)]
+    83	pub struct Icon {
+    84	    glyph: &'static str,
+    85	    weight: IconWeight,
+    86	    size: Option<f32>,
+    87	    color: Option<Hsla>,
+    88	}
+    89	
+    90	pub fn icon(glyph: &'static str) -> Icon {
+    91	    debug_assert!(artwork(glyph).is_some(), "unknown icon glyph {glyph}");
+    92	    Icon {
+    93	        glyph,
+    94	        weight: IconWeight::Regular,
+    95	        size: None,
+    96	        color: None,
+    97	    }
+    98	}
+   118	impl RenderOnce for Icon {
+   119	    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+   120	        let art = artwork(self.glyph);
+   121	        let height = self.size.or(art.map(|a| a.size as f32)).unwrap_or(16.0);
+   122	        let (w, h) = art.map_or((height, height), |a| a.box_size(height));
+   123	        svg()
+   124	            .path(icon_asset_path(self.glyph, self.weight))
+   125	            .flex_none()
+   126	            .w(px(w))
+   127	            .h(px(h))
+   128	            .text_color(
+   129	                self.color
+   130	                    .unwrap_or_else(|| cx.theme().palette.alias_label_secondary.into()),
+   131	            )
+   132	    }

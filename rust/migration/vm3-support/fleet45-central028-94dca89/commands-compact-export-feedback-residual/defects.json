@@ -1,0 +1,134 @@
+[
+  {
+    "id": "CEF-01",
+    "severity": "major",
+    "classification": "residual",
+    "fleet44_overlap": "CEF-01 changed-residual; now exact residual because relevant blobs are unchanged",
+    "title": "/compact is advertised but production execution falls through to unsupported",
+    "candidate_refs": [
+      "rust/apps/web/src/command_handlers.rs:53-60",
+      "rust/apps/web/src/command_handlers.rs:596-740",
+      "rust/apps/web/src/command_handlers.rs:768-775",
+      "rust/crates/compaction/command-compact/src/units/u037a/mod.rs:297-338",
+      "rust/crates/compaction/command-compact/src/units/u037a/mod.rs:426-476"
+    ],
+    "oracle_refs": [
+      "packages/compaction/command-compact/src/index.ts:60-80",
+      "packages/compaction/command-compact/src/index.ts:86-108"
+    ],
+    "reproduction": "Create/open a GPUI session and submit `/compact`. Oracle fresh-session result is `No compactable history yet.` (or real compaction output when history exists). The candidate catalog registers compact, but CatalogCommandHandler has no compact arm; the fallback throws `command execution for \"/compact\" is not composed in the Rust host`, so commands/execute fails instead of returning the oracle result."
+  },
+  {
+    "id": "CEF-02",
+    "severity": "major",
+    "classification": "residual",
+    "fleet44_overlap": "CEF-02 residual/changed; exact residual at this candidate",
+    "title": "/feedback appends the wrong durable event and uses hard-coded anonymous identity",
+    "candidate_refs": [
+      "rust/apps/web/src/command_handlers.rs:714-735",
+      "rust/crates/feedback/command-feedback/src/units/u004c/mod.rs:88-108",
+      "rust/apps/web/src/backend.rs:2624-2630"
+    ],
+    "oracle_refs": [
+      "packages/feedback/command-feedback/src/index.ts:59-64",
+      "packages/feedback/command-feedback/src/index.ts:74-82",
+      "packages/feedback/command-feedback/src/index.ts:118-127"
+    ],
+    "reproduction": "Submit `/feedback hello` and inspect session events. Oracle appends `feedback/record` and returns the composed anonymous user id without sourceEventSeq metadata. Candidate appends event kind `feedback`, hard-codes literal `anonymous`, and returns sourceEventSeq for the feedback append."
+  },
+  {
+    "id": "CEF-03",
+    "severity": "major",
+    "classification": "residual",
+    "fleet44_overlap": "CEF-03/R1 unmatched admission residual",
+    "title": "Detached/no-input command path discards successful false admission",
+    "candidate_refs": [
+      "rust/apps/dsh-gpui/src/main.rs:4884-4899",
+      "rust/apps/dsh-gpui/src/main.rs:12420-12440",
+      "rust/apps/dsh-gpui/src/main.rs:12531-12535",
+      "rust/crates/api/session-controller/src/units/u003/session.rs:650-657",
+      "rust/crates/client/ui-commands/src/units/u144b/surface.rs:402-424"
+    ],
+    "oracle_refs": [
+      "packages/client/ui-commands/src/client/service.ts:425-428",
+      "packages/client/ui-commands/src/client/service.ts:468-476"
+    ],
+    "reproduction": "Race or alter composition so a visible no-input catalog row is no longer admitted by the Host, then choose it or type its bare form. `session.command` returns Ok(false), but execute_command_line only handles Err and discards the boolean. Oracle surfaces `unknown or malformed command: /name`; candidate emits no local notice."
+  },
+  {
+    "id": "CEF-04",
+    "severity": "major",
+    "classification": "residual",
+    "fleet44_overlap": "CEF-04/D2 export download missing residual",
+    "title": "Successful /export does not trigger oracle ZIP download/modal flow",
+    "candidate_refs": [
+      "rust/apps/web/src/command_handlers.rs:602-612",
+      "rust/apps/dsh-gpui/src/main.rs:12420-12440",
+      "rust/crates/session-query/session-log-export/src/units/u030b/client.rs:73-122",
+      "rust/crates/client/ui-commands/src/units/u144b/surface.rs:402-424"
+    ],
+    "oracle_refs": [
+      "packages/session-query/session-log-export/src/client/index.ts:82-84",
+      "packages/session-query/session-log-export/src/client/controller.ts:113-126",
+      "packages/session-query/session-log-export/src/index.ts:89-114",
+      "packages/session-query/session-log-export/src/index.ts:173-233"
+    ],
+    "reproduction": "Submit bare `/export` in GPUI. The command text is correct, but oracle also observes the local successful command/executed acknowledgement, HEADs the export route with includeDescendants=true, then starts the ZIP download/modal flow. Candidate GPUI has no production command/executed hook or download controller use; its Rust client port only copies Markdown."
+  },
+  {
+    "id": "CEF-05",
+    "severity": "major",
+    "classification": "residual",
+    "fleet44_overlap": "CEF-05 new-or-changed in fleet44; exact residual now",
+    "title": "Session-menu download writes fixed JSON snapshot instead of oracle ZIP flow",
+    "candidate_refs": [
+      "rust/apps/dsh-gpui/src/main.rs:20335-20349"
+    ],
+    "oracle_refs": [
+      "packages/session-query/session-log-export/src/client/index.ts:62-71",
+      "packages/session-query/session-log-export/src/client/controller.ts:113-126",
+      "packages/session-query/session-log-export/src/index.ts:173-233"
+    ],
+    "reproduction": "Use GPUI session header/menu `Download session log`. Oracle starts the ZIP export download/save flow through the Host route. Candidate writes/overwrites `$HOME/Downloads/dsh-session-log.json` as a pretty JSON snapshot, without descendant/attachment ZIP structure or oracle error/modal behavior."
+  },
+  {
+    "id": "CEF-06",
+    "severity": "major",
+    "classification": "residual",
+    "fleet44_overlap": "CEF-06/D3 archive implementation inactive and non-equivalent residual",
+    "title": "Rust-native archive implementation remains inactive and materially non-oracle-equivalent",
+    "candidate_refs": [
+      "rust/crates/session-query/session-log-export/src/units/u030b/archive.rs:5-8",
+      "rust/crates/session-query/session-log-export/src/units/u030b/archive.rs:246-305",
+      "rust/crates/session-query/session-log-export/src/units/u030b/archive.rs:308-324",
+      "rust/crates/session-query/session-log-export/src/units/u030b/routes.rs:26-55",
+      "rust/crates/core/src/events.rs:12"
+    ],
+    "oracle_refs": [
+      "packages/session-query/session-log-export/src/archive.ts:100-102",
+      "packages/session-query/session-log-export/src/archive.ts:347-425",
+      "packages/session-query/session-log-export/src/archive.ts:496-620",
+      "packages/core/session/src/types.ts:90"
+    ],
+    "reproduction": "Inspect/compare generated entries for a session with descendants and attachments. Oracle uses the current generation filename (v4), streams bounded compressed output, includes descendants plus attachments, and emits attachments-missing.txt when needed. Candidate Rust hard-codes session.v2.jsonl, buffers an uncompressed ZIP, emits only root+descendant logs, and no production Rust route composition calls zip_route_response/session_log_zip_entries."
+  },
+  {
+    "id": "CEF-07",
+    "severity": "major",
+    "classification": "new",
+    "fleet44_overlap": "not observed in fleet44 because that lane runtime was blocked; newly proven at fleet45",
+    "title": "Registered export ZIP route rejects the desktop owner credential with 401",
+    "candidate_refs": [
+      "rust/apps/dsh/src/desktop.rs:159-170",
+      "rust/apps/dsh/src/desktop.rs:241-249",
+      "rust/crates/host/src/rpc.rs:181-192",
+      "rust/apps/web/src/webhost/admission.rs:168-201",
+      "rust/apps/web/src/webhost/admission.rs:277-284"
+    ],
+    "oracle_refs": [
+      "apps/desktop-host/src/index.ts:159-164",
+      "packages/host/authentication-desktop/src/index.ts:23-41"
+    ],
+    "reproduction": "Launch the exact fleet45 desktop-host, create a session, then HEAD or GET `/api/session.export?sessionId=<id>&includeDescendants=true` with the same canonical 43-character `dsh-desktop-session` cookie that successfully authorizes unary RPCs. At 2026-11-29T06:20:07Z both HEAD and GET returned HTTP 401 `unauthorized` with `cache-control: no-store` (`export-route-observation.json`). The response shape proves the request reached the webserver plugin-route auth layer rather than the RPC fallback. Oracle desktop-host explicitly mounts the DesktopAuthentication provider and authenticates that cookie as the owner peer before serving the same web application routes. Candidate desktop.rs uses the secret only for the RPC DesktopAdmission and never composes the authentication-desktop provider, so even a repaired `/export` client hook could not download the ZIP with the owner credential."
+  }
+]

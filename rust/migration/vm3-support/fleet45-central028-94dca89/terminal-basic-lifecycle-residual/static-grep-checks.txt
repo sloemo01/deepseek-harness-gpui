@@ -1,0 +1,14 @@
+missingTerminal in main:
+none
+TerminalBodyView in main:
+none
+cursor_fill occurrences in main:
+15928:            let (cursor_fill, _) =
+15993:                                    .bg(cursor_fill)
+unmount invocation occurrences in main roster region:
+none
+u168c input/selection integration in main:
+none
+xterm input/selection module presence at exact candidate:
+rust/crates/client/ui-sidebar-terminal/src/units/u168c/input.rs
+rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs

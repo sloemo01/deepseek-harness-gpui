@@ -1,0 +1,415 @@
+{
+  "analyzed_at": "2026-11-29T06:05:09.616619Z",
+  "session_id": "session-686d8afd-7dbf-443d-81bb-0203674c8844",
+  "host_pid": 33147,
+  "host_ready_url": "http://127.0.0.1:58370",
+  "commands_list_status": 200,
+  "commands_list_names": [
+    "compact",
+    "export",
+    "feedback",
+    "goal",
+    "permission",
+    "plan"
+  ],
+  "permission_presets_set": {
+    "status": 404,
+    "body": "not found"
+  },
+  "commands": {
+    "goal_create": {
+      "http_status": 200,
+      "ok": true,
+      "kind": "success",
+      "text": "Goal created\nStatus: active\nObjective: runtime probe\nRounds: 0/256\nActivation: armed\n\nCommands: /goal edit <objective>, /goal pause, /goal clear"
+    },
+    "goal_status": {
+      "http_status": 200,
+      "ok": true,
+      "kind": "success",
+      "text": "Goal\nStatus: active\nObjective: runtime probe\nRounds: 0/256\nActivation: armed\n\nCommands: /goal edit <objective>, /goal pause, /goal clear"
+    },
+    "goal_pause": {
+      "http_status": 200,
+      "ok": true,
+      "kind": "success",
+      "text": "Goal paused\nStatus: paused\nObjective: runtime probe\nRounds: 0/256\nActivation: disarmed\n\nCommands: /goal edit <objective>, /goal resume, /goal clear"
+    },
+    "goal_resume": {
+      "http_status": 200,
+      "ok": true,
+      "kind": "success",
+      "text": "Goal resumed\nStatus: active\nObjective: runtime probe\nRounds: 0/256\nActivation: armed\n\nCommands: /goal edit <objective>, /goal pause, /goal clear"
+    },
+    "goal_unknown_edit": {
+      "http_status": 200,
+      "ok": true,
+      "kind": "error",
+      "text": "A goal is already active. Use /goal edit <objective> to change it or /goal clear before replacing it."
+    },
+    "goal_clear": {
+      "http_status": 200,
+      "ok": true,
+      "kind": "success",
+      "text": "Goal cleared."
+    },
+    "plan_on": {
+      "http_status": 200,
+      "ok": true,
+      "kind": "success",
+      "text": "Plan mode on. Use /plan off to leave."
+    },
+    "plan_off": {
+      "http_status": 200,
+      "ok": true,
+      "kind": "success",
+      "text": "Plan mode off."
+    },
+    "permission_status": {
+      "http_status": 200,
+      "ok": true,
+      "kind": "success",
+      "text": "current preset workspace-write (available: read-only, workspace-write, danger-full-access)"
+    },
+    "permission_read_only": {
+      "http_status": 200,
+      "ok": true,
+      "kind": "success",
+      "text": "preset read-only"
+    },
+    "permission_feff": {
+      "http_status": 200,
+      "ok": true,
+      "kind": "error",
+      "text": "unknown preset \"﻿\" (available: read-only, workspace-write, danger-full-access)"
+    },
+    "permission_unknown": {
+      "http_status": 200,
+      "ok": true,
+      "kind": "error",
+      "text": "unknown preset \"not-a-preset\" (available: read-only, workspace-write, danger-full-access)"
+    },
+    "unknown_command": {
+      "http_status": 200,
+      "ok": true,
+      "kind": null,
+      "text": null
+    },
+    "plain_text": {
+      "http_status": 200,
+      "ok": true,
+      "kind": null,
+      "text": null
+    }
+  },
+  "events": [
+    {
+      "seq": 0,
+      "type": "command/run",
+      "time": 1795932264484,
+      "command": "goal",
+      "args": " runtime probe",
+      "commandId": "cmd-ce117611-1"
+    },
+    {
+      "seq": 1,
+      "type": "goal/change",
+      "time": 1795932264484,
+      "operation": "create",
+      "phase": "active"
+    },
+    {
+      "seq": 2,
+      "type": "command/done",
+      "time": 1795932264485,
+      "commandId": "cmd-ce117611-1",
+      "kind": "success",
+      "text": "Goal created\nStatus: active\nObjective: runtime probe\nRounds: 0/256\nActivation: armed\n\nCommands: /goal edit <objective>, /goal pause, /goal clear"
+    },
+    {
+      "seq": 3,
+      "type": "command/run",
+      "time": 1795932264522,
+      "command": "goal",
+      "args": "",
+      "commandId": "cmd-ce117611-2"
+    },
+    {
+      "seq": 4,
+      "type": "command/done",
+      "time": 1795932264522,
+      "commandId": "cmd-ce117611-2",
+      "kind": "success",
+      "text": "Goal\nStatus: active\nObjective: runtime probe\nRounds: 0/256\nActivation: armed\n\nCommands: /goal edit <objective>, /goal pause, /goal clear"
+    },
+    {
+      "seq": 5,
+      "type": "command/run",
+      "time": 1795932264559,
+      "command": "goal",
+      "args": " pause",
+      "commandId": "cmd-ce117611-3"
+    },
+    {
+      "seq": 6,
+      "type": "goal/change",
+      "time": 1795932264560,
+      "operation": "pause",
+      "phase": "paused"
+    },
+    {
+      "seq": 7,
+      "type": "command/done",
+      "time": 1795932264560,
+      "commandId": "cmd-ce117611-3",
+      "kind": "success",
+      "text": "Goal paused\nStatus: paused\nObjective: runtime probe\nRounds: 0/256\nActivation: disarmed\n\nCommands: /goal edit <objective>, /goal resume, /goal clear"
+    },
+    {
+      "seq": 8,
+      "type": "command/run",
+      "time": 1795932264598,
+      "command": "goal",
+      "args": " resume",
+      "commandId": "cmd-ce117611-4"
+    },
+    {
+      "seq": 9,
+      "type": "goal/change",
+      "time": 1795932264598,
+      "operation": "resume",
+      "phase": "active"
+    },
+    {
+      "seq": 10,
+      "type": "command/done",
+      "time": 1795932264598,
+      "commandId": "cmd-ce117611-4",
+      "kind": "success",
+      "text": "Goal resumed\nStatus: active\nObjective: runtime probe\nRounds: 0/256\nActivation: armed\n\nCommands: /goal edit <objective>, /goal pause, /goal clear"
+    },
+    {
+      "seq": 11,
+      "type": "command/run",
+      "time": 1795932264631,
+      "command": "goal",
+      "args": " edit﻿objective",
+      "commandId": "cmd-ce117611-5"
+    },
+    {
+      "seq": 12,
+      "type": "command/done",
+      "time": 1795932264631,
+      "commandId": "cmd-ce117611-5",
+      "kind": "error",
+      "text": "A goal is already active. Use /goal edit <objective> to change it or /goal clear before replacing it."
+    },
+    {
+      "seq": 13,
+      "type": "command/run",
+      "time": 1795932264672,
+      "command": "goal",
+      "args": " clear",
+      "commandId": "cmd-ce117611-6"
+    },
+    {
+      "seq": 14,
+      "type": "goal/change",
+      "time": 1795932264673,
+      "operation": "clear",
+      "phase": null
+    },
+    {
+      "seq": 15,
+      "type": "command/done",
+      "time": 1795932264673,
+      "commandId": "cmd-ce117611-6",
+      "kind": "success",
+      "text": "Goal cleared."
+    },
+    {
+      "seq": 16,
+      "type": "command/run",
+      "time": 1795932264705,
+      "command": "plan",
+      "args": "",
+      "commandId": "cmd-ce117611-7"
+    },
+    {
+      "seq": 17,
+      "type": "plan/mode",
+      "time": 1795932264705
+    },
+    {
+      "seq": 18,
+      "type": "agent/inbox/spliced",
+      "time": 1795932264705
+    },
+    {
+      "seq": 19,
+      "type": "command/done",
+      "time": 1795932264705,
+      "commandId": "cmd-ce117611-7",
+      "kind": "success",
+      "text": "Plan mode on. Use /plan off to leave."
+    },
+    {
+      "seq": 20,
+      "type": "command/run",
+      "time": 1795932264747,
+      "command": "plan",
+      "args": " off",
+      "commandId": "cmd-ce117611-8"
+    },
+    {
+      "seq": 21,
+      "type": "plan/mode",
+      "time": 1795932264747
+    },
+    {
+      "seq": 22,
+      "type": "agent/inbox/spliced",
+      "time": 1795932264747
+    },
+    {
+      "seq": 23,
+      "type": "command/done",
+      "time": 1795932264747,
+      "commandId": "cmd-ce117611-8",
+      "kind": "success",
+      "text": "Plan mode off."
+    },
+    {
+      "seq": 24,
+      "type": "command/run",
+      "time": 1795932264786,
+      "command": "permission",
+      "args": "",
+      "commandId": "cmd-ce117611-9"
+    },
+    {
+      "seq": 25,
+      "type": "command/done",
+      "time": 1795932264786,
+      "commandId": "cmd-ce117611-9",
+      "kind": "success",
+      "text": "current preset workspace-write (available: read-only, workspace-write, danger-full-access)"
+    },
+    {
+      "seq": 26,
+      "type": "command/run",
+      "time": 1795932264824,
+      "command": "permission",
+      "args": " read-only",
+      "commandId": "cmd-ce117611-10"
+    },
+    {
+      "seq": 27,
+      "type": "permission/preset",
+      "time": 1795932264824,
+      "data": {
+        "preset": "read-only"
+      }
+    },
+    {
+      "seq": 28,
+      "type": "sandbox/mode",
+      "time": 1795932264824,
+      "data": {
+        "mode": "read-only"
+      }
+    },
+    {
+      "seq": 29,
+      "type": "command/done",
+      "time": 1795932264824,
+      "commandId": "cmd-ce117611-10",
+      "kind": "success",
+      "text": "preset read-only"
+    },
+    {
+      "seq": 30,
+      "type": "command/run",
+      "time": 1795932264871,
+      "command": "permission",
+      "args": " ﻿",
+      "commandId": "cmd-ce117611-11"
+    },
+    {
+      "seq": 31,
+      "type": "command/done",
+      "time": 1795932264871,
+      "commandId": "cmd-ce117611-11",
+      "kind": "error",
+      "text": "unknown preset \"﻿\" (available: read-only, workspace-write, danger-full-access)"
+    },
+    {
+      "seq": 32,
+      "type": "command/run",
+      "time": 1795932264913,
+      "command": "permission",
+      "args": " not-a-preset",
+      "commandId": "cmd-ce117611-12"
+    },
+    {
+      "seq": 33,
+      "type": "command/done",
+      "time": 1795932264913,
+      "commandId": "cmd-ce117611-12",
+      "kind": "error",
+      "text": "unknown preset \"not-a-preset\" (available: read-only, workspace-write, danger-full-access)"
+    }
+  ],
+  "key_sequences": {
+    "goal_create": [
+      [
+        0,
+        "command/run"
+      ],
+      [
+        1,
+        "goal/change"
+      ],
+      [
+        2,
+        "command/done"
+      ]
+    ],
+    "plan_on": [
+      [
+        16,
+        "command/run"
+      ],
+      [
+        17,
+        "plan/mode"
+      ],
+      [
+        19,
+        "command/done"
+      ],
+      [
+        21,
+        "plan/mode"
+      ]
+    ],
+    "permission_read_only": [
+      [
+        26,
+        "command/run"
+      ],
+      [
+        27,
+        "permission/preset"
+      ],
+      [
+        28,
+        "sandbox/mode"
+      ],
+      [
+        29,
+        "command/done"
+      ]
+    ]
+  }
+}

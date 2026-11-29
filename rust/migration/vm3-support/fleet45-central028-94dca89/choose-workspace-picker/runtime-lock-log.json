@@ -1,0 +1,31 @@
+{
+  "lock_path": "/tmp/dsh45-runtime-lock",
+  "lane": "choose-workspace-picker",
+  "driver_pid": 26928,
+  "started_utc": "2026-11-29T06:03:36.879319Z",
+  "timeout_utc": "2026-11-29T06:13:37.562437Z",
+  "outcome": "blocked-lock; lane never acquired the mkdir lock and launched no dsh/dsh-gpui process",
+  "observed_owners": [
+    {
+      "utc": "2026-11-29T06:02:xxZ",
+      "owner": "lane=commands-goal-plan-permission-residual pid=8521 acquired_at=2026-11-29T06:02:06Z"
+    },
+    {
+      "utc": "2026-11-29T06:04:xxZ",
+      "owner": "lane=memory-payload-node-attribution pid=8597 acquired=2026-11-29T06:04:26Z"
+    },
+    {
+      "utc": "2026-11-29T06:06:38Z",
+      "owner": "lane=memory-base-light pid=13468 acquired=2026-11-29T06:06:38Z"
+    },
+    {
+      "utc": "2026-11-29T06:11:57Z",
+      "owner": "lane=settings-chat-effects-popovers pid=17447 acquired=2026-11-29T06:11:57Z"
+    },
+    {
+      "utc": "2026-11-29T06:12:59Z",
+      "owner": "lane=tool-rows-residual pid=36164 acquired=2026-11-29T06:12:59.135621Z"
+    }
+  ],
+  "note": "Owners are observations, not controlled by this lane. The lane honored the no-steal rule for the full 600 second driver wait."
+}

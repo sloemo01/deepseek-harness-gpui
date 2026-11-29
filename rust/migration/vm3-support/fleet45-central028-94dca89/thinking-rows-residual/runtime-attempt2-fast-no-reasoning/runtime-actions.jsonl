@@ -1,0 +1,29 @@
+{"action": "probe_started", "pid": 49802, "utc": "2026-11-29T06:20:31.884614Z"}
+{"action": "lock_acquired", "pid": 49802, "utc": "2026-11-29T06:20:31.885227Z"}
+{"action": "live_model_backend_note", "note": "native backend hard-codes the NVIDIA NIM composition; NVIDIA_NIM_API_KEY is inherited only from the validation process environment and is never written to artifacts", "utc": "2026-11-29T06:20:31.913189Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet45-runtime/dsh-gpui", "binary_built_at": "2026-11-29T06:01:22.763363+00:00", "pid": 49805, "utc": "2026-11-29T06:20:31.915182Z"}
+{"action": "activate", "pid": 49805, "utc": "2026-11-29T06:20:33.025360Z"}
+{"action": "backend_ready", "exit": null, "ready": true, "utc": "2026-11-29T06:20:33.025639Z"}
+{"action": "screenshot", "bytes": 75569, "captured_at": "2026-11-29T06:20:33.286265Z", "file": "screenshots/00-backend-ready.png", "sha256": "5190e11c69d582f25a5bf1f0fb318b3dadd53c091b2caaa9148ca050fffe6eae", "utc": "2026-11-29T06:20:33.286386Z", "window_id": "443"}
+{"action": "key", "code": 45, "mods": ["command down"], "utc": "2026-11-29T06:20:33.392248Z"}
+{"action": "screenshot", "bytes": 75569, "captured_at": "2026-11-29T06:20:35.538126Z", "file": "screenshots/01-composer-ready.png", "sha256": "5190e11c69d582f25a5bf1f0fb318b3dadd53c091b2caaa9148ca050fffe6eae", "utc": "2026-11-29T06:20:35.538225Z", "window_id": "443"}
+{"action": "window_metrics", "h": 820, "raw": "(160, 190, 1280, 820)", "utc": "2026-11-29T06:20:35.680830Z", "w": 1280, "x": 160, "y": 190}
+{"action": "click", "name": "composer-center-input-activation", "utc": "2026-11-29T06:20:35.680966Z", "x": 864.0, "y": 632.8}
+{"action": "click", "name": "composer-center-input-focus", "utc": "2026-11-29T06:20:36.040047Z", "x": 864.0, "y": 632.8}
+{"action": "paste_prompt", "text": "Think briefly in distinct paragraphs, then count from 1 to 40 with one number per line. Do not use tools.", "utc": "2026-11-29T06:20:36.435870Z"}
+{"action": "key", "code": 9, "mods": ["command down"], "utc": "2026-11-29T06:20:36.436002Z"}
+{"action": "screenshot", "bytes": 78473, "captured_at": "2026-11-29T06:20:37.140871Z", "file": "screenshots/02-prompt-pasted.png", "sha256": "f3b847c4468d7623a13b3c254f43c527cb148e2b6088359ce36a0c61009e40cb", "utc": "2026-11-29T06:20:37.141007Z", "window_id": "443"}
+{"action": "key", "code": 36, "mods": [], "utc": "2026-11-29T06:20:37.141173Z"}
+{"action": "submit_enter", "utc": "2026-11-29T06:20:37.224874Z"}
+{"action": "screenshot", "bytes": 68793, "captured_at": "2026-11-29T06:20:39.181995Z", "file": "screenshots/10-reasoning-early.png", "sha256": "e65d8f555def19eb4bfe8928372a45901b446547d8ec02226624f0884b110c09", "utc": "2026-11-29T06:20:39.182093Z", "window_id": "443"}
+{"action": "screenshot", "bytes": 68793, "captured_at": "2026-11-29T06:20:41.156635Z", "file": "screenshots/11-reasoning-mid.png", "sha256": "e65d8f555def19eb4bfe8928372a45901b446547d8ec02226624f0884b110c09", "utc": "2026-11-29T06:20:41.156812Z", "window_id": "443"}
+{"action": "screenshot", "bytes": 68793, "captured_at": "2026-11-29T06:20:42.622793Z", "file": "screenshots/12-reasoning-late-or-transition.png", "sha256": "e65d8f555def19eb4bfe8928372a45901b446547d8ec02226624f0884b110c09", "utc": "2026-11-29T06:20:42.622903Z", "window_id": "443"}
+{"action": "screenshot", "bytes": 68793, "captured_at": "2026-11-29T06:20:42.887168Z", "file": "screenshots/20-running-rapid-a.png", "sha256": "e65d8f555def19eb4bfe8928372a45901b446547d8ec02226624f0884b110c09", "utc": "2026-11-29T06:20:42.887318Z", "window_id": "443"}
+{"action": "screenshot", "bytes": 68793, "captured_at": "2026-11-29T06:20:43.432866Z", "file": "screenshots/21-running-rapid-b.png", "sha256": "e65d8f555def19eb4bfe8928372a45901b446547d8ec02226624f0884b110c09", "utc": "2026-11-29T06:20:43.432996Z", "window_id": "443"}
+{"action": "screenshot", "bytes": 68793, "captured_at": "2026-11-29T06:20:43.973506Z", "file": "screenshots/22-running-rapid-c.png", "sha256": "e65d8f555def19eb4bfe8928372a45901b446547d8ec02226624f0884b110c09", "utc": "2026-11-29T06:20:43.973639Z", "window_id": "443"}
+{"action": "screenshot", "bytes": 68793, "captured_at": "2026-11-29T06:20:46.450690Z", "file": "screenshots/23-content-streaming.png", "sha256": "e65d8f555def19eb4bfe8928372a45901b446547d8ec02226624f0884b110c09", "utc": "2026-11-29T06:20:46.450791Z", "window_id": "443"}
+{"action": "screenshot", "bytes": 68793, "captured_at": "2026-11-29T06:20:54.838072Z", "file": "screenshots/30-settled-or-late.png", "sha256": "e65d8f555def19eb4bfe8928372a45901b446547d8ec02226624f0884b110c09", "utc": "2026-11-29T06:20:54.838170Z", "window_id": "443"}
+{"action": "session_summary", "contains_probe_prompt": true, "copied_raw": true, "event_count": 11, "raw_contains_reasoning": false, "utc": "2026-11-29T06:20:54.843219Z"}
+{"action": "finish_begin", "pid": 49805, "utc": "2026-11-29T06:20:54.843306Z"}
+{"action": "finish", "exit": 0, "runtime_state_removed": true, "utc": "2026-11-29T06:20:56.259829Z"}
+{"action": "lock_released", "utc": "2026-11-29T06:20:56.260139Z"}

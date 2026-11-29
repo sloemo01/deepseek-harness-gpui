@@ -1,0 +1,19 @@
+  1667	    /// Publish a terminal background failure only while this stream still owns the Session.
+  1668	    fn fail_event_stream(&self, generation: u64, error: RemoteFailure) {
+  1669	        let stream = {
+  1670	            let mut state = self.lock();
+  1671	            if generation != state.open_generation {
+  1672	                return;
+  1673	            }
+  1674	            state.open_generation += 1;
+  1675	            state.older_request = None;
+  1676	            state.history_load_status = HistoryLoadStatus::Idle;
+  1677	            let stream = state.events.take();
+  1678	            state.open_state = OpenState::Error;
+  1679	            state.open_error = Some(error);
+  1680	            stream
+  1681	        };
+  1682	        if let Some(stream) = stream {
+  1683	            tokio::spawn(async move { stream.dispose().await });
+  1684	        }
+  1685	        self.mark_dirty();

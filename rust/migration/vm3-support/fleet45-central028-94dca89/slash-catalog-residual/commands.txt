@@ -1,0 +1,43 @@
+# Exact command/evidence operations (artifact paths abbreviated as $ART)
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/slash-catalog-residual
+cat /Users/devin/dsh-fleet45-runtime/build-manifest.json
+ls -l /Users/devin/dsh-fleet45-runtime
+shasum -a 256 /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+python3 <binary verification script recorded in shell history; output: binary-verification.json>
+
+cd /Users/devin/repos/deepseek-harness-gpui
+git ls-tree -r --name-only 94dca89161d346718661593dcac0d0b06be36273 | grep -E 'main.rs$|text-search|ui-commands|popup|slash|input-trigger'
+git show -s --format='%H%n%ci%n%s' 94dca89161d346718661593dcac0d0b06be36273
+git diff --stat 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-commands/src/units/u144b/mod.rs rust/crates/client/ui-commands/src/units/u144b/decision.rs rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs rust/crates/util/text-search/src/units/u078a/mod.rs
+git diff --unified=3 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs > $ART/fleet44-to-candidate-main.diff
+git diff --unified=3 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs | grep -nE '^@@|command_catalog|skill_catalog|command_menu|slash|NativeCommand|definition|GuardTier|blocked:|detect_trigger|toggle_composer_command_menu|glyph|paperclip|shield|model|file' > $ART/fleet44-to-candidate-main-relevant.diffgrep
+
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '12110,12230p;12380,12480p;13020,13140p;13540,13600p;18880,19150p' > $ART/candidate-main-excerpts.txt
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '13134,13380p' > $ART/candidate-menu-render-icons.txt
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '1308,1415p;12300,12380p' > $ART/candidate-command-identity-execute-excerpt.txt
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '12443,12565p' > $ART/candidate-menu-pick-excerpt.txt
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '18830,18880p;18795,18835p' > $ART/candidate-trigger-blocked-excerpt.txt
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/model_picker.rs | nl -ba | sed -n '1,320p' > $ART/candidate-model-picker-excerpt.txt
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs | nl -ba | sed -n '35,185p;885,910p' > $ART/candidate-inputbar-guard-excerpt.txt
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs | nl -ba | sed -n '1,260p' > $ART/candidate-u141b-trigger-excerpt.txt
+{ git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-commands/src/units/u144b/mod.rs | nl -ba | sed -n '228,430p'; git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-commands/src/units/u144b/decision.rs | nl -ba | sed -n '250,345p'; } > $ART/candidate-u144b-popup-excerpt.txt
+
+git grep -n -E 'PopupSelectController|dispatch_menu_pick|popupSelect|popup_select' 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui rust/crates/client/ui-commands rust/crates/client/ui-conversation > $ART/exact-source-grep.txt
+git grep -n -E 'commands/change|agent-preset/selected|plugin-manager/changed|connection/reset|command_catalog\.remove|skill_catalog\.remove|command_catalog\.clear|skill_catalog\.clear' 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs >> $ART/exact-source-grep.txt
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs | grep -n -E 'name: "model"|command.name == "model"|"model" =>|name: "file"|command.name == "file"|"file" =>' > $ART/contribution-grep.txt
+
+cd /Users/devin/repos/deepseek-harness
+git rev-parse HEAD
+nl -ba packages/client/ui-commands/src/client/service.ts | sed -n '110,275p' > $ART/oracle-excerpts.txt (plus appended excerpts listed in evidence.md)
+nl -ba packages/client/ui-commands/src/client/directory.ts | sed -n '45,160p' > $ART/oracle-command-directory-excerpt.txt
+nl -ba packages/interaction/commands/src/types.ts | sed -n '50,75p' > $ART/oracle-command-identity-excerpt.txt
+nl -ba packages/interaction/commands/src/builtin.ts | sed -n '1,70p' >> $ART/oracle-command-identity-excerpt.txt
+nl -ba packages/client/ui-skill/src/client/index.ts | sed -n '130,270p' > $ART/oracle-skill-excerpt.txt
+nl -ba packages/client/ui-input-trigger/src/core/detect.ts | sed -n '1,240p' > $ART/oracle-trigger-detect-excerpt.txt
+
+node $ART/compare-textsearch.mjs 2> $ART/textsearch-comparison.stderr > $ART/textsearch-comparison.stdout
+
+mkdir /tmp/dsh45-runtime-lock  # attempted twice; both failed because owned by active memory lanes, recorded in runtime-lock-check.txt
+ps -p $(cat /tmp/dsh45-runtime-lock/pid) -o pid=,comm=
+date -u +%Y-%m-%dT%H:%M:%SZ > $ART/static-finished-at.txt

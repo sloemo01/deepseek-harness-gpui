@@ -1,0 +1,9 @@
+{
+  "lane": "stop-render-oracle-residual",
+  "status": "fail",
+  "summary": "4 defects: exact stop glyph, access-denial primary gating, stopKeys tooltip, and keyboard/ARIA semantics remain divergent at the exact candidate; input/icon implementation is byte-identical to fleet44.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/stop-render-oracle-residual",
+  "defect_count": 4,
+  "central_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "binary_built_at": ""
+}

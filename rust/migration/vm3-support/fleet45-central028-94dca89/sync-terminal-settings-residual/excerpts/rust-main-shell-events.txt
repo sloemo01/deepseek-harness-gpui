@@ -1,0 +1,95 @@
+  3227	    /// Subscribe to the Host `$events` stream and republish each emit frame on
+  3228	    /// the shell's local event channel. The stream reconnects with bounded
+  3229	    /// backoff so restart/sync notices survive Host reloads.
+  3230	    pub(crate) fn spawn_events_stream(&self, events: mpsc::Sender<HostEvent>) {
+  3231	        let Some(backend) = self.backend.clone() else {
+  3232	            return;
+  3233	        };
+  3234	        self.runtime.spawn(async move {
+  3235	            let mut failures = 0_u32;
+  3236	            loop {
+  3237	                let connected: Result<(), String> = async {
+  3238	                    let Some((_, process_backend)) = backend.host() else {
+  3239	                        return Err("desktop backend is not ready".to_owned());
+  3240	                    };
+  3241	                    let process = process_backend
+  3242	                        .process()
+  3243	                        .ok_or_else(|| "desktop host process is not ready".to_owned())?;
+  3244	                    let mut ready_receiver = process.ready_receiver();
+  3245	                    let ready = ready_receiver
+  3246	                        .wait_for(Option::is_some)
+  3247	                        .await
+  3248	                        .map_err(|_| "desktop host readiness channel closed".to_owned())?
+  3249	                        .clone()
+  3250	                        .expect("ready receiver settled")
+  3251	                        .map_err(|error| error.to_string())?;
+  3252	                    let request = remote::mux_request(&ready.url, &ready.authentication_cookie)
+  3253	                        .map_err(|error| error.to_string())?;
+  3254	                    let (socket, _) = tokio_tungstenite::connect_async(request)
+  3255	                        .await
+  3256	                        .map_err(|error| error.to_string())?;
+  3257	                    let (mut writer, mut reader) = socket.split();
+  3258	                    let open = json!({
+  3259	                        "type": "open",
+  3260	                        "streamId": uuid::Uuid::new_v4().to_string(),
+  3261	                        "endpoint": "$events",
+  3262	                        "payload": { "args": {} },
+  3263	                    });
+  3264	                    writer
+  3265	                        .send(tokio_tungstenite::tungstenite::Message::Text(
+  3266	                            open.to_string().into(),
+  3267	                        ))
+  3268	                        .await
+  3269	                        .map_err(|error| error.to_string())?;
+  3270	                    // A replacement generation cannot replay notifications missed while
+  3271	                    // the socket was down. Ask lifecycle subscribers to reconcile their
+  3272	                    // baseline once the new logical stream is open.
+  3273	                    let _ = events.send(HostEvent {
+  3274	                        method: "$events",
+  3275	                        result: Ok(json!({
+  3276	                            "event": "plugin-manager/changed",
+  3277	                            "args": [{ "reason": "connection-replaced" }],
+  3278	                        })),
+  3279	                    });
+  3280	                    while let Some(message) = reader.next().await {
+  3281	                        let Ok(tokio_tungstenite::tungstenite::Message::Text(text)) = message
+  3282	                        else {
+  3283	                            continue;
+  3284	                        };
+  3285	                        let Ok(frame) = serde_json::from_str::<Value>(&text) else {
+  3286	                            continue;
+  3287	                        };
+  3288	                        if frame.get("type").and_then(Value::as_str) != Some("item") {
+  3289	                            continue;
+  3290	                        }
+  3291	                        let value = frame.get("value").cloned().unwrap_or(Value::Null);
+  3292	                        if value.get("type").and_then(Value::as_str) != Some("emit") {
+  3293	                            continue;
+  3294	                        }
+  3295	                        if events
+  3296	                            .send(HostEvent {
+  3297	                                method: "$events",
+  3298	                                result: Ok(json!({
+  3299	                                    "event": value.get("event").cloned().unwrap_or(Value::Null),
+  3300	                                    "args": value.get("args").cloned().unwrap_or(Value::Null),
+  3301	                                })),
+  3302	                            })
+  3303	                            .is_err()
+  3304	                        {
+  3305	                            return Err("shell event receiver closed".to_owned());
+  3306	                        }
+  3307	                    }
+  3308	                    Err("Host events stream closed".to_owned())
+  3309	                }
+  3310	                .await;
+  3311	                if connected
+  3312	                    .as_ref()
+  3313	                    .err()
+  3314	                    .is_some_and(|error| error == "shell event receiver closed")
+  3315	                {
+  3316	                    break;
+  3317	                }
+  3318	                failures = failures.saturating_add(1).min(6);
+  3319	                tokio::time::sleep(Duration::from_millis(250 * u64::from(failures))).await;
+  3320	            }
+  3321	        });

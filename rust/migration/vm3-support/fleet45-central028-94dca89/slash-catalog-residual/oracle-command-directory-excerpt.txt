@@ -1,0 +1,116 @@
+    45	  status(sessionId: SessionId): DirectoryStatus {
+    46	    return this.entries.get(sessionId)?.state ?? 'cold'
+    47	  }
+    48	
+    49	  /**
+    50	   * Synchronous command lookup over one Session's ready catalog; exact names precede localized aliases.
+    51	   * @param sessionId - session key.
+    52	   * @param name - typed command spelling without the leading slash.
+    53	   * @returns the descriptor, or undefined when absent or the entry is not ready.
+    54	   */
+    55	  resolve(sessionId: SessionId, name: string): CommandDescriptor | undefined {
+    56	    const entry = this.entries.get(sessionId)
+    57	    if (entry === undefined || entry.state !== 'ready') return undefined
+    58	    return resolveCommand(name, entry.commands)
+    59	  }
+    60	
+    61	  /** Soft invalidation (commands-changed): background repull on every touched key; ready snapshots keep serving. */
+    62	  invalidateAll(): void {
+    63	    for (const key of this.entries.keys()) void this.refresh(key)
+    64	  }
+    65	
+    66	  /**
+    67	   * Drop one Session's obsolete composition-specific snapshot and prewarm its replacement.
+    68	   * @param sessionId - Session whose effective command composition changed.
+    69	   */
+    70	  resetSession(sessionId: SessionId): void {
+    71	    const entry = this.entry(sessionId)
+    72	    entry.state = 'cold'
+    73	    entry.commands = []
+    74	    entry.lastError = undefined
+    75	    void this.refresh(sessionId)
+    76	  }
+    77	
+    78	  /**
+    79	   * Hard reset on reconnect: every entry drops its snapshot (the agent world
+    80	   * may have changed shape across the generation) and prewarms.
+    81	   */
+    82	  resetConnected(): void {
+    83	    for (const [key, entry] of this.entries) {
+    84	      entry.state = 'cold'
+    85	      entry.commands = []
+    86	      void this.refresh(key)
+    87	    }
+    88	  }
+    89	
+    90	  /**
+    91	   * Fire-and-forget prewarm of one session (the command source's scope-birth
+    92	   * warm hook lands here).
+    93	   * @param sessionId - session key.
+    94	   */
+    95	  warm(sessionId: SessionId): void {
+    96	    const entry = this.entry(sessionId)
+    97	    if (entry.state === 'cold' || entry.state === 'failed') void this.refresh(sessionId)
+    98	  }
+    99	
+   100	  /**
+   101	   * Start one pull for one session. Publishes ready/failed only while it is
+   102	   * still the key's latest pull (epoch guard); a ready snapshot is not
+   103	   * demoted while the pull flies.
+   104	   * @param sessionId - session key.
+   105	   * @returns settled when this pull's outcome is published or discarded.
+   106	   */
+   107	  async refresh(sessionId: SessionId): Promise<void> {
+   108	    const entry = this.entry(sessionId)
+   109	    const epoch = ++entry.epoch
+   110	    if (entry.state !== 'ready') entry.state = 'pending'
+   111	    try {
+   112	      const commands = await this.fetchCommands(sessionId)
+   113	      if (epoch !== entry.epoch) return
+   114	      entry.commands = commands
+   115	      entry.state = 'ready'
+   116	      entry.lastError = undefined
+   117	    } catch (error) {
+   118	      if (epoch !== entry.epoch) return
+   119	      entry.commands = []
+   120	      entry.state = 'failed'
+   121	      entry.lastError = error
+   122	    } finally {
+   123	      if (epoch === entry.epoch) notifyWaiters(entry)
+   124	    }
+   125	  }
+   126	
+   127	  /**
+   128	   * Strong-wait until one session's catalog is servable (the enter-
+   129	   * adjudication "directory must be reached" rule): ready returns at once;
+   130	   * cold/failed launch a fresh pull; pending joins the flying one. Rejects
+   131	   * when the awaited pull fails or the signal aborts.
+   132	   * @param sessionId - session key.
+   133	   * @param signal - attempt-scoped abort (the SubmitAttempt signal).
+   134	   * @returns the hot command snapshot.
+   135	   */
+   136	  async ensureReady(sessionId: SessionId, signal: AbortSignal): Promise<readonly CommandDescriptor[]> {
+   137	    const entry = this.entry(sessionId)
+   138	    while (true) {
+   139	      if (entry.state === 'ready') return entry.commands
+   140	      if (entry.state !== 'pending') void this.refresh(sessionId)
+   141	      await settled(entry, signal)
+   142	      if (entry.state === 'failed') {
+   143	        throw new Error(`command directory warmup failed: ${entry.lastError instanceof Error ? entry.lastError.message : String(entry.lastError)}`)
+   144	      }
+   145	      // Still pending (the awaited pull was superseded) → wait for the winner.
+   146	    }
+   147	  }
+   148	
+   149	  private entry(sessionId: SessionId): Entry {
+   150	    let entry = this.entries.get(sessionId)
+   151	    if (entry === undefined) {
+   152	      entry = new Entry()
+   153	      this.entries.set(sessionId, entry)
+   154	    }
+   155	    return entry
+   156	  }
+   157	}
+   158	
+   159	/** One settlement tick for one entry: resolves at the next winning publish, rejects on abort. */
+   160	function settled(entry: Entry, signal: AbortSignal): Promise<void> {

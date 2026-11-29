@@ -1,0 +1,6 @@
+Post-cleanup verification (2026-11-29T06:07Z):
+- ps -p 39146,39195,39578,44264,44281 -o pid,stat,comm -> no rows, rc=1: entire measured process tree dead.
+- /tmp/dsh45-memory-payload-node-attribution-profile removed by locked script cleanup.
+- /tmp/dsh45-runtime-lock released by this lane at 2026-11-29T06:06:33Z (lock-wait.log "cleanup end");
+  the lock dir observed afterward belongs to lane memory-base-light pid=13468 acquired 06:06:38Z, not this lane.
+- shell_returncode -15 (SIGTERM after grace), launch-meta.json cleanup section.

@@ -1,0 +1,25 @@
+Hmr production composition references:
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/app-boot/src/units/u093a/inventory.rs:263:        name: "@deepseek-ai/dsh-hmr",
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/config-editor/Cargo.toml:9:dsh-boot-hmr = { path = "../hmr" }
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/config-editor/src/units/u099a/mod.rs:3:use dsh_boot_hmr::units::u100a::{HMR_SERVICE, Hmr};
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/config-editor/src/units/u099a/mod.rs:276:        let editor = if let Some(hmr) = ctx.get::<Hmr>(HMR_SERVICE) {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/hmr/Cargo.toml:2:name = "dsh-boot-hmr"
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/hmr/src/units/u100a/README.md:5:Mount `HmrPlugin` after the launcher provides `appReady`. Set watch roots and the polling interval in the application’s profile configuration. Profile, home, and command-line patches use exact paths, including paths whose parent directories do not exist at launch.
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/hmr/src/units/u100a/README.zh.md:5:启动器提供 `appReady` 后，挂载 `HmrPlugin`。在应用的配置档中设置监听根目录和轮询间隔。配置档补丁、主目录补丁和命令行补丁均按确切路径监听，包括启动时父目录尚不存在的路径。
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/hmr/src/units/u100a/mod.rs:29:pub const HMR_SERVICE: &str = "hmr";
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/hmr/src/units/u100a/mod.rs:401:pub struct HmrPlugin {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/hmr/src/units/u100a/mod.rs:407:impl Plugin for HmrPlugin {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/hmr/src/units/u100a/mod.rs:418:        ctx.provide(HMR_SERVICE, service.clone())?;
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/hmr/src/units/u100a/mod.rs:475:        tree.mount(&HmrPlugin {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/hmr/src/units/u100a/mod.rs:501:        let hmr = tree.get::<Hmr>(HMR_SERVICE).unwrap();
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/Cargo.toml:20:dsh-boot-hmr = { path = "../hmr" }
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1850:/// HMR facade seam. The concrete native implementation is `dsh_boot_hmr::Hmr`;
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1862:impl PluginHmrFacade for dsh_boot_hmr::units::u100a::Hmr {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1867:        let result = dsh_boot_hmr::units::u100a::Hmr::reconcile_profile(self, required)
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1873:                dsh_boot_hmr::units::u100a::RestartReason::PackageMoved => {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1876:                dsh_boot_hmr::units::u100a::RestartReason::ModuleComparison => {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1882:                    dsh_boot_hmr::units::u100a::PendingReason::HostModule => {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1885:                    dsh_boot_hmr::units::u100a::PendingReason::UnmanagedPlugin => {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1888:                    dsh_boot_hmr::units::u100a::PendingReason::ModuleComparison => {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2118:            ctx.get::<dsh_boot_hmr::units::u100a::Hmr>(dsh_boot_hmr::units::u100a::HMR_SERVICE);
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/bundle/base/oracle/cordis.patch.yml:29:      name: '@deepseek-ai/dsh-hmr'

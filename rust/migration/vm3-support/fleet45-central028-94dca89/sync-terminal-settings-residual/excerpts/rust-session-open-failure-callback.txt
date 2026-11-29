@@ -1,0 +1,67 @@
+   659	    /// First open: pull the tail page and follow the live journal.
+   660	    pub async fn open(self: &Arc<Self>) -> RemoteResult<()> {
+   661	        if self.lock().open_state == OpenState::Open {
+   662	            return Ok(());
+   663	        }
+   664	        let _permit = self.open_lock.lock().await;
+   665	        if self.lock().open_state == OpenState::Open {
+   666	            return Ok(());
+   667	        }
+   668	        let generation = {
+   669	            let mut state = self.lock();
+   670	            state.open_state = OpenState::Loading;
+   671	            state.open_error = None;
+   672	            state.open_generation
+   673	        };
+   674	        self.mark_dirty();
+   675	
+   676	        let weak_publish: Weak<Self> = Arc::downgrade(self);
+   677	        let publish: JournalListener = Arc::new(move |change| {
+   678	            if let Some(session) = weak_publish.upgrade() {
+   679	                session.accept_event_change(generation, change);
+   680	            }
+   681	        });
+   682	        let weak_failed: Weak<Self> = Arc::downgrade(self);
+   683	        let failed: StreamFailureListener = Arc::new(move |error| {
+   684	            if let Some(session) = weak_failed.upgrade() {
+   685	                session.fail_event_stream(generation, error);
+   686	            }
+   687	        });
+   688	        let stream = self
+   689	            .remote
+   690	            .event_streams
+   691	            .create(self.session_address(), publish, failed);
+   692	        self.lock().events = Some(stream.clone());
+   693	        match stream.open(HISTORY_PAGE_OPTIONS).await {
+   694	            Ok(()) => {
+   695	                let mut state = self.lock();
+   696	                if generation == state.open_generation
+   697	                    && state
+   698	                        .events
+   699	                        .as_ref()
+   700	                        .is_some_and(|candidate| Arc::ptr_eq(candidate, &stream))
+   701	                {
+   702	                    state.open_state = OpenState::Open;
+   703	                    drop(state);
+   704	                    self.mark_dirty();
+   705	                }
+   706	                Ok(())
+   707	            }
+   708	            Err(error) => {
+   709	                let mut state = self.lock();
+   710	                if generation == state.open_generation
+   711	                    && state
+   712	                        .events
+   713	                        .as_ref()
+   714	                        .is_some_and(|candidate| Arc::ptr_eq(candidate, &stream))
+   715	                {
+   716	                    state.events = None;
+   717	                    state.open_state = OpenState::Error;
+   718	                    state.open_error = Some(error.clone());
+   719	                }
+   720	                drop(state);
+   721	                self.mark_dirty();
+   722	                Err(error)
+   723	            }
+   724	        }
+   725	    }

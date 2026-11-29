@@ -1,0 +1,42 @@
+### production usage grep: compact
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u117a/assembler.rs:13:    AssistantBlock, AssistantTiming, CommandCompaction, CommandOutcome, CompactionProgress,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u117a/assembler.rs:725:            Box::new(CommandCompaction {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/conversation/assembler.rs:13:    AssistantBlock, AssistantTiming, CommandCompaction, CommandOutcome, CompactionProgress,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/conversation/assembler.rs:701:            Box::new(CommandCompaction {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/conversation/records.rs:246:pub struct CommandCompaction {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/conversation/records.rs:321:        compaction: Option<Box<CommandCompaction>>,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:19://! [`CompactionSeam`], [`ManualCompactionError`], [`AgentHandle`] — mirroring
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:244:pub trait CompactionSeam: Send + Sync {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:297:pub async fn execute_compact(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:298:    compaction: &dyn CompactionSeam,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:385:/// the cordis effect's LIFO teardown: [`CommandCompact::shutdown`] first
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:388:pub struct CommandCompact {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:392:impl CommandCompact {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:428:    compaction: Arc<dyn CompactionSeam>,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:429:) -> Result<CommandCompact, anyhow::Error> {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:445:            let result = execute_compact(compaction.as_ref(), invocation).await;
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:475:    Ok(CommandCompact { active })
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:518:    impl CompactionSeam for StubCompaction {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:549:        let result = execute_compact(&seam, invocation("  now", CancellationToken::new()))
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:563:        let result = execute_compact(&seam, invocation("   ", CancellationToken::new()))
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:578:        let result = execute_compact(&seam, invocation("", CancellationToken::new()))
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:620:            let result = execute_compact(&seam, invocation("", CancellationToken::new()))
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:638:        impl CompactionSeam for PanicSeam {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:651:        let result = execute_compact(&PanicSeam, invocation("", signal))
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:667:        impl CompactionSeam for PanicSeam {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:678:        let error = execute_compact(&PanicSeam, invocation("", CancellationToken::new()))
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:726:        let seam: Arc<dyn CompactionSeam> = Arc::new(StubCompaction::success(None));
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:748:        impl CompactionSeam for SlowSeam {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:763:        let seam: Arc<dyn CompactionSeam> = Arc::new(SlowSeam);
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:792:        impl CompactionSeam for SlowSeam {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:807:        let seam: Arc<dyn CompactionSeam> = Arc::new(SlowSeam);
+### production usage grep: command/executed
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-commands/src/units/u144b/surface.rs:407:/// `command/executed` acknowledgment payload when the outcome was admitted.
+### production usage grep: feedback
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/command_handlers.rs:722:                    "anonymous",
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/command_handlers.rs:730:                            .append_session_event("feedback", serde_json::to_value(event).unwrap_or(Value::Null))
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/feedback/command-feedback/src/units/u004c/README.md:5:The Session owner's adapter appends returned `feedback/record` payloads.
+### production usage grep: zip routes
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/session-query/session-log-export/src/units/u030b/archive.rs:309:pub fn session_log_zip_entries(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/session-query/session-log-export/src/units/u030b/routes.rs:10:pub fn markdown_route_response(markdown: Option<String>) -> ExportHttpResponse {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/session-query/session-log-export/src/units/u030b/routes.rs:26:pub fn zip_route_response(

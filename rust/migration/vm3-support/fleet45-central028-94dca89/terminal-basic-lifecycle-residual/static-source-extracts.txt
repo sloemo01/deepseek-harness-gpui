@@ -1,0 +1,1381 @@
+===== terminal.rs:225-265
+   225	    pub async fn attach(
+   226	        self: &Arc<Self>,
+   227	        input: mpsc::Receiver<TerminalInput>,
+   228	        limits: TerminalInputLimits,
+   229	        cancellation: CancelToken,
+   230	        input_window: Option<RemoteUplinkWindow>,
+   231	    ) -> Result<TerminalAttachment, Cancelled> {
+   232	        cancellation.throw_if_aborted()?;
+   233	        let follower = TerminalFollower::new(self.max_buffered_bytes);
+   234	        let id = self.next_follower.fetch_add(1, Ordering::Relaxed);
+   235	        let baseline = {
+   236	            let _operation = self.operations.lock().await;
+   237	            cancellation.throw_if_aborted()?;
+   238	            let mut state = self.state.lock().expect("browser terminal state poisoned");
+   239	            state.controller = Some(id);
+   240	            let writable = writable_locked(&state, id);
+   241	            let snapshot = TerminalFrame::Snapshot {
+   242	                sequence: self.sequence.load(Ordering::SeqCst),
+   243	                screen: state.screen.serialize(),
+   244	                info: state.info.clone(),
+   245	                writable,
+   246	                encoded_screen: None,
+   247	                styled_screen: None,
+   248	                input_window,
+   249	            };
+   250	            drop(state);
+   251	            self.broadcast_state();
+   252	            self.state
+   253	                .lock()
+   254	                .expect("browser terminal state poisoned")
+   255	                .followers
+   256	                .insert(id, follower.clone());
+   257	            snapshot
+   258	        };
+   259	        let input_task =
+   260	            self.spawn_input(input, id, follower.clone(), limits, cancellation.clone());
+   261	        Ok(TerminalAttachment {
+   262	            terminal: Arc::clone(self),
+   263	            id,
+   264	            follower,
+   265	            baseline: Mutex::new(Some(baseline)),
+===== terminal.rs:780-850
+   780	        self.follower.next(&self.cancellation).await
+   781	    }
+   782	
+   783	    /// Detach output and input without terminating the process, joining the in-flight input operation first.
+   784	    pub async fn detach(&self) {
+   785	        {
+   786	            let mut detached = self
+   787	                .detached
+   788	                .lock()
+   789	                .expect("terminal attachment state poisoned");
+   790	            if *detached {
+   791	                return;
+   792	            }
+   793	            *detached = true;
+   794	        }
+   795	        self.cancellation.abort("Terminal attachment detached");
+   796	        self.follower.close();
+   797	        {
+   798	            let mut state = self
+   799	                .terminal
+   800	                .state
+   801	                .lock()
+   802	                .expect("browser terminal state poisoned");
+   803	            state.followers.remove(&self.id);
+   804	            if state.controller == Some(self.id) {
+   805	                state.controller = None;
+   806	                drop(state);
+   807	                self.terminal.broadcast_state();
+   808	            }
+   809	        }
+   810	        let task = {
+   811	            let mut input_task = self
+   812	                .input_task
+   813	                .lock()
+   814	                .expect("terminal attachment input task poisoned");
+   815	            input_task.take()
+   816	        };
+   817	        if let Some(task) = task {
+   818	            let _ = task.await;
+   819	        }
+   820	    }
+   821	
+   822	    pub fn writable(&self) -> bool {
+   823	        self.terminal.writable(self.id)
+   824	    }
+   825	
+   826	    pub fn follower(&self) -> TerminalFollower {
+   827	        self.follower.clone()
+   828	    }
+   829	}
+   830	
+   831	impl Drop for TerminalAttachment {
+   832	    fn drop(&mut self) {
+   833	        self.cancellation.abort("Terminal attachment dropped");
+   834	        self.follower.close();
+   835	        let mut state = self
+   836	            .terminal
+   837	            .state
+   838	            .lock()
+   839	            .expect("browser terminal state poisoned");
+   840	        state.followers.remove(&self.id);
+   841	        if state.controller == Some(self.id) {
+   842	            state.controller = None;
+   843	        }
+   844	    }
+   845	}
+   846	
+   847	/// A live emulator marker tied to terminal screen-release validation.
+   848	pub struct TerminalScreenMark {
+   849	    terminal_state: Arc<Mutex<TerminalMutableState>>,
+   850	    mark: EmulatorMark,
+===== controller.rs:340-510
+   340	            .lifetime
+   341	            .throw_if_aborted()
+   342	            .map_err(|error| TerminalControllerError::Cancelled(error.0))?;
+   343	        self.require_open(&owner, &request.id)?;
+   344	        let (pending, already_pending) = {
+   345	            let terminals = owner
+   346	                .terminals
+   347	                .lock()
+   348	                .expect("terminal session terminals poisoned");
+   349	            if let Some(existing) = terminals.get(&request.id) {
+   350	                return Ok(existing.info());
+   351	            }
+   352	            let allocations = owner
+   353	                .allocations
+   354	                .lock()
+   355	                .expect("terminal allocations poisoned");
+   356	            let mut pending_map = owner.pending.lock().expect("terminal pending poisoned");
+   357	            if let Some(pending) = pending_map.get(&request.id).cloned() {
+   358	                (pending, true)
+   359	            } else {
+   360	                let count = terminals.len() + allocations.len() + pending_map.len();
+   361	                if count >= self.config.max_terminals {
+   362	                    return Err(TerminalControllerError::Remote(
+   363	                        RemoteError::terminal_limit_reached(self.config.max_terminals),
+   364	                    ));
+   365	                }
+   366	                let pending = Arc::new(PendingCreation::new());
+   367	                pending_map.insert(request.id.clone(), Arc::clone(&pending));
+   368	                (pending, false)
+   369	            }
+   370	        };
+   371	        if already_pending {
+   372	            let info = pending.wait().await?;
+   373	            self.require_open(&owner, &request.id)?;
+   374	            return Ok(info);
+   375	        }
+   376	
+   377	        let outcome = async {
+   378	            let launch = self
+   379	                .user_launch(session, &request, request.id.clone(), cancellation)
+   380	                .await?;
+   381	            let terminal = self
+   382	                .allocate(
+   383	                    session,
+   384	                    Arc::clone(&owner),
+   385	                    request.id.clone(),
+   386	                    cancellation,
+   387	                    launch,
+   388	                )
+   389	                .await?;
+   390	            Ok(terminal.info())
+   391	        }
+   392	        .await;
+   393	        owner
+   394	            .pending
+   395	            .lock()
+   396	            .expect("terminal pending poisoned")
+   397	            .remove(&request.id);
+   398	        pending.complete(outcome.clone());
+   399	        outcome
+   400	    }
+   401	
+   402	    /// Open a terminal for the Session's Agent under a caller-resolved sandbox policy.
+   403	    pub async fn open_for_agent(
+   404	        self: &Arc<Self>,
+   405	        session: &SessionId,
+   406	        request: AgentTerminalRequest,
+   407	        cancellation: &CancelToken,
+   408	    ) -> ControllerResult<Arc<AgentTerminalHandle>> {
+   409	        self.lifetime
+   410	            .throw_if_aborted()
+   411	            .map_err(|error| TerminalControllerError::Cancelled(error.0))?;
+   412	        let title = terminal_title(&request.title)?;
+   413	        self.dimensions(request.cols, request.rows)?;
+   414	        let owner = self.owner(session);
+   415	        owner
+   416	            .lifetime
+   417	            .throw_if_aborted()
+   418	            .map_err(|error| TerminalControllerError::Cancelled(error.0))?;
+   419	        self.require_capacity(&owner)?;
+   420	        let mut controlled: HashSet<WebTerminalId> = owner
+   421	            .agent_pending
+   422	            .lock()
+   423	            .expect("agent pending poisoned")
+   424	            .iter()
+   425	            .cloned()
+   426	            .collect();
+   427	        for info in owner
+   428	            .terminals
+   429	            .lock()
+   430	            .expect("terminal session terminals poisoned")
+   431	            .values()
+   432	            .map(|terminal| terminal.info())
+   433	        {
+   434	            if info.origin == TerminalParty::Agent
+   435	                && info.control == TerminalParty::Agent
+   436	                && info.state == TerminalProcessState::Running
+   437	            {
+   438	                controlled.insert(info.id);
+   439	            }
+   440	        }
+   441	        for info in owner
+   442	            .allocations
+   443	            .lock()
+   444	            .expect("terminal allocations poisoned")
+   445	            .values()
+   446	            .map(|allocation| allocation.info.clone())
+   447	        {
+   448	            if info.origin == TerminalParty::Agent
+   449	                && info.control == TerminalParty::Agent
+   450	                && info.state == TerminalProcessState::Running
+   451	            {
+   452	                controlled.insert(info.id);
+   453	            }
+   454	        }
+   455	        if controlled.len() >= self.config.max_agent_terminals {
+   456	            return Err(TerminalControllerError::Remote(
+   457	                RemoteError::terminal_limit_reached(self.config.max_agent_terminals),
+   458	            ));
+   459	        }
+   460	        let id = dsh_prelude::uuid::Uuid::new_v4().to_string();
+   461	        owner
+   462	            .agent_pending
+   463	            .lock()
+   464	            .expect("agent pending poisoned")
+   465	            .insert(id.clone());
+   466	        let result = async {
+   467	            let launch_request = AgentTerminalRequest { title, ..request };
+   468	            let launch = self
+   469	                .agent_launch(session, &id, &launch_request, cancellation)
+   470	                .await?;
+   471	            let terminal = self
+   472	                .allocate(
+   473	                    session,
+   474	                    Arc::clone(&owner),
+   475	                    id.clone(),
+   476	                    cancellation,
+   477	                    launch,
+   478	                )
+   479	                .await?;
+   480	            let close_controller = Arc::clone(self);
+   481	            let close_session = session.clone();
+   482	            let close_id = id.clone();
+   483	            let close_terminal = Arc::new(move || {
+   484	                let close_controller = Arc::clone(&close_controller);
+   485	                let close_session = close_session.clone();
+   486	                let close_id = close_id.clone();
+   487	                Box::pin(async move {
+   488	                    close_controller
+   489	                        .close(&close_session, &close_id)
+   490	                        .await
+   491	                        .map_err(|error| error.to_string())
+   492	                }) as RetentionFuture<Result<(), String>>
+   493	            });
+   494	            Ok(Arc::new(AgentTerminalHandle::new(terminal, close_terminal)))
+   495	        }
+   496	        .await;
+   497	        owner
+   498	            .agent_pending
+   499	            .lock()
+   500	            .expect("agent pending poisoned")
+   501	            .remove(&id);
+   502	        result
+   503	    }
+   504	
+   505	    /// Render a page of any terminal in the Agent's Session, including terminals the person opened.
+   506	    pub async fn read_screen(
+   507	        &self,
+   508	        session: &SessionId,
+   509	        id: &WebTerminalId,
+   510	        request: TerminalScreenRequest,
+===== controller.rs:570-605
+   570	    /// Close an identity to future creation and kill its process range; repeated closes succeed.
+   571	    pub async fn close(
+   572	        self: &Arc<Self>,
+   573	        session: &SessionId,
+   574	        id: &WebTerminalId,
+   575	    ) -> ControllerResult<()> {
+   576	        let owner = self.owner(session);
+   577	        owner
+   578	            .closed_ids
+   579	            .lock()
+   580	            .expect("terminal closed ids poisoned")
+   581	            .insert(id.clone());
+   582	        let pending = owner
+   583	            .pending
+   584	            .lock()
+   585	            .expect("terminal pending poisoned")
+   586	            .get(id)
+   587	            .cloned();
+   588	        if let Some(pending) = pending {
+   589	            // Creation reports its failure; close still owns any process it
+   590	            // committed before that failure.
+   591	            let _ = pending.wait().await;
+   592	        }
+   593	        let terminal = owner
+   594	            .terminals
+   595	            .lock()
+   596	            .expect("terminal session terminals poisoned")
+   597	            .get(id)
+   598	            .cloned();
+   599	        if let Some(terminal) = terminal {
+   600	            terminal
+   601	                .close()
+   602	                .await
+   603	                .map_err(TerminalControllerError::Execution)?;
+   604	            owner
+   605	                .terminals
+===== controller.rs:840-990
+   840	        if let Some(listeners) = self
+   841	            .rosters
+   842	            .lock()
+   843	            .expect("terminal controller rosters poisoned")
+   844	            .get(session)
+   845	        {
+   846	            for listener in listeners {
+   847	                listener.notify_one();
+   848	            }
+   849	        }
+   850	    }
+   851	
+   852	    fn require_capacity(&self, owner: &OwnedSession) -> ControllerResult<()> {
+   853	        let count = owner
+   854	            .terminals
+   855	            .lock()
+   856	            .expect("terminal session terminals poisoned")
+   857	            .len()
+   858	            + owner
+   859	                .pending
+   860	                .lock()
+   861	                .expect("terminal pending poisoned")
+   862	                .len()
+   863	            + owner
+   864	                .allocations
+   865	                .lock()
+   866	                .expect("terminal allocations poisoned")
+   867	                .len();
+   868	        if count >= self.config.max_terminals {
+   869	            return Err(TerminalControllerError::Remote(
+   870	                RemoteError::terminal_limit_reached(self.config.max_terminals),
+   871	            ));
+   872	        }
+   873	        Ok(())
+   874	    }
+   875	
+   876	    async fn allocate(
+   877	        self: &Arc<Self>,
+   878	        session: &SessionId,
+   879	        owner: Arc<OwnedSession>,
+   880	        id: WebTerminalId,
+   881	        cancellation: &CancelToken,
+   882	        launch: TerminalLaunch,
+   883	    ) -> ControllerResult<Arc<BrowserTerminal>> {
+   884	        let spec = TerminalSpawnSpec {
+   885	            argv: launch.argv,
+   886	            cwd: launch.info.cwd.clone(),
+   887	            rows: launch.info.rows,
+   888	            cols: launch.info.cols,
+   889	            terminal_type: "xterm-256color".into(),
+   890	            env: launch.env,
+   891	            shell_activity: true,
+   892	            grace_ms: self.config.dispose_grace_ms,
+   893	        };
+   894	        let (allocation_signal, _allocation_settled) =
+   895	            allocation_cancellation(cancellation, &self.lifetime, &owner.lifetime);
+   896	        let handle = self
+   897	            .runtime
+   898	            .spawn_terminal(spec, &allocation_signal)
+   899	            .await
+   900	            .map_err(TerminalControllerError::Execution)?;
+   901	        let allocation_error = allocation_signal
+   902	            .throw_if_aborted()
+   903	            .err()
+   904	            .or_else(|| cancellation.throw_if_aborted().err())
+   905	            .or_else(|| self.lifetime.throw_if_aborted().err())
+   906	            .or_else(|| owner.lifetime.throw_if_aborted().err());
+   907	        if let Some(error) = allocation_error {
+   908	            let reason = error.0;
+   909	            let inspect_handle = Arc::clone(&handle);
+   910	            let inspect: super::retention::InspectCallback = Arc::new(move || {
+   911	                let inspect_handle = Arc::clone(&inspect_handle);
+   912	                Box::pin(async move { inspect_handle.inspect_activity().await })
+   913	            });
+   914	            let terminate_owner = Arc::clone(&owner);
+   915	            let terminate_id = id.clone();
+   916	            let terminate_session = session.clone();
+   917	            let terminate_controller = Arc::clone(self);
+   918	            let terminate_handle = Arc::clone(&handle);
+   919	            let release = launch.release.clone();
+   920	            let terminate: super::retention::TerminateCallback = Arc::new(move || {
+   921	                let terminate_owner = Arc::clone(&terminate_owner);
+   922	                let terminate_id = terminate_id.clone();
+   923	                let terminate_session = terminate_session.clone();
+   924	                let terminate_controller = Arc::clone(&terminate_controller);
+   925	                let terminate_handle = Arc::clone(&terminate_handle);
+   926	                let release = release.clone();
+   927	                Box::pin(async move {
+   928	                    terminate_owner
+   929	                        .closed_ids
+   930	                        .lock()
+   931	                        .expect("terminal closed ids poisoned")
+   932	                        .insert(terminate_id.clone());
+   933	                    terminate_handle.terminate().await?;
+   934	                    if let Some(release) = release {
+   935	                        release().await;
+   936	                    }
+   937	                    terminate_owner
+   938	                        .allocations
+   939	                        .lock()
+   940	                        .expect("terminal allocations poisoned")
+   941	                        .remove(&terminate_id);
+   942	                    terminate_controller.changed(&terminate_session);
+   943	                    Ok(())
+   944	                })
+   945	            });
+   946	            let failed: super::retention::FailureCallback = Arc::new(|error| {
+   947	                dsh_prelude::tracing::error!(error = %error, "Browser terminal allocation cleanup failed");
+   948	            });
+   949	            let cleanup = TerminalRetention::start(
+   950	                super::retention::TerminalRetentionPolicy {
+   951	                    unattended_timeout_ms: self.config.unattended_timeout_ms,
+   952	                    activity_poll_interval_ms: self.config.activity_poll_interval_ms,
+   953	                    cleanup_retry_ms: self.config.cleanup_retry_ms,
+   954	                },
+   955	                inspect,
+   956	                terminate,
+   957	                failed,
+   958	            );
+   959	            let mut info = launch.info.clone();
+   960	            info.state = TerminalProcessState::Failed;
+   961	            info.error = Some(reason.clone());
+   962	            owner
+   963	                .allocations
+   964	                .lock()
+   965	                .expect("terminal allocations poisoned")
+   966	                .insert(
+   967	                    id.clone(),
+   968	                    TerminalAllocation {
+   969	                        info,
+   970	                        cleanup: Arc::clone(&cleanup),
+   971	                    },
+   972	                );
+   973	            self.changed(session);
+   974	            return match cleanup.close().await {
+   975	                Ok(()) => Err(TerminalControllerError::Cancelled(reason)),
+   976	                Err(cleanup_error) => Err(TerminalControllerError::execution(format!(
+   977	                    "Terminal allocation cleanup failed: {cleanup_error}; allocation error: {reason}"
+   978	                ))),
+   979	            };
+   980	        }
+   981	        let terminal = BrowserTerminal::start(
+   982	            handle,
+   983	            launch.info,
+   984	            self.config.scrollback,
+   985	            self.config.max_buffered_bytes,
+   986	            launch.release,
+   987	        );
+   988	        owner
+   989	            .terminals
+   990	            .lock()
+===== controller.rs:1260-1315
+  1260	            return Err(TerminalControllerError::validation(
+  1261	                "Terminal dimensions exceed the configured limits",
+  1262	            ));
+  1263	        }
+  1264	        Ok(())
+  1265	    }
+  1266	}
+  1267	
+  1268	/// Read the current owner map at each publication point. Rosters can start before a Session owner exists and must
+  1269	/// follow owner disposal and recreation rather than capturing an owner generation.
+  1270	fn list_from_owners(
+  1271	    owners: &Mutex<HashMap<SessionId, Arc<OwnedSession>>>,
+  1272	    session: &SessionId,
+  1273	) -> Vec<WebTerminalInfo> {
+  1274	    let Some(owner) = owners
+  1275	        .lock()
+  1276	        .expect("terminal controller owners poisoned")
+  1277	        .get(session)
+  1278	        .cloned()
+  1279	    else {
+  1280	        return Vec::new();
+  1281	    };
+  1282	    let mut terminals: Vec<_> = owner
+  1283	        .terminals
+  1284	        .lock()
+  1285	        .expect("terminal session terminals poisoned")
+  1286	        .values()
+  1287	        .map(|terminal| terminal.info())
+  1288	        .collect();
+  1289	    terminals.extend(
+  1290	        owner
+  1291	            .allocations
+  1292	            .lock()
+  1293	            .expect("terminal allocations poisoned")
+  1294	            .values()
+  1295	            .map(|allocation| allocation.info.clone()),
+  1296	    );
+  1297	    terminals
+  1298	}
+  1299	
+  1300	#[cfg(test)]
+  1301	mod tests {
+  1302	    use super::*;
+  1303	    use crate::units::u004b::types::{
+  1304	        SubprocessOutcome, SubprocessPlatform, SubprocessTerminalActivity,
+  1305	        SubprocessTerminalEnvironment, SubprocessTerminalForeground, SubprocessTerminalSignal,
+  1306	    };
+  1307	    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+  1308	
+  1309	    struct MockProcess {
+  1310	        terminated: AtomicBool,
+  1311	        notify: Notify,
+  1312	        terminate_attempts: AtomicUsize,
+  1313	        remaining_terminate_failures: AtomicUsize,
+  1314	    }
+  1315	
+===== model.rs:188-245
+   188	    /// Start or explicitly retry this tab, sharing Session discovery with other views.
+   189	    pub async fn refresh(self: &Arc<Self>) -> Result<(), String> {
+   190	        let _operation = self.operation_lock.lock().await;
+   191	        if self.lifetime.is_aborted()
+   192	            || self.state.get_snapshot().phase == TerminalViewPhase::Closing
+   193	        {
+   194	            return Ok(());
+   195	        }
+   196	        self.patch(TerminalViewState {
+   197	            phase: TerminalViewPhase::Loading,
+   198	            error: None,
+   199	            issue: None,
+   200	            ..self.state.get_snapshot()
+   201	        });
+   202	        let environment = self
+   203	            .remote
+   204	            .environment(&self.session_id, &self.lifetime)
+   205	            .await;
+   206	        let environment = match environment {
+   207	            Ok(environment) => environment,
+   208	            Err(error) => {
+   209	                self.fail(&error);
+   210	                return Err(error);
+   211	            }
+   212	        };
+   213	        if self.stopped() {
+   214	            return Ok(());
+   215	        }
+   216	        self.patch(TerminalViewState {
+   217	            environment: Some(environment.clone()),
+   218	            ..self.state.get_snapshot()
+   219	        });
+   220	
+   221	        let create = *self
+   222	            .create_when_missing
+   223	            .lock()
+   224	            .expect("terminal view creation poisoned");
+   225	        if !create {
+   226	            match self.inventory.read(false).await {
+   227	                Ok(available) => {
+   228	                    if let Some(info) = available.get(&self.id).cloned() {
+   229	                        self.adopt(info);
+   230	                        return Ok(());
+   231	                    }
+   232	                    self.fail_issue(TerminalViewIssue::MissingTerminal, "missingTerminal");
+   233	                    return Err("missingTerminal".into());
+   234	                }
+   235	                Err(error) => {
+   236	                    self.fail(&error);
+   237	                    return Err(error);
+   238	                }
+   239	            }
+   240	        }
+   241	
+   242	        let mut path = self.shell_path.clone();
+   243	        if path.is_none() {
+   244	            let shells = match self.remote.shells(&self.session_id, &self.lifetime).await {
+   245	                Ok(shells) => shells,
+===== inventory.rs:68-100
+    68	    /// Read the cached list or join its single in-flight request.
+    69	    pub async fn read(self: &Arc<Self>, refresh: bool) -> InventoryResult {
+    70	        let existing = {
+    71	            let state = self.state.lock().expect("terminal inventory poisoned");
+    72	            match state.kind {
+    73	                LoadKind::Disposed => return Err("Terminal inventory disposed".into()),
+    74	                LoadKind::Ready if !refresh => return Ok(state.items.clone()),
+    75	                LoadKind::Failed if !refresh => {
+    76	                    return Err(state
+    77	                        .failure
+    78	                        .clone()
+    79	                        .unwrap_or_else(|| "Terminal discovery failed".into()));
+    80	                }
+    81	                _ => state.loading.as_ref().map(|loading| loading.future.clone()),
+    82	            }
+    83	        };
+    84	        if let Some(existing) = existing {
+    85	            return existing.await;
+    86	        }
+    87	
+    88	        let (future, generation) = {
+    89	            let mut state = self.state.lock().expect("terminal inventory poisoned");
+    90	            if state.kind == LoadKind::Disposed {
+    91	                return Err("Terminal inventory disposed".into());
+    92	            }
+    93	            state.generation += 1;
+    94	            let generation = state.generation;
+    95	            state.pending += 1;
+    96	            (generation, generation)
+    97	        };
+    98	        let inventory = Arc::clone(self);
+    99	        let load_state = Arc::clone(&self.state);
+   100	        let load = Arc::clone(&self.load);
+===== gpui-main.rs:13580-13710
+ 13580	            });
+ 13581	        });
+ 13582	        cx.notify();
+ 13583	    }
+ 13584	
+ 13585	    fn toggle_terminal(&mut self, _: &ToggleTerminal, _: &mut Window, cx: &mut Context<Self>) {
+ 13586	        self.terminal_sidebar.toggle_expanded();
+ 13587	        cx.notify();
+ 13588	    }
+ 13589	
+ 13590	    fn new_terminal(&mut self, _: &NewTerminal, window: &mut Window, cx: &mut Context<Self>) {
+ 13591	        self.open_terminal(None, window, cx);
+ 13592	    }
+ 13593	
+ 13594	    fn open_terminal(
+ 13595	        &mut self,
+ 13596	        shell_path: Option<String>,
+ 13597	        window: &mut Window,
+ 13598	        cx: &mut Context<Self>,
+ 13599	    ) {
+ 13600	        self.sync_terminal_session();
+ 13601	        let Some(service) = self.ensure_terminal_service(cx) else {
+ 13602	            self.terminal_error = Some("Host terminal controller is not connected".into());
+ 13603	            self.terminal_sidebar.layout.expanded = true;
+ 13604	            self.terminal_sidebar.hidden = false;
+ 13605	            cx.notify();
+ 13606	            return;
+ 13607	        };
+ 13608	        let guide_key = self
+ 13609	            .active_right_tab()
+ 13610	            .filter(|tab| tab.guide)
+ 13611	            .map(|tab| occurrence_key(&tab));
+ 13612	        let shell = shell_path.or_else(|| self.terminal_selected_shell.clone());
+ 13613	        if let Some(shell) = shell.as_deref() {
+ 13614	            service.select_shell(shell);
+ 13615	        }
+ 13616	        let content_id = uuid::Uuid::new_v4().to_string();
+ 13617	        let key = self.terminal_sidebar.open_content(
+ 13618	            "terminal",
+ 13619	            Some(format!("sidebar://terminal/{content_id}")),
+ 13620	            Some(content_id.clone()),
+ 13621	            None,
+ 13622	        );
+ 13623	        let session = self.terminal_sidebar.session_id.clone();
+ 13624	        let view = service.view(&session, &key, &content_id, None, shell);
+ 13625	        self.terminal_views
+ 13626	            .insert((session.clone(), key.clone()), Arc::clone(&view));
+ 13627	        self.terminal_presentations
+ 13628	            .entry((session, key.clone()))
+ 13629	            .or_default()
+ 13630	            .mount(&view);
+ 13631	        self.terminal_error = None;
+ 13632	        self.terminal_sidebar.layout.primary.active = Some(key.clone());
+ 13633	        if let Some(guide_key) = guide_key {
+ 13634	            self.terminal_sidebar.close(&guide_key);
+ 13635	            self.terminal_sidebar.layout.expanded = true;
+ 13636	            self.terminal_sidebar.hidden = false;
+ 13637	            self.terminal_sidebar.layout.primary.active = Some(key.clone());
+ 13638	        }
+ 13639	        self.sync_terminal_retention();
+ 13640	        self.ensure_terminal_watch();
+ 13641	        window.focus(&self.terminal_focus);
+ 13642	        cx.notify();
+ 13643	    }
+ 13644	
+ 13645	    fn ensure_terminal_service(&mut self, cx: &mut Context<Self>) -> Option<Arc<ClientTerminals>> {
+ 13646	        if self.terminals.is_none() {
+ 13647	            self.terminals = self.runtime.read(cx).terminals.clone();
+ 13648	        }
+ 13649	        self.terminals.clone()
+ 13650	    }
+ 13651	
+ 13652	    /// Start one menu-lifetime shell discovery. Like the oracle AbortSignal,
+ 13653	    /// dismissal invalidates late completion instead of publishing stale state.
+ 13654	    fn request_terminal_shells(&mut self, cx: &mut Context<Self>) {
+ 13655	        let Some(service) = self.ensure_terminal_service(cx) else {
+ 13656	            self.terminal_error = Some("Host terminal controller is not connected".into());
+ 13657	            self.terminal_shells_requested = false;
+ 13658	            return;
+ 13659	        };
+ 13660	        if let Some(cancellation) = self.terminal_shell_cancellation.take() {
+ 13661	            cancellation.abort("terminal shell menu superseded");
+ 13662	        }
+ 13663	        self.terminal_shells_generation = self.terminal_shells_generation.wrapping_add(1);
+ 13664	        let generation = self.terminal_shells_generation;
+ 13665	        let cancellation = TerminalCancelToken::new();
+ 13666	        self.terminal_shell_cancellation = Some(cancellation.clone());
+ 13667	        self.terminal_shells_requested = true;
+ 13668	        self.terminal_error = None;
+ 13669	        let session = self.terminal_sidebar.session_id.clone();
+ 13670	        let request_cancellation = cancellation.clone();
+ 13671	        cx.spawn(async move |entity, cx| {
+ 13672	            let result = service.launch_shells(&session, &request_cancellation).await;
+ 13673	            let _ = entity.update(cx, |this, cx| {
+ 13674	                if this.terminal_shells_generation != generation || cancellation.is_aborted() {
+ 13675	                    return;
+ 13676	                }
+ 13677	                match result {
+ 13678	                    Ok(choices) => {
+ 13679	                        this.terminal_shells = bounded_terminal_shells(choices.shells);
+ 13680	                        this.terminal_selected_shell = choices.selected_shell;
+ 13681	                        this.terminal_error = None;
+ 13682	                    }
+ 13683	                    Err(error) => {
+ 13684	                        this.terminal_error = Some(error);
+ 13685	                    }
+ 13686	                }
+ 13687	                this.terminal_shells_requested = false;
+ 13688	                this.terminal_shell_cancellation = None;
+ 13689	                cx.notify();
+ 13690	            });
+ 13691	        })
+ 13692	        .detach();
+ 13693	    }
+ 13694	
+ 13695	    fn close_terminal_shell_menu(&mut self) {
+ 13696	        if !self.terminal_shell_menu_open {
+ 13697	            return;
+ 13698	        }
+ 13699	        self.terminal_shell_menu_open = false;
+ 13700	        if let Some(cancellation) = self.terminal_shell_cancellation.take() {
+ 13701	            cancellation.abort("terminal shell menu closed");
+ 13702	        }
+ 13703	        self.terminal_shells_generation = self.terminal_shells_generation.wrapping_add(1);
+ 13704	        self.terminal_shells_requested = false;
+ 13705	    }
+ 13706	
+ 13707	    fn sync_terminal_session(&mut self) {
+ 13708	        let session = self.session_id.0.clone();
+ 13709	        if self.terminal_sidebar.session_id == session {
+ 13710	            return;
+===== gpui-main.rs:14125-14190
+ 14125	    }
+ 14126	
+ 14127	    fn terminal_layout_mut(&mut self, session: &str) -> &mut SidebarRightLayout {
+ 14128	        if self.terminal_sidebar.session_id == session {
+ 14129	            &mut self.terminal_sidebar.layout
+ 14130	        } else {
+ 14131	            self.terminal_layouts
+ 14132	                .entry(session.to_owned())
+ 14133	                .or_insert_with(SidebarRightLayout::default)
+ 14134	        }
+ 14135	    }
+ 14136	
+ 14137	    fn apply_terminal_roster(&mut self, session: String, terminals: Vec<WebTerminalInfo>) {
+ 14138	        let Some(service) = self.terminals.clone() else {
+ 14139	            return;
+ 14140	        };
+ 14141	        let listed: BTreeSet<String> = terminals.iter().map(|info| info.id.clone()).collect();
+ 14142	        let controlled: BTreeSet<String> = terminals
+ 14143	            .iter()
+ 14144	            .filter(|info| {
+ 14145	                info.origin == HostTerminalParty::Agent && info.control == HostTerminalParty::Agent
+ 14146	            })
+ 14147	            .map(|info| info.id.clone())
+ 14148	            .collect();
+ 14149	        let ended: BTreeSet<String> = self
+ 14150	            .terminal_agent_controlled
+ 14151	            .get(&session)
+ 14152	            .cloned()
+ 14153	            .unwrap_or_default()
+ 14154	            .difference(&listed)
+ 14155	            .cloned()
+ 14156	            .collect();
+ 14157	        self.terminal_agent_controlled
+ 14158	            .insert(session.clone(), controlled);
+ 14159	
+ 14160	        if !ended.is_empty() {
+ 14161	            let mut closing = Vec::new();
+ 14162	            {
+ 14163	                let layout = self.terminal_layout_mut(&session);
+ 14164	                let panes = [&layout.primary]
+ 14165	                    .into_iter()
+ 14166	                    .chain(layout.secondary.iter())
+ 14167	                    .chain(layout.floating.values());
+ 14168	                for pane in panes {
+ 14169	                    for tab in &pane.tabs {
+ 14170	                        if tab.page != "terminal" {
+ 14171	                            continue;
+ 14172	                        }
+ 14173	                        let bound = tab
+ 14174	                            .content_key
+ 14175	                            .as_deref()
+ 14176	                            .and_then(|content| service.bound_terminal(&session, content));
+ 14177	                        if bound.is_some_and(|id| ended.contains(&id)) {
+ 14178	                            closing.push(occurrence_key(tab));
+ 14179	                        }
+ 14180	                    }
+ 14181	                }
+ 14182	            }
+ 14183	            for key in closing {
+ 14184	                let layout = self.terminal_layout_mut(&session);
+ 14185	                Self::close_key_in_layout(layout, &key);
+ 14186	                self.terminal_views.remove(&(session.clone(), key.clone()));
+ 14187	                self.terminal_presentations
+ 14188	                    .remove(&(session.clone(), key.clone()));
+ 14189	                self.terminal_scrolls
+ 14190	                    .remove(&(session.clone(), key.clone()));
+===== gpui-main.rs:15870-15930
+ 15870	                                } else {
+ 15871	                                    let refresh_view = refresh_view.clone();
+ 15872	                                    runtime.spawn(async move {
+ 15873	                                        let _ = refresh_view.refresh().await;
+ 15874	                                    });
+ 15875	                                }
+ 15876	                                cx.notify();
+ 15877	                            }))
+ 15878	                            .child(terminal_copy(
+ 15879	                                cx,
+ 15880	                                if state.phase == TerminalPhase::Disconnected {
+ 15881	                                    "reconnect"
+ 15882	                                } else {
+ 15883	                                    "retry"
+ 15884	                                },
+ 15885	                                &[],
+ 15886	                            )),
+ 15887	                    );
+ 15888	                }
+ 15889	                if ended {
+ 15890	                    row = row.child(
+ 15891	                        div()
+ 15892	                            .id("terminal-new-ended")
+ 15893	                            .px(px(8.0))
+ 15894	                            .h(px(22.0))
+ 15895	                            .flex()
+ 15896	                            .items_center()
+ 15897	                            .rounded(px(5.0))
+ 15898	                            .cursor_pointer()
+ 15899	                            .bg(p.alias_button_tool_bar_fill)
+ 15900	                            .text_color(p.alias_label_primary)
+ 15901	                            .hover(move |style| style.bg(p.alias_button_tool_bar_hover))
+ 15902	                            .on_click(cx.listener(|this, _, window, cx| {
+ 15903	                                this.open_terminal(None, window, cx)
+ 15904	                            }))
+ 15905	                            .child(new_label.clone()),
+ 15906	                    );
+ 15907	                }
+ 15908	                body = body.child(row);
+ 15909	            }
+ 15910	            let row_height = terminal_line_height;
+ 15911	            const OVERSCAN_ROWS: usize = 4;
+ 15912	            let rows = terminal_visible_rows(&state.styled_screen);
+ 15913	            let row_count = rows.len();
+ 15914	            let total_rows = row_count.max(1);
+ 15915	            let scroll_top = (-f32::from(terminal_scroll.offset().y)).max(0.0);
+ 15916	            let viewport_height = f32::from(terminal_scroll.bounds().size.height).max(row_height);
+ 15917	            let (first, last) = terminal_row_window(
+ 15918	                row_count,
+ 15919	                scroll_top,
+ 15920	                viewport_height,
+ 15921	                row_height,
+ 15922	                OVERSCAN_ROWS,
+ 15923	            );
+ 15924	            let trailing_rows = total_rows.saturating_sub(last);
+ 15925	            let cursor_screen_y = cursor_row as f32 * terminal_line_height - scroll_top;
+ 15926	            let cursor_visible = cursor_screen_y >= 0.0 && cursor_screen_y <= viewport_height;
+ 15927	            let focused = self.terminal_focus.is_focused(window);
+ 15928	            let (cursor_fill, _) =
+ 15929	                terminal_cursor_colors(&state.theme, p.alias_label_primary, p.alias_bg_layer_1);
+ 15930	            let mut screen_rows = div()
+===== gpui-main.rs:16290-16350
+ 16290	                            .line_height(px(20.0))
+ 16291	                            .text_color(p.alias_label_tertiary)
+ 16292	                            .opacity(0.4)
+ 16293	                            .child(terminal_copy(cx, "shellLoading", &[])),
+ 16294	                    );
+ 16295	                } else if self.terminal_shells.is_empty() {
+ 16296	                    menu = menu.child(
+ 16297	                        div()
+ 16298	                            .flex()
+ 16299	                            .items_center()
+ 16300	                            .h(px(34.0))
+ 16301	                            .px(px(8.0))
+ 16302	                            .rounded(px(radius::MD))
+ 16303	                            .text_size(px(13.0))
+ 16304	                            .line_height(px(20.0))
+ 16305	                            .text_color(p.alias_label_tertiary)
+ 16306	                            .opacity(0.4)
+ 16307	                            .child(terminal_copy(cx, "shellEmpty", &[])),
+ 16308	                    );
+ 16309	                } else {
+ 16310	                    for shell in self.terminal_shells.clone() {
+ 16311	                        let path = shell.path.clone();
+ 16312	                        let selected =
+ 16313	                            self.terminal_selected_shell.as_deref() == Some(shell.path.as_str());
+ 16314	                        menu = menu.child(
+ 16315	                            div()
+ 16316	                                .id(SharedString::from(format!("terminal-shell-{}", shell.name)))
+ 16317	                                .flex()
+ 16318	                                .items_center()
+ 16319	                                .gap(px(6.0))
+ 16320	                                .h(px(34.0))
+ 16321	                                .px(px(8.0))
+ 16322	                                .rounded(px(radius::MD))
+ 16323	                                .cursor_pointer()
+ 16324	                                .text_size(px(13.0))
+ 16325	                                .line_height(px(20.0))
+ 16326	                                .text_color(p.alias_label_primary)
+ 16327	                                .hover(|style| style.bg(p.alias_interactive_bg_hover))
+ 16328	                                .on_click(cx.listener(move |this, _, window, cx| {
+ 16329	                                    cx.stop_propagation();
+ 16330	                                    this.terminal_selected_shell = Some(path.clone());
+ 16331	                                    this.close_terminal_shell_menu();
+ 16332	                                    this.open_terminal(Some(path.clone()), window, cx);
+ 16333	                                }))
+ 16334	                                .child(div().flex_1().min_w_0().child(truncated(shell.name)))
+ 16335	                                .child(div().flex_none().size(px(14.0)).when(selected, |this| {
+ 16336	                                    this.child(icon("check-outline").size(14.0))
+ 16337	                                })),
+ 16338	                        );
+ 16339	                    }
+ 16340	                }
+ 16341	                shell_anchor = shell_anchor.child(gpui::deferred(
+ 16342	                    div()
+ 16343	                        .id("terminal-shell-menu")
+ 16344	                        .absolute()
+ 16345	                        .top(relative(1.0))
+ 16346	                        .right_0()
+ 16347	                        .mt(px(4.0))
+ 16348	                        .child(menu)
+ 16349	                        .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+ 16350	                            this.close_terminal_shell_menu();
+===== rust/apps/dsh-gpui/src/main.rs:14050-14105 integrated terminal key/paste handling
+ 14050	    fn write_terminal_input(&mut self, data: &str, typed: bool, cx: &mut Context<Self>) {
+ 14051	        let Some((_, view)) = self.active_terminal() else {
+ 14052	            return;
+ 14053	        };
+ 14054	        view.write(data, typed);
+ 14055	        cx.notify();
+ 14056	    }
+ 14057	
+ 14058	    fn terminal_key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+ 14059	        let ks = &event.keystroke;
+ 14060	        let paste =
+ 14061	            (ks.modifiers.platform || ks.modifiers.control) && ks.key.eq_ignore_ascii_case("v");
+ 14062	        if paste {
+ 14063	            if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+ 14064	                self.write_terminal_input(&text, true, cx);
+ 14065	            }
+ 14066	            cx.stop_propagation();
+ 14067	            return;
+ 14068	        }
+ 14069	        if ks.modifiers.platform || ks.modifiers.alt {
+ 14070	            return;
+ 14071	        }
+ 14072	        let data = if ks.modifiers.control && ks.key.len() == 1 {
+ 14073	            let byte = ks.key.as_bytes()[0].to_ascii_lowercase();
+ 14074	            match byte {
+ 14075	                b'a'..=b'z' => Some(char::from(byte - b'a' + 1).to_string()),
+ 14076	                b'[' => Some("\x1b".into()),
+ 14077	                b'\\' => Some("\x1c".into()),
+ 14078	                b']' => Some("\x1d".into()),
+ 14079	                _ => None,
+ 14080	            }
+ 14081	        } else {
+ 14082	            match ks.key.as_str() {
+ 14083	                "enter" => Some("\r".into()),
+ 14084	                "backspace" => Some("\x7f".into()),
+ 14085	                "tab" => Some("\t".into()),
+ 14086	                "escape" => Some("\x1b".into()),
+ 14087	                "up" => Some("\x1b[A".into()),
+ 14088	                "down" => Some("\x1b[B".into()),
+ 14089	                "right" => Some("\x1b[C".into()),
+ 14090	                "left" => Some("\x1b[D".into()),
+ 14091	                "home" => Some("\x1b[H".into()),
+ 14092	                "end" => Some("\x1b[F".into()),
+ 14093	                "pageup" => Some("\x1b[5~".into()),
+ 14094	                "pagedown" => Some("\x1b[6~".into()),
+ 14095	                "delete" => Some("\x1b[3~".into()),
+ 14096	                _ => ks.key_char.clone(),
+ 14097	            }
+ 14098	        };
+ 14099	        let Some(data) = data else {
+ 14100	            return;
+ 14101	        };
+ 14102	        let typed = dsh_client_ui_sidebar_terminal::units::u168c::is_typed_input(&data, 0);
+ 14103	        self.write_terminal_input(&data, typed, cx);
+ 14104	        cx.stop_propagation();
+ 14105	    }
+===== rust/crates/client/ui-sidebar-terminal/src/units/u168c/input.rs:184-235 correct-but-unwired xterm key semantics
+   184	/// Evaluate one key event with xterm 6's escape-sequence semantics. The host
+   185	/// still owns paste shortcut recognition, IME composition and scrolling side
+   186	/// effects; this function encodes the data xterm would emit.
+   187	pub fn evaluate_terminal_key(input: TerminalKeyInput<'_>) -> TerminalKeyAction {
+   188	    let key = input.key.to_ascii_lowercase();
+   189	    let modifiers = input.modifiers;
+   190	    if key == "backspace" {
+   191	        let mut data = String::from(if modifiers.control { "\x08" } else { "\x7f" });
+   192	        if modifiers.alt {
+   193	            data.insert(0, '\x1b');
+   194	        }
+   195	        return TerminalKeyAction::SendKey(data);
+   196	    }
+   197	    if key == "tab" {
+   198	        return TerminalKeyAction::SendKey(if modifiers.shift {
+   199	            "\x1b[Z".into()
+   200	        } else {
+   201	            "\t".into()
+   202	        });
+   203	    }
+   204	    if key == "enter" {
+   205	        return TerminalKeyAction::SendKey(if modifiers.alt {
+   206	            "\x1b\r".into()
+   207	        } else {
+   208	            "\r".into()
+   209	        });
+   210	    }
+   211	    if key == "escape" {
+   212	        return TerminalKeyAction::SendKey(if modifiers.alt {
+   213	            "\x1b\x1b".into()
+   214	        } else {
+   215	            "\x1b".into()
+   216	        });
+   217	    }
+   218	    if matches!(key.as_str(), "up" | "down" | "left" | "right") {
+   219	        return arrow(&key, input.application_cursor_keys, modifiers);
+   220	    }
+   221	    if key == "insert" {
+   222	        return if !modifiers.shift && !modifiers.control {
+   223	            TerminalKeyAction::SendKey("\x1b[2~".into())
+   224	        } else {
+   225	            TerminalKeyAction::Ignored
+   226	        };
+   227	    }
+   228	    if key == "delete" {
+   229	        return TerminalKeyAction::SendKey(if modifiers.number() != 0 {
+   230	            modified_tilde_sequence(3, modifiers)
+   231	        } else {
+   232	            "\x1b[3~".into()
+   233	        });
+   234	    }
+   235	    if key == "home" || key == "end" {
+===== rust/crates/client/ui-sidebar-terminal/src/units/u168c/input.rs:340-370 correct-but-unwired paste semantics
+   340	            }
+   341	            out.push('\r');
+   342	        } else if ch == '\n' {
+   343	            out.push('\r');
+   344	        } else {
+   345	            out.push(ch);
+   346	        }
+   347	    }
+   348	    out
+   349	}
+   350	
+   351	/// xterm bracketed paste framing when DECSET 2004 is active.
+   352	pub fn bracket_terminal_paste_text(text: &str, bracketed_paste_mode: bool) -> String {
+   353	    if bracketed_paste_mode {
+   354	        format!("\x1b[200~{text}\x1b[201~")
+   355	    } else {
+   356	        text.into()
+   357	    }
+   358	}
+   359	
+   360	/// Complete clipboard-to-terminal conversion: newlines become carriage returns,
+   361	/// then bracketed paste markers surround the normalized payload when enabled.
+   362	pub fn terminal_paste_data(text: &str, bracketed_paste_mode: bool) -> String {
+   363	    bracket_terminal_paste_text(&prepare_terminal_paste_text(text), bracketed_paste_mode)
+   364	}
+   365	
+   366	#[cfg(test)]
+   367	mod tests {
+   368	    use super::*;
+   369	
+   370	    fn key(
+===== rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs:130-175 correct-but-unwired selection extraction
+   130	}
+   131	
+   132	fn is_wrapped(screen: &TerminalStyledScreen, row: usize) -> bool {
+   133	    screen.rows.get(row).is_some_and(|line| line.wrapped)
+   134	}
+   135	
+   136	/// Clipboard text for an xterm selection. Normal mode joins rows whose
+   137	/// `wrapped` bit continues the preceding physical row, trims right whitespace
+   138	/// on every physical row, replaces non-breaking spaces with plain spaces, and
+   139	/// uses the platform line ending only between logical rows.
+   140	pub fn terminal_selection_text(
+   141	    screen: &TerminalStyledScreen,
+   142	    cols: usize,
+   143	    start: TerminalGridPosition,
+   144	    end: TerminalGridPosition,
+   145	    mode: TerminalSelectionMode,
+   146	    line_ending: TerminalCopyLineEnding,
+   147	) -> String {
+   148	    let (start, end) = ordered(start, end);
+   149	    if start == end || start.row >= screen.rows.len() {
+   150	        return String::new();
+   151	    }
+   152	    let end = TerminalGridPosition::new(end.row.min(screen.rows.len().saturating_sub(1)), end.col);
+   153	    let mut result: Vec<String> = Vec::new();
+   154	    if mode == TerminalSelectionMode::Column {
+   155	        if start.col == end.col {
+   156	            return String::new();
+   157	        }
+   158	        let start_col = start.col.min(end.col);
+   159	        let end_col = start.col.max(end.col);
+   160	        for row in start.row..=end.row {
+   161	            result.push(row_text_or_empty(
+   162	                screen,
+   163	                cols,
+   164	                row,
+   165	                true,
+   166	                start_col,
+   167	                Some(end_col),
+   168	            ));
+   169	        }
+   170	    } else {
+   171	        let start_row_end = (start.row == end.row).then_some(end.col);
+   172	        result.push(row_text_or_empty(
+   173	            screen,
+   174	            cols,
+   175	            start.row,
+===== rust/crates/api/terminal-controller/src/units/u004c/client.rs:113-157 view factory auto-refresh
+   113	    /// Return the stable model for one sidebar occurrence.
+   114	    pub fn view(
+   115	        self: &Arc<Self>,
+   116	        session: &SessionId,
+   117	        key: &str,
+   118	        content_id: &str,
+   119	        terminal_id: Option<WebTerminalId>,
+   120	        shell_path: Option<String>,
+   121	    ) -> Arc<TerminalView> {
+   122	        let mut views = self.views.lock().expect("client terminal views poisoned");
+   123	        let session_views = views.entry(session.clone()).or_default();
+   124	        if let Some(view) = session_views.get(key) {
+   125	            return Arc::clone(view);
+   126	        }
+   127	        let saved = terminal_id.or_else(|| self.bindings.get(session, content_id));
+   128	        let id = saved
+   129	            .clone()
+   130	            .unwrap_or_else(|| dsh_prelude::uuid::Uuid::new_v4().to_string());
+   131	        self.bindings.set(session, content_id, &id);
+   132	        let retain_service = Arc::clone(self);
+   133	        let retain_session = session.clone();
+   134	        let retain_id = id.clone();
+   135	        let retain: TerminalRetain = Arc::new(move |cancellation| {
+   136	            let hold = retain_service.hold(&retain_session, &retain_id);
+   137	            Box::pin(async move { hold.ready(&cancellation).await })
+   138	        });
+   139	        let view = TerminalView::new(
+   140	            session.clone(),
+   141	            Arc::clone(&self.remote),
+   142	            self.inventory(session),
+   143	            Arc::clone(&self.storage),
+   144	            id.clone(),
+   145	            saved.is_none(),
+   146	            shell_path,
+   147	            retain,
+   148	        );
+   149	        session_views.insert(key.into(), Arc::clone(&view));
+   150	        drop(views);
+   151	        self.reconcile_holds();
+   152	        let refresh = Arc::clone(&view);
+   153	        self.runtime.spawn(async move {
+   154	            let _ = refresh.refresh().await;
+   155	        });
+   156	        view
+   157	    }
+===== rust/crates/api/terminal-controller/src/units/u004c/model.rs:164-190 mount refresh
+   164	    /// Attach the UI lifetime, starting the chosen shell or reconnecting the saved process.
+   165	    pub fn mount(self: &Arc<Self>) -> Box<dyn FnOnce() + Send + 'static> {
+   166	        *self.mounted.lock().expect("terminal view mounted poisoned") = true;
+   167	        let state = self.state.get_snapshot();
+   168	        if state.phase == TerminalViewPhase::Idle {
+   169	            let view = Arc::clone(self);
+   170	            self.runtime.spawn(async move {
+   171	                let _ = view.refresh().await;
+   172	            });
+   173	        } else if state.info.is_some()
+   174	            && !matches!(
+   175	                state.phase,
+   176	                TerminalViewPhase::Failed | TerminalViewPhase::Closed
+   177	            )
+   178	        {
+   179	            self.connect();
+   180	        }
+   181	        let view = Arc::clone(self);
+   182	        Box::new(move || {
+   183	            *view.mounted.lock().expect("terminal view mounted poisoned") = false;
+   184	            view.detach();
+   185	        })
+   186	    }
+   187	
+   188	    /// Start or explicitly retry this tab, sharing Session discovery with other views.
+   189	    pub async fn refresh(self: &Arc<Self>) -> Result<(), String> {
+   190	        let _operation = self.operation_lock.lock().await;
+===== rust/crates/api/terminal-controller/src/units/u004c/model.rs:692-762 close/dispose/detach
+   692	    /// Explicitly terminate this view's process independently of its UI lifetime.
+   693	    pub async fn close(&self) -> Result<(), String> {
+   694	        let _close_operation = self.close_lock.lock().await;
+   695	        if self.state.get_snapshot().phase == TerminalViewPhase::Closed {
+   696	            return Ok(());
+   697	        }
+   698	        self.patch(TerminalViewState {
+   699	            phase: TerminalViewPhase::Closing,
+   700	            writable: false,
+   701	            error: None,
+   702	            issue: None,
+   703	            ..self.state.get_snapshot()
+   704	        });
+   705	        self.detach();
+   706	        match self.remote.close(&self.session_id, &self.id).await {
+   707	            Ok(()) => {
+   708	                self.inventory.remove(&self.id);
+   709	                self.patch(TerminalViewState {
+   710	                    phase: TerminalViewPhase::Closed,
+   711	                    writable: false,
+   712	                    ..self.state.get_snapshot()
+   713	                });
+   714	                Ok(())
+   715	            }
+   716	            Err(error) => {
+   717	                self.fail(&error);
+   718	                Err(error)
+   719	            }
+   720	        }
+   721	    }
+   722	
+   723	    /// Stop Client work on plugin unload without closing Host terminals.
+   724	    pub async fn dispose(&self) {
+   725	        *self.mounted.lock().expect("terminal view mounted poisoned") = false;
+   726	        self.lifetime.abort("Terminal view disposed");
+   727	        self.detach();
+   728	    }
+   729	
+   730	    fn detach(&self) {
+   731	        if let Some(connection) = self
+   732	            .connection
+   733	            .lock()
+   734	            .expect("terminal view connection poisoned")
+   735	            .take()
+   736	        {
+   737	            connection.abort("Terminal attachment detached");
+   738	        }
+   739	        if let Some(task) = self
+   740	            .connector
+   741	            .lock()
+   742	            .expect("terminal view connector poisoned")
+   743	            .take()
+   744	        {
+   745	            task.abort();
+   746	        }
+   747	        if let Some(attachment) = self
+   748	            .attachment
+   749	            .lock()
+   750	            .expect("terminal view attachment poisoned")
+   751	            .take()
+   752	        {
+   753	            attachment
+   754	                .cancellation
+   755	                .abort("Terminal attachment detached");
+   756	        }
+   757	        self.pending_render
+   758	            .lock()
+   759	            .expect("terminal view render poisoned")
+   760	            .take();
+   761	        self.render_acknowledged.notify_waiters();
+   762	    }
+===== rust/apps/dsh-gpui/src/main.rs:15924-16020 integrated screen rows/cursor/generic issue error
+ 15924	            let trailing_rows = total_rows.saturating_sub(last);
+ 15925	            let cursor_screen_y = cursor_row as f32 * terminal_line_height - scroll_top;
+ 15926	            let cursor_visible = cursor_screen_y >= 0.0 && cursor_screen_y <= viewport_height;
+ 15927	            let focused = self.terminal_focus.is_focused(window);
+ 15928	            let (cursor_fill, _) =
+ 15929	                terminal_cursor_colors(&state.theme, p.alias_label_primary, p.alias_bg_layer_1);
+ 15930	            let mut screen_rows = div()
+ 15931	                .relative()
+ 15932	                .flex()
+ 15933	                .flex_col()
+ 15934	                .min_w_0()
+ 15935	                .h(px(total_rows as f32 * row_height))
+ 15936	                .child(div().flex_none().h(px(first as f32 * row_height)))
+ 15937	                .children(rows[first..last].iter().map(|row| {
+ 15938	                    div()
+ 15939	                        .h(px(row_height))
+ 15940	                        .whitespace_nowrap()
+ 15941	                        .child(terminal_row_styled_text(
+ 15942	                            row,
+ 15943	                            &state.theme,
+ 15944	                            p.alias_label_primary,
+ 15945	                            p.alias_bg_base,
+ 15946	                        ))
+ 15947	                        .into_any_element()
+ 15948	                }))
+ 15949	                .child(div().flex_none().h(px(trailing_rows as f32 * row_height)));
+ 15950	            body = body.child(
+ 15951	                div()
+ 15952	                    .id("terminal-screen")
+ 15953	                    .flex()
+ 15954	                    .flex_col()
+ 15955	                    .flex_1()
+ 15956	                    .min_h_0()
+ 15957	                    .overflow_hidden()
+ 15958	                    .p(px(8.0))
+ 15959	                    .bg(p.alias_bg_base)
+ 15960	                    .text_color(if focused {
+ 15961	                        p.alias_label_primary
+ 15962	                    } else {
+ 15963	                        p.alias_label_secondary
+ 15964	                    })
+ 15965	                    .font_family(terminal_family.clone())
+ 15966	                    .text_size(px(terminal_size))
+ 15967	                    .line_height(px(terminal_line_height))
+ 15968	                    .track_focus(&self.terminal_focus)
+ 15969	                    .focus_ring(cx)
+ 15970	                    .on_key_down(cx.listener(Self::terminal_key))
+ 15971	                    .on_mouse_down(
+ 15972	                        MouseButton::Left,
+ 15973	                        cx.listener(|this, _, window, cx| {
+ 15974	                            window.focus(&this.terminal_focus);
+ 15975	                            cx.notify();
+ 15976	                        }),
+ 15977	                    )
+ 15978	                    .relative()
+ 15979	                    .when(
+ 15980	                        focused
+ 15981	                            && state.process_state == Some(TerminalProcessState::Running)
+ 15982	                            && !cursor_hidden
+ 15983	                            && cursor_visible,
+ 15984	                        |this| {
+ 15985	                            this.child(
+ 15986	                                div()
+ 15987	                                    .absolute()
+ 15988	                                    .left(px(8.0 + cursor_col as f32 * terminal_cell_width))
+ 15989	                                    .top(px(8.0 + cursor_screen_y))
+ 15990	                                    .w(px(terminal_cell_width.max(4.0)))
+ 15991	                                    .h(px((terminal_line_height - 1.0).max(4.0)))
+ 15992	                                    .rounded(px(1.0))
+ 15993	                                    .bg(cursor_fill)
+ 15994	                                    .opacity(0.75),
+ 15995	                            )
+ 15996	                        },
+ 15997	                    )
+ 15998	                    .child(scroll_area(
+ 15999	                        "terminal-scroll",
+ 16000	                        &terminal_scroll,
+ 16001	                        Elevation::L1,
+ 16002	                        screen_rows,
+ 16003	                        cx,
+ 16004	                    )),
+ 16005	            );
+ 16006	            let issue_error = state
+ 16007	                .issue
+ 16008	                .map(|issue| terminal_copy(cx, issue.locale_key(), &[]).to_string());
+ 16009	            if let Some(error) = issue_error.or(state.error).or(self.terminal_error.clone()) {
+ 16010	                body = body.child(
+ 16011	                    div()
+ 16012	                        .flex_none()
+ 16013	                        .px(px(12.0))
+ 16014	                        .py(px(10.0))
+ 16015	                        .bg(p.alias_bg_layer_2)
+ 16016	                        .text_size(px(13.0))
+ 16017	                        .text_color(p.alias_label_primary)
+ 16018	                        .child(terminal_copy(cx, "failed", &[("message", &error)])),
+ 16019	                );
+ 16020	            }

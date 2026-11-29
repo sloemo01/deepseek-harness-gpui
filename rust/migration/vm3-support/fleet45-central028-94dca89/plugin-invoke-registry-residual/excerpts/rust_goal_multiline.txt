@@ -1,0 +1,14 @@
+--- candidate rust/crates/goal/command-goal/src/units/u035b/mod.rs lines 450-462
+   450	        command: &GoalCommand,
+   451	        followup: &mut dyn FnMut(ObjectiveFollowup),
+   452	    ) -> Result<CommandResult, GoalError> {
+   453	        let current = domain.get()?;
+   454	        match command {
+   455	            GoalCommand::Show => Ok(match current {
+   456	                None => CommandResult::success(format!("No goal is currently set.\n{USAGE}")),
+   457	                Some(goal) => render_goal("Goal", &goal),
+   458	            }),
+   459	            GoalCommand::InvalidEdit => Ok(CommandResult::error(format!(
+   460	                "Goal editing requires a replacement objective.\n{USAGE}"
+   461	            ))),
+   462	            GoalCommand::Create { objective } => {

@@ -1,0 +1,4 @@
+7999:name = "gpui"
+8000-version = "0.2.2"
+8001-source = "registry+https://github.com/rust-lang/crates.io-index"
+8002-checksum = "979b45cfa6ec723b6f42330915a1b3769b930d02b2d505f9697f8ca602bee707"

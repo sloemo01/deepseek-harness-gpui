@@ -1,0 +1,39 @@
+  8377	        explicit: bool,
+  8378	        window: &mut Window,
+  8379	        cx: &mut Context<Self>,
+  8380	    ) -> Option<SettingsOnboardingMount> {
+  8381	        match id {
+  8382	            "welcome-notice" => {
+  8383	                let controller = WelcomeNoticeStore::new(NativeWelcomeSettingsScope::new(
+  8384	                    self.host_bridge.clone(),
+  8385	                    self.host_events.clone(),
+  8386	                ));
+  8387	                let platform = Platform::current();
+  8388	                let fullscreen = window.is_fullscreen();
+  8389	                let shell = cx.weak_entity();
+  8390	                let entity = cx.new(|cx| {
+  8391	                    WelcomeNotice::new(
+  8392	                        controller,
+  8393	                        WelcomeOverlay {
+  8394	                            frame_overlay_top: px(desktop_shell::views::frame_overlay_top(
+  8395	                                platform, fullscreen,
+  8396	                            )),
+  8397	                            frame_chrome_top: px(desktop_shell::views::frame_chrome_top(
+  8398	                                platform, fullscreen,
+  8399	                            )),
+  8400	                            reduce_motion: false,
+  8401	                        },
+  8402	                        move |_, cx| {
+  8403	                            let _ = shell.update(cx, |this, cx| {
+  8404	                                this.complete_settings_onboarding("welcome-notice", cx);
+  8405	                            });
+  8406	                        },
+  8407	                        |error| {
+  8408	                            eprintln!("dsh-gpui: preview notice acknowledgement failed: {error}")
+  8409	                        },
+  8410	                        window,
+  8411	                        cx,
+  8412	                    )
+  8413	                });
+  8414	                Some(SettingsOnboardingMount::Welcome { entity })
+  8415	            }

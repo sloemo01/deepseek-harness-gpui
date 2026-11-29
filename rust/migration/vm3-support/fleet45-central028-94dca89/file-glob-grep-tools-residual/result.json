@@ -1,0 +1,121 @@
+{
+  "lane": "file-glob-grep-tools-residual",
+  "status": "fail",
+  "central_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "integrated_central_commit": "028c2cb85",
+  "binary_built_at": "",
+  "manifest_built_at": "2026-11-29T06:01:22.763363+00:00",
+  "runtime": {
+    "manifest_path": "/Users/devin/dsh-fleet45-runtime/build-manifest.json",
+    "manifest_status": "present exact candidate; dsh and dsh-gpui sha256 verified",
+    "binary_sha256": {
+      "dsh": "e3ab2e75bf9c8fe9a5e3835c134476f0238ec1ceb3d524620738c95bd363f73e",
+      "dsh-gpui": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f"
+    },
+    "launch_timestamp": null,
+    "screenshot_timestamp": null,
+    "blocked_reason": "/tmp/dsh45-runtime-lock continuously owned by other fleet45 lanes throughout the lane evidence window; fair watchdog terminated before acquisition, so no dsh/dsh-gpui runtime was launched",
+    "first_attempt": "2026-11-29T06:06:14Z owner memory-payload-node-attribution pid=8597",
+    "later_checks": [
+      "2026-11-29T06:08:52Z memory-base-light pid=13468",
+      "2026-11-29T06:11:07Z right-sidebar-start-cards-residual pid=13688",
+      "2026-11-29T06:13:26Z tool-rows-residual pid=36164",
+      "2026-11-29T06:17:08Z tool-rows-residual pid=36164",
+      "2026-11-29T06:19:20Z stop-click-cancel-residual pid=43742"
+    ],
+    "watchdog": "runtime_lock_watchdog.sh never observed/acquired a free lock before lane termination; no child runtime process remained"
+  },
+  "oracle": {
+    "path": "/Users/devin/repos/deepseek-harness",
+    "head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+  },
+  "defect_count": 10,
+  "defects": [
+    {
+      "id": "D1",
+      "severity": "critical",
+      "classification": "residual",
+      "summary": "JS tool mirror drops presentationMeta/presenters/concurrency; glob/grep result events cannot carry oracle search metadata"
+    },
+    {
+      "id": "D2",
+      "severity": "critical",
+      "classification": "residual",
+      "summary": "legacy-worker tools/post-execute listeners are isolated from the native waterfall, preventing over-cap spill files and recovery locators"
+    },
+    {
+      "id": "D3",
+      "severity": "critical",
+      "classification": "residual-scope-corrected",
+      "summary": "production GPUI/plugin surface still legacy-admits tool-fs-search with no native factory; narrow browser smoke backend hand-registers a simplified native pair but does not repair production and also drops metadata/presenters"
+    },
+    {
+      "id": "D4",
+      "severity": "major",
+      "classification": "residual",
+      "summary": "native over-cap glob sampling interleaves round-robin selections instead of oracle grouped-by-entry page"
+    },
+    {
+      "id": "D5",
+      "severity": "critical",
+      "classification": "residual",
+      "summary": "native run_ripgrep lacks exec signal/timeout/grace/capture-budget/packaged-binary semantics and blocks in Command::output()"
+    },
+    {
+      "id": "D6",
+      "severity": "minor",
+      "classification": "residual",
+      "summary": "Unicode literal directory prefixes produce different rg argv because Rust char::is_alphanumeric is broader than oracle ASCII \\w"
+    },
+    {
+      "id": "D7",
+      "severity": "minor",
+      "classification": "residual",
+      "summary": "malformed rg --json scalar and non-u64 line-number edge behavior differs from oracle"
+    },
+    {
+      "id": "D8",
+      "severity": "critical",
+      "classification": "residual",
+      "summary": "GPUI search-card renderer lacks oracle summary/copy/collapse/head-tail interactions and uses wrong grep shown count"
+    },
+    {
+      "id": "D9",
+      "severity": "critical",
+      "classification": "residual",
+      "summary": "legacy worker has no functional subprocess projection, so oracle glob/grep execute closures cannot spawn ripgrep"
+    },
+    {
+      "id": "D10",
+      "severity": "major",
+      "classification": "residual",
+      "summary": "working-directory access in mirror/native web paths bypasses worktree cleanup coordination and does not propagate cancellation"
+    }
+  ],
+  "pass_static": [
+    "session composer preserves an existing tool result meta into root data.meta",
+    "u127a/cards.rs search metadata narrowing is close to oracle"
+  ],
+  "artifacts": {
+    "candidate-excerpts.txt": "candidate-excerpts.txt",
+    "candidate-file-hashes.txt": "candidate-file-hashes.txt",
+    "commands.log": "commands.log",
+    "evidence.md": "evidence.md",
+    "mechanical-comparison.json": "mechanical-comparison.json",
+    "oracle-excerpts.txt": "oracle-excerpts.txt",
+    "oracle-probe-output.json": "oracle-probe-output.json",
+    "oracle-probe-stderr.txt": "oracle-probe-stderr.txt",
+    "probe-oracle.ts": "probe-oracle.ts",
+    "probe-rust-static-model.py": "probe-rust-static-model.py",
+    "result.json": "result.json",
+    "runtime-evidence-blocked-first-attempt.jsonl": "runtime-evidence-blocked-first-attempt.jsonl",
+    "runtime-evidence.jsonl": "runtime-evidence.jsonl",
+    "runtime-probe.stderr.log": "runtime-probe.stderr.log",
+    "runtime-probe.stdout.log": "runtime-probe.stdout.log",
+    "runtime-summary.json": "runtime-summary.json",
+    "runtime_lock_watchdog.sh": "runtime_lock_watchdog.sh",
+    "runtime_probe.py": "runtime_probe.py",
+    "rust-static-model-output.json": "rust-static-model-output.json",
+    "web-backend-native-search-excerpts.txt": "web-backend-native-search-excerpts.txt"
+  }
+}

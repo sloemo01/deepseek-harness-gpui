@@ -1,0 +1,893 @@
+--- ui-commands service.ts ---
+   110	        const result = await ctx.remote.commands.list(sessionId)
+   111	        if (!result.ok) throw new Error(`command.list failed: ${result.error.code}: ${result.error.message}`)
+   112	        return result.value
+   113	      })
+   114	    })
+   115	    const inputTriggers = ctx.get('inputTriggers')
+   116	    if (inputTriggers === undefined) throw new Error('ui-commands: slash service unavailable')
+   117	    ctx.effect(() => inputTriggers.registerSource({
+   118	      trigger: '/',
+   119	      name: 'command',
+   120	      candidates: (session, req) => this.candidates(session, req),
+   121	      onPick: pick => this.dispatch(pick),
+   122	      matchSpace: (session, token) => this.matchSpace(session, token),
+   123	      matchClaim: (session, token, signal) => this.matchClaim(session, token, signal),
+   124	      matchEnter: (session, line, signal, envelope) => this.matchEnter(session, line, signal, envelope),
+   125	      warm: (session) => { this.directory.warm(session.sessionId) },
+   126	    }), 'command: slash source')
+   127	    ctx.remote.$on('commands/change', () => { this.directory.invalidateAll() })
+   128	    // A preset switch changes which commands one session's agent resolves and
+   129	    // registers nothing globally. Drop that key's old composition before
+   130	    // prewarming so a newly opened menu waits for the replacement catalog.
+   131	    ctx.remote.$on('agent-preset/selected', (sessionId) => { this.directory.resetSession(sessionId) })
+   132	    ctx.on('connection/reset', () => { this.directory.resetConnected() })
+   133	  }
+   134	
+   135	  /**
+   136	   * Register one client command contribution; effect disposer (rides the
+   137	   * caller's fiber). Duplicate names throw.
+   138	   * @param contribution - the contribution (descriptor + availability + popup spec).
+   139	   * @returns the disposer removing the registration.
+   140	   */
+   141	  register(contribution: CommandContribution): () => void {
+   142	    const dispose = this.ctx.effect(() => {
+   143	      const { contributions } = this.live
+   144	      if (contributions.has(contribution.name)) {
+   145	        throw new Error(`ui-commands: duplicate contribution for /${contribution.name}`)
+   146	      }
+   147	      contributions.set(contribution.name, contribution)
+   148	      return () => { contributions.delete(contribution.name) }
+   149	    }, 'command.register()')
+   150	    return () => { void dispose() }
+   151	  }
+   152	
+   153	  /**
+   154	   * Hang a bare-invocation decoration on one host command; effect disposer
+   155	   * (rides the caller's fiber). Duplicate names throw.
+   156	   * @param decoration - host command name + availability + popup spec.
+   157	   * @returns the disposer removing the registration.
+   158	   */
+   159	  decorate(decoration: CommandDecoration): () => void {
+   160	    const dispose = this.ctx.effect(() => {
+   161	      const { decorations } = this.live
+   162	      if (decorations.has(decoration.name)) {
+   163	        throw new Error(`ui-commands: duplicate decoration for /${decoration.name}`)
+   164	      }
+   165	      decorations.set(decoration.name, decoration)
+   166	      return () => { decorations.delete(decoration.name) }
+   167	    }, 'command.decorate()')
+   168	    return () => { void dispose() }
+   169	  }
+   170	
+   171	  /**
+   172	   * Close every open popup for a command whose options have become stale.
+   173	   * Pending loads and confirmations lose their binding; drafts stay intact.
+   174	   * @param name - command name without the leading slash.
+   175	   */
+   176	  dismiss(name: string): void {
+   177	    for (const popup of this.live.popups.values) {
+   178	      // A catalog that went stale underneath the card takes its rows away; the
+   179	      // composer keeps the keyboard the card was holding, like every other
+   180	      // dismissal path.
+   181	      if (popup.state.getSnapshot().command === name) popup.dismiss({ focusComposer: true })
+   182	    }
+   183	  }
+   184	
+   185	  /**
+   186	   * Resolve the per-session popup controller (lazy; dies with the session
+   187	   * scope). The controller's consume callback dispatches the scoped
+   188	   * consume-token event back to this session; focusComposer reaches the
+   189	   * session's composer through the conversation input face.
+   190	   * @param actx - session-scope ctx.
+   191	   * @returns the resident controller.
+   192	   * @throws when the Context no longer belongs to a retained Session generation.
+   193	   */
+   194	  popupFor(actx: ClientContext): PopupSelectController<ClientSessionContext> {
+   195	    const sessions = this.sessions()
+   196	    const session = sessions.sessionOf(actx)
+   197	    const binding = session === undefined ? undefined : sessions.binding(session.sessionId)
+   198	    if (binding === undefined || binding.session !== session) {
+   199	      throw new Error('command.popupFor requires a retained Session scope')
+   200	    }
+   201	    const { popups } = this.live
+   202	    const existing = popups.get(binding)
+   203	    if (existing !== undefined) return existing
+   204	    const controller = new PopupSelectController<ClientSessionContext>({
+   205	      consume: segment => binding.ctx.bail(binding.ctx, 'slash/input-consume-token', {
+   206	        guard: segment.via === 'menu'
+   207	          ? { kind: 'span', span: segment.span }
+   208	          : { kind: 'bare-token', token: segment.token },
+   209	      }) === true,
+   210	      // The shell took the keyboard; the composer restores it, caret included.
+   211	      focusComposer: () => { binding.ctx.get('conversation')?.input.for(binding.ctx).focus() },
+   212	    })
+   213	    popups.set(binding, controller)
+   214	    binding.ctx.effect(() => () => {
+   215	      controller.dispose()
+   216	      popups.delete(binding)
+   217	    }, 'command: session popup')
+   218	    return controller
+   219	  }
+   220	
+   221	  /**
+   222	   * Menu candidates: host catalog + contribution availability, built-in rows
+   223	   * localized, then position filtering; sections for an empty query, the
+   224	   * shared search filter for a typed one.
+   225	   */
+   226	  private async candidates(session: ClientSessionContext, req: CandidateRequest): Promise<readonly InputTriggerCandidate[]> {
+   227	    const list = await this.directory.ensureReady(session.sessionId, req.signal)
+   228	    const rows: InputTriggerCandidate[] = []
+   229	    const seen = new Set<string>()
+   230	    for (const c of list) {
+   231	      seen.add(c.name)
+   232	      rows.push({
+   233	        name: c.name,
+   234	        ...(builtinRowFace(c, this.t) ?? { description: c.description }),
+   235	        ...(c.input !== undefined ? { hint: c.input.hint } : {}),
+   236	      })
+   237	    }
+   238	    for (const contribution of this.live.contributions.values()) {
+   239	      if (!contribution.available(session)) continue
+   240	      if (seen.has(contribution.name)) {
+   241	        throw new Error(`ui-commands: contribution /${contribution.name} collides with a host command`)
+   242	      }
+   243	      rows.push({
+   244	        name: contribution.name,
+   245	        ...(contribution.label === undefined ? {} : { label: contribution.label() }),
+   246	        ...(contribution.description === undefined ? {} : { description: contribution.description() }),
+   247	        ...(contribution.icon === undefined ? {} : { icon: contribution.icon }),
+   248	      })
+   249	    }
+   250	    const visible = rows.filter(c => req.position === 'leading' || c.hint === undefined)
+   251	    return req.query === '' ? sectionRows(visible, this.t) : new TextSearchIndex(visible, row => ({ fuzzy: [row.name, row.label] })).search(req.query)
+   252	  }
+   253	
+   254	  /** Decision table, menu column: contribution/decorated-host → popup or action; host input → claim; host bare → detached execute. */
+   255	  private dispatch(pick: InputTriggerPick): PickOutcome {
+   256	    const name = pick.candidate.name
+   257	    const contribution = this.live.contributions.get(name)
+   258	    if (contribution !== undefined && contribution.available(pick.session)) {
+   259	      this.invoke(name, contribution.ui, pick.session, { via: 'menu', span: pick.span })
+   260	      return 'handled'
+   261	    }
+   262	    const desc = this.directory.resolve(pick.session.sessionId, name)
+   263	    if (desc === undefined) return undefined // snapshot swapped between menu and pick → miss
+   264	    // A decoration replaces the HOST row's bare invocation with its popup or
+   265	    // action; it decorates only a resolvable host command (checked above),
+   266	    // never manufactures one, and never touches the argument claim below.
+   267	    const decoration = this.live.decorations.get(name)
+   268	    if (decoration !== undefined && decoration.available(pick.session)) {
+   269	      this.invoke(name, decoration.ui, pick.session, { via: 'menu', span: pick.span })
+   270	      return 'handled'
+   271	    }
+   272	    if (desc.input !== undefined) return { claim: this.leadingClaim(desc, pick.session, claimToken(desc, this.t)) }
+   273	    // Menu-pick execute consumes the trigger span before the detached run
+   274	    // (scoped event; the input owns the CAS guard).
+   275	    this.consumeVia(pick.session.sessionId, { via: 'menu', span: pick.span })
+--- ui-commands types.ts ---
+--- ui-commands builtin.ts ---
+--- ui-commands presentation.ts ---
+     1	/** Composer menu grouping, localized labels, descriptions, and icons. */
+     2	import type { ComponentType } from 'react'
+     3	import type { InputTriggerCandidate } from '@deepseek-ai/dsh-client-ui-input-trigger/client'
+     4	import {
+     5	  IconCompactOutlineRegular, IconDownloadOutlineRegular,
+     6	  IconGoalOutlineRegular, IconPaperPlaneOutlineRegular, IconPlanOutlineRegular,
+     7	  PermissionIconFullAccessRegular,
+     8	} from '@deepseek-ai/dsh-client-ui-primitives'
+     9	import type { IconProps } from '@deepseek-ai/dsh-client-ui-primitives'
+    10	import type { TranslateNS } from '@deepseek-ai/dsh-client-locale/client'
+    11	import type { CommandDescriptor } from '@deepseek-ai/dsh-commands/types'
+    12	import type { CommandKey } from './locales.ts'
+    13	import { builtinCommandName, type BuiltinCommandName } from '@deepseek-ai/dsh-commands/builtin'
+    14	
+    15	/** The menu's two sections. */
+    16	export type MenuSection = 'add' | 'commands'
+    17	
+    18	/** Row names per section, highest usage first; rows outside both lists close the Commands section in catalog order. */
+    19	const SECTION_ROWS: Readonly<Record<MenuSection, readonly string[]>> = {
+    20	  add: ['file', 'goal', 'plan', 'feedback'],
+    21	  commands: ['compact', 'permission', 'model', 'export'],
+    22	}
+    23	
+    24	/** The dictionary keys and glyph of one built-in Host command's client face. */
+    25	interface HostFace {
+    26	  readonly label: CommandKey
+    27	  readonly description: CommandKey
+    28	  readonly icon: ComponentType<IconProps>
+    29	}
+    30	
+    31	/** One built-in Host command's face, keyed by its dictionary entries. */
+    32	function hostFace(name: BuiltinCommandName, icon: ComponentType<IconProps>): readonly [BuiltinCommandName, HostFace] {
+    33	  return [name, {
+    34	    label: `label.${name}`,
+    35	    description: `description.${name}`,
+    36	    icon,
+    37	  }]
+    38	}
+    39	
+    40	/** Built-in Host commands whose client face this package owns. */
+    41	const HOST_FACES: ReadonlyMap<BuiltinCommandName, HostFace> = new Map([
+    42	  hostFace('goal', IconGoalOutlineRegular),
+    43	  hostFace('plan', IconPlanOutlineRegular),
+    44	  hostFace('feedback', IconPaperPlaneOutlineRegular),
+    45	  hostFace('compact', IconCompactOutlineRegular),
+    46	  hostFace('permission', PermissionIconFullAccessRegular),
+    47	  hostFace('export', IconDownloadOutlineRegular),
+    48	])
+    49	
+    50	/**
+    51	 * The localized menu face of a catalog row.
+    52	 * @param descriptor - effective Host command descriptor.
+    53	 * @param t - the `command` namespace translator.
+    54	 * @returns title, description, and glyph for a built-in command; undefined
+    55	 * for any other row, which keeps its catalog description.
+    56	 */
+    57	export function builtinRowFace(
+    58	  descriptor: CommandDescriptor,
+    59	  t: TranslateNS<'command'>,
+    60	): Pick<InputTriggerCandidate, 'label' | 'description' | 'icon'> | undefined {
+    61	  const name = builtinCommandName(descriptor)
+    62	  const face = name === undefined ? undefined : HOST_FACES.get(name)
+    63	  return face === undefined ? undefined : { label: t(face.label), description: t(face.description), icon: face.icon }
+    64	}
+    65	
+    66	/**
+    67	 * Arrange the empty-query menu: the Add section, then the Commands section,
+    68	 * each in usage order, with unlisted rows closing Commands in their input
+    69	 * order; each row carries its section heading.
+    70	 * @param rows - the visible candidates in catalog-then-contribution order.
+    71	 * @param t - the `command` namespace translator.
+    72	 * @returns the sectioned rows.
+    73	 */
+    74	export function sectionRows(rows: readonly InputTriggerCandidate[], t: TranslateNS<'command'>): readonly InputTriggerCandidate[] {
+    75	  const listed = new Set([...SECTION_ROWS.add, ...SECTION_ROWS.commands])
+    76	  const byName = new Map(rows.map(row => [row.name, row]))
+    77	  const pick = (names: readonly string[]): InputTriggerCandidate[] =>
+    78	    names.flatMap((name) => {
+    79	      const row = byName.get(name)
+    80	      return row === undefined ? [] : [row]
+    81	    })
+    82	  const add = pick(SECTION_ROWS.add).map(row => ({ ...row, section: t('section.add') }))
+    83	  const commands = [...pick(SECTION_ROWS.commands), ...rows.filter(row => !listed.has(row.name))]
+    84	    .map(row => ({ ...row, section: t('section.commands') }))
+    85	  return [...add, ...commands]
+    86	}
+--- ui-conversation apply.ts ---
+   285	    }
+   286	    scope.effect(() => installStopShortcut(
+   287	      scope.shortcuts, sessions, binding => uiConversation.binding(binding).openTurn, ctx.uiSession, stop,
+   288	    ), 'ui-conversation: fixed stop input')
+   289	    scope.effect(() => {
+   290	      const command: ShortcutFixedCommand = {
+   291	        id: 'response.stop' as ShortcutCommandId, label: () => t('input.stop'), keys: ['Esc', 'Esc'], bindings: [{ code: 'Escape', modifiers: [] }], group: 'input',
+   292	      }
+   293	      const dispose = scope.shortcuts.registerFixed(command)
+   294	      stopShortcut.set(command.keys)
+   295	      return () => { stopShortcut.set([]); dispose() }
+   296	    }, 'ui-conversation: fixed stop reference')
+   297	  })
+   298	
+   299	  const inputHub = new InputHub(ctx, t)
+   300	  const composerBlocks = new ComposerBlockRegistry()
+   301	
+   302	  ctx.inject(['commandUi'], (scope) => {
+   303	    const commands = scope.get('commandUi') as FileCommandRegistry
+   304	    scope.effect(() => commands.register({
+   305	      name: 'file',
+   306	      label: () => t('input.file'),
+   307	      icon: IconPaperclipOutlineRegular,
+   308	      available: session => inputHub.canPickFiles(session.sessionId),
+   309	      ui: { kind: 'action', run: (session) => { inputHub.pickFiles(session.sessionId) } },
+   310	    }), 'ui-conversation: File action')
+   311	  })
+   312	
+   313	  // Conversation assembly and input share the Session binding lifecycle. The
+   314	  // source roster is installed before any consuming Slot entry.
+   315	  ctx.uiSession.provide({
+   316	    hooks: ['conversation', 'input'],
+   317	    props: ['inputActions'],
+   318	    resolve: (binding) => {
+   319	      trackBinding(binding)
+   320	      const shell = inputHub.shellFor(binding)
+   321	      const conversation = uiConversation.binding(binding)
+   322	      restoreView(binding.sessionId)
+   323	      return {
+   324	        hooks: {
+   325	          conversation: conversation.snapshot,
+   535	            if (error instanceof UnsupportedImageMediaTypeError) return t('image.unsupportedType')
+   536	            return error instanceof Error ? error.message : String(error)
+   537	          }
+   538	        },
+   539	        removeAttachment: (id) => {
+   540	          if (shell.removeAttachment(id)) conversation.releaseDraftAttachment(id)
+   541	        },
+   542	        resolveDraftAttachments: ids => conversation.resolveDraftAttachments(ids),
+   543	        retryFileUpload: (id) => {
+   544	          if (sessions.binding(sessionId) !== undefined) conversation.retryFileUpload(sessionId, id)
+   545	        },
+   546	        toggleCommandMenu: inputTriggers === undefined
+   547	          ? undefined
+   548	          : (selection) => {
+   549	            shell.dismissPopup()
+   550	            const snapshot = shell.snapshot
+   551	            inputTriggers.toggleSource('command', {
+   552	              trigger: '/',
+   553	              query: '',
+   554	              quoted: false,
+   555	              position: snapshot.draft.slice(0, selection.start).trim() === '' ? 'leading' : 'inline',
+   556	              span: { ...selection, draftRev: snapshot.draftRev },
+   557	            })
+   558	          },
+   559	        stop: () => { stop(sessionId) },
+   560	        retry: (failureSeq) => { inputHub.retry(sessionId, failureSeq) },
+   561	        hooks: {
+   562	          stopShortcut,
+   563	          busyEnter: submissionPolicy.busyEnter,
+   564	          fileUploads: conversation.fileUploads,
+   565	          notices: shell.notices,
+   566	          lexicon: shell.lexicon,
+   567	          menuLauncher: inputTriggers?.launcher ?? ABSENT_MENU_LAUNCHER,
+   568	        },
+   569	      }
+   570	    },
+--- ui-model-selection index.ts ---
+--- ui-permission-presets index.ts ---
+--- input facade ---
+    85	  /** Command-plane attachment plumbing (the hub owns the conversation face and the copy). */
+    86	  commandAttachments: {
+    87	    /** Resolve ordered draft ids to wire payloads without sending them; rejects when an id no longer resolves. */
+    88	    serialize(ids: readonly DraftAttachmentId[]): Promise<readonly SubmitAttachment[]>
+    89	    /** Free consumed draft attachments after a successful command submit. */
+    90	    release(ids: readonly DraftAttachmentId[]): void
+    91	    /** Localized composer notice for a claimed command that does not accept attachments. */
+    92	    unsupportedNotice(token: string): string
+    93	  }
+    94	}
+    95	
+    96	/** Guard tier from the machine phase. */
+    97	function guardOf(phase: InputState['phase']): 'plain' | 'claimed' | 'frozen' {
+    98	  switch (phase) {
+    99	    case 'plain': return 'plain'
+   100	    case 'claimed': return 'claimed'
+   101	    default: return 'frozen' // adjudicating / submitting / sending
+   102	  }
+   103	}
+   104	
+   105	/** Whether an attempt owns the draft: the editor and attachments are read-only until it settles. */
+   106	function frozen(phase: InputState['phase']): boolean {
+   107	  return phase === 'adjudicating' || phase === 'submitting' || phase === 'sending'
+   108	}
+   109	
+   110	/** Whether two projections differ in content (selection and caret excluded). */
+   250	    // with content so a snapshot-built span (apply.ts) stays CAS-valid across
+   251	    // caret motion and subscribers do not re-render per caret move.
+   252	    if (projectionContentChanged(prev, this.projection)) {
+   253	      this.rev += 1
+   254	      this.dispatchRun(({ type: 'draft-changed', command: this.projection.command }))
+   255	    }
+   256	    const caret = this.projection.caret
+   257	    if (caret !== null) {
+   258	      this.deps.inputTriggers?.()?.track(
+   259	        this.projection.detectText, caret, { tier: guardOf(this.core.state.phase) }, this.rev,
+   260	      )
+   261	    }
+   262	  }
+   263	
+   264	  // ---- SessionInput face ----
+   265	
+   490	      ...allowEmpty ? { allowEmpty: true } : {},
+   491	      mode,
+   492	      draft: this.projection.clipboardText,
+   493	      occurrences: [...this.projection.occurrences],
+   494	      quotes: [...this.projection.quotes],
+   495	      attachmentIds: [...this.attachmentIds],
+   496	      submission,
+   497	    })
+   498	    if (frozen(this.snapshot.phase)) {
+   499	      this.deps.popup?.()?.dismiss()
+   500	      this.deps.inputTriggers?.()?.track(this.projection.detectText, 0, { tier: 'frozen' }, this.rev)
+   501	    }
+   502	  }
+   503	
+   504	  /**
+   505	   * Keyboard arbitration while the menu is open.
+--- input trigger menu core ---
+    70	  for (const g of groups) {
+    71	    if (g.status !== 'ready') continue
+    72	    for (let i = 0; i < g.items.length; i++) out.push({ source: g.source, index: i })
+    73	  }
+    74	  return out
+    75	}
+    76	
+    77	/** True when every group is ready with zero items (the auto-close condition). */
+    78	const allReadyEmpty = (groups: MenuState['groups']): boolean =>
+    79	  groups.every(g => g.status === 'ready' && g.items.length === 0)
+    80	
+    81	/**
+    82	 * Pure menu reducer. `hit` opens a new generation over the seeded roster
+    83	 * (null hit closes); `source-settled` outside the current generation, the
+    84	 * open menu, or the roster is dropped; a settlement or failure leaving every
+    85	 * group ready-and-empty (or no groups) auto-closes; `source-failed` silently
+    86	 * removes the group (the shell logs); `move` cycles the highlight across
+    87	 * ready items; `hover` parks it on one ready item (pointer and keyboard
+    88	 * share the single highlight — last input wins).
+    89	 *
+    90	 * @param state - Current menu state.
+    91	 * @param ev - Menu event.
+    92	 * @returns Next state; the same reference when stale or a no-op.
+    93	 */
+    94	export const menuReduce: MenuReduce = (state, ev) => {
+    95	  switch (ev.type) {
+    96	    case 'hit': {
+    97	      if (ev.hit === null) return closed(state)
+    98	      return {
+    99	        open: true,
+   100	        hit: ev.hit,
+   101	        generation: state.generation + 1,
+   102	        // Items and highlight survive the refinement (stale-while-revalidate):
+   103	        // the previous query's candidates stay rendered with the highlight
+   104	        // parked where it was while the new fetch runs, and the settled
+   105	        // generation replaces the items and revalidates the highlight
+   106	        // wholesale. Pending status still fences picks off the stale rows.
+   107	        groups: state.groups.map(g => ({ ...g, status: 'pending' })),
+   108	        highlight: state.highlight,
+   109	      }
+   110	    }
+   111	    case 'source-settled': {
+   112	      if (!state.open || ev.generation !== state.generation) return state
+   113	      const idx = state.groups.findIndex(g => g.source === ev.source)
+   114	      if (idx < 0) return state
+   115	      const items: readonly InputTriggerCandidate[] = ev.items ?? []
+   116	      const groups = state.groups.map((g, i) =>
+   117	        i === idx ? { ...g, status: 'ready' as const, items } : g)
+   118	      if (allReadyEmpty(groups)) return closed(state)
+   119	      const highlight = validHighlight(state.highlight, groups) ?? firstHighlight(groups)
+   120	      return { ...state, groups, highlight }
+   121	    }
+   122	    case 'source-failed': {
+   123	      if (!state.open || ev.generation !== state.generation) return state
+   124	      if (!state.groups.some(g => g.source === ev.source)) return state
+   125	      const groups = state.groups.filter(g => g.source !== ev.source)
+   126	      if (groups.length === 0 || allReadyEmpty(groups)) return closed(state)
+   127	      const highlight = validHighlight(state.highlight, groups) ?? firstHighlight(groups)
+   128	      return { ...state, groups, highlight }
+   129	    }
+   130	    case 'move': {
+   131	      if (!state.open) return state
+   132	      const pos = positions(state.groups)
+   133	      if (pos.length === 0) return state
+   134	      const hl = state.highlight
+   135	      const at = hl ? pos.findIndex(p => p.source === hl.source && p.index === hl.index) : -1
+   136	      const next = pos[at < 0
+   137	        ? (ev.dir === 1 ? 0 : pos.length - 1)
+   138	        : (at + ev.dir + pos.length) % pos.length]
+   139	      if (next === undefined) return state
+   140	      if (hl && next.source === hl.source && next.index === hl.index) return state
+   141	      return { ...state, highlight: next }
+   142	    }
+   143	    case 'hover': {
+   144	      if (!state.open) return state
+   145	      const target = validHighlight({ source: ev.source, index: ev.index }, state.groups)
+--- MenuView ---
+   125	            ))}
+   126	          </nav>
+   127	        )
+   128	      })}
+   129	      <div
+   130	        ref={viewportRef}
+   131	        className={css.viewport}
+   132	        role="listbox"
+   133	        aria-label={t('suggestions.aria')}
+   134	        aria-activedescendant={highlight !== null ? optionId(highlight.source, highlight.index) : undefined}
+   135	        onScroll={updateOverflowHint}
+   136	      >
+   137	        {state.groups.map(group => (group.status === 'ready' && group.items.length === 0)
+   138	          ? null
+   139	          : (
+   140	            <Fragment key={group.source}>
+   141	              {/* Source names key the dictionary open-endedly: the lookup chain
+   142	                  returns an unknown key verbatim, so an unregistered source
+   143	                  shows its raw name — hence the cast past the typed key union. */}
+   144	              {group.showGroupTitle === false || group.items.some(item => item.section !== undefined)
+   145	                ? null
+   146	                : <div className={css.groupTitle} role="presentation" data-source={group.source}>{t(group.source as MenuKey)}</div>}
+   147	              {group.status === 'pending' && group.items.length === 0
+   148	                ? (
+   149	                  <div role="status" aria-label={t('loading')} data-source={group.source}>
+   150	                    <div className={css.skeletonRow}><span className={css.skeletonBar} style={{ width: '32%' }} /></div>
+   151	                    <div className={css.skeletonRow}><span className={css.skeletonBar} style={{ width: '48%' }} /></div>
+   152	                  </div>
+   153	                )
+   154	                : group.items.map((item, index) => {
+   155	                  const active = highlight !== null && highlight.source === group.source && highlight.index === index
+   156	                  return (
+   157	                    <Fragment key={optionId(group.source, index)}>
+   158	                      {item.section !== undefined && item.section !== group.items[index - 1]?.section
+   159	                        ? <div className={css.sectionTitle} role="presentation">{item.section}</div>
+   160	                        : null}
+   161	                      <button
+   162	                        id={optionId(group.source, index)}
+   163	                        type="button"
+   164	                        role="option"
+   165	                        aria-selected={active}
+   166	                        className={clsx(css.item, active && css.active)}
+   167	                        // mousedown, not click: the textarea keeps focus (combobox
+   168	                        // pattern) — preventing default stops the focus steal, and the
+   169	                        // pick runs before any blur-driven teardown.
+   170	                        onMouseDown={(ev) => {
+--- ui-model-selection client/index.ts ---
+   115	export function apply(ctx: ClientContext): void {
+   116	  ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'ui-model-selection: dictionaries')
+   117	
+   118	  // Non-slot faces (the command description, the popup option builder) read
+   119	  // through the bound translate; the seat component reads the standard seat.
+   120	  const t = ctx.locale.bind(NS)
+   121	
+   122	  ctx.plugin(ModelDirectoryResolver)
+   123	
+   124	  // Entry 1: the /model popupSelect over the shared directory.
+   125	  ctx.inject(['commandUi', 'modelDirectories'], (scope: ClientContext) => {
+   126	    const command = scope.get('commandUi') as CommandUiContract
+   127	    const models = scope.modelDirectories
+   128	    const sessions = scope.sessions
+   129	    scope.effect(() => command.register({
+   130	      name: 'model',
+   131	      label: () => t('command.label'),
+   132	      description: () => t('command.description'),
+   133	      icon: IconDataOutlineRegular,
+   134	      available: session => sessions.subagentAddress(session.sessionId) === undefined,
+   135	      ui: {
+   136	        kind: 'popupSelect',
+   137	        searchLabels: () => ({
+   138	          placeholder: t('search.placeholder'),
+   139	          empty: t('empty.models'),
+   140	          noResults: t('search.empty'),
+   141	        }),
+   142	        options: async (session) => {
+   143	          if (sessions.subagentAddress(session.sessionId) !== undefined) {
+   144	            throw new Error('model selection is unavailable for addressed subagent sessions')
+   145	          }
+   146	          return optionsOf(await models.directoryFor(session.sessionId).load(), t)
+   147	        },
+   148	        onSelect: async (option, session) => {
+   149	          if (sessions.subagentAddress(session.sessionId) !== undefined) {
+   150	            throw new Error('model selection is unavailable for addressed subagent sessions')
+   151	          }
+   152	          const directory = models.directoryFor(session.sessionId)
+   153	          const selection = selectionOf(directory.store.getSnapshot(), option.id)
+   154	          if (selection === undefined) {
+   155	            throw new Error('this provider\'s catalog failed to load — pick a model from a loaded group')
+   156	          }
+   157	          const result = await directory.select(selection)
+   158	          if (!result.ok) {
+   159	            if (result.error.code === 'session/writer-held') throw new Error(t('error.sessionInUse'))
+   160	            throw result.error
+   161	          }
+   162	        },
+   163	      },
+   164	    }), 'ui-model-selection: /model contribution')
+   165	  })
+   166	
+   167	  // Entry 2: the composer's named model seat over the SAME directory.
+   168	  ctx.inject(['slots', 'modelDirectories'], (scope: ClientContext) => {
+   169	    const models = scope.modelDirectories
+   170	    const sessions = scope.sessions
+   171	    scope.slots.inject('conversation.input.model', () => scope.slots.register({
+   172	      name: 'conversation.input.model',
+   173	      locale: NS,
+   174	      children: {
+   175	        'conversation.input.model.label': { kind: 'single', scope: 'session', inline: true },
+   176	        'conversation.input.model.options': { kind: 'list', scope: 'session' },
+   177	        'conversation.input.model.pane': { kind: 'keyed', scope: 'session' },
+   178	      },
+   179	      inject: (sessionId): ModelSelectInjected => {
+   180	        const directory = models.directoryFor(sessionId)
+   181	        const available = sessions.subagentAddress(sessionId) === undefined
+   182	        return {
+   183	          available,
+   184	          directory: directory.store,
+   185	          load: () => {
+--- ui-permission-presets client/index.ts ---
+   175	  }, PermissionRow))
+   176	
+   177	  ctx.slots.inject('conversation.input.permission', () => ctx.slots.register({
+   178	    name: 'conversation.input.permission',
+   179	    locale: PERMISSION_ACCESS_NS,
+   180	    inject: (sessionId: SessionId): PermissionSelectInjected => ({
+   181	      hooks: { permissionCatalog: catalog.store },
+   182	      select: preset => submit(sessionId, preset),
+   183	    }),
+   184	  }, PermissionSelect))
+   185	
+   186	  ctx.effect(() => command.decorate({
+   187	    name: 'permission',
+   188	    // The Session's current value alone decides availability. A missing catalog
+   189	    // surfaces through `options()`, which keeps the picker's own retry entry
+   190	    // reachable after a failed read instead of hiding the command.
+   191	    available: session => selectionOf(sessionFor(session)) !== undefined,
+   192	    ui: {
+   193	      kind: 'popupSelect',
+   194	      options: async (session) => {
+   195	        const selection = selectionOf(sessionFor(session))
+   196	        if (selection === undefined) throw new Error('permission presets are not available on this host')
+   197	        return optionsOf(await catalog.load(), selection.currentValue, t)
+   198	      },
+   199	      onSelect: (option, session) => submit(session.sessionId, option.id).then(() => undefined),
+   200	    },
+   201	  }), 'ui-permission: /permission decoration')
+   202	}
+--- ui-input-trigger MenuView.tsx ---
+   125	            ))}
+   126	          </nav>
+   127	        )
+   128	      })}
+   129	      <div
+   130	        ref={viewportRef}
+   131	        className={css.viewport}
+   132	        role="listbox"
+   133	        aria-label={t('suggestions.aria')}
+   134	        aria-activedescendant={highlight !== null ? optionId(highlight.source, highlight.index) : undefined}
+   135	        onScroll={updateOverflowHint}
+   136	      >
+   137	        {state.groups.map(group => (group.status === 'ready' && group.items.length === 0)
+   138	          ? null
+   139	          : (
+   140	            <Fragment key={group.source}>
+   141	              {/* Source names key the dictionary open-endedly: the lookup chain
+   142	                  returns an unknown key verbatim, so an unregistered source
+   143	                  shows its raw name — hence the cast past the typed key union. */}
+   144	              {group.showGroupTitle === false || group.items.some(item => item.section !== undefined)
+   145	                ? null
+   146	                : <div className={css.groupTitle} role="presentation" data-source={group.source}>{t(group.source as MenuKey)}</div>}
+   147	              {group.status === 'pending' && group.items.length === 0
+   148	                ? (
+   149	                  <div role="status" aria-label={t('loading')} data-source={group.source}>
+   150	                    <div className={css.skeletonRow}><span className={css.skeletonBar} style={{ width: '32%' }} /></div>
+   151	                    <div className={css.skeletonRow}><span className={css.skeletonBar} style={{ width: '48%' }} /></div>
+   152	                  </div>
+   153	                )
+   154	                : group.items.map((item, index) => {
+   155	                  const active = highlight !== null && highlight.source === group.source && highlight.index === index
+   156	                  return (
+   157	                    <Fragment key={optionId(group.source, index)}>
+   158	                      {item.section !== undefined && item.section !== group.items[index - 1]?.section
+   159	                        ? <div className={css.sectionTitle} role="presentation">{item.section}</div>
+   160	                        : null}
+   161	                      <button
+   162	                        id={optionId(group.source, index)}
+   163	                        type="button"
+   164	                        role="option"
+   165	                        aria-selected={active}
+   166	                        className={clsx(css.item, active && css.active)}
+   167	                        // mousedown, not click: the textarea keeps focus (combobox
+   168	                        // pattern) — preventing default stops the focus steal, and the
+   169	                        // pick runs before any blur-driven teardown.
+   170	                        onMouseDown={(ev) => {
+--- ui-input-trigger core/menu.ts 90-145 ---
+    90	 * @param state - Current menu state.
+    91	 * @param ev - Menu event.
+    92	 * @returns Next state; the same reference when stale or a no-op.
+    93	 */
+    94	export const menuReduce: MenuReduce = (state, ev) => {
+    95	  switch (ev.type) {
+    96	    case 'hit': {
+    97	      if (ev.hit === null) return closed(state)
+    98	      return {
+    99	        open: true,
+   100	        hit: ev.hit,
+   101	        generation: state.generation + 1,
+   102	        // Items and highlight survive the refinement (stale-while-revalidate):
+   103	        // the previous query's candidates stay rendered with the highlight
+   104	        // parked where it was while the new fetch runs, and the settled
+   105	        // generation replaces the items and revalidates the highlight
+   106	        // wholesale. Pending status still fences picks off the stale rows.
+   107	        groups: state.groups.map(g => ({ ...g, status: 'pending' })),
+   108	        highlight: state.highlight,
+   109	      }
+   110	    }
+   111	    case 'source-settled': {
+   112	      if (!state.open || ev.generation !== state.generation) return state
+   113	      const idx = state.groups.findIndex(g => g.source === ev.source)
+   114	      if (idx < 0) return state
+   115	      const items: readonly InputTriggerCandidate[] = ev.items ?? []
+   116	      const groups = state.groups.map((g, i) =>
+   117	        i === idx ? { ...g, status: 'ready' as const, items } : g)
+   118	      if (allReadyEmpty(groups)) return closed(state)
+   119	      const highlight = validHighlight(state.highlight, groups) ?? firstHighlight(groups)
+   120	      return { ...state, groups, highlight }
+   121	    }
+   122	    case 'source-failed': {
+   123	      if (!state.open || ev.generation !== state.generation) return state
+   124	      if (!state.groups.some(g => g.source === ev.source)) return state
+   125	      const groups = state.groups.filter(g => g.source !== ev.source)
+   126	      if (groups.length === 0 || allReadyEmpty(groups)) return closed(state)
+   127	      const highlight = validHighlight(state.highlight, groups) ?? firstHighlight(groups)
+   128	      return { ...state, groups, highlight }
+   129	    }
+   130	    case 'move': {
+   131	      if (!state.open) return state
+   132	      const pos = positions(state.groups)
+   133	      if (pos.length === 0) return state
+   134	      const hl = state.highlight
+   135	      const at = hl ? pos.findIndex(p => p.source === hl.source && p.index === hl.index) : -1
+   136	      const next = pos[at < 0
+   137	        ? (ev.dir === 1 ? 0 : pos.length - 1)
+   138	        : (at + ev.dir + pos.length) % pos.length]
+   139	      if (next === undefined) return state
+   140	      if (hl && next.source === hl.source && next.index === hl.index) return state
+   141	      return { ...state, highlight: next }
+   142	    }
+   143	    case 'hover': {
+   144	      if (!state.open) return state
+   145	      const target = validHighlight({ source: ev.source, index: ev.index }, state.groups)
+--- ui-commands popup.ts ---
+    85	}
+    86	
+    87	const CLOSED: PopupState = {
+    88	  open: false, command: null, status: 'pending', options: [], search: '', searchLabels: null, active: 0,
+    89	  submitting: false, confirming: null, acknowledged: false, error: null,
+    90	}
+    91	
+    92	/**
+    93	 * Filter and rank rows within each group: labels match fuzzily, details as substrings.
+    94	 * Blank search keeps every row; groups keep their order.
+    95	 * @param options - the loaded rows.
+    96	 * @param search - the shell's search text.
+    97	 * @returns the original option objects in the order shown and used for selection.
+    98	 */
+    99	export function filterOptions(options: readonly SelectOption[], search: string): readonly SelectOption[] {
+   100	  return groupOptions(options).flatMap(group =>
+   101	    new TextSearchIndex(group.rows, option => ({ fuzzy: [option.label], substring: [option.detail] })).search(search))
+   102	}
+   103	
+   104	/**
+   105	 * Highlight index for a freshly loaded row list: the row marked as the current
+   106	 * value when the live search still shows it, else the top row. Opening parks
+   107	 * the highlight on the value the session already uses, so an accept gesture
+   108	 * made without looking confirms that value instead of the topmost row.
+   109	 * @param options - the loaded rows.
+   110	 * @param search - the shell's live filter text (non-empty after a retry).
+   111	 * @returns index into the filtered rows.
+   112	 */
+   113	function currentIndex(options: readonly SelectOption[], search: string): number {
+   114	  const at = filterOptions(options, search).findIndex(option => option.active === true)
+   115	  return at === -1 ? 0 : at
+   116	}
+   117	
+   118	/** One open shell's bindings (spec + open-time context + segment snapshot + options-fetch abort). */
+   119	interface OpenBinding<TCtx> {
+   120	  readonly command: string
+   121	  readonly spec: PopupSpec<TCtx>
+   122	  readonly context: TCtx
+   123	  readonly segment: TokenSegment
+   124	  readonly abort: AbortController
+   125	}
+   126	
+   127	/** The shell's error-strip line for a settlement failure. */
+   128	function errorText(error: unknown): string {
+   129	  return error instanceof Error ? error.message : String(error)
+   130	}
+   131	
+   132	/**
+   133	 * Headless controller of one session's popupSelect shell. Late settlements
+   134	 * lose their write rights through binding identity: dismiss/dispose/reopen
+   135	 * swap the binding, so a settling options fetch or onSelect that no longer
+   136	 * matches writes nothing and consumes nothing.
+   137	 */
+   138	export class PopupSelectController<TCtx = unknown> {
+   139	  /** Shell state store (the overlay component subscribes here). */
+   140	  readonly state: SnapshotStore<PopupState> = createSnapshotStore<PopupState>(CLOSED)
+   141	  private binding: OpenBinding<TCtx> | null = null
+   142	
+   143	  /**
+   144	   * @param deps - session-wiring callbacks (token consumption + composer focus).
+   145	   */
+   146	  constructor(private readonly deps: PopupSelectDeps) {}
+   147	
+   148	  /**
+   149	   * Open the shell for one command: publish pending state and fetch options
+   150	   * once through the business spec. A reopen supersedes the previous shell
+   151	   * (its options fetch is aborted, its late settlements are dropped).
+   152	   * @param command - command name the shell serves.
+   153	   * @param spec - the registered popupSelect spec.
+   154	   * @param context - open-time context snapshot, handed verbatim to options/onSelect.
+   155	   * @param segment - open-time token segment snapshot for post-select consumption.
+   156	   */
+   157	  open(command: string, spec: PopupSpec<TCtx>, context: TCtx, segment: TokenSegment): void {
+   158	    const searchLabels = spec.searchLabels?.() ?? null
+   159	    this.binding?.abort.abort()
+   160	    const binding: OpenBinding<TCtx> = { command, spec, context, segment, abort: new AbortController() }
+   161	    this.binding = binding
+   162	    this.state.set({ ...CLOSED, open: true, command, searchLabels })
+   163	    this.load(binding)
+   164	  }
+   165	
+   166	  /** Run the one options fetch of a binding; settlement rights die with the binding. */
+   167	  private load(binding: OpenBinding<TCtx>): void {
+   168	    binding.spec.options(binding.context, binding.abort.signal).then(
+   169	      (options) => {
+   170	        if (this.binding !== binding) return
+   171	        const current = this.state.getSnapshot()
+   172	        this.state.set({ ...current, status: 'ready', options, active: currentIndex(options, current.search), error: null })
+   173	      },
+   174	      (error: unknown) => {
+   175	        if (this.binding !== binding) return
+   176	        console.error(`[ui-commands] popupSelect options failed for /${binding.command}:`, error)
+   177	        this.state.set({ ...this.state.getSnapshot(), status: 'failed', options: [], active: 0, error: errorText(error) })
+   178	      },
+   179	    )
+   180	  }
+--- text-search oracle ---
+   165	}
+   166	
+   167	/** Whether every character of `term` occurs in `text` in order; a cheap filter before fuzzysort. */
+   168	function inOrder(term: string, text: string): boolean {
+   169	  let at = 0
+   170	  for (const char of term) {
+   171	    at = text.indexOf(char, at)
+   172	    if (at === -1) return false
+   173	    at += char.length
+   174	  }
+   175	  return true
+   176	}
+   177	
+   178	/**
+   179	 * The best fuzzysort score of a term over the subsequences of `name` that start at a word start.
+   180	 * fuzzysort reports one alignment per target, so each word start whose character equals the term's
+   181	 * first character is tried as its own target.
+   182	 */
+   183	function fuzzyNameScore(term: Term, name: PreparedName): number | undefined {
+   184	  if (!inOrder(term.folded, name.folded)) return undefined
+   185	  if (name.starts === undefined) {
+   186	    const starts: number[] = []
+   187	    let index = 0
+   188	    for (const char of name.stripped) {
+   189	      if (wordStart(name.stripped, index)) starts.push(index)
+   190	      index += char.length
+   191	    }
+   192	    name.starts = starts
+   193	  }
+   194	  const first = codePointAt(term.stripped, 0).toLowerCase()
+   195	  let best: number | undefined
+   196	  for (const start of name.starts) {
+   197	    if (codePointAt(name.stripped, start).toLowerCase() !== first) continue
+   198	    let tail = name.tails.get(start)
+   199	    if (tail === undefined) {
+   200	      // An uncached target: fuzzysort's own target cache would grow with every distinct name for the process lifetime.
+   201	      tail = fuzzysort.prepare(name.stripped.slice(start))
+   202	      name.tails.set(start, tail)
+   203	    }
+   204	    const result = fuzzysort.single(term.stripped, tail)
+   205	    if (result !== null && wordStart(name.stripped, start + (result.indexes[0] as number))) {
+   206	      best = best === undefined ? result.score : Math.max(best, result.score)
+   207	    }
+   208	  }
+   209	  return best
+   210	}
+   211	
+   212	/** The best score of one term over one item's keys, or undefined when no key matches. */
+   213	function termScore(term: Term, keys: PreparedKeys): number | undefined {
+   214	  let best: number | undefined
+   215	  const take = (score: number): void => { best = best === undefined ? score : Math.max(best, score) }
+   216	  for (const name of keys.fuzzy) {
+   217	    const at = name.folded.indexOf(term.folded)
+   218	    if (at === 0) take(FUZZY_PREFIX)
+   219	    else if (at > 0) take(FUZZY_SUBSTRING)
+   220	    else {
+   221	      const score = fuzzyNameScore(term, name)
+   222	      // A fuzzysort score of 1 is reserved for exact matches, which the prefix tier already took.
+   223	      if (score !== undefined) take(FUZZY_SUBSEQUENCE + Math.min(score, 0.99))
+   224	    }
+   225	  }
+   226	  for (const text of keys.substring) {
+   227	    if (text.includes(term.folded)) take(SUBSTRING)
+   228	  }
+   229	  return best
+   230	}
+   231	
+   232	/**
+   233	 * Search index over one list. The constructor prepares every key of every
+   234	 * item; {@link TextSearchIndex.search} then answers queries without
+   235	 * re-reading the items or their keys. An index holds its list by reference and

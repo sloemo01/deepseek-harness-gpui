@@ -1,0 +1,10 @@
+    25	/// Host-facing operations requested by the picker.
+    26	#[derive(Clone, Debug, PartialEq, Eq)]
+    27	pub enum ModelPickerEvent {
+    28	    /// The menu opened and needs the current catalog generation.
+    29	    Open,
+    30	    /// Retry the catalog load after a load failure.
+    31	    RetryLoad,
+    32	    /// Submit one complete selection.
+    33	    Select(ModelSelection),
+    34	}

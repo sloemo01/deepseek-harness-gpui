@@ -1,0 +1,31 @@
+--- rust/crates/client/ui-conversation/src/units/u119c/layout.rs 56,85p
+    56	/// Resolve the width axis. `user_width` is the explicit interactive width owned
+    57	/// by the drag handles; absent it follows `clamp(680px, column * 0.64, 880px)`.
+    58	pub fn conversation_width_axis(
+    59	    column_width: f32,
+    60	    user_width: Option<f32>,
+    61	    embedded: bool,
+    62	) -> ConversationWidthAxis {
+    63	    if embedded {
+    64	        let content_width = (column_width - 32.0)
+    65	            .min(dsh_ui_prelude::metrics::conversation::CHAT_CONTENT_MAX)
+    66	            .max(0.0);
+    67	        return ConversationWidthAxis {
+    68	            content_width,
+    69	            composer_card_max_width: (column_width - 16.0).min(912.0).max(0.0),
+    70	            side_clearance: conversation_root_css::EMBEDDED_SIDE_CLEARANCE,
+    71	            dock_inset: conversation_root_css::COMPOSER_DOCK_INSET,
+    72	        };
+    73	    }
+    74	    let side_clearance = dsh_ui_prelude::metrics::composer::SIDE_CLEARANCE;
+    75	    // `ConversationWidthControls.resolveContentWidth`: adaptive width is
+    76	    // clamp(680px, column * 0.64, 880px); an explicit preference has a 640px
+    77	    // floor and a column - 176px ceiling. Neither is additionally clamped by
+    78	    // the composer side clearance.
+    79	    let content_width = crate::units::u117c::resolve_content_width(column_width, user_width);
+    80	    ConversationWidthAxis {
+    81	        content_width,
+    82	        composer_card_max_width: content_width + 32.0,
+    83	        side_clearance,
+    84	        dock_inset: conversation_root_css::COMPOSER_DOCK_INSET,
+    85	    }

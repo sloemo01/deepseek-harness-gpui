@@ -1,0 +1,15 @@
+  1398	    /// Resolve this adapter's key reference through the composing host's
+  1399	    /// credential service before falling back to the process environment.
+  1400	    pub fn with_api_key_resolver(mut self, resolver: Arc<dyn ModelApiKeyResolver>) -> Self {
+  1401	        self.api_key_resolver = Some(resolver);
+  1402	        self
+  1403	    }
+  1404	
+  1405	    /// The validated NVIDIA NIM fast-model route used by the end-to-end smoke.
+  1406	    pub fn nvidia_nim() -> Self {
+  1407	        Self::new(
+  1408	            "nvidia-nim",
+  1409	            "https://integrate.api.nvidia.com/v1",
+  1410	            "NVIDIA_NIM_API_KEY",
+  1411	        )
+  1412	    }

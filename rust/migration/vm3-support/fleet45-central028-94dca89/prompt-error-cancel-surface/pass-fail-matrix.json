@@ -1,0 +1,72 @@
+{
+  "lane": "prompt-error-cancel-surface",
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "generated_at": "2026-11-29T06:06:15.693849Z",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "checks": [
+    {
+      "id": "static.object.cancel_failure_prompt_error",
+      "status": "pass",
+      "oracle_ref": "packages/api/session-controller/src/client/sessions/session.ts:378-388",
+      "candidate_ref": "rust/crates/api/session-controller/src/units/u003/session.rs:608-632",
+      "finding": "session.cancel routes session vs subagent interrupt correctly and stores prompt_error op=Stop with mark_dirty on business failure."
+    },
+    {
+      "id": "static.apps.consume_prompt_error",
+      "status": "fail",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:71,123-141",
+      "candidate_ref": "rust/apps/dsh-gpui and rust/apps: zero prompt_error/PromptError/promptError hits at candidate",
+      "finding": "The GPUI application never reads Session.snapshot().prompt_error and never invokes PromptErrorToastMachine/prompt_error_text."
+    },
+    {
+      "id": "static.composer_toast_wiring",
+      "status": "fail",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:437-447",
+      "candidate_ref": "rust/apps/dsh-gpui/src/main.rs:19048-19049",
+      "finding": "Production InputBarFacts hardcodes notice: None and toast: None, so the composer surface cannot render a promptError toast."
+    },
+    {
+      "id": "static.transient_toast_lifecycle",
+      "status": "fail-latent",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:105-114,437-447; input-bar.client.spec.tsx:2123-2134",
+      "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:874-891",
+      "finding": "Even if facts.toast were supplied, the native renderer is a static row; the file has no timer/fade/dismiss logic matching the oracle fading Toast. This is latent behind the primary unwiring."
+    },
+    {
+      "id": "static.cancel_failure_transcript_routing",
+      "status": "fail",
+      "oracle_ref": "packages/client/ui-conversation/src/client/apply.ts:262-265",
+      "candidate_ref": "rust/apps/dsh-gpui/src/main.rs:13521-13530 and 19945-19950",
+      "finding": "Cancel failure is written to runtime.error and appended as permanent transcript Row::Error rather than swallowed after promptError publication."
+    },
+    {
+      "id": "static.failure_copy",
+      "status": "fail",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:138-140 expects message (code)",
+      "candidate_ref": "rust/crates/api/session-controller/src/units/u003/wire.rs:126-129 plus rust/apps/dsh-gpui/src/main.rs:13524",
+      "finding": "The actual transcript path uses Display formatting code: message; the correct message (code) helper exists only in dead ui-conversation prompt_error.rs code."
+    },
+    {
+      "id": "static.fleet44_relevant_routing_diff",
+      "status": "unchanged",
+      "oracle_ref": "n/a",
+      "candidate_ref": "focused git diff 2675a9da...94dca891",
+      "finding": "main.rs gained 166 unrelated lines, but the focused diff for toast: None, session.cancel failure, runtime.error assignment, and Row::Error routing is empty; session.rs and prompt_error.rs have no diff."
+    },
+    {
+      "id": "runtime.binary_manifest_freshness",
+      "status": "pass",
+      "oracle_ref": "n/a",
+      "candidate_ref": "/Users/devin/dsh-fleet45-runtime/build-manifest.json",
+      "finding": "Manifest candidate/validation head exactly matches candidate; dsh and dsh-gpui sha256 and sizes match manifest."
+    },
+    {
+      "id": "runtime.cancel_failure_surface",
+      "status": "not-run-runtime-contended",
+      "oracle_ref": "n/a",
+      "candidate_ref": "runtime/timestamps.log",
+      "finding": "No app process was launched: the serialized runtime lock remained owned by other active fleet lanes, and this lane terminated its non-stealing waiter before acquisition. Static exact-source routing is decisive, so validation status is fail rather than blocked."
+    }
+  ],
+  "updated_at": "2026-11-29T06:10:21.221693Z"
+}

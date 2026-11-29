@@ -1,0 +1,32 @@
+rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+  fleet44=ca9b7a77cb27575a27cdd26b74c90b13cd96a624
+  fleet45=ca9b7a77cb27575a27cdd26b74c90b13cd96a624
+  drift=unchanged
+rust/crates/boot/plugin-manager/src/units/u094c/operations.rs
+  fleet44=94efb3b0be6838b8f2c71b5044457ddeb0f8281a
+  fleet45=94efb3b0be6838b8f2c71b5044457ddeb0f8281a
+  drift=unchanged
+rust/crates/boot/plugin-manager/src/units/u094a/git_transport.rs
+  fleet44=1f58e2980ad56c53ce987552bc374f3305bdc893
+  fleet45=1f58e2980ad56c53ce987552bc374f3305bdc893
+  drift=unchanged
+rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+  fleet44=84ce09db5fc945a2b1f76dc2b488202d5a201e1b
+  fleet45=84ce09db5fc945a2b1f76dc2b488202d5a201e1b
+  drift=unchanged
+rust/apps/dsh-gpui/src/plugin_manager.rs
+  fleet44=2f301594083bf5a7f2383d487c3600edc34eb4c5
+  fleet45=59cd755d54f12114a29d011bae5f875b798e375f
+  drift=changed
+rust/apps/dsh-gpui/Cargo.toml
+  fleet44=33f14469640c741161c880091d5c89e26f71bf73
+  fleet45=b96c450b7e37b5e1591de67d295d5a7fc9814134
+  drift=changed
+rust/crates/client/ui-plugin-manager/src/units/u151a/page_view.rs
+  fleet44=424b687ab5887d14359cee33571918fda799c6e2
+  fleet45=34e2d6976f9a1eff8e5de3d2290be5474e7495a6
+  drift=changed
+rust/crates/client/ui-plugin-market/src/units/u157a/view.rs
+  fleet44=22867ed4a897d10c5e7a9803e76d1c14ee953534
+  fleet45=279072bf72a5f84caa4cbcc236c30bc5c24d0be3
+  drift=changed

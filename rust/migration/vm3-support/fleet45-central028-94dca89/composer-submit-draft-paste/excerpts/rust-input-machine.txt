@@ -1,0 +1,78 @@
+--- rust/crates/client/ui-core/src/composer/input_machine.rs:473-516 @ 94dca89161d346718661593dcac0d0b06be36273 ---
+473:     ) -> Vec<InputEffect> {
+474:         if matches!(
+475:             self.phase,
+476:             InputPhase::Adjudicating | InputPhase::Submitting | InputPhase::Sending
+477:         ) {
+478:             return Vec::new();
+479:         }
+480:         if self.phase == InputPhase::Claimed && self.claim.is_some() {
+481:             let claim = self.claim.clone().expect("claim checked above");
+482:             let attempt = self.begin_attempt(
+483:                 mode,
+484:                 draft.clone(),
+485:                 occurrences,
+486:                 quotes,
+487:                 attachment_ids,
+488:                 submission,
+489:             );
+490:             self.phase = InputPhase::Submitting;
+491:             return vec![InputEffect::BeginSubmit {
+492:                 attempt,
+493:                 args: args_after(&draft, &claim.token),
+494:                 claim,
+495:             }];
+496:         }
+497:         let trimmed = draft.trim();
+498:         if trimmed.is_empty() && attachment_ids.is_empty() && !allow_empty {
+499:             return Vec::new();
+500:         }
+501:         let attempt = self.begin_attempt(
+502:             mode,
+503:             draft.clone(),
+504:             occurrences,
+505:             quotes,
+506:             attachment_ids,
+507:             submission,
+508:         );
+509:         if trimmed.starts_with('/') {
+510:             self.phase = InputPhase::Adjudicating;
+511:             return vec![InputEffect::Adjudicate { attempt, draft }];
+512:         }
+513:         self.send(&attempt)
+514:     }
+515: 
+516:     fn on_adjudicated(
+--- rust/crates/client/ui-core/src/composer/input_machine.rs:638-669 @ 94dca89161d346718661593dcac0d0b06be36273 ---
+638:     ) -> Vec<InputEffect> {
+639:         if self.phase != InputPhase::Sending
+640:             || self
+641:                 .inflight
+642:                 .as_ref()
+643:                 .is_none_or(|flight| flight.attempt.seq != attempt.seq)
+644:         {
+645:             return Vec::new();
+646:         }
+647:         self.inflight = None;
+648:         self.phase = InputPhase::Plain;
+649:         let mut effects = if ok {
+650:             vec![InputEffect::CommitDraft {
+651:                 retain_suffix_of: None,
+652:             }]
+653:         } else {
+654:             Vec::new()
+655:         };
+656:         if let Some(text) =
+657:             message.or_else(|| outcome.as_ref().and_then(|outcome| outcome.text.clone()))
+658:         {
+659:             effects.push(InputEffect::Notice {
+660:                 level: if ok
+661:                     && outcome
+662:                         .as_ref()
+663:                         .is_none_or(|outcome| outcome.kind != SubmitOutcomeKind::Error)
+664:                 {
+665:                     NoticeLevel::Info
+666:                 } else {
+667:                     NoticeLevel::Error
+668:                 },
+669:                 text,

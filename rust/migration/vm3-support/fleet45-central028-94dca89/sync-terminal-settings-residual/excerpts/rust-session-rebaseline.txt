@@ -1,0 +1,8 @@
+  1295	    fn publish_assistant_entry(self: &Arc<Self>, result: ClientAssistantStreamResult) {
+  1296	        match result {
+  1297	            ClientAssistantStreamResult::Rebaseline => {
+  1298	                let stream = self.lock().events.clone();
+  1299	                if let Some(stream) = stream {
+  1300	                    stream.restart();
+  1301	                }
+  1302	            }

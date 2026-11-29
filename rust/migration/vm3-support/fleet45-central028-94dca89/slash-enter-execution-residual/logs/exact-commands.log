@@ -1,0 +1,45 @@
+# Exact commands used by fleet45 slash-enter-execution-residual
+# All source evidence was read-only. No cargo build, dependency install, branch switch, commit, push, or product edit.
+
+mkdir -p "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/slash-enter-execution-residual"
+ls -la /Users/devin/dsh-fleet45-runtime/build-manifest.json
+cat /Users/devin/dsh-fleet45-runtime/build-manifest.json
+find /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d -maxdepth 3 -type f \( -name 'result.json' -o -name 'evidence.md' \) | grep -i -E 'slash|enter|execution'
+cat "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/slash-enter-execution-residual/result.json"
+sed -n '1,240p' "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/slash-enter-execution-residual/evidence.md"
+ls -la /Users/devin/dsh-fleet45-runtime
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e 94dca89161d346718661593dcac0d0b06be36273^{commit}
+cd /Users/devin/repos/deepseek-harness-gpui && git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs | grep -n -E 'fn execute_claimed_command|fn execute_command_line|fn handle_command_menu_key|fn command_menu_open|enter_claimed|sync_composer_claim|detect_trigger|command_catalog|commands/list|command_menu_candidates'
+cd /Users/devin/repos/deepseek-harness-gpui && git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '12120,12540p'
+cd /Users/devin/repos/deepseek-harness-gpui && git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '13090,13160p'
+cd /Users/devin/repos/deepseek-harness-gpui && git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '18780,19230p'
+cd /Users/devin/repos/deepseek-harness-gpui && git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs | nl -ba | sed -n '450,535p'
+cd /Users/devin/repos/deepseek-harness-gpui && git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/ui-prelude/src/composer_view.rs | nl -ba | sed -n '120,345p'
+cd /Users/devin/repos/deepseek-harness-gpui && git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs | nl -ba | sed -n '590,870p'
+cd /Users/devin/repos/deepseek-harness-gpui && git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/api/session-controller/src/units/u003/session.rs | nl -ba | sed -n '635,670p'
+cd /Users/devin/repos/deepseek-harness && git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-commands/src/client/service.ts | nl -ba | sed -n '300,485p'
+cd /Users/devin/repos/deepseek-harness && git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-input-trigger/src/client/controller.ts | nl -ba | sed -n '250,325p'
+cd /Users/devin/repos/deepseek-harness && git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-input-trigger/src/core/menu.ts | nl -ba | sed -n '1,140p'
+cd /Users/devin/repos/deepseek-harness && git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/input/editor/keymap.ts | nl -ba | sed -n '300,350p'
+cd /Users/devin/repos/deepseek-harness && git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/input/facade.ts | nl -ba | sed -n '85,270p'
+cd /Users/devin/repos/deepseek-harness && git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/input/machine.ts | nl -ba | sed -n '130,210p'
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/slash-enter-execution-residual/collect_static.py
+cd /Users/devin/repos/deepseek-harness-gpui && git diff --unified=3 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs rust/crates/ui-prelude/src/composer_view.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/crates/api/session-controller/src/units/u003/session.rs
+python3 - <<'PY'
+# hashed /Users/devin/dsh-fleet45-runtime/dsh and dsh-gpui with hashlib.sha256,
+# compared size and mtime against /Users/devin/dsh-fleet45-runtime/build-manifest.json,
+# and wrote logs/binary-verification.json
+PY
+ps -axo pid,ppid,etime,command | grep -E 'dsh45|dsh-gpui|commands-goal-plan|fleet45' | grep -v grep
+cat /tmp/dsh45-runtime-lock/owner 2>/dev/null || echo lock-free
+# Runtime launch command was intentionally not run: the mkdir lock was never acquired by this lane.
+# Additional exact excerpt regeneration after D4 transaction analysis:
+cd /Users/devin/repos/deepseek-harness-gpui && for spec in '4840:4905' '12120:12540' '13090:13160' '13340:13495' '13535:13595' '18639:18860' '18860:19170'; do s=${spec%%:*}; e=${spec#*:}; echo "===== rust/apps/dsh-gpui/src/main.rs:$s-$e ====="; git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n "${s},${e}p"; done > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/slash-enter-execution-residual/candidate-main-excerpts.txt
+cd /Users/devin/repos/deepseek-harness && git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/input/machine.ts | nl -ba | sed -n '1,25p'
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/slash-enter-execution-residual/collect_static.py
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/slash-enter-execution-residual/result.json >/dev/null
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/slash-enter-execution-residual/pass-fail-matrix.json >/dev/null
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/slash-enter-execution-residual/static-analysis.json >/dev/null
+git -C /Users/devin/repos/deepseek-harness-gpui status --short
+git -C /Users/devin/repos/deepseek-harness status --short

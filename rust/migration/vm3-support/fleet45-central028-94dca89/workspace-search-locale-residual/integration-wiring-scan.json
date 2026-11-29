@@ -1,0 +1,16 @@
+{
+  "checks": {
+    "controller_has_state_mutators": true,
+    "host_calls_set_directory_state": false,
+    "host_calls_set_search_failure": false,
+    "host_calls_set_search_incomplete": false,
+    "host_calls_set_search_omissions": false,
+    "host_calls_set_search_pending": false,
+    "host_subscription_handles_retrysearch": false,
+    "main_merges_scan_truncated_only": true,
+    "main_renders_workspace_error_raw": true,
+    "view_has_retry_event": true
+  },
+  "exact_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "interpretation": "All host_* false values mean integrated shell never populates the corresponding view/controller state; view support alone is unreachable. RetrySearch is emitted in view.rs but no main.rs subscription arm handles it."
+}

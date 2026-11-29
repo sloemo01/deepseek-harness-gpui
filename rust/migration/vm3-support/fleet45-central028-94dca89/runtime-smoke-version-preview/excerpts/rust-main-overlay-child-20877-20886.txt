@@ -1,0 +1,10 @@
+ 20877	        if let Some(mount) = &self.onboarding_mount {
+ 20878	            match mount {
+ 20879	                SettingsOnboardingMount::Welcome { entity, .. } => {
+ 20880	                    root = root.child(entity.clone());
+ 20881	                }
+ 20882	                SettingsOnboardingMount::DeepSeek { entity, .. } => {
+ 20883	                    root = root.child(entity.clone());
+ 20884	                }
+ 20885	            }
+ 20886	        }

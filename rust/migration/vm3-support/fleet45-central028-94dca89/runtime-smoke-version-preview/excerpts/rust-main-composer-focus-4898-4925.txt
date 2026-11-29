@@ -1,0 +1,28 @@
+  4898	                            return;
+  4899	                        }
+  4900	                    }
+  4901	                    this.submit_composer_admission(draft.clone(), *mode, cx);
+  4902	                }
+  4903	                InputBarEvent::SteerQueue => this.steer_composer_queue(cx),
+  4904	                InputBarEvent::UploadsHeld(text) => {
+  4905	                    let text = text.to_string();
+  4906	                    this.runtime.update(cx, |runtime, cx| {
+  4907	                        runtime.error = Some(text);
+  4908	                        cx.notify();
+  4909	                    });
+  4910	                }
+  4911	                InputBarEvent::Stop => this.stop_composer(cx),
+  4912	                InputBarEvent::RetryContinuation => this.retry_composer_continuation(cx),
+  4913	                InputBarEvent::ToggleCommandMenu => {
+  4914	                    let focus = this.composer.read(cx).editor().read(cx).focus_handle(cx);
+  4915	                    window.focus(&focus);
+  4916	                    this.toggle_composer_command_menu(cx);
+  4917	                }
+  4918	                InputBarEvent::CommandMenuKey(key) => {
+  4919	                    this.handle_command_menu_key(key, cx);
+  4920	                }
+  4921	                InputBarEvent::Escape(escape) => {
+  4922	                    let key_event = KeyDownEvent {
+  4923	                        keystroke: gpui::Keystroke {
+  4924	                            key: "escape".into(),
+  4925	                            key_char: None,

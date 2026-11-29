@@ -1,0 +1,13 @@
+Command: git grep -n -E "PopupSelectController|dispatch_menu_pick|popupSelect|popup_select" 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui rust/crates/client/ui-commands rust/crates/client/ui-conversation
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-commands/src/units/u144b/decision.rs:264:pub fn dispatch_menu_pick(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-commands/src/units/u144b/decision.rs:584:        match dispatch_menu_pick(&pick("custom"), &descriptors, &registry, |_| "ask".into()) {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-commands/src/units/u144b/decision.rs:591:        match dispatch_menu_pick(&pick("ask"), &descriptors, &registry, |_| {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-commands/src/units/u144b/decision.rs:601:        match dispatch_menu_pick(&pick("run"), &descriptors, &registry, |_| "run".into()) {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-commands/src/units/u144b/mod.rs:18:    builtin_command_name, command_candidates, dispatch_menu_pick, resolve_command,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-commands/src/units/u144b/mod.rs:268:pub struct PopupSelectController {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-commands/src/units/u144b/mod.rs:275:impl PopupSelectController {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-commands/src/units/u144b/mod.rs:786:            let mut controller = PopupSelectController::new(deps);
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-commands/src/units/u144b/mod.rs:833:            let mut controller = PopupSelectController::new(deps);
+
+Command: git grep -n -E "commands/change|agent-preset/selected|plugin-manager/changed|connection/reset|command_catalog\.remove|skill_catalog\.remove|command_catalog\.clear|skill_catalog\.clear" 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:3276:                            "event": "plugin-manager/changed",

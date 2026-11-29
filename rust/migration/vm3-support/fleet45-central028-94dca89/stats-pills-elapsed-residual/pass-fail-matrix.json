@@ -1,0 +1,194 @@
+{
+  "lane": "stats-pills-elapsed-residual",
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "generated_at": "2026-11-29T06:06:00.482935Z",
+  "rows": [
+    {
+      "surface": "exact locale copy keys",
+      "status": "pass",
+      "counted_defect": false,
+      "fleet44_overlap": "unchanged-pass",
+      "oracle_ref": "packages/client/ui-chat/src/client/locale.ts; packages/client/ui-conversation/src/client/locales.ts; packages/client/locale/src/locales/*.ts",
+      "rust_candidate_ref": "rust/crates/client/ui-core/src/locale/generated.rs",
+      "evidence": "mechanical_compare.json"
+    },
+    {
+      "surface": "compact duration 45230ms",
+      "status": "pass",
+      "counted_defect": false,
+      "fleet44_overlap": "unchanged-pass",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_candidate_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:280",
+      "evidence": "mechanical_compare.json"
+    },
+    {
+      "surface": "compact duration 162000ms",
+      "status": "pass",
+      "counted_defect": false,
+      "fleet44_overlap": "unchanged-pass",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_candidate_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:280",
+      "evidence": "mechanical_compare.json"
+    },
+    {
+      "surface": "compact duration 100000ms",
+      "status": "pass",
+      "counted_defect": false,
+      "fleet44_overlap": "unchanged-pass",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_candidate_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:280",
+      "evidence": "mechanical_compare.json"
+    },
+    {
+      "surface": "compact duration 62000ms",
+      "status": "pass",
+      "counted_defect": false,
+      "fleet44_overlap": "unchanged-pass",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_candidate_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:280",
+      "evidence": "mechanical_compare.json"
+    },
+    {
+      "surface": "compact duration 800ms",
+      "status": "pass",
+      "counted_defect": false,
+      "fleet44_overlap": "unchanged-pass",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_candidate_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:280",
+      "evidence": "mechanical_compare.json"
+    },
+    {
+      "surface": "cache-hit exact rounding matrix",
+      "status": "pass",
+      "counted_defect": false,
+      "fleet44_overlap": "unchanged-pass",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:215-236; packages/client/ui-chat/src/client/chat/token-format.ts:67-98",
+      "rust_candidate_ref": "rust/crates/client/ui-core/src/chat/format.rs:36-104",
+      "evidence": "mechanical_compare.json"
+    },
+    {
+      "surface": "production fallback selection",
+      "status": "pass",
+      "counted_defect": false,
+      "fleet44_overlap": "confirmed",
+      "oracle_ref": "",
+      "rust_candidate_ref": "rust/apps/dsh-gpui/src/main.rs:18960",
+      "evidence": "mechanical_compare.json"
+    },
+    {
+      "surface": "window fallback decode with missing step start",
+      "status": "fail",
+      "counted_defect": true,
+      "fleet44_overlap": "residual",
+      "oracle_ref": "packages/client/ui-chat/src/client/contract/turn-metrics.ts:34-42; packages/client/ui-chat/src/client/chat/StatsPills.tsx:73-81",
+      "rust_candidate_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:220; rust/apps/dsh-gpui/src/main.rs:18960",
+      "evidence": "mechanical_compare.json"
+    },
+    {
+      "surface": "window fallback recursive nested tool time",
+      "status": "fail",
+      "counted_defect": true,
+      "fleet44_overlap": "residual",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/StatsPills.tsx:62-65",
+      "rust_candidate_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:203; rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:233",
+      "evidence": "mechanical_compare.json"
+    },
+    {
+      "surface": "context occupancy normal cases",
+      "status": "pass",
+      "counted_defect": false,
+      "fleet44_overlap": "unchanged-pass",
+      "oracle_ref": "packages/client/ui-conversation/src/client/context-occupancy.ts:15-25; packages/client/ui-conversation/tests/context-meter.client.spec.tsx:31-40,101-124",
+      "rust_candidate_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:33",
+      "evidence": "mechanical_compare.json"
+    },
+    {
+      "surface": "context occupancy zero-capacity edge",
+      "status": "warning",
+      "counted_defect": false,
+      "fleet44_overlap": "unchanged-warning",
+      "oracle_ref": "packages/client/ui-conversation/src/client/context-occupancy.ts:20-24",
+      "rust_candidate_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:37",
+      "evidence": "mechanical_compare.json"
+    },
+    {
+      "surface": "stats popover own-trigger toggle",
+      "status": "pass",
+      "counted_defect": false,
+      "fleet44_overlap": "fixed",
+      "oracle_ref": "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-31",
+      "rust_candidate_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:641; rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:881; rust/apps/dsh-gpui/src/main.rs:20616",
+      "evidence": "mechanical_compare.json"
+    },
+    {
+      "surface": "context popover own-trigger toggle",
+      "status": "fail",
+      "counted_defect": true,
+      "fleet44_overlap": "residual",
+      "oracle_ref": "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-31; packages/client/ui-conversation/tests/context-meter.client.spec.tsx:65-67",
+      "rust_candidate_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:324; rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:479",
+      "evidence": "mechanical_compare.json"
+    },
+    {
+      "surface": "stats popover Escape dismissal",
+      "status": "pass",
+      "counted_defect": false,
+      "fleet44_overlap": "fixed",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/stat-dialog.ts:34-46",
+      "rust_candidate_ref": "rust/apps/dsh-gpui/src/main.rs:7377; rust/apps/dsh-gpui/src/main.rs:20613",
+      "evidence": "mechanical_compare.json"
+    },
+    {
+      "surface": "context popover Escape dismissal",
+      "status": "fail",
+      "counted_defect": true,
+      "fleet44_overlap": "residual",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx:73-80",
+      "rust_candidate_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:326; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1305",
+      "evidence": "mechanical_compare.json"
+    },
+    {
+      "surface": "Escape modifier/IME exactness edge",
+      "status": "warning",
+      "counted_defect": false,
+      "fleet44_overlap": "changed-warning",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/stat-dialog.ts:34-46",
+      "rust_candidate_ref": "rust/apps/dsh-gpui/src/main.rs:9356",
+      "evidence": "mechanical_compare.json"
+    },
+    {
+      "surface": "static-to-interactive pill state transition",
+      "status": "warning",
+      "counted_defect": false,
+      "fleet44_overlap": "unchanged-warning",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/StatsPills.tsx:181-265",
+      "rust_candidate_ref": "rust/apps/dsh-gpui/src/main.rs:4432",
+      "evidence": "mechanical_compare.json"
+    },
+    {
+      "surface": "sessionStats fractional output-token accounting",
+      "status": "warning",
+      "counted_defect": false,
+      "fleet44_overlap": "unchanged-warning",
+      "oracle_ref": "packages/session/session-stats/src/projection.ts:94-99,147-153",
+      "rust_candidate_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:80",
+      "evidence": "mechanical_compare.json"
+    },
+    {
+      "surface": "runtime GUI interaction/screenshots",
+      "status": "blocked",
+      "counted_defect": false,
+      "fleet44_overlap": "unchanged-blocked-by-serialization",
+      "oracle_ref": "",
+      "rust_candidate_ref": "",
+      "evidence": "runtime-summary.json; logs/runtime-lock-state.json; logs/binary-verification.json"
+    }
+  ],
+  "totals": {
+    "pass": 11,
+    "fail": 4,
+    "warning": 4,
+    "blocked": 1,
+    "counted_defects": 4
+  }
+}

@@ -1,0 +1,113 @@
+    78	dsh-client-shortcuts = { path = "../../crates/client/shortcuts" }
+    79	dsh-client-ui-shortcuts = { path = "../../crates/client/ui-shortcuts" }
+    80	dsh-client-store = { path = "../../crates/client/store" }
+    81	dsh-client-remote-connection = { path = "../../crates/client/remote-connection" }
+    82	dsh-client-ui-trajectory = { path = "../../crates/client/ui-trajectory" }
+    83	dsh-client-ui-session-panel = { path = "../../crates/client/ui-session-panel" }
+    84	dsh-client-ui-context-menu = { path = "../../crates/client/ui-context-menu" }
+    85	
+
+   296	use dsh_client_ui_trajectory::units::u132a::layout::derive_trajectory_layout;
+   297	use dsh_client_ui_trajectory::units::u132a::{
+   298	    TrajectoryLocale, Translator as TrajectoryTranslator,
+   299	};
+   300	use dsh_client_ui_trajectory::units::u136b::{TrajectoryTable, TrajectoryTableSnapshot};
+   301	use dsh_client_ui_workflow_run::units::u156c::{SessionId, SubagentAddress, WorkflowRunPanel};
+   302	use dsh_client_ui_workspace::units::u163a::locales::workspace_copy;
+   303	use dsh_client_ui_workspace::units::u163a::model as ui_workspace_model;
+
+  5518	                report: report.clone(),
+  5519	                refresh: None,
+  5520	            })
+  5521	        });
+  5522	        let trajectory_table =
+  5523	            cx.new(|cx| TrajectoryTable::new(native_trajectory_locale(locale), cx));
+  5524	        let files_events = cx.observe(&files_navigator, |this, navigator, cx| {
+  5525	            this.navigator_changed(navigator, cx);
+  5526	        });
+  5527	        let files_context_events = cx.subscribe(&files_navigator, |this, _, event, cx| {
+
+  9534	            .try_global::<Catalog>()
+  9535	            .map_or(Locale::En, |catalog| catalog.locale());
+  9536	        let turns = native_trajectory_turns(events, locale);
+  9537	        self.trajectory_table.update(cx, |table, cx| {
+  9538	            table.update_snapshot(
+  9539	                TrajectoryTableSnapshot {
+  9540	                    turns,
+  9541	                    string_wrapping_default: true,
+  9542	                    ..TrajectoryTableSnapshot::default()
+  9543	                },
+  9544	                cx,
+  9545	            );
+
+ 19558	                            cx,
+ 19559	                        ))
+ 19560	                        .child(make_tab(
+ 19561	                            "conversation-view-trajectory",
+ 19562	                            "Trajectory",
+ 19563	                            self.session_view == NativeSessionView::Trajectory,
+ 19564	                            NativeSessionView::Trajectory,
+ 19565	                            cx,
+ 19566	                        )),
+ 19567	                )
+ 19568	                .child(views_menu_button)
+
+ 19718	                )
+ 19719	                .into_any_element()
+ 19720	        } else if self.session_view == NativeSessionView::Trajectory {
+ 19721	            div()
+ 19722	                .flex()
+ 19723	                .flex_1()
+ 19724	                .min_h_0()
+ 19725	                .min_w_0()
+ 19726	                .child(self.trajectory_table.clone())
+ 19727	                .into_any_element()
+ 19728	        } else {
+
+--- oracle packages/client/ui-trajectory/src/client/index.ts:70-115 ---
+    70	  registerTrajectoryMessageDefinitions(ctx)
+    71	  registerTrajectoryRequestHeaderDefinition(ctx)
+    72	  registerTrajectoryAssistantDefinition(ctx)
+    73	  registerTrajectoryToolDefinition(ctx)
+    74	  registerTrajectoryCompactionDefinitions(ctx)
+    75	  registerTrajectoryConversationView(ctx)
+    76	  ctx.uiSession.provide({
+    77	    hooks: ['trajectory'],
+    78	    resolve: binding => ({ hooks: { trajectory: trajectorySource(binding) } }),
+    79	  })
+    80	  ctx.slots.inject('conversation.view', () => ctx.slots.register({
+    81	    name: 'conversation.view',
+    82	    id: 'trajectory',
+    83	    order: 10,
+    84	    locale: NS,
+    85	    label: () => t('view.trajectory'),
+    86	    children: { 'conversation.trajectory.images': { kind: 'single', scope: 'session' } },
+    87	    inject: (sessionId: SessionId): TrajectoryViewInjected => {
+    88	      const session = ctx.sessions.binding(sessionId)?.session
+    89	      if (session === undefined) {
+    90	        throw new Error(`ui-trajectory: session "${sessionId}" is unavailable`)
+    91	      }
+    92	      const trajectory = ctx.uiConversation.binding(sessionId).target('trajectory')
+    93	      return {
+    94	        hooks: { duration },
+    95	        watchToolResult: createToolResultWatcher(ctx.remote, sessionId, (error) => {
+    96	          ctx.logger.warn('live tool result unavailable: %s', error)
+    97	        }),
+    98	        jsonStringWrapping: {
+    99	          getDefault: () => stringWrapping.getSnapshot(),
+   100	          setDefault: (value) => { stringWrapping.set(value) },
+   101	        },
+   102	        loadOlder: async () => {
+   103	          const before = trajectory.getSnapshot()
+   104	          await session.loadOlder()
+   105	          return trajectory.getSnapshot() !== before
+   106	        },
+   107	        loadImage: Object.assign(
+   108	          (attachment: ImageAttachmentRef) => ctx.uiConversation.imageUrl(sessionId, attachment),
+   109	          { peek: (attachment: ImageAttachmentRef) => ctx.uiConversation.peekImageUrl(sessionId, attachment) },
+   110	        ),
+   111	        setActualDuration: (value) => { duration.set(value) },
+   112	      }
+   113	    },
+   114	  }, TrajectoryView))
+   115	}

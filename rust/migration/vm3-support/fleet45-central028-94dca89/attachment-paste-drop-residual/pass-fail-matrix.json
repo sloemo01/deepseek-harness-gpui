@@ -1,0 +1,165 @@
+{
+  "generated_at": "2026-11-29T06:10:41.134541+00:00",
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "rows": [
+    {
+      "id": "P1",
+      "surface": "focused-composer clipboard image paste",
+      "status": "pass",
+      "severity": "major",
+      "oracle": "PASTE_COMMAND reads clipboard files before text (packages/client/ui-conversation/src/client/input/editor/keymap.ts:342-358)",
+      "candidate_evidence": [
+        "rust/crates/ui-prelude/src/composer_view.rs:294-315",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:596-613",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:659-660",
+        "rust/apps/dsh-gpui/src/main.rs:4866-4868",
+        "rust/apps/dsh-gpui/src/main.rs:12002-12055"
+      ],
+      "notes": "Implemented for ClipboardEntry::Image only; image bytes become pasted-image DraftFile rows and enter upload lifecycle. This pass does not cover generic clipboard files."
+    },
+    {
+      "id": "P2",
+      "surface": "direct composer-card drop creates draft attachment chip",
+      "status": "partial",
+      "severity": "major",
+      "oracle": "document drop forwards files/directories to addFiles (packages/client/ui-attachment/src/client/drop-events.ts:71-85)",
+      "candidate_evidence": [
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1032-1037",
+        "rust/apps/dsh-gpui/src/main.rs:4860-4864",
+        "rust/apps/dsh-gpui/src/main.rs:12002-12055"
+      ],
+      "notes": "A release exactly on the composer card reaches add_composer_draft_files. It is only partial because file-vs-reference classification is bypassed (AP-4) and document-wide recognition is absent (AP-3)."
+    },
+    {
+      "id": "P3",
+      "surface": "chip upload progress/failure visual states",
+      "status": "pass",
+      "severity": "major",
+      "oracle": "FileCard progress and refused/error image presentation (packages/client/ui-attachment/src/client/ComposerAttachments.tsx:69-123)",
+      "candidate_evidence": [
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:342-367",
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:621-653",
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:669-694"
+      ],
+      "notes": "Determinate progress clamps to a relative bar; indeterminate progress has an animated bar; failed rows distinguish retry/refusal glyphs. The click-pinning part of refusal presentation remains AP-5."
+    },
+    {
+      "id": "P4",
+      "surface": "submission includes staged attachments",
+      "status": "pass",
+      "severity": "major",
+      "oracle": "input hub sends attachmentIds through sendSession and command serialization",
+      "candidate_evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:12313-12366",
+        "rust/apps/dsh-gpui/src/main.rs:13357-13415"
+      ],
+      "notes": "Normal prompts serialize composer attachments into prompt content/echo attachments; attachment-capable commands serialize submittedAttachments. fleet40 D4 remains fixed."
+    },
+    {
+      "id": "F1",
+      "defect_id": "AP-1",
+      "surface": "clipboard generic file/directory paste",
+      "status": "fail",
+      "severity": "major",
+      "oracle": "clipboardFiles accepts every DataTransfer file item and directory entries (packages/client/ui-conversation/src/client/input/file-intake.ts:21-34)",
+      "candidate_evidence": [
+        "rust/crates/ui-prelude/src/composer_view.rs:294-315",
+        "gpui-0.2.2/src/platform.rs:1502-1515",
+        "gpui-0.2.2/src/platform/mac/platform.rs:1102-1136"
+      ],
+      "notes": "The clipboard abstraction and macOS reader expose only strings/images; the composer only emits PasteImages and inserts item.text()."
+    },
+    {
+      "id": "F2",
+      "defect_id": "AP-2",
+      "surface": "document-level paste routing outside editable controls",
+      "status": "fail",
+      "severity": "major",
+      "oracle": "document paste listener routes to focused/main composer (packages/client/ui-conversation/src/client/input/file-intake.ts:41-99)",
+      "candidate_evidence": [
+        "rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:1-5",
+        "rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:175-190",
+        "usage-grep.txt: handle_paste and ComposerFileIntake have no production call sites"
+      ],
+      "notes": "A platform-neutral policy port exists, but there is no GPUI adapter/owner construction or document key listener; only the focused ComposerInput handles Cmd+V."
+    },
+    {
+      "id": "F3",
+      "defect_id": "AP-3",
+      "surface": "document-wide drop recognition, overlay, blocked feedback",
+      "status": "fail",
+      "severity": "major",
+      "oracle": "installDocumentDropEvents registers document dragenter/dragover/dragleave/drop and DropOverlay renders disabled/enabled states (packages/client/ui-attachment/src/client/drop-events.ts:32-94; ComposerAttachments.tsx:45-61)",
+      "candidate_evidence": [
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:230-264",
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:749-814",
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:1348-1365",
+        "rust/apps/dsh-gpui/src/main.rs:18765-18767",
+        "usage-grep.txt: drag_enter/drop_items/render_file_drag_overlay have no production call sites"
+      ],
+      "notes": "The state machine/overlay renderer exist but are unwired; the attachment view is mounted only when attachments already exist, and the sole composer drop hook is card-local."
+    },
+    {
+      "id": "F4",
+      "defect_id": "AP-4",
+      "surface": "desktop path-reference classification and directories",
+      "status": "fail",
+      "severity": "major",
+      "oracle": "addFiles classifies host paths into references vs uploads (packages/client/ui-conversation/src/client/apply.ts:496-538)",
+      "candidate_evidence": [
+        "rust/crates/client/ui-conversation/src/units/u121a/apply.rs:563-630",
+        "usage-grep.txt: classify_file_intake only definition/test",
+        "rust/apps/dsh-gpui/src/main.rs:1917-1944"
+      ],
+      "notes": "The exact classifier port is dead production code. The shell filters to is_file, reads bytes, and creates upload DraftFile rows for every regular file; directories silently disappear."
+    },
+    {
+      "id": "F5",
+      "defect_id": "AP-5",
+      "surface": "host-refusal explanation pinning",
+      "status": "fail",
+      "severity": "major",
+      "oracle": "refusal Tooltip uses openOnClick (packages/client/ui-attachment/src/client/ComposerAttachments.tsx:97-109)",
+      "candidate_evidence": [
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:684-694",
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:1216-1224"
+      ],
+      "notes": "The refused frame only gets a hover/focus tooltip; no click handler or pinned tooltip state exists."
+    },
+    {
+      "id": "F6",
+      "defect_id": "AP-6",
+      "surface": "canonical file dedup/layout/durability",
+      "status": "fail",
+      "severity": "major",
+      "oracle": "file objects plus filename-bearing aliases, digest validation on existing objects, read-only chmod and directory sync (packages/attachment/attachment-local/src/file-store.ts:47-85,93-107,115-140; store.ts:349-378)",
+      "candidate_evidence": [
+        "rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:97-164",
+        "rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:388-530",
+        "rust/crates/boot/app-boot/src/units/u093a/factories.rs:300-317",
+        "rust/apps/web/src/command_plane.rs:780-788"
+      ],
+      "notes": "Production store saves every file under objects/<shard>/<digest>, returns early for any existing object without rehashing, creates no files/.../<name> alias, does not chmod read-only, and does not fsync file or parent directories. Its file leaf sanitizer also diverges from oracle fileLeafName."
+    },
+    {
+      "id": "F7",
+      "defect_id": "AP-7",
+      "surface": "pure-horizontal wheel over chip rail",
+      "status": "fail",
+      "severity": "minor",
+      "oracle": "pure horizontal pan stays native because onWheel returns when deltaY === 0 (packages/client/ui-attachment/src/AttachmentRail.tsx:100-122)",
+      "candidate_evidence": [
+        "rust/crates/client/ui-attachment/src/units/u146a/mod.rs:477-501",
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:1265-1293"
+      ],
+      "notes": "The platform-neutral helper correctly returns None for delta_y == 0, but the GPUI view bypasses it with Some(delta_x) for pure horizontal pans and then stop_propagation()."
+    }
+  ],
+  "counts": {
+    "pass": 3,
+    "partial": 1,
+    "fail": 7
+  },
+  "defect_count": 7
+}

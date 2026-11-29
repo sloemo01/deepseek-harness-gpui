@@ -1,0 +1,94 @@
+{
+  "lane": "workspace-search-locale-residual",
+  "status": "fail",
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "central_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "validated_at": "2026-11-29T06:18:30Z",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/workspace-search-locale-residual",
+  "defect_count": 15,
+  "fixed_fleet44_defects": [],
+  "partially_fixed_or_changed_fleet44_defects": [
+    "D2",
+    "D4",
+    "D5",
+    "D6",
+    "D11",
+    "D12"
+  ],
+  "residual_fleet44_defects": [
+    "D1",
+    "D2",
+    "D3",
+    "D4",
+    "D5",
+    "D6",
+    "D7",
+    "D8",
+    "D9",
+    "D10",
+    "D11",
+    "D12"
+  ],
+  "new_defects": [
+    "D13",
+    "D14",
+    "D15"
+  ],
+  "stale_fleet44_evidence": [
+    "workspace_panel hardcoded strings at main.rs:18420-18637 are uncalled at candidate and are not active-ui evidence"
+  ],
+  "passes": [
+    "Exact-candidate static source inspection; no mutable checkout used.",
+    "Runtime manifest candidate_commit exact and both binary hashes/sizes match.",
+    "All 8 sidebarFiles dictionaries byte-for-byte oracle-identical (424 keys per side, zero diffs).",
+    "No currently renderable file-search locale key is missing; raw-key fallback is not reachable for those keys.",
+    "Narrow file2-before-file10 portion of fleet44 D11 is fixed."
+  ],
+  "runtime": {
+    "manifest_candidate_exact": true,
+    "built_at": "2026-11-29T06:01:22.763363+00:00",
+    "binary_mtime_verified_at": "2026-11-29T06:08:32Z",
+    "launch_timestamp": "",
+    "screenshot_timestamp": "",
+    "status": "blocked_before_launch",
+    "reason": "shared /tmp/dsh45-runtime-lock continuously owned by other fleet45 lanes during atomic mkdir attempts; no lock stolen and no process launched"
+  },
+  "artifact_files": [
+    "binary-verification.txt",
+    "commands.log",
+    "compare_sidebar_files_locales.py",
+    "defects.json",
+    "evidence.md",
+    "integration-wiring-scan.json",
+    "pass-fail-matrix.json",
+    "probe_unicode_order_highlight.py",
+    "rendered-key-scan.json",
+    "runtime-lock-contention.json",
+    "scan_rendered_keys.py",
+    "sidebar-files-locale-diff.json",
+    "source-excerpts.txt",
+    "unicode-order-highlight-probe.json",
+    "ripgrep-symlink-probe.json",
+    "logs/runtime-capture.log",
+    "screenshots/STATUS.json"
+  ],
+  "constraints": {
+    "product_source_modified": false,
+    "commits": false,
+    "pushes": false,
+    "prs": false,
+    "branch_switch": false,
+    "cargo_builds": false,
+    "dependency_installs": false,
+    "extra_worktrees": false,
+    "large_runtime_state_copied": false
+  },
+  "cleanup": {
+    "completed_at": "2026-11-29T06:18:30Z",
+    "removed_temp": [
+      "/tmp/dsh45-wsl-src",
+      "/tmp/dsh45-rgprobe"
+    ]
+  }
+}

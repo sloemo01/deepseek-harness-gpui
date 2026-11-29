@@ -1,0 +1,23 @@
+# Exact command/evidence log — bash-jobs-lifecycle-residual fleet45
+# All candidate source reads used git show at exact commit 94dca89161d346718661593dcac0d0b06be36273.
+# No product source was edited; no branch switch/commit/push/PR; no cargo build/test/dependency install.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/bash-jobs-lifecycle-residual
+cat /Users/devin/dsh-fleet45-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+stat -f '%N %Sm %z' /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui /Users/devin/dsh-fleet45-runtime/build-manifest.json
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify 94dca89161d346718661593dcac0d0b06be36273^{commit}
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/web/src/backend.rs rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs rust/crates/jobs/jobs-local/src/units/u039c/registry.rs rust/apps/dsh/src/desktop_remote.rs rust/apps/dsh/src/desktop.rs
+python3 /tmp/fleet45-jobs-static-evidence.py
+python3 /tmp/fleet45-jobs-write-results.py
+
+# Additional exact grep evidence embedded in excerpts/production-notice-wiring-grep.txt:
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'deliver_settlement|JobEventFilter|attach_controller|SystemPrompt|subscribe\(' 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/web/src rust/apps/dsh-gpui/src rust/apps/dsh/src/desktop_remote.rs rust/apps/dsh/src/desktop.rs | sed -n '1,180p'
+
+# Additional exact process-control grep embedded in excerpts/production-process-grep.txt:
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'process_group|pre_exec|CommandExt|setsid|start_kill|kill\(\)\.await|SIGTERM' 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/web/src/backend.rs | sed -n '1,120p'
+
+# Runtime process/lock commands intentionally not executed: no dsh/dsh-gpui process was launched,
+# so /tmp/dsh45-runtime-lock was not acquired. Static exact-candidate evidence is decisive and
+# blob continuity shows the behavior-owning production files unchanged since fleet44.

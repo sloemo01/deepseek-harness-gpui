@@ -1,0 +1,15 @@
+   241	    /// Reset this instantiation of the list state.
+   242	    ///
+   243	    /// Note that this will cause scroll events to be dropped until the next paint.
+   244	    pub fn reset(&self, element_count: usize) {
+   245	        let old_count = {
+   246	            let state = &mut *self.0.borrow_mut();
+   247	            state.reset = true;
+   248	            state.measuring_behavior.reset();
+   249	            state.logical_scroll_top = None;
+   250	            state.scrollbar_drag_start_height = None;
+   251	            state.items.summary().count
+   252	        };
+   253	
+   254	        self.splice(0..old_count, element_count);
+   255	    }

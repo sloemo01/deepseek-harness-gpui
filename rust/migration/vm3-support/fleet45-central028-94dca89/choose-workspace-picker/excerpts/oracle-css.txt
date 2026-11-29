@@ -1,0 +1,304 @@
+===== packages/client/ui-primitives/src/Menu.module.css @4b399c39 =====
+--- lines 29-37 ---
+   29	.list {
+   30	  position: absolute;
+   31	  top: calc(100% + 4px);
+   32	  left: 0;
+   33	  z-index: 100;
+   34	  min-width: min(144px, calc(100vw - 24px));
+   35	  max-width: min(360px, calc(100vw - 24px));
+   36	}
+   37	
+
+--- lines 43-120 ---
+   43	/* Every candidate reserves layout-window margins while browser zoom moves the page. */
+   44	.portal {
+   45	  --dsh-menu-window-top: max(12px, var(--dsh-frame-overlay-top, 12px));
+   46	  position: fixed;
+   47	  position-area: none;
+   48	  top: max(var(--dsh-menu-window-top), calc(anchor(bottom) + 4px));
+   49	  bottom: 12px;
+   50	  left: max(12px, anchor(left));
+   51	  right: 12px;
+   52	  justify-self: start;
+   53	  align-self: start;
+   54	  margin: 0;
+   55	  position-try-fallbacks: --dsh-menu-wide-below, --dsh-menu-above, --dsh-menu-wide-above, --dsh-menu-window, --dsh-menu-wide-window;
+   56	  width: max-content;
+   57	  height: fit-content;
+   58	  z-index: 1100;
+   59	}
+   60	.portal[data-anchor-side='top'] {
+   61	  top: var(--dsh-menu-window-top);
+   62	  bottom: max(12px, calc(anchor(top) + 4px));
+   63	  align-self: end;
+   64	  position-try-fallbacks: --dsh-menu-wide-above, --dsh-menu-below, --dsh-menu-wide-below, --dsh-menu-window, --dsh-menu-wide-window;
+   65	}
+   66	.portal[data-anchor-side='right'] {
+   67	  top: max(var(--dsh-menu-window-top), anchor(top));
+   68	  bottom: 12px;
+   69	  left: max(12px, calc(anchor(right) + 4px));
+   70	  right: 12px;
+   71	  position-try-fallbacks: --dsh-menu-left, --dsh-menu-wide-below, --dsh-menu-window, --dsh-menu-wide-window;
+   72	}
+   73	.portal[data-anchor-align='end']:not([data-anchor-side='right']) {
+   74	  left: 12px;
+   75	  right: max(12px, anchor(right));
+   76	  justify-self: end;
+   77	  --dsh-menu-wide-align: start;
+   78	}
+   79	.portal[data-match-anchor-width] { min-width: min(anchor-size(width), calc(100vw - 24px)); }
+   80	.portal[data-context-menu] { --dsh-menu-window-top: 12px; }
+   81	
+   82	@position-try --dsh-menu-below {
+   83	  top: max(var(--dsh-menu-window-top), calc(anchor(bottom) + 4px));
+   84	  bottom: 12px;
+   85	  align-self: start;
+   86	}
+   87	@position-try --dsh-menu-above {
+   88	  top: var(--dsh-menu-window-top);
+   89	  bottom: max(12px, calc(anchor(top) + 4px));
+   90	  align-self: end;
+   91	}
+   92	@position-try --dsh-menu-wide-below {
+   93	  top: max(var(--dsh-menu-window-top), calc(anchor(bottom) + 4px));
+   94	  bottom: 12px;
+   95	  left: 12px;
+   96	  right: 12px;
+   97	  align-self: start;
+   98	  justify-self: safe var(--dsh-menu-wide-align, end);
+   99	}
+  100	@position-try --dsh-menu-wide-above {
+  101	  top: var(--dsh-menu-window-top);
+  102	  bottom: max(12px, calc(anchor(top) + 4px));
+  103	  left: 12px;
+  104	  right: 12px;
+  105	  align-self: end;
+  106	  justify-self: safe var(--dsh-menu-wide-align, end);
+  107	}
+  108	@position-try --dsh-menu-left {
+  109	  left: 12px;
+  110	  right: max(12px, calc(anchor(left) + 4px));
+  111	  justify-self: end;
+  112	}
+  113	/* A tall card keeps its trigger alignment before horizontal clamping is needed. */
+  114	@position-try --dsh-menu-window {
+  115	  top: var(--dsh-menu-window-top);
+  116	  bottom: 12px;
+  117	  align-self: safe start;
+  118	}
+  119	
+  120	@position-try --dsh-menu-wide-window {
+
+--- lines 147-167 ---
+  147	.viewport {
+  148	  display: flex;
+  149	  flex-direction: column;
+  150	  min-height: 0;
+  151	  max-height: calc(var(--dsh-menu-visible-rows) * var(--dsh-menu-row-height));
+  152	}
+  153	
+  154	.scrollable .viewport {
+  155	  overflow-y: auto;
+  156	}
+  157	
+  158	/* Pinned rows below the scroll region; l2 hairline (l1 is near-invisible on
+  159	 * the menu surface) mirrors the .separator spacing. */
+  160	.footer {
+  161	  flex: none;
+  162	  display: flex;
+  163	  flex-direction: column;
+  164	  margin-top: 3px;
+  165	  padding-top: 3px;
+  166	  border-top: 0.5px solid var(--dsw-alias-border-l2);
+  167	}
+
+--- lines 181-198 ---
+  181	.list:has(> .search) {
+  182	  min-width: min(216px, calc(100vw - 24px));
+  183	}
+  184	
+  185	.search {
+  186	  --dsh-search-field-height: var(--dsh-menu-row-height);
+  187	}
+  188	
+  189	.searchStatus {
+  190	  box-sizing: border-box;
+  191	  min-block-size: var(--dsh-menu-row-height);
+  192	  display: flex;
+  193	  align-items: center;
+  194	  padding: 6px 8px;
+  195	  font-size: 13px;
+  196	  line-height: 20px;
+  197	  color: var(--dsw-alias-label-secondary);
+  198	}
+
+--- lines 204-224 ---
+  204	/* Menu cell: compact text, icon, and selection spacing. */
+  205	.item {
+  206	  display: flex;
+  207	  align-items: center;
+  208	  gap: 6px;
+  209	  width: 100%;
+  210	  min-height: var(--dsh-menu-row-height);
+  211	  padding: 6px 8px;
+  212	  border: none;
+  213	  border-radius: var(--dsw-radius-md);
+  214	  background: transparent;
+  215	  cursor: pointer;
+  216	  font-size: 13px;
+  217	  line-height: 20px;
+  218	  color: var(--dsw-alias-label-primary);
+  219	  text-align: left;
+  220	}
+  221	
+  222	@media (hover: hover) {
+  223	  .item:hover:not(:disabled):not([aria-disabled='true']) {
+  224	    background: var(--dsw-alias-interactive-bg-hover);
+
+--- lines 284-298 ---
+  284	.itemIcon {
+  285	  display: inline-flex;
+  286	  flex: none;
+  287	  width: 14px;
+  288	  height: 14px;
+  289	  align-items: center;
+  290	  justify-content: center;
+  291	  color: var(--dsw-alias-menu-icon);
+  292	}
+  293	
+  294	.itemIcon svg,
+  295	.check {
+  296	  width: 14px;
+  297	  height: 14px;
+  298	}
+
+===== packages/client/ui-primitives/src/SearchField.module.css @4b399c39 =====
+--- lines 1-35 ---
+    1	.field {
+    2	  flex: none;
+    3	  display: flex;
+    4	  align-items: center;
+    5	  gap: 6px;
+    6	  width: 100%;
+    7	  height: calc(var(--dsh-search-field-height, 32px) + 3px + 0.5px);
+    8	  margin: 0;
+    9	  margin-block-end: 3px;
+   10	  padding: 0 8px 3px;
+   11	  box-sizing: border-box;
+   12	  border-block-end: 0.5px solid var(--dsw-alias-border-l2);
+   13	  background: transparent;
+   14	  cursor: text;
+   15	  color: var(--dsw-alias-label-tertiary);
+   16	  overflow: hidden;
+   17	}
+   18	
+   19	.leading,
+   20	.clear {
+   21	  flex: none;
+   22	  display: inline-flex;
+   23	  align-items: center;
+   24	  justify-content: center;
+   25	  border: none;
+   26	  border-radius: var(--dsw-radius-sm);
+   27	  padding: 0;
+   28	  background: transparent;
+   29	}
+   30	
+   31	.leading {
+   32	  width: 14px;
+   33	  color: var(--dsw-alias-menu-icon);
+   34	}
+   35	
+
+===== packages/client/ui-workspace/src/client/WorkspacePicker.module.css @4b399c39 =====
+--- lines 23-41 ---
+   23	/* A same-titled Workspace row: the title shrinks first and the path suffix
+   24	 * keeps at least the leading segments that tell the rows apart. */
+   25	.disambiguated {
+   26	  display: flex;
+   27	  gap: 4px;
+   28	  min-width: 0;
+   29	}
+   30	
+   31	.title,
+   32	.pathSuffix {
+   33	  min-width: 0;
+   34	  overflow: hidden;
+   35	  text-overflow: ellipsis;
+   36	}
+   37	
+   38	.pathSuffix {
+   39	  flex: none;
+   40	  max-width: 75%;
+   41	}
+
+===== packages/client/ui-conversation/src/client/skeleton/HeroShell.module.css @4b399c39 =====
+--- lines 148-176 ---
+  148	/* Folder + label + chevron — transparent at rest; fill only on hover / open.
+  149	   Overflow-driven degradation, no breakpoint: the label shrinks with an
+  150	   ellipsis down to nothing, so folder and chevron always sit snug against
+  151	   whatever text remains — full text, ellipsized text, or none. */
+  152	.workspace {
+  153	  display: inline-flex;
+  154	  align-items: center;
+  155	  gap: 4px;
+  156	  max-width: min(100%, 360px);
+  157	  min-height: 28px;
+  158	  padding: 0 8px;
+  159	  border: none;
+  160	  border-radius: var(--dsw-radius-sm);
+  161	  background: transparent;
+  162	  color: var(--dsw-alias-label-primary);
+  163	  font-size: 13px;
+  164	  line-height: 20px;
+  165	  font-weight: 500;
+  166	  cursor: pointer;
+  167	}
+  168	
+  169	.workspace[aria-expanded='true'] {
+  170	  background: var(--dsw-alias-interactive-bg-hover);
+  171	}
+  172	
+  173	@media (hover: hover) {
+  174	  .workspace:not(:disabled):hover {
+  175	    background: var(--dsw-alias-interactive-bg-hover);
+  176	  }
+
+===== packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css @4b399c39 =====
+--- lines 690-700 ---
+  690	.heroWorkspaceRow {
+  691	  display: flex;
+  692	  align-items: center;
+  693	  gap: 2px;
+  694	  min-width: 0;
+  695	  margin-top: 4px;
+  696	  /* figma drew px 8; left nudged +12 so the chip's folder glyph lines up
+  697	     closer to the card's inner controls below; right keeps the trailing
+  698	     preset seat off the card edge. */
+  699	  padding: 0 16px 0 20px;
+  700	}
+===== packages/client/ui-primitives/src/MenuRow.tsx @4b399c39 =====
+--- lines 35-56 ---
+    35	export function MenuRow({ children, icon, shortcut, current, disabled = false, disabledReason, danger,
+    36	  separatorBefore, selected, selection = 'check', reserveIcon, decorativeIcon = true, wrapperProps, ...button }: MenuRowProps) {
+    37	  const reasonId = useId()
+    38	  const explained = disabled && disabledReason !== undefined
+    39	  // Tooltip remains mounted when the explanation changes, preserving button focus.
+    40	  return <div {...wrapperProps} className={css.itemWrap}>
+    41	    {separatorBefore && <div className={css.separator} role="separator" />}
+    42	    <Tooltip label={disabledReason ?? ''} disabled={!explained} side="bottom" delayMs={500} maxWidth={300} portal>
+    43	      <button {...button} type="button" role="menuitem"
+    44	        className={clsx(css.item, selected && (selection === 'fill' ? css.selectedFill : css.selected), danger && css.danger)}
+    45	        disabled={disabled && !explained} aria-disabled={explained || undefined}
+    46	        aria-describedby={explained ? reasonId : undefined} aria-keyshortcuts={shortcut?.aria}
+    47	        aria-current={current === true ? 'page' : undefined} onClick={explained ? undefined : button.onClick}>
+    48	        {(icon !== undefined || reserveIcon) && <span aria-hidden={decorativeIcon || undefined} className={css.itemIcon}>{icon}</span>}
+    49	        <span className={css.itemLabel}>{children}</span>
+    50	        {shortcut !== undefined && <span aria-hidden="true" className={css.shortcut}><ShortcutKeys keys={shortcut.keys} className={css.shortcutKeys} /></span>}
+    51	        {selected && selection === 'check' && <IconCheckOutlineRegular className={css.check} />}
+    52	        {button['aria-haspopup'] === 'menu' && <IconChevronRightOutlineRegular aria-hidden="true" className={css.check} />}
+    53	      </button>
+    54	    </Tooltip>
+    55	    {explained && <span id={reasonId} hidden>{disabledReason}</span>}
+    56	  </div>

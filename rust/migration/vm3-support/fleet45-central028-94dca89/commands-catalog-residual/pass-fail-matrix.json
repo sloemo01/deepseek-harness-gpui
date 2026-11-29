@@ -1,0 +1,74 @@
+[
+  {
+    "surface": "binary freshness",
+    "expected": "manifest candidate 94dca89161d346718661593dcac0d0b06be36273 and exact sha256/size",
+    "actual": "dsh and dsh-gpui sha256/size match manifest; dsh built at 2026-11-29T06:01:22.763363+00:00",
+    "status": "pass"
+  },
+  {
+    "surface": "exact-source static inspection",
+    "expected": "candidate blobs read through git show at exact commit; runtime source root exact and clean",
+    "actual": "runtime source root HEAD 94dca89161d346718661593dcac0d0b06be36273; clean=true",
+    "status": "pass"
+  },
+  {
+    "surface": "oracle catalog metadata",
+    "expected": "exact six first-party registrations and input/attachment normalization",
+    "actual": "all oracle registration checks pass",
+    "status": "pass"
+  },
+  {
+    "surface": "candidate catalog literals",
+    "expected": "candidate registration literals exactly match oracle metadata",
+    "actual": "actual_registration_literals_match_oracle=true; backend regression expectation equals oracle",
+    "status": "pass"
+  },
+  {
+    "surface": "catalog ordering",
+    "expected": "compact, export, feedback, goal, permission, plan",
+    "actual": "static sort_by_name plus runtime actual_names exactly match",
+    "status": "pass"
+  },
+  {
+    "surface": "commands/list static no-404 control flow",
+    "expected": "desktop host registers dispatcher unary inventory containing commands/list",
+    "actual": "desktop_registers_dispatcher_inventory=true; commands_list_dispatcher_implemented=true",
+    "status": "pass"
+  },
+  {
+    "surface": "runtime serialization",
+    "expected": "mkdir lock held for entire measurement and removed only after process shutdown",
+    "actual": "acquired 2026-11-29T06:09:26Z, released 2026-11-29T06:09:30Z; never stolen",
+    "status": "pass"
+  },
+  {
+    "surface": "desktop host startup",
+    "expected": "production desktop-host ready through fd-3 control channel",
+    "actual": "ready at 2026-11-29T06:09:29.974043Z",
+    "status": "pass"
+  },
+  {
+    "surface": "session setup",
+    "expected": "session/create HTTP 200 result.ok=true",
+    "actual": "HTTP 200",
+    "status": "pass"
+  },
+  {
+    "surface": "commands/list no 404",
+    "expected": "HTTP 2xx, specifically not 404",
+    "actual": "HTTP 200; not_404=true",
+    "status": "pass"
+  },
+  {
+    "surface": "commands/list exact runtime catalog",
+    "expected": "decoded result.value exactly equals oracle-catalog.expected.json",
+    "actual": "exact_oracle_catalog_equal=true",
+    "status": "pass"
+  },
+  {
+    "surface": "cleanup",
+    "expected": "shutdown controlled, temp runtime root removed, no large state in artifacts",
+    "actual": "shutdown_returncode=0; no /tmp/dsh45-commands-catalog-* remains; artifacts are text/json/logs only",
+    "status": "pass"
+  }
+]

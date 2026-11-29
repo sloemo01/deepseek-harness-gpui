@@ -1,0 +1,76 @@
+     1	/**
+     2	 * Trigger detection pure core. Scans backward from
+     3	 * the caret for a live trigger char under the guard tier and applies the
+     4	 * word-boundary rules. Zero React / DOM / cordis.
+     5	 */
+     6	import { activeAtToken } from '@deepseek-ai/dsh-file-reference/grammar'
+     7	import type { TriggerChar } from '../types.ts'
+     8	import type { DetectTrigger } from './contract.ts'
+     9	
+    10	const WORD_CHAR = /[\p{L}\p{N}_]/u
+    11	const WHITESPACE = /\s/u
+    12	
+    13	/**
+    14	 * Word-boundary rule: a trigger char opens only at start-of-draft, after
+    15	 * whitespace (newlines included), or after punctuation. Two URL carve-outs
+    16	 * keep '/' dead inside URLs (both pinned by tests): '/' after a ':' that
+    17	 * itself follows a non-whitespace char (scheme separator, `https:/…`), and
+    18	 * '/' directly after another '/' (second slash of `//`).
+    19	 */
+    20	function boundaryOk(draft: string, index: number, char: TriggerChar): boolean {
+    21	  if (index === 0) return true
+    22	  const prev = draft.charAt(index - 1)
+    23	  if (WHITESPACE.test(prev)) return true
+    24	  if (WORD_CHAR.test(prev)) return false
+    25	  if (char === '/') {
+    26	    if (prev === '/') return false
+    27	    if (prev === ':' && index >= 2 && !WHITESPACE.test(draft.charAt(index - 2))) return false
+    28	  }
+    29	  return true
+    30	}
+    31	
+    32	/**
+    33	 * Detect a trigger token at the caret. `@` first uses the shared grammar,
+    34	 * including an open quoted token that may span whitespace. Slash detection
+    35	 * scans left to the first whitespace; slashes failing the word boundary are
+    36	 * treated as ordinary token chars and the scan continues (URL slashes).
+    37	 * Guard tiers: plain = both chars live; claimed = '/' fully suppressed,
+    38	 * '@' live; frozen = none.
+    39	 *
+    40	 * @param draft - Full draft text.
+    41	 * @param caret - Caret offset into `draft`.
+    42	 * @param guard - Availability tier derived from the input phase.
+    43	 * @returns The hit with `query` = trigger-to-caret slice and `span` =
+    44	 * `{start: triggerIndex, end: caret}`; `span.draftRev` is a placeholder `0`
+    45	 * — the calling shell stamps the real revision. Null when no trigger is
+    46	 * live at the caret.
+    47	 */
+    48	export const detectTrigger: DetectTrigger = (draft, caret, guard) => {
+    49	  if (guard.tier === 'frozen') return null
+    50	  const at = activeAtToken(draft, caret)
+    51	  if (at !== undefined) {
+    52	    const start = caret - at.prefix.length
+    53	    return {
+    54	      trigger: '@',
+    55	      query: at.query,
+    56	      quoted: at.quoted,
+    57	      position: draft.search(/\S/) === start ? 'leading' : 'inline',
+    58	      span: { start, end: caret, draftRev: 0 },
+    59	    }
+    60	  }
+    61	  for (let i = caret - 1; i >= 0; i--) {
+    62	    const ch = draft.charAt(i)
+    63	    if (WHITESPACE.test(ch)) return null
+    64	    if (ch !== '/') continue
+    65	    if (guard.tier === 'claimed') continue
+    66	    if (!boundaryOk(draft, i, ch)) continue
+    67	    return {
+    68	      trigger: ch,
+    69	      query: draft.slice(i + 1, caret),
+    70	      quoted: false,
+    71	      position: draft.search(/\S/) === i ? 'leading' : 'inline',
+    72	      span: { start: i, end: caret, draftRev: 0 },
+    73	    }
+    74	  }
+    75	  return null
+    76	}

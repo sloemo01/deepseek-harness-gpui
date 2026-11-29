@@ -1,0 +1,38 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/workspace-relaunch-autoselect",
+  "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "central_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "defect_count": 9,
+  "defect_ids": [
+    "WRA-D1-visible-history-blank-after-relaunch",
+    "WRA-D2-nonblank-restored-session-forced-blank-hero",
+    "WRA-D3-startup-restoration-not-navigation-cancelable",
+    "WRA-D4-subagent-address-restoration-missing",
+    "WRA-D5-unrequested-session-create-with-existing-history",
+    "WRA-D6-restore-failure-has-no-retry-loop",
+    "WRA-D7-ineligible-blank-loses-workspace-affinity",
+    "WRA-D8-declined-blank-projection-refresh-missing",
+    "WRA-D9-default-workspace-failure-not-oracle-notification"
+  ],
+  "headline": "FAIL: persisted workspace/session id auto-selection works structurally, but visible hydration remains blank after relaunch; eight additional exact-source oracle parity defects remain residual at the central028 candidate.",
+  "integrated_central_short": "028c2cb85",
+  "lane": "workspace-relaunch-autoselect",
+  "matrix_file": "pass-fail-matrix.json",
+  "runtime": {
+    "binary_verified": true,
+    "finished_at": "2026-11-29T06:10:02.421007Z",
+    "lock_acquired_at": "2026-11-29T06:09:44.365528Z",
+    "restored_session_id": "session-4c9cf3de-dec8-4756-99bc-4b053770ddb7",
+    "round1_backend_ready_at": "2026-11-29T06:09:44.590061Z",
+    "round1_launched_at": "2026-11-29T06:09:44.369639Z",
+    "round2_backend_ready_at": "2026-11-29T06:09:54.467779Z",
+    "round2_launched_at": "2026-11-29T06:09:54.069355Z",
+    "round2_settled_screenshot_at": "2026-11-29T06:10:01.584269Z",
+    "runtime_state_removed": true,
+    "status": "complete",
+    "summary_file": "runtime-summary.json"
+  },
+  "status": "fail",
+  "summary": "FAIL: exact-binary runtime shows persisted workspace/session id auto-selection succeeds, but the relaunched nonblank transcript remains visibly empty after 7.116 seconds. Static exact-candidate/oracle comparison confirms eight fleet44 startup restoration parity defects remain residual: forced blank/hero hydration, no cancellation, missing subagent restore, unwanted creation, no retry, wrong workspace affinity, missing declined-blank refresh, and divergent default-workspace failure handling."
+}

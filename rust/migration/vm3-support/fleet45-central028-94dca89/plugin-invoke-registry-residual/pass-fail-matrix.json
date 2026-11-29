@@ -1,0 +1,72 @@
+[
+  {
+    "surface": "commands/list desktop host endpoint",
+    "candidate_static": "pass",
+    "classification": "still-fixed",
+    "evidence": "backend.rs:5405-5418 registers commands/list; desktop_remote.rs:709-724 derives owner routes from dispatcher inventory",
+    "runtime": "blocked_lock_contention_static_only"
+  },
+  {
+    "surface": "commands/execute desktop host endpoint",
+    "candidate_static": "pass",
+    "classification": "still-fixed",
+    "evidence": "backend.rs:617-663 registers commands/execute; backend.rs:3262-3301 executes through CommandRuntime; desktop inventory derivation exposes it",
+    "runtime": "blocked_lock_contention_static_only"
+  },
+  {
+    "surface": "first-party command registry/catalog composition",
+    "candidate_static": "pass",
+    "classification": "still-fixed",
+    "evidence": "backend.rs:3150-3157 composes one CommandRuntime and command_handlers.rs:762-828 exactly matches the six oracle descriptor rows in static-analysis.json",
+    "runtime": "blocked_lock_contention_static_only"
+  },
+  {
+    "surface": "installed-plugin ctx.commands.register mirroring",
+    "candidate_static": "fail",
+    "classification": "residual fleet44 PIR-D1",
+    "evidence": "git grep for command/Command in rust/crates/cordis/src/js_bridge/mod.rs is empty; activation capture/mirror covers tools/prompt/web/llm only",
+    "runtime": "not-viable-without-mirror"
+  },
+  {
+    "surface": "installed/legacy plugin ctx.tools.register reaching production model registry",
+    "candidate_static": "fail",
+    "classification": "residual fleet44 PIR-D2",
+    "evidence": "mirror exists only behind options.legacy_tools; BrowserBackend::open/default and compose_dispatcher defaults leave it None; desktop never passes booted tools",
+    "runtime": "not-viable-without-production-wiring"
+  },
+  {
+    "surface": "plugin_manager model tool in active GPUI model registry",
+    "candidate_static": "fail",
+    "classification": "residual fleet44 PIR-D3",
+    "evidence": "no plugin_manager/PluginManagerTool mention in rust/apps/web, session-controller, or core tools; fresh backend registry registers bash/jobs/file only",
+    "runtime": "statically-decisive"
+  },
+  {
+    "surface": "plugin_manager authorization adapter",
+    "candidate_static": "fail",
+    "classification": "residual fleet44 PIR-D4",
+    "evidence": "PluginManagerAuthorization exists only as trait/wrapper/key/consumption in u094c/tools.rs; execution returns APPROVAL_UNAVAILABLE when absent",
+    "runtime": "masked-by-active-registry-absence"
+  },
+  {
+    "surface": "pluginManager/* UI remote namespace",
+    "candidate_static": "pass",
+    "classification": "still-pass",
+    "evidence": "all 15 oracle @Remote method names match exact order in static-analysis.json",
+    "runtime": "blocked_lock_contention_static_only"
+  },
+  {
+    "surface": "chat-visible command lifecycle state mapping",
+    "candidate_static": "partial-pass",
+    "classification": "still-pass-for-state-mapping",
+    "evidence": "u115a/transcript.rs fold maps absent outcome to running, success to ok, failure to error, and carries multiline body",
+    "runtime": "blocked_lock_contention_static_only"
+  },
+  {
+    "surface": "chat command multiline body disclosure/visual parity",
+    "candidate_static": "fail",
+    "classification": "new",
+    "evidence": "oracle body is collapsed behind DisclosureRow and rendered only when open; correct u126a renderer exists but is unreferenced; live GPUI uses u115a renderer that always prints body and lacks icon/disclosure/shimmer semantics",
+    "runtime": "blocked_lock_contention_static_only"
+  }
+]

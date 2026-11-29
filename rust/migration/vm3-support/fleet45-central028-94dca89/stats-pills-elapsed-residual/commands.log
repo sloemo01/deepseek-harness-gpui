@@ -1,0 +1,17 @@
+# Exact validation commands (working directory was the lane artifact directory unless otherwise stated)
+# Timestamps are UTC; shell stdout/stderr for the two principal validators is preserved in mechanical_compare.stdout.json and runtime-driver.stdout.json/runtime-driver.stderr.log.
+
+2026-11-29T06:01Z  mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/stats-pills-elapsed-residual
+2026-11-29T06:01Z  cat /Users/devin/dsh-fleet45-runtime/build-manifest.json
+2026-11-29T06:02Z  git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e 94dca89161d346718661593dcac0d0b06be36273^{commit}
+2026-11-29T06:02Z  git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1:<relevant-path>
+2026-11-29T06:02Z  git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 94dca89161d346718661593dcac0d0b06be36273:<relevant-path>
+2026-11-29T06:02Z  git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=4 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs
+2026-11-29T06:02Z  shasum -a 256 /Users/devin/dsh-fleet45-runtime/dsh-gpui
+2026-11-29T06:02Z  python3 mechanical_compare.py | tee mechanical_compare.stdout.json
+2026-11-29T06:03Z  python3 driver/runtime_validate.py 5 > runtime-driver.stdout.json 2> runtime-driver.stderr.log
+2026-11-29T06:04Z  python3 <inline excerpt generator using git show 94dca89161d346718661593dcac0d0b06be36273:path and oracle file reads>
+2026-11-29T06:05Z  python3 <inline runtime lock state recorder>  # wrote logs/runtime-lock-state.json
+2026-11-29T06:05Z  test -e /tmp/dsh45-stats-pills-runtime  # temp-removed
+
+No cargo build, dependency install, product-source edit, commit, push, branch switch, or PR command was run.

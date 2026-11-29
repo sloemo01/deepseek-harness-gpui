@@ -1,0 +1,271 @@
+  1690	
+  1691	    fn stdout(&self) -> (String, bool) {
+  1692	        Self::read_capped(&self.stdout)
+  1693	    }
+  1694	    fn stderr(&self) -> (String, bool) {
+  1695	        Self::read_capped(&self.stderr)
+  1696	    }
+  1697	}
+  1698	
+  1699	impl Drop for BashTempFiles {
+  1700	    fn drop(&mut self) {
+  1701	        let _ = std::fs::remove_file(&self.stdout);
+  1702	        let _ = std::fs::remove_file(&self.stderr);
+  1703	    }
+  1704	}
+  1705	
+  1706	type NativeObservations = Arc<SyncMutex<HashMap<String, Arc<Observations>>>>;
+  1707	
+  1708	fn native_tool_cwd(exec: &ToolRunContext, fallback: &str) -> PathBuf {
+  1709	    exec.agent
+  1710	        .as_ref()
+  1711	        .and_then(|agent| agent.header().cwd)
+  1712	        .map(PathBuf::from)
+  1713	        .unwrap_or_else(|| PathBuf::from(fallback))
+  1714	}
+  1715	
+  1716	fn native_fs_error(error: dsh_fs_fs::FsError) -> HarnessError {
+  1717	    HarnessError::named("FsError", error.to_string(), error.code.as_str())
+  1718	}
+  1719	
+  1720	fn native_fs_tool_error(error: dsh_fs_fs::units::u113a::tool_facade::ToolError) -> HarnessError {
+  1721	    HarnessError::named(error.name, error.message, error.code)
+  1722	}
+  1723	
+  1724	fn native_search_error(error: dsh_fs_tool_fs_search::units::u110a::SearchError) -> HarnessError {
+  1725	    HarnessError::named("SearchError", error.message, error.code)
+  1726	}
+  1727	
+  1728	fn native_args_error(error: dsh_fs_tool_fs_search::units::u110a::ToolArgsError) -> HarnessError {
+  1729	    HarnessError::named("ToolArgsError", error.to_string(), "INVALID_ARGS")
+  1730	}
+  1731	
+  1732	fn native_observations(
+  1733	    observations: &NativeObservations,
+  1734	    exec: &ToolRunContext,
+  1735	) -> Option<Arc<Observations>> {
+  1736	    let agent = exec.agent.as_ref()?;
+  1737	    let key = agent.id().as_str().to_owned();
+  1738	    Some(
+  1739	        observations
+  1740	            .lock()
+  1741	            .expect("native filesystem observations poisoned")
+  1742	            .entry(key)
+  1743	            .or_insert_with(|| Arc::new(Observations::default()))
+  1744	            .clone(),
+  1745	    )
+  1746	}
+  1747	
+  1748	fn fs_context(exec: &ToolRunContext, fallback: &str) -> FsToolContext {
+  1749	    let cancellation = tokio_util::sync::CancellationToken::new();
+  1750	    if exec.signal().aborted() {
+  1751	        cancellation.cancel();
+  1752	    } else {
+  1753	        let signal = exec.signal();
+  1754	        let forwarded = cancellation.clone();
+  1755	        tokio::spawn(async move {
+  1756	            signal.wait().await;
+  1757	            forwarded.cancel();
+  1758	        });
+  1759	    }
+  1760	    FsToolContext {
+  1761	        cwd: native_tool_cwd(exec, fallback),
+  1762	        cancellation,
+  1763	    }
+  1764	}
+  1765	
+  1766	fn native_fs_tool(
+  1767	    operation: Operation,
+  1768	    context: &FsToolContext,
+  1769	    observations: Option<Arc<Observations>>,
+  1770	) -> Result<FsTool, HarnessError> {
+  1771	    let provider =
+  1772	        Arc::new(LocalFileSystem::new(&context.cwd, 10 * 1024 * 1024).map_err(native_fs_error)?);
+  1773	    Ok(FsTool::new(
+  1774	        operation,
+  1775	        provider,
+  1776	        observations.map_or(ObservationPolicy::Agentless, ObservationPolicy::Session),
+  1777	    ))
+  1778	}
+  1779	
+  1780	fn register_fs_operation(
+  1781	    registry: &ToolRegistry,
+  1782	    operation: Operation,
+  1783	    fallback_cwd: &str,
+  1784	    observations: NativeObservations,
+  1785	) -> Result<ToolRegistration, String> {
+  1786	    let (name, description, parameters, output_schema, render): (
+  1787	        &'static str,
+  1788	        &'static str,
+  1789	        Value,
+  1790	        Value,
+  1791	        Arc<dsh_core_tools::units::u022b::RenderFn>,
+  1792	    ) = match operation {
+  1793	        Operation::Read(caps) => (
+  1794	            "read",
+  1795	            "Read a UTF-8 text file and return line-numbered content.",
+  1796	            json!({
+  1797	                "file_path": {"type":"string","required":true,"description":"Path to read, resolved by the filesystem backend."},
+  1798	                "offset": {"type":"number","description":"1-based first line to return. Defaults to 1."},
+  1799	                "limit": {"type":"number","description":format!("Maximum number of lines to return. Defaults to {}.", caps.limit)}
+  1800	            }),
+  1801	            json!({"type":"object","additionalProperties":false,"properties":{
+  1802	                "path":{"type":"string","required":true},
+  1803	                "offset":{"type":"integer","required":true},
+  1804	                "lines":{"type":"array","required":true,"items":{"type":"object","additionalProperties":false,"properties":{"number":{"type":"integer","required":true},"text":{"type":"string","required":true}}}},
+  1805	                "totalLines":{"type":"integer","required":true},
+  1806	                "truncatedByBytes":{"type":"boolean"}
+  1807	            }}),
+  1808	            Arc::new(|_args, value| {
+  1809	                let lines = serde_json::from_value::<Vec<FileTextLine>>(
+  1810	                    value.get("lines").cloned().unwrap_or_else(|| json!([])),
+  1811	                )
+  1812	                .map_err(|error| HarnessError::type_error(error.to_string()))?;
+  1813	                let outcome = FileReadOutcome {
+  1814	                    offset: value.get("offset").and_then(Value::as_u64).unwrap_or(1) as usize,
+  1815	                    lines,
+  1816	                    total_lines: value.get("totalLines").and_then(Value::as_u64).unwrap_or(0)
+  1817	                        as usize,
+  1818	                    truncated_by_bytes: value
+  1819	                        .get("truncatedByBytes")
+  1820	                        .and_then(Value::as_bool)
+  1821	                        .unwrap_or(false),
+  1822	                };
+  1823	                Ok(vec![ContentBlock::Text {
+  1824	                    text: format_read_output(
+  1825	                        value
+  1826	                            .get("path")
+  1827	                            .and_then(Value::as_str)
+  1828	                            .unwrap_or_default(),
+  1829	                        &outcome,
+  1830	                    ),
+  1831	                    extra: Default::default(),
+  1832	                }])
+  1833	            }),
+  1834	        ),
+  1835	        Operation::Write => (
+  1836	            "write",
+  1837	            "Create or fully replace a UTF-8 text file.",
+  1838	            json!({
+  1839	                "file_path": {"type":"string","required":true,"description":"Path to write, resolved by the filesystem backend. Provide `file_path` before `content` in the arguments."},
+  1840	                "content": {"type":"string","required":true,"description":"Full UTF-8 text content to write."}
+  1841	            }),
+  1842	            json!({"type":"object","additionalProperties":false,"properties":{
+  1843	                "path":{"type":"string","required":true},
+  1844	                "operation":{"type":"string","required":true,"enum":["create","update"]},
+  1845	                "before":{"required":true,"oneOf":[{"type":"string"},{"type":"null"}]},
+  1846	                "after":{"type":"string","required":true}
+  1847	            }}),
+  1848	            Arc::new(|_args, value| {
+  1849	                Ok(vec![ContentBlock::Text {
+  1850	                    text: format_write_output(
+  1851	                        value
+  1852	                            .get("path")
+  1853	                            .and_then(Value::as_str)
+  1854	                            .unwrap_or_default(),
+  1855	                        value.get("operation").and_then(Value::as_str) == Some("create"),
+  1856	                    ),
+  1857	                    extra: Default::default(),
+  1858	                }])
+  1859	            }),
+  1860	        ),
+  1861	        Operation::Edit => (
+  1862	            "edit",
+  1863	            "Edit an existing UTF-8 text file by replacing literal text.",
+  1864	            json!({
+  1865	                "file_path": {"type":"string","required":true,"description":"Path to edit, resolved by the filesystem backend. Provide `file_path` before `old_string` and `new_string` in the arguments."},
+  1866	                "old_string": {"type":"string","required":true,"description":"Literal text to replace."},
+  1867	                "new_string": {"type":"string","required":true,"description":"Literal replacement text. Use an empty string to delete the match."},
+  1868	                "replace_all": {"type":"boolean","description":"Replace all matches. Defaults to false; when false, old_string must appear exactly once."}
+  1869	            }),
+  1870	            json!({"type":"object","additionalProperties":false,"properties":{
+  1871	                "path":{"type":"string","required":true},
+  1872	                "before":{"type":"string","required":true},
+  1873	                "after":{"type":"string","required":true}
+  1874	            }}),
+  1875	            Arc::new(|args, value| {
+  1876	                Ok(vec![ContentBlock::Text {
+  1877	                    text: format_edit_output(
+  1878	                        value
+  1879	                            .get("path")
+  1880	                            .and_then(Value::as_str)
+  1881	                            .unwrap_or_default(),
+  1882	                        args.get("replace_all")
+  1883	                            .and_then(Value::as_bool)
+  1884	                            .unwrap_or(false),
+  1885	                    ),
+  1886	                    extra: Default::default(),
+  1887	                }])
+  1888	            }),
+  1889	        ),
+  1890	    };
+  1891	    let fallback = fallback_cwd.to_owned();
+  1892	    let definition = define_tool(DefineToolOptions {
+  1893	        name: name.into(),
+  1894	        description: description.into(),
+  1895	        parameters,
+  1896	        output_schema,
+  1897	        render,
+  1898	        presentation_meta: Some(Arc::new(|_args, value| {
+  1899	            let mut meta = serde_json::Map::new();
+  1900	            if let Some(path) = value.get("path").cloned() {
+  1901	                meta.insert("path".into(), path);
+  1902	            }
+  1903	            if let Some(operation) = value.get("operation").cloned() {
+  1904	                meta.insert("operation".into(), operation);
+  1905	            }
+  1906	            if let Some(offset) = value.get("offset").cloned() {
+  1907	                meta.insert("offset".into(), offset);
+  1908	            }
+  1909	            if let Some(lines) = value.get("lines").cloned() {
+  1910	                meta.insert("lines".into(), lines);
+  1911	            }
+  1912	            if let Some(total) = value.get("totalLines").cloned() {
+  1913	                meta.insert("totalLines".into(), total);
+  1914	            }
+  1915	            Ok(Value::Object(meta))
+  1916	        })),
+  1917	        defer_loading: None,
+  1918	        timeout_ms: Some(120_000.0),
+  1919	        is_concurrency_safe: Some(Arc::new(move |_| matches!(operation, Operation::Read(_)))),
+  1920	        execute: Arc::new(move |args, exec| {
+  1921	            let fallback = fallback.clone();
+  1922	            let observations = observations.clone();
+  1923	            Box::pin(async move {
+  1924	                let context = fs_context(&exec, &fallback);
+  1925	                let tool = native_fs_tool(
+  1926	                    operation,
+  1927	                    &context,
+  1928	                    native_observations(&observations, &exec),
+  1929	                )?;
+  1930	                let result = FsToolContract::execute(&tool, args, &context)
+  1931	                    .await
+  1932	                    .map_err(native_fs_tool_error);
+  1933	                context.cancellation.cancel();
+  1934	                result
+  1935	            })
+  1936	        }),
+  1937	        project_content: None,
+  1938	        finalize_content: None,
+  1939	        present_call: None,
+  1940	        present_result: None,
+  1941	    })
+  1942	    .map_err(|error| format!("native {name} tool definition failed: {error}"))?;
+  1943	    registry
+  1944	        .register(Arc::new(definition))
+  1945	        .map_err(|error| format!("native {name} tool registration failed: {error}"))
+  1946	}
+  1947	
+  1948	fn register_native_search_tools(
+  1949	    registry: &ToolRegistry,
+  1950	    fallback_cwd: &str,
+  1951	) -> Result<Vec<ToolRegistration>, String> {
+  1952	    let fallback_glob = fallback_cwd.to_owned();
+  1953	    let glob = define_tool(DefineToolOptions {
+  1954	        name: "glob".into(),
+  1955	        description: "Find files matching a glob pattern, sorted by modification time.".into(),
+  1956	        parameters: json!({
+  1957	            "pattern":{"type":"string","required":true,"description":"Glob pattern to match files."},
+  1958	            "path":{"type":"string","description":"Directory to search. Defaults to the session workspace."}
+  1959	        }),
+  1960	        output_schema: json!({"type":"object","additionalProperties":false,"properties":{

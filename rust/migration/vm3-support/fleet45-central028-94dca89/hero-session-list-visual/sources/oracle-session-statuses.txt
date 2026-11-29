@@ -1,0 +1,85 @@
+# oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-workspace/src/client/rows/Rows.tsx lines 287-370
+  287	interface SessionStatus {
+  288	  state: StateDotState
+  289	  label: string
+  290	  /** Compact text that replaces the Session row's update time. */
+  291	  trailingLabel?: string
+  292	}
+  293	
+  294	/**
+  295	 * Session status presentation; pending interaction is primary and live activity
+  296	 * outranks completion reminders.
+  297	 */
+  298	function sessionStatuses(
+  299	  node: Pick<SessionNode, 'pendingInteraction' | 'running' | 'runningSubagentCount' | 'completed' | 'failed'>,
+  300	  t: RowTranslate,
+  301	): readonly [SessionStatus, ...SessionStatus[]] {
+  302	  const subagents: SessionStatus | undefined = node.runningSubagentCount === 0
+  303	    ? undefined
+  304	    : {
+  305	      state: 'ongoing',
+  306	      label: t(
+  307	        node.runningSubagentCount === 1
+  308	          ? 'status.subagentsRunning.one'
+  309	          : 'status.subagentsRunning.other',
+  310	        { n: node.runningSubagentCount },
+  311	      ),
+  312	    }
+  313	  let pending: SessionStatus | undefined
+  314	  switch (node.pendingInteraction) {
+  315	    case 'approval':
+  316	      pending = {
+  317	        state: 'warning',
+  318	        label: t('status.waitingApproval'),
+  319	        trailingLabel: t('status.compact.approval'),
+  320	      }
+  321	      break
+  322	    case 'plan-review':
+  323	      pending = {
+  324	        state: 'warning',
+  325	        label: t('status.planReview'),
+  326	        trailingLabel: t('status.compact.planReview'),
+  327	      }
+  328	      break
+  329	    case 'question':
+  330	      pending = {
+  331	        state: 'warning',
+  332	        label: t('status.waitingAnswer'),
+  333	        trailingLabel: t('status.compact.answer'),
+  334	      }
+  335	      break
+  336	    case undefined: break
+  337	    /* v8 ignore next -- closed PendingInteractionStatus union */
+  338	    default: return assertNever(node.pendingInteraction)
+  339	  }
+  340	  const completion: SessionStatus = node.failed
+  341	    ? { state: 'error', label: t('status.failed') }
+  342	    : { state: 'done', label: t('status.unread') }
+  343	  const unread: SessionStatus[] = node.completed ? [completion] : []
+  344	  if (pending !== undefined) return subagents === undefined ? [pending, ...unread] : [pending, subagents, ...unread]
+  345	  if (node.running) {
+  346	    const primary: SessionStatus = { state: 'ongoing', label: t('status.running') }
+  347	    return subagents === undefined ? [primary, ...unread] : [primary, subagents, ...unread]
+  348	  }
+  349	  if (subagents !== undefined) return [subagents, ...unread]
+  350	  if (node.completed) return [completion]
+  351	  return [{ state: 'idle', label: t('status.idle') }]
+  352	}
+  353	
+  354	/** Primary status dot plus every status's screen-reader label, shared by the search and session rows. */
+  355	function SessionStatusDots({ statuses }: { statuses: readonly [SessionStatus, ...SessionStatus[]] }) {
+  356	  return (
+  357	    <>
+  358	      <StateDot state={statuses[0].state} />
+  359	      {statuses.map(status => (
+  360	        <span className={css.visuallyHidden} key={status.label}>{status.label}</span>
+  361	      ))}
+  362	    </>
+  363	  )
+  364	}
+  365	
+  366	/** Non-interactive pinned-row marker; the enclosing row remains the only action. */
+  367	function PinnedIndicator({ t }: { t: RowTranslate }) {
+  368	  const label = t('row.pinned')
+  369	  return (
+  370	    <span className={css.pinIndicator} role="img" aria-label={label} title={label}>

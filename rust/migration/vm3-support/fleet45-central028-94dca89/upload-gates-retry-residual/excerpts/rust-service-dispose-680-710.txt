@@ -1,0 +1,31 @@
+680:         session
+681:             .load_older()
+682:             .await
+683:             .map_err(|error| error.to_string())
+684:     }
+685: 
+686:     /// Abort all active uploads and release every runtime attachment.
+687:     pub fn dispose(&self) {
+688:         if let Ok(mut operations) = self.inner.operations.lock() {
+689:             for (_, cancellation) in operations.drain() {
+690:                 cancellation.abort();
+691:             }
+692:         }
+693:         if let Ok(mut queue) = self.inner.queue.lock() {
+694:             queue.clear();
+695:         }
+696:         self.inner
+697:             .draft_attachments
+698:             .lock()
+699:             .expect("draft attachments lock")
+700:             .clear();
+701:         self.inner.file_uploads.set(DraftFileUploads::new());
+702:     }
+703: 
+704:     /// Begin or replace one attachment upload and enqueue it behind the
+705:     /// configured concurrency limit.
+706:     pub fn begin_file_upload(&self, session_id: &str, attachment: &ComposerAttachment) {
+707:         if let Some(old) = self
+708:             .inner
+709:             .operations
+710:             .lock()

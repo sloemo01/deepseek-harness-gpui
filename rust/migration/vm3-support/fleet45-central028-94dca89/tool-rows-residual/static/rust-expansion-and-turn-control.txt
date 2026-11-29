@@ -1,0 +1,229 @@
+  1272	fn completed_turn_rows(
+  1273	    turns: &[CompletedTurnEvidence],
+  1274	    facts: &[dsh_client_ui_chat::browser::BrowserTurnFacts],
+  1275	    locale: Locale,
+  1276	) -> Vec<Row> {
+  1277	    turns
+  1278	        .iter()
+  1279	        .filter_map(|turn| {
+  1280	            let stopped = matches!(
+  1281	                turn.reason,
+  1282	                Some(NativeTurnEndReason::Aborted | NativeTurnEndReason::Interrupted)
+  1283	            );
+  1284	            let elapsed = turn
+  1285	                .start_time_ms
+  1286	                .map(|start| (turn.end_time_ms - start).max(1000));
+  1287	            let duration = match (elapsed, stopped, turn.reason) {
+  1288	                (Some(ms), false, reason) if reason != Some(NativeTurnEndReason::Error) => {
+  1289	                    format_run_duration(ms, locale)
+  1290	                }
+  1291	                _ => Vec::new(),
+  1292	            };
+  1293	            let label = if stopped {
+  1294	                chat_t(locale, "message.stopped")
+  1295	            } else if turn.reason == Some(NativeTurnEndReason::Error) {
+  1296	                chat_t(locale, "message.turnProcess.failed")
+  1297	            } else if duration.is_empty() {
+  1298	                chat_t(locale, "message.turnProcess.worked")
+  1299	            } else {
+  1300	                chat_t(locale, "message.turnProcess.took")
+  1301	            };
+  1302	            let facts = facts.iter().find(|facts| facts.turn as u64 == turn.turn);
+  1303	            Some(Row::TurnStatus {
+  1304	                seq: turn.process_seq.or(turn.start_seq).unwrap_or(turn.seq),
+  1305	                label,
+  1306	                duration,
+  1307	                message_count: facts.map(|facts| facts.message_count),
+
+ 19729	            let width = conv::chat_content_width(column);
+ 19730	            let mut terminal_rows =
+ 19731	                completed_turn_rows(&turn_statuses, &snapshot.turn_facts, chat_locale);
+ 19732	            let mut turn_ranges = Vec::new();
+ 19733	            for row in &mut terminal_rows {
+ 19734	                if let Row::TurnStatus { seq, .. } = row {
+ 19735	                    *seq = seq.saturating_mul(1024).saturating_sub(1);
+ 19736	                }
+ 19737	            }
+ 19738	            let latest_completed_turn_start = turn_statuses
+ 19739	                .iter()
+ 19740	                .filter_map(|turn| turn.process_seq.or(turn.start_seq))
+ 19741	                .max()
+ 19742	                .map(|start| start.saturating_mul(1024).saturating_sub(1));
+ 19743	            for turn in &turn_statuses {
+ 19744	                if let Some(start) = turn.start_seq {
+ 19745	                    let control = turn.process_seq.unwrap_or(start);
+ 19746	                    turn_ranges.push((
+ 19747	                        start.saturating_mul(1024),
+ 19748	                        turn.seq.saturating_mul(1024),
+ 19749	                        control.saturating_mul(1024).saturating_sub(1),
+ 19750	                    ));
+ 19751	                }
+ 19752	            }
+ 19753	            let browser_rows = browser_rows_tail_within(
+ 19754	                &snapshot,
+ 19755	                chat_language,
+ 19756	                self.transcript_limits.max_item_bytes,
+ 19757	                self.transcript_limits.max_items,
+ 19758	                self.transcript_limits.max_bytes,
+ 19759	            );
+ 19760	            let mut base_rows = browser_rows;
+ 19761	            base_rows.extend(terminal_rows);
+ 19762	            base_rows.sort_by_key(Row::seq);
+ 19763	            if !turn_ranges.is_empty() {
+ 19764	                let session_prefix = compaction_session
+ 19765	                    .as_ref()
+ 19766	                    .map(|session| session.as_str().to_owned())
+ 19767	                    .unwrap_or_else(|| "offline".to_owned());
+ 19768	                let open_rows = self.process_open_rows.borrow();
+ 19769	                base_rows.retain(|row| {
+ 19770	                    let process = matches!(
+ 19771	                        row,
+ 19772	                        Row::Reasoning { .. } | Row::Tool { .. } | Row::Process { .. }
+ 19773	                    );
+ 19774	                    if !process {
+ 19775	                        return true;
+ 19776	                    }
+ 19777	                    let seq = row.seq();
+ 19778	                    turn_ranges.iter().all(|(start, end, control)| {
+ 19779	                        if seq < *start || seq >= *end {
+ 19780	                            return true;
+ 19781	                        }
+ 19782	                        {
+ 19783	                            let key = format!("{session_prefix}:turn:{control}");
+ 19784	                            let manually_toggled = open_rows.contains(&key);
+ 19785	                            let default_open = latest_completed_turn_start == Some(*control);
+ 19786	                            if manually_toggled {
+ 19787	                                !default_open
+ 19788	                            } else {
+ 19789	                                default_open
+ 19790	                            }
+ 19791	                        }
+ 19792	                    })
+ 19793	                });
+ 19794	            }
+ 19795	            let mut transcript_rows = merge_turn_tail_rows(base_rows, turn_tail_rows);
+ 19796	            if live_open_state == Some(api::OpenState::Loading)
+
+ 20031	                    let process_key = match &transcript_rows[index] {
+ 20032	                        Row::Reasoning { seq, .. } => Some(format!("reasoning:{seq}")),
+ 20033	                        Row::Tool { seq, call_id, .. } => Some(format!("tool:{seq}:{call_id}")),
+ 20034	                        Row::TurnStatus { seq, .. } => Some(format!("turn:{seq}")),
+ 20035	                        _ => None,
+ 20036	                    };
+ 20037	                    if let Some(identity) = process_key {
+ 20038	                        let key = format!("{transcript_session_key}:{identity}");
+ 20039	                        let manually_toggled = shell_entity
+ 20040	                            .read(cx)
+ 20041	                            .process_open_rows
+ 20042	                            .borrow()
+ 20043	                            .contains(&key);
+ 20044	                        let default_open = matches!(&transcript_rows[index], Row::TurnStatus { seq, .. } if latest_completed_turn_start == Some(*seq));
+ 20045	                        let open = if matches!(&transcript_rows[index], Row::TurnStatus { .. }) {
+ 20046	                            if manually_toggled {
+ 20047	                                !default_open
+ 20048	                            } else {
+ 20049	                                default_open
+ 20050	                            }
+ 20051	                        } else {
+ 20052	                            manually_toggled
+ 20053	                        };
+ 20054	                        let entity = shell_entity.clone();
+ 20055	                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+ 20056	                            let _ = entity.update(cx, |this, cx| {
+ 20057	                                let mut rows = this.process_open_rows.borrow_mut();
+ 20058	                                if let Some(index) = rows.iter().position(|row| row == &key) {
+ 20059	                                    rows.remove(index);
+ 20060	                                } else {
+ 20061	                                    rows.push_back(key.clone());
+ 20062	                                }
+ 20063	                                while rows.len() > 128 {
+ 20064	                                    rows.pop_front();
+ 20065	                                }
+ 20066	                                drop(rows);
+ 20067	                                cx.notify();
+ 20068	                            });
+ 20069	                        })
+ 20070	                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+ 20071	                        process_interaction = Some(ProcessRowInteraction { open, toggle });
+ 20072	                    } else {
+ 20073	                        process_interaction = None;
+ 20074	                    }
+
+  2036	        Row::TurnStatus {
+  2037	            label,
+  2038	            duration,
+  2039	            message_count,
+  2040	            tool_call_count,
+  2041	            subagent_count,
+  2042	            ..
+  2043	        } => {
+  2044	            let delta = cx.theme().typography.delta();
+  2045	            let locale = render_locale(cx);
+  2046	            let replacement_status = label == &locale_t(locale, "message.stopped")
+  2047	                || label == &locale_t(locale, "message.turnProcess.failed");
+  2048	            let disclosure = if replacement_status { None } else { process };
+  2049	            let mut content = div()
+  2050	                .flex()
+  2051	                .flex_row()
+  2052	                .items_center()
+  2053	                .min_w_0()
+  2054	                .overflow_hidden()
+  2055	                .whitespace_nowrap()
+  2056	                .text_ellipsis()
+  2057	                .child(duration_label_styled_text(
+  2058	                    label,
+  2059	                    duration,
+  2060	                    c.alias_label_tertiary.into(),
+  2061	                    cx,
+  2062	                ));
+  2063	            if let Some(state) = disclosure {
+  2064	                let chevron = dsh_ui_prelude::gpui::svg()
+  2065	                    .path(dsh_ui_prelude::icons::icon_asset_path(
+  2066	                        "chevron-down-outline",
+  2067	                        dsh_ui_prelude::icons::IconWeight::Regular,
+  2068	                    ))
+  2069	                    .size(px(14.0))
+  2070	                    .text_color(c.alias_label_tertiary)
+  2071	                    .with_transformation(dsh_ui_prelude::gpui::Transformation::rotate(
+  2072	                        dsh_ui_prelude::gpui::radians(if state.open {
+  2073	                            std::f32::consts::PI
+  2074	                        } else {
+  2075	                            0.0
+  2076	                        }),
+  2077	                    ));
+  2078	                content = content.child(div().flex_none().ml(px(4.0)).child(chevron));
+  2079	            }
+  2080	            let mut root = div()
+  2081	                .id("turn-process-row")
+  2082	                .w_full()
+  2083	                .h(px(33. + delta))
+  2084	                .pb(px(8.))
+  2085	                .border_b(px(0.5))
+  2086	                .border_color(c.alias_border_l2)
+  2087	                .text_size(px(cx.theme().typography.content_font_size))
+  2088	                .line_height(px(24. + delta))
+  2089	                .text_color(c.alias_label_tertiary)
+  2090	                .child(content);
+  2091	            if let (Some(messages), Some(tool_calls), Some(subagents)) =
+  2092	                (*message_count, *tool_call_count, *subagent_count)
+  2093	            {
+  2094	                root = root.debug_selector(move || {
+  2095	                    format!(
+  2096	                        "turn-process messages={messages} tool-calls={tool_calls} subagents={subagents}"
+  2097	                    )
+  2098	                    .into()
+  2099	                });
+  2100	            }
+  2101	            if let Some(state) = disclosure {
+  2102	                let toggle = state.toggle.clone();
+  2103	                root = root
+  2104	                    .cursor_pointer()
+  2105	                    .focusable()
+  2106	                    .tab_index(0)
+  2107	                    .focus_ring(cx)
+  2108	                    .hover(|style| style.text_color(c.alias_label_secondary))
+  2109	                    .on_click(move |_, window, cx| toggle(window, cx))
+  2110	                    .on_key_down(process_toggle_key(state.toggle.clone()));
+  2111	            }
+  2112	            root.into_any_element()
+  2113	        }

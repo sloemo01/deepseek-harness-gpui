@@ -1,0 +1,186 @@
+== browser refs main
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:87:    BrowserEvent, BrowserTranscriptAssembler, BrowserTranscriptRow, BrowserTranscriptSnapshot,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:248:    BrowserController, BrowserState, BrowserTabView, SharedBrowserStore,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:325:    BrowserSnapshot, WorkspaceBrowser, WorkspaceBrowserEvent,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:327:use dsh_client_web::units::u143c::{BrowserActivationReport, activate_static_settings_manifest};
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:735:fn native_session_markdown(snapshot: &BrowserTranscriptSnapshot) -> String {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:739:            BrowserTranscriptRow::Assistant(row) => {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:744:                        dsh_client_ui_chat::browser::BrowserAssistantBlock::Text { text } => {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:757:            BrowserTranscriptRow::Surface(row) if row.kind == "user" || row.kind == "steering" => {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:765:            BrowserTranscriptRow::Tool(row) => {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:1274:    facts: &[dsh_client_ui_chat::browser::BrowserTurnFacts],
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:1634:/// Browser-localStorage equivalent backed by the shell's shared JSON file.
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:1686:    assembler: BrowserTranscriptAssembler,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:1730:fn runtime_event(entry: &api::SessionEventLikeEntry) -> BrowserEvent {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:1732:        api::SessionEventLikeEntry::Event(event) => BrowserEvent {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:1740:        api::SessionEventLikeEntry::Transient(event) => BrowserEvent {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:1838:    fn snapshot(&self) -> BrowserTranscriptSnapshot {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:1843:    /// vector. Browser rows own transcript state; central workflow events are
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:2304:/// Oracle `GuideArtworkBrowser`, converted as SVG bytes rather than redrawn with native shapes.
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:2474:) -> BrowserSnapshot {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:2530:    BrowserSnapshot {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:2567:fn active_browser_session_orders(snapshot: &BrowserSnapshot) -> HashMap<String, Vec<String>> {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:4355:    _browser_settings_report: BrowserActivationReport,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:4459:    workspace_browser: Entity<WorkspaceBrowser>,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:4466:    workspace_snapshot: BrowserSnapshot,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:4505:    browser_store: SharedBrowserStore,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:4506:    browser_views: HashMap<String, Entity<BrowserTabView>>,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:4942:        let workspace_snapshot = BrowserSnapshot {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:4949:            ..BrowserSnapshot::default()
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:4951:        let workspace_browser = cx.new(|cx| WorkspaceBrowser::new(workspace_snapshot.clone(), cx));
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:6042:            browser_store: Rc::new(RefCell::new(BrowserState::default())),
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:7790:                "waiting-browser" => AccountPhaseUi::WaitingBrowser,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:9341:        // Browser menu/dialog handlers run before fixed window input and mark
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11475:        event: WorkspaceBrowserEvent,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11479:            WorkspaceBrowserEvent::OpenSession(session) => {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11482:            WorkspaceBrowserEvent::NotifyArchivedNotOpenable => {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11485:            WorkspaceBrowserEvent::SetGroupExpanded { key, expanded } => {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11488:            WorkspaceBrowserEvent::SetSessionOrder { account_key, order } => {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11498:            WorkspaceBrowserEvent::InsertWorkspaceBefore {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11504:            WorkspaceBrowserEvent::StartSession(workspace_id) => {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11507:            WorkspaceBrowserEvent::RequestSearch => {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11511:            WorkspaceBrowserEvent::MarkSessionUnread { .. } => {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11515:            WorkspaceBrowserEvent::RequestAddWorkspace => self.add_workspace(cx),
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11516:            WorkspaceBrowserEvent::CloseAddWorkspace => {}
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11517:            WorkspaceBrowserEvent::ExpandSidebar => {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11524:            WorkspaceBrowserEvent::RemoteSearchRequested(query) => {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11527:            WorkspaceBrowserEvent::UnarchiveSession(session_id) => {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11530:            WorkspaceBrowserEvent::ArchiveSession(session_id) => {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11533:            WorkspaceBrowserEvent::PinSession(session_id) => {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11536:            WorkspaceBrowserEvent::UnpinSession(session_id) => {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11539:            WorkspaceBrowserEvent::RenameWorkspaceRequest {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11563:            WorkspaceBrowserEvent::DeleteWorkspaceRequest {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11587:            WorkspaceBrowserEvent::RevealWorkspace { path, .. } => {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11595:            WorkspaceBrowserEvent::RenameSessionRequest {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11609:            WorkspaceBrowserEvent::SetGroupBy(mode) => {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11613:            WorkspaceBrowserEvent::SetOrderBy(mode) => {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11622:            WorkspaceBrowserEvent::SetArchivedFilter(filter) => {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11626:            WorkspaceBrowserEvent::RetainAccountKeys(keys) => {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11629:            WorkspaceBrowserEvent::SyncSessionOrders(orders) => {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11632:            WorkspaceBrowserEvent::CopySessionId(session_id) => {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11636:            WorkspaceBrowserEvent::ForkSession(session_id) => {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11641:            WorkspaceBrowserEvent::MarkSessionUnread { .. } => {}
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:13941:    fn open_browser_page(&mut self) -> String {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:13942:        self.open_dock_page("browser", "Browser".into())
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:13945:    fn ensure_browser_view(&mut self, key: &str, cx: &mut Context<Self>) -> Entity<BrowserTabView> {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:13950:        let controller = BrowserController::new(
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:13956:        let view = cx.new(|cx| BrowserTabView::new(controller, cx));
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:16557:                                        this.open_browser_page();
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:18775:        transcript: &BrowserTranscriptSnapshot,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:22632:        let mut assembler = BrowserTranscriptAssembler::new();
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:22639:                BrowserTranscriptRow::Surface(row)
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:22648:                BrowserTranscriptRow::Surface(row)
+== more entries
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:16546:                let menu_entries: [SidebarMenuEntry<'_>; 0] = [];
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:16583:                    &menu_entries,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:18601:                                || SharedString::from("Workspace files"),
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:20544:        // Workspace files are hosted in the unified right dock, so they do not
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:20772:        // Workspace files render as a tab inside the unified right dock surface.
+== keybindings
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:4534:    files_open: bool,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:6071:            files_open: false,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:9773:                        if this.files_open {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:13937:        self.files_open = true;
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:15689:                .id("terminal-new-tab")
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:15892:                            .id("terminal-new-ended")
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:18613:                                this.files_open = false;
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:21137:        KeyBinding::new("ctrl-`", NewTerminal, None),
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:21138:        KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:21159:            KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/locale/generated.rs:29095:    ("directory-browser", "en", "browser.newFolder", "New folder"),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/locale/generated.rs:29133:    ("directory-browser", "zh", "browser.newFolder", "新建文件夹"),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/locale/generated.rs:29179:        "browser.newFolder",
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/locale/generated.rs:29227:        "browser.newFolder",
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/locale/generated.rs:29280:        "browser.newFolder",
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/locale/generated.rs:29338:        "browser.newFolder",
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/locale/generated.rs:29391:        "browser.newFolder",
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/locale/generated.rs:29436:    ("directory-browser", "pt", "browser.newFolder", "Nova pasta"),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:50:    "browser.new",
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:51:    "terminal.new",
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:327:                            "terminal-new-missing",
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:417:                        "terminal-new-ended",
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/web/src/browser_app.rs:4877:                }>{plus_icon(14)}{move || copy_value(&locale.get(), "directory-browser:browser.newFolder")}</button>
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/web/src/browser_app.rs:4895:              <div class="dp-createBody"><h3 class="dp-createTitle">{move || copy_value(&locale.get(), "directory-browser:browser.newFolder")}</h3><p class="dp-createIn">{create_in_label.clone()}</p>
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/web/src/browser_app.rs:10966:        <Show when=move || !state.guide_unpinned.get().iter().any(|entry| entry == "terminal:new")>
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/web/src/browser_app.rs:11001:        <Show when=move || !state.guide_unpinned.get().iter().any(|entry| entry == "browser:new")>
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/web/src/shell_copy.json:2089:    "browser.newFolder": {
+== missing terminal refs
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-terminal/src/units/u168c/locales.rs:29:    ("missingTerminal", "此终端已不存在，请新建终端。"),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-terminal/src/units/u168c/locales.rs:81:        "missingTerminal",
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-terminal/src/units/u168c/locales.rs:147:        "missingTerminal",
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-terminal/src/units/u168c/locales.rs:216:        "missingTerminal",
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-terminal/src/units/u168c/locales.rs:285:        "missingTerminal",
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-terminal/src/units/u168c/locales.rs:357:        "missingTerminal",
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-terminal/src/units/u168c/locales.rs:426:        "missingTerminal",
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-terminal/src/units/u168c/locales.rs:498:        "missingTerminal",
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-terminal/src/units/u168c/mod.rs:38:    TerminalBodyView, terminal_copy, terminal_cursor_colors, terminal_row_styled_text,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-terminal/src/units/u168c/model.rs:28:    MissingTerminal,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-terminal/src/units/u168c/model.rs:38:            Self::MissingTerminal => "missingTerminal",
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:239:pub struct TerminalBodyView {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:247:impl TerminalBodyView {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:295:impl Render for TerminalBodyView {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:299:        let missing = state.issue == Some(TerminalIssue::MissingTerminal);
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:323:                            .child(terminal_copy(cx, "missingTerminal", &[])),
+== browser pending
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:171:    pub fn handle_loaded(&mut self, revision: u64) {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:172:        self.frame.handle_loaded(revision);
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:177:    pub fn handle_load_failed(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:183:        self.frame.handle_load_failed(revision, code, description);
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:58:pub struct BrowserRenderRequest {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:67:/// consume `pending_requests` and report `handle_loaded` / `handle_load_failed`
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:77:    pending_requests: Vec<BrowserRenderRequest>,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:88:            pending_requests: Vec::new(),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:121:    pub fn pending_requests(&self) -> &[BrowserRenderRequest] {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:122:        &self.pending_requests
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:177:    pub fn handle_loaded(&mut self, revision: u64) {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:185:    pub fn handle_load_failed(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:207:        self.pending_requests.clear();
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:217:        self.pending_requests.push(BrowserRenderRequest {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:238:        assert_eq!(frame.pending_requests().len(), 1);
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:240:        assert_eq!(frame.pending_requests().len(), 2);
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:241:        assert!(!frame.pending_requests()[1].sandboxed);
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:249:        let revision = frame.pending_requests()[0].revision;
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:250:        frame.handle_load_failed(revision + 1, Some(1), None);
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:252:        frame.handle_load_failed(revision, Some(-3), Some("failed".into()));
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/mod.rs:22:    BrowserAddressState, BrowserFrameState, BrowserLoadError, BrowserRenderRequest,
+== fallback
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:4509:    right_unpinned_guide_entries: BTreeSet<String>,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:6046:            right_unpinned_guide_entries: BTreeSet::new(),
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:13608:        let guide_key = self
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:13610:            .filter(|tab| tab.guide)
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:13633:        if let Some(guide_key) = guide_key {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:13634:            self.terminal_sidebar.close(&guide_key);
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:13824:        if !(tab.guide || tab.id == "guide") {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:13916:        let guide_key = self
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:13918:            .filter(|tab| tab.guide)
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:13927:        if let Some(guide_key) = guide_key {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:13928:            self.terminal_sidebar.close(&guide_key);
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:15406:        let active_tab_kind = active_tab.as_ref().map(|tab| tab.id.clone());
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:15407:        if active_tab_kind.as_deref() != Some("files") {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:15504:            let terminal_title = if tab.guide {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:15505:                sidebar_copy(cx, "tab.guide.title", &[]).to_string()
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:15532:            let hide_close = tab.guide && !floating && docked_tab_count == 1;
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:15593:                        "guide" => inline_svg_current_color(
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:15702:                    this.terminal_sidebar.open_guide();
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:16021:        } else if active_tab_kind.as_deref() == Some("files") {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:16135:        } else if active_tab_kind.as_deref() == Some("text") {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:16167:        } else if active_tab_kind.as_deref() == Some("browser") {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:16182:            let mut guide = div()
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:16191:                .id("terminal-guide-scroll")
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:16199:                        .text_color(p.specific_guide_hero)
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:16203:                            p.specific_guide_hero,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:16399:                .right_unpinned_guide_entries
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:16402:                guide = guide.child(
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:16404:                        .id("guide-entry-files-workspace")
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:16446:                                        .child(files_copy(cx, "guide.title", &[])),
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:16454:                                        .child(files_copy(cx, "guide.description", &[])),
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:16460:            guide = guide.child(
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:16462:                    .id("terminal-guide-entry")
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:16494:                .id("guide-entry-more-tools")
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:16542:                                .child(sidebar_copy(cx, "tab.guide.more", &[])),
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:16561:                                    this.right_unpinned_guide_entries.remove(id);
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:16592:                        .id("right-guide-more-menu")
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:16613:            guide = guide.child(more_card);
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:16614:            // Oracle `.guide::after`: a collapsible tenth-height trailing
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:16616:            guide = guide.child(div().flex_shrink().h(relative(0.10)));
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:16617:            body = body.child(guide);

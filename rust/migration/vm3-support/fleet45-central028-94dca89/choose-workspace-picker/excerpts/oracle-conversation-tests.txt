@@ -1,0 +1,262 @@
+===== packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx @4b399c39 =====
+--- lines 102-155 ---
+  102	  // The chip is a selector; label resolution walks the flow top-down:
+  103	  //   1. a just-picked workspace (pending) → its title;
+  104	  //   2. cold start, no session yet → placeholder ("Choose workspace");
+  105	  //   3. the blank session's workspace is in the list → its title;
+  106	  //   4. list still loading → cwd folder name bridges so the title does not
+  107	  //      flash on refresh (empty cwd → placeholder);
+  108	  //   5. list ready but no owning workspace (deleted from the sidebar) →
+  109	  //      placeholder, never the deleted folder's name via cwd.
+  110	  // A title still automatic reads in the reader's language, matching the
+  111	  // sidebar row the same Workspace has there.
+  112	  const storedChipTitle = pendingWorkspace?.title
+  113	    ?? (sessionId === undefined
+  114	      ? undefined
+  115	      : sessionWorkspace?.title
+  116	        ?? (workspaces.phase === 'ready' || cwd === undefined || cwd === ''
+  117	          ? undefined
+  118	          : workspaceLabel(cwd)))
+  119	  const chipTitle = storedChipTitle === undefined
+  120	    ? undefined
+  121	    : workspaceDisplayTitle(storedChipTitle, t('workspace.defaultName'))
+  122	
+  123	  const heroWorkspaceRow = (
+  124	    <div className={css.heroWorkspaceRow}>
+  125	      <WorkspaceChip
+  126	        buttonRef={pickerAnchor}
+  127	        label={chipTitle}
+  128	        menuOpen={pickerOpen}
+  129	        onClick={() => { setPickerOpen(open => !open) }}
+  130	        t={t}
+  131	      />
+  132	      {renderSlot('conversation.hero.workspace', {
+  133	        open: pickerOpen,
+  134	        anchorRef: pickerAnchor,
+  135	        selectedId: pendingWorkspaceId ?? sessionWorkspace?.workspaceId,
+  136	        onPick: (workspaceId) => {
+  137	          setPickerOpen(false)
+  138	          setPendingWorkspaceId(workspaceId)
+  139	          void props.onWorkspaceSelected(workspaceId, moveDraft).catch(() => {
+  140	            setPendingWorkspaceId(current => current === workspaceId ? undefined : current)
+  141	          })
+  142	        },
+  143	        onClose: () => { setPickerOpen(false) },
+  144	      })}
+  145	      {renderSlot('conversation.hero.agentPreset', {})}
+  146	      {sessionId === undefined ? null : <div className={css.heroOptions}>{renderSlot('conversation.hero.options', {})}</div>}
+  147	    </div>
+  148	  )
+  149	
+  150	  // The placeholder chip ("Choose workspace") and the Workspace-trigger input travel
+  151	  // together: no workspace picked yet (cold start, no session at all), or a
+  152	  // blank session whose workspace vanished (deleted from the sidebar). The
+  153	  // bar is ONE session-maybe slot rendered unconditionally — inert is a prop,
+  154	  // not a different tree, so the textarea DOM survives the transition.
+  155	  const inert = sessionId === undefined || (hero && chipTitle === undefined)
+
+===== packages/client/ui-conversation/tests/input-bar.client.spec.tsx @4b399c39 =====
+--- lines 1815-1838 ---
+ 1815	    expect(editableOf(textarea)).toBe(false)
+ 1816	    expect(textarea.getAttribute('aria-haspopup')).toBe('menu')
+ 1817	    expect(textarea.getAttribute('aria-expanded')).toBe('false')
+ 1818	    expect((view.getByLabelText('添加文件或调用指令') as HTMLButtonElement).disabled).toBe(true)
+ 1819	
+ 1820	    fireEvent.click(textarea)
+ 1821	    fireEvent.keyDown(textarea, { key: 'Enter' })
+ 1822	    fireEvent.keyDown(textarea, { key: ' ' })
+ 1823	    expect(onRequestWorkspace).toHaveBeenCalledTimes(3)
+ 1824	
+ 1825	    // The WHOLE capsule is the pick target, and its pointerdown never reaches
+ 1826	    // the document — the open picker's outside-close must not race the reopen.
+ 1827	    const card = view.container.querySelector('[data-composer-card]') as HTMLElement
+ 1828	    fireEvent.click(card)
+ 1829	    expect(onRequestWorkspace).toHaveBeenCalledTimes(4)
+ 1830	    const onDocumentPointerDown = vi.fn()
+ 1831	    document.addEventListener('pointerdown', onDocumentPointerDown)
+ 1832	    try {
+ 1833	      fireEvent.pointerDown(card)
+ 1834	    } finally {
+ 1835	      document.removeEventListener('pointerdown', onDocumentPointerDown)
+ 1836	    }
+ 1837	    expect(onDocumentPointerDown).not.toHaveBeenCalled()
+ 1838	  })
+
+===== packages/client/ui-workspace/tests/workspace-picker.client.spec.tsx @4b399c39 =====
+--- lines 137-205 ---
+  137	describe('WorkspacePicker', () => {
+  138	  it('shows the sole workspace without search and clears a query when the list shrinks', () => {
+  139	    const alpha = workspace('alpha', 'Alpha')
+  140	    const beta = workspace('beta', 'Beta')
+  141	    const b = mount([alpha])
+  142	    expect(screen.queryByRole('searchbox')).toBeNull()
+  143	    expect(screen.getByRole('menuitem', { name: 'Alpha' })).toBeTruthy()
+  144	    expect(screen.getByRole('menuitem', { name: '添加工作区…' })).toBeTruthy()
+  145	
+  146	    b.rerenderItems([alpha, beta])
+  147	    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Beta' } })
+  148	    expect(screen.queryByRole('menuitem', { name: 'Alpha' })).toBeNull()
+  149	    b.rerenderItems([alpha])
+  150	    expect(screen.queryByRole('searchbox')).toBeNull()
+  151	    expect(screen.getByRole('menuitem', { name: 'Alpha' })).toBeTruthy()
+  152	
+  153	    b.rerenderItems([alpha, beta])
+  154	    expect(screen.getByRole<HTMLInputElement>('searchbox').value).toBe('')
+  155	    expect(screen.getByRole('menuitem', { name: 'Beta' })).toBeTruthy()
+  156	  })
+  157	
+  158	  it('leaves search unfocused on touch and focuses it on mouse and keyboard reopen', () => {
+  159	    const choices = [workspace('alpha', 'Alpha'), workspace('beta', 'Beta')]
+  160	    const b = mount(choices)
+  161	    b.setOpen(false)
+  162	    const getSearch = () => screen.getByRole('searchbox', { name: '搜索工作区' })
+  163	
+  164	    fireEvent.pointerDown(b.anchor, { pointerType: 'touch' })
+  165	    b.setOpen(true)
+  166	    expect(document.activeElement).not.toBe(getSearch())
+  167	    b.setOpen(false)
+  168	
+  169	    fireEvent.pointerDown(b.anchor, { pointerType: 'mouse' })
+  170	    b.setOpen(true)
+  171	    expect(document.activeElement).toBe(getSearch())
+  172	    b.setOpen(false)
+  173	
+  174	    fireEvent.pointerDown(b.anchor, { pointerType: 'touch' })
+  175	    fireEvent.keyDown(b.anchor, { key: 'Enter' })
+  176	    b.setOpen(true)
+  177	    expect(document.activeElement).toBe(getSearch())
+  178	  })
+  179	
+  180	  it('filters the full list by displayed title and keeps matching workspaces in order', () => {
+  181	    const b = mount([
+  182	      workspace('late', 'Later Release'),
+  183	      ...Array.from({ length: 5 }, (_, index) => workspace(`workspace-${index}`, `Other ${index}`)),
+  184	      workspace('early', 'Earlier release'),
+  185	      workspace('default-workspace'),
+  186	    ])
+  187	    const search = screen.getByRole('searchbox', { name: '搜索工作区' })
+  188	    expect(document.activeElement).toBe(search)
+  189	    fireEvent.change(search, { target: { value: '  rElEaSe  ' } })
+  190	    expect(screen.getAllByRole('menuitem', { name: /release/i }).map(entry => entry.textContent))
+  191	      .toEqual(['Later Release', 'Earlier release'])
+  192	    expect(screen.queryByRole('menuitem', { name: 'Other 0' })).toBeNull()
+  193	    expect(screen.getByRole('menuitem', { name: '添加工作区…' })).toBeTruthy()
+  194	
+  195	    fireEvent.change(search, { target: { value: '默认' } })
+  196	    expect(screen.getByRole('menuitem', { name: '默认工作区' })).toBeTruthy()
+  197	    expect(screen.queryByRole('menuitem', { name: 'Later Release' })).toBeNull()
+  198	    fireEvent.change(search, { target: { value: '  ' } })
+  199	    expect(screen.getByRole('menuitem', { name: 'Other 0' })).toBeTruthy()
+  200	    fireEvent.change(search, { target: { value: 'release' } })
+  201	    fireEvent.keyDown(search, { key: 'ArrowDown' })
+  202	    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Later Release' }))
+  203	    fireEvent.click(screen.getByRole('menuitem', { name: 'Earlier release' }))
+  204	    expect(b.onPick).toHaveBeenCalledWith(wid('early'))
+  205	  })
+
+--- lines 276-380 ---
+  276	  it('filters same-title workspaces by a visible suffix or an undisplayed parent path', () => {
+  277	    const b = mount([
+  278	      { ...workspace('alpha', 'Shared'), path: '/projects/first/Shared' },
+  279	      { ...workspace('beta', 'Shared'), path: '/checkouts/second/Shared' },
+  280	    ])
+  281	    const search = screen.getByRole('searchbox', { name: '搜索工作区' })
+  282	    fireEvent.change(search, { target: { value: '  SECOND/SH  ' } })
+  283	    expect(screen.getAllByRole('menuitem').map(entry => entry.textContent))
+  284	      .toEqual(['Shared second/Shared', '添加工作区…'])
+  285	
+  286	    fireEvent.change(search, { target: { value: '/checkouts/' } })
+  287	    expect(screen.getAllByRole('menuitem').map(entry => entry.textContent))
+  288	      .toEqual(['Shared second/Shared', '添加工作区…'])
+  289	    fireEvent.click(screen.getByRole('menuitem', { name: 'Shared second/Shared' }))
+  290	    expect(b.onPick).toHaveBeenCalledWith(wid('beta'))
+  291	  })
+  292	
+  293	  it('labels same-title Workspaces with distinguishing path suffixes and forwards the selected id', () => {
+  294	    const b = mount([
+  295	      { ...workspace('alpha', 'Shared'), path: '/one/a/Shared' },
+  296	      { ...workspace('beta', 'Shared'), path: '/two/a/Shared' },
+  297	      workspace('gamma', 'Alone'),
+  298	    ])
+  299	    expect(screen.getAllByRole('menuitem').map(entry => entry.textContent))
+  300	      .toEqual(['Shared one/a/Shared', 'Shared two/a/Shared', 'Alone', '添加工作区…'])
+  301	    // The full path stays reachable when a narrow menu truncates the row.
+  302	    expect(screen.getByText('two/a/Shared').parentElement?.title).toBe('/two/a/Shared')
+  303	    expect(screen.getByRole('menuitem', { name: 'Alone' }).querySelector('[title]')).toBeNull()
+  304	    fireEvent.click(screen.getByRole('menuitem', { name: 'Shared two/a/Shared' }))
+  305	    expect(b.onPick).toHaveBeenCalledWith(wid('beta'))
+  306	  })
+  307	
+  308	  it('opens the composed directory flow, adopts its picked path, and selects the returned Workspace', async () => {
+  309	    const created = { ...workspace('adopted'), path: '/tmp/project', title: 'project' }
+  310	    const createWorkspace = vi.fn(async () => created)
+  311	    const b = mount([workspace('alpha', 'Alpha')], createWorkspace)
+  312	    expect(screen.queryByTestId('directory-flow')).toBeNull()
+  313	    chooseAdd()
+  314	    expect(b.onClose).toHaveBeenCalled()
+  315	    expect(screen.getByTestId('directory-flow')).toBeTruthy()
+  316	    await act(async () => { b.probe.owner!.onPicked('/tmp/project') })
+  317	    expect(createWorkspace).toHaveBeenCalledWith({ path: '/tmp/project' })
+  318	    await waitFor(() => { expect(b.onPick).toHaveBeenCalledWith(created.workspaceId) })
+  319	    // Successful adoption withdraws the flow request.
+  320	    expect(screen.queryByTestId('directory-flow')).toBeNull()
+  321	  })
+  322	
+  323	  it('raises the flow straight from the anchor gesture when adding is the only entry', () => {
+  324	    // Nothing to list and one action left: a one-row menu would offer no
+  325	    // choice, so the owner's open request lands in the flow itself.
+  326	    const b = mount([])
+  327	    expect(screen.queryByRole('menu')).toBeNull()
+  328	    expect(screen.queryByRole('menuitem', { name: '添加工作区…' })).toBeNull()
+  329	    expect(b.onClose).toHaveBeenCalled()
+  330	    expect(screen.getByTestId('directory-flow')).toBeTruthy()
+  331	  })
+  332	
+  333	  it('treats flow cancellation as a silent no-op', () => {
+  334	    const b = mount([workspace('alpha', 'Alpha')])
+  335	    chooseAdd()
+  336	    act(() => { b.probe.owner!.onCancel() })
+  337	    expect(screen.queryByTestId('directory-flow')).toBeNull()
+  338	    expect(b.createWorkspace).not.toHaveBeenCalled()
+  339	    expect(b.onPick).not.toHaveBeenCalled()
+  340	    expect(screen.queryByRole('dialog')).toBeNull()
+  341	  })
+  342	
+  343	  it('reports a non-Error adoption failure in the folder-error surface', async () => {
+  344	    const b = mount([workspace('alpha', 'Alpha')], vi.fn(async () => { throw 'permission denied' }))
+  345	    chooseAdd()
+  346	    await act(async () => { b.probe.owner!.onPicked('/one/project') })
+  347	    await waitFor(() => {
+  348	      expect(screen.getByRole('dialog', { name: '无法打开文件夹' })).toBeTruthy()
+  349	    })
+  350	    expect(screen.getByRole('alert').textContent).toBe('permission denied')
+  351	    expect(b.probe.owner!.open).toBe(false)
+  352	    fireEvent.click(screen.getByRole('button', { name: '重新选择' }))
+  353	    expect(b.probe.owner!.open).toBe(true)
+  354	    expect(b.onPick).not.toHaveBeenCalled()
+  355	  })
+  356	
+  357	  it('disables every menu action from flow open through adoption, and reports busy to the flow', async () => {
+  358	    let resolve!: (workspace: WorkspaceView) => void
+  359	    const pending = new Promise<WorkspaceView>((settle) => { resolve = settle })
+  360	    const created = workspace('adopted')
+  361	    const b = mount([workspace('alpha', 'Alpha')], vi.fn(() => pending))
+  362	    chooseAdd()
+  363	    // The flow is open but nothing is picked yet: a chooser pending on the
+  364	    // host display must already block concurrent workspace actions.
+  365	    expect(screen.getByRole<HTMLButtonElement>('menuitem', { name: 'Alpha' }).disabled).toBe(true)
+  366	    expect(screen.getByRole<HTMLButtonElement>('menuitem', { name: '添加工作区…' }).disabled).toBe(true)
+  367	    act(() => { b.probe.owner!.onPicked('/tmp/project') })
+  368	    expect(b.probe.owner!.busy).toBe(true)
+  369	    expect(screen.getByRole<HTMLButtonElement>('menuitem', { name: 'Alpha' }).disabled).toBe(true)
+  370	    expect(screen.getByRole<HTMLButtonElement>('menuitem', { name: '添加工作区…' }).disabled).toBe(true)
+  371	    await act(async () => { resolve(created); await pending })
+  372	    expect(b.probe.owner!.busy).toBe(false)
+  373	  })
+  374	
+  375	  it('shows the flow-reported failure in the folder-error surface', () => {
+  376	    const b = mount([workspace('alpha', 'Alpha')])
+  377	    chooseAdd()
+  378	    act(() => { b.probe.owner!.onError('no chooser installed') })
+  379	    expect(screen.getByRole('alert').textContent).toBe('no chooser installed')
+  380	    expect(screen.queryByTestId('directory-flow')).toBeNull()

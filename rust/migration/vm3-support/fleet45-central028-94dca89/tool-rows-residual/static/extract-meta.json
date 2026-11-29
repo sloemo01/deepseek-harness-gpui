@@ -1,0 +1,22 @@
+{
+  "extracted_at": "2026-11-29T06:12:19Z",
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "candidate_subject": "94dca89161d346718661593dcac0d0b06be36273 2026-11-28T21:51:08-08:00 Merge remote-tracking branch 'origin/gpui-rust-rewrite' into vm3rem27/central7ee3-integration-validation",
+  "files": [
+    "oracle-generic-card.txt",
+    "oracle-generic-tool-row.txt",
+    "oracle-nested-tool-rows.txt",
+    "oracle-process-group-rules.txt",
+    "oracle-tool-icons.txt",
+    "oracle-turn-control.txt",
+    "rust-expansion-and-turn-control.txt",
+    "rust-generic-tool-row.txt",
+    "rust-nested-tool-rows.txt",
+    "rust-process-activity.txt",
+    "rust-process-group-production-gap.txt",
+    "rust-tool-assembly.txt",
+    "rust-tool-icons.txt",
+    "rust-trajectory-integration.txt"
+  ]
+}

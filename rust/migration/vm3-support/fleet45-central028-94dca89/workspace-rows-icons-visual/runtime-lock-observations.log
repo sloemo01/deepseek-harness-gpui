@@ -1,0 +1,16 @@
+first_observation=2026-11-29T06:03:43Z
+mkdir /tmp/dsh45-runtime-lock: failed, already exists
+total 8
+drwxr-xr-x   3 devin  wheel    96 Nov 28 22:02 .
+drwxrwxrwt  64 root   wheel  2048 Nov 28 22:03 ..
+-rw-r--r--   1 devin  wheel    86 Nov 28 22:02 owner
+owner:
+lane=commands-goal-plan-permission-residual
+pid=8521
+acquired_at=2026-11-29T06:02:06Z
+
+second_observation=2026-11-29T06:04:10Z
+mkdir retry: failed, already exists
+lane=prompt-error-cancel-surface
+pid=29045
+acquired_at=2026-11-29T06:03:45Z

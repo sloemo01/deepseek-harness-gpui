@@ -1,0 +1,31 @@
+11910:                 result: Ok(Value::Null),
+11911:             });
+11912:         });
+11913:     }
+11914: 
+11915:     fn refresh_composer_access(&mut self) {
+11916:         let access = self.remote_access_state.global("fileUploads/upload").get();
+11917:         self.composer_upload_denied = !access;
+11918:     }
+11919: 
+11920:     fn ensure_composer_file_lifecycle(&mut self, cx: &mut Context<Self>) {
+11921:         let (client, session_id) = {
+11922:             let runtime = self.runtime.read(cx);
+11923:             match (&runtime.session_client, &runtime.active_session_id) {
+11924:                 (Some(client), Some(session_id)) => {
+11925:                     (Some(client.clone()), Some(session_id.as_str().to_owned()))
+11926:                 }
+11927:                 _ => (None, None),
+11928:             }
+11929:         };
+11930:         let (Some(client), Some(session_id)) = (client, session_id) else {
+11931:             self.release_composer_attachments();
+11932:             return;
+11933:         };
+11934:         self.ensure_remote_access_follow(&client);
+11935:         self.refresh_composer_access();
+11936:         if self.composer_attachment_session.as_deref() != Some(session_id.as_str())
+11937:             && !self.composer_attachment_ids.is_empty()
+11938:         {
+11939:             self.release_composer_attachments();
+11940:         }

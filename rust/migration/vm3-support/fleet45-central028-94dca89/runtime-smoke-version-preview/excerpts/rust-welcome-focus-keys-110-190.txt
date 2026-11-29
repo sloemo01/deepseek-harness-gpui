@@ -1,0 +1,81 @@
+   110	    fn sync(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+   111	        let visible = self.is_visible();
+   112	        if visible && !self.visible {
+   113	            self.previous_focus = window.focused(cx);
+   114	            self.title.focus(window);
+   115	        }
+   116	        if self.visible && !visible {
+   117	            self.restore_focus(window);
+   118	        }
+   119	        self.visible = visible;
+   120	        if self.controller.snapshot().acknowledged
+   121	            && let Some(complete) = self.complete.take()
+   122	        {
+   123	            cx.defer_in(window, move |_, window, cx| complete(window, cx));
+   124	        }
+   125	    }
+   126	
+   127	    fn continue_notice(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+   128	        if self.saving || self.controller.snapshot().status == WelcomeStatus::Saving {
+   129	            return;
+   130	        }
+   131	        self.saving = true;
+   132	        cx.notify();
+   133	        let controller = self.controller.clone();
+   134	        let report = self.report_unexpected.clone();
+   135	        cx.spawn_in(window, async move |view, cx| {
+   136	            if let Err(error) = controller.acknowledge().await {
+   137	                report(error);
+   138	            }
+   139	            let _ = cx.update(|window, cx| {
+   140	                view.update(cx, |notice, cx| {
+   141	                    notice.saving = false;
+   142	                    notice.sync(window, cx);
+   143	                    cx.notify();
+   144	                })
+   145	            });
+   146	        })
+   147	        .detach();
+   148	    }
+   149	
+   150	    fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+   151	        let disabled = self.saving || self.controller.snapshot().status == WelcomeStatus::Saving;
+   152	        match event.keystroke.key.as_str() {
+   153	            "tab" => {
+   154	                dsh_ui_prelude::InputModality::set(cx, dsh_ui_prelude::InputModality::Keyboard);
+   155	                if !disabled {
+   156	                    if !self.button.is_focused(window) {
+   157	                        self.scroll.scroll_to_bottom();
+   158	                    }
+   159	                    self.button.focus(window);
+   160	                }
+   161	                cx.notify();
+   162	                window.prevent_default();
+   163	            }
+   164	            "enter" | "space" if !disabled && self.button.is_focused(window) => {
+   165	                self.continue_notice(window, cx);
+   166	                window.prevent_default();
+   167	            }
+   168	            "escape" => window.prevent_default(),
+   169	            "up" | "down" | "pageup" | "pagedown" | "home" | "end" => {
+   170	                let mut offset = self.scroll.offset();
+   171	                let page = (self.scroll.bounds().size.height - px(40.)).max(px(0.));
+   172	                let bottom = -self.scroll.max_offset().height;
+   173	                offset.y = match event.keystroke.key.as_str() {
+   174	                    "up" => offset.y + px(40.),
+   175	                    "down" => offset.y - px(40.),
+   176	                    "pageup" => offset.y + page,
+   177	                    "pagedown" => offset.y - page,
+   178	                    "home" => px(0.),
+   179	                    "end" => bottom,
+   180	                    _ => unreachable!(),
+   181	                }
+   182	                .clamp(bottom, px(0.));
+   183	                self.scroll.set_offset(offset);
+   184	                cx.notify();
+   185	                window.prevent_default();
+   186	            }
+   187	            _ => {}
+   188	        }
+   189	        cx.stop_propagation();
+   190	    }

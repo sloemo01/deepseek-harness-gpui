@@ -1,0 +1,1 @@
+attempt4 (preseeded/coordinate-corrected) was canceled before acquiring /tmp/dsh45-runtime-lock because other lanes held the serialized runtime lock beyond the lane timebox; it never launched a product process.

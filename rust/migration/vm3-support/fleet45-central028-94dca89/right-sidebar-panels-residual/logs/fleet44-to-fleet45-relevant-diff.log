@@ -1,0 +1,28 @@
+# Relevant diff from fleet44 candidate 2675a9d to fleet45 candidate 94dca89
+## stat
+ rust/apps/dsh-gpui/src/main.rs                     | 166 ++++++
+ .../ui-sidebar-terminal/src/units/u168c/input.rs   | 486 +++++++++++++++
+ .../ui-sidebar-terminal/src/units/u168c/mod.rs     |  16 +-
+ .../src/units/u168c/selection.rs                   | 664 +++++++++++++++++++++
+ .../ui-sidebar-terminal/src/units/u168c/theme.rs   | 148 ++++-
+ .../ui-sidebar-terminal/src/units/u168c/view.rs    |  66 +-
+ 6 files changed, 1523 insertions(+), 23 deletions(-)
+## names
+M	rust/apps/dsh-gpui/src/main.rs
+A	rust/crates/client/ui-sidebar-terminal/src/units/u168c/input.rs
+M	rust/crates/client/ui-sidebar-terminal/src/units/u168c/mod.rs
+A	rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs
+M	rust/crates/client/ui-sidebar-terminal/src/units/u168c/theme.rs
+M	rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs
+## main.rs diff headings
+@@ -3,0 +4 @@ mod launch;
+@@ -155,0 +157,4 @@ use dsh_client_ui_input_trigger::units::u141b::{GuardTier, TriggerGuard, detect_
+@@ -350,0 +356 @@ use futures::{SinkExt, StreamExt};
+@@ -4334,0 +4341,7 @@ struct HarnessShell {
+@@ -5744,0 +5758,6 @@ impl HarnessShell {
+@@ -5858,0 +5878,7 @@ impl HarnessShell {
+@@ -6123,0 +6150 @@ impl HarnessShell {
+@@ -6515,0 +6543,134 @@ impl HarnessShell {
+@@ -18915,0 +19077 @@ impl HarnessShell {
+@@ -18916,0 +19079 @@ impl HarnessShell {
+@@ -18997,0 +19161,3 @@ impl HarnessShell {

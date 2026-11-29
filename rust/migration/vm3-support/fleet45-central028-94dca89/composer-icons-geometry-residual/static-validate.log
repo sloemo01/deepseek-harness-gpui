@@ -1,0 +1,12 @@
+{
+  "defect_count": 11,
+  "pass_count": 13,
+  "fleet44_counts": {
+    "fixed": 10,
+    "residual": 8,
+    "residual_changed": 1,
+    "new": 2,
+    "unchanged_pass": 3
+  },
+  "sanity_failed": []
+}

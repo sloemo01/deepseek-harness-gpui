@@ -1,0 +1,240 @@
+===== rust/apps/dsh-gpui/src/main.rs @94dca89 =====
+--- lines 9311-9318 ---
+ 9311	    fn escape_close_surface_open(&self, window: &Window) -> bool {
+ 9312	        self.terminal_shell_menu_open
+ 9313	            || self.settings_state.open
+ 9314	            || self.sidebar_state.more_open
+ 9315	            || (SidebarPresentation::for_viewport(f32::from(window.viewport_size().width))
+ 9316	                == SidebarPresentation::Drawer
+ 9317	                && self.sidebar_open)
+ 9318	    }
+
+--- lines 10710-10824 ---
+10710	    fn close_workspace_picker(&mut self, cx: &mut Context<Self>) {
+10711	        self.workspace_picker_open = false;
+10712	        self.workspace_picker = None;
+10713	        self.workspace_picker_subscription = None;
+10714	        cx.notify();
+10715	    }
+10716	
+10717	    fn workspace_choice_projection(&self, cx: &App) -> (Vec<WorkspaceChoice>, Option<String>) {
+10718	        let runtime = self.runtime.read(cx);
+10719	        let workspaces = runtime.workspaces.as_ref().map(|model| model.snapshot());
+10720	        let sessions = runtime.sessions.as_ref().map(|model| model.list_snapshot());
+10721	        let active = runtime.active_session_id.clone();
+10722	        let active_hint = runtime.active_workspace_hint.clone();
+10723	        let located = workspaces.as_ref().and_then(|snapshot| {
+10724	            sessions.as_ref().and_then(|list| {
+10725	                active.as_ref().and_then(|session| {
+10726	                    workspace_location_for_session(snapshot, list, session)
+10727	                        .map(|(workspace_id, _)| workspace_id)
+10728	                })
+10729	            })
+10730	        });
+10731	        let selected = workspace_picker_selection(
+10732	            self.pending_workspace_id.as_deref(),
+10733	            located,
+10734	            active_hint.as_ref().map(|hint| hint.workspace_id.as_str()),
+10735	        );
+10736	        let choices = workspaces
+10737	            .map(|snapshot| {
+10738	                snapshot
+10739	                    .items
+10740	                    .iter()
+10741	                    .map(|workspace| WorkspaceChoice {
+10742	                        id: workspace.workspace_id.clone(),
+10743	                        title: workspace.title.clone(),
+10744	                        path: workspace.path.clone(),
+10745	                        selected: selected.as_deref() == Some(workspace.workspace_id.as_str()),
+10746	                    })
+10747	                    .collect()
+10748	            })
+10749	            .unwrap_or_default();
+10750	        (choices, selected)
+10751	    }
+10752	
+10753	    fn toggle_workspace_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+10754	        if self.workspace_picker_open {
+10755	            self.close_workspace_picker(cx);
+10756	            return;
+10757	        }
+10758	        let (choices, selected) = self.workspace_choice_projection(cx);
+10759	        let picker = cx
+10760	            .new(|cx| WorkspacePicker::new(choices, selected.as_deref(), true, false, window, cx));
+10761	        let subscription = cx.subscribe(&picker, |this, _, event, cx| {
+10762	            match event {
+10763	                WorkspacePickerEvent::Pick(workspace_id) => {
+10764	                    let workspace_id = workspace_id.clone();
+10765	                    this.pending_workspace_id = Some(workspace_id.clone());
+10766	                    this.close_workspace_picker(cx);
+10767	                    this.start_workspace_session(workspace_id, cx);
+10768	                }
+10769	                WorkspacePickerEvent::AddWorkspace => {
+10770	                    this.close_workspace_picker(cx);
+10771	                    this.add_workspace(cx);
+10772	                }
+10773	                WorkspacePickerEvent::Dismiss => this.close_workspace_picker(cx),
+10774	            }
+10775	            cx.notify();
+10776	        });
+10777	        self.workspace_picker = Some(picker);
+10778	        self.workspace_picker_subscription = Some(subscription);
+10779	        self.workspace_picker_open = true;
+10780	        cx.notify();
+10781	    }
+10782	
+10783	    fn add_workspace(&mut self, cx: &mut Context<Self>) {
+10784	        if self.workspace_action_busy {
+10785	            return;
+10786	        }
+10787	        let Some(workspaces) = self.runtime.read(cx).workspaces.clone() else {
+10788	            return;
+10789	        };
+10790	        self.workspace_action_busy = true;
+10791	        let picker = self.directory_picker.clone();
+10792	        cx.spawn(async move |this, cx| {
+10793	            let picked = picker.pick(cx.clone()).await;
+10794	            let outcome = match picked {
+10795	                Ok(Some(path)) => {
+10796	                    match workspaces
+10797	                        .create(workspace_api::WorkspaceCreateRequest { path })
+10798	                        .await
+10799	                    {
+10800	                        workspace_api::RemoteResult::Ok(value) => Ok(value.workspace.workspace_id),
+10801	                        workspace_api::RemoteResult::Err(error) => {
+10802	                            Err(format!("{}: {}", error.code, error.message))
+10803	                        }
+10804	                    }
+10805	                }
+10806	                Ok(None) => Ok(String::new()),
+10807	                Err(error) => Err(error),
+10808	            };
+10809	            let _ = this.update(cx, |this, cx| {
+10810	                this.workspace_action_busy = false;
+10811	                match outcome {
+10812	                    Ok(workspace_id) if !workspace_id.is_empty() => {
+10813	                        this.start_workspace_session(workspace_id, cx);
+10814	                    }
+10815	                    Ok(_) => {}
+10816	                    Err(error) => {
+10817	                        this.show_workspace_message(error, cx);
+10818	                    }
+10819	                }
+10820	                cx.notify();
+10821	            });
+10822	        })
+10823	        .detach();
+10824	    }
+
+--- lines 10882-10887 ---
+10882	        if self.workspace_picker_open
+10883	            && let Some(picker) = self.workspace_picker.clone()
+10884	        {
+10885	            let (choices, _) = self.workspace_choice_projection(cx);
+10886	            picker.update(cx, |picker, cx| picker.replace_choices(choices, cx));
+10887	        }
+
+--- lines 10982-10996 ---
+10982	    fn show_workspace_message(&mut self, message: String, cx: &mut Context<Self>) {
+10983	        self.workspace_notice = Some(message);
+10984	        self.workspace_notice_generation = self.workspace_notice_generation.wrapping_add(1);
+10985	        let generation = self.workspace_notice_generation;
+10986	        self.workspace_notice_timer = Some(cx.spawn(async move |this, cx| {
+10987	            Timer::after(Duration::from_secs(4)).await;
+10988	            let _ = this.update(cx, |this, cx| {
+10989	                if this.workspace_notice_generation == generation {
+10990	                    this.workspace_notice = None;
+10991	                    cx.notify();
+10992	                }
+10993	            });
+10994	        }));
+10995	        cx.notify();
+10996	    }
+
+--- lines 19632-19717 ---
+19632	        let (workspace_choices, selected_workspace_id) = self.workspace_choice_projection(cx);
+19633	        let workspace_chip_label = selected_workspace_id.as_deref().and_then(|selected| {
+19634	            workspace_choices
+19635	                .iter()
+19636	                .find(|choice| choice.id == selected)
+19637	                .map(|choice| choice.title.clone())
+19638	        });
+19639	        let workspace_chip = render_workspace_chip(
+19640	            workspace_chip_label.as_deref(),
+19641	            self.workspace_picker_open,
+19642	            chat_language,
+19643	            &self.hero_dispatch,
+19644	            cx,
+19645	        );
+19646	        let body = if blank {
+19647	            div()
+19648	                .flex()
+19649	                .flex_1()
+19650	                .items_center()
+19651	                .justify_center()
+19652	                .min_w_0()
+19653	                .child(
+19654	                    div()
+19655	                        .flex()
+19656	                        .flex_col()
+19657	                        .items_center()
+19658	                        .gap(px(8.0))
+19659	                        .pb(px(32.0))
+19660	                        .w_full()
+19661	                        .max_w(px(cm::card_max_width(column) + 2.0 * cm::SIDE_CLEARANCE))
+19662	                        .child(
+19663	                            div()
+19664	                                .flex()
+19665	                                .flex_wrap()
+19666	                                .items_center()
+19667	                                .justify_center()
+19668	                                .gap(px(conv::HERO_HEADLINE_GAP))
+19669	                                .text_size(px(conv::HERO_HEADLINE_SIZE))
+19670	                                .line_height(px(conv::HERO_HEADLINE_LINE_HEIGHT))
+19671	                                .font_weight(FontWeight(conv::HERO_HEADLINE_WEIGHT))
+19672	                                .text_color(p.alias_label_primary)
+19673	                                .child(FishLogo::new(34.0))
+19674	                                .child(
+19675	                                    div()
+19676	                                        .flex()
+19677	                                        .items_center()
+19678	                                        .gap(px(conv::HERO_TITLE_GAP))
+19679	                                        .child(cx.t(ns::CONVERSATION, "hero.headline"))
+19680	                                        .child(
+19681	                                            div()
+19682	                                                .mt(px(2.0))
+19683	                                                .pt(px(1.0))
+19684	                                                .px(px(7.0))
+19685	                                                .border(px(0.5))
+19686	                                                .border_color(p.alias_interactive_bg_hover)
+19687	                                                .rounded(px(radius::PILL))
+19688	                                                .bg(p.alias_state_business_tertiary)
+19689	                                                .text_color(p.alias_label_primary_bluish)
+19690	                                                .font_family(typography.code_family.clone())
+19691	                                                .text_size(px(12.0))
+19692	                                                .line_height(px(18.0))
+19693	                                                .font_weight(FontWeight::MEDIUM)
+19694	                                                .whitespace_nowrap()
+19695	                                                .child(cx.t(ns::CONVERSATION, "hero.preview")),
+19696	                                        ),
+19697	                                ),
+19698	                        )
+19699	                        .child(
+19700	                            div()
+19701	                                .relative()
+19702	                                .flex()
+19703	                                .items_center()
+19704	                                .gap(px(2.0))
+19705	                                .w_full()
+19706	                                .mt(px(4.0))
+19707	                                .pl(px(20.0))
+19708	                                .pr(px(16.0))
+19709	                                .child(workspace_chip)
+19710	                                .when_some(self.workspace_picker.clone(), |row, picker| {
+19711	                                    row.child(
+19712	                                        div().absolute().top(px(30.0)).left(px(20.0)).child(picker),
+19713	                                    )
+19714	                                }),
+19715	                        )
+19716	                        .child(self.agent_preset_seat.clone())
+19717	                        .child(self.composer(true, column, &snapshot, window, cx)),

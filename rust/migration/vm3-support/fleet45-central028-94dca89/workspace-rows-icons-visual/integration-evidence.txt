@@ -1,0 +1,26 @@
+candidate=94dca89161d346718661593dcac0d0b06be36273
+subject=Merge remote-tracking branch 'origin/gpui-rust-rewrite' into vm3rem27/central7ee3-integration-validation
+date=2026-11-28 21:51:08 -0800
+main.rs integration refs:
+320:use dsh_client_ui_workspace::units::u165c::ordering::{
+324:use dsh_client_ui_workspace::units::u165c::{
+325:    BrowserSnapshot, WorkspaceBrowser, WorkspaceBrowserEvent,
+4459:    workspace_browser: Entity<WorkspaceBrowser>,
+4951:        let workspace_browser = cx.new(|cx| WorkspaceBrowser::new(workspace_snapshot.clone(), cx));
+11475:        event: WorkspaceBrowserEvent,
+11479:            WorkspaceBrowserEvent::OpenSession(session) => {
+11482:            WorkspaceBrowserEvent::NotifyArchivedNotOpenable => {
+11485:            WorkspaceBrowserEvent::SetGroupExpanded { key, expanded } => {
+11488:            WorkspaceBrowserEvent::SetSessionOrder { account_key, order } => {
+11498:            WorkspaceBrowserEvent::InsertWorkspaceBefore {
+11504:            WorkspaceBrowserEvent::StartSession(workspace_id) => {
+11507:            WorkspaceBrowserEvent::RequestSearch => {
+11511:            WorkspaceBrowserEvent::MarkSessionUnread { .. } => {
+11515:            WorkspaceBrowserEvent::RequestAddWorkspace => self.add_workspace(cx),
+11516:            WorkspaceBrowserEvent::CloseAddWorkspace => {}
+11517:            WorkspaceBrowserEvent::ExpandSidebar => {
+11524:            WorkspaceBrowserEvent::RemoteSearchRequested(query) => {
+11527:            WorkspaceBrowserEvent::UnarchiveSession(session_id) => {
+11530:            WorkspaceBrowserEvent::ArchiveSession(session_id) => {
+workspace lib refs:
+6:pub mod u165c;

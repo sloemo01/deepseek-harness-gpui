@@ -1,0 +1,8 @@
+Runtime serialization observations (atomic mkdir lock /tmp/dsh45-runtime-lock):
+
+Before acquisition, this lane polled without deleting or overwriting another lane's lock. At 2026-11-29T06:19:04Z the owner file was observed as:
+lane=runtime-smoke-version-preview
+pid=47474
+acquired=2026-11-29T06:18:50.573090Z
+
+The lane then completed, killed its process tree, removed lane-private /tmp/dsh45-runtime-smoke-version-preview and /tmp/dsh45-rsvp-find-window, removed its owner file, and released the mkdir lock. runtime-actions.jsonl finish utc=2026-11-29T06:19:04.649728Z; runtime-summary.json runtime_state_removed=true. A subsequent inspection at about 2026-11-29T06:20Z showed the lock directory owned by another fleet lane, demonstrating this lane had released it.

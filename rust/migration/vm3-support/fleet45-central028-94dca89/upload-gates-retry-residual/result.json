@@ -1,0 +1,65 @@
+{
+  "lane": "upload-gates-retry-residual",
+  "status": "fail",
+  "summary": "Revalidated mechanically at exact candidate 94dca89161d346718661593dcac0d0b06be36273. The fleet44 upload wiring remains fixed (attachment rail/retry, live fileUploads/upload access, attachment-carrying prompt content, oracle-like pending-upload send gate, acceptance race, low-level host/HTTP gates), and the only focused source delta is unrelated ModelPicker wiring. All seven fleet44 defects remain residual: hardcoded session/prompt and session/cancel access; non-ready image uploads can still inline at service level; stale retry progress lacks operation identity; echo-retirement ownership is absent; disposal is non-quiescent; continuable subagent images are incorrectly staged as uploads and then block Send; /file/picker intake bypasses non-continuable-subagent/locked/busy refusal. Runtime GUI validation was blocked by continuous ownership of /tmp/dsh45-runtime-lock by other lanes and no process was launched; fresh candidate binary sha256/mtime were verified against the fleet45 manifest.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/upload-gates-retry-residual",
+  "defect_count": 7,
+  "central_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "binary_built_at": "",
+  "fleet44_classification": {
+    "D1 prompt/cancel access": "residual",
+    "D2 image non-ready service rejection": "residual",
+    "D3 stale retry progress": "residual",
+    "D4 echo retirement ownership": "residual-mitigated",
+    "D5 disposal quiescence": "residual-mitigated",
+    "D6 continuable-subagent image staging": "residual (new in fleet44, still present)",
+    "D7 non-continuable/picker intake gates": "residual (new in fleet44, still present)",
+    "fixed surfaces": "still fixed/static-pass; no regression found",
+    "new at fleet45": []
+  },
+  "runtime": {
+    "status": "blocked-lock-contention",
+    "manifest_present": true,
+    "manifest_candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+    "manifest_binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+    "binary_verification_time_utc": "2026-11-29T06:01:48Z",
+    "dsh_sha256_verified": "e3ab2e75bf9c8fe9a5e3835c134476f0238ec1ceb3d524620738c95bd363f73e",
+    "dsh_gpui_sha256_verified": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f",
+    "dsh_mtime_verified_utc": "2026-11-29T06:01:22.555485Z",
+    "dsh_gpui_mtime_verified_utc": "2026-11-29T06:01:22.634499Z",
+    "binary_launched": false,
+    "launch_time": null,
+    "screenshot_time": null,
+    "lock_attempts": [
+      {
+        "utc": "2026-11-29T06:04:51Z",
+        "result": "mkdir failed; owner lane=memory-payload-node-attribution pid=8597 acquired=2026-11-29T06:04:26Z"
+      },
+      {
+        "utc": "2026-11-29T06:06:44Z",
+        "result": "observed owner lane=memory-base-light pid=13468 acquired=2026-11-29T06:06:38Z; no mkdir attempt/steal"
+      },
+      {
+        "utc": "2026-11-29T06:10:20Z",
+        "result": "observed owner lane=sync-session-multiclient-residual pid=4795 acquired=2026-11-29T06:10:02Z; runtime remained blocked; temp extraction/runtime directories removed"
+      }
+    ],
+    "note": "No dsh/dsh-gpui process was launched because /tmp/dsh45-runtime-lock was continuously owned by other lanes. The lock was never stolen. Static exact-commit evidence is sufficient for the reported defects.",
+    "final_temp_cleanup": "/tmp/fleet45-upg-src and /tmp/dsh45-upload-gates-runtime absent after cleanup"
+  },
+  "timestamps": {
+    "artifact_created_utc": "2026-11-29T06:01:48Z",
+    "binary_sha256_mtime_verified_utc": "2026-11-29T06:01:48Z",
+    "static_analysis_completed_utc": "2026-11-29T06:08:45Z",
+    "result_written_utc": "2026-11-29T06:11:17.515307Z"
+  },
+  "key_files": {
+    "defects": "defects.json",
+    "matrix": "pass-fail-matrix.json",
+    "evidence": "evidence.md",
+    "static_checks": "static-mechanical-checks.json",
+    "oracle_checks": "oracle-mechanical-checks.json",
+    "runtime": "runtime-summary.json",
+    "commands": "commands.log"
+  }
+}

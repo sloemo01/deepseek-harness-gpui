@@ -1,0 +1,86 @@
+[
+  {
+    "check": "Browser guide card/menu/shortcut access",
+    "result": "fail-runtime-crosslane+static",
+    "fleet44": "RSP-001 residual",
+    "evidence": "exactly 3 cards, no Browser; zero menu entries; no browser.new; secondary-t opens terminal"
+  },
+  {
+    "check": "Browser real web carrier/load completion",
+    "result": "fail-static",
+    "fleet44": "RSP-002 residual",
+    "evidence": "no production pending_requests consumer or completion integration"
+  },
+  {
+    "check": "Browser start/restore/chrome structure",
+    "result": "partial-static-subsumed",
+    "fleet44": "unchanged partial",
+    "evidence": "native chrome/restore shell exists but inaccessible and carrierless"
+  },
+  {
+    "check": "Terminal missing-terminal recovery state",
+    "result": "fail-static",
+    "fleet44": "RSP-003 residual",
+    "evidence": "integrated main.rs no TerminalBodyView/MissingTerminal; generic footer only"
+  },
+  {
+    "check": "Unknown tab fallback",
+    "result": "fail-static",
+    "fleet44": "RSP-004 residual/narrowed",
+    "evidence": "unknown active kind enters Start-guide else, not tab.unavailable"
+  },
+  {
+    "check": "Collapsed/empty sidebar seed behavior",
+    "result": "pass-static-not-a-defect",
+    "fleet44": "prior claim narrowed",
+    "evidence": "oracle intentionally seeds guide on expansion; Rust controller does same"
+  },
+  {
+    "check": "Shell chooser loading/retry/empty/rows geometry",
+    "result": "pass-static",
+    "fleet44": "pass/improved",
+    "evidence": "main.rs:16233-16340 implements loading, error+retry, empty, selected rows, exact 34px rows"
+  },
+  {
+    "check": "Interactive shell prompt input/default writability",
+    "result": "fail-static-residual; runtime-not-redriven",
+    "fleet44": "TERM-001 residual",
+    "evidence": "startup operations not coalesced; fleet44 read-only symptom applicable; echo not rerun due lock contention"
+  },
+  {
+    "check": "Guide card width/min-height/gap/basic geometry",
+    "result": "pass-static+runtime-crosslane",
+    "fleet44": "still pass",
+    "evidence": "380px width, 56px min-height, 14px gap, 20/14 padding, 26px icon boxes; crosslane runtime consistent"
+  },
+  {
+    "check": "Default right sidebar width geometry",
+    "result": "pass-static",
+    "fleet44": "not a defect",
+    "evidence": "main.rs:20535-20540 uses RIGHTBAR_DEFAULT_RATIO 0.45 and compute_columns clamps exactly like oracle columns.ts"
+  },
+  {
+    "check": "Default guide order/vertical geometry",
+    "result": "fail-runtime-crosslane",
+    "fleet44": "RSP-001 residual",
+    "evidence": "Browser card absent; More tools directly follows New terminal"
+  },
+  {
+    "check": "Workspace shortcut chip/binding exactness",
+    "result": "fail-runtime-crosslane+static",
+    "fleet44": "GEO-002 residual",
+    "evidence": "visible \u2325\u2318P, oracle desktop \u2318P, candidate effective secondary-shift-f"
+  },
+  {
+    "check": "Guide overflow safe centering",
+    "result": "fail-static",
+    "fleet44": "GEO-003 residual",
+    "evidence": "plain justify_center despite overflow_y_scroll"
+  },
+  {
+    "check": "Existing Files reveal closes guide",
+    "result": "fail-static",
+    "fleet44": "GEO-004 residual",
+    "evidence": "early return at main.rs:13910-13914 before close block"
+  }
+]

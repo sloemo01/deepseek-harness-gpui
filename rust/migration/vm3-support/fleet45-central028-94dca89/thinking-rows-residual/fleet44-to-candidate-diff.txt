@@ -1,0 +1,17 @@
+$ git diff --name-status 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- <thinking/running files>
+M	rust/apps/dsh-gpui/src/main.rs
+
+$ git diff --stat same
+ rust/apps/dsh-gpui/src/main.rs | 166 +++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 166 insertions(+)
+
+$ git diff --name-only broad filtered
+rust/Cargo.lock
+rust/apps/dsh-gpui/Cargo.toml
+rust/apps/dsh-gpui/src/main.rs
+rust/apps/dsh-gpui/src/model_picker.rs
+rust/apps/dsh-gpui/src/plugin_manager.rs
+rust/crates/client/ui-plugin-manager/Cargo.toml
+rust/crates/client/ui-plugin-market/Cargo.toml
+rust/crates/client/ui-session-status/Cargo.toml
+rust/crates/client/ui-workspace/Cargo.toml

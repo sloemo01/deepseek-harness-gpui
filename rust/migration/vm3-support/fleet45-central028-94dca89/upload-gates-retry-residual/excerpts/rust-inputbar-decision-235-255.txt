@@ -1,0 +1,21 @@
+235:         primary_retries,
+236:         primary_disabled,
+237:         interruptible,
+238:         primary_submit_mode,
+239:         plain_message_draft,
+240:         primary_label_key,
+241:         show_primary: !(if primary_stops {
+242:             facts.cancel_denied
+243:         } else {
+244:             facts.prompt_denied
+245:         }),
+246:         can_accept_drop: !facts.upload_denied
+247:             && facts.file_intake_available
+248:             && (!facts.subagent || facts.continuable_subagent)
+249:             && !locked
+250:             && !machine_busy,
+251:     }
+252: }
+253: 
+254: /// Placeholder priority: owner value, unavailable, steer queue, plan, default.
+255: pub fn input_placeholder(

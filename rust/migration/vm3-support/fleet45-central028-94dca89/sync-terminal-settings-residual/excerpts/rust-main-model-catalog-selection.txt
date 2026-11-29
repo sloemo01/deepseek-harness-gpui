@@ -1,0 +1,128 @@
+  6548	            .as_ref()?
+  6549	            .projections
+  6550	            .get("modelSelection")?;
+  6551	        model_selection_projection_from_json(&projection)?.next
+  6552	    }
+  6553	
+  6554	    fn model_directory_state(&self, cx: &App) -> ModelDirectoryState {
+  6555	        let current = self.model_current_selection(cx).or_else(|| {
+  6556	            self.model_catalog
+  6557	                .as_ref()
+  6558	                .map(|catalog| catalog.default.clone())
+  6559	        });
+  6560	        let routable = match (&current, &self.model_catalog) {
+  6561	            (Some(selection), Some(catalog)) => Some(catalog.groups.iter().any(|group| {
+  6562	                group.id == selection.provider
+  6563	                    && group.models.iter().any(|model| model.id == selection.model)
+  6564	            })),
+  6565	            (Some(_), None) => None,
+  6566	            _ => Some(false),
+  6567	        };
+  6568	        ModelDirectoryState {
+  6569	            current,
+  6570	            retained_effort: None,
+  6571	            routable,
+  6572	            groups: self
+  6573	                .model_catalog
+  6574	                .as_ref()
+  6575	                .map_or_else(Vec::new, |catalog| catalog.groups.clone()),
+  6576	            failures: self
+  6577	                .model_catalog
+  6578	                .as_ref()
+  6579	                .map_or_else(Vec::new, |catalog| catalog.failures.clone()),
+  6580	            status: if self.model_selection_pending.is_some() {
+  6581	                ModelDirectoryStatus::Selecting
+  6582	            } else {
+  6583	                self.model_catalog_status.clone()
+  6584	            },
+  6585	            pending: self.model_selection_pending.clone(),
+  6586	            error: self.model_catalog_error.clone(),
+  6587	        }
+  6588	    }
+  6589	
+  6590	    fn project_model_picker(&mut self, locked: bool, cx: &mut Context<Self>) {
+  6591	        let state = self.model_directory_state(cx);
+  6592	        let locale = cx.global::<Catalog>().locale();
+  6593	        self.model_picker.update(cx, |picker, cx| {
+  6594	            picker.project(state, locked, locale, cx);
+  6595	        });
+  6596	    }
+  6597	
+  6598	    fn request_model_catalog(&mut self, cx: &mut Context<Self>) {
+  6599	        if self.model_catalog_status == ModelDirectoryStatus::Loading {
+  6600	            return;
+  6601	        }
+  6602	        self.model_catalog_generation = self.model_catalog_generation.saturating_add(1);
+  6603	        let generation = self.model_catalog_generation;
+  6604	        self.model_catalog_status = ModelDirectoryStatus::Loading;
+  6605	        self.model_catalog_error = None;
+  6606	        let bridge = self.host_bridge.clone();
+  6607	        cx.spawn(async move |entity, cx| {
+  6608	            let result = bridge
+  6609	                .rpc_local_object("session/modelCatalog", json!({}))
+  6610	                .await
+  6611	                .map_err(|error| format!("{}: {}", error.code, error.message))
+  6612	                .and_then(|value| {
+  6613	                    serde_json::from_value::<ModelCatalog>(value)
+  6614	                        .map_err(|error| format!("invalid model catalog: {error}"))
+  6615	                });
+  6616	            let _ = entity.update(cx, |this, cx| {
+  6617	                if generation != this.model_catalog_generation {
+  6618	                    return;
+  6619	                }
+  6620	                match result {
+  6621	                    Ok(catalog) => {
+  6622	                        this.model_catalog = Some(catalog);
+  6623	                        this.model_catalog_status = ModelDirectoryStatus::Ready;
+  6624	                        this.model_catalog_error = None;
+  6625	                    }
+  6626	                    Err(error) => {
+  6627	                        this.model_catalog_status = ModelDirectoryStatus::Error;
+  6628	                        this.model_catalog_error = Some(error);
+  6629	                    }
+  6630	                }
+  6631	                this.project_model_picker(false, cx);
+  6632	                cx.notify();
+  6633	            });
+  6634	        })
+  6635	        .detach();
+  6636	    }
+  6637	
+  6638	    fn select_model(&mut self, selection: ModelSelection, cx: &mut Context<Self>) {
+  6639	        let Some(session_id) = self.runtime.read(cx).active_session_id.clone() else {
+  6640	            return;
+  6641	        };
+  6642	        self.model_selection_generation = self.model_selection_generation.saturating_add(1);
+  6643	        let generation = self.model_selection_generation;
+  6644	        self.model_selection_pending = Some(selection.clone());
+  6645	        self.project_model_picker(false, cx);
+  6646	        let bridge = self.host_bridge.clone();
+  6647	        cx.spawn(async move |entity, cx| {
+  6648	            let result = bridge
+  6649	                .rpc_local_object(
+  6650	                    "session/selectModel",
+  6651	                    json!({
+  6652	                        "sessionId": session_id.as_str(),
+  6653	                        "provider": selection.provider,
+  6654	                        "model": selection.model,
+  6655	                        "reasoningEffort": selection.reasoning_effort,
+  6656	                    }),
+  6657	                )
+  6658	                .await
+  6659	                .map_err(|error| format!("{}: {}", error.code, error.message));
+  6660	            let _ = entity.update(cx, |this, cx| {
+  6661	                if generation != this.model_selection_generation {
+  6662	                    return;
+  6663	                }
+  6664	                this.model_selection_pending = None;
+  6665	                if let Err(error) = result {
+  6666	                    this.model_catalog_error = Some(error);
+  6667	                } else {
+  6668	                    this.model_catalog_error = None;
+  6669	                }
+  6670	                this.project_model_picker(false, cx);
+  6671	                cx.notify();
+  6672	            });
+  6673	        })
+  6674	        .detach();
+  6675	    }

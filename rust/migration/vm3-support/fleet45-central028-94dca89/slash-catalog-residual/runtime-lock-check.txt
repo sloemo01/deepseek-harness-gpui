@@ -1,0 +1,18 @@
+held
+lane=memory-base-light
+pid=13468
+acquired=2026-11-29T06:06:38Z
+lock:
+lane=memory-base-light
+pid=13468
+acquired=2026-11-29T06:06:38Z
+pid=13468
+13468 bash
+held
+lane=memory-base-light
+pid=13468
+acquired=2026-11-29T06:06:38Z
+held
+lane=sync-session-multiclient-residual
+pid=4795
+acquired=2026-11-29T06:10:02Z

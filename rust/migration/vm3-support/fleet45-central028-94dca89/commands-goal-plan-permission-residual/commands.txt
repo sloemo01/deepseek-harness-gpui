@@ -1,0 +1,15 @@
+commands so far:
+mkdir -p artifact dirs
+cp /Users/devin/dsh-fleet45-runtime/build-manifest.json logs/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+mkdir /tmp/dsh45-runtime-lock (acquired 2026-11-29T06:02:06Z before runtime)
+sed-adapted fleet44 probe to fleet45 paths/binary; no product source edits
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/commands-goal-plan-permission-residual/logs/desktop_probe.py
+python3 temp initializer mirroring rust/crates/host/src/desktop_runtime.rs ensure_project_profile (temp profile only)
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/commands-goal-plan-permission-residual/logs/desktop_probe.py
+git show exact candidate excerpts (see src/rust-excerpts.txt header)
+nl oracle excerpts from /Users/devin/repos/deepseek-harness
+node -e JS whitespace oracle probe > logs/js-whitespace-check.log
+python3 analysis of runtime-probe.json > runtime-analysis.json
+git diff fleet44 candidate to exact fleet45 candidate relevant files
+rm -rf /tmp/dsh45-gpp-home /tmp/dsh45-gpp-runtime-workspace /tmp/dsh45-desktop-host.stderr (lane-owned temp cleanup after probe process exited 0)

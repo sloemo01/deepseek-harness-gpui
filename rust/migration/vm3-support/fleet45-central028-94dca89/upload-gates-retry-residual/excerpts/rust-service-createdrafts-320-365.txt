@@ -1,0 +1,46 @@
+   320	
+   321	struct UploadTask {
+   322	    session_id: String,
+   323	    attachment: ComposerAttachment,
+   324	    cancellation: UploadCancellation,
+   325	}
+   326	
+   327	struct ControllerInner {
+   328	    draft_attachments: Mutex<HashMap<String, ComposerAttachment>>,
+   329	    file_uploads: SnapshotStore<DraftFileUploads>,
+   330	    operations: Mutex<HashMap<String, UploadCancellation>>,
+   331	    queue: Mutex<VecDeque<UploadTask>>,
+   332	    active_file_uploads: AtomicUsize,
+   333	    max_concurrent_file_uploads: SnapshotStore<Option<usize>>,
+   334	    provider: Option<Arc<dyn FileUploadProvider>>,
+   335	    subscriptions: Mutex<Vec<SnapshotSubscription>>,
+   336	}
+   337	
+   338	impl ControllerInner {
+   339	    fn finish_upload(self: &Arc<Self>, id: &str, cancellation: &UploadCancellation) {
+   340	        if let Ok(mut operations) = self.operations.lock() {
+   341	            if operations
+   342	                .get(id)
+   343	                .is_some_and(|current| current.same_token(cancellation))
+   344	            {
+   345	                operations.remove(id);
+   346	            }
+   347	        }
+   348	        self.active_file_uploads
+   349	            .fetch_sub(1, AtomicOrdering::Relaxed);
+   350	        pump_file_uploads(self);
+   351	    }
+   352	}
+   353	
+   354	/// Session-bound adapter produced by the application scope resolver.  It
+   355	/// preserves the oracle's scoped public face while keeping service construction
+   356	/// independent of any dependency-injection runtime.
+   357	pub struct ScopedConversation {
+   358	    pub controller: ConversationController,
+   359	    pub session: Arc<dyn ConversationSessionFace>,
+   360	}
+   361	
+   362	#[async_trait]
+   363	impl IConversation for ScopedConversation {
+   364	    async fn send(&self, text: &str) -> Result<(), String> {
+   365	        self.controller.send(self.session.as_ref(), text).await

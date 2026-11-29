@@ -1,0 +1,6 @@
+sha256 /Users/devin/dsh-fleet45-runtime/dsh-gpui
+5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f  /Users/devin/dsh-fleet45-runtime/dsh-gpui
+stat
+size=58362464 mtime=Nov 28 22:01:22 2026
+verified_at_utc
+2026-11-29T06:04:44Z

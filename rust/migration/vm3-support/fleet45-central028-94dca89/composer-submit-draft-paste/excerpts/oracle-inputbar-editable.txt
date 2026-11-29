@@ -1,0 +1,22 @@
+--- packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:154-174 ---
+154:   const continuable = subagent?.address.mode === 'continuable'
+155:   const disabled = removed || inert || !live || blocked !== undefined
+156:   const locked = disabled
+157:   // The model seat is the ONE control a block leaves live: every block this
+158:   // contract has is cleared by choosing a model, so locking it too would leave
+159:   // the composer asking for the only thing it prevents. The other reasons to
+160:   // be disabled do lock it — there is no session to choose a model for.
+161:   const modelSeatLocked = removed || inert || !live
+162:   const machineBusy = input?.phase === 'adjudicating' || input?.phase === 'submitting' || input?.phase === 'sending'
+163:   // The message waits for the Host to accept it; Send shows progress instead of the arrow.
+164:   const sending = input?.phase === 'sending'
+165:   // The no-workspace surface remains the resident DOM node but acts as the
+166:   // existing picker trigger. Message controls stay locked until a Session
+167:   // exists; the trigger itself is read-only rather than disabled so pointer
+168:   // and keyboard users can reach the recovery action.
+169:   const workspaceTrigger = inert && !removed && onRequestWorkspace !== undefined
+170:   const editorDisabled = removed || (locked && !workspaceTrigger)
+171:   const editable = live && !locked && !machineBusy
+172:   const steeringAvailable = subagent === null || subagent.address.mode === 'continuable'
+173:   const canSteerQueue = !locked && !machineBusy && !commandMenuOpen && empty && running && steeringAvailable
+174:     && input.queue.length > 0

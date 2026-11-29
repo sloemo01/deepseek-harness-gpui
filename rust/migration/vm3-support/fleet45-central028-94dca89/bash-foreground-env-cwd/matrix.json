@@ -1,0 +1,72 @@
+[
+  {
+    "id": "FG-CWD-01",
+    "surface": "cwd fallback/current projection/ensure",
+    "status": "fail",
+    "classification": "residual",
+    "defect": "BASH-CWD-PROJECTION"
+  },
+  {
+    "id": "FG-CWD-02",
+    "surface": "relative workdir join mechanics for a fixed cwd",
+    "status": "pass-static",
+    "classification": "unchanged-pass",
+    "notes": "Join shape exists, but it is fed the wrong cwd; see FG-CWD-01."
+  },
+  {
+    "id": "FG-ENV-01",
+    "surface": "DSH_HOME/DSH_SHELL/DSH_SESSION_ID",
+    "status": "pass-static-with-residuals",
+    "classification": "partial-pass",
+    "notes": "shell-env collect implements these facts."
+  },
+  {
+    "id": "FG-ENV-02",
+    "surface": "profile/install/node managed facts",
+    "status": "fail",
+    "classification": "residual",
+    "defect": "BASH-ENV-BUILTINS"
+  },
+  {
+    "id": "FG-SPILL-01",
+    "surface": "tail truncation mechanics",
+    "status": "pass-static-with-residuals",
+    "classification": "partial-pass",
+    "notes": "Bounded tail/lossy shape exists in integrated subprocess seam."
+  },
+  {
+    "id": "FG-SPILL-02",
+    "surface": "complete-output spill path/file for truncated output",
+    "status": "fail",
+    "classification": "residual",
+    "defect": "BASH-SPILL-LOSS"
+  },
+  {
+    "id": "FG-TEXT-01",
+    "surface": "ordinary stdout/[stderr]/(no output)/timeout/stopped/signal/nonzero-exit ordering",
+    "status": "pass-static-with-residuals",
+    "classification": "unchanged-pass-with-residual-edge",
+    "notes": "Normal cases match; null exitCode case fails separately."
+  },
+  {
+    "id": "FG-TEXT-02",
+    "surface": "tool schema timeout oracle text",
+    "status": "fail",
+    "classification": "residual",
+    "defect": "BASH-TIMEOUT-SCHEMA-TEXT"
+  },
+  {
+    "id": "FG-TEXT-03",
+    "surface": "null exitCode oracle text",
+    "status": "fail",
+    "classification": "residual",
+    "defect": "BASH-NULL-EXIT-TEXT"
+  },
+  {
+    "id": "FG-PROMOTE-01",
+    "surface": "foreground timeout promotion control flow",
+    "status": "pass-static-with-residuals",
+    "classification": "unchanged-pass-with-residuals",
+    "notes": "Promotion path remains present; schema falsely denies it and cwd/spill residuals affect the surface."
+  }
+]

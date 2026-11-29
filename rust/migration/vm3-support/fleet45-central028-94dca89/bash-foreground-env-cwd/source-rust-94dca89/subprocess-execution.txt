@@ -1,0 +1,9 @@
+# exact candidate 94dca89161d346718661593dcac0d0b06be36273:rust/crates/subprocess/subprocess/src/execution.rs
+# obtained with git show; line numbers are file line numbers
+--- lines 60,65
+    60	#[derive(Debug, Default, PartialEq, Eq)]
+    61	pub struct OutputRead {
+    62	    pub bytes: Vec<u8>,
+    63	    pub next_offset: u64,
+    64	    pub lossy: bool,
+    65	}

@@ -1,0 +1,14 @@
+SHA256 exact candidate files
+rust/crates/cordis/src/js_bridge/node_worker.rs 5d12bba44302809587cf17d5ad9a5974819250f9214aa23915549038dbae4347
+rust/crates/cordis/src/js_bridge/mod.rs e6f960bd9d940459713cd2b1071b4d144a777b47bcfec42b30d7e724787b569a
+rust/crates/core/tools/src/units/u022a/js_mirror.rs c77c0d9b18deccee4687a9db76d7d0e39dde6a12d0c30e4d4d98e573424d6113
+rust/crates/core/tools/src/units/u022b/pipeline.rs 699b5c58de97af99864de96fc2de502c55375d97a99cd25fa57e4352de6d60ad
+rust/crates/boot/app-boot/src/units/u093a/inventory.rs e4cb3983bb7cb50edbb07e718273a7e29f0680bd42e1707c928d2206f0f3671e
+rust/crates/boot/app-boot/src/units/u093a/mod.rs 7f73d54bdeaedb6d378b3ecd132c2f22648fab759c58950bb575ac08049bd209
+rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs 1fd502c523d80bed1108e505a33b746fee25888ecc9bc8081e109fe578c71ace
+rust/crates/client/ui-tool/src/units/u127a/render.rs 39a172afb328ac4a6c4dc530a688540928c8ef3d51e291182b12df097fb4fbca
+rust/crates/client/ui-tool/src/units/u127a/cards.rs f409840fb613068b5479e7662b700ef739ccce48e939b9179b97260c6c840ded
+
+diff stat fleet44-candidate..fleet45-candidate relevant files
+ rust/crates/boot/app-boot/src/units/u093a/mod.rs | 262 +++++++++++++++++++++++
+ 1 file changed, 262 insertions(+)

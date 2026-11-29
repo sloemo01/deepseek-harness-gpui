@@ -1,0 +1,60 @@
+# exact-candidate static greps
+
+$ grep -n "derive_workspace_picker\|WorkspacePickerFacts\|workspace_display_title\|workspace_folder_error\|set_add_busy" extracted exact candidate sources
+/tmp/fleet45-picker-src/u163a-view.rs:607:    pub fn set_add_busy(&mut self, busy: bool, cx: &mut Context<Self>) {
+/tmp/fleet45-picker-src/u163a-view.rs:768:pub fn workspace_folder_error(
+/tmp/fleet45-picker-src/states.rs:19:pub fn workspace_display_title(title: &str, localized_default: &str) -> String {
+/tmp/fleet45-picker-src/states.rs:66:pub struct WorkspacePickerFacts {
+/tmp/fleet45-picker-src/states.rs:90:pub fn derive_workspace_picker(facts: &WorkspacePickerFacts) -> WorkspacePickerDecision {
+/tmp/fleet45-picker-src/states.rs:215:        .map(|stored| workspace_display_title(&stored, localized_default))
+/tmp/fleet45-picker-src/states.rs:873:        let pending = WorkspacePickerFacts {
+/tmp/fleet45-picker-src/states.rs:882:        let decision = derive_workspace_picker(&pending);
+/tmp/fleet45-picker-src/states.rs:887:        let one = WorkspacePickerFacts {
+/tmp/fleet45-picker-src/states.rs:892:        let decision = derive_workspace_picker(&one);
+/tmp/fleet45-picker-src/states.rs:898:        let empty = WorkspacePickerFacts {
+/tmp/fleet45-picker-src/states.rs:902:        assert!(derive_workspace_picker(&empty).menu_is_empty);
+/tmp/fleet45-picker-src/states.rs:928:            workspace_display_title(DEFAULT_WORKSPACE_DIRECTORY, "Default workspace"),
+/tmp/fleet45-picker-src/states.rs:932:            workspace_display_title("typed", "Default workspace"),
+
+$ grep -n "workspace_picker_open" main.rs
+4462:    workspace_picker_open: bool,
+5999:            workspace_picker_open: false,
+10711:        self.workspace_picker_open = false;
+10754:        if self.workspace_picker_open {
+10779:        self.workspace_picker_open = true;
+10882:        if self.workspace_picker_open
+19041:            workspace_picker_open: self.workspace_picker_open,
+19641:            self.workspace_picker_open,
+
+$ grep -n "on_mouse_down_out" main.rs (for comparison; none references workspace picker)
+14785:                    .on_mouse_down_out(move |_, window, cx| {
+15655:                                        .on_mouse_down_out(cx.listener(|this, _, window, cx| {
+16349:                        .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+16607:                        .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+
+$ grep -n ComposerInputEvent subscription in picker view
+226:        subscriptions.push(cx.subscribe(&search_input, |view, input, event, cx| {
+227:            if *event == ComposerInputEvent::DraftChanged {
+582:        subscriptions.push(cx.subscribe(&search_input, |view, input, event, cx| {
+583:            if *event == ComposerInputEvent::DraftChanged {
+
+$ git grep -n "workspace_display_title" 94dca89 -- rust/**/*.rs | head
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u117c/mod.rs:32:    split_visible_views, view_action_entries, visible_view_limit, workspace_display_title,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u117c/session.rs:421:pub fn workspace_display_title(title: &str, localized_default: &str) -> String {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u117c/session.rs:501:    Some(workspace_display_title(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u117c/session.rs:611:            workspace_display_title(DEFAULT_WORKSPACE_DIRECTORY, "Default"),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/states.rs:19:pub fn workspace_display_title(title: &str, localized_default: &str) -> String {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/states.rs:215:        .map(|stored| workspace_display_title(&stored, localized_default))
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/states.rs:928:            workspace_display_title(DEFAULT_WORKSPACE_DIRECTORY, "Default workspace"),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/states.rs:932:            workspace_display_title("typed", "Default workspace"),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-schedule/src/units/u149a/mod.rs:42:    toggle_weekday, workspace_display_title,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-schedule/src/units/u149a/task_editor.rs:36:pub fn workspace_display_title(title: &str, localized_default: &str) -> String {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-schedule/src/units/u149a/task_editor.rs:74:                label: workspace_display_title(&workspace.title, default_name),
+
+$ git grep -n "derive_workspace_picker" 94dca89 -- rust/**/*.rs
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/states.rs:90:pub fn derive_workspace_picker(facts: &WorkspacePickerFacts) -> WorkspacePickerDecision {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/states.rs:882:        let decision = derive_workspace_picker(&pending);
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/states.rs:892:        let decision = derive_workspace_picker(&one);
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/states.rs:902:        assert!(derive_workspace_picker(&empty).menu_is_empty);
+
+$ grep -n "resolve_workspace_chip_title\|render_hero_workspace_row" extracted main.rs

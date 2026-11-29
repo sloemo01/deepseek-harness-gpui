@@ -1,0 +1,33 @@
+--- packages/client/ui-conversation/src/client/input/editor/runtime.ts:41-48 ---
+41: /**
+42:  * Detect-projection and legacy reference placeholders stripped from every
+43:  * external text entering the document (paste, persisted-draft seed): a chip
+44:  * is the only legitimate source of U+FFFC in the detect projection, so a
+45:  * literal one in text would forge chip positions.
+46:  */
+47: const REFERENCE_PLACEHOLDER_RE = /[\uE100-\uE11D\uFFFC]/gu
+48: 
+--- packages/client/ui-conversation/src/client/input/editor/runtime.ts:245-267 ---
+245:   /**
+246:    * Insert pasted plain text over the current editor selection
+247:    * (placeholder-sanitized). The paste event's own default is suppressed by
+248:    * the caller; PASTE_TAG makes the paste its own history boundary, so one
+249:    * undo never removes both the paste and typing inside the merge window.
+250:    * @param text - pasted plain text.
+251:    */
+252:   paste(text: string): void {
+253:     const clean = text.replace(REFERENCE_PLACEHOLDER_RE, '')
+254:     if (clean === '') return
+255:     this.applyEdit(() => {
+256:       const selection = $getSelection()
+257:       if ($isRangeSelection(selection)) {
+258:         selection.insertText(clean)
+259:         return
+260:       }
+261:       // No selection yet (never-focused surface): land at the document end,
+262:       // growing the first paragraph when the tree is empty.
+263:       const root = $getRoot()
+264:       if (root.getChildrenSize() === 0) root.append($createParagraphNode())
+265:       root.selectEnd().insertText(clean)
+266:     }, PASTE_TAG)
+267:   }

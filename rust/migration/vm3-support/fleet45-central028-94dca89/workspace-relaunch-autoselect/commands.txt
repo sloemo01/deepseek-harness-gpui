@@ -1,0 +1,23 @@
+# Exact command/operation record (validation-only; no product source edits)
+
+1. mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/workspace-relaunch-autoselect/{logs,screenshots,excerpts}
+2. cat /Users/devin/dsh-fleet45-runtime/build-manifest.json
+   -> candidate_commit 94dca89161d346718661593dcac0d0b06be36273, built_at 2026-11-29T06:01:22.763363+00:00
+3. shasum -a 256 /Users/devin/dsh-fleet45-runtime/dsh-gpui
+   -> 5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f
+4. stat -f 'size=%z mtime=%Sm' /Users/devin/dsh-fleet45-runtime/dsh-gpui
+   -> size=58362464 mtime=Nov 28 22:01:22 2026
+5. cd /Users/devin/repos/deepseek-harness-gpui && git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs | sed -n '<ranges>' | nl -ba -v <start>
+   -> exact-candidate excerpts under excerpts/rust-*.txt; no branch switch or worktree
+6. cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-workspace/src/client/navigation.ts packages/client/ui-conversation/src/client/skeleton/Conversation*.tsx packages/client/ui-workspace/tests/workspaces-service.client.spec.ts | sed -n '<oracle ranges>'
+   -> oracle excerpts under excerpts/oracle-*.txt; oracle revision recorded in logs/oracle-revision.txt
+7. cd /Users/devin/repos/deepseek-harness-gpui && git grep -n 'RestorationPlan\|UiWorkspaceNavigator' 94dca89161d346718661593dcac0d0b06be36273 -- 'rust/**'
+   -> planner symbols only in rust/crates/client/ui-core/src/workspace/navigation.rs and its tests; no dsh-gpui consumer
+8. python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/workspace-relaunch-autoselect/relaunch_runtime.py
+   -> verifies exact binary, waits for mkdir /tmp/dsh45-runtime-lock without stealing it, runs two isolated dsh-gpui rounds, captures screenshots/state, kills process tree, removes /tmp/dsh45-workspace-relaunch-autoselect-runtime, releases lock
+
+Runtime harness operations inside relaunch_runtime.py:
+- creates isolated HOME/DSH_HOME/DSH_DESKTOP_INSTANCE_DIR/DSH_DESKTOP_PROJECT_DIR/DSH_DESKTOP_USER_DATA_DIR/DSH_RUNTIME_DIR under /tmp/dsh45-workspace-relaunch-autoselect-runtime
+- launches only /Users/devin/dsh-fleet45-runtime/dsh-gpui after sha256/size verification
+- round 1: waits for backend Ready, activates window, clicks composer, types `fleet45 relaunch hydration probe alpha`, presses Enter, waits 6s, screenshots and quits with Cmd-Q
+- round 2: relaunches same isolated state, performs no clicks/typing, screenshots at backend-ready/+1s/+6s, reads persisted selection, quits and cleans runtime state

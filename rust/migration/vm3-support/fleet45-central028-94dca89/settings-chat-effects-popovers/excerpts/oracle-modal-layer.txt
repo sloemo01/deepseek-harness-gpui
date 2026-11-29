@@ -1,0 +1,57 @@
+--- packages/client/ui-primitives/src/useModalLayer.ts:55-110 autofocus containment escape restoration ---
+55:     pendingRestore.current = undefined
+56:     const element = dialog.current
+57:     // Restore only focus left inside the retained dialog, preserving the owner's chosen target.
+58:     if (!open && element?.contains(element.ownerDocument.activeElement)
+59:       && target?.isConnected && !target.closest('[inert], [hidden]') && !isBehindModal(target)) {
+60:       focusWithoutRing(target, { preventScroll: true })
+61:     }
+62:     if (!open || element === null) return
+63:     const document = element.ownerDocument
+64:     const composition = observeComposition(document)
+65:     const previous = document.activeElement
+66:     const stack = layers.get(document) ?? []
+67:     layers.set(document, stack)
+68:     const layer = { element, close: () => { close.current() } }
+69:     stack.push(layer)
+70:     const initial = element.querySelector<HTMLElement>('[data-modal-autofocus]')
+71:       ?? element.querySelector<HTMLElement>(focusable) ?? element
+72:     if (!element.contains(document.activeElement)) focusWithoutRing(initial)
+73:     const keydown = (event: KeyboardEvent): void => {
+74:       const composing = composition.guards(event)
+75:       if (stack.at(-1) !== layer || event.defaultPrevented || composing
+76:         || event.ctrlKey || event.altKey || event.metaKey) return
+77:       if (event.key === 'Escape' && !event.shiftKey) {
+78:         event.preventDefault()
+79:         if (!event.repeat) close.current()
+80:       }
+81:       if (event.key !== 'Tab') return
+82:       // Portaled menus own their traversal while they contain focus.
+83:       if (document.activeElement?.closest(menuPopupSelector)) return
+84:       const items = [...element.querySelectorAll<HTMLElement>(focusable)]
+85:         .filter(item => !item.closest('[inert], [hidden]'))
+86:       const first = items[0] ?? element
+87:       const last = items.at(-1) ?? element
+88:       const atEdge = event.shiftKey ? document.activeElement === first : document.activeElement === last
+89:       if (document.activeElement === element || !element.contains(document.activeElement) || atEdge) {
+90:         event.preventDefault()
+91:         const target = event.shiftKey ? last : first
+92:         target.focus()
+93:       }
+94:     }
+95:     document.addEventListener('keydown', keydown)
+96:     return () => {
+97:       composition.dispose()
+98:       const wasTop = stack.at(-1) === layer
+99:       stack.splice(stack.indexOf(layer), 1)
+100:       document.removeEventListener('keydown', keydown)
+101:       if (stack.length === 0) layers.delete(document)
+102:       if (wasTop) {
+103:         const target = previous instanceof HTMLElement && previous.isConnected ? previous : stack.at(-1)?.element
+104:         if (target !== undefined) {
+105:           pendingRestore.current = target
+106:           focusWithoutRing(target)
+107:         }
+108:       }
+109:     }
+110:   }, [dialog, open])

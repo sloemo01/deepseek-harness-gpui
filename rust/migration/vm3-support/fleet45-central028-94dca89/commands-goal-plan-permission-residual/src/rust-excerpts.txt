@@ -1,0 +1,664 @@
+Exact candidate static excerpts: git show 94dca89161d346718661593dcac0d0b06be36273:<path>
+
+===== rust/apps/dsh/src/desktop_remote.rs lines 600-735 =====
+   600	                message: error.to_string(),
+   601	                details: Default::default(),
+   602	            })
+   603	    }
+   604	}
+   605	
+   606	struct CatalogLiveSessions;
+   607	
+   608	impl LiveSessions for CatalogLiveSessions {
+   609	    fn get(&self, _id: &dsh_core::ids::SessionId) -> Option<Arc<dyn PermissionSession>> {
+   610	        None
+   611	    }
+   612	}
+   613	
+   614	struct PermissionCatalogEndpoint {
+   615	    service: Arc<PermissionPresetService>,
+   616	}
+   617	
+   618	#[async_trait]
+   619	impl RemoteEndpoint for PermissionCatalogEndpoint {
+   620	    async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+   621	        empty_arguments("permissionPresets/catalog", &payload)?;
+   622	        let catalog = self.service.catalog().map_err(|error| RemoteFailure {
+   623	            code: "gateway/bad-request".into(),
+   624	            message: error.to_string(),
+   625	            details: Default::default(),
+   626	        })?;
+   627	        serde_json::to_value(catalog)
+   628	            .map(Some)
+   629	            .map_err(|error| RemoteFailure {
+   630	                code: "gateway/internal".into(),
+   631	                message: error.to_string(),
+   632	                details: Default::default(),
+   633	            })
+   634	    }
+   635	}
+   636	
+   637	fn permission_service(
+   638	    composition: PermissionPresetComposition,
+   639	    backend: Arc<dsh_app_web::backend::BrowserBackend>,
+   640	) -> anyhow::Result<Arc<PermissionPresetService>> {
+   641	    let file: PermissionPresetsConfigFile = serde_json::from_value(composition.config)?;
+   642	    let configured_default = file.default_preset.clone();
+   643	    let config =
+   644	        PermissionPresetsConfig::from_file(file).with_volatile_default(Arc::new(move || {
+   645	            backend
+   646	                .permission_default_preset()
+   647	                .or_else(|| configured_default.clone())
+   648	        }));
+   649	    let sandbox = match composition.shell_sandbox_mode.as_deref() {
+   650	        Some("read-only") => Some(SandboxMode::ReadOnly),
+   651	        Some("workspace-write") => Some(SandboxMode::WorkspaceWrite),
+   652	        Some("danger-full-access") => Some(SandboxMode::DangerFullAccess),
+   653	        Some(value) => anyhow::bail!("unknown composed sandbox mode: {value}"),
+   654	        None => None,
+   655	    };
+   656	    let approval = match composition.approval_default_policy.as_deref() {
+   657	        Some("ask") => Some(ApprovalPolicy::Ask),
+   658	        Some("never") => Some(ApprovalPolicy::Never),
+   659	        Some(value) => anyhow::bail!("unknown composed approval policy: {value}"),
+   660	        None => None,
+   661	    };
+   662	    PermissionPresetService::new(config, sandbox, approval, Arc::new(CatalogLiveSessions))
+   663	        .map(Arc::new)
+   664	        .map_err(|error| anyhow::anyhow!("{error}"))
+   665	}
+   666	
+   667	/// Compose the native browser/desktop command plane and register its unary
+   668	/// Remote endpoints on the desktop Host router. The returned gateway is also
+   669	/// installed as the `/api/remote.mux` stream owner.
+   670	pub async fn install_desktop_remote(
+   671	    router: &mut RpcRouter,
+   672	    state_root: &Path,
+   673	    llm_runtime: Option<Arc<LlmRuntime>>,
+   674	    default_model: Option<ModelSelection>,
+   675	    agent_presets: Option<Arc<AgentPresetRegistry>>,
+   676	    permission_presets: Option<PermissionPresetComposition>,
+   677	) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+   678	    let backend = dsh_app_web::backend::BrowserBackend::open(state_root)
+   679	        .await
+   680	        .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+   681	    let events = RemoteEventBroker::new(None);
+   682	    backend.install_settings_event_broker(events.clone());
+   683	    backend.install_session_event_broker(events.clone());
+   684	    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+   685	        backend.clone(),
+   686	        llm_runtime,
+   687	        default_model,
+   688	    );
+   689	    let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
+   690	    let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
+   691	
+   692	    if let Some(registry) = agent_presets {
+   693	        register(
+   694	            router,
+   695	            "agentPresets/list",
+   696	            Arc::new(AgentPresetListEndpoint { registry }),
+   697	        )?;
+   698	    }
+   699	    if let Some(composition) = permission_presets {
+   700	        register(
+   701	            router,
+   702	            "permissionPresets/catalog",
+   703	            Arc::new(PermissionCatalogEndpoint {
+   704	                service: permission_service(composition, backend)?,
+   705	            }),
+   706	        )?;
+   707	    }
+   708	
+   709	    // The desktop owner client may name every unary endpoint the composed
+   710	    // dispatcher implements, exactly as the oracle desktop Host exposes its
+   711	    // full gateway surface to the owner. Deriving the route set from the
+   712	    // dispatcher inventory — instead of a second handwritten copy — is the
+   713	    // durable fix for the missing-route defect class (`commands/list`,
+   714	    // `terminal/create` 404s): an implemented endpoint can never again be
+   715	    // left unregistered. The inventory is bounded by the dispatcher's
+   716	    // registered method set, and each registration is an Arc-owned endpoint
+   717	    // dropped with the router.
+   718	    for endpoint in dispatcher_unary_endpoints {
+   719	        let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
+   720	            endpoint: endpoint.clone(),
+   721	            gateway: gateway.clone(),
+   722	        });
+   723	        register(router, &endpoint, target)?;
+   724	    }
+   725	
+   726	    Ok(gateway)
+   727	}
+   728	
+   729	#[cfg(test)]
+   730	mod tests {
+   731	    use super::*;
+   732	    use axum::body::{Body, to_bytes};
+   733	    use axum::http::{Method, Request, StatusCode, header};
+   734	    use dsh_core::PeerId;
+   735	    use dsh_host::HostState;
+
+===== rust/apps/web/src/command_handlers.rs lines 70-170 =====
+    70	    now_ms().max(previous + 1.0)
+    71	}
+    72	
+    73	fn now_ms() -> f64 {
+    74	    std::time::SystemTime::now()
+    75	        .duration_since(std::time::UNIX_EPOCH)
+    76	        .map(|duration| duration.as_millis() as f64)
+    77	        .unwrap_or(0.0)
+    78	}
+    79	
+    80	/// Shared process-local command behavior. Activation state and pending plan
+    81	/// selections are process-local in the oracle, so they live here rather than
+    82	/// in durable session state.
+    83	pub struct NativeCommandHandlerContext {
+    84	    host: LiveAgentHost,
+    85	    permission: Arc<PermissionPresetService>,
+    86	    plan: Arc<Mutex<PlanModeController>>,
+    87	    goal_activation:
+    88	        Arc<Mutex<HashMap<String, dsh_goal_command_goal::units::u035b::GoalActivation>>>,
+    89	}
+    90	
+    91	struct NoLiveSessions;
+    92	
+    93	impl LiveSessions for NoLiveSessions {
+    94	    fn get(&self, _id: &CoreSessionId) -> Option<Arc<dyn PermissionSession>> {
+    95	        None
+    96	    }
+    97	}
+    98	
+    99	impl NativeCommandHandlerContext {
+   100	    pub fn new(host: LiveAgentHost) -> Result<Self, String> {
+   101	        let presets = PresetTable::new(vec![
+   102	            (
+   103	                "read-only".to_owned(),
+   104	                PresetSpec {
+   105	                    sandbox: SandboxMode::ReadOnly,
+   106	                    approval: ApprovalPolicy::Ask,
+   107	                    name: None,
+   108	                    description: None,
+   109	                },
+   110	            ),
+   111	            (
+   112	                "workspace-write".to_owned(),
+   113	                PresetSpec {
+   114	                    sandbox: SandboxMode::WorkspaceWrite,
+   115	                    approval: ApprovalPolicy::Ask,
+   116	                    name: None,
+   117	                    description: None,
+   118	                },
+   119	            ),
+   120	            (
+   121	                "danger-full-access".to_owned(),
+   122	                PresetSpec {
+   123	                    sandbox: SandboxMode::DangerFullAccess,
+   124	                    approval: ApprovalPolicy::Never,
+   125	                    name: None,
+   126	                    description: None,
+   127	                },
+   128	            ),
+   129	        ]);
+   130	        let permission = PermissionPresetService::new(
+   131	            PermissionPresetsConfig {
+   132	                presets: Some(presets),
+   133	                default_preset: volatile_constant(None),
+   134	            },
+   135	            Some(SandboxMode::WorkspaceWrite),
+   136	            Some(ApprovalPolicy::Ask),
+   137	            Arc::new(NoLiveSessions),
+   138	        )
+   139	        .map_err(|error| error.to_string())?;
+   140	        permission
+   141	            .activate(&[])
+   142	            .map_err(|error| error.to_string())?;
+   143	        let mut plan = PlanModeController::new(PlanModeConfig {
+   144	            section: PLAN_SECTION.to_owned(),
+   145	        })?;
+   146	        plan.mark_projection_ready();
+   147	        Ok(Self {
+   148	            host,
+   149	            permission: Arc::new(permission),
+   150	            plan: Arc::new(Mutex::new(plan)),
+   151	            goal_activation: Arc::new(Mutex::new(HashMap::new())),
+   152	        })
+   153	    }
+   154	
+   155	    fn agent(
+   156	        &self,
+   157	        invocation: &CommandInvocation,
+   158	    ) -> Result<Arc<Agent>, Box<dyn std::error::Error + Send + Sync>> {
+   159	        let id = invocation.agent.session_id().ok_or_else(|| {
+   160	            std::io::Error::new(
+   161	                std::io::ErrorKind::NotFound,
+   162	                "command agent has no session identity",
+   163	            )
+   164	        })?;
+   165	        self.host
+   166	            .live_registry()
+   167	            .get(&CoreSessionId::from(id.as_str()))
+   168	            .ok_or_else(|| error_text(format!("activated agent missing from live registry: {id}")))
+   169	    }
+   170	}
+
+===== rust/apps/web/src/command_handlers.rs lines 260-320 =====
+   260	            Self::message_value(message).map_err(|error| anyhow::anyhow!(error.to_string()))?;
+   261	        self.agent
+   262	            .inject(message)
+   263	            .map_err(|error| anyhow::anyhow!(error.to_string()))
+   264	    }
+   265	
+   266	    fn steer_user_message(&mut self, message: PlanUserMessage) -> anyhow::Result<()> {
+   267	        let message =
+   268	            Self::message_value(message).map_err(|error| anyhow::anyhow!(error.to_string()))?;
+   269	        self.agent
+   270	            .steer(message)
+   271	            .map_err(|error| anyhow::anyhow!(error.to_string()))
+   272	    }
+   273	}
+   274	
+   275	fn goal_activation_label(
+   276	    value: dsh_goal_command_goal::units::u035b::GoalActivation,
+   277	) -> dsh_goal_command_goal::units::u035b::GoalActivation {
+   278	    value
+   279	}
+   280	
+   281	struct BackendGoalDomain {
+   282	    agent: Arc<Agent>,
+   283	    activation: Arc<Mutex<HashMap<String, dsh_goal_command_goal::units::u035b::GoalActivation>>>,
+   284	}
+   285	
+   286	type CmdGoalView = dsh_goal_command_goal::units::u035b::GoalView;
+   287	type CmdGoalError = dsh_goal_command_goal::units::u035b::GoalError;
+   288	type CmdGoalRef = dsh_goal_command_goal::units::u035b::GoalRef;
+   289	use dsh_goal_command_goal::units::u035b::{GoalActivation as CmdActivation, GoalPhase as CmdPhase};
+   290	
+   291	impl BackendGoalDomain {
+   292	    fn activation(&self) -> CmdActivation {
+   293	        self.activation
+   294	            .lock()
+   295	            .expect("goal activation poisoned")
+   296	            .get(self.agent.id().as_str())
+   297	            .copied()
+   298	            .unwrap_or(CmdActivation::Disarmed)
+   299	    }
+   300	
+   301	    fn set_activation(&self, activation: CmdActivation) {
+   302	        self.activation
+   303	            .lock()
+   304	            .expect("goal activation poisoned")
+   305	            .insert(self.agent.id().as_str().to_owned(), activation);
+   306	    }
+   307	
+   308	    fn fold(
+   309	        &self,
+   310	    ) -> Result<
+   311	        (
+   312	            Option<dsh_goal_goal::units::u039b::GoalSnapshot>,
+   313	            u64,
+   314	            f64,
+   315	            f64,
+   316	        ),
+   317	        CmdGoalError,
+   318	    > {
+   319	        let events = self.agent.events();
+   320	        let mut typed = Vec::new();
+
+===== rust/apps/web/src/command_handlers.rs lines 410-430 =====
+   410	                .insert("blockedReason".into(), blocked);
+   411	        }
+   412	        let payload = json!({
+   413	            "kind":"goal/change",
+   414	            "version":1,
+   415	            "operation":operation,
+   416	            "goal":goal_json,
+   417	            "roundsStarted":rounds_started,
+   418	            "createdAt":created_at as u64,
+   419	            "updatedAt":updated_at as u64,
+   420	        });
+   421	        self.agent
+   422	            .append_event("goal/change", payload)
+   423	            .map_err(|error| CmdGoalError::new(error.to_string(), "GOAL_APPEND_FAILED"))?;
+   424	        self.set_activation(activation);
+   425	        self.current()?
+   426	            .ok_or_else(|| CmdGoalError::corrupt("goal mutation did not fold"))
+   427	    }
+   428	
+   429	    fn transition(
+   430	        &mut self,
+
+===== rust/apps/web/src/command_handlers.rs lines 480-505 =====
+   480	        )
+   481	    }
+   482	}
+   483	
+   484	impl dsh_goal_command_goal::units::u035b::GoalDomain for BackendGoalDomain {
+   485	    fn get(&mut self) -> Result<Option<CmdGoalView>, CmdGoalError> {
+   486	        self.current()
+   487	    }
+   488	
+   489	    fn create(&mut self, objective: &str) -> Result<CmdGoalView, CmdGoalError> {
+   490	        let snapshot = dsh_goal_goal::units::u039b::GoalSnapshot {
+   491	            id: format!("goal-{}", uuid::Uuid::new_v4()),
+   492	            revision: 1,
+   493	            objective: objective.trim().to_owned(),
+   494	            phase: dsh_goal_goal::units::u039b::GoalPhase::Active,
+   495	            blocked_reason: None,
+   496	            max_goal_rounds: 256,
+   497	        };
+   498	        let now = now_ms();
+   499	        self.append_snapshot("create", snapshot, 0, now, now, CmdActivation::Armed)
+   500	    }
+   501	
+   502	    fn edit(
+   503	        &mut self,
+   504	        reference: &CmdGoalRef,
+   505	        objective: &str,
+
+===== rust/apps/web/src/command_handlers.rs lines 550-565 =====
+   550	            "pause",
+   551	            dsh_goal_goal::units::u039b::GoalPhase::Paused,
+   552	            CmdActivation::Disarmed,
+   553	        )
+   554	    }
+   555	
+   556	    fn resume(&mut self, reference: &CmdGoalRef) -> Result<CmdGoalView, CmdGoalError> {
+   557	        self.transition(
+   558	            reference,
+   559	            "resume",
+   560	            dsh_goal_goal::units::u039b::GoalPhase::Active,
+   561	            CmdActivation::Armed,
+   562	        )
+   563	    }
+   564	
+   565	    fn clear(&mut self, reference: &CmdGoalRef) -> Result<(), CmdGoalError> {
+
+===== rust/apps/web/src/command_handlers.rs lines 670-690 =====
+   670	            "goal" => {
+   671	                let agent = self.context.agent(&invocation)?;
+   672	                let attachments = invocation
+   673	                    .attachments
+   674	                    .iter()
+   675	                    .map(|attachment| serde_json::to_value(attachment).unwrap_or(Value::Null))
+   676	                    .collect::<Vec<_>>();
+   677	                let mut domain = BackendGoalDomain {
+   678	                    agent: agent.clone(),
+   679	                    activation: self.context.goal_activation.clone(),
+   680	                };
+   681	                let input = dsh_goal_command_goal::units::u035b::CommandInvocation {
+   682	                    raw_input: invocation.raw_input.clone(),
+   683	                    attachments,
+   684	                };
+   685	                let mut followup_error = None;
+   686	                let outcome = dsh_goal_command_goal::units::u035b::execute_goal_command(
+   687	                    &mut domain,
+   688	                    &input,
+   689	                    &mut |message| {
+   690	                        if followup_error.is_none() {
+
+===== rust/crates/boot/app-boot/src/units/u093a/inventory.rs lines 235-255 =====
+   235	        name: "@deepseek-ai/dsh-fs-observation-policy",
+   236	        reason: "first-party product compatibility admission pending native factory implementation",
+   237	    },
+   238	    LegacyAdmission {
+   239	        name: "@deepseek-ai/dsh-fs-sandbox",
+   240	        reason: "first-party product compatibility admission pending native factory implementation",
+   241	    },
+   242	    LegacyAdmission {
+   243	        name: "@deepseek-ai/dsh-goal",
+   244	        reason: "first-party product compatibility admission pending native factory implementation",
+   245	    },
+   246	    LegacyAdmission {
+   247	        name: "@deepseek-ai/dsh-goal-round-driver",
+   248	        reason: "first-party product compatibility admission pending native factory implementation",
+   249	    },
+   250	    LegacyAdmission {
+   251	        name: "@deepseek-ai/dsh-harness-dev-context",
+   252	        reason: "first-party product compatibility admission pending native factory implementation",
+   253	    },
+   254	    LegacyAdmission {
+   255	        name: "@deepseek-ai/dsh-headless",
+
+===== rust/crates/goal/goal-round-driver/src/units/u029b/driver.rs lines 240-255 =====
+   240	    content: &[ContentBlock],
+   241	    source: &MessageSource,
+   242	    attempt: &RoundAttempt,
+   243	) -> bool {
+   244	    source
+   245	        .as_goal()
+   246	        .is_some_and(|goal| goal.round > 0 && same_round(goal, &attempt.identity()))
+   247	        && content == attempt.content
+   248	}
+   249	
+   250	pub fn drivable(goal: Option<&GoalView>) -> bool {
+   251	    matches!(goal, Some(goal) if goal.phase == GoalPhase::Active && goal.activation == GoalActivation::Armed)
+   252	}
+   253	
+   254	#[derive(Debug, Clone, PartialEq, Eq)]
+   255	pub enum GoalOperation {
+
+===== rust/crates/goal/goal-round-driver/src/units/u029b/driver.rs lines 385-400 =====
+   385	    fn ready_after_checkpoint(&self, state: &SharedState) -> bool {
+   386	        self.ready_to_drive(state) && !lock_state(state).needs_checkpoint
+   387	    }
+   388	
+   389	    /// Remove automatic authority while preserving the durable phase. Disarm
+   390	    /// failures are contained and logged exactly at this local boundary.
+   391	    pub fn disarm(&self, state: &SharedState) {
+   392	        let agent = lock_state(state).agent.clone();
+   393	        let result = self.current_goal(&agent).and_then(|goal| {
+   394	            if matches!(goal, Some(goal) if goal.activation == GoalActivation::Armed) {
+   395	                self.inner.services.goals.disarm(&agent)
+   396	            } else {
+   397	                Ok(())
+   398	            }
+   399	        });
+   400	        if let Err(error) = result {
+
+===== rust/crates/goal/command-goal/src/units/u035b/mod.rs lines 250-320 =====
+   250	    Create { objective: String },
+   251	    Edit { objective: String },
+   252	    InvalidEdit,
+   253	    Pause,
+   254	    Resume,
+   255	    Clear,
+   256	}
+   257	
+   258	/// Case-insensitive exact match against one ASCII control word.
+   259	fn is_control(input: &str, word: &str) -> bool {
+   260	    input.eq_ignore_ascii_case(word)
+   261	}
+   262	
+   263	/// Match the oracle regex `/^edit(?=\s)/iu`: the first four characters fold to
+   264	/// ASCII `edit` and a whitespace character follows. Returns the untrimmed rest.
+   265	fn edit_rest(input: &str) -> Option<&str> {
+   266	    let mut chars = input.char_indices();
+   267	    let mut folded = String::new();
+   268	    for _ in 0..4 {
+   269	        match chars.next() {
+   270	            Some((_, c)) => folded.push(c.to_ascii_lowercase()),
+   271	            None => return None,
+   272	        }
+   273	    }
+   274	    if folded != "edit" {
+   275	        return None;
+   276	    }
+   277	    match chars.next() {
+   278	        Some((_, c)) if c.is_whitespace() => {
+   279	            // The first four characters are ASCII, so the rest starts at byte 4.
+   280	            Some(&input[4..])
+   281	        }
+   282	        _ => None,
+   283	    }
+   284	}
+   285	
+   286	/// Parse only the grammar owned by `/goal`; arbitrary other input is an objective.
+   287	///
+   288	/// `raw_input` is the verbatim text after the command name, exactly as the
+   289	/// command runtime's `parseCommand` split provides it.
+   290	pub fn parse_goal_command(raw_input: &str) -> GoalCommand {
+   291	    let input = raw_input.trim();
+   292	    if input.is_empty() {
+   293	        return GoalCommand::Show;
+   294	    }
+   295	    if is_control(input, "clear") {
+   296	        return GoalCommand::Clear;
+   297	    }
+   298	    if is_control(input, "pause") {
+   299	        return GoalCommand::Pause;
+   300	    }
+   301	    if is_control(input, "resume") {
+   302	        return GoalCommand::Resume;
+   303	    }
+   304	    if is_control(input, "edit") {
+   305	        return GoalCommand::InvalidEdit;
+   306	    }
+   307	    if let Some(rest) = edit_rest(input) {
+   308	        return GoalCommand::Edit {
+   309	            objective: rest.trim().to_owned(),
+   310	        };
+   311	    }
+   312	    GoalCommand::Create {
+   313	        objective: input.to_owned(),
+   314	    }
+   315	}
+   316	
+   317	/// Human label for one durable goal phase.
+   318	pub fn phase_label(phase: GoalPhase) -> &'static str {
+   319	    match phase {
+   320	        GoalPhase::Active => "active",
+
+===== rust/crates/interaction/permission-presets/src/units/u006b/service.rs lines 625-720 =====
+   625	            set_approval_policy(session, policy);
+   626	        })
+   627	    }
+   628	
+   629	    /// The `/permission` command handler. `raw_input` is everything after the
+   630	    /// command name; the approval writer is caller-owned because the command
+   631	    /// path routes the knob through the approval service so its model-visible
+   632	    /// policy notice survives (a Remote parameter cannot carry an Agent).
+   633	    pub fn handle_permission_command(
+   634	        &self,
+   635	        session: &dyn PermissionSession,
+   636	        raw_input: &str,
+   637	        set_approval: impl FnMut(ApprovalPolicy),
+   638	    ) -> Result<CommandOutcome, PermissionError> {
+   639	        let name = raw_input.trim();
+   640	        let names = self.names();
+   641	        if name.is_empty() {
+   642	            return Ok(CommandOutcome::Success(format!(
+   643	                "current preset {} (available: {})",
+   644	                self.current(session)?,
+   645	                names.join(", ")
+   646	            )));
+   647	        }
+   648	        if !names.iter().any(|candidate| candidate == name) {
+   649	            return Ok(CommandOutcome::Error(format!(
+   650	                "unknown preset \"{name}\" (available: {})",
+   651	                names.join(", ")
+   652	            )));
+   653	        }
+   654	        self.apply(session, name, set_approval)?;
+   655	        Ok(CommandOutcome::Success(format!("preset {name}")))
+   656	    }
+   657	
+   658	    /// Apply one preset switch, letting the caller own the approval write.
+   659	    fn apply(
+   660	        &self,
+   661	        session: &dyn PermissionSession,
+   662	        name: &str,
+   663	        mut set_approval: impl FnMut(ApprovalPolicy),
+   664	    ) -> Result<(), PermissionError> {
+   665	        let spec = self.resolve(name)?;
+   666	        if name == AUTO_PRESET {
+   667	            let admit = self.auto_admit.read().expect("auto admit poisoned").clone();
+   668	            if let Some(admit) = admit {
+   669	                // The oracle's admission gate is synchronous and its throw
+   670	                // refuses the selection before any write; the Result-returning
+   671	                // facade closure is the exact Rust analog.
+   672	                admit().map_err(permission_error)?;
+   673	            }
+   674	        }
+   675	        let current = self.current(session)?;
+   676	        let knobs = self.permission_state(session)?.knobs();
+   677	        if current != name {
+   678	            session.append(PERMISSION_PRESET_EVENT, json!({ "preset": name }));
+   679	        }
+   680	        if spec.sandbox != knobs.sandbox.unwrap_or(self.shell_sandbox_mode) {
+   681	            set_sandbox_mode(session, spec.sandbox);
+   682	        }
+   683	        let effective_approval = knobs
+   684	            .approval
+   685	            .or(self.approval_default_policy)
+   686	            .unwrap_or(ApprovalPolicy::Ask);
+   687	        if spec.approval != effective_approval {
+   688	            set_approval(spec.approval);
+   689	        }
+   690	        Ok(())
+   691	    }
+   692	
+   693	    /// Switch one live Session to another preset — the `set` Remote. The
+   694	    /// call's `session` resource is the Session named by `request.sessionId`;
+   695	    /// access is decided before any preset is resolved or any knob written.
+   696	    /// Persisted-only Sessions are refused: they have no live log to append to.
+   697	    pub fn set_preset(
+   698	        &self,
+   699	        request: &PermissionPresetSetRequest,
+   700	    ) -> Result<PermissionSelection, RemoteError> {
+   701	        let session = self.sessions.get(&request.session_id).ok_or_else(|| {
+   702	            remote_error(format!(
+   703	                "permission: no live session \"{}\"",
+   704	                request.session_id
+   705	            ))
+   706	        })?;
+   707	        let writer_target = session.clone();
+   708	        self.apply(session.as_ref(), &request.preset, move |policy| {
+   709	            set_approval_policy(writer_target.as_ref(), policy);
+   710	        })
+   711	        .map_err(|error| remote_error(error.0))?;
+   712	        let current = self
+   713	            .current(session.as_ref())
+   714	            .map_err(|error| remote_error(error.0))?;
+   715	        Ok(PermissionSelection {
+   716	            current_value: current,
+   717	        })
+   718	    }
+   719	
+   720	    /// Fill every missing permission fact during Agent creation. A genuinely
+
+===== rust/apps/dsh-gpui/src/main.rs lines 3738-3772 (client RPC argument shaping; not a desktop-host route) =====
+  3738	    }
+  3739	
+  3740	    match method {
+  3741	        "settings/describe"
+  3742	        | "settings/openSettingsDocument"
+  3743	        | "llm/listProviders"
+  3744	        | "llm/listConfigurableProviders"
+  3745	        | "session/modelCatalog"
+  3746	        | "agentPresets/list"
+  3747	        | "pluginManager/listBundles"
+  3748	        | "permissionPresets/catalog" => {
+  3749	            if args.is_empty() {
+  3750	                Ok(json!({}))
+  3751	            } else {
+  3752	                Err(HostRpcError::transport(format!(
+  3753	                    "invalid positional call for {method}: expected 0 argument(s), got {}",
+  3754	                    args.len()
+  3755	                )))
+  3756	            }
+  3757	        }
+  3758	        "settings/mutate" => named(method, args, &["ns", "ops", "expectedRevision"]),
+  3759	        "settings/update" => named(method, args, &["ns", "patch", "expectedRevision"]),
+  3760	        "settings/replace" => named(method, args, &["ns", "section", "expectedRevision"]),
+  3761	        "credentials/describe" => named(method, args, &["refs"]),
+  3762	        "credentials/set" => named(method, args, &["ref", "value"]),
+  3763	        "credentials/unset" => named(method, args, &["ref"]),
+  3764	        "llm/discoverModels" => named(method, args, &["settingsNs", "request"]),
+  3765	        "productAnalytics/report" => named(method, args, &["event"]),
+  3766	        "permissionPresets/set" => named(method, args, &["request"]),
+  3767	        _ if args.is_empty() => Ok(json!({})),
+  3768	        _ => Err(HostRpcError::transport(format!(
+  3769	            "invalid positional call for {method}: no wire-name projection is registered"
+  3770	        ))),
+  3771	    }
+  3772	}

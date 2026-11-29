@@ -1,0 +1,13 @@
+git grep -n is_visible() exact candidate:
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:111:        let visible = self.is_visible();
+
+welcome contract lines 26-28 and shell-use lines 95-100:
+    26	/// A blocking overlay for the versioned notice. Mount above the application
+    27	/// root and keep that root inert while this view returns a visible dialog.
+    28	pub struct WelcomeNotice {
+    95	    /// The shell can use this to make its background inert before rendering.
+    96	    pub fn is_visible(&self) -> bool {
+    97	        let state = self.controller.snapshot();
+    98	        self.complete.is_some()
+    99	            && !state.acknowledged
+   100	            && !matches!(state.status, WelcomeStatus::Idle | WelcomeStatus::Loading)

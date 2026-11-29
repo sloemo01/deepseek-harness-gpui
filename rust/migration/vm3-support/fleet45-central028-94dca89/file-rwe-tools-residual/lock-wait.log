@@ -1,0 +1,10 @@
+waiter_pid=36768
+wait_started=2026-11-29T06:12:14Z
+waiting 2026-11-29T06:12:14Z owner=lane=settings-chat-effects-popovers;pid=17447;acquired=2026-11-29T06:11:57Z;
+waiting 2026-11-29T06:12:15Z owner=lane=settings-chat-effects-popovers;pid=17447;acquired=2026-11-29T06:11:57Z;
+waiting 2026-11-29T06:12:16Z owner=lane=settings-chat-effects-popovers;pid=17447;acquired=2026-11-29T06:11:57Z;
+waiting 2026-11-29T06:12:17Z owner=lane=settings-chat-effects-popovers;pid=17447;acquired=2026-11-29T06:11:57Z;
+waiting 2026-11-29T06:12:18Z owner=lane=settings-chat-effects-popovers;pid=17447;acquired=2026-11-29T06:11:57Z;
+acquired=2026-11-29T06:12:19Z
+driver_exit=0 finished=2026-11-29T06:12:59Z
+cleanup_started=2026-11-29T06:12:59Z rc=0

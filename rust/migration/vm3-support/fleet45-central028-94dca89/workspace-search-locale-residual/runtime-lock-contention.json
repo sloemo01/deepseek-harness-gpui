@@ -1,0 +1,25 @@
+{
+  "lock": "/tmp/dsh45-runtime-lock",
+  "lane": "workspace-search-locale-residual",
+  "atomic_mkdir_attempts": [
+    {
+      "at": "2026-11-29T06:10:59Z",
+      "acquired": false,
+      "owner": "lane=sync-session-multiclient-residual pid=4795 acquired=2026-11-29T06:10:02Z"
+    },
+    {
+      "at": "2026-11-29T06:12:40Z",
+      "acquired": false,
+      "owner": "lane=file-rwe-tools-residual pid=36768 acquired=2026-11-29T06:12:19Z"
+    },
+    {
+      "at": "2026-11-29T06:14:53Z",
+      "acquired": false,
+      "owner": "lane=tool-rows-residual pid=36164 acquired=2026-11-29T06:12:59.135621Z"
+    }
+  ],
+  "outcome": "blocked_before_launch",
+  "processes_launched": [],
+  "lock_stolen": false,
+  "note": "mkdir was the only acquisition mechanism used; owner files were read but never removed or overwritten. One earlier attempt before 06:10 also found the lock owned by memory-base-light; these three entries are the exactly timestamped attempts. Static exact-candidate evidence does not depend on runtime state."
+}

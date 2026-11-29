@@ -1,0 +1,33 @@
+{
+  "conclusion": "Runtime validation remains unperformed, not failed. Static exact-candidate defects are independent direct-control-flow mismatches.",
+  "launch_attempted": false,
+  "launch_time": "",
+  "lock": "/tmp/dsh45-runtime-lock",
+  "observations": [
+    {
+      "at": "2026-11-29T06:02:06Z",
+      "note": "initial observed owner; pid later absent while stale lock remained",
+      "owner": "commands-goal-plan-permission-residual",
+      "pid": 8521
+    },
+    {
+      "at": "2026-11-29T06:04:36Z",
+      "note": "live owner; this lane did not acquire",
+      "owner": "memory-payload-node-attribution",
+      "pid": 8597
+    },
+    {
+      "at": "2026-11-29T06:12:09.173888Z",
+      "exists": true,
+      "note": "final report observation",
+      "owner_pid": 17447,
+      "owner_pid_alive": true,
+      "owner_ps": "17447 01:37 /opt/homebrew/Cellar/python@3.12/3.12.15/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python validate_runtime.py",
+      "owner_text": "lane=settings-chat-effects-popovers\npid=17447\nacquired=2026-11-29T06:11:57Z\n"
+    }
+  ],
+  "policy": "atomic mkdir required before launching any dsh/dsh-gpui process; this lane never acquired the lock and never launched a runtime process",
+  "recorded_at": "2026-11-29T06:12:09.196448Z",
+  "screenshot_time": "",
+  "status": "blocked_lock_contention"
+}

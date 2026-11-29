@@ -1,0 +1,441 @@
+Candidate exact-commit excerpts. Read-only git show; no checkout mutation.
+
+--- rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:70-88 (git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs)
+70:             llm_ms: value.llm_ms,
+71:             tool_ms: value.tool_ms,
+72:             ttft_ms: value.ttft_ms,
+73:             ttft_steps: value.ttft_steps,
+74:             decode_ms: value.decode_ms,
+75:             decode_tokens: value.decode_tokens,
+76:         }
+77:     }
+78: }
+79: 
+80: fn usage_output_tokens(usage: Option<&Value>) -> Option<u64> {
+81:     let value = usage?.get("outputTokens")?.as_f64()?;
+82:     (value.is_finite() && value >= 0.0).then_some(value as u64)
+83: }
+84: 
+85: /// Fold assistant and tool-result nodes into window-scoped display totals.
+86: /// This is only the fallback for assemblies without the durable projection.
+87: pub fn derive_stats<'a>(nodes: impl IntoIterator<Item = &'a ChatNode>) -> WindowStats {
+88:     let mut turns = BTreeSet::new();
+
+--- rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:190-240 (git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs)
+190:         0
+191:     }
+192: }
+193: 
+194: /// Browser-shell fallback over the same settled window rows the shell renders.
+195: /// Live rows are excluded because the oracle fold reads the settled legacy
+196: /// node window; durable whole-log values still come from `sessionStats`.
+197: pub fn derive_stats_from_browser_rows(rows: &[BrowserTranscriptRow]) -> WindowStats {
+198:     fn tool_wall_ms(call: &crate::browser::BrowserToolCall) -> u64 {
+199:         let mut total = 0u64;
+200:         if let (Some(result_time), Some(call_time)) = (call.result_time, call.call_time) {
+201:             total += nonnegative_ms(result_time - call_time);
+202:         }
+203:         for child in &call.sub_calls {
+204:             total += tool_wall_ms(child);
+205:         }
+206:         total
+207:     }
+208: 
+209:     let mut turns = BTreeSet::new();
+210:     let mut stats = WindowStats::default();
+211:     for row in rows {
+212:         match row {
+213:             BrowserTranscriptRow::Assistant(row) if row.status != "running" => {
+214:                 turns.insert(row.turn);
+215:                 stats.steps += 1;
+216:                 if let Some(timing) = row.timing {
+217:                     if let Some(start) = timing.step_start_time {
+218:                         stats.llm_ms += nonnegative_ms(timing.completed_time - start);
+219:                     }
+220:                     if let (Some(start), Some(first)) =
+221:                         (timing.step_start_time, timing.first_token_time)
+222:                     {
+223:                         stats.ttft_ms += nonnegative_ms(first - start);
+224:                         stats.ttft_steps += 1;
+225:                         if let Some(output_tokens) = usage_output_tokens(row.usage.as_ref()) {
+226:                             stats.decode_ms += nonnegative_ms(timing.completed_time - first);
+227:                             stats.decode_tokens += output_tokens;
+228:                         }
+229:                     }
+230:                 }
+231:             }
+232:             BrowserTranscriptRow::Tool(row) => {
+233:                 stats.tool_ms += tool_wall_ms(&row.call);
+234:             }
+235:             _ => {}
+236:         }
+237:     }
+238:     stats.turns = turns.len() as u64;
+239:     stats
+240: }
+
+--- rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:260-285 (git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs)
+260: pub fn select_token_usage(values: &BTreeMap<String, Value>) -> Option<TokenUsageProjection> {
+261:     values
+262:         .get(TokenUsageProjectionDefinition::KEY)
+263:         .and_then(decode_token_usage)
+264: }
+265: 
+266: /// Sum the three disjoint prompt-side billing buckets.
+267: pub fn billed_input_tokens(usage: &TokenUsageProjection) -> u64 {
+268:     usage
+269:         .uncached_input_tokens
+270:         .saturating_add(usage.cache_read_tokens)
+271:         .saturating_add(usage.cache_write_tokens)
+272: }
+273: 
+274: /// Display-ready cache-hit share of prompt-side input over the durable log.
+275: pub fn cache_hit_percent(usage: &TokenUsageProjection) -> Option<String> {
+276:     format_cache_hit_percent(usage.cache_read_tokens, billed_input_tokens(usage), 0)
+277: }
+278: 
+279: /// Compact duration: 45.2s under a minute, 2m42s from there on.
+280: pub fn format_compact_duration(ms: f64, locale: Locale) -> String {
+281:     let seconds = ms / 1000.0;
+282:     if seconds < 60.0 {
+283:         let rounded = (seconds * 10.0).round() / 10.0;
+284:         let text = if rounded.fract() == 0.0 {
+285:             format!("{}", rounded as u64)
+
+--- rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:630-660 (git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs)
+630:             }) {
+631:                 state.suppressed_toggle = None;
+632:                 return;
+633:             }
+634:             state.suppressed_toggle = None;
+635:             state.toggle(stat);
+636:         }
+637:         StatsPillGesture::Close(stat) => {
+638:             state.close(stat);
+639:             state.suppressed_toggle = None;
+640:         }
+641:         StatsPillGesture::CloseOutside { stat, position } => {
+642:             let was_open = state.open(stat);
+643:             state.close(stat);
+644:             if was_open {
+645:                 state.suppressed_toggle = Some(StatsPillToggleSuppression {
+646:                     stat,
+647:                     mouse_down_position: position,
+648:                 });
+649:             }
+650:         }
+651:         StatsPillGesture::CloseAll => *state = ComposerStatsOpen::default(),
+652:     }
+653: }
+654: 
+655: pub type StatsPillDispatch = Rc<dyn Fn(StatsPillGesture, &mut Window, &mut App)>;
+656: 
+657: struct StatPillTooltip(SharedString);
+658: 
+659: impl Render for StatPillTooltip {
+660:     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+
+--- rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:870-890 (git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs)
+870:             .tab_index(0)
+871:             .focus_ring(cx)
+872:             .hover(move |style| {
+873:                 style
+874:                     .bg(p.alias_interactive_bg_hover)
+875:                     .text_color(p.alias_label_secondary)
+876:             })
+877:             .on_click(move |event, window, cx| {
+878:                 click(
+879:                     StatsPillGesture::ToggleAt {
+880:                         stat,
+881:                         mouse_down_position: click_mouse_down_position(event),
+882:                     },
+883:                     window,
+884:                     cx,
+885:                 )
+886:             })
+887:             .on_key_down(move |event, window, cx| {
+888:                 if event.keystroke.key == "escape" {
+889:                     escape(StatsPillGesture::Close(stat), window, cx);
+890:                 }
+
+--- rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:30-50 (git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs)
+30: }
+31: 
+32: /// Resolve bounded display occupancy from independently updated pressure fields.
+33: pub fn context_occupancy(pressure: Option<ContextPressureProjection>) -> Option<ContextOccupancy> {
+34:     let pressure = pressure?;
+35:     let used_tokens = pressure.projected_tokens.or(pressure.pressure_tokens)?;
+36:     let context_window = pressure.context_window?;
+37:     let percent = if context_window == 0 {
+38:         100
+39:     } else {
+40:         ((used_tokens as f64 / context_window as f64) * 100.0).round() as u64
+41:     };
+42:     Some(ContextOccupancy {
+43:         percent: percent.min(100),
+44:         used_tokens,
+45:         context_window,
+46:     })
+47: }
+48: 
+49: /// Compact localized count using K or M templates when needed.
+50: pub fn format_tokens(value: u64, language: &str) -> String {
+
+--- rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:315-335 (git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs)
+315:         } else {
+316:             palette.alias_label_tertiary
+317:         })
+318:         .when(state.open, |style| {
+319:             style.bg(palette.alias_interactive_bg_hover)
+320:         })
+321:         .text_size(px(metrics::TRIGGER_FONT_SIZE))
+322:         .line_height(px(metrics::TRIGGER_LINE_HEIGHT))
+323:         .whitespace_nowrap()
+324:         .on_click(move |_, window, cx| toggle(ContextMeterGesture::Toggle, window, cx))
+325:         .on_key_down(move |event, window, cx| {
+326:             if event.keystroke.key == "escape" {
+327:                 close(ContextMeterGesture::Close, window, cx);
+328:             }
+329:         })
+330:         .child(occupancy_ring(
+331:             occupancy.percent,
+332:             palette.alias_border_l3.into(),
+333:             palette.alias_label_tertiary.into(),
+334:         ))
+335:         .child(reading.clone());
+
+--- rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:470-485 (git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs)
+470:             .rounded(px(metrics::PANEL_RADIUS))
+471:             .border(px(0.5))
+472:             .border_color(palette.alias_border_l2)
+473:             .bg(palette.specific_menu)
+474:             .shadow(cx.theme().elevation_prominent(palette.alias_border_l1))
+475:             .text_size(px(metrics::PANEL_FONT_SIZE))
+476:             .line_height(px(metrics::PANEL_LINE_HEIGHT))
+477:             .text_color(palette.alias_label_secondary)
+478:             .children(panel_children)
+479:             .on_mouse_down_out(move |_, window, cx| close(ContextMeterGesture::Close, window, cx));
+480:         root = root.child(deferred(panel));
+481:     }
+482:     Some(root.into_any_element())
+483: }
+484: 
+485: #[cfg(test)]
+
+--- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1295-1312 (git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs)
+1295:             .min_h(px(22.0));
+1296:         if let Some(dock) = dock {
+1297:             dock_row = dock_row.child(dock);
+1298:         }
+1299:         if !facts.activity_expanded {
+1300:             let entity = cx.entity();
+1301:             let dispatch: ContextMeterDispatch = Rc::new(move |gesture, _, cx| {
+1302:                 let _ = entity.update(cx, |this, cx| {
+1303:                     match gesture {
+1304:                         ContextMeterGesture::Toggle => this.context_meter.toggle(),
+1305:                         ContextMeterGesture::Close => this.context_meter.close(),
+1306:                     }
+1307:                     cx.notify();
+1308:                 });
+1309:             });
+1310:             if let Some(meter) = render_context_meter(
+1311:                 &self.context_meter,
+1312:                 &language,
+
+--- rust/apps/dsh-gpui/src/main.rs:7368-7385 (git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs)
+7368:     }
+7369: 
+7370:     fn sync_stop_sequence_interval(&self) {
+7371:         self.stop_sequence_ms.store(
+7372:             stop_sequence_interval_ms(self.setting("shortcuts", "stopSequenceMs")),
+7373:             Ordering::Release,
+7374:         );
+7375:     }
+7376: 
+7377:     fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+7378:         if event.keystroke.key != "escape" {
+7379:             return;
+7380:         }
+7381:         let stats_open = self.composer_stats_open != ComposerStatsOpen::default();
+7382:         let usage_open = !self.usage_open_turns.is_empty();
+7383:         if stats_open {
+7384:             self.composer_stats_open = ComposerStatsOpen::default();
+7385:         }
+
+--- rust/apps/dsh-gpui/src/main.rs:9348-9370 (git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs)
+9348:             return;
+9349:         }
+9350:         let region = self.shortcut_region(window, cx);
+9351:         if region == ShortcutRegion::Terminal {
+9352:             stop_trace("escape filtered region=Terminal; sequence reset without consumption");
+9353:             self.stop_sequence.reset();
+9354:             return;
+9355:         }
+9356:         let filtered = event.is_held
+9357:             || identity.composition
+9358:             || modifiers.control
+9359:             || modifiers.alt
+9360:             || modifiers.shift
+9361:             || modifiers.platform
+9362:             || self.shortcut_modal(cx).is_some();
+9363:         if filtered {
+9364:             stop_trace(format!(
+9365:                 "escape filtered held={} composing={} ctrl={} alt={} shift={} platform={} modal={} region={:?}",
+9366:                 event.is_held,
+9367:                 identity.composition,
+9368:                 modifiers.control,
+9369:                 modifiers.alt,
+9370:                 modifiers.shift,
+
+--- rust/apps/dsh-gpui/src/main.rs:18952-18966 (git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs)
+18952:             }
+18953:         };
+18954:         let continuable_subagent = subagent
+18955:             .as_ref()
+18956:             .is_some_and(|address| address.mode == api::SubagentMode::Continuable);
+18957:         let stats: WindowStats = projections
+18958:             .session_stats
+18959:             .map(Into::into)
+18960:             .unwrap_or_else(|| derive_stats_from_browser_rows(&transcript.rows));
+18961:         let activity = (!hero && session_present)
+18962:             .then(|| activity_pill_model(stats, performance_mode, locale))
+18963:             .flatten();
+18964:         let usage = (!hero && session_present)
+18965:             .then(|| usage_pill_model(projections.token_usage.as_ref(), performance_mode, locale))
+18966:             .flatten();
+
+--- rust/apps/dsh-gpui/src/main.rs:20605-20622 (git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs)
+20605:                 let Some(delta) = match_font_size_gesture(&gesture, cfg!(target_os = "macos"))
+20606:                 else {
+20607:                     return;
+20608:                 };
+20609:                 this.theme_runtime.adjust_font_sizes(delta);
+20610:                 this.theme_rows_changed(cx);
+20611:                 cx.stop_propagation();
+20612:             }))
+20613:             .capture_key_down(cx.listener(Self::shortcut_key_down))
+20614:             .capture_key_up(cx.listener(Self::shortcut_key_up))
+20615:             .capture_any_mouse_down(cx.listener(|this, _, _, cx| {
+20616:                 this.composer_stats_open.begin_pointer_sequence();
+20617:                 this.usage_toggle_suppressions.clear();
+20618:                 if InputModality::set(cx, InputModality::Pointer) {
+20619:                     cx.notify();
+20620:                 }
+20621:             }))
+20622:             .on_mouse_down(
+
+--- rust/crates/client/ui-chat/src/units/u116b/controls.rs:1-120 (git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u116b/controls.rs)
+1: //! Small native control adapters shared by this unit's rows.
+2: 
+3: use dsh_ui_prelude::gpui::prelude::*;
+4: use std::rc::Rc;
+5: 
+6: use dsh_ui_prelude::gpui::{
+7:     AnyElement, App, ClickEvent, Div, ElementId, IntoElement, MouseDownEvent, Render, SharedString,
+8:     Stateful, Window, div, px,
+9: };
+10: use dsh_ui_prelude::{ActiveTheme, FluentBuilder, FocusRing};
+11: 
+12: /// Callback used by row-local disclosure and action controls.
+13: pub type RowCallback = Rc<dyn Fn(&mut Window, &mut App)>;
+14: 
+15: /// Callback used by controls that need to inspect the activating click. Mouse
+16: /// clicks carry their original pointer-down position; keyboard activation does
+17: /// not, matching the browser event distinction used by the oracle popovers.
+18: pub type ClickRowCallback = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+19: 
+20: /// Window position of the pointer-down half of a mouse click. Keyboard clicks
+21: /// intentionally have no position, just like activation events in the oracle.
+22: pub fn click_mouse_down_position(event: &ClickEvent) -> Option<(f32, f32)> {
+23:     match event {
+24:         ClickEvent::Mouse(mouse) => Some((
+25:             f32::from(mouse.down.position.x),
+26:             f32::from(mouse.down.position.y),
+27:         )),
+28:         ClickEvent::Keyboard(_) => None,
+29:     }
+30: }
+31: 
+32: /// Window position carried by a pointer-down event as plain floats so popover
+33: /// reducers stay independent of GPUI geometry types.
+34: pub fn mouse_down_position(event: &MouseDownEvent) -> (f32, f32) {
+35:     (f32::from(event.position.x), f32::from(event.position.y))
+36: }
+37: 
+38: /// Keyboard- and pointer-operable row control. Enter and Space activate once;
+39: /// held key repeats do not, matching the browser button activation shape.
+40: pub fn action_control_with_click(
+41:     id: impl Into<ElementId>,
+42:     element: Div,
+43:     action: ClickRowCallback,
+44:     cx: &App,
+45: ) -> Stateful<Div> {
+46:     let click = action.clone();
+47:     element
+48:         .id(id)
+49:         .focusable()
+50:         .tab_index(0)
+51:         .focus_ring(cx)
+52:         .cursor_pointer()
+53:         .on_click(move |event, window, cx| click(event, window, cx))
+54:         .on_key_down(move |event, window, cx| {
+55:             if !event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space") {
+56:                 cx.stop_propagation();
+57:                 action(&ClickEvent::default(), window, cx);
+58:             }
+59:         })
+60: }
+61: 
+62: /// Keyboard- and pointer-operable row control for actions that do not inspect
+63: /// the activating click.
+64: pub fn action_control(
+65:     id: impl Into<ElementId>,
+66:     element: Div,
+67:     action: RowCallback,
+68:     cx: &App,
+69: ) -> Stateful<Div> {
+70:     action_control_with_click(
+71:         id,
+72:         element,
+73:         Rc::new(move |_, window, cx| action(window, cx)),
+74:         cx,
+75:     )
+76: }
+77: 
+78: /// Non-interactive container used when a source row is explicitly not expandable.
+79: pub fn static_control(element: Div) -> Div {
+80:     element
+81: }
+82: 
+83: /// Compact product tooltip matching the shared primitive surface.
+84: pub struct TextTooltip(pub SharedString);
+85: 
+86: impl Render for TextTooltip {
+87:     fn render(
+88:         &mut self,
+89:         _: &mut Window,
+90:         cx: &mut dsh_ui_prelude::gpui::Context<Self>,
+91:     ) -> impl IntoElement {
+92:         let palette = cx.theme().palette;
+93:         div()
+94:             .rounded(px(8.0))
+95:             .max_w(px(360.0))
+96:             .px(px(8.0))
+97:             .py(px(4.0))
+98:             .text_size(px(12.0))
+99:             .bg(palette.alias_tooltip_bg)
+100:             .text_color(palette.alias_tooltip_label)
+101:             .child(self.0.clone())
+102:     }
+103: }
+104: 
+105: /// Attach a plain text tooltip whose copy is resolved when GPUI requests it.
+106: pub fn with_tooltip(element: Stateful<Div>, label: impl Into<SharedString>) -> Stateful<Div> {
+107:     let label = label.into();
+108:     element.tooltip(move |_, cx| cx.new(|_| TextTooltip(label.clone())).into())
+109: }
+110: 
+111: /// Render optional inline content without forcing callers to know GPUI's builder type.
+112: pub fn optional_children(element: Div, children: Vec<AnyElement>) -> Div {
+113:     element.when(!children.is_empty(), |element| element.children(children))
+114: }

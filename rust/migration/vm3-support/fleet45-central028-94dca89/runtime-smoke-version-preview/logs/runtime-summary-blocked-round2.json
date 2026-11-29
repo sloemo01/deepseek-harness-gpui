@@ -1,0 +1,6 @@
+{
+  "status": "blocked",
+  "reason": "runtime lock held",
+  "owner": "lane=memory-base-light\npid=13468\nacquired=2026-11-29T06:06:38Z\n",
+  "utc": "2026-11-29T06:08:05.156918Z"
+}

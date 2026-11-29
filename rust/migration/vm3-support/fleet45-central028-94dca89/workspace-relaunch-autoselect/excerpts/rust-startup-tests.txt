@@ -1,0 +1,101 @@
+ 21890	        }
+ 21891	    }
+ 21892	
+ 21893	    fn workspace_snapshot(
+ 21894	        items: Vec<workspace_api::WorkspaceView>,
+ 21895	    ) -> workspace_api::WorkspaceSnapshot {
+ 21896	        workspace_api::WorkspaceSnapshot {
+ 21897	            items,
+ 21898	            archived_session_ids: Vec::new(),
+ 21899	            pinned_session_ids: Vec::new(),
+ 21900	            state: workspace_api::WorkspaceLoadState::Idle,
+ 21901	            phase: workspace_api::WorkspaceListPhase::Ready,
+ 21902	            error: None,
+ 21903	        }
+ 21904	    }
+ 21905	
+ 21906	    fn saved_selection(id: &str) -> MainSelection {
+ 21907	        MainSelection {
+ 21908	            session_id: Some(api::SessionId::new(id)),
+ 21909	            subagent_address: None,
+ 21910	        }
+ 21911	    }
+ 21912	
+ 21913	    #[test]
+ 21914	    fn startup_saved_nonblank_session_selects_before_workspace_blank_creation() {
+ 21915	        let mut summary = session_summary("prior", Some("/workspace-a"));
+ 21916	        summary.blank = false;
+ 21917	        let sessions = session_list(vec![summary]);
+ 21918	        let workspaces =
+ 21919	            workspace_snapshot(vec![workspace("workspace-a", "/workspace-a", &["prior"])]);
+ 21920	
+ 21921	        assert_eq!(
+ 21922	            startup_saved_selection(&saved_selection("prior"), &workspaces, &sessions),
+ 21923	            Some(StartupSavedSelection::Session(api::SessionId::new("prior")))
+ 21924	        );
+ 21925	    }
+ 21926	
+ 21927	    #[test]
+ 21928	    fn startup_saved_workspace_blank_restores_through_named_blank_claim() {
+ 21929	        let mut summary = session_summary("blank", Some("/workspace-a"));
+ 21930	        summary.blank = true;
+ 21931	        let sessions = session_list(vec![summary]);
+ 21932	        let workspaces =
+ 21933	            workspace_snapshot(vec![workspace("workspace-a", "/workspace-a", &["blank"])]);
+ 21934	
+ 21935	        assert_eq!(
+ 21936	            startup_saved_selection(&saved_selection("blank"), &workspaces, &sessions),
+ 21937	            Some(StartupSavedSelection::WorkspaceBlank {
+ 21938	                workspace_id: "workspace-a".to_owned(),
+ 21939	                session_id: api::SessionId::new("blank"),
+ 21940	            })
+ 21941	        );
+ 21942	    }
+ 21943	
+ 21944	    #[test]
+ 21945	    fn startup_saved_ungrouped_blank_selects_directly() {
+ 21946	        let mut summary = session_summary("ungrouped-blank", Some("/elsewhere"));
+ 21947	        summary.blank = true;
+ 21948	        let sessions = session_list(vec![summary]);
+ 21949	        let workspaces = workspace_snapshot(vec![workspace("workspace-a", "/workspace-a", &[])]);
+ 21950	
+ 21951	        assert_eq!(
+ 21952	            startup_saved_selection(&saved_selection("ungrouped-blank"), &workspaces, &sessions),
+ 21953	            Some(StartupSavedSelection::Session(api::SessionId::new(
+ 21954	                "ungrouped-blank"
+ 21955	            )))
+ 21956	        );
+ 21957	    }
+ 21958	
+ 21959	    #[test]
+ 21960	    fn startup_saved_workspace_blank_falls_back_when_archived_or_moved() {
+ 21961	        let mut summary = session_summary("blank", Some("/elsewhere"));
+ 21962	        summary.blank = true;
+ 21963	        let sessions = session_list(vec![summary]);
+ 21964	        let mut workspaces =
+ 21965	            workspace_snapshot(vec![workspace("workspace-a", "/workspace-a", &["blank"])]);
+ 21966	        assert_eq!(
+ 21967	            startup_saved_selection(&saved_selection("blank"), &workspaces, &sessions),
+ 21968	            None,
+ 21969	            "a cwd mismatch is no longer the Workspace blank"
+ 21970	        );
+ 21971	
+ 21972	        let mut summary = session_summary("blank", Some("/workspace-a"));
+ 21973	        summary.blank = true;
+ 21974	        let sessions = session_list(vec![summary]);
+ 21975	        workspaces.archived_session_ids.push("blank".to_owned());
+ 21976	        assert_eq!(
+ 21977	            startup_saved_selection(&saved_selection("blank"), &workspaces, &sessions),
+ 21978	            None,
+ 21979	            "an archived row is not openable as the Workspace blank"
+ 21980	        );
+ 21981	    }
+ 21982	
+ 21983	    #[test]
+ 21984	    fn file_workspace_target_prefers_session_cwd_over_registered_membership() {
+ 21985	        let session_id = api::SessionId::new("session-a");
+ 21986	        let sessions = session_list(vec![session_summary("session-a", Some("/elsewhere"))]);
+ 21987	        let snapshot = workspace_snapshot(vec![workspace(
+ 21988	            "workspace-a",
+ 21989	            "/workspace-a",
+ 21990	            &["session-a"],

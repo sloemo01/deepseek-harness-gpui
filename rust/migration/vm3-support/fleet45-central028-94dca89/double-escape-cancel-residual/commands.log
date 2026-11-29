@@ -1,0 +1,37 @@
+# Exact command record (validation lane double-escape-cancel-residual)
+
+All candidate source inspection used exact commit 94dca89161d346718661593dcac0d0b06be36273 through `git show`; the mutable checkout was not switched or modified.
+
+```sh
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/double-escape-cancel-residual
+ls -la /Users/devin/dsh-fleet45-runtime
+cat /Users/devin/dsh-fleet45-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+stat -f '%N size=%z mtime=%Sm' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 94dca89161d346718661593dcac0d0b06be36273
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %ci %s' 94dca89161d346718661593dcac0d0b06be36273
+git -C /Users/devin/repos/deepseek-harness log -1 --format='%H %ci %s'
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'StopSequence|stop_sequence|response\.stop|fixed_stop|capture_key_down|capture_any_mouse_down|ShortcutRegion|stopSequence|stop_interval|stopSequenceMs|cancel_active_session|prompt_error|toast: None|runtime\.error' 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src rust/crates/client rust/crates/api
+git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:<path> | nl -ba | sed -n '<range>p'
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/double-escape-cancel-residual/static_validate.py
+python3 - <<'PY'
+# fleet44/candidate exact blob comparison; full script output is in fleet44-comparison.json
+PY
+DEEPSEEK_API_KEY=<secret-ref> python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/double-escape-cancel-residual/run_runtime.py \
+  > .../runtime-driver.stdout.log 2> .../runtime-driver.stderr.log
+```
+
+The runtime driver itself performs fair `mkdir /tmp/dsh45-runtime-lock` acquisition, binary hash verification, isolated launch, GUI key/mouse driving, trace extraction, session-event extraction, process-tree kill, and lock release. See `run_runtime.py` and `runtime-actions.jsonl`.
+
+Additional exact artifact-generation/validation actions:
+
+```sh
+python3 static_validate.py  # rerun after adding pending-interaction and non-Escape mechanical checks
+python3 - <<'PY'
+# appended oracle keymap/native/pending-interaction excerpts; updated evidence.md/pass-fail-matrix.json
+PY
+kill 75283 75276 2>/dev/null || true  # terminated this lane's waiting runtime driver before it ever acquired the lock; no app process existed
+python3 -m json.tool result.json >/dev/null
+```
+
+All artifact edits were confined to the assigned artifact directory. No product source, git index, branch, or worktree was modified.

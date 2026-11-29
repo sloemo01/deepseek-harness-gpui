@@ -1,0 +1,75 @@
+## zero-hit command: rust/apps prompt_error/PromptError/promptError
+
+## controller/client occurrences
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/api/session-controller/src/units/u003/mod.rs:47:    PromptError, PromptOperation, Session, SessionOptions, SessionSnapshot, SubmissionHandle,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/api/session-controller/src/units/u003/session.rs:112:pub struct PromptError {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/api/session-controller/src/units/u003/session.rs:137:    pub prompt_error: Option<PromptError>,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/api/session-controller/src/units/u003/session.rs:225:    prompt_error: Option<PromptError>,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/api/session-controller/src/units/u003/session.rs:253:            prompt_error: None,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/api/session-controller/src/units/u003/session.rs:401:            prompt_error: state.prompt_error.clone(),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/api/session-controller/src/units/u003/session.rs:455:    /// Send a prompt into the session; failures land in `snapshot.prompt_error`.
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/api/session-controller/src/units/u003/session.rs:468:            state.prompt_error = None;
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/api/session-controller/src/units/u003/session.rs:530:                    state.prompt_error = Some(PromptError {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/api/session-controller/src/units/u003/session.rs:626:            self.lock().prompt_error = Some(PromptError {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/api/session-controller/src/units/u010b/snapshot.rs:89:pub struct PromptError {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/api/session-controller/src/units/u010b/snapshot.rs:116:    pub prompt_error: Option<PromptError>,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/mod.rs:6:pub mod prompt_error;
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/mod.rs:22:pub use prompt_error::{
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/mod.rs:23:    PromptErrorSurface, PromptErrorToast, PromptErrorToastMachine, PromptOperation,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/mod.rs:24:    prompt_error_text,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:1://! Prompt/stop failure surface model (`Session.promptError` in the oracle).
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:22:pub struct PromptErrorSurface {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:30:impl PromptErrorSurface {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:54:/// Exact InputBar promptError toast text. Operation identity deliberately
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:57:pub fn prompt_error_text(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:59:    error: &PromptErrorSurface,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:81:pub struct PromptErrorToast {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:92:pub struct PromptErrorToastMachine {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:93:    seen: Option<Arc<PromptErrorSurface>>,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:97:impl PromptErrorToastMachine {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:107:        error: Option<&Arc<PromptErrorSurface>>,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:110:    ) -> Option<PromptErrorToast> {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:121:        Some(PromptErrorToast {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:123:            text: prompt_error_text(language, error, limits),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:134:        let error = PromptErrorSurface::send("session/writer-held", "held", None);
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:136:            prompt_error_text("en", &error, None),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:143:        let error = PromptErrorSurface::send(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:149:            prompt_error_text("en", &error, None),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:156:        let error = PromptErrorSurface::send("session/internal", "boom", None);
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:158:            prompt_error_text("en", &error, None),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:161:        let stop = PromptErrorSurface::stop("session/not-running", "nothing running");
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:163:            prompt_error_text("en", &stop, None),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:170:        let first = Arc::new(PromptErrorSurface::send("session/internal", "boom", None));
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:171:        let same_text = Arc::new(PromptErrorSurface::send("session/internal", "boom", None));
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:172:        let mut machine = PromptErrorToastMachine::new();
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:182:        let mut remounted = PromptErrorToastMachine::new();
+
+## cancel/runtime error/Row::Error occurrences in GPUI
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:2115:            runtime.error = Some("Unable to retain session".into());
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:2168:        runtime.error = None;
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:2280:                    runtime.error = Some(error);
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:4892:                                    runtime.error = Some(text);
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:4907:                        runtime.error = Some(text);
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:6704:                    runtime.error = Some(format!("permission switch failed: {failure}"));
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:10536:                        runtime.error = Some(error);
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:10666:                    runtime.error = Some("no workspace is available for a new session".into());
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:10701:                        runtime.error = Some(error);
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11803:                runtime.error = Some("Session fork is unavailable until the host connects".into());
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11842:                        runtime.error = Some(error.to_string());
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:12037:                runtime.error = Some(message);
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:12155:                            runtime.error = Some(error.to_string());
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:12319:                runtime.error = Some(text);
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:12408:                            runtime.error = Some(error);
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:12435:                    runtime.error = Some(error.to_string());
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:13322:                            runtime.error = Some(steer_failed_text.clone());
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:13396:                    runtime.error = Some(error);
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:13469:                        runtime.error = Some(message);
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:13509:        stop_trace(format!("invoking session.cancel generation={generation}"));
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:13512:            let _ = done_tx.send(session.cancel().await);
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:13528:                    stop_trace(format!("session.cancel failed: {failure}"));
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:13529:                    runtime.error = Some(failure);
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:13532:                    stop_trace("session.cancel accepted");
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:19946:                transcript_rows.push(Row::Error {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:21267:                                    runtime.error = Some(message.clone());
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:21472:                                        runtime.error = None;
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:21510:                                        runtime.error = Some(error);

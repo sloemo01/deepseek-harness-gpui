@@ -1,0 +1,76 @@
+# oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx lines 1-75
+    1	// The composer remains in ConversationRoot so switching out of the blank-draft
+    2	// phase does not remount its textarea.
+    3	
+    4	import { useState } from 'react'
+    5	import type { ReactNode, RefObject } from 'react'
+    6	import {
+    7	  FISH_LOGO_PATH, FISH_LOGO_VIEWBOX, IconChevronDownOutlineRegular, IconFolderCloseRegular, IconFolderOpenRegular,
+    8	} from '@deepseek-ai/dsh-client-ui-primitives'
+    9	import { workspaceTitleOf } from '@deepseek-ai/dsh-util-workspace-path'
+   10	import type { ConversationContentProps } from '../contract/slots.ts'
+   11	import css from './HeroShell.module.css'
+   12	
+   13	/** The owner's locale seat type, passed to hero chrome as a plain prop. */
+   14	type HeroTranslate = ConversationContentProps['t']
+   15	
+   16	/**
+   17	 * Basename label for the workspace chip (the shared derivation);
+   18	 * separator-only paths echo the raw cwd.
+   19	 * @param cwd - workspace directory path (non-empty).
+   20	 * @returns chip label.
+   21	 */
+   22	export function workspaceLabel(cwd: string): string {
+   23	  const base = workspaceTitleOf(cwd)
+   24	  return base !== '' ? base : cwd
+   25	}
+   26	
+   27	/**
+   28	 * The workspace chip (folder + label + chevron), always interactive: before
+   29	 * the first message the workspace stays switchable — picking another one
+   30	 * moves the New Session flow to that workspace's blank session. Without a
+   31	 * label the chip renders its placeholder state: closed folder + the
+   32	 * "Choose workspace" call to action.
+   33	 * @param props.label - chip label (see {@link workspaceLabel}); omitted → placeholder.
+   34	 * @param props.menuOpen - menu expansion echo.
+   35	 * @param props.onClick - menu toggle.
+   36	 * @returns the chip button element.
+   37	 */
+   38	export function WorkspaceChip({ buttonRef, label, menuOpen = false, onClick, t }: {
+   39	  buttonRef?: RefObject<HTMLButtonElement>
+   40	  label?: string | undefined
+   41	  menuOpen?: boolean
+   42	  onClick?: () => void
+   43	  t: HeroTranslate
+   44	}) {
+   45	  return (
+   46	    <button
+   47	      ref={buttonRef}
+   48	      type="button"
+   49	      className={css.workspace}
+   50	      aria-label={t('hero.chooseWorkspace')}
+   51	      aria-haspopup="menu"
+   52	      aria-expanded={menuOpen}
+   53	      onClick={onClick}
+   54	    >
+   55	      {label === undefined
+   56	        ? <IconFolderCloseRegular className={css.folder} size={16} />
+   57	        : <IconFolderOpenRegular className={css.folder} size={16} />}
+   58	      <span className={css.workspaceLabel}>{label ?? t('hero.chooseWorkspace')}</span>
+   59	      <IconChevronDownOutlineRegular className={css.chevron} size={12} />
+   60	    </button>
+   61	  )
+   62	}
+   63	
+   64	/** Hero chrome props. The workspace row rides the InputBar accessory hole, not here. */
+   65	export interface HeroShellProps {
+   66	  /** The owner's locale seat, passed down as a plain prop. */
+   67	  t: HeroTranslate
+   68	  /** Authorized renderer for the hero brand-mark slot. */
+   69	  renderSlot: ConversationContentProps['renderSlot']
+   70	  /** Text shown instead of the default headline and preview badge. */
+   71	  headline?: string | undefined
+   72	  /** Overlay content after the stack (modals). */
+   73	  children?: ReactNode
+   74	}
+   75	

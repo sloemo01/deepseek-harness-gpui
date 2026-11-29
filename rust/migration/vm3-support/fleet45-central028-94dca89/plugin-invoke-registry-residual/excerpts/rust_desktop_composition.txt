@@ -1,0 +1,88 @@
+--- candidate rust/apps/dsh/src/desktop.rs lines 168-189
+  168	    let admission = DesktopAdmission::new(secret, DESKTOP_PEER.into());
+  169	    let mut router = RpcRouter::new(Arc::new(admission));
+  170	    let llm_runtime = runtime.booted.runtime.get::<LlmRuntime>("llm");
+  171	    let default_model = runtime
+  172	        .booted
+  173	        .runtime
+  174	        .get::<AgentDefaultModelConfig>("agentDefaultModel")
+  175	        .map(|service| service.current_selection());
+  176	    let agent_presets =
+  177	        runtime
+  178	            .booted
+  179	            .runtime
+  180	            .get::<dsh_preset_agent_preset_registry::units::u103b::Registry>("agentPresets");
+  181	    let permission_presets = runtime.permission_presets.clone();
+  182	    let gateway = match install_desktop_remote(
+  183	        &mut router,
+  184	        &backend_state_root,
+  185	        llm_runtime,
+  186	        default_model,
+  187	        agent_presets,
+  188	        permission_presets,
+  189	    )
+--- candidate rust/apps/dsh/src/desktop.rs lines 206-229
+  206	    if let Some(authorization) = runtime
+  207	        .booted
+  208	        .runtime
+  209	        .get::<dsh_credentials_authorization::units::u005b::AuthorizationService>(
+  210	        "authorization",
+  211	    ) && let Err(error) = install_authorization_remote(&mut router, authorization)
+  212	    {
+  213	        runtime.mark_transport_failed();
+  214	        let message = format!("dsh desktop host authorization composition failed: {error:#}");
+  215	        runtime.shutdown().await;
+  216	        events
+  217	            .send(HostEvent::Fatal {
+  218	                message,
+  219	                diagnostic: None,
+  220	            })
+  221	            .await?;
+  222	        return Ok(ExitCode::FAILURE);
+  223	    }
+  224	    // The booted profile owns the plugin-manager service; the Host exposes its
+  225	    // exact oracle Remote namespace and forwards its Cordis lifecycle events to
+  226	    // subscribed clients before the transport opens.
+  227	    let plugin_composition =
+  228	        compose_plugin_manager_surface(&mut router, &mut runtime, &gateway).await;
+  229	    if let Err(error) = plugin_composition {
+--- candidate rust/apps/dsh/src/desktop.rs lines 322-360
+  322	/// Bind the booted profile's plugin-manager service to the Host transport and
+  323	/// mount the forwarded-event contribution its lifecycle events stream through.
+  324	/// The service is absent only in a profile genuinely composed without plugin
+  325	/// management; the oracle equally exposes no Remote surface there, so transport
+  326	/// composition continues and every call to the namespace fails as unknown.
+  327	async fn compose_plugin_manager_surface(
+  328	    router: &mut dsh_host::rpc::RpcRouter,
+  329	    runtime: &mut RuntimeBoot,
+  330	    gateway: &Arc<dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime>,
+  331	) -> anyhow::Result<()> {
+  332	    use dsh_boot_plugin_manager::units::u094b::manager::{
+  333	        PLUGIN_MANAGER_SERVICE_KEY, PluginManager, PluginManagerRemoteNamespace,
+  334	    };
+  335	    if let Some(manager) = runtime
+  336	        .booted
+  337	        .runtime
+  338	        .get::<PluginManager>(PLUGIN_MANAGER_SERVICE_KEY)
+  339	    {
+  340	        install_plugin_manager_remote(
+  341	            router,
+  342	            Arc::new(PluginManagerRemoteNamespace::new(manager)),
+  343	        )?;
+  344	    } else {
+  345	        tracing::warn!(
+  346	            "profile composition provides no `pluginManager` service; its Remote namespace is unserved"
+  347	        );
+  348	    }
+  349	    runtime
+  350	        .booted
+  351	        .runtime
+  352	        .mount(&dsh_api_remotes::units::u010b::host::ApiRemotesPlugin::new(
+  353	            gateway.clone(),
+  354	        ))
+  355	        .await?;
+  356	    Ok(())
+  357	}
+  358	
+  359	/// Answer correlated shell requests until shutdown, a signal, or a closed channel.
+  360	async fn serve_control(

@@ -1,0 +1,65 @@
+wrapper_round2_started=2026-11-29T06:07:36Z
+attempt=1 utc=2026-11-29T06:07:36Z
+attempt=1 rc=75 utc=2026-11-29T06:07:36Z
+attempt=2 utc=2026-11-29T06:07:37Z
+attempt=2 rc=75 utc=2026-11-29T06:07:37Z
+attempt=3 utc=2026-11-29T06:07:38Z
+attempt=3 rc=75 utc=2026-11-29T06:07:38Z
+attempt=4 utc=2026-11-29T06:07:39Z
+attempt=4 rc=75 utc=2026-11-29T06:07:39Z
+attempt=5 utc=2026-11-29T06:07:40Z
+attempt=5 rc=75 utc=2026-11-29T06:07:40Z
+attempt=6 utc=2026-11-29T06:07:41Z
+attempt=6 rc=75 utc=2026-11-29T06:07:42Z
+attempt=7 utc=2026-11-29T06:07:43Z
+attempt=7 rc=75 utc=2026-11-29T06:07:43Z
+attempt=8 utc=2026-11-29T06:07:44Z
+attempt=8 rc=75 utc=2026-11-29T06:07:44Z
+attempt=9 utc=2026-11-29T06:07:45Z
+attempt=9 rc=75 utc=2026-11-29T06:07:45Z
+attempt=10 utc=2026-11-29T06:07:46Z
+attempt=10 rc=75 utc=2026-11-29T06:07:46Z
+attempt=11 utc=2026-11-29T06:07:47Z
+attempt=11 rc=75 utc=2026-11-29T06:07:47Z
+attempt=12 utc=2026-11-29T06:07:48Z
+attempt=12 rc=75 utc=2026-11-29T06:07:48Z
+attempt=13 utc=2026-11-29T06:07:49Z
+attempt=13 rc=75 utc=2026-11-29T06:07:49Z
+attempt=14 utc=2026-11-29T06:07:50Z
+attempt=14 rc=75 utc=2026-11-29T06:07:50Z
+attempt=15 utc=2026-11-29T06:07:51Z
+attempt=15 rc=75 utc=2026-11-29T06:07:51Z
+attempt=16 utc=2026-11-29T06:07:52Z
+attempt=16 rc=75 utc=2026-11-29T06:07:52Z
+attempt=17 utc=2026-11-29T06:07:53Z
+attempt=17 rc=75 utc=2026-11-29T06:07:53Z
+attempt=18 utc=2026-11-29T06:07:54Z
+attempt=18 rc=75 utc=2026-11-29T06:07:54Z
+attempt=19 utc=2026-11-29T06:07:55Z
+attempt=19 rc=75 utc=2026-11-29T06:07:55Z
+attempt=20 utc=2026-11-29T06:07:56Z
+attempt=20 rc=75 utc=2026-11-29T06:07:56Z
+attempt=21 utc=2026-11-29T06:07:57Z
+attempt=21 rc=75 utc=2026-11-29T06:07:57Z
+attempt=22 utc=2026-11-29T06:07:58Z
+attempt=22 rc=75 utc=2026-11-29T06:07:58Z
+attempt=23 utc=2026-11-29T06:07:59Z
+attempt=23 rc=75 utc=2026-11-29T06:07:59Z
+attempt=24 utc=2026-11-29T06:08:00Z
+attempt=24 rc=75 utc=2026-11-29T06:08:00Z
+attempt=25 utc=2026-11-29T06:08:01Z
+attempt=25 rc=75 utc=2026-11-29T06:08:02Z
+attempt=26 utc=2026-11-29T06:08:03Z
+attempt=26 rc=75 utc=2026-11-29T06:08:03Z
+attempt=27 utc=2026-11-29T06:08:04Z
+attempt=27 rc=75 utc=2026-11-29T06:08:04Z
+attempt=28 utc=2026-11-29T06:08:05Z
+attempt=28 rc=75 utc=2026-11-29T06:08:05Z
+attempt=29 utc=2026-11-29T06:08:06Z
+attempt=29 rc=143 utc=2026-11-29T06:09:05Z
+direct_driver_started=2026-11-29T06:09:18Z
+direct_driver_rc=143 utc=2026-11-29T06:14:54Z
+direct_driver_started_updated=2026-11-29T06:15:10Z
+direct_driver_updated_rc=143 utc=2026-11-29T06:17:16Z
+direct_driver_started_final=2026-11-29T06:17:21Z
+direct_driver_final_rc=0 utc=2026-11-29T06:19:04Z

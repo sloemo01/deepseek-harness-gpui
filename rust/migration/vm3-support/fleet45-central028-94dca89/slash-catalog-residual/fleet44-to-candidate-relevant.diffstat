@@ -1,0 +1,8 @@
+--- rust/apps/dsh-gpui/src/main.rs
+ rust/apps/dsh-gpui/src/main.rs | 166 +++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 166 insertions(+)
+166	0	rust/apps/dsh-gpui/src/main.rs
+--- rust/crates/client/ui-commands/src/units/u144b/mod.rs
+--- rust/crates/client/ui-commands/src/units/u144b/decision.rs
+--- rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs
+--- rust/crates/util/text-search/src/units/u078a/mod.rs

@@ -1,0 +1,92 @@
+{
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "composer_input_has_editable_or_readonly_gate": false,
+  "composer_input_mutation_lines": [
+    200,
+    263,
+    272,
+    274,
+    279,
+    289,
+    311,
+    431,
+    443
+  ],
+  "composer_mutation_lines": {
+    "self.draft.commit_text": [
+      431
+    ],
+    "self.draft.delete": [
+      263,
+      289
+    ],
+    "self.draft.insert": [
+      200,
+      311
+    ],
+    "self.draft.mark_text": [
+      443
+    ],
+    "self.draft.redo": [
+      272,
+      279
+    ],
+    "self.draft.undo": [
+      274
+    ]
+  },
+  "draft_normalization_lines": {
+    "replace(\"\\r\\n\", \"\\n\")": [
+      38,
+      176
+    ]
+  },
+  "exact_equality_clear_lines": {
+    "composer_draft_text(cx) == draft_text": [
+      13477
+    ]
+  },
+  "facade_session_input_shell_refs_in_main": [],
+  "facade_shell_struct_lines": {
+    "clear_committed": [
+      607,
+      1559
+    ],
+    "fn commit_draft": [
+      1552
+    ],
+    "pub struct SessionInputShell": [
+      764
+    ]
+  },
+  "generated_utc": "2026-11-29T06:04:22.213988Z",
+  "inputbar_editable_derivation": {
+    "input.set_can_submit": [
+      626
+    ],
+    "let editable = live && !locked && !machine_busy": [
+      170
+    ]
+  },
+  "oracle_placeholder_regex_present_in_integrated_path": false,
+  "paste_insert_lines": {
+    "changed = self.draft.insert(&text)": [
+      311
+    ],
+    "item.text()": [
+      310
+    ]
+  },
+  "submitting_flag_lines": {
+    "composer_submitting = false": [
+      13475
+    ],
+    "composer_submitting = true": [
+      13420
+    ],
+    "if self.composer_submitting": [
+      13363,
+      19009
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+  1371	  it.each(['workspace', 'panel'])('does not let saved blank restoration replace a later %s navigation', async (target) => {
+  1372	    persistSelection({ sessionId: sid('saved') })
+  1373	    const acquired = Promise.withResolvers<SessionId>()
+  1374	    const created = Promise.withResolvers<SessionId>()
+  1375	    const acquisitionDone = vi.fn()
+  1376	    const b = bench({
+  1377	      sessions: sessionState([summary('saved', { blank: true, cwd: '/w/a' })]),
+  1378	      workspaces: workspaceState([workspace('a', [sid('saved')]), workspace('b')]),
+  1379	      configureSessions: (sessions) => {
+  1380	        sessions.create.mockImplementation(options => options?.sessionId === sid('saved')
+  1381	          ? acquired.promise.then((id) => { acquisitionDone(); return id }) : created.promise)
+  1382	      },
+  1383	    })
+  1384	    const opening = target === 'workspace' ? b.uiWorkspace.openWorkspace(wid('b')) : undefined
+  1385	    if (target === 'panel') b.layout.selectPanel('other-panel' as MainPanelId)
+  1386	    acquired.resolve(sid('saved'))
+  1387	    await vi.waitFor(() => { expect(acquisitionDone).toHaveBeenCalledOnce() })
+  1388	    expect(b.sessions.retain).not.toHaveBeenCalled()
+  1389	    created.resolve(sid('created-b'))
+  1390	    await opening
+  1391	    expect(b.sessions.retain.mock.calls.map(([id]) => id)).toEqual(target === 'workspace' ? [sid('created-b')] : [])
+  1392	  })

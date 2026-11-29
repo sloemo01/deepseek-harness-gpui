@@ -1,0 +1,8 @@
+2026-11-29T06:02:00Z busy owner="lane=commands-goal-plan-permission-residual pid=8521 acquired=2026-11-29T06:02:06Z"
+2026-11-29T06:04:45Z busy owner="lane=memory-payload-node-attribution pid=8597 acquired=2026-11-29T06:04:26Z"
+2026-11-29T06:06:13Z busy owner="lane=memory-payload-node-attribution pid=8597 acquired=2026-11-29T06:04:26Z"
+2026-11-29T06:06:35Z busy owner="lane=workspace-ownership-race pid=13420 acquired=2026-11-29T06:06:33Z"
+2026-11-29T06:06:35Z started atomic mkdir acquisition loop for 180s; loop never launched a process while the lock existed
+2026-11-29T06:08:53Z busy owner="lane=memory-base-light pid=13468 acquired=2026-11-29T06:06:38Z"
+2026-11-29T06:09:44Z busy owner="lane=workspace-relaunch-autoselect pid=4636 acquired=2026-11-29T06:09:44.365317Z"
+2026-11-29T06:09:47Z acquisition window ended; ownership remained continuously external, zero dsh/dsh-gpui processes launched by this lane, lock never stolen

@@ -1,0 +1,18 @@
+# Exact candidate source references (94dca89161d346718661593dcac0d0b06be36273)
+
+- rust/migration/validation/memory-rss-harness/src/lib.rs:17-18 — DEFAULT_TOTAL_RSS_BUDGET_MIB=150.0 and DEFAULT_QUIESCENT_GROWTH_BUDGET_MIB=16.0.
+- rust/migration/validation/README.md:32-35 — harness launches real dsh-gpui/dsh, samples whole process tree with ps, enforces 150 MiB base/light-use budget.
+- rust/apps/dsh/src/runtime_boot.rs:447-455 — legacy materializer launches `node` from PATH unless DSH_NODE_EXECUTABLE is set.
+- rust/apps/dsh/src/assets/legacy-payload-materializer.mjs:136-145 — if TypeScript is absent, materializer invokes `npm install ... typescript@...` using PATH npm unless DSH_NPM_EXECUTABLE is set.
+- rust/apps/dsh/src/assets/legacy-payload-materializer.mjs:388-392 — materializer invokes PATH npm to install external runtime dependencies into the temporary payload tree.
+- rust/apps/dsh/src/runtime_boot.rs:1018-1027 — compatibility bridge creates NodeJsBridge and adds the legacy resolution loader.
+- rust/apps/dsh/src/runtime_boot.rs:1085-1123 — profile boot materializes legacy payload before constructing Node compatibility bridge.
+- rust/apps/dsh/src/runtime_boot.rs:1237-1244 — metadata worker retirement and retained activation residency logging.
+
+# TypeScript oracle references (/Users/devin/repos/deepseek-harness, HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+- apps/desktop/README.md:110 — Desktop carries independent Python, Node.js and pnpm distributions.
+- apps/desktop/README.md:116 — private Desktop runtime/bin is only added to package-installation processes, not Host PATH.
+- apps/desktop/README.md:125 — application must run without system Node.js or pnpm; package operations use bundled pnpm/Electron node launcher.
+- apps/desktop/README.md:127 — Electron exclusively owns desktop profile package-manager state.
+
+No oracle whole-process-tree RSS benchmark was found in docs/, apps/desktop/, or scripts/ for terms `150 MiB`, `memory rss`, `RSS budget`, `process-tree RSS`, or `memory-rss`.

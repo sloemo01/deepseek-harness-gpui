@@ -1,0 +1,84 @@
+5:@@ -1,6 +1,7 @@
+9:+mod model_picker;
+10: mod models_settings;
+13:@@ -153,6 +154,10 @@ use dsh_client_ui_entry_customization::units::u139c::{
+16: use dsh_client_ui_input_trigger::units::u141b::{GuardTier, TriggerGuard, detect_trigger};
+17:+use dsh_client_ui_model_selection::units::u142b::{
+19:+    model_selection_projection_from_json,
+24:@@ -348,6 +353,7 @@ use dsh_ui_prelude::{
+25: use dsh_util_workspace_path::units::u076c::{FileAddress, file_address_for, parse_file_address};
+28:+use model_picker::{ModelPicker, ModelPickerEvent};
+29: use models_settings::NativeModelsSection;
+32:@@ -4332,6 +4338,13 @@ struct HarnessShell {
+36:+    model_picker: Entity<ModelPicker>,
+37:+    model_catalog: Option<ModelCatalog>,
+38:+    model_catalog_status: ModelDirectoryStatus,
+39:+    model_catalog_error: Option<String>,
+40:+    model_catalog_generation: u64,
+41:+    model_selection_generation: u64,
+42:+    model_selection_pending: Option<ModelSelection>,
+46:@@ -5742,6 +5755,12 @@ impl HarnessShell {
+50:+        let model_picker = cx.new(|cx| ModelPicker::new(locale, cx));
+51:+        let model_picker_events = cx.subscribe(&model_picker, |this, _, event, cx| match event {
+52:+            ModelPickerEvent::Open | ModelPickerEvent::RetryLoad => this.request_model_catalog(cx),
+53:+            ModelPickerEvent::Select(selection) => this.select_model(selection.clone(), cx),
+59:@@ -5856,6 +5875,13 @@ impl HarnessShell {
+63:+            model_picker,
+64:+            model_catalog: None,
+65:+            model_catalog_status: ModelDirectoryStatus::Idle,
+66:+            model_catalog_error: None,
+67:+            model_catalog_generation: 0,
+68:+            model_selection_generation: 0,
+69:+            model_selection_pending: None,
+73:@@ -6121,6 +6147,7 @@ impl HarnessShell {
+77:+                model_picker_events,
+81:@@ -6513,6 +6540,140 @@ impl HarnessShell {
+85:+    fn model_current_selection(&self, cx: &App) -> Option<ModelSelection> {
+92:+            .get("modelSelection")?;
+93:+        model_selection_projection_from_json(&projection)?.next
+96:+    fn model_directory_state(&self, cx: &App) -> ModelDirectoryState {
+97:+        let current = self.model_current_selection(cx).or_else(|| {
+98:+            self.model_catalog
+102:+        let routable = match (&current, &self.model_catalog) {
+105:+                    && group.models.iter().any(|model| model.id == selection.model)
+115:+                .model_catalog
+119:+                .model_catalog
+122:+            status: if self.model_selection_pending.is_some() {
+125:+                self.model_catalog_status.clone()
+127:+            pending: self.model_selection_pending.clone(),
+128:+            error: self.model_catalog_error.clone(),
+132:+    fn project_model_picker(&mut self, locked: bool, cx: &mut Context<Self>) {
+133:+        let state = self.model_directory_state(cx);
+135:+        self.model_picker.update(cx, |picker, cx| {
+140:+    fn request_model_catalog(&mut self, cx: &mut Context<Self>) {
+141:+        if self.model_catalog_status == ModelDirectoryStatus::Loading {
+144:+        self.model_catalog_generation = self.model_catalog_generation.saturating_add(1);
+145:+        let generation = self.model_catalog_generation;
+146:+        self.model_catalog_status = ModelDirectoryStatus::Loading;
+147:+        self.model_catalog_error = None;
+151:+                .rpc_local_object("session/modelCatalog", json!({}))
+156:+                        .map_err(|error| format!("invalid model catalog: {error}"))
+159:+                if generation != this.model_catalog_generation {
+164:+                        this.model_catalog = Some(catalog);
+165:+                        this.model_catalog_status = ModelDirectoryStatus::Ready;
+166:+                        this.model_catalog_error = None;
+169:+                        this.model_catalog_status = ModelDirectoryStatus::Error;
+170:+                        this.model_catalog_error = Some(error);
+173:+                this.project_model_picker(false, cx);
+180:+    fn select_model(&mut self, selection: ModelSelection, cx: &mut Context<Self>) {
+184:+        self.model_selection_generation = self.model_selection_generation.saturating_add(1);
+185:+        let generation = self.model_selection_generation;
+186:+        self.model_selection_pending = Some(selection.clone());
+187:+        self.project_model_picker(false, cx);
+196:+                        "model": selection.model,
+203:+                if generation != this.model_selection_generation {
+206:+                this.model_selection_pending = None;
+208:+                    this.model_catalog_error = Some(error);
+210:+                    this.model_catalog_error = None;
+212:+                this.project_model_picker(false, cx);
+222:@@ -18913,7 +19074,9 @@ impl HarnessShell {
+226:+        self.project_model_picker(composer_decision.locked, cx);
+228:+        let model_seat = self.model_picker.clone();
+229:         let command_menu = if reference_trigger_open {
+232:@@ -18995,6 +19158,9 @@ impl HarnessShell {
+237:+                            return Some(model_seat.clone().into_any_element());

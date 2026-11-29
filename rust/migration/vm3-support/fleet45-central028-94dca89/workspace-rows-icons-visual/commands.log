@@ -1,0 +1,16 @@
+# exact command classes used (artifact paths abbreviated as $ART)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/workspace-rows-icons-visual
+cat /Users/devin/dsh-fleet45-runtime/build-manifest.json
+cd /Users/devin/repos/deepseek-harness-gpui && git cat-file -e 94dca89161d346718661593dcac0d0b06be36273^{commit}
+cd /Users/devin/repos/deepseek-harness-gpui && git ls-tree -r --name-only 94dca89161d346718661593dcac0d0b06be36273 | grep ...
+cd /Users/devin/repos/deepseek-harness-gpui && git log -1 --format='%H %ci %s' 94dca89161d346718661593dcac0d0b06be36273
+cd /Users/devin/repos/deepseek-harness && git rev-parse HEAD  # 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-workspace/src/units/u165c/view.rs > $ART/rust-u165c-view.rs
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/ui-prelude/src/generated/icons.rs > $ART/rust-generated-icons.rs
+cp oracle Rows.tsx Rows.module.css WorkspaceBrowser.tsx WorkspaceBrowser.module.css artwork.ts browser-styles.client.spec.ts under $ART/oracle/
+python3 compare_icons.py > icon-artwork-comparison.txt
+python3 static_compare.py > static_compare_stdout.json 2>static_compare.log
+diff -u fleet44/rust-u165c-view.rs $ART/rust-u165c-view.rs > $ART/u165c-diff-from-fleet44.txt  # zero lines
+shasum -a 256 /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+stat -f '%N mtime=%Sm size=%z' /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+mkdir /tmp/dsh45-runtime-lock  # failed twice; owners recorded in runtime-lock-observations.log; no runtime process launched

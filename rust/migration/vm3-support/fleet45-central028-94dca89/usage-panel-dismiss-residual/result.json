@@ -1,0 +1,248 @@
+{
+  "lane": "usage-panel-dismiss-residual",
+  "status": "fail",
+  "central_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "integration_context": "central028 integration candidate on devin/vm3-central6eebbc-ui-validation",
+  "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+  "binary_sha256_verified": {
+    "dsh": "e3ab2e75bf9c8fe9a5e3835c134476f0238ec1ceb3d524620738c95bd363f73e",
+    "dsh-gpui": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f",
+    "matches_manifest": true,
+    "manifest_candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+    "verified_at": "2026-11-29T06:26:22.407421Z"
+  },
+  "analysis_window_utc": "2026-11-29T06:05-06:31Z",
+  "validation_mode": "immutable exact-candidate static mechanical oracle comparison plus a serialized fresh-binary GUI probe. Static source wiring is decisive for the counted defects because the relevant u116b usage state machine and main.rs dismissal regions are byte-identical to fleet44. Runtime usage-panel interaction was blocked before any usage pill became visible; no runtime pass/fail is claimed beyond that blockage.",
+  "fleet44_baseline": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet44-central26c6-2675a9d/usage-panel-dismiss-residual/result.json",
+  "fleet44_overlap_classification": {
+    "D1_outside_pointer_dismissal": "fixed (still fixed at fleet45 candidate)",
+    "D2_escape_dismissal": "fixed in basic path, with D7 residual filtered-context edges",
+    "D3_sibling_exclusion": "partially fixed / residual-minor keyboard-activation divergence",
+    "D4_placement_clamping_flip_scroll": "residual unchanged",
+    "D5_legacy_u115a_dead_implementation": "residual wiring trap, still not counted as a user-visible defect",
+    "D6_trigger_press_close": "residual unchanged",
+    "D7_filtered_escape_edges": "residual unchanged"
+  },
+  "defect_count": 4,
+  "defects": [
+    {
+      "id": "D4",
+      "severity": "moderate",
+      "classification": "residual",
+      "fleet44_overlap": "residual unchanged",
+      "title": "Panel placement lacks viewport clamping, flip fallbacks, and scrolling",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/stat-dialog.module.css:24-34",
+        "packages/client/ui-chat/src/client/chat/stat-dialog.module.css:106-149"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-chat/src/units/u116b/usage.rs:321-323"
+      ],
+      "reproduction": "Open TurnUsagePanel on a turn near the viewport top or with enough routes/content to exceed available height. Candidate remains fixed at bottom=36px/left=0 with no max-height, clamping, flip fallback, or scroll; oracle clamps/flips and scrolls within viewport insets.",
+      "exact_candidate_evidence": "usage.rs is byte-identical to fleet44 candidate (sha256 5d9f7f10c340e12d19cc6c9cc64a2646cd40e26a3f65399a8da4d4552c49c0b5); mechanical_compare.json confirms no max_h/overflow scroll."
+    },
+    {
+      "id": "D3",
+      "severity": "minor",
+      "classification": "residual",
+      "fleet44_overlap": "residual unchanged; mouse path remains fixed but keyboard-activation path diverges",
+      "title": "Keyboard activation of a sibling trigger leaves multiple usage panels open",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/stat-dialog.ts:28-52"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:4516",
+        "rust/crates/client/ui-chat/src/units/u116b/usage.rs:126-174"
+      ],
+      "reproduction": "Open turn 1 usage with mouse. Tab-focus turn 2 usage pill and press Enter/Space. Keyboard activation has no pointerdown, so no outside close is emitted for turn 1; usage_open_turns is a multi-member BTreeSet and apply_turn_usage_gesture never evicts siblings. Oracle's capture-phase document click closes the first dialog before the sibling opens.",
+      "exact_candidate_evidence": "apply_turn_usage_gesture and usage dispatch regions are byte-identical to fleet44 candidate."
+    },
+    {
+      "id": "D6",
+      "severity": "minor",
+      "classification": "residual",
+      "fleet44_overlap": "residual unchanged (new in fleet44 relative to fleet40)",
+      "title": "Trigger press closes the panel at mouse-down time rather than click time; press-and-drag-away closes without a click",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/TurnUsagePanel.tsx:41-51",
+        "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-33"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-chat/src/units/u116b/usage.rs:321-332"
+      ],
+      "reproduction": "Open the usage panel. Press and hold its pill: candidate immediately closes because the trigger is outside the deferred panel and therefore matches on_mouse_down_out; oracle keeps it open because the trigger is inside rootRef. Drag away and release: candidate remains closed despite no click; oracle remains open.",
+      "exact_candidate_evidence": "usage.rs byte-identical to fleet44; trigger remains outside deferred panel and CloseOutside remains attached only to the panel."
+    },
+    {
+      "id": "D7",
+      "severity": "minor",
+      "classification": "residual",
+      "fleet44_overlap": "residual unchanged edge cases of otherwise-fixed D2",
+      "title": "Escape dismissal is unreachable in filtered contexts where the oracle still closes",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/stat-dialog.ts:34-52"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:9320-9410",
+        "rust/apps/dsh-gpui/src/main.rs:9351-9379",
+        "rust/apps/dsh-gpui/src/main.rs:9381-9385"
+      ],
+      "reproduction": "Open usage panel, move focus into the terminal region without an outside pointerdown, then press Escape; candidate returns before the usage-close branch. Alternatively press Shift+Escape or a held/repeating Escape with transcript focus. Oracle's document keydown listener closes for any e.key === Escape without those filters.",
+      "exact_candidate_evidence": "escape_key_down exact text is byte-identical to fleet44 candidate (mechanical_compare.json sha256 dac8f8598f8c597fe863a9083465e0a79d32620ab80e3bffddeec8294a2fa97c)."
+    }
+  ],
+  "unchanged_noncounted_residual": {
+    "id": "D5",
+    "classification": "residual wiring trap, not counted as a user-visible defect (consistent with fleet44)",
+    "evidence": "u115a legacy usage formatting remains in rust/crates/client/ui-chat/src/units/u115a/view.rs:1127-1185; production shell wires u116b directly at main.rs:20124-20148 and no production use of the legacy u115a chat renderer was found."
+  },
+  "pass_fail_matrix": [
+    {
+      "behavior": "detail rows set, order, optional facts, compact/exact token formatting, cache-hit rounding, reasoning suffix",
+      "oracle": "packages/client/ui-chat/src/client/chat/TurnUsagePanel.tsx:34-104; token-format.ts:9-98",
+      "candidate": "rust/crates/client/ui-chat/src/units/u116b/usage.rs:47-118; rust/crates/client/ui-core/src/chat/format.rs:8-123",
+      "verdict": "pass",
+      "evidence": "exact algorithms match; u116b unit projections cover route/cache/input/output/reasoning rows"
+    },
+    {
+      "behavior": "outside pointerdown closes the panel",
+      "oracle": "stat-dialog.ts:28-33; useDismissOnOutsidePointer.ts:24-33",
+      "candidate": "usage.rs:325-332 on_mouse_down_out -> CloseOutside; main.rs:20124-20148 dispatch -> apply_turn_usage_gesture",
+      "verdict": "pass",
+      "fleet44_overlap": "D1 remains fixed"
+    },
+    {
+      "behavior": "same-trigger click does not reopen after outside close in the same click sequence",
+      "oracle": "browser pointerdown capture precedes trigger click",
+      "candidate": "usage.rs:126-174 position-keyed suppression; main.rs:20615-20618 clears stale suppressions at a new pointer sequence",
+      "verdict": "pass for completed click sequence",
+      "caveat": "the implementation closes at press time before that click; see D6"
+    },
+    {
+      "behavior": "plain Escape closes usage panels",
+      "oracle": "stat-dialog.ts:34-52 document keydown closes on e.key === Escape",
+      "candidate": "main.rs:20613 live capture listener -> escape_key_down; main.rs:9381-9385 usage branch -> close_stats_popover_on_escape main.rs:7377-7392",
+      "verdict": "pass for unmodified non-held Escape outside filtered regions",
+      "fleet44_overlap": "D2 remains fixed in the basic path"
+    },
+    {
+      "behavior": "trigger activation occurs on click/release, not mouse press; press-drag-release-away leaves an open panel open",
+      "oracle": "trigger is inside rootRef at TurnUsagePanel.tsx:41-51, so useDismissOnOutsidePointer.ts:24-33 never treats its press as outside; only onClick toggles at TurnUsagePanel.tsx:47",
+      "candidate": "trigger is outside the deferred panel; usage.rs:325-332 fires CloseOutside on mouse-down at the trigger itself",
+      "verdict": "fail",
+      "defect": "D6"
+    },
+    {
+      "behavior": "only one sibling usage panel is open after keyboard activation of another turn's trigger",
+      "oracle": "stat-dialog.ts:39-47 capture-phase document click closes an existing dialog even when keyboard activation produced no pointerdown",
+      "candidate": "usage_open_turns is BTreeSet<u32> (main.rs:4516); apply_turn_usage_gesture usage.rs:147-174 never evicts siblings; keyboard Toggle carries no position",
+      "verdict": "fail",
+      "defect": "D3"
+    },
+    {
+      "behavior": "Escape closes with modifiers/held/composition/terminal-region focus/active modal exactly as document-level oracle behavior",
+      "oracle": "stat-dialog.ts:36-38 has no modifier, repeat, composition, or focus-region filter",
+      "candidate": "escape_key_down returns early for Terminal at main.rs:9351-9354 and filters held/composition/control/alt/shift/platform/modal at main.rs:9356-9379 before the usage close branch at 9381-9385",
+      "verdict": "fail",
+      "defect": "D7"
+    },
+    {
+      "behavior": "panel placement clamps/flips within viewport and scrolls long content",
+      "oracle": "stat-dialog.module.css:24-34 max-height/overflow/insets/position-try fallbacks; fallbacks at 106-149",
+      "candidate": "usage.rs:321-323 fixed absolute bottom 36px left 0; no max_h/overflow scroll anywhere in the panel implementation",
+      "verdict": "fail",
+      "defect": "D4"
+    },
+    {
+      "behavior": "session switch/session replacement does not leave stale usage panels",
+      "oracle": "component remounts with session",
+      "candidate": "main.rs:10577-10578, 11758-11759, 20484-20485 clear usage state",
+      "verdict": "pass"
+    }
+  ],
+  "runtime": {
+    "status": "blocked-for-usage-panel-interaction; no runtime product-failure claim for lane behaviors",
+    "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+    "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+    "verified_binary": "/Users/devin/dsh-fleet45-runtime/dsh-gpui",
+    "verified_sha256": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f",
+    "lock": {
+      "path": "/tmp/dsh45-runtime-lock",
+      "acquired_at": "2026-11-29T06:22:44.299330Z",
+      "owner_pid": 51232,
+      "released_at": "2026-11-29T06:31:01Z",
+      "release_verified": "lock directory absent after killing only this lane holder/acquisition processes; no other lane lock was stolen"
+    },
+    "launches": [
+      {
+        "pid": 52050,
+        "launched_at": "2026-11-29T06:23:14.719043Z",
+        "backend_ready_at": "2026-11-29T06:23:25.769118Z",
+        "note": "initial isolated runtime; seeded transcript selected but blank"
+      },
+      {
+        "pid": 57023,
+        "launched_at": "2026-11-29T06:25:31.086558Z",
+        "backend_ready_at": "2026-11-29T06:25:58.171163Z",
+        "note": "relaunched with DSH_DESKTOP_RUNTIME_DIR=/Users/devin/dsh41-integrated-build; seeded transcript still blank"
+      },
+      {
+        "pid": 58853,
+        "launched_at": "2026-11-29T06:26:22.460696Z",
+        "backend_ready_at": "2026-11-29T06:26:43.228195Z",
+        "note": "live-turn attempt with correct desktop runtime payload"
+      }
+    ],
+    "key_screenshots": [
+      {
+        "file": "screenshots/05-after-select-correct-runtime.png",
+        "captured_at": "2026-11-29T06:26:11.662028Z",
+        "observation": "seeded session selected; transcript area blank"
+      },
+      {
+        "file": "screenshots/09-model-picker.png",
+        "captured_at": "2026-11-29T06:27:08.107287Z",
+        "observation": "model picker opened; DeepSeek-V4.1-Flash row checked"
+      },
+      {
+        "file": "screenshots/10-after-paste.png",
+        "captured_at": "2026-11-29T06:27:49.660313Z",
+        "observation": "prompt successfully pasted into composer"
+      },
+      {
+        "file": "screenshots/12-turn-16s.png",
+        "captured_at": "2026-11-29T06:28:55.485037Z",
+        "observation": "newly created session selected; transcript area still blank, so no usage pill was reachable"
+      }
+    ],
+    "live_turn": {
+      "session_id": "session-54466250-9e96-40ad-a137-440eb1f2af63",
+      "prompt": "Reply with exactly OK.",
+      "submitted_at": "2026-11-29T06:28:09.937759Z",
+      "copied_log": "logs/live-session-54466250.v4.jsonl",
+      "outcome": "backend wrote user/message, request/header, assistant/attempt, step/end, and turn/end; attempt ended AUTH because selected catalog entry resolved to provider nvidia-nim model nvidia/nemotron-3.5-bolt-e4b without a credential. No usage fact event/pill was produced."
+    },
+    "blocker": "Neither the seeded valid v4 transcript nor the backend-generated live transcript exposed any visible turn content/usage pill in the GPUI transcript within the serialized measurement window. Because this lane specifically validates usage-panel interactions, click/Escape/outside dismissal could not be runtime-driven without guessing at invisible UI. This is recorded as a runtime blockage, not as an additional counted lane defect: the controlled runtime/payload mismatch or seed compatibility may be implicated, and no source-level usage dismissal conclusion depends on it.",
+    "cleanup": "process tree for pid 58853 terminated; isolated /tmp/dsh45-usage-panel-runtime removed at 2026-11-29T06:31:01.349196Z; lane lock holder cleaned and lock directory removed",
+    "updated_utc": "2026-11-29T06:32:14.173753Z"
+  },
+  "artifact_files": {
+    "evidence": "evidence.md",
+    "matrix": "pass-fail-matrix.json",
+    "defects": "defects.json",
+    "mechanical_compare": "mechanical_compare.json",
+    "oracle_excerpts": "excerpts/oracle-dismissal-and-panel-numbered.txt",
+    "candidate_excerpts": [
+      "excerpts/rust-u116b-usage-numbered.txt",
+      "excerpts/rust-main-relevant-numbered.txt",
+      "excerpts/rust-u116b-controls-click-keyboard.txt",
+      "excerpts/formatting-oracle-rust-numbered.txt"
+    ],
+    "runtime_results": "logs/runtime-results.json",
+    "runtime_actions": "logs/runtime-actions.jsonl",
+    "screenshots": "screenshots/"
+  },
+  "updated_utc": "2026-11-29T06:32:14.173753Z",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/usage-panel-dismiss-residual",
+  "summary": "Exact-candidate mechanical oracle comparison shows central028 did not change the usage-dismissal implementation; four fleet44 divergences remain residual (placement clamp/scroll D4, keyboard sibling exclusion D3, trigger press-vs-click D6, filtered Escape edges D7). Fresh binary hashes matched; serialized runtime probe was blocked before a visible usage pill because seeded/live transcript surfaces stayed blank and the live provider attempt ended AUTH, so no runtime interaction verdict is claimed. Runtime lock and temp state were cleaned."
+}

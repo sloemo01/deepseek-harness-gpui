@@ -1,0 +1,94 @@
+   277	    pub async fn create_named(
+   278	        &self,
+   279	        request: CreateSessionRequest,
+   280	    ) -> Result<SessionId, WorkspaceNavigationError> {
+   281	        let named = request.session_id.clone();
+   282	        let created = self.sessions.create(request).await?;
+   283	        if let Some(named) = named.filter(|named| named != &created) {
+   284	            // A stale cached blank can hide a Host refusal; refresh projections
+   285	            // but do not fail navigation on this cleanup read.
+   286	            let _ = self.sessions.refresh_projections(&named).await;
+   287	        }
+   288	        Ok(created)
+   289	    }
+   290	
+   291	    /// Reopen a saved blank under its recorded preset, falling back to the Host
+   292	    /// default when that preset no longer activates.
+   293	    pub async fn restore_blank(
+   294	        &self,
+   295	        workspace_id: &str,
+   296	        session_id: &str,
+   297	        recorded_preset: Option<String>,
+   298	    ) -> Result<SessionId, WorkspaceNavigationError> {
+   299	        self.sessions.refresh_projections(session_id).await?;
+   300	        let request = CreateSessionRequest {
+   301	            workspace_id: workspace_id.into(),
+   302	            session_id: Some(session_id.into()),
+   303	            agent_preset: None,
+   304	        };
+   305	        let Some(recorded) = recorded_preset else {
+   306	            return self.create_named(request).await;
+   307	        };
+   308	        match self
+   309	            .create_named(CreateSessionRequest {
+   310	                agent_preset: Some(recorded),
+   311	                ..request.clone()
+   312	            })
+   313	            .await
+   314	        {
+   315	            Ok(id) => Ok(id),
+   316	            Err(WorkspaceNavigationError::SessionCreate(ref failure))
+   317	                if failure.code == "agent-preset/not-found"
+   318	                    || failure.code == "agent-preset/invalid" =>
+   319	            {
+   320	                self.create_named(request).await
+   321	            }
+   322	            Err(error) => Err(error),
+   323	        }
+   324	    }
+   325	
+   326	    /// Selection restoration decision for one ready pair of snapshots.
+   327	    pub fn restoration_plan(
+   328	        &self,
+   329	        workspaces: &WorkspaceSnapshot,
+   330	        sessions: &SessionListState,
+   331	    ) -> RestorationPlan {
+   332	        if let Some(address) = &self.selection.subagent_address {
+   333	            return RestorationPlan::RestoreSubagent(address.clone());
+   334	        }
+   335	        let summary = self
+   336	            .selection
+   337	            .session_id
+   338	            .as_ref()
+   339	            .and_then(|id| sessions.by_id.get(id));
+   340	        let workspace = summary.and_then(|summary| {
+   341	            workspaces
+   342	                .items
+   343	                .iter()
+   344	                .find(|item| item.session_ids.contains(&summary.id))
+   345	        });
+   346	        if let Some(summary) = summary {
+   347	            if !summary.blank || workspace.is_none() {
+   348	                return RestorationPlan::RestoreSession(summary.id.clone());
+   349	            }
+   350	        }
+   351	        let blank = match (summary, workspace) {
+   352	            (Some(summary), Some(workspace))
+   353	                if summary.cwd.as_deref() == Some(workspace.path.as_str())
+   354	                    && !workspaces.archived_session_ids.contains(&summary.id) =>
+   355	            {
+   356	                Some((workspace.workspace_id.clone(), summary.id.clone()))
+   357	            }
+   358	            _ => None,
+   359	        };
+   360	        let target_workspace = workspace
+   361	            .map(|w| w.workspace_id.clone())
+   362	            .or_else(|| recent_workspace(&workspaces.items, sessions));
+   363	        let initialize_default =
+   364	            target_workspace.is_none() && workspaces.items.is_empty() && sessions.ids.is_empty();
+   365	        RestorationPlan::ConnectWorkspace {
+   366	            blank,
+   367	            target_workspace,
+   368	            initialize_default,
+   369	        }
+   370	    }

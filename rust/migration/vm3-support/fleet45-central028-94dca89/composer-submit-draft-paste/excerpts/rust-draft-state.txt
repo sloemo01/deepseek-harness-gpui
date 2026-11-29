@@ -1,0 +1,48 @@
+--- rust/crates/client/ui-core/src/composer/draft_state.rs:161-178 @ 94dca89161d346718661593dcac0d0b06be36273 ---
+161:     pub fn delete(&mut self, motion: Motion) -> bool {
+162:         self.finish_composition();
+163:         let range = self.selection();
+164:         let range = if range.is_empty() {
+165:             let other = self.destination(motion);
+166:             range.start.min(other)..range.end.max(other)
+167:         } else {
+168:             range
+169:         };
+170:         self.replace(range, "")
+171:     }
+172: 
+173:     /// Insert typed or pasted text; normalize clipboard line endings.
+174:     pub fn insert(&mut self, text: &str) -> bool {
+175:         self.finish_composition();
+176:         let text = text.replace("\r\n", "\n").replace('\r', "\n");
+177:         self.replace(self.selection(), &text)
+178:     }
+--- rust/crates/client/ui-core/src/composer/draft_state.rs:267-294 @ 94dca89161d346718661593dcac0d0b06be36273 ---
+267:     fn replace(&mut self, range: Range<usize>, text: &str) -> bool {
+268:         let before = self.current.clone();
+269:         let changed = self.replace_without_history(range, text);
+270:         if changed {
+271:             self.record(before);
+272:         }
+273:         changed
+274:     }
+275: 
+276:     fn replace_without_history(&mut self, range: Range<usize>, text: &str) -> bool {
+277:         let head = range.start + text.len();
+278:         let changed = self.text()[range.clone()] != *text;
+279:         if changed {
+280:             self.current.text.replace_range(range, text);
+281:         }
+282:         self.current.anchor = head;
+283:         self.current.head = head;
+284:         changed
+285:     }
+286: 
+287:     fn record(&mut self, snapshot: Snapshot) {
+288:         const HISTORY_LIMIT: usize = 100;
+289:         if self.undo.len() == HISTORY_LIMIT {
+290:             self.undo.pop_front();
+291:         }
+292:         self.undo.push_back(snapshot);
+293:         self.redo.clear();
+294:     }

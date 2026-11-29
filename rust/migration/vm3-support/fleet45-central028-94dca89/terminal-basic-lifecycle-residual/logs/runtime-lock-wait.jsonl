@@ -1,0 +1,7 @@
+{"note":"manual poll transcript while this lane's runner waited; no lock was stolen or removed by this lane","runner_started_at":"2026-11-29T06:05:13Z","runner_wait_abandoned_at":"2026-11-29T06:13:51Z"}
+{"observed_at":"2026-11-29T06:06Z","owner":"memory-payload-node-attribution","owner_acquired":"2026-11-29T06:04:26Z"}
+{"observed_at":"2026-11-29T06:07Z","owner":"memory-base-light","owner_acquired":"2026-11-29T06:06:38Z"}
+{"observed_at":"2026-11-29T06:10Z","owner":"workspace-relaunch-autoselect","owner_acquired":"2026-11-29T06:09:44.365317Z"}
+{"observed_at":"2026-11-29T06:12Z","owner":"settings-chat-effects-popovers","owner_acquired":"2026-11-29T06:11:57Z"}
+{"observed_at":"2026-11-29T06:12Z","owner":"file-rwe-tools-residual","owner_acquired_at":"2026-11-29T06:12:19Z"}
+{"observed_at":"2026-11-29T06:13Z","owner":"tool-rows-residual","owner_acquired":"2026-11-29T06:12:59.135621Z"}

@@ -1,0 +1,40 @@
+{
+  "analysis_note": "queue_remove_seq corrected in post-processing from the explicit durable event; the driver analyzer used setdefault on a pre-existing None key.",
+  "assistant_interrupted": true,
+  "collected_at": "2026-11-29T06:22:19.110208Z",
+  "collected_files": [
+    {
+      "chars": 10925,
+      "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-78afa632-08e6-4d66-86c4-bb94fde40155/session.v4.jsonl.zstd"
+    }
+  ],
+  "files": [
+    {
+      "bytes": 10925,
+      "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-78afa632-08e6-4d66-86c4-bb94fde40155/session.v4.jsonl.zstd"
+    }
+  ],
+  "first_turn_end_seq": 10,
+  "primary_inserted": true,
+  "queue_insert_seq": 7,
+  "queue_insert_time": 1795933328284,
+  "queue_remove_evidence": "seq 12 agent/inbox/spliced target=next-turn removedCount=1 immediately after turn 2 start; seq 14 is the same queued user message id c5989424-cd03-4542-b4f2-1fd3eeb5ce77",
+  "queue_remove_seq": 12,
+  "queued_inserted": true,
+  "queued_removed": true,
+  "queued_user_message": true,
+  "turn1_end_before_queue_insert": false,
+  "turn2_start": true,
+  "turn_end_reasons": [
+    {
+      "kind": "aborted",
+      "reason": {
+        "kind": "user"
+      }
+    },
+    {
+      "kind": "completed"
+    }
+  ],
+  "turn_start": 2
+}

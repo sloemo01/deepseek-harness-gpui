@@ -1,0 +1,21 @@
+# oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css lines 386-405
+  386	
+  387	/* Rows keep their natural height inside the list seat's scroller. */
+  388	.list {
+  389	  flex: 1;
+  390	  min-height: 0;
+  391	  overflow: visible;
+  392	  /* Clears the shell's bottom fade at the end of the list. */
+  393	  padding-bottom: 16px;
+  394	}
+  395	
+  396	.flatList > * + *,
+  397	.searchTree > [role='treeitem'] + [role='treeitem'],
+  398	.groupSection > * + * {
+  399	  margin-top: 2px;
+  400	}
+  401	
+  402	.searchStatus {
+  403	  padding: 10px 12px;
+  404	  font-size: 12px;
+  405	  line-height: 18px;

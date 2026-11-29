@@ -1,0 +1,101 @@
+1955:             max_message_image_bytes: value.get("maxMessageImageBytes")?.as_u64()?,
+1956:             max_image_dimension: value.get("maxImageDimension")?.as_u64()? as u32,
+1957:         },
+1958:     )
+1959: }
+1960: 
+1961: fn composer_prompt_parts(
+1962:     controller: &ConversationController,
+1963:     attachment_ids: &[String],
+1964:     uploads: &DraftFileUploads,
+1965:     text: &str,
+1966: ) -> Result<
+1967:     (
+1968:         Vec<api::PromptContentPart>,
+1969:         Vec<api::session::PendingSubmissionAttachment>,
+1970:     ),
+1971:     String,
+1972: > {
+1973:     let attachments = controller.resolve_draft_attachments(attachment_ids);
+1974:     if attachments.len() != attachment_ids.len() {
+1975:         return Err(
+1976:             "conversation.sendSession: one or more draft attachments are no longer available"
+1977:                 .into(),
+1978:         );
+1979:     }
+1980:     let mut content = Vec::new();
+1981:     let mut echo_attachments = Vec::new();
+1982:     for attachment in &attachments {
+1983:         match attachment {
+1984:             ComposerAttachment::File(file) => {
+1985:                 let Some(DraftFileUpload::Ready {
+1986:                     receipt_id,
+1987:                     file: uploaded,
+1988:                 }) = uploads.get(&file.id)
+1989:                 else {
+1990:                     return Err(
+1991:                         "conversation.sendSession: one or more files have not finished uploading"
+1992:                             .into(),
+1993:                     );
+1994:                 };
+1995:                 content.push(api::PromptContentPart::File {
+1996:                     receipt_id: api::FileUploadReceiptId(receipt_id.clone()),
+1997:                 });
+1998:                 if let Some(uploaded) = uploaded {
+1999:                     echo_attachments.push(api::session::PendingSubmissionAttachment::File(
+2000:                         api::FileAttachmentRef {
+2001:                             id: uploaded.attachment_id.clone(),
+2002:                             name: uploaded.name.clone(),
+2003:                             media_type: Some(file.file.media_type.clone()),
+2004:                             bytes: uploaded.bytes,
+2005:                         },
+2006:                     ));
+2007:                 }
+2008:             }
+2009:             ComposerAttachment::Image(image) => {
+2010:                 if let Some(receipt_id) = uploads
+2011:                     .get(&image.id)
+2012:                     .and_then(DraftFileUpload::ready_receipt)
+2013:                 {
+2014:                     content.push(api::PromptContentPart::File {
+2015:                         receipt_id: api::FileUploadReceiptId(receipt_id.to_owned()),
+2016:                     });
+2017:                 } else {
+2018:                     let encoded =
+2019:                         dsh_client_ui_conversation::units::u119a::encode_image(&image.file)?;
+2020:                     let dsh_client_ui_conversation::units::u119a::PromptContent::Image {
+2021:                         media_type,
+2022:                         data,
+2023:                         name,
+2024:                     } = encoded
+2025:                     else {
+2026:                         unreachable!("encode_image always returns image content")
+2027:                     };
+2028:                     content.push(api::PromptContentPart::Image {
+2029:                         media_type: media_type.as_str().to_owned(),
+2030:                         data,
+2031:                         name,
+2032:                     });
+2033:                 }
+2034:                 echo_attachments.push(api::session::PendingSubmissionAttachment::Image(
+2035:                     api::session::PendingSubmissionImage {
+2036:                         preview_url: image.preview_url.clone(),
+2037:                         name: (!image.file.name.is_empty()).then(|| image.file.name.clone()),
+2038:                         width: image.width,
+2039:                         height: image.height,
+2040:                     },
+2041:                 ));
+2042:             }
+2043:         }
+2044:     }
+2045:     if !text.is_empty() {
+2046:         content.push(api::PromptContentPart::Text {
+2047:             text: text.to_owned(),
+2048:         });
+2049:     }
+2050:     Ok((content, echo_attachments))
+2051: }
+2052: 
+2053: /// Admit one registered composer echo through the same Session object operation
+2054: /// as the browser oracle: local echo first, Host prompt round-trip second.
+2055: async fn submit_composer_prompt(

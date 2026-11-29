@@ -1,0 +1,825 @@
+{
+  "url": "http://127.0.0.1:58370",
+  "pid": 33147,
+  "secret_shape_len": 43,
+  "launched_at": "2026-11-29T06:04:24Z",
+  "session_create": {
+    "status": 200,
+    "body": {
+      "type": "server-response",
+      "rpcId": "probe-create",
+      "result": {
+        "ok": true,
+        "value": {
+          "sessionId": "session-686d8afd-7dbf-443d-81bb-0203674c8844"
+        }
+      }
+    }
+  },
+  "session_id": "session-686d8afd-7dbf-443d-81bb-0203674c8844",
+  "commands_list": {
+    "status": 200,
+    "body": {
+      "type": "server-response",
+      "rpcId": "probe-list",
+      "result": {
+        "ok": true,
+        "value": [
+          {
+            "definitionId": "@deepseek-ai/dsh-command-compact",
+            "name": "compact",
+            "description": "Compact older conversation history"
+          },
+          {
+            "definitionId": "@deepseek-ai/dsh-session-log-export",
+            "name": "export",
+            "description": "Download this Session log as a ZIP archive"
+          },
+          {
+            "definitionId": "@deepseek-ai/dsh-command-feedback",
+            "name": "feedback",
+            "description": "Record feedback about this session",
+            "input": {
+              "hint": "<text>"
+            }
+          },
+          {
+            "definitionId": "@deepseek-ai/dsh-command-goal",
+            "name": "goal",
+            "description": "Set or view the goal for a long-running task",
+            "input": {
+              "hint": "[<objective>|clear|edit <objective>|pause|resume]",
+              "attachments": true
+            }
+          },
+          {
+            "definitionId": "@deepseek-ai/dsh-permission-presets",
+            "name": "permission",
+            "description": "Switch the permission preset (sandbox mode + approval policy)",
+            "input": {
+              "hint": "<preset>"
+            }
+          },
+          {
+            "definitionId": "@deepseek-ai/dsh-plan-mode",
+            "name": "plan",
+            "description": "Enter or leave plan mode",
+            "input": {
+              "hint": "[off|message]",
+              "attachments": true
+            }
+          }
+        ]
+      }
+    }
+  },
+  "command_results": {
+    "goal_create": {
+      "status": 200,
+      "body": {
+        "type": "server-response",
+        "rpcId": "probe-goal_create",
+        "result": {
+          "ok": true,
+          "value": {
+            "commandId": "cmd-ce117611-1",
+            "result": {
+              "kind": "success",
+              "text": "Goal created\nStatus: active\nObjective: runtime probe\nRounds: 0/256\nActivation: armed\n\nCommands: /goal edit <objective>, /goal pause, /goal clear"
+            }
+          }
+        }
+      }
+    },
+    "goal_status": {
+      "status": 200,
+      "body": {
+        "type": "server-response",
+        "rpcId": "probe-goal_status",
+        "result": {
+          "ok": true,
+          "value": {
+            "commandId": "cmd-ce117611-2",
+            "result": {
+              "kind": "success",
+              "text": "Goal\nStatus: active\nObjective: runtime probe\nRounds: 0/256\nActivation: armed\n\nCommands: /goal edit <objective>, /goal pause, /goal clear"
+            }
+          }
+        }
+      }
+    },
+    "goal_pause": {
+      "status": 200,
+      "body": {
+        "type": "server-response",
+        "rpcId": "probe-goal_pause",
+        "result": {
+          "ok": true,
+          "value": {
+            "commandId": "cmd-ce117611-3",
+            "result": {
+              "kind": "success",
+              "text": "Goal paused\nStatus: paused\nObjective: runtime probe\nRounds: 0/256\nActivation: disarmed\n\nCommands: /goal edit <objective>, /goal resume, /goal clear"
+            }
+          }
+        }
+      }
+    },
+    "goal_resume": {
+      "status": 200,
+      "body": {
+        "type": "server-response",
+        "rpcId": "probe-goal_resume",
+        "result": {
+          "ok": true,
+          "value": {
+            "commandId": "cmd-ce117611-4",
+            "result": {
+              "kind": "success",
+              "text": "Goal resumed\nStatus: active\nObjective: runtime probe\nRounds: 0/256\nActivation: armed\n\nCommands: /goal edit <objective>, /goal pause, /goal clear"
+            }
+          }
+        }
+      }
+    },
+    "goal_unknown_edit": {
+      "status": 200,
+      "body": {
+        "type": "server-response",
+        "rpcId": "probe-goal_unknown_edit",
+        "result": {
+          "ok": true,
+          "value": {
+            "commandId": "cmd-ce117611-5",
+            "result": {
+              "kind": "error",
+              "text": "A goal is already active. Use /goal edit <objective> to change it or /goal clear before replacing it."
+            }
+          }
+        }
+      }
+    },
+    "goal_clear": {
+      "status": 200,
+      "body": {
+        "type": "server-response",
+        "rpcId": "probe-goal_clear",
+        "result": {
+          "ok": true,
+          "value": {
+            "commandId": "cmd-ce117611-6",
+            "result": {
+              "kind": "success",
+              "text": "Goal cleared."
+            }
+          }
+        }
+      }
+    },
+    "plan_on": {
+      "status": 200,
+      "body": {
+        "type": "server-response",
+        "rpcId": "probe-plan_on",
+        "result": {
+          "ok": true,
+          "value": {
+            "commandId": "cmd-ce117611-7",
+            "result": {
+              "kind": "success",
+              "text": "Plan mode on. Use /plan off to leave."
+            }
+          }
+        }
+      }
+    },
+    "plan_off": {
+      "status": 200,
+      "body": {
+        "type": "server-response",
+        "rpcId": "probe-plan_off",
+        "result": {
+          "ok": true,
+          "value": {
+            "commandId": "cmd-ce117611-8",
+            "result": {
+              "kind": "success",
+              "text": "Plan mode off."
+            }
+          }
+        }
+      }
+    },
+    "permission_status": {
+      "status": 200,
+      "body": {
+        "type": "server-response",
+        "rpcId": "probe-permission_status",
+        "result": {
+          "ok": true,
+          "value": {
+            "commandId": "cmd-ce117611-9",
+            "result": {
+              "kind": "success",
+              "text": "current preset workspace-write (available: read-only, workspace-write, danger-full-access)"
+            }
+          }
+        }
+      }
+    },
+    "permission_read_only": {
+      "status": 200,
+      "body": {
+        "type": "server-response",
+        "rpcId": "probe-permission_read_only",
+        "result": {
+          "ok": true,
+          "value": {
+            "commandId": "cmd-ce117611-10",
+            "result": {
+              "kind": "success",
+              "text": "preset read-only"
+            }
+          }
+        }
+      }
+    },
+    "permission_feff": {
+      "status": 200,
+      "body": {
+        "type": "server-response",
+        "rpcId": "probe-permission_feff",
+        "result": {
+          "ok": true,
+          "value": {
+            "commandId": "cmd-ce117611-11",
+            "result": {
+              "kind": "error",
+              "text": "unknown preset \"﻿\" (available: read-only, workspace-write, danger-full-access)"
+            }
+          }
+        }
+      }
+    },
+    "permission_unknown": {
+      "status": 200,
+      "body": {
+        "type": "server-response",
+        "rpcId": "probe-permission_unknown",
+        "result": {
+          "ok": true,
+          "value": {
+            "commandId": "cmd-ce117611-12",
+            "result": {
+              "kind": "error",
+              "text": "unknown preset \"not-a-preset\" (available: read-only, workspace-write, danger-full-access)"
+            }
+          }
+        }
+      }
+    },
+    "unknown_command": {
+      "status": 200,
+      "body": {
+        "type": "server-response",
+        "rpcId": "probe-unknown_command",
+        "result": {
+          "ok": true,
+          "value": null
+        }
+      }
+    },
+    "plain_text": {
+      "status": 200,
+      "body": {
+        "type": "server-response",
+        "rpcId": "probe-plain_text",
+        "result": {
+          "ok": true,
+          "value": null
+        }
+      }
+    }
+  },
+  "permission_presets_set": {
+    "status": 404,
+    "body": "not found"
+  },
+  "session_events": {
+    "status": 200,
+    "body": {
+      "type": "server-response",
+      "rpcId": "probe-events",
+      "result": {
+        "ok": true,
+        "value": {
+          "records": [
+            {
+              "event": {
+                "type": "command/run",
+                "seq": 0,
+                "time": 1795932264484,
+                "data": {
+                  "commandId": "cmd-ce117611-1",
+                  "name": "goal",
+                  "args": " runtime probe",
+                  "source": {
+                    "kind": "user"
+                  }
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "goal/change",
+                "seq": 1,
+                "time": 1795932264484,
+                "data": {
+                  "kind": "goal/change",
+                  "version": 1,
+                  "operation": "create",
+                  "goal": {
+                    "id": "goal-a7d6640d-20b4-401c-b5c5-740c8fe58796",
+                    "revision": 1,
+                    "objective": "runtime probe",
+                    "phase": "active",
+                    "maxGoalRounds": 256
+                  },
+                  "roundsStarted": 0,
+                  "createdAt": 1795932264484,
+                  "updatedAt": 1795932264484
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "command/done",
+                "seq": 2,
+                "time": 1795932264485,
+                "data": {
+                  "commandId": "cmd-ce117611-1",
+                  "kind": "success",
+                  "text": "Goal created\nStatus: active\nObjective: runtime probe\nRounds: 0/256\nActivation: armed\n\nCommands: /goal edit <objective>, /goal pause, /goal clear"
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "command/run",
+                "seq": 3,
+                "time": 1795932264522,
+                "data": {
+                  "commandId": "cmd-ce117611-2",
+                  "name": "goal",
+                  "args": "",
+                  "source": {
+                    "kind": "user"
+                  }
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "command/done",
+                "seq": 4,
+                "time": 1795932264522,
+                "data": {
+                  "commandId": "cmd-ce117611-2",
+                  "kind": "success",
+                  "text": "Goal\nStatus: active\nObjective: runtime probe\nRounds: 0/256\nActivation: armed\n\nCommands: /goal edit <objective>, /goal pause, /goal clear"
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "command/run",
+                "seq": 5,
+                "time": 1795932264559,
+                "data": {
+                  "commandId": "cmd-ce117611-3",
+                  "name": "goal",
+                  "args": " pause",
+                  "source": {
+                    "kind": "user"
+                  }
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "goal/change",
+                "seq": 6,
+                "time": 1795932264560,
+                "data": {
+                  "kind": "goal/change",
+                  "version": 1,
+                  "operation": "pause",
+                  "goal": {
+                    "id": "goal-a7d6640d-20b4-401c-b5c5-740c8fe58796",
+                    "revision": 2,
+                    "objective": "runtime probe",
+                    "phase": "paused",
+                    "maxGoalRounds": 256
+                  },
+                  "roundsStarted": 0,
+                  "createdAt": 1795932264484,
+                  "updatedAt": 1795932264560
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "command/done",
+                "seq": 7,
+                "time": 1795932264560,
+                "data": {
+                  "commandId": "cmd-ce117611-3",
+                  "kind": "success",
+                  "text": "Goal paused\nStatus: paused\nObjective: runtime probe\nRounds: 0/256\nActivation: disarmed\n\nCommands: /goal edit <objective>, /goal resume, /goal clear"
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "command/run",
+                "seq": 8,
+                "time": 1795932264598,
+                "data": {
+                  "commandId": "cmd-ce117611-4",
+                  "name": "goal",
+                  "args": " resume",
+                  "source": {
+                    "kind": "user"
+                  }
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "goal/change",
+                "seq": 9,
+                "time": 1795932264598,
+                "data": {
+                  "kind": "goal/change",
+                  "version": 1,
+                  "operation": "resume",
+                  "goal": {
+                    "id": "goal-a7d6640d-20b4-401c-b5c5-740c8fe58796",
+                    "revision": 3,
+                    "objective": "runtime probe",
+                    "phase": "active",
+                    "maxGoalRounds": 256
+                  },
+                  "roundsStarted": 0,
+                  "createdAt": 1795932264484,
+                  "updatedAt": 1795932264598
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "command/done",
+                "seq": 10,
+                "time": 1795932264598,
+                "data": {
+                  "commandId": "cmd-ce117611-4",
+                  "kind": "success",
+                  "text": "Goal resumed\nStatus: active\nObjective: runtime probe\nRounds: 0/256\nActivation: armed\n\nCommands: /goal edit <objective>, /goal pause, /goal clear"
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "command/run",
+                "seq": 11,
+                "time": 1795932264631,
+                "data": {
+                  "commandId": "cmd-ce117611-5",
+                  "name": "goal",
+                  "args": " edit﻿objective",
+                  "source": {
+                    "kind": "user"
+                  }
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "command/done",
+                "seq": 12,
+                "time": 1795932264631,
+                "data": {
+                  "commandId": "cmd-ce117611-5",
+                  "kind": "error",
+                  "text": "A goal is already active. Use /goal edit <objective> to change it or /goal clear before replacing it."
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "command/run",
+                "seq": 13,
+                "time": 1795932264672,
+                "data": {
+                  "commandId": "cmd-ce117611-6",
+                  "name": "goal",
+                  "args": " clear",
+                  "source": {
+                    "kind": "user"
+                  }
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "goal/change",
+                "seq": 14,
+                "time": 1795932264673,
+                "data": {
+                  "kind": "goal/change",
+                  "version": 1,
+                  "operation": "clear",
+                  "cleared": {
+                    "id": "goal-a7d6640d-20b4-401c-b5c5-740c8fe58796",
+                    "revision": 4
+                  },
+                  "clearedAt": 1795932264673
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "command/done",
+                "seq": 15,
+                "time": 1795932264673,
+                "data": {
+                  "commandId": "cmd-ce117611-6",
+                  "kind": "success",
+                  "text": "Goal cleared."
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "command/run",
+                "seq": 16,
+                "time": 1795932264705,
+                "data": {
+                  "commandId": "cmd-ce117611-7",
+                  "name": "plan",
+                  "args": "",
+                  "source": {
+                    "kind": "user"
+                  }
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "plan/mode",
+                "seq": 17,
+                "time": 1795932264705,
+                "data": {
+                  "active": true
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "agent/inbox/spliced",
+                "seq": 18,
+                "time": 1795932264705,
+                "data": {
+                  "target": "next-step",
+                  "start": 0,
+                  "inserted": [
+                    {
+                      "id": "94a4fb32-2703-4c85-8177-52014de4d3cb",
+                      "role": "user",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "The user switched this session to plan mode."
+                        }
+                      ],
+                      "source": {
+                        "kind": "plan-mode",
+                        "form": "notice",
+                        "summary": "The user switched this session to plan mode."
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "command/done",
+                "seq": 19,
+                "time": 1795932264705,
+                "data": {
+                  "commandId": "cmd-ce117611-7",
+                  "kind": "success",
+                  "text": "Plan mode on. Use /plan off to leave."
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "command/run",
+                "seq": 20,
+                "time": 1795932264747,
+                "data": {
+                  "commandId": "cmd-ce117611-8",
+                  "name": "plan",
+                  "args": " off",
+                  "source": {
+                    "kind": "user"
+                  }
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "plan/mode",
+                "seq": 21,
+                "time": 1795932264747,
+                "data": {
+                  "active": false
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "agent/inbox/spliced",
+                "seq": 22,
+                "time": 1795932264747,
+                "data": {
+                  "target": "next-step",
+                  "start": 1,
+                  "inserted": [
+                    {
+                      "id": "fcd9cdcb-37e3-41cb-82f5-703e692ed391",
+                      "role": "user",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "The user switched this session back to the default mode."
+                        }
+                      ],
+                      "source": {
+                        "kind": "plan-mode",
+                        "form": "notice",
+                        "summary": "The user switched this session back to the default mode."
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "command/done",
+                "seq": 23,
+                "time": 1795932264747,
+                "data": {
+                  "commandId": "cmd-ce117611-8",
+                  "kind": "success",
+                  "text": "Plan mode off."
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "command/run",
+                "seq": 24,
+                "time": 1795932264786,
+                "data": {
+                  "commandId": "cmd-ce117611-9",
+                  "name": "permission",
+                  "args": "",
+                  "source": {
+                    "kind": "user"
+                  }
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "command/done",
+                "seq": 25,
+                "time": 1795932264786,
+                "data": {
+                  "commandId": "cmd-ce117611-9",
+                  "kind": "success",
+                  "text": "current preset workspace-write (available: read-only, workspace-write, danger-full-access)"
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "command/run",
+                "seq": 26,
+                "time": 1795932264824,
+                "data": {
+                  "commandId": "cmd-ce117611-10",
+                  "name": "permission",
+                  "args": " read-only",
+                  "source": {
+                    "kind": "user"
+                  }
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "permission/preset",
+                "seq": 27,
+                "time": 1795932264824,
+                "data": {
+                  "preset": "read-only"
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "sandbox/mode",
+                "seq": 28,
+                "time": 1795932264824,
+                "data": {
+                  "mode": "read-only"
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "command/done",
+                "seq": 29,
+                "time": 1795932264824,
+                "data": {
+                  "commandId": "cmd-ce117611-10",
+                  "kind": "success",
+                  "text": "preset read-only"
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "command/run",
+                "seq": 30,
+                "time": 1795932264871,
+                "data": {
+                  "commandId": "cmd-ce117611-11",
+                  "name": "permission",
+                  "args": " ﻿",
+                  "source": {
+                    "kind": "user"
+                  }
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "command/done",
+                "seq": 31,
+                "time": 1795932264871,
+                "data": {
+                  "commandId": "cmd-ce117611-11",
+                  "kind": "error",
+                  "text": "unknown preset \"﻿\" (available: read-only, workspace-write, danger-full-access)"
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "command/run",
+                "seq": 32,
+                "time": 1795932264913,
+                "data": {
+                  "commandId": "cmd-ce117611-12",
+                  "name": "permission",
+                  "args": " not-a-preset",
+                  "source": {
+                    "kind": "user"
+                  }
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "command/done",
+                "seq": 33,
+                "time": 1795932264913,
+                "data": {
+                  "commandId": "cmd-ce117611-12",
+                  "kind": "error",
+                  "text": "unknown preset \"not-a-preset\" (available: read-only, workspace-write, danger-full-access)"
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

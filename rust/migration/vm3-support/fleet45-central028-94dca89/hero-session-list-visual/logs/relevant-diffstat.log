@@ -1,0 +1,6 @@
+diffstat 2675a9d..94dca89 relevant files
+ rust/apps/dsh-gpui/src/main.rs                   | 166 +++++++++++++++++++++++
+ rust/crates/client/ui-core/src/layout/metrics.rs | 117 ++++++++++++++++
+ 2 files changed, 283 insertions(+)
+
+name-status

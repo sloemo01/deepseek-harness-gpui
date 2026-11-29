@@ -1,0 +1,170 @@
+{
+  "01-initial.png": {
+    "bytes": 72692,
+    "sha256": "49b6ac73f6d868b0df9aa50fefadf127d093e8fe6bde094277a5175ddb0772c2"
+  },
+  "02-streaming-before-queue.png": {
+    "bytes": 62838,
+    "sha256": "7e443a0ba0dbed610961563115591cd99e09dd22eba9b54bdd6619bdd5503b6c"
+  },
+  "03-after-queue-submit-streaming.png": {
+    "bytes": 62846,
+    "sha256": "dc48a85c48a589b650384994d689179dcf165af185360e24fafc8912f4b241af"
+  },
+  "04-immediately-after-stop-click.png": {
+    "bytes": 66535,
+    "sha256": "80e2d90df226e10f24904d6aee38eb3e78f4ab3b9b7ac9cb94086920c7b21905"
+  },
+  "05-after-cancel-settle.png": {
+    "bytes": 68290,
+    "sha256": "33d8a7c69ee0e6a3eb013f2941337eccb52854696d078ca2787f09f2def8a311"
+  },
+  "06-after-second-stop-or-inert-click.png": {
+    "bytes": 68290,
+    "sha256": "33d8a7c69ee0e6a3eb013f2941337eccb52854696d078ca2787f09f2def8a311"
+  },
+  "07-final-ui-reset.png": {
+    "bytes": 68290,
+    "sha256": "33d8a7c69ee0e6a3eb013f2941337eccb52854696d078ca2787f09f2def8a311"
+  },
+  "binary-verification.json": {
+    "bytes": 1120,
+    "sha256": "b0ec57ee2511b3394c0b76d8aeac4e3372351dbca9683f97324d2bfe8419cc56"
+  },
+  "commands.txt": {
+    "bytes": 3447,
+    "sha256": "d84f250c21ad71945542318ef0dfc7b2b1c1baa68d7ed1bb9186e52650337de8"
+  },
+  "evidence.md": {
+    "bytes": 8547,
+    "sha256": "01136e7622b18ecf219464904dcf55c3f16c7071bc8dcf3ed444d69e6203c527"
+  },
+  "find-window.swift": {
+    "bytes": 734,
+    "sha256": "bacf32470e4ba270bb519e26be1f3d951c0b5212ae0bb337e10ae97436db1285"
+  },
+  "gpui-stderr.log": {
+    "bytes": 199,
+    "sha256": "ac9c646bef9c23a2fc2d24d7ebc17122a43cd4f17c6e00f676ccfbb159b45f05"
+  },
+  "gpui-stdout.log": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpui.pid": {
+    "bytes": 5,
+    "sha256": "98c57fe9b39b873dd8475ea9862b25db7070471d819ade9279d81defdb440463"
+  },
+  "invalid-run1-gpui-stderr.log": {
+    "bytes": 51,
+    "sha256": "8683cce8aa2cc782d455a76290eb2d0fb32bbdd712f52b76773bcbba911a69a1"
+  },
+  "invalid-run1-runtime-actions.jsonl": {
+    "bytes": 5450,
+    "sha256": "ea5a62d50d1bd9107883f05cad2a050aa540b5e6eef38da4e0e3a26a522113fd"
+  },
+  "invalid-run1-session-analysis.json": {
+    "bytes": 830,
+    "sha256": "770d5b89fe3189b445a5deb64690d957733d0f1aef0907195bfa776895af779f"
+  },
+  "macgui.py": {
+    "bytes": 3085,
+    "sha256": "b1172c58c662efd28f16864d3a9ac99da3d750808a0f6ce0109901674e6d0390"
+  },
+  "pass-fail-matrix.json": {
+    "bytes": 2458,
+    "sha256": "661c3e92a5f240447cee34ca188ab0e9a5152b099224d5826c77bbdfedef156b"
+  },
+  "result.json": {
+    "bytes": 10063,
+    "sha256": "1ad5453516fc1b763f73e88bc2505f7002aff375595f716cec9eeda41eaab12f"
+  },
+  "run-runtime.py": {
+    "bytes": 18026,
+    "sha256": "be7f29b14511da09c2ed20dbaea85a99cf9f6018d1cc9945abc3882e8235a357"
+  },
+  "runtime-actions.jsonl": {
+    "bytes": 7438,
+    "sha256": "8027d7586285bbef57bf2de6bd030821c00c81fbf1090bc85277f33cb1812d90"
+  },
+  "runtime-driver.exitcode": {
+    "bytes": 2,
+    "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+  },
+  "runtime-driver.stderr.log": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "runtime-driver.stdout.log": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "runtime-summary.json": {
+    "bytes": 2282,
+    "sha256": "5a0332e218bc24c4b0bace2c914eb1906c22530241e8bb5322ac0a50be0efbf4"
+  },
+  "session-analysis.json": {
+    "bytes": 1319,
+    "sha256": "6435e5a9055752f4bad9e0d43238f6c384001d385fec1e4bb04efd56bb7d01d5"
+  },
+  "session-events-excerpt.txt": {
+    "bytes": 11057,
+    "sha256": "1c8ba052023cf233364644b023c99402ecd278c2e8ee7643dc59f44e8b00af53"
+  },
+  "static-analysis.json": {
+    "bytes": 3405,
+    "sha256": "abca544e0e55c9b44ebb8b3dd56fe2a38fd31af25546078bec2c958f54abcb12"
+  },
+  "static/diff-fleet44-to-candidate-main.txt": {
+    "bytes": 11246,
+    "sha256": "42a82a0f2c14ce11cc94e44d35353d20158bec6358e5178692fe20c3e4a9439a"
+  },
+  "static/negative-grep-prompt-error.txt": {
+    "bytes": 360,
+    "sha256": "4a39895d6c1c2d9b327db8f543cabc3c5dcbf356f80d5f5c3456e6e01488664b"
+  },
+  "static/oracle-client-service-apply.txt": {
+    "bytes": 2439,
+    "sha256": "ccbbb70493eab3ecad837dc5e3e0fdf8910dc2da9ab37fed0784fe8c7877753a"
+  },
+  "static/oracle-head.txt": {
+    "bytes": 41,
+    "sha256": "38cd21cff6cbd5061cb25c75abc0f6ed3cfaec9f9c988524d01f119e255cbb5f"
+  },
+  "static/oracle-inputbar.txt": {
+    "bytes": 12714,
+    "sha256": "68f0bbce0e6a5dc57014922b0e1832649ed23ce7b7c4df83fc93f2aaf13f28f1"
+  },
+  "static/oracle-session-cancel.txt": {
+    "bytes": 2386,
+    "sha256": "ecef79d0910c7bc21cba460e2891637144fea24ee7cd59e4c35a93d572e6ad7d"
+  },
+  "static/rust-agent-cancel.txt": {
+    "bytes": 2328,
+    "sha256": "1e3e10ca7fb433c15032b9a5cdfae1f5382065562e4a44c4e90468d42af5b260"
+  },
+  "static/rust-commands-cancel.txt": {
+    "bytes": 1721,
+    "sha256": "1beb5d9942f5e08f3bef2d675a40a56802b8df24904f079f77b9db020be7debd"
+  },
+  "static/rust-gpui-stop-failure-routing.txt": {
+    "bytes": 11176,
+    "sha256": "3bdfd8417001ad679f93a3df621a1e64c53a1a38bfe51aab8ea2c2abb453b7ee"
+  },
+  "static/rust-input-bar.txt": {
+    "bytes": 8010,
+    "sha256": "c370fccfed449cec037cec4e8d8aaa6b52d91f856685a053d94178d1be6a379d"
+  },
+  "static/rust-live-cancel.txt": {
+    "bytes": 587,
+    "sha256": "59f90a1f32f948ca04dac37ef2ed8aff5852e1e90ea8e097ab64c70bd6441c58"
+  },
+  "static/rust-prompt-error.txt": {
+    "bytes": 4721,
+    "sha256": "1bc567a7d1260ac6c5e6379ab05e9e86449d9dac020af9e951c3f8db4446e6b1"
+  },
+  "static/rust-session-object.txt": {
+    "bytes": 4885,
+    "sha256": "de46583522e501a9c91cb9eafda2a27735089cea3cc02efbab4f3eb2fa25d095"
+  }
+}

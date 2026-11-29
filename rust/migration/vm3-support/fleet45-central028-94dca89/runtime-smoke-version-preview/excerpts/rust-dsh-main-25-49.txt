@@ -1,0 +1,25 @@
+    25	#[tokio::main]
+    26	async fn main() -> anyhow::Result<ExitCode> {
+    27	    match config::parse(std::env::args().skip(1))? {
+    28	        config::Command::Help => {
+    29	            println!("{}", config::USAGE);
+    30	            Ok(ExitCode::SUCCESS)
+    31	        }
+    32	        config::Command::Serve {
+    33	            profile,
+    34	            args,
+    35	            overlays,
+    36	        } => serve_web(profile, args, overlays).await,
+    37	        config::Command::Plugin { profile, args } => run_plugin(profile, args).await,
+    38	        config::Command::DesktopHost {
+    39	            runtime_dir,
+    40	            project_dir,
+    41	        } => {
+    42	            init_tracing();
+    43	            #[cfg(unix)]
+    44	            return desktop::run(Signals::install()?, runtime_dir, project_dir).await;
+    45	            #[cfg(not(unix))]
+    46	            anyhow::bail!("desktop-host is not supported on this platform");
+    47	        }
+    48	    }
+    49	}

@@ -1,0 +1,71 @@
+ 20830	                    .w(px(viewport + 1.0))
+ 20831	                    .child(self.terminal_sidebar(terminal_draw_width, height, window, cx)),
+ 20832	            );
+ 20833	        }
+ 20834	        root = root.child(self.open_toast.clone());
+ 20835	        root = root.child(self.workspace_toast.clone());
+ 20836	        root = root.child(self.session_rename_dialog.clone());
+ 20837	        root = root.child(self.workspace_dialogs.clone());
+ 20838	        root = root.child(self.archive_confirm_dialog.clone());
+ 20839	        if self.settings_state.open {
+ 20840	            let rows = self.settings_rows(cx);
+ 20841	            self.settings_panel_focus.sync_rows(&rows, cx);
+ 20842	            let active = self
+ 20843	                .settings_state
+ 20844	                .resolved_active(rows.as_slice())
+ 20845	                .map(str::to_owned);
+ 20846	            let initial_focus = self
+ 20847	                .settings_panel_focus
+ 20848	                .initial_focus(active.as_deref())
+ 20849	                .clone();
+ 20850	            let body = self.settings_section_body(active.as_deref(), window, cx);
+ 20851	            let settings_sections = self.settings_sections.clone();
+ 20852	            let focus_panel = self.settings_focus_pending;
+ 20853	            if focus_panel && self.settings_previous_focus.is_none() {
+ 20854	                self.settings_previous_focus = window.focused(cx);
+ 20855	            }
+ 20856	            self.settings_focus_pending = false;
+ 20857	            root = root.child(render_settings_panel(
+ 20858	                &self.settings_sections,
+ 20859	                &rows,
+ 20860	                active.as_deref(),
+ 20861	                Some(&self.settings_document),
+ 20862	                &self.settings_nav_scroll,
+ 20863	                &self.settings_options_scroll,
+ 20864	                body,
+ 20865	                f32::from(window.viewport_size().width),
+ 20866	                f32::from(window.viewport_size().height),
+ 20867	                window.is_fullscreen(),
+ 20868	                &self.settings_panel_focus,
+ 20869	                cx.global::<Catalog>().locale(),
+ 20870	                &self.settings_dispatch,
+ 20871	                cx,
+ 20872	            ));
+ 20873	            if focus_panel {
+ 20874	                initial_focus.focus(window);
+ 20875	            }
+ 20876	        }
+ 20877	        if let Some(mount) = &self.onboarding_mount {
+ 20878	            match mount {
+ 20879	                SettingsOnboardingMount::Welcome { entity, .. } => {
+ 20880	                    root = root.child(entity.clone());
+ 20881	                }
+ 20882	                SettingsOnboardingMount::DeepSeek { entity, .. } => {
+ 20883	                    root = root.child(entity.clone());
+ 20884	                }
+ 20885	            }
+ 20886	        }
+ 20887	        root = root.child(
+ 20888	            self.account_ui
+ 20889	                .update(cx, |ui, cx| ui.render_shell_overlay(window, cx)),
+ 20890	        );
+ 20891	        if drawer && self.sidebar_open {
+ 20892	            let width = layout::SIDEBAR_DEFAULT.min(viewport);
+ 20893	            root = root
+ 20894	                .child(
+ 20895	                    div()
+ 20896	                        .id("drawer-mask")
+ 20897	                        .absolute()
+ 20898	                        .inset_0()
+ 20899	                        .bg(p.alias_bg_mask_1)
+ 20900	                        .on_click(cx.listener(|this, _, _, cx| {

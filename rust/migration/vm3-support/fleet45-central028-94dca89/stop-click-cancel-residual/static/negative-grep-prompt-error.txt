@@ -1,0 +1,5 @@
+$ git grep -n -E "prompt_error|promptError|PromptErrorToastMachine|prompt_error_text" 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps
+(no matches)
+
+$ git grep -n "toast: None" 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:19049:            toast: None,

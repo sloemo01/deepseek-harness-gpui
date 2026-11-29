@@ -1,0 +1,150 @@
+--- rust/apps/dsh-gpui/src/model_picker.rs 587,735p
+   587	impl Render for ModelPicker {
+   588	    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+   589	        let p = cx.theme().palette;
+   590	        let choices = self.choices();
+   591	        let current_choice = current_model_choice(&choices, self.state.current.as_ref());
+   592	        let dictionary = self.dictionary();
+   593	        let trigger = trigger_view(
+   594	            &self.state,
+   595	            current_choice,
+   596	            self.locked,
+   597	            self.menu.open,
+   598	            dictionary,
+   599	        );
+   600	        let locale_chain: Vec<&str> = match self.locale.code() {
+   601	            "zh-CN" => vec!["zh-CN", "zh", "en"],
+   602	            code if code.starts_with("zh") => vec!["zh", "en"],
+   603	            code => vec![code, "en"],
+   604	        };
+   605	        let filtered_groups = self.display_groups();
+   606	        let visible_len: usize = filtered_groups.iter().map(|(_, rows)| rows.len()).sum();
+   607	        let current_visible = filtered_groups
+   608	            .iter()
+   609	            .flat_map(|(group, rows)| {
+   610	                rows.iter()
+   611	                    .map(move |model| (group.id.as_str(), model.id.as_str()))
+   612	            })
+   613	            .position(|(provider, model)| {
+   614	                self.state
+   615	                    .current
+   616	                    .as_ref()
+   617	                    .is_some_and(|current| current.provider == provider && current.model == model)
+   618	            });
+   619	        let active_index = if visible_len == 0 {
+   620	            None
+   621	        } else {
+   622	            Some(
+   623	                self.menu
+   624	                    .highlighted_index
+   625	                    .unwrap_or_else(|| current_visible.unwrap_or(0))
+   626	                    .min(visible_len - 1),
+   627	            )
+   628	        };
+   629	        let surface = menu_surface_view(
+   630	            &self.state,
+   631	            &self.menu,
+   632	            &choices,
+   633	            current_choice,
+   634	            &filtered_groups,
+   635	            active_index,
+   636	            self.last_action,
+   637	            &self.copy("action.reload"),
+   638	            dictionary,
+   639	            &locale_chain,
+   640	        );
+   641	        let trigger_icon = icon(trigger.icon).size(16.0);
+   642	        let mut trigger_body = div()
+   643	            .flex()
+   644	            .h(px(28.0))
+   645	            .max_w(px(360.0))
+   646	            .min_w_0()
+   647	            .items_center()
+   648	            .gap(px(4.0))
+   649	            .pl(px(8.0))
+   650	            .pr(px(4.0))
+   651	            .rounded(px(radius::SM))
+   652	            .text_size(px(13.0))
+   653	            .line_height(px(20.0))
+   654	            .text_color(if trigger.disabled {
+   655	                p.alias_label_dimmed
+   656	            } else {
+   657	                p.alias_label_secondary
+   658	            })
+   659	            .child(trigger_icon)
+   660	            .child(
+   661	                div()
+   662	                    .min_w_0()
+   663	                    .overflow_hidden()
+   664	                    .whitespace_nowrap()
+   665	                    .child(trigger.model_label.clone()),
+   666	            );
+   667	        if let Some(effort) = &trigger.effort_label {
+   668	            trigger_body = trigger_body.child(
+   669	                div()
+   670	                    .min_w_0()
+   671	                    .overflow_hidden()
+   672	                    .whitespace_nowrap()
+   673	                    .text_color(p.alias_label_caption)
+   674	                    .child(effort.clone()),
+   675	            );
+   676	        }
+   677	        trigger_body = trigger_body.child(if trigger.busy {
+   678	            state_dot(
+   679	                StateDotState::Ongoing,
+   680	                Some(14.0),
+   681	                StateDotAppearance::Step,
+   682	                false,
+   683	                "model-trigger-busy",
+   684	                cx,
+   685	            )
+   686	        } else {
+   687	            icon("chevron-down-outline")
+   688	                .size(14.0)
+   689	                .color(p.alias_label_caption)
+   690	                .into_any_element()
+   691	        });
+   692	
+   693	        let mut root = div()
+   694	            .id("model-picker")
+   695	            .relative()
+   696	            .min_w_0()
+   697	            .track_focus(&self.focus)
+   698	            .on_key_down(cx.listener(|this, key: &KeyDownEvent, window, cx| {
+   699	                if !this.menu.open {
+   700	                    return;
+   701	                }
+   702	                let key_name = key.keystroke.key.as_str();
+   703	                match key_name {
+   704	                    "escape" => {
+   705	                        cx.stop_propagation();
+   706	                        this.perform(ModelPickerAction::BackOrClose, window, cx);
+   707	                    }
+   708	                    "backspace" if !this.menu.query.is_empty() => {
+   709	                        cx.stop_propagation();
+   710	                        let mut query = this.menu.query.clone();
+   711	                        query.pop();
+   712	                        this.menu.change_query(query);
+   713	                        cx.notify();
+   714	                    }
+   715	                    _ => {
+   716	                        if let Some(ch) = key.keystroke.key_char.as_ref()
+   717	                            && this.menu.pane == ModelMenuPane::Model
+   718	                            && !ch.chars().any(char::is_control)
+   719	                        {
+   720	                            cx.stop_propagation();
+   721	                            let mut query = this.menu.query.clone();
+   722	                            query.push_str(ch);
+   723	                            this.menu.change_query(query);
+   724	                            cx.notify();
+   725	                        }
+   726	                    }
+   727	                }
+   728	            }))
+   729	            .child(self.control(
+   730	                trigger_body,
+   731	                "model-trigger",
+   732	                ModelPickerAction::Toggle,
+   733	                trigger.disabled,
+   734	                cx,
+   735	            ));

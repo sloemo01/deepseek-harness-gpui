@@ -1,0 +1,179 @@
+Exact candidate production composition
+
+--- rust/apps/dsh/src/desktop.rs ---
+  168:     let admission = DesktopAdmission::new(secret, DESKTOP_PEER.into());
+  169:     let mut router = RpcRouter::new(Arc::new(admission));
+  170:     let llm_runtime = runtime.booted.runtime.get::<LlmRuntime>("llm");
+  171:     let default_model = runtime
+  172:         .booted
+  173:         .runtime
+  174:         .get::<AgentDefaultModelConfig>("agentDefaultModel")
+  175:         .map(|service| service.current_selection());
+  176:     let agent_presets =
+  177:         runtime
+  178:             .booted
+  179:             .runtime
+  180:             .get::<dsh_preset_agent_preset_registry::units::u103b::Registry>("agentPresets");
+  181:     let permission_presets = runtime.permission_presets.clone();
+  182:     let gateway = match install_desktop_remote(
+  183:         &mut router,
+  184:         &backend_state_root,
+  185:         llm_runtime,
+  186:         default_model,
+  187:         agent_presets,
+  188:         permission_presets,
+  189:     )
+  190:     .await
+
+--- rust/apps/dsh/src/desktop_remote.rs ---
+  667: /// Compose the native browser/desktop command plane and register its unary
+  668: /// Remote endpoints on the desktop Host router. The returned gateway is also
+  669: /// installed as the `/api/remote.mux` stream owner.
+  670: pub async fn install_desktop_remote(
+  671:     router: &mut RpcRouter,
+  672:     state_root: &Path,
+  673:     llm_runtime: Option<Arc<LlmRuntime>>,
+  674:     default_model: Option<ModelSelection>,
+  675:     agent_presets: Option<Arc<AgentPresetRegistry>>,
+  676:     permission_presets: Option<PermissionPresetComposition>,
+  677: ) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+  678:     let backend = dsh_app_web::backend::BrowserBackend::open(state_root)
+  679:         .await
+  680:         .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+  681:     let events = RemoteEventBroker::new(None);
+  682:     backend.install_settings_event_broker(events.clone());
+  683:     backend.install_session_event_broker(events.clone());
+  684:     let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+  685:         backend.clone(),
+  686:         llm_runtime,
+  687:         default_model,
+  688:     );
+  689:     let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
+  690:     let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
+
+--- rust/apps/web/src/backend.rs BrowserJobsRegistryFacade (UI/API event forwarding only) ---
+ 2827: struct BrowserJobsRegistryFacadeInner {
+ 2828:     jobs: Arc<JobsService>,
+ 2829:     events: broadcast::Sender<api_jobs::JobRegistryEvent>,
+ 2830:     subscription: dsh_jobs_jobs_local::units::u039c::EventSubscription,
+ 2831: }
+ 2832: 
+ 2833: impl Drop for BrowserJobsRegistryFacadeInner {
+ 2834:     fn drop(&mut self) {
+ 2835:         self.subscription.dispose();
+ 2836:     }
+ 2837: }
+ 2838: 
+ 2839: struct BrowserJobsRegistryFacade {
+ 2840:     inner: Arc<BrowserJobsRegistryFacadeInner>,
+ 2841: }
+ 2842: 
+ 2843: impl BrowserJobsRegistryFacade {
+ 2844:     fn new(jobs: Arc<JobsService>) -> Self {
+ 2845:         let (events, _) = broadcast::channel(256);
+ 2846:         let sender = events.clone();
+ 2847:         let subscription = jobs.registry().subscribe(
+ 2848:             None,
+ 2849:             dsh_jobs_jobs_local::units::u039c::JobEventFilter::OwnersAll,
+ 2850:             Arc::new(move |event| {
+ 2851:                 let event = match event {
+ 2852:                     dsh_jobs_jobs_local::units::u039c::JobEvent::Output { id, .. } => {
+ 2853:                         api_jobs::JobRegistryEvent::Output {
+ 2854:                             id: id.as_str().to_owned(),
+ 2855:                         }
+ 2856:                     }
+ 2857:                     dsh_jobs_jobs_local::units::u039c::JobEvent::Removed { job } => {
+ 2858:                         api_jobs::JobRegistryEvent::Removed {
+ 2859:                             job: api_job_view(job),
+ 2860:                         }
+ 2861:                     }
+ 2862:                     dsh_jobs_jobs_local::units::u039c::JobEvent::Registered { job }
+ 2863:                     | dsh_jobs_jobs_local::units::u039c::JobEvent::Progress { job }
+ 2864:                     | dsh_jobs_jobs_local::units::u039c::JobEvent::Stopping { job }
+ 2865:                     | dsh_jobs_jobs_local::units::u039c::JobEvent::Settled { job, .. } => {
+ 2866:                         api_jobs::JobRegistryEvent::Changed {
+ 2867:                             job: api_job_view(job),
+ 2868:                         }
+ 2869:                     }
+ 2870:                 };
+ 2871:                 let _ = sender.send(event);
+ 2872:             }),
+ 2873:         );
+ 2874:         Self {
+ 2875:             inner: Arc::new(BrowserJobsRegistryFacadeInner {
+ 2876:                 jobs,
+ 2877:                 events,
+ 2878:                 subscription,
+ 2879:             }),
+ 2880:         }
+ 2881:     }
+ 2882: }
+ 2883: 
+ 2884: impl api_jobs::JobRegistryFacade for BrowserJobsRegistryFacade {
+ 2885:     fn list(&self, session_id: &str) -> Vec<api_jobs::JobView> {
+ 2886:         self.inner
+ 2887:             .jobs
+ 2888:             .registry()
+ 2889:             .list(Some(&JobSessionId::from(session_id)))
+ 2890:             .into_iter()
+ 2891:             .map(api_job_view)
+ 2892:             .collect()
+ 2893:     }
+ 2894: 
+ 2895:     fn get(&self, id: &str, session_id: Option<&str>) -> Result<api_jobs::JobView, String> {
+ 2896:         self.inner
+ 2897:             .jobs
+ 2898:             .registry()
+ 2899:             .get(
+ 2900:                 &dsh_jobs_jobs_local::units::u039c::JobId::from(id),
+ 2901:                 session_id.map(JobSessionId::from).as_ref(),
+ 2902:             )
+ 2903:             .map(api_job_view)
+ 2904:             .map_err(|error| error.message)
+ 2905:     }
+ 2906: 
+ 2907:     fn read_at(
+ 2908:         &self,
+ 2909:         id: &str,
+ 2910:         offset: u64,
+ 2911:         session_id: Option<&str>,
+ 2912:     ) -> Result<api_jobs::JobRingRead, String> {
+ 2913:         self.inner
+ 2914:             .jobs
+ 2915:             .registry()
+ 2916:             .read_at(
+ 2917:                 &dsh_jobs_jobs_local::units::u039c::JobId::from(id),
+ 2918:                 offset,
+ 2919:                 session_id.map(JobSessionId::from).as_ref(),
+ 2920:             )
+ 2921:             .map(|read| api_jobs::JobRingRead {
+ 2922:                 chunks: read.chunks.into_iter().map(api_job_chunk).collect(),
+ 2923:                 next: read.next,
+ 2924:                 lossy: read.lossy,
+ 2925:             })
+ 2926:             .map_err(|error| error.message)
+ 2927:     }
+ 2928: 
+ 2929:     fn subscribe(&self) -> broadcast::Receiver<api_jobs::JobRegistryEvent> {
+ 2930:         self.inner.events.subscribe()
+ 2931:     }
+ 2932: 
+ 2933:     fn kill(&self, session_id: &str, id: &str) -> Result<api_jobs::JobKillValue, String> {
+ 2934:         self.inner
+ 2935:             .jobs
+ 2936:             .registry()
+ 2937:             .kill(
+ 2938:                 &dsh_jobs_jobs_local::units::u039c::JobId::from(id),
+ 2939:                 Some(&JobSessionId::from(session_id)),
+ 2940:                 Some("killed through the jobs API".to_owned()),
+ 2941:             )
+ 2942:             .map(|result| match result {
+ 2943:                 dsh_jobs_jobs_local::units::u039c::KillResult::Requested => {
+ 2944:                     api_jobs::JobKillValue::Requested
+ 2945:                 }
+ 2946:                 dsh_jobs_jobs_local::units::u039c::KillResult::AlreadyFinished => {
+ 2947:                     api_jobs::JobKillValue::AlreadyFinished
+ 2948:                 }
+ 2949:             })
+ 2950:             .map_err(|error| error.message)
+ 2951:     }

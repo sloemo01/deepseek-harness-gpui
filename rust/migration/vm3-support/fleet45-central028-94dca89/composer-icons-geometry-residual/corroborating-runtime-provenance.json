@@ -1,0 +1,27 @@
+{
+  "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "crop_file": "corroborating-crops/workspace-relaunch-active-composer-crop.png",
+  "crop_sha256": "ab55dd2591479f2bca9dd01bab8e32d0240426db18f0475c4f12159d22a4aa06",
+  "generated_at": "2026-11-29T06:15:58.827973Z",
+  "runtime": {
+    "binary_verified": true,
+    "finished_at": "2026-11-29T06:10:02.421007Z",
+    "lock_acquired_at": "2026-11-29T06:09:44.365528Z",
+    "restored_session_id": "session-4c9cf3de-dec8-4756-99bc-4b053770ddb7",
+    "round1_backend_ready_at": "2026-11-29T06:09:44.590061Z",
+    "round1_launched_at": "2026-11-29T06:09:44.369639Z",
+    "round2_backend_ready_at": "2026-11-29T06:09:54.467779Z",
+    "round2_launched_at": "2026-11-29T06:09:54.069355Z",
+    "round2_settled_screenshot_at": "2026-11-29T06:10:01.584269Z",
+    "runtime_state_removed": true,
+    "status": "complete",
+    "summary_file": "runtime-summary.json"
+  },
+  "source_artifact": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/workspace-relaunch-autoselect",
+  "source_lane": "workspace-relaunch-autoselect",
+  "source_screenshot": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/workspace-relaunch-autoselect/screenshots/02-round1-after-submit.png",
+  "source_screenshot_bytes": 64710,
+  "source_screenshot_sha256": "df3a6106dcceffff3864125422f238d72cd20967cda7108e1c1d634fa6cd4aa5",
+  "visual_finding": "Exact-candidate active docked composer shows the model seat as Select model with a blank leading slot before the label; no permission/mode chip is visible in this run. The crop corroborates model-seat wiring and the blank icon-seat geometry but does not by itself prove the permission projection absent in all configurations."
+}

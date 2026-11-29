@@ -1,0 +1,22 @@
+{
+  "contains_probe_prompt": true,
+  "event_count": 11,
+  "event_counts": {
+    "agent/inbox/spliced": 2,
+    "assistant/message": 1,
+    "request/header": 1,
+    "session": 1,
+    "step/end": 1,
+    "step/start": 1,
+    "system/message": 1,
+    "turn/end": 1,
+    "turn/start": 1,
+    "user/message": 1
+  },
+  "raw_bytes": 8157,
+  "raw_contains_reasoning": false,
+  "source_in_temporary_profile": "/tmp/dsh45-thinking-rows-residual/project/desktop-backend/sessions/--private-tmp-dsh45-thinking-rows-residual-workspace--/session-15b68669-4b18-4d4d-9442-798b87dd5017/session.v4.jsonl.zstd",
+  "user_texts": [
+    "Think briefly in distinct paragraphs, then count from 1 to 40 with one number per line. Do not use tools."
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "lane": "stop-click-cancel-residual",
+  "status": "fail",
+  "summary": "Fail: SCC-1 is residual at exact candidate 94dca89161d346718661593dcac0d0b06be36273\u2014cancel failure still bypasses promptError toast (toast hardcoded None) and is routed to runtime.error/Row::Error. Valid fresh-binary live runtime measurement passed normal streaming Stop click cancellation, queue preservation (queued prompt became turn 2), and UI reset; artifacts include screenshots, durable events, exact static/oracle refs, hashes, and pass/fail matrix.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/stop-click-cancel-residual",
+  "defect_count": 1,
+  "central_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "binary_built_at": "2026-11-29T06:01:22.763363+00:00"
+}

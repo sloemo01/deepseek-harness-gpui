@@ -1,0 +1,83 @@
+# oracle commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/shell/tool-bash/src/index.ts
+# line numbers are file line numbers
+--- lines 35,60
+    35	export const name = 'tool-bash'
+    36	export const inject = ['tools', 'shell', 'systemPrompt', 'shellEnv', 'workingDirectory']
+    37	
+    38	/** Configuration for the bash tool. */
+    39	export interface Config {
+    40	  /**
+    41	   * Expose `run_in_background` while a job registry is composed (default
+    42	   * true); disabled calls are also rejected. Without a registry the tool is
+    43	   * foreground-only regardless.
+    44	   */
+    45	  enableRunInBackground?: boolean
+    46	  /**
+    47	   * Keep a foreground command that reaches its timeout running as a
+    48	   * background job instead of killing it (default true). Applies only while
+    49	   * background execution is available: with `enableRunInBackground` false or
+    50	   * no job registry, the executor's deadline kills the command. A foreground
+    51	   * command the registry refuses at its start (admission or a missing
+    52	   * controller) also runs under the deadline kill.
+    53	   */
+    54	  promoteOnTimeout?: boolean
+    55	}
+    56	
+    57	/** Runtime configuration schema for the bash tool plugin. */
+    58	export const Config: z<Config> = z.object({
+    59	  enableRunInBackground: z.boolean().default(true),
+    60	  promoteOnTimeout: z.boolean().default(true),
+--- lines 176,183
+   176	/** Resolve a relative per-call override against the Session's current directory. */
+   177	function resolveWorkdir(modelWorkdir: string | undefined, sessionCwd: string | undefined): string | undefined {
+   178	  if (modelWorkdir === undefined) return sessionCwd
+   179	  if (sessionCwd !== undefined && !isAbsolute(modelWorkdir)) {
+   180	    return `${sessionCwd}${sep}${modelWorkdir}`
+   181	  }
+   182	  return modelWorkdir
+   183	}
+--- lines 365,381
+   365	      if ((view.status === 'running' || view.status === 'stopping') && attached.process() === undefined) {
+   366	        // The wait expired while preparation still ran: nothing is running
+   367	        // to keep, so this is the deadline's preparation timeout, with the
+   368	        // settled empty result the executor's own deadline would have given.
+   369	        await stop('timed out during preparation')
+   370	        return {
+   371	          kind: 'foreground' as const,
+   372	          cwd: spec.workdir,
+   373	          exitCode: null,
+   374	          signal: null,
+   375	          timedOut: true,
+   376	          aborted: false,
+   377	          timeoutMs,
+   378	          stdout: { text: '', truncated: false },
+   379	          stderr: { text: '', truncated: false },
+   380	          ...spec.sandboxPolicy !== undefined ? { sandbox: { mode: spec.sandboxPolicy.mode, denied: false } } : {},
+   381	        }
+--- lines 426,435
+   426	        timeoutMs: {
+   427	          type: 'number',
+   428	          description: promote
+   429	            ? 'Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed.'
+   430	            : 'Timeout in milliseconds. The executor applies its configured default and cap, and kills the command on expiry.',
+   431	        },
+   432	        workdir: { type: 'string', description: 'Working directory for this command. Defaults to the session workspace; a relative path is resolved against it.' },
+   433	        ...background ? {
+   434	          run_in_background: { type: 'boolean' as const, description: 'Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies.' },
+   435	        } : {},
+--- lines 534,536
+   534	        const cwd = exec.agent === undefined ? undefined : await ctx.workingDirectory.ensure(exec.agent, exec.signal)
+   535	        const workdir = resolveWorkdir(args.workdir, cwd)
+   536	        const dshEnv = ctx.shellEnv.collect(exec)
+--- lines 558,568
+   558	        if (jobs !== undefined && promote) {
+   559	          const spec = ctx.shell.resolve({ ...request, onExpiry: 'none' })
+   560	          let attached: StartedJob | undefined
+   561	          try {
+   562	            attached = startJob(jobs, args, exec, spec)
+   563	          } catch (error) {
+   564	            ctx.logger.warn(`bash: job registration refused, running in the foreground with the timeout kill instead: ${String(error)}`)
+   565	          }
+   566	          if (attached !== undefined) return waitOnJob(jobs, attached, exec, spec)
+   567	        }
+   568	        const spec = ctx.shell.resolve({ ...request, signal: exec.signal })

@@ -1,0 +1,14 @@
+--- packages/client/ui-settings/src/client/config-form.ts:123-135 revision-fenced mutate ---
+123:   /**
+124:    * Queue one atomic namespace mutation; see {@link ConfigForm.mutate}.
+125:    * @param ops - ordered field operations copied when queued.
+126:    * @param expectedRevision - optional fixed revision read by the domain editor.
+127:    * @returns whether the Host accepted the mutation, after any recovery read.
+128:    */
+129:   mutate(ops: readonly SettingsPathOpView[], expectedRevision?: number): Promise<boolean> {
+130:     const ownedOps = structuredClone(ops) as SettingsPathOpView[]
+131:     const generation = ++this.writeGeneration
+132:     return this.enqueue(async () => {
+133:       const revision = expectedRevision ?? this.pendingRevision ?? this.getSnapshot().revision
+134:       const response = await this.ctx.remote.settings.mutate(this.spec.namespace, ownedOps, revision)
+135:       if (!response.ok) {

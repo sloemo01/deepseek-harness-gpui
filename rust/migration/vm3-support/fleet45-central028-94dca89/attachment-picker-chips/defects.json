@@ -1,0 +1,354 @@
+{
+  "lane": "attachment-picker-chips",
+  "generated_utc": "2026-11-29T06:09:20.009607Z",
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "defects": [
+    {
+      "id": "APC-001",
+      "severity": "major",
+      "status": "open",
+      "fleet44_classification": "residual",
+      "title": "Picked pathful non-image files are uploaded as chips instead of inserted as file-reference mentions",
+      "expected": "On the desktop oracle, a non-image File with an absolute host path becomes an @/path reference insertion; only pathless files and images become upload drafts.",
+      "actual": "The GPUI picker and external-path conversion read every picked file into DraftFile bytes and add_composer_draft_files always creates upload drafts. No host-path/reference branch is reached even though u121a contains the oracle classification helper.",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/apply.ts:506-528",
+        "apps/desktop/tests/preload-app.spec.ts:127-134"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:12057-12100",
+        "rust/apps/dsh-gpui/src/main.rs:1917-1944",
+        "rust/apps/dsh-gpui/src/main.rs:12002-12054",
+        "rust/crates/client/ui-conversation/src/units/u121a/apply.rs:563-630"
+      ],
+      "reproduction": [
+        "Open an ordinary session composer.",
+        "Invoke the leading slash File row.",
+        "Choose an existing non-image file such as /tmp/notes.pdf.",
+        "Oracle expectation: draft gains an @/tmp/notes.pdf file-reference insertion and no upload chip. Candidate behavior: a generic file chip appears and upload starts."
+      ],
+      "evidence_files": [
+        "rust-main-attachment-excerpts.txt",
+        "oracle-excerpts.txt"
+      ]
+    },
+    {
+      "id": "APC-002",
+      "severity": "major",
+      "status": "open",
+      "fleet44_classification": "residual",
+      "title": "The synthetic File row is always offered and its action bypasses the live picker-availability gate",
+      "expected": "The oracle contribution is available only through inputHub.canPickFiles(sessionId), whose mounted binding requires canAcceptDrop and a non-disabled file input; the file input is disabled for every subagent. Dispatch rechecks availability.",
+      "actual": "Rust inserts a synthetic file command at leading position whenever host commands lack one, and selecting it always replaces the span and calls pick_composer_files. The picker checks only upload denial/controller presence, not subagent, locked, machine-busy, or the live canAcceptDrop decision.",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/apply.ts:304-310",
+        "packages/client/ui-commands/src/client/service.ts:238-240,258-260",
+        "packages/client/ui-conversation/src/client/input/editor/view-binding.ts:109-117",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:522-529"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13048-13060",
+        "rust/apps/dsh-gpui/src/main.rs:12517-12520",
+        "rust/apps/dsh-gpui/src/main.rs:12057-12061"
+      ],
+      "reproduction": [
+        "Open a subagent, locked, machine-busy, or otherwise non-accepting composer.",
+        "Type / at leading position and choose File.",
+        "Oracle expectation: row absent or action unavailable. Candidate behavior: row is synthesized and can invoke the native picker whenever the controller exists and upload is not denied."
+      ],
+      "evidence_files": [
+        "rust-main-attachment-excerpts.txt",
+        "oracle-excerpts.txt"
+      ]
+    },
+    {
+      "id": "APC-003",
+      "severity": "major",
+      "status": "open",
+      "fleet44_classification": "residual",
+      "title": "Images in continuable subagent composers are forced through file upload instead of remaining inline image drafts",
+      "expected": "The oracle permits intake for continuable subagents but passes ordinary=subagent===null into createDrafts, so subagent images travel inline rather than through file uploads.",
+      "actual": "add_composer_draft_files hard-codes controller.create_drafts(&session_id, &files, true), forcing image uploads for every session shape.",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/apply.ts:526-529",
+        "packages/client/ui-conversation/src/client/service.ts:322-342"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:12028-12054",
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:509-544"
+      ],
+      "reproduction": [
+        "Open a continuable subagent composer.",
+        "Paste or otherwise admit a valid PNG.",
+        "Oracle expectation: inline image draft with no upload row. Candidate behavior: an image upload starts and its state gates submission."
+      ],
+      "evidence_files": [
+        "rust-main-attachment-excerpts.txt",
+        "rust-u119a-service-excerpts.txt",
+        "oracle-excerpts.txt"
+      ]
+    },
+    {
+      "id": "APC-004",
+      "severity": "major",
+      "status": "open",
+      "fleet44_classification": "residual",
+      "title": "Upload-state changes do not wake the GPUI composer, so chip progress/ready/error states can remain stale",
+      "expected": "The oracle store is observable by React; every progress/ready/error write invalidates the chip and input derivation.",
+      "actual": "The Rust upload subscription only sends through a std::mpsc channel. The send cannot call cx.notify; pump_composer_uploads runs only during composer render or submit. A background transition while idle does not schedule a frame.",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:98-104",
+        "packages/client/ui-attachment/src/client/ComposerAttachments.tsx:69-144"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:11946-11967",
+        "rust/apps/dsh-gpui/src/main.rs:18790-18808",
+        "rust/apps/dsh-gpui/src/main.rs:13371-13378",
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:800-912"
+      ],
+      "reproduction": [
+        "Pick a file whose upload remains in flight after the first post-picker frame.",
+        "Leave input idle.",
+        "Expected: progress then ready/error repaints as upload state changes. Candidate behavior: chip can retain the last rendered snapshot until an unrelated UI invalidation."
+      ],
+      "evidence_files": [
+        "rust-main-attachment-excerpts.txt",
+        "rust-u119a-service-excerpts.txt",
+        "oracle-excerpts.txt"
+      ]
+    },
+    {
+      "id": "APC-005",
+      "severity": "major",
+      "status": "open",
+      "fleet44_classification": "residual",
+      "title": "Stale progress callbacks from a superseded upload can overwrite retry state",
+      "expected": "The oracle progress closure verifies that the operation token in the cancellation table is still current before writing progress.",
+      "actual": "perform_upload captures only the attachment id and shared store in its progress callback. A late callback from an aborted/replaced operation can write Uploading over the replacement state.",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/service.ts:382-414"
+      ],
+      "candidate_refs": [
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:800-839",
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:877-912"
+      ],
+      "reproduction": [
+        "Force an upload error and click retry.",
+        "Deliver a late progress event from the first operation after retry starts.",
+        "Expected: old progress ignored. Candidate behavior: stale loaded/total overwrites retry state."
+      ],
+      "evidence_files": [
+        "rust-u119a-service-excerpts.txt",
+        "oracle-excerpts.txt"
+      ]
+    },
+    {
+      "id": "APC-006",
+      "severity": "medium",
+      "status": "open",
+      "fleet44_classification": "residual",
+      "title": "A non-ready image upload silently falls back to inline image content instead of failing admission",
+      "expected": "The oracle throws when an upload row exists for an image and is not ready; only an image with no upload row is intentionally inline.",
+      "actual": "composer_prompt_parts uses a ready receipt when present but otherwise encodes the original image inline even if the row is Uploading or Error. The UI gate normally hides this race, but the owner/service boundary is wrong.",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/service.ts:251-264,276-283",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:99-104"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:2009-2033",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:421-437"
+      ],
+      "reproduction": [
+        "Create an image draft whose upload row is Uploading or Error.",
+        "Invoke the owner submission path directly or in a race before the UI gate observes the row.",
+        "Expected: upload-not-finished admission error. Candidate behavior: original image bytes are encoded inline and admitted."
+      ],
+      "evidence_files": [
+        "rust-main-attachment-excerpts.txt",
+        "rust-u119c-input-bar-excerpts.txt",
+        "oracle-excerpts.txt"
+      ]
+    },
+    {
+      "id": "APC-007",
+      "severity": "major",
+      "status": "open",
+      "fleet44_classification": "residual/changed",
+      "title": "Prompt echo/admission ownership does not implement the oracle paint/retire/settlement lifecycle",
+      "expected": "Oracle sendSession begins local pending submission before serialization, waits one paint, passes onRetire, seeds admitted image previews, and releases ownership through settlement.",
+      "actual": "Rust prepares/encodes prompt content synchronously before begin_text_submission, passes on_retire: None, and merely removes admitted draft ids after admission. There is no next-paint ordering, unobserved-retire handoff, or settleSubmittedAttachments equivalent.",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/service.ts:285-319",
+        "packages/client/ui-conversation/src/client/service.ts:590-617"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:1961-2050",
+        "rust/apps/dsh-gpui/src/main.rs:1878-1900",
+        "rust/apps/dsh-gpui/src/main.rs:13357-13495"
+      ],
+      "reproduction": [
+        "Submit a message with a large image/file.",
+        "Expected: echo is registered before expensive serialization and attachment ownership follows the pending-submission retirement lifecycle.",
+        "Candidate behavior: serialization precedes echo registration and admitted draft chips are merely removed."
+      ],
+      "evidence_files": [
+        "rust-main-attachment-excerpts.txt",
+        "oracle-excerpts.txt"
+      ]
+    },
+    {
+      "id": "APC-008",
+      "severity": "major",
+      "status": "open",
+      "fleet44_classification": "residual/changed",
+      "title": "Shared/free prompt and cancel access states are not projected into the input bar",
+      "expected": "useAccess answers on the bound Session resource control Send/Stop/file intake: session/prompt omission hides Send, session/cancel omission hides Stop, and fileUploads/upload omission disables file intake.",
+      "actual": "InputBarFacts hard-code prompt_denied:false and cancel_denied:false regardless of the remote-access snapshot. Host may reject the action later, but exact chrome omission is absent.",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:60-66",
+        "packages/client/ui-conversation/README.md:103"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:19042-19045"
+      ],
+      "reproduction": [
+        "Open a shared/free session view whose access frame lacks session/prompt or session/cancel.",
+        "Expected: corresponding Send or Stop button disappears. Candidate behavior: denial facts remain false, so button visibility cannot follow the access frame."
+      ],
+      "evidence_files": [
+        "rust-main-attachment-excerpts.txt",
+        "oracle-excerpts.txt"
+      ]
+    },
+    {
+      "id": "APC-009",
+      "severity": "minor",
+      "status": "open",
+      "fleet44_classification": "partially fixed/residual",
+      "title": "The File row now has Add-section ordering but still lacks the oracle localized label and paperclip icon",
+      "expected": "The oracle row uses input.file localized label, IconPaperclipOutlineRegular, and Add-section metadata.",
+      "actual": "The current candidate now includes file in the Add section and ordering, partially fixing fleet44 APC-009, but the localized-label list and glyph match still omit file, so it renders as lowercase file without the paperclip affordance.",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/apply.ts:304-310",
+        "packages/client/ui-conversation/src/client/service.client.spec.ts:407"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13068-13090",
+        "rust/apps/dsh-gpui/src/main.rs:13179-13187"
+      ],
+      "reproduction": [
+        "Open a composer and type / at leading position.",
+        "Inspect the File row.",
+        "Expected: localized File/Add row with paperclip affordance. Candidate behavior: lowercase file row without oracle icon, despite correct Add grouping."
+      ],
+      "evidence_files": [
+        "rust-main-attachment-excerpts.txt",
+        "oracle-excerpts.txt"
+      ]
+    },
+    {
+      "id": "APC-010",
+      "severity": "minor",
+      "status": "open",
+      "fleet44_classification": "residual",
+      "title": "Refusal explanations remain hover-only and cannot be pinned by click/tap",
+      "expected": "The oracle wraps refusal content in a Tooltip with openOnClick so click/tap pins the explanation.",
+      "actual": "Rust AttachmentView attaches a GPUI hover tooltip to a cursor-default frame and supplies no click-to-pin refusal interaction.",
+      "oracle_refs": [
+        "packages/client/ui-attachment/src/client/ComposerAttachments.tsx:97-109"
+      ],
+      "candidate_refs": [
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:684-693",
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:1216-1223"
+      ],
+      "reproduction": [
+        "Create a host-refused image chip.",
+        "Click/tap the refusal icon rather than hovering.",
+        "Expected: refusal explanation pins open. Candidate behavior: no pinned explanation."
+      ],
+      "evidence_files": [
+        "rust-u146a-view-excerpts.txt",
+        "oracle-excerpts.txt"
+      ]
+    },
+    {
+      "id": "APC-011",
+      "severity": "minor",
+      "status": "open",
+      "fleet44_classification": "residual",
+      "title": "Preview lightbox keyboard focus does not match the oracle close-control focus/Tab trap",
+      "expected": "The oracle focuses the close control on open, keeps Tab focused on that control while modal, closes on Escape/backdrop/close, and restores opener focus.",
+      "actual": "Rust restores opener focus and handles Escape/backdrop/close, but opening focuses the preview container and no Tab trap/focus cycling exists.",
+      "oracle_refs": [
+        "packages/client/ui-primitives/src/ImageLightbox.tsx:40-53,56-72"
+      ],
+      "candidate_refs": [
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:313-336",
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:1366-1445"
+      ],
+      "reproduction": [
+        "Open an image preview from a composer chip.",
+        "Press Tab after the lightbox opens and inspect initial focus.",
+        "Expected: close control initially focused and trapped. Candidate behavior: container focus and no equivalent Tab trap."
+      ],
+      "evidence_files": [
+        "rust-u146a-view-excerpts.txt",
+        "oracle-excerpts.txt"
+      ]
+    },
+    {
+      "id": "APC-012",
+      "severity": "major",
+      "status": "open",
+      "fleet44_classification": "new",
+      "title": "Upload access is checked on the global resource instead of the bound Session resource",
+      "expected": "InputBar calls the Session-scope useAccess hook; ui-session implements that hook as remoteAccess.source('session', sessionId, action). A shared/free Session grant listing fileUploads/upload therefore enables intake for that Session.",
+      "actual": "refresh_composer_access calls remote_access_state.global(\"fileUploads/upload\"). Per-session shared/free grants cannot enable upload intake; a viewer whose Session grant includes fileUploads/upload is still treated as upload-denied when no global grant exists.",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:65",
+        "packages/client/ui-session/src/client/index.ts:155-156,630-637",
+        "packages/experimental/liveshare/src/client/README.md:5"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:11915-11918",
+        "rust/apps/dsh-gpui/src/main.rs:11920-11935"
+      ],
+      "reproduction": [
+        "Open a shared/free session whose access baseline grants fileUploads/upload on that Session resource but not globally.",
+        "Expected: file intake is enabled. Candidate behavior: composer_upload_denied stays true because only the global resource is consulted."
+      ],
+      "evidence_files": [
+        "rust-main-attachment-excerpts.txt",
+        "oracle-excerpts.txt"
+      ]
+    },
+    {
+      "id": "APC-013",
+      "severity": "major",
+      "status": "open",
+      "fleet44_classification": "new",
+      "title": "Non-continuable subagent image intake is not refused at the owner admission boundary",
+      "expected": "Oracle intakeFiles returns without intake whenever subagent!==null && !continuable; only continuable subagents may intake images, and never generic files/directories.",
+      "actual": "PasteFiles and ExternalFiles call add_composer_draft_files directly. That owner method has no non-continuable-subagent early return and no locked/machine-busy gate; intake_rejection is asked only whether the child is continuable, so a non-continuable subagent can still admit pasted images if the editor emits paste.",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:247-250,277"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:4860-4868",
+        "rust/apps/dsh-gpui/src/main.rs:12002-12054",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:334-380"
+      ],
+      "reproduction": [
+        "Open a non-continuable subagent composer.",
+        "Paste a valid PNG into the editable composer.",
+        "Expected: intake is refused/no chip. Candidate behavior: the owner admission path can create an image draft and chip because it never checks non-continuable subagent state."
+      ],
+      "evidence_files": [
+        "rust-main-attachment-excerpts.txt",
+        "rust-u119c-input-bar-excerpts.txt",
+        "oracle-excerpts.txt"
+      ]
+    }
+  ]
+}

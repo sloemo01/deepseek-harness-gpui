@@ -1,0 +1,58 @@
+{
+  "lane": "attachment-picker-chips",
+  "status": "fail",
+  "generated_utc": "2026-11-29T06:11:03.189324Z",
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "central_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "defect_count": 13,
+  "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+  "runtime": {
+    "fresh_binary_verified": true,
+    "launched": false,
+    "blocked_reason": "/tmp/dsh45-runtime-lock continuously owned by other lanes; no process launched",
+    "lock_file": "/tmp/dsh45-runtime-lock",
+    "last_owner_observed": "lane=sync-session-multiclient-residual pid=4795 acquired=2026-11-29T06:10:02Z"
+  },
+  "fleet44_overlap": {
+    "residual": [
+      "APC-001",
+      "APC-002",
+      "APC-003",
+      "APC-004",
+      "APC-005",
+      "APC-006",
+      "APC-010",
+      "APC-011"
+    ],
+    "residual_or_changed": [
+      "APC-007",
+      "APC-008"
+    ],
+    "partially_fixed_residual": [
+      "APC-009"
+    ],
+    "new": [
+      "APC-012",
+      "APC-013"
+    ],
+    "fixed": []
+  },
+  "artifacts": {
+    "evidence": "evidence.md",
+    "defects": "defects.json",
+    "pass_fail_matrix": "pass-fail-matrix.json",
+    "runtime_verification": "runtime-verification.json",
+    "runtime_status": "runtime-status.json",
+    "commands": "commands.txt",
+    "oracle_excerpts": "oracle-excerpts.txt",
+    "candidate_excerpts": [
+      "rust-main-attachment-excerpts.txt",
+      "rust-u119a-service-excerpts.txt",
+      "rust-u119c-input-bar-excerpts.txt",
+      "rust-u146a-view-excerpts.txt",
+      "rust-u146a-mod-excerpts.txt"
+    ]
+  },
+  "summary": "Exact-candidate static validation found 13 open attachment picker/chip/upload-admission defects. Picked desktop files still upload instead of path references, the File row bypasses live availability, continuable-subagent images upload incorrectly, upload state lacks wake/retry/echo/admission parity, Session access is wrong, and preview/refusal UI details diverge. Fresh binaries were verified but runtime interaction was blocked by continuous shared-lock ownership."
+}

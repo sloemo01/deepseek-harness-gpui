@@ -1,0 +1,534 @@
+### session controller command bool
+   650	    /// Execute one slash-command line against this session's agent.
+   651	    pub async fn command(&self, line: impl Into<String>) -> RemoteResult<bool> {
+   652	        self.remote
+   653	            .commands
+   654	            .execute(self.session_id.clone(), line.into(), Vec::new())
+   655	            .await
+   656	            .map(|value| value.is_some())
+   657	    }
+### rust ui command admit helper
+   384	/// The command-execute admission outcome visible to the composer.
+   385	#[derive(Clone, Debug, Eq, PartialEq)]
+   386	pub enum AdmitOutcome {
+   387	    /// Admitted; the host lifecycle renders as a flow node.
+   388	    Success,
+   389	    /// Admission feedback text the composer surfaces, keeping draft and attachments.
+   390	    Error(String),
+   391	}
+   392	
+   393	/// The host command result projection admission mapping reads.
+   394	#[derive(Clone, Debug, Eq, PartialEq)]
+   395	pub struct HostCommandResult {
+   396	    /// Whether the handler result kind is `error`.
+   397	    pub is_error: bool,
+   398	    /// Handler result text.
+   399	    pub text: String,
+   400	}
+   401	
+   402	/// Map one completed `command.execute` admission. An unmatched line reports an
+   403	/// error outcome; an admitted command reports plain success because the host
+   404	/// executor durably logged the lifecycle. A handler error result reports an
+   405	/// error outcome only when the submission carried attachments, so the composer
+   406	/// keeps draft and attachments for correction. The returned name is the
+   407	/// `command/executed` acknowledgment payload when the outcome was admitted.
+   408	pub fn admit_outcome(
+   409	    line: &str,
+   410	    result: Option<&HostCommandResult>,
+   411	    attachments: usize,
+   412	) -> (AdmitOutcome, Option<String>) {
+   413	    let Some(result) = result else {
+   414	        return (
+   415	            AdmitOutcome::Error(format!("unknown or malformed command: {line}")),
+   416	            None,
+   417	        );
+   418	    };
+   419	    let name = submitted_command_name(line);
+   420	    if attachments > 0 && result.is_error {
+   421	        return (AdmitOutcome::Error(result.text.clone()), Some(name));
+   422	    }
+   423	    (AdmitOutcome::Success, Some(name))
+   424	}
+### compact ported unit
+   287	/// Execute one argument-free manual compaction request.
+   288	///
+   289	/// Exact port of the TypeScript `executeCompact`:
+   290	/// 1. Any non-whitespace `raw_input` settles as the usage error.
+   291	/// 2. A `None` outcome means no compactable history yet.
+   292	/// 3. A compacted outcome reports the shadowed item count and token estimate,
+   293	///    identifying the summary event as the richer presentation source.
+   294	/// 4. On failure, an aborted signal wins over every error class — including
+   295	///    unexpected ones — with `Compaction cancelled.`; expected classified
+   296	///    failures map to their human-only outcomes; anything else propagates.
+   297	pub async fn execute_compact(
+   298	    compaction: &dyn CompactionSeam,
+   299	    invocation: CommandInvocation,
+   300	) -> Result<CommandResult, anyhow::Error> {
+   301	    if !invocation.raw_input.trim().is_empty() {
+   302	        return Ok(CommandResult::Error {
+   303	            text: USAGE.to_string(),
+   304	        });
+   305	    }
+   306	    let result = compaction
+   307	        .compact_now(
+   308	            invocation.agent.clone(),
+   309	            invocation.signal.clone(),
+   310	            invocation.command_id.clone(),
+   311	        )
+   312	        .await;
+   313	    match result {
+   314	        Ok(None) => Ok(CommandResult::Success {
+   315	            text: Some("No compactable history yet.".to_string()),
+   316	            source_event_seq: None,
+   317	        }),
+   318	        Ok(Some(outcome)) => Ok(CommandResult::Success {
+   319	            text: Some(format!(
+   320	                "Compacted {} history items (~{} tokens).",
+   321	                outcome.shadowed_seqs.len(),
+   322	                outcome.shadowed_token_count,
+   323	            )),
+   324	            source_event_seq: Some(outcome.summary_seq),
+   325	        }),
+   326	        Err(error) => {
+   327	            if invocation.signal.is_cancelled() {
+   328	                return Ok(CommandResult::Error {
+   329	                    text: "Compaction cancelled.".to_string(),
+   330	                });
+   331	            }
+   332	            if let Some(manual) = error.downcast_ref::<ManualCompactionError>() {
+   333	                return Ok(expected_failure(manual));
+   334	            }
+   335	            Err(error)
+   336	        }
+   337	    }
+   338	}
+   416	/// Register `/compact` for every composed human-command adapter.
+   417	///
+   418	/// Exact port of the TypeScript `apply`: each invocation is detached onto the
+   419	/// runtime — matching promise semantics, where the operation progresses even
+   420	/// if the dispatching executor drops its interest — tracked in the active set
+   421	/// from synchronous invocation time until settlement in either branch, with
+   422	/// the result relayed through the returned future.
+   423	///
+   424	/// Must be called from within a Tokio runtime context; command dispatch is an
+   425	/// async surface in every embedding.
+   426	pub fn apply(
+   427	    registry: &mut dyn CommandsRegistry,
+   428	    compaction: Arc<dyn CompactionSeam>,
+   429	) -> Result<CommandCompact, anyhow::Error> {
+   430	    let active = Arc::new(ActiveOperations {
+   431	        count: AtomicUsize::new(0),
+   432	        idle: tokio::sync::Notify::new(),
+   433	        registration: Mutex::new(None),
+   434	    });
+   435	
+   436	    let handler_active = active.clone();
+   437	    let handler = move |invocation: CommandInvocation| -> CommandFuture {
+   438	        let compaction = compaction.clone();
+   439	        let active = handler_active.clone();
+   440	        // `active.add(operation)`: counted synchronously at invocation time,
+   441	        // before the operation is driven by anyone.
+   442	        active.enter();
+   443	        let (tx, rx) = tokio::sync::oneshot::channel();
+   444	        tokio::spawn(async move {
+   445	            let result = execute_compact(compaction.as_ref(), invocation).await;
+   446	            // Both branches retire without rethrowing: the outcome — expected
+   447	            // or unexpected — travels the result channel, never a panic.
+   448	            active.retire();
+   449	            // A dropped receiver means the dispatching executor lost interest;
+   450	            // the operation still completed and retired, matching the promise
+   451	            // settlement the TypeScript plugin observes.
+   452	            let _ = tx.send(result);
+   453	        });
+   454	        Box::pin(async move {
+   455	            match rx.await {
+   456	                Ok(result) => result,
+   457	                Err(_) => Err(anyhow::anyhow!(
+   458	                    "command-compact operation terminated before settling"
+   459	                )),
+   460	            }
+   461	        })
+   462	    };
+   463	
+   464	    let disposer = registry.register(CommandRegistration {
+   465	        definition_id: Some(CommandDefinitionId(COMPACT_DEFINITION_ID.to_string())),
+   466	        name: "compact".to_string(),
+   467	        description: "Compact older conversation history".to_string(),
+   468	        handler: Arc::new(handler),
+   469	    })?;
+   470	    *active
+   471	        .registration
+   472	        .lock()
+   473	        .expect("command-compact registration lock poisoned") = Some(disposer);
+   474	
+   475	    Ok(CommandCompact { active })
+   476	}
+### feedback ported unit
+    82	#[derive(Debug, Clone, PartialEq, Eq)]
+    83	pub enum FeedbackCommandResult {
+    84	    Error { text: String },
+    85	    Success { text: String, event: FeedbackRecord },
+    86	}
+    87	
+    88	/// Pure `/feedback` execution; the Session owner appends the returned event.
+    89	pub fn execute_feedback_command(
+    90	    raw_input: &str,
+    91	    session_id: &str,
+    92	    anonymous_user: &str,
+    93	) -> FeedbackCommandResult {
+    94	    if raw_input.trim().is_empty() {
+    95	        return FeedbackCommandResult::Error {
+    96	            text: format!("Feedback text is required. {USAGE}"),
+    97	        };
+    98	    }
+    99	    FeedbackCommandResult::Success {
+   100	        text: format!(
+   101	            "Feedback recorded for session {session_id}\nAnonymous user: {anonymous_user}."
+   102	        ),
+   103	        event: feedback_event_payload(&FeedbackRecord {
+   104	            text: Some(raw_input.to_owned()),
+   105	            category: None,
+   106	        }),
+   107	    }
+   108	}
+### archive implementation
+     1	//! Host-side Session-log export entries and deterministic ZIP serialization.
+     2	
+     3	use serde_json::{Value, json};
+     4	
+     5	pub const DEFAULT_SESSION_LOG_COMPRESSION_LEVEL: u8 = 6;
+     6	pub const SESSION_FORMAT_VERSION: u64 = 2;
+     7	pub const SESSION_LOG_FILENAME: &str = "session.v2.jsonl";
+     8	pub const MISSING_ATTACHMENTS_FILENAME: &str = "attachments-missing.txt";
+     9	
+    10	/// One exported file: a serialized log or a referenced attachment object.
+    11	#[derive(Clone, Debug, PartialEq, Eq)]
+    12	pub struct SessionLogZipEntry {
+    13	    pub path: String,
+    14	    pub data: Vec<u8>,
+    15	}
+    16	
+    17	/// Serialize one logical log as canonical JSONL: header then events, ending in newline.
+    18	pub fn serialize_session_log(header: &Value, events: &[Value]) -> String {
+    19	    let line = json!({
+    20	        "type": "session",
+   220	pub fn descendant_log_path(session_id: &str) -> String {
+   221	    format!("subagents/{}/{SESSION_LOG_FILENAME}", safe_id(session_id))
+   222	}
+   223	
+   224	fn crc32(data: &[u8]) -> u32 {
+   225	    let mut crc = 0xffff_ffffu32;
+   226	    for byte in data {
+   227	        crc ^= u32::from(*byte);
+   228	        for _ in 0..8 {
+   229	            crc = if crc & 1 != 0 {
+   230	                (crc >> 1) ^ 0xedb8_8320
+   231	            } else {
+   232	                crc >> 1
+   233	            };
+   234	        }
+   235	    }
+   236	    !crc
+   237	}
+   238	
+   239	fn le16(out: &mut Vec<u8>, value: u16) {
+   240	    out.extend(value.to_le_bytes());
+   241	}
+   242	fn le32(out: &mut Vec<u8>, value: u32) {
+   243	    out.extend(value.to_le_bytes());
+   244	}
+   245	
+   246	/// Write a valid seekable ZIP archive incrementally in memory order. Entries
+   247	/// are stored uncompressed because correctness and stream boundaries are the
+   248	/// export contract; integration lanes can layer DEFLATE while preserving this
+   249	/// entry ordering and names.
+   250	pub fn write_zip(entries: &[SessionLogZipEntry]) -> Result<Vec<u8>, String> {
+   251	    let mut out = Vec::new();
+   252	    let mut central = Vec::new();
+   253	    for entry in entries {
+   254	        if entry.path.len() > u16::MAX as usize || entry.data.len() > u32::MAX as usize {
+   255	            return Err(format!("zip entry \"{}\" is too large", entry.path));
+   256	        }
+   257	        let offset = out.len() as u32;
+   258	        let crc = crc32(&entry.data);
+   259	        let size = entry.data.len() as u32;
+   260	        let name = entry.path.as_bytes();
+   261	        le32(&mut out, 0x04034b50);
+   262	        le16(&mut out, 20);
+   263	        le16(&mut out, 0x0800);
+   264	        le16(&mut out, 0);
+   265	        le16(&mut out, 0);
+   266	        le16(&mut out, 0);
+   267	        le32(&mut out, crc);
+   268	        le32(&mut out, size);
+   269	        le32(&mut out, size);
+   270	        le16(&mut out, name.len() as u16);
+   271	        le16(&mut out, 0);
+   272	        out.extend(name);
+   273	        out.extend(&entry.data);
+   274	
+   275	        le32(&mut central, 0x02014b50);
+   276	        le16(&mut central, 20);
+   277	        le16(&mut central, 20);
+   278	        le16(&mut central, 0x0800);
+   279	        le16(&mut central, 0);
+   280	        le16(&mut central, 0);
+   281	        le16(&mut central, 0);
+   282	        le32(&mut central, crc);
+   283	        le32(&mut central, size);
+   284	        le32(&mut central, size);
+   285	        le16(&mut central, name.len() as u16);
+   286	        le16(&mut central, 0);
+   287	        le16(&mut central, 0);
+   288	        le16(&mut central, 0);
+   289	        le16(&mut central, 0);
+   290	        le32(&mut central, 0);
+   291	        le32(&mut central, offset);
+   292	        central.extend(name);
+   293	    }
+   294	    let central_offset = out.len() as u32;
+   295	    let central_size = central.len() as u32;
+   296	    out.extend(central);
+   297	    le32(&mut out, 0x06054b50);
+   298	    le16(&mut out, 0);
+   299	    le16(&mut out, 0);
+   300	    le16(&mut out, entries.len() as u16);
+   301	    le16(&mut out, entries.len() as u16);
+   302	    le32(&mut out, central_size);
+   303	    le32(&mut out, central_offset);
+   304	    le16(&mut out, 0);
+   305	    Ok(out)
+   306	}
+   307	
+   308	/// Build entries in zip order for a root log plus optional already-read descendant logs.
+   309	pub fn session_log_zip_entries(
+   310	    root_content: String,
+   311	    descendants: Vec<(String, String)>,
+   312	) -> Vec<SessionLogZipEntry> {
+   313	    let mut out = vec![SessionLogZipEntry {
+   314	        path: SESSION_LOG_FILENAME.into(),
+   315	        data: root_content.into_bytes(),
+   316	    }];
+   317	    for (id, content) in descendants {
+   318	        out.push(SessionLogZipEntry {
+   319	            path: descendant_log_path(&id),
+   320	            data: content.into_bytes(),
+   321	        });
+   322	    }
+   323	    out
+   324	}
+
+### rust native export client port
+     1	//! Native client-equivalent copy/export controller state.
+     2	use crate::units::u030b::markdown::format_session_markdown;
+     3	use async_trait::async_trait;
+     4	use std::sync::Arc;
+     5	
+     6	#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+     7	pub enum ExportLocale {
+     8	    En,
+     9	    ZhCn,
+    10	    Ja,
+    11	    Es,
+    12	    Fr,
+    13	    De,
+    14	    Ru,
+    15	    Pt,
+    16	}
+    17	#[derive(Clone, Debug, PartialEq, Eq)]
+    18	pub struct ExportDialogCopy {
+    19	    pub title: &'static str,
+    20	    pub include_subagents: &'static str,
+    21	    pub export: &'static str,
+    22	    pub cancel: &'static str,
+    23	    pub copy: &'static str,
+    24	    pub copied: &'static str,
+    25	    pub failed: &'static str,
+    26	    pub close: &'static str,
+    27	}
+    28	pub fn dialog_copy(locale: ExportLocale) -> ExportDialogCopy {
+    29	    if locale == ExportLocale::En {
+    30	        ExportDialogCopy {
+    31	            title: "Export session log",
+    32	            include_subagents: "Include subagent logs",
+    33	            export: "Download",
+    34	            cancel: "Cancel",
+    35	            copy: "Copy Markdown",
+    36	            copied: "Copied session log",
+    37	            failed: "Copy failed",
+    38	            close: "Close",
+    39	        }
+    40	    } else {
+    41	        ExportDialogCopy {
+    42	            title: "",
+    43	            include_subagents: "",
+    44	            export: "",
+    45	            cancel: "",
+    46	            copy: " Markdown",
+    47	            copied: "",
+    48	            failed: "",
+    49	            close: "",
+    50	        }
+    51	    }
+    52	}
+    53	#[derive(Clone, Debug, PartialEq, Eq)]
+    54	pub enum CopyState {
+    55	    Idle,
+    56	    Working,
+    57	    Copied,
+    58	    Failed(String),
+    59	}
+    60	#[async_trait]
+    61	pub trait Clipboard: Send + Sync {
+    62	    async fn write_text(&self, text: String) -> Result<(), String>;
+    63	}
+    64	#[derive(Default)]
+    65	pub struct MemoryClipboard(pub std::sync::Mutex<Option<String>>);
+    66	#[async_trait]
+    67	impl Clipboard for MemoryClipboard {
+    68	    async fn write_text(&self, text: String) -> Result<(), String> {
+    69	        *self.0.lock().expect("clipboard poisoned") = Some(text);
+    70	        Ok(())
+    71	    }
+    72	}
+    73	pub struct SessionLogExportController {
+    74	    clipboard: Arc<dyn Clipboard>,
+    75	    pub include_descendants: bool,
+    76	    pub copy_state: CopyState,
+    77	    last_events: Option<Vec<serde_json::Value>>,
+    78	    last_source_path: Option<String>,
+    79	}
+    80	impl SessionLogExportController {
+    81	    pub fn new(clipboard: Arc<dyn Clipboard>) -> Self {
+    82	        Self {
+    83	            clipboard,
+    84	            include_descendants: false,
+    85	            copy_state: CopyState::Idle,
+    86	            last_events: None,
+    87	            last_source_path: None,
+    88	        }
+    89	    }
+    90	    pub fn open(&mut self, events: Vec<serde_json::Value>, source_path: Option<String>) {
+    91	        self.last_events = Some(events);
+    92	        self.last_source_path = source_path;
+    93	        self.copy_state = CopyState::Idle;
+    94	    }
+    95	    pub fn close(&mut self) {
+    96	        self.copy_state = CopyState::Idle;
+    97	    }
+    98	    pub fn toggle_include_descendants(&mut self) {
+    99	        self.include_descendants = !self.include_descendants;
+   100	    }
+   101	    pub async fn copy_markdown(&mut self) -> Result<(), String> {
+   102	        if self.copy_state == CopyState::Working {
+   103	            return Ok(());
+   104	        }
+   105	        let events = self
+   106	            .last_events
+   107	            .clone()
+   108	            .ok_or_else(|| "no session log is open".to_owned())?;
+   109	        self.copy_state = CopyState::Working;
+   110	        let markdown = format_session_markdown(&events, self.last_source_path.as_deref());
+   111	        match self.clipboard.write_text(markdown).await {
+   112	            Ok(()) => {
+   113	                self.copy_state = CopyState::Copied;
+   114	                Ok(())
+   115	            }
+   116	            Err(error) => {
+   117	                self.copy_state = CopyState::Failed(error.clone());
+   118	                Err(error)
+   119	            }
+   120	        }
+   121	    }
+   122	}
+### rust native export routes port
+     1	//! Host route decisions for session-log export.
+     2	use crate::units::u030b::archive::{SessionLogZipEntry, session_log_zip_filename, write_zip};
+     3	#[derive(Clone, Debug, PartialEq, Eq)]
+     4	pub struct ExportHttpResponse {
+     5	    pub status: u16,
+     6	    pub content_type: &'static str,
+     7	    pub content_disposition: Option<String>,
+     8	    pub body: Vec<u8>,
+     9	}
+    10	pub fn markdown_route_response(markdown: Option<String>) -> ExportHttpResponse {
+    11	    match markdown {
+    12	        Some(markdown) => ExportHttpResponse {
+    13	            status: 200,
+    14	            content_type: "text/markdown; charset=utf-8",
+    15	            content_disposition: None,
+    16	            body: markdown.into_bytes(),
+    17	        },
+    18	        None => ExportHttpResponse {
+    19	            status: 404,
+    20	            content_type: "application/json; charset=utf-8",
+    21	            content_disposition: None,
+    22	            body: br#"{"error":"session not found"}"#.to_vec(),
+    23	        },
+    24	    }
+    25	}
+    26	pub fn zip_route_response(
+    27	    session_id: &str,
+    28	    entries: Option<Vec<SessionLogZipEntry>>,
+    29	) -> ExportHttpResponse {
+    30	    let Some(entries) = entries else {
+    31	        return ExportHttpResponse {
+    32	            status: 404,
+    33	            content_type: "application/json; charset=utf-8",
+    34	            content_disposition: None,
+    35	            body: br#"{"error":"session not found"}"#.to_vec(),
+    36	        };
+    37	    };
+    38	    match write_zip(&entries) {
+    39	        Ok(body) => ExportHttpResponse {
+    40	            status: 200,
+    41	            content_type: "application/zip",
+    42	            content_disposition: Some(format!(
+    43	                "attachment; filename=\"{}\"",
+    44	                session_log_zip_filename(session_id)
+    45	            )),
+    46	            body,
+    47	        },
+    48	        Err(error) => ExportHttpResponse {
+    49	            status: 500,
+    50	            content_type: "application/json; charset=utf-8",
+    51	            content_disposition: None,
+    52	            body: format!("{{\"error\":{}}}", serde_json::to_string(&error).unwrap()).into_bytes(),
+    53	        },
+    54	    }
+    55	}
+    56	pub fn dependencies_unavailable_response() -> ExportHttpResponse {
+    57	    ExportHttpResponse {
+    58	        status: 500,
+    59	        content_type: "application/json; charset=utf-8",
+    60	        content_disposition: None,
+    61	        body: br#"{"error":"session log export is unavailable"}"#.to_vec(),
+    62	    }
+    63	}
+
+### candidate core current session format
+     1	//! Session log wire vocabulary from `packages/core/session/src/types.ts`.
+     2	
+     3	use crate::ids::{SessionSeq, ToolCallId};
+     4	use dsh_prelude::{
+     5	    serde::{Deserialize, Deserializer, Serialize},
+     6	    serde_json::Value,
+     7	};
+     8	use std::collections::HashSet;
+     9	
+    10	use dsh_prelude::thiserror;
+    11	
+    12	pub const SESSION_FORMAT_VERSION: u32 = 4;
+    13	pub const SESSION_EVENT_TOPIC: &str = "session/event";
+    14	
+    15	/// Built-in event names from `packages/core/session/src/known-event-types.ts`.
+    16	pub const KNOWN_SESSION_EVENT_TYPES: &[&str] = &[
+    17	    "action-cards/decision",
+    18	    "agent-preset/selected",
+    19	    "agent/inbox/spliced",
+    20	    "approval/asked",
+    21	    "approval/decided",
+    22	    "approval/policy",
+    23	    "assistant/attempt",
+    24	    "assistant/message",
+    25	    "command/done",

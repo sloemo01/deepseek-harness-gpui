@@ -1,0 +1,9 @@
+# exact commands for fleet45 memory-base-light
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/memory-base-light
+shasum -a 256 /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+swiftc <artifact>/ui-driver.swift -o /tmp/dsh45-memlight-ui-driver
+nohup bash <artifact>/acquire-and-run.sh > <artifact>/acquire-run.stdout.log 2> <artifact>/acquire-run.stderr.log &
+# acquire-and-run.sh atomically mkdirs /tmp/dsh45-runtime-lock, then invokes run-validation.sh
+# run-validation.sh launches:
+env HOME=/tmp/dsh45-memlight-profile/home python3 <artifact>/memory_gate.py --shell /Users/devin/dsh-fleet45-runtime/dsh-gpui --host /Users/devin/dsh-fleet45-runtime/dsh --instance /tmp/dsh45-memlight-profile/instance --startup-secs 45 --warmup-secs 5 --measure-secs 60 --light-use-secs 45 --out <artifact>/measure-raw.json
+# memory_gate.py additionally sets DSH_DESKTOP_INSTANCE_DIR, DSH_DESKTOP_HOST, DSH_DESKTOP_RUNTIME_DIR=/Users/devin/dsh41-integrated-build, DSH_REPORT_JS_RESIDENCY=1, DSH_TRACE_JS_ACTIVATIONS=1

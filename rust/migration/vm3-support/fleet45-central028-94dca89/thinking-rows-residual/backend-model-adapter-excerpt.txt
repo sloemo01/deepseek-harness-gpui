@@ -1,0 +1,55 @@
+  3088	                BrowseDirectoryPicker::default().browse_capability(),
+  3089	            ),
+  3090	        };
+  3091	        let default_model = AgentModelSelection {
+  3092	            provider: std::env::var("DSH_BROWSER_MODEL_PROVIDER")
+  3093	                .unwrap_or_else(|_| "nvidia-nim".to_owned()),
+  3094	            model: std::env::var("DSH_BROWSER_MODEL")
+  3095	                .unwrap_or_else(|_| "nvidia/nemotron-3.5-bolt-e4b".to_owned()),
+  3096	            reasoning_effort: std::env::var("DSH_BROWSER_REASONING_EFFORT").ok(),
+  3097	        };
+  3098	        let api_key_resolver = Arc::new(BackendModelApiKeyResolver::new(
+  3099	            credentials.provider.clone(),
+  3100	        ));
+  3101	        let attachments = crate::command_plane::open_attachment_store(state_root);
+  3102	        let tool_registry = Arc::new(ToolRegistry::new());
+  3103	        let jobs_service = Arc::new(
+  3104	            JobsService::new(Default::default(), Some(Arc::new(runtime.agents())), None)
+  3105	                .map_err(|error| error.message)?,
+  3106	        );
+  3107	        jobs_service.bind_agents();
+  3108	        let jobs_controller = jobs_service.registry().attach_controller(None, "tool-jobs");
+  3109	        let bash_registration =
+  3110	            register_native_bash_tool(&tool_registry, &cwd, Some(jobs_service.clone()))?;
+  3111	        let (job_tool_registrations, _jobs_tool_controller) = register_tool_jobs_tools(
+  3112	            &tool_registry,
+  3113	            jobs_service.clone(),
+  3114	            dsh_jobs_tool_jobs::units::u037b::Config::default().resolve(),
+  3115	        )?;
+  3116	        let file_registrations = register_native_file_tools(&tool_registry, &cwd)?;
+  3117	        let legacy_runtime = match &options.legacy_tools {
+  3118	            Some(tooling) => {
+  3119	                Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
+  3120	            }
+  3121	            None => None,
+  3122	        };
+  3123	        let (services, shared) = crate::command_plane::command_plane_services(
+  3124	            workspace.clone(),
+  3125	            projections.clone(),
+  3126	            settings.clone(),
+  3127	            api_key_resolver.clone(),
+  3128	            attachments,
+  3129	            runtime.clone(),
+  3130	            TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+  3131	                tool_registry,
+  3132	                api_key_resolver,
+  3133	            ),
+  3134	            crate::command_plane::ComposedModelRoute {
+  3135	                provider: default_model.provider.clone(),
+  3136	                model: default_model.model.clone(),
+  3137	            },
+  3138	            cwd.clone(),
+  3139	        );
+  3140	        runtime.install_projection_runtime(projections.clone());
+  3141	        let composition =
+  3142	            dsh_api_session_controller::units::u002::composition::NativeSessionComposition::compose(

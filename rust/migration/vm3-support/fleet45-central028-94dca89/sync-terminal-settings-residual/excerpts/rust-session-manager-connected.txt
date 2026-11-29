@@ -1,0 +1,29 @@
+   898	    /// Repair one re-established Host-event generation with queryable baselines.
+   899	    pub fn handle_connected(self: &Arc<Self>) {
+   900	        let parents = {
+   901	            let mut state = self.lock();
+   902	            for store in state.projection_stores.values() {
+   903	                store.clear();
+   904	            }
+   905	            state.list_mutations = None;
+   906	            state.list_generation += 1;
+   907	            for token in state.projection_cancel.values() {
+   908	                token.cancel();
+   909	            }
+   910	            state.projection_cancel.clear();
+   911	            let mut parents: HashSet<SessionId> = state.projection_loads.keys().cloned().collect();
+   912	            for id in state.sessions.keys() {
+   913	                if let Some(address) = state.addresses.get(id) {
+   914	                    parents.insert(address.parent_session_id.clone());
+   915	                }
+   916	            }
+   917	            state.projection_loads.clear();
+   918	            parents.into_iter().collect::<Vec<_>>()
+   919	        };
+   920	        let manager = Arc::clone(self);
+   921	        tokio::spawn(async move { manager.refresh_list().await });
+   922	        for parent in parents {
+   923	            let manager = Arc::clone(self);
+   924	            tokio::spawn(async move { manager.refresh_projections(parent).await });
+   925	        }
+   926	    }

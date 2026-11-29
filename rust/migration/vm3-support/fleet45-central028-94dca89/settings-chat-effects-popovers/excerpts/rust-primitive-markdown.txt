@@ -1,0 +1,76 @@
+--- rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:516-524 highlighted code hardcoded font ---
+516:     let lines = highlighter(text, language)?;
+517:     let p = cx.theme().palette;
+518:     let mut body = div()
+519:         .px(px(16.0))
+520:         .py(px(if compact { 8.0 } else { 16.0 }))
+521:         .font_family("monospace")
+522:         .text_size(px(if compact { 12.0 } else { 13.0 }))
+523:         .line_height(px(if compact { 18.0 } else { 20.0 }))
+524:         .text_color(p.alias_label_primary);
+--- rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:573-581 plain code hardcoded font ---
+573:         div()
+574:             .px(px(16.0))
+575:             .py(px(if compact { 8.0 } else { 16.0 }))
+576:             .font_family("monospace")
+577:             .text_size(px(if compact { 12.0 } else { 13.0 }))
+578:             .line_height(px(if compact { 18.0 } else { 20.0 }))
+579:             .text_color(p.alias_label_primary)
+580:             .whitespace_nowrap()
+581:             .child(text.trim_end_matches('\n').to_owned())
+--- rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:850-882 body/table/inline-code hardcoded typography ---
+850:                     .flex_1()
+851:                     .min_w_0()
+852:                     .px(px(if compact { 8.0 } else { 16.0 }))
+853:                     .py(px(if compact { 4.0 } else { 10.0 }))
+854:                     .text_size(px(if compact { 13.0 } else { 14.0 }))
+855:                     .line_height(px(if compact { 20.0 } else { 24.0 }))
+856:                     .child(styled_inline(
+857:                         inline,
+858:                         ElementId::named_usize("markdown-table-cell", node.source.start),
+859:                         handler,
+860:                     ))
+861:                     .into_any_element(),
+862:                 Tag::FootnoteDefinition(_) => div().into_any_element(),
+863:                 _ => div()
+864:                     .text_size(px(if compact { 13.0 } else { 14.0 }))
+865:                     .line_height(px(if compact { 20.0 } else { 24.0 }))
+866:                     .child(styled_inline(
+867:                         inline,
+868:                         ElementId::named_usize("markdown-inline", node.source.start),
+869:                         handler,
+870:                     ))
+871:                     .into_any_element(),
+872:             }
+873:         }
+874:         MarkdownKind::Text(text) => div().child(text.clone()).into_any_element(),
+875:         MarkdownKind::InlineCode(code) => div()
+876:             .font_family("monospace")
+877:             .bg(p.alias_markdown_inline_code)
+878:             .border(px(0.5))
+879:             .border_color(p.alias_border_l1)
+880:             .rounded(px(4.0))
+881:             .px(px(5.0))
+882:             .child(code.clone())
+--- rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:984-1004 link handler option ---
+984:     pub labels: Option<MarkdownLabels>,
+985:     pub file_mentions: Option<MarkdownFileMentions>,
+986:     pub path_images: Option<MarkdownPathImages>,
+987:     pub variant: MarkdownVariant,
+988:     pub omit_html: bool,
+989:     pub text_interaction_source: bool,
+990:     pub link_handler: Option<MarkdownLinkHandler>,
+991:     pub syntax_highlighter: Option<MarkdownSyntaxHighlighter>,
+992: }
+993: 
+994: impl Default for MarkdownRenderOptions {
+995:     fn default() -> Self {
+996:         Self {
+997:             labels: None,
+998:             file_mentions: None,
+999:             path_images: None,
+1000:             variant: MarkdownVariant::Body,
+1001:             omit_html: false,
+1002:             text_interaction_source: false,
+1003:             link_handler: None,
+1004:             syntax_highlighter: None,

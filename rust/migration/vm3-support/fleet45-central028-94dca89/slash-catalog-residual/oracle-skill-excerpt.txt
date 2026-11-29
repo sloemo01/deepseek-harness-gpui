@@ -1,0 +1,134 @@
+   130	        abort.signal.throwIfAborted()
+   131	        if (!result.ok) throw new Error(`skills/list failed: ${result.error.code}: ${result.error.message}`)
+   132	        return result.value.skills
+   133	      })
+   134	    })()
+   135	    const entry: CatalogFetch = { promise, abort }
+   136	    fetches.set(sessionId, entry)
+   137	    promise.then(
+   138	      // Settled snapshot backs the synchronous lexicon reads.
+   139	      (skills) => {
+   140	        entry.settled = skills
+   141	        notifyLexicon(sessionId)
+   142	      },
+   143	      // A failed fetch must not poison the key: the next consumer retries.
+   144	      () => {
+   145	        if (fetches.get(sessionId) === entry) fetches.delete(sessionId)
+   146	      },
+   147	    )
+   148	    return entry
+   149	  }
+   150	
+   151	  const invalidate = (key: SessionId): void => {
+   152	    const entry = fetches.get(key)
+   153	    if (entry === undefined) return
+   154	    fetches.delete(key)
+   155	    entry.abort.abort()
+   156	    notifyLexicon(key)
+   157	  }
+   158	
+   159	  const clearAll = (): void => {
+   160	    for (const key of [...fetches.keys()]) invalidate(key)
+   161	  }
+   162	
+   163	  // The bound translate resolves against the registered dictionaries with the
+   164	  // locale service's own fallback ladder; candidate-time reads stay plain text.
+   165	  const t = ctx.locale.bind(NS)
+   166	
+   167	  const source = {
+   168	    trigger: '/',
+   169	    name: 'skill',
+   170	    order: 2,
+   171	    async candidates(session, { query, signal }) {
+   172	      if (sessions.subagentAddress(session.sessionId) !== undefined) return []
+   173	      const skills = await fetchCatalog(session.sessionId).promise
+   174	      // Superseded keystroke: the shared fetch stays warm, this caller yields.
+   175	      if (signal.aborted) return []
+   176	      // The same filter as the command group of this menu, over names only.
+   177	      return new TextSearchIndex(skills, skill => ({ fuzzy: [skill.name] })).search(query)
+   178	        .map(skill => ({
+   179	          name: skill.name,
+   180	          // The user-only marker rides the description (the menu's only
+   181	          // secondary text); `hint` is the claim-state ghost text, not a badge.
+   182	          description: skill.modelInvocable ? skill.description : `${t('menu.userOnly')} · ${skill.description}`,
+   183	        }))
+   184	    },
+   185	    warm(session) {
+   186	      // Fire-and-forget scope-birth prewarm; the shared fetch reports
+   187	      // through candidates.
+   188	      if (sessions.subagentAddress(session.sessionId) !== undefined) return
+   189	      fetchCatalog(session.sessionId).promise.catch(() => {})
+   190	    },
+   191	    lexicon(session) {
+   192	      return fetches.get(session.sessionId)?.settled?.map(skill => skill.name)
+   193	    },
+   194	    subscribeLexicon(session, listener) {
+   195	      const key = session.sessionId
+   196	      const listeners = lexiconListeners.get(key) ?? new Set()
+   197	      listeners.add(listener)
+   198	      lexiconListeners.set(key, listeners)
+   199	      return () => {
+   200	        listeners.delete(listener)
+   201	        if (listeners.size === 0) lexiconListeners.delete(key)
+   202	      }
+   203	    },
+   204	    openReference(session, { ref }) {
+   205	      if (sessions.subagentAddress(session.sessionId) !== undefined) return false
+   206	      const cwd = sessions.list.getSnapshot().byId[session.sessionId]?.cwd
+   207	      const open = (catalog: readonly SkillEntry[]): boolean => {
+   208	        const path = catalog.find(skill => `/${skill.name}` === ref)?.path
+   209	        if (path === undefined) return false
+   210	        ctx.sidebarRight.openResource(fileAddressFor(session.sessionId, cwd, path))
+   211	        return true
+   212	      }
+   213	      const settled = fetches.get(session.sessionId)?.settled
+   214	      if (settled !== undefined) return open(settled)
+   215	      const entry = fetchCatalog(session.sessionId)
+   216	      void entry.promise.then((catalog) => {
+   217	        if (!entry.abort.signal.aborted) open(catalog)
+   218	      }).catch((error: unknown) => {
+   219	        if (!entry.abort.signal.aborted) console.error('[ui-skill] reference preview failed:', error)
+   220	      })
+   221	      return true
+   222	    },
+   223	    onPick({ candidate }) {
+   224	      // Plain-text-reference decision (web-input-machine note): the pick
+   225	      // lands plain text and the prompt ships the same
+   226	      // literal. Determinism lives host-side — the host's
+   227	      // pre-step boundary (dsh-tool-skill) recognizes the leading /name and
+   228	      // injects the rendered body for every entry point. A name shared with a
+   229	      // host command still resolves to the command: adjudication claims the
+   230	      // line client-side before it ever becomes a prompt.
+   231	      return { text: `/${candidate.name} ` }
+   232	    },
+   233	  } satisfies InputTriggerSource
+   234	
+   235	  ctx.slots.inject('conversation.user.text.node', () => ctx.slots.register({
+   236	    name: 'conversation.user.text.node',
+   237	    key: 'skill',
+   238	    priority: 100,
+   239	    inject: (sessionId): SkillReferenceInjected => ({
+   240	      openSkill: (name) => {
+   241	        if (sessions.scope(sessionId) === undefined) return
+   242	        source.openReference({ sessionId }, { ref: `/${name}` })
+   243	      },
+   244	    }),
+   245	  }, SkillReference))
+   246	
+   247	  const inputTriggers = ctx.get('inputTriggers') as InputTriggerServiceContract
+   248	  // A preset decides which skill providers an agent reads, so a switched
+   249	  // session's cached catalog belongs to the composition it no longer runs.
+   250	  ctx.remote.$on('agent-preset/selected', invalidate)
+   251	  // The Host announces every manager operation after its reload without
+   252	  // naming what changed, and a switched plugin may register providers in the
+   253	  // global layer every session reads, so each one drops every cached catalog.
+   254	  ctx.remote.$on('plugin-manager/changed', clearAll)
+   255	  ctx.on('connection/reset', clearAll)
+   256	  ctx.effect(() => {
+   257	    const unregister = inputTriggers.registerSource(source)
+   258	    return () => {
+   259	      unregister()
+   260	      clearAll()
+   261	    }
+   262	  }, 'ui-skill: source')
+   263	}

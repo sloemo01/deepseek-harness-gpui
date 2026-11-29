@@ -1,0 +1,12 @@
+Traceback (most recent call last):
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/settings-chat-effects-popovers/runtime/validate_runtime.py", line 154, in <module>
+    if __name__=='__main__': main()
+                             ^^^^^^
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/settings-chat-effects-popovers/runtime/validate_runtime.py", line 95, in main
+    launch_at=utc(); p=subprocess.Popen([str(ROOT/'dsh-gpui')],cwd=str(RUN/'workspace'),env=env,stdout=out,stderr=err,start_new_session=True)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.15/Frameworks/Python.framework/Versions/3.12/lib/python3.12/subprocess.py", line 1026, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "/opt/homebrew/Cellar/python@3.12/3.12.15/Frameworks/Python.framework/Versions/3.12/lib/python3.12/subprocess.py", line 1955, in _execute_child
+    raise child_exception_type(errno_num, err_msg, err_filename)
+FileNotFoundError: [Errno 2] No such file or directory: '/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/settings-chat-effects-popovers/runtime/workspace'

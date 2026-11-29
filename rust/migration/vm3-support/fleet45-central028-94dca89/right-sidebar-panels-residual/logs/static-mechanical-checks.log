@@ -1,0 +1,37 @@
+exact candidate production-carrier consumer check
+$ git grep -n "pending_requests\\|handle_loaded\\|handle_load_failed" 94dca89 -- rust/apps/dsh-gpui rust/crates/client/ui-sidebar-browser/src
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:171:    pub fn handle_loaded(&mut self, revision: u64) {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:172:        self.frame.handle_loaded(revision);
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:177:    pub fn handle_load_failed(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:183:        self.frame.handle_load_failed(revision, code, description);
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:67:/// consume `pending_requests` and report `handle_loaded` / `handle_load_failed`
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:77:    pending_requests: Vec<BrowserRenderRequest>,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:88:            pending_requests: Vec::new(),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:121:    pub fn pending_requests(&self) -> &[BrowserRenderRequest] {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:122:        &self.pending_requests
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:177:    pub fn handle_loaded(&mut self, revision: u64) {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:185:    pub fn handle_load_failed(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:207:        self.pending_requests.clear();
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:217:        self.pending_requests.push(BrowserRenderRequest {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:238:        assert_eq!(frame.pending_requests().len(), 1);
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:240:        assert_eq!(frame.pending_requests().len(), 2);
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:241:        assert!(!frame.pending_requests()[1].sandboxed);
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:249:        let revision = frame.pending_requests()[0].revision;
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:250:        frame.handle_load_failed(revision + 1, Some(1), None);
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:252:        frame.handle_load_failed(revision, Some(-3), Some("failed".into()));
+
+Interpretation: references are declarations, unit tests, or controller forwarding only; no GPUI/native carrier consumes BrowserRenderRequest or invokes completion handlers.
+
+exact candidate browser access check
+$ git grep -n "browser.new\\|guide-entry-browser\\|NewBrowser" 94dca89 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-sidebar-browser/src
+(no matches in integrated dsh-gpui/browser production package)
+
+integrated terminal missing-state references
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-terminal/src/units/u168c/mod.rs:38:    TerminalBodyView, terminal_copy, terminal_cursor_colors, terminal_row_styled_text,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-terminal/src/units/u168c/model.rs:28:    MissingTerminal,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-terminal/src/units/u168c/model.rs:38:            Self::MissingTerminal => "missingTerminal",
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:239:pub struct TerminalBodyView {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:247:impl TerminalBodyView {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:295:impl Render for TerminalBodyView {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:299:        let missing = state.issue == Some(TerminalIssue::MissingTerminal);
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:327:                            "terminal-new-missing",

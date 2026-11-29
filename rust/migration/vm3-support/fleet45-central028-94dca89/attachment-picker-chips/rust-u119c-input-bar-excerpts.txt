@@ -1,0 +1,412 @@
+    60	    pub retry_available: bool,
+    61	    pub pending_human_input: bool,
+    62	    pub history_open: bool,
+    63	    pub submission_pending: bool,
+    64	    pub subagent: bool,
+    65	    pub continuable_subagent: bool,
+    66	    pub plan_active: bool,
+    67	    pub has_goal: bool,
+    68	    pub command_menu_open: bool,
+    69	    /// Live result of the trigger/menu arbitration for Enter. The owner computes
+    70	    /// highlight-sensitive arbitration; the native input consumes Enter when set.
+    71	    pub enter_claimed: bool,
+    72	    pub busy_enter: InputSubmitMode,
+    73	    pub workspace_trigger_available: bool,
+    74	    pub workspace_picker_open: bool,
+    75	    pub prompt_denied: bool,
+    76	    pub cancel_denied: bool,
+    77	    pub upload_denied: bool,
+    78	    /// Whether the owner has an add-files operation. The oracle includes
+    79	    /// `addFiles !== undefined` in the drop gate; capability denial alone is
+    80	    /// not enough to accept files.
+    81	    pub file_intake_available: bool,
+    82	    pub uploads_pending: bool,
+    83	    /// Exact localized explanation shown when Enter is held by pending uploads.
+    84	    pub uploads_held_text: SharedString,
+    85	    pub notice: Option<(NoticeKind, SharedString, u64)>,
+    86	    pub toast: Option<(SharedString, u64)>,
+    87	    pub owner_placeholder: Option<SharedString>,
+    88	    pub session_present: bool,
+    89	    pub column_width: f32,
+    90	    pub user_width: Option<f32>,
+    91	    pub activity_expanded: bool,
+    92	    /// Canonical `contextPressure` projection consumed by the oracle meter.
+    93	    pub context_pressure: Option<crate::units::u117c::ContextPressureProjection>,
+    94	    /// Canonical `contextBreakdown` projection consumed by the oracle meter.
+    95	    pub context_breakdown: Option<crate::units::u117c::ContextBreakdown>,
+    96	}
+    97	
+    98	/// Notice level of the input machine.
+    99	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+   100	pub enum NoticeKind {
+   101	    Info,
+   102	    Error,
+   103	}
+   104	
+   105	/// Pure branch result of `InputBar.tsx`.
+   106	#[derive(Clone, Debug, PartialEq)]
+   107	pub struct InputBarDecision {
+   108	    pub live: bool,
+   109	    pub empty: bool,
+   110	    pub disabled: bool,
+   111	    pub locked: bool,
+   112	    pub model_seat_locked: bool,
+   113	    pub machine_busy: bool,
+   114	    pub sending: bool,
+   115	    pub workspace_trigger: bool,
+   116	    pub editor_disabled: bool,
+   117	    pub editable: bool,
+   118	    pub steering_available: bool,
+   119	    pub can_steer_queue: bool,
+   120	    pub primary_stops: bool,
+   121	    pub primary_retries: bool,
+   122	    pub primary_disabled: bool,
+   123	    pub interruptible: bool,
+   124	    pub primary_submit_mode: InputSubmitMode,
+   125	    pub plain_message_draft: bool,
+   126	    pub primary_label_key: &'static str,
+   127	    pub show_primary: bool,
+   128	    pub can_accept_drop: bool,
+   129	}
+   130	
+   156	/// Derive every boolean branch and primary-button mode exactly as the TSX does.
+   157	pub fn derive_input_bar(facts: &InputBarFacts) -> InputBarDecision {
+   158	    let live = facts.live_input && facts.live_keyboard && facts.live_actions;
+   159	    let empty = facts.draft.trim().is_empty() && facts.attachment_count == 0;
+   160	    let disabled = facts.removed || facts.inert || !live || facts.blocked;
+   161	    let locked = disabled;
+   162	    let model_seat_locked = facts.removed || facts.inert || !live;
+   163	    let machine_busy = matches!(
+   164	        facts.phase,
+   165	        InputPhase::Adjudicating | InputPhase::Submitting | InputPhase::Sending
+   166	    );
+   167	    let sending = facts.phase == InputPhase::Sending;
+   168	    let workspace_trigger = facts.inert && !facts.removed && facts.workspace_trigger_available;
+   169	    let editor_disabled = facts.removed || (locked && !workspace_trigger);
+   170	    let editable = live && !locked && !machine_busy;
+   171	    let steering_available = !facts.subagent || facts.continuable_subagent;
+   172	    let can_steer_queue = !locked
+   173	        && !machine_busy
+   174	        && !facts.command_menu_open
+   175	        && empty
+   176	        && facts.running
+   177	        && steering_available
+   178	        && facts.queue_len > 0;
+   179	    let primary_stops = facts.running && !facts.subagent && !sending && (empty || facts.blocked);
+   180	    let primary_retries = !facts.running
+   181	        && !facts.subagent
+   182	        && empty
+   183	        && facts.retryable_failure
+   184	        && facts.retry_available
+   185	        && !facts.pending_human_input
+   186	        && facts.history_open
+   187	        && !facts.submission_pending
+   188	        && !disabled
+   189	        && facts.queue_len == 0
+   190	        && facts.phase == InputPhase::Plain;
+   191	    let primary_disabled = if primary_stops {
+   192	        facts.cancel_denied
+   193	    } else {
+   194	        (!primary_retries && empty) || disabled || machine_busy || facts.uploads_pending
+   195	    };
+   196	    let interruptible =
+   197	        facts.running && (facts.continuable_subagent || (sending && !facts.subagent));
+   198	    let primary_submit_mode =
+   199	        resolve_submit_mode(facts.busy_enter, facts.running, false, steering_available);
+   200	    let plain_message_draft =
+   201	        !empty && facts.phase == InputPhase::Plain && !facts.draft.trim_start().starts_with('/');
+   202	    let primary_label_key = if primary_stops {
+   203	        "input.stop"
+   204	    } else if sending {
+   205	        "input.sending"
+   206	    } else if primary_retries {
+   207	        "input.continue"
+   208	    } else if facts.running
+   209	        && steering_available
+   210	        && !disabled
+   211	        && !facts.uploads_pending
+   212	        && plain_message_draft
+   213	    {
+   214	        match primary_submit_mode {
+   215	            InputSubmitMode::Steer => "input.send.steer",
+   216	            InputSubmitMode::Queue => "input.send.queue",
+   217	        }
+   218	    } else {
+   219	        "input.send"
+   220	    };
+   221	    InputBarDecision {
+   222	        live,
+   223	        empty,
+   224	        disabled,
+   225	        locked,
+   226	        model_seat_locked,
+   227	        machine_busy,
+   228	        sending,
+   229	        workspace_trigger,
+   230	        editor_disabled,
+   231	        editable,
+   232	        steering_available,
+   233	        can_steer_queue,
+   234	        primary_stops,
+   235	        primary_retries,
+   236	        primary_disabled,
+   237	        interruptible,
+   238	        primary_submit_mode,
+   239	        plain_message_draft,
+   240	        primary_label_key,
+   241	        show_primary: !(if primary_stops {
+   242	            facts.cancel_denied
+   243	        } else {
+   244	            facts.prompt_denied
+   245	        }),
+   246	        can_accept_drop: !facts.upload_denied
+   247	            && facts.file_intake_available
+   248	            && (!facts.subagent || facts.continuable_subagent)
+   249	            && !locked
+   250	            && !machine_busy,
+   251	    }
+   334	/// Refuse a would-be image-limit-breaking batch as a whole and return its copy key/args.
+   335	pub fn intake_rejection(
+   336	    language: &str,
+   337	    files: &[IntakeFile],
+   338	    existing_image_count: usize,
+   339	    existing_image_bytes: u64,
+   340	    continuable_child: bool,
+   341	    limits: Option<ImageAttachmentLimits>,
+   342	) -> Option<String> {
+   343	    if continuable_child
+   344	        && files
+   345	            .iter()
+   346	            .any(|file| file.directory || !is_image_media_type(&file.media_type))
+   347	    {
+   348	        return Some(l10n::t(language, "image.unsupportedType", &[]));
+   349	    }
+   350	    let limits = limits?;
+   351	    let images = files
+   352	        .iter()
+   353	        .filter(|file| limits.media_types.contains(&file.media_type.as_str()))
+   354	        .collect::<Vec<_>>();
+   355	    if existing_image_count + images.len() > limits.max_images_per_message {
+   356	        return Some(l10n::t(
+   357	            language,
+   358	            "image.tooMany",
+   359	            &[("count", &limits.max_images_per_message.to_string())],
+   360	        ));
+   361	    }
+   362	    if images
+   363	        .iter()
+   364	        .any(|file| file.bytes > limits.max_image_bytes)
+   365	    {
+   366	        return Some(l10n::t(
+   367	            language,
+   368	            "image.fileTooLarge",
+   369	            &[("size", &image_size_text(limits.max_image_bytes))],
+   370	        ));
+   371	    }
+   372	    let total = existing_image_bytes + images.iter().map(|file| file.bytes).sum::<u64>();
+   373	    if total > limits.max_message_image_bytes {
+   374	        return Some(l10n::t(
+   375	            language,
+   376	            "image.totalTooLarge",
+   377	            &[("size", &image_size_text(limits.max_message_image_bytes))],
+   378	        ));
+   379	    }
+   380	    None
+   381	}
+   382	
+   383	/// Localized host attachment rejection copy (`attachmentErrorText`).
+   384	pub fn attachment_error_text(
+   385	    language: &str,
+   386	    reason: &str,
+   387	    limits: Option<ImageAttachmentLimits>,
+   388	) -> String {
+   389	    match reason {
+   390	        "MODEL_DOES_NOT_SUPPORT_IMAGES" => l10n::t(language, "image.modelUnsupported", &[]),
+   391	        "FILE_NOT_STAGED" => l10n::t(language, "file.notStaged", &[]),
+   392	        "IMAGE_TOO_MANY_PIXELS" => l10n::t(language, "image.tooManyPixels", &[]),
+   393	        "IMAGE_DIMENSION_TOO_LARGE" if limits.is_some() => l10n::t(
+   394	            language,
+   395	            "image.dimensionTooLarge",
+   396	            &[("size", &limits.unwrap().max_image_dimension.to_string())],
+   397	        ),
+   398	        "INVALID_IMAGE" | "IMAGE_TYPE_MISMATCH" => l10n::t(language, "image.unsupportedType", &[]),
+   399	        "TOO_MANY_IMAGES" if limits.is_some() => l10n::t(
+   400	            language,
+   401	            "image.tooMany",
+   402	            &[("count", &limits.unwrap().max_images_per_message.to_string())],
+   403	        ),
+   404	        "IMAGE_TOO_LARGE" if limits.is_some() => l10n::t(
+   405	            language,
+   406	            "image.fileTooLarge",
+   407	            &[("size", &image_size_text(limits.unwrap().max_image_bytes))],
+   408	        ),
+   409	        "IMAGES_TOO_LARGE" if limits.is_some() => l10n::t(
+   410	            language,
+   411	            "image.totalTooLarge",
+   412	            &[(
+   413	                "size",
+   414	                &image_size_text(limits.unwrap().max_message_image_bytes),
+   415	            )],
+   416	        ),
+   417	        _ => l10n::t(language, "image.sendFailed", &[("reason", reason)]),
+   418	    }
+   419	}
+   420	
+   421	/// Whether any draft attachment still holds the send, exactly mirroring the
+   422	/// oracle's owner-level derivation: generic files require a ready upload row
+   423	/// (including a row whose upload has failed), while images without an upload
+   424	/// row remain inline-image drafts and do not hold submission.
+   425	pub fn draft_uploads_pending(
+   426	    attachments: &[ComposerAttachment],
+   427	    uploads: &DraftFileUploads,
+   428	) -> bool {
+   429	    attachments.iter().any(|attachment| {
+   430	        let upload = uploads.get(attachment.id());
+   431	        if attachment.is_image() {
+   432	            upload.is_some_and(|upload| !matches!(upload, DraftFileUpload::Ready { .. }))
+   433	        } else {
+   434	            !matches!(upload, Some(DraftFileUpload::Ready { .. }))
+   435	        }
+   436	    })
+   437	}
+   438	
+   439	/// First failed draft upload in attachment order, matching the oracle's copy selection.
+   440	pub fn first_failed_draft_upload<'a>(
+   441	    attachments: &[ComposerAttachment],
+   442	    uploads: &'a DraftFileUploads,
+   443	) -> Option<&'a DraftFileUpload> {
+   444	    attachments
+   445	        .iter()
+   446	        .filter_map(|attachment| uploads.get(attachment.id()))
+   447	        .find(|upload| matches!(upload, DraftFileUpload::Error { .. }))
+   448	}
+   449	
+   450	/// Exact localized explanation for Enter held by unfinished or failed uploads.
+   451	pub fn uploads_held_text(
+   452	    language: &str,
+   453	    attachments: &[ComposerAttachment],
+   454	    uploads: &DraftFileUploads,
+   455	    limits: Option<ImageAttachmentLimits>,
+   456	) -> String {
+   457	    let Some(DraftFileUpload::Error { reason, .. }) =
+   458	        first_failed_draft_upload(attachments, uploads)
+   459	    else {
+   460	        return l10n::t(language, "file.stillUploading", &[]);
+   461	    };
+   462	    reason.as_deref().map_or_else(
+   463	        || l10n::t(language, "file.uploadFailed", &[]),
+   464	        |reason| attachment_error_text(language, reason, limits),
+   465	    )
+   466	}
+   479	/// Mirror `installDraftKeymap`'s submit callback ordering exactly: editable
+   480	/// gate, empty-draft accelerated queue steering, pending-upload explanation,
+   481	/// then queue/steer delivery resolution. Empty ordinary drafts are submitted to
+   482	/// the input machine, whose frozen-slot rules reject them; the view must not
+   483	/// pre-decide that machine concern.
+   484	pub fn enter_submission_effect(
+   485	    facts: &InputBarFacts,
+   486	    decision: &InputBarDecision,
+   487	    accelerated: bool,
+   488	) -> EnterSubmissionEffect {
+   489	    if !decision.editable {
+   490	        return EnterSubmissionEffect::Ignore;
+   491	    }
+   492	    if accelerated && decision.can_steer_queue {
+   493	        return EnterSubmissionEffect::SteerQueue;
+   494	    }
+   495	    if facts.uploads_pending {
+   496	        return EnterSubmissionEffect::UploadsHeld;
+   497	    }
+   498	    EnterSubmissionEffect::Submit {
+   499	        mode: resolve_submit_mode(
+   500	            facts.busy_enter,
+   501	            facts.running,
+   502	            accelerated,
+   503	            decision.steering_available,
+   504	        ),
+   505	    }
+   506	}
+   620	        let can_submit = Rc::new(Cell::new(decision.editable));
+   621	        let enter_claimed = Rc::new(Cell::new(props.facts.enter_claimed));
+   622	        let menu_open = Rc::new(Cell::new(props.facts.command_menu_open));
+   623	        let editor = cx.new(|cx| {
+   624	            let mut input = ComposerInput::new(Draft::new(&props.facts.draft), "", cx);
+   625	            let submit_gate = Rc::clone(&can_submit);
+   626	            input.set_can_submit(move |_| submit_gate.get());
+   627	            let enter_gate = Rc::clone(&enter_claimed);
+   628	            input.set_enter_arbitration(move |_| enter_gate.get());
+   629	            let menu_gate = Rc::clone(&menu_open);
+   630	            input.set_menu_open(move |_| menu_gate.get());
+   631	            input
+   632	        });
+   633	        let subscription =
+   634	            cx.subscribe_in(&editor, window, |this, editor, event, _, cx| match event {
+   635	                ComposerInputEvent::DraftChanged => {
+   636	                    let text = editor.read(cx).draft().text().to_owned();
+   637	                    this.props.facts.draft = text.clone();
+   638	                    cx.emit(InputBarEvent::DraftChanged(text));
+   639	                    cx.notify();
+   640	                }
+   641	                ComposerInputEvent::Submit { modified } => {
+   642	                    let decision = derive_input_bar(&this.props.facts);
+   643	                    match enter_submission_effect(&this.props.facts, &decision, *modified) {
+   644	                        EnterSubmissionEffect::Ignore => {}
+   645	                        EnterSubmissionEffect::SteerQueue => cx.emit(InputBarEvent::SteerQueue),
+   646	                        EnterSubmissionEffect::UploadsHeld => cx.emit(InputBarEvent::UploadsHeld(
+   647	                            this.props.facts.uploads_held_text.clone(),
+   648	                        )),
+   649	                        EnterSubmissionEffect::Submit { mode } => {
+   650	                            let draft = editor.read(cx).draft().text().to_owned();
+   651	                            cx.emit(InputBarEvent::Submit {
+   652	                                draft,
+   653	                                mode,
+   654	                                source: SubmissionSource::Enter,
+   655	                            });
+   656	                        }
+   657	                    }
+   658	                }
+   659	                ComposerInputEvent::PasteImages(images) => {
+   660	                    cx.emit(InputBarEvent::PasteFiles(paste_image_files(images)));
+   661	                }
+   662	                ComposerInputEvent::CommandKey(key) => {
+   663	                    cx.emit(InputBarEvent::CommandMenuKey(key.clone()));
+   664	                }
+   665	                ComposerInputEvent::Escape(escape) => {
+  1000	            .group("composer-card")
+  1001	            .w_full()
+  1002	            .max_w(px(axis.composer_card_max_width))
+  1003	            .mx_auto()
+  1004	            .flex()
+  1005	            .flex_col()
+  1006	            .gap(px(composer_metrics::CARD_GAP))
+  1007	            .pt(px(composer_metrics::CARD_PADDING_TOP))
+  1008	            .rounded(px(composer_metrics::CARD_RADIUS))
+  1009	            .bg(palette.specific_input_major)
+  1010	            .shadow(cx.theme().elevation_soft(if decision.workspace_trigger {
+  1011	                dsh_ui_prelude::gpui::rgba(0x00000000)
+  1012	            } else {
+  1013	                palette.alias_border_l2
+  1014	            }))
+  1015	            .when(decision.workspace_trigger, |card| card.cursor_pointer())
+  1016	            .when(!decision.workspace_trigger, |card| {
+  1017	                card.on_mouse_down(
+  1018	                    dsh_ui_prelude::gpui::MouseButton::Left,
+  1019	                    cx.listener(|this, _, window, _cx| {
+  1020	                        if derive_input_bar(&this.props.facts).editable {
+  1021	                            window.focus(&this.editor.read(_cx).focus_handle(_cx));
+  1022	                        }
+  1023	                    }),
+  1024	                )
+  1025	            })
+  1026	            .when(decision.workspace_trigger, |card| {
+  1027	                card.on_click(cx.listener(|this, _, window, cx| {
+  1028	                    window.focus(&this.workspace_focus);
+  1029	                    cx.emit(InputBarEvent::RequestWorkspace);
+  1030	                }))
+  1031	            })
+  1032	            .when(decision.can_accept_drop, |card| {
+  1033	                card.on_drop(cx.listener(|_, paths: &ExternalPaths, _, cx| {
+  1034	                    cx.emit(InputBarEvent::ExternalFiles(paths.paths().to_vec()));
+  1035	                    cx.stop_propagation();
+  1036	                }))
+  1037	            });

@@ -1,0 +1,38 @@
+# relevant-file delta fleet44 candidate -> fleet45 candidate
+$ git diff --name-status 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- <relevant files>
+M	rust/apps/dsh-gpui/src/main.rs
+
+# diff summary
+ rust/apps/dsh-gpui/src/main.rs | 166 +++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 166 insertions(+)
+
+# blob ids at fleet45 (unchanged files are byte-identical to fleet44 except main.rs)
+rust/apps/dsh-gpui/src/remote.rs 5a11fb941f034f9fa87e35208d4d713f7d5a5153
+rust/apps/dsh-gpui/src/main.rs 2029d100da008ff61b9ecdc3b2544d224c0dc71d
+rust/apps/dsh-gpui/src/models_host.rs e432184340819b1a9d8a38834d44e3e407b97d49
+rust/crates/api/session-controller/src/units/u003/manager.rs 6af03d530d48981d6ece57955ade0fb78735581e
+rust/crates/api/session-controller/src/units/u003/assistant_stream.rs eab04e47b0b988bee5d0ac646cf7bac06313ec6f
+rust/crates/api/session-controller/src/units/u003/session.rs c93507d55db6eec0a4bfb27c36ff14e33c45407e
+rust/crates/api/session-controller/src/units/u003/wire.rs 7f1bf04310d91704ce51c099ceb47552e4901e93
+rust/crates/api/terminal-controller/src/units/u004c/model.rs 073f0c280bf262492e2cd76bd1ea643dec818540
+rust/crates/api/terminal-controller/src/units/u004b/terminal.rs 01fd3252defe2fdca6e7bf2ccd252658cb58f47d
+
+# main.rs delta is model-picker integration only; first/last hunks
+--- a/rust/apps/dsh-gpui/src/main.rs
++++ b/rust/apps/dsh-gpui/src/main.rs
+@@ -2,4 +2,5 @@
++mod model_picker;
+@@ -154,4 +155,8 @@ use dsh_client_ui_entry_customization::units::u139c::{
++use dsh_client_ui_model_selection::units::u142b::{
+@@ -349,4 +354,5 @@ use dsh_util_workspace_path::units::u076c::{FileAddress, file_address_for, parse
+@@ -4333,4 +4339,11 @@ struct HarnessShell {
+@@ -5743,4 +5756,10 @@ impl HarnessShell {
+@@ -5857,4 +5876,11 @@ impl HarnessShell {
+@@ -6122,4 +6148,5 @@ impl HarnessShell {
+@@ -6514,4 +6541,138 @@ impl HarnessShell {
++    fn model_current_selection(&self, cx: &App) -> Option<ModelSelection> {
++    fn project_model_picker(&mut self, locked: bool, cx: &mut Context<Self>) {
++    fn request_model_catalog(&mut self, cx: &mut Context<Self>) {
++    fn select_model(&mut self, selection: ModelSelection, cx: &mut Context<Self>) {
+@@ -18914,5 +19075,7 @@ impl HarnessShell {
+@@ -18996,4 +19159,7 @@ impl HarnessShell {

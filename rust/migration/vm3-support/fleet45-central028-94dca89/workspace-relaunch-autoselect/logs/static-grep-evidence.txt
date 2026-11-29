@@ -1,0 +1,23 @@
+$ git grep -n subagent_address 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:1668:    subagent_address: Option<api::SubagentAddress>,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:2090:        .subagent_address(session_id)
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:2165:                subagent_address: sessions.subagent_address(&session_id),
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:3071:    fn subagent_address(&self, session_id: &str) -> Option<SubagentSessionAddress> {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:3074:            .subagent_address(&api::SessionId::from(session_id))?;
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:21909:            subagent_address: None,
+
+$ git grep -n RestorationPlan/UiWorkspaceNavigator
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/workspace/navigation.rs:163:pub struct UiWorkspaceNavigator<B: SessionBackend> {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/workspace/navigation.rs:172:impl<B: SessionBackend> UiWorkspaceNavigator<B> {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/workspace/navigation.rs:331:    ) -> RestorationPlan {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/workspace/navigation.rs:333:            return RestorationPlan::RestoreSubagent(address.clone());
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/workspace/navigation.rs:348:                return RestorationPlan::RestoreSession(summary.id.clone());
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/workspace/navigation.rs:365:        RestorationPlan::ConnectWorkspace {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/workspace/navigation.rs:420:pub enum RestorationPlan {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/workspace/navigation.rs:495:            UiWorkspaceNavigator::<NoSessions>::reusable_blank(&workspace, &list, &[], None)
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/workspace/navigation.rs:500:            UiWorkspaceNavigator::<NoSessions>::reusable_blank(
+
+$ git grep -n active_session_blank 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:1710:    active_session_blank: Option<bool>,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:2141:        runtime.active_session_blank = if workspace_hint.is_some() {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:19290:                runtime_state.active_session_blank,

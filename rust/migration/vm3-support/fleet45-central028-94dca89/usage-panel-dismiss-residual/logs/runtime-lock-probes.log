@@ -1,0 +1,11 @@
+2026-11-29T06:04:03Z locked lane=prompt-error-cancel-surface pid=29045 acquired=2026-11-29T06:03:45Z
+2026-11-29T06:06:07Z locked lane=memory-payload-node-attribution pid=8597 acquired=2026-11-29T06:04:26Z
+2026-11-29T06:08:45Z locked lane=memory-base-light pid=13468 acquired=2026-11-29T06:06:38Z
+2026-11-29T06:10:03Z locked lane=sync-session-multiclient-residual pid=4795 acquired=2026-11-29T06:10:02Z
+2026-11-29T06:10:21Z locked lane=sync-session-multiclient-residual pid=4795 acquired=2026-11-29T06:10:02Z
+2026-11-29T06:11:36Z locked lane=right-sidebar-start-cards-residual pid=13688 acquired=2026-11-29T06:11:03Z
+2026-11-29T06:12:51Z locked lane=file-rwe-tools-residual pid=36768 acquired_at=2026-11-29T06:12:19Z
+2026-11-29T06:14:01Z locked lane=tool-rows-residual pid=36164 acquired=2026-11-29T06:12:59.135621Z
+2026-11-29T06:15:40Z locked lane=tool-rows-residual pid=36164 acquired=2026-11-29T06:12:59.135621Z
+2026-11-29T06:17:14Z locked lane=tool-rows-residual pid=36164 acquired=2026-11-29T06:12:59.135621Z
+2026-11-29T06:18:40Z locked lane=tool-rows-residual pid=36164 acquired=2026-11-29T06:12:59.135621Z

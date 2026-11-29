@@ -1,0 +1,11 @@
+{"action": "runtime_script_start", "utc": "2026-11-29T06:07:42.998391Z"}
+{"action": "binary_verified", "built_at": "2026-11-29T06:01:22.763363+00:00", "utc": "2026-11-29T06:07:43.056683Z"}
+{"action": "lock_busy", "owner": "lane=memory-base-light pid=13468 acquired=2026-11-29T06:06:38Z", "utc": "2026-11-29T06:07:43.056919Z"}
+{"action": "lock_busy", "owner": "lane=commands-catalog-residual pid=67323 acquired_at=2026-11-29T06:09:26Z", "utc": "2026-11-29T06:09:26.281798Z"}
+{"action": "lock_busy", "owner": "lane=composer-submit-draft-paste pid=95081 acquired=2026-11-29T06:09:30.099376Z", "utc": "2026-11-29T06:09:30.347178Z"}
+{"action": "lock_busy", "owner": "lane=workspace-relaunch-autoselect pid=4636 acquired=2026-11-29T06:09:44.365317Z", "utc": "2026-11-29T06:09:44.580653Z"}
+{"action": "lock_busy", "owner": "lane=sync-session-multiclient-residual pid=4795 acquired=2026-11-29T06:10:02Z", "utc": "2026-11-29T06:10:02.644649Z"}
+{"action": "lock_busy", "owner": "lane=right-sidebar-start-cards-residual pid=13688 acquired=2026-11-29T06:11:03Z", "utc": "2026-11-29T06:11:03.990337Z"}
+{"action": "lock_busy", "owner": "lane=settings-chat-effects-popovers pid=17447 acquired=2026-11-29T06:11:57Z", "utc": "2026-11-29T06:11:57.902325Z"}
+{"action": "lock_busy", "owner": "lane=file-rwe-tools-residual pid=36768 acquired_at=2026-11-29T06:12:19Z", "utc": "2026-11-29T06:12:19.078950Z"}
+{"action": "lock_busy", "owner": "lane=tool-rows-residual pid=36164 acquired=2026-11-29T06:12:59.135621Z", "utc": "2026-11-29T06:12:59.334604Z"}

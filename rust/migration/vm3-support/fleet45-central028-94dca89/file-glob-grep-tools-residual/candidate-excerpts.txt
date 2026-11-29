@@ -1,0 +1,736 @@
+--- node_worker tool capture 2228-2252
+  2228	    register(definition, options) {
+  2229	      if (!definition || typeof definition !== 'object') {
+  2230	        throw new TypeError('tools.register expects a tool definition object');
+  2231	      }
+  2232	      if (typeof definition.name !== 'string' || definition.name.length === 0) {
+  2233	        throw new TypeError('tools.register definition requires a name');
+  2234	      }
+  2235	      if (registrations.has(definition.name)) {
+  2236	        throw new Error(`tool "${definition.name}" is already registered (for a per-agent variant, register through that agent's \`agent.ctx\` instead)`);
+  2237	      }
+  2238	      const callbackId = `tool-cb-${nextCallbackId++}`;
+  2239	      toolCallbacks.set(callbackId, definition);
+  2240	      registrations.set(definition.name, { definition, callbackId });
+  2241	      const activation = currentActivation;
+  2242	      if (activation) {
+  2243	        activation.toolCaptures.push({
+  2244	          callbackId,
+  2245	          name: definition.name,
+  2246	          description: typeof definition.description === 'string' ? definition.description : '',
+  2247	          parameters: sanitizeJson(definition.parameters ?? {}),
+  2248	          outputSchema: sanitizeJson(definition.output?.schema ?? {}),
+  2249	          timeoutMs: typeof definition.timeoutMs === 'number' ? definition.timeoutMs : undefined,
+  2250	          deferLoading: definition.deferLoading === true ? true : undefined,
+  2251	          hasRender: typeof definition.output?.render === 'function',
+  2252	        });
+--- node_worker lifecycle/push/waterfall excerpts
+  1686	const serviceRegistry = Object.create(null);
+  1687	const serviceOwners = new Map();
+  1688	const pendingInjects = [];
+  1689	const lifecycleListeners = new Map();
+  1690	const CORDIS_ROOT_SYMBOL = Symbol.for('cordis.root');
+  1691	const CORDIS_ISOLATE_SYMBOL = Symbol.for('cordis.isolate');
+  1692	const CORDIS_INTERCEPT_SYMBOL = Symbol.for('cordis.intercept');
+  1693	const CORDIS_FILTER_SYMBOL = Symbol.for('cordis.filter');
+  1694	
+  1695	function isBailed(value) {
+  1696	  return value !== null && value !== false && value !== undefined;
+  1697	}
+  1698	
+  1699	function normalizeListenerOptions(options) {
+  1700	  if (options && typeof options === 'object') return options;
+  1701	  return { prepend: options };
+  1702	}
+  1703	
+  1704	function resolveEventDispatch(type, args) {
+  1705	  const thisArg = typeof args[0] === 'object' || typeof args[0] === 'function' ? args.shift() : null;
+  1706	  const name = args.shift();
+  1707	  if ((typeof name !== 'string' || !name.startsWith('internal/')) && lifecycleListeners.get('internal/dispatch')?.length) {
+  1708	    workerEvents.emit('internal/dispatch', type, name, args, thisArg);
+  1709	  }
+  1710	  const filter = thisArg?.[CORDIS_FILTER_SYMBOL];
+  1711	  const callbacks = [...(lifecycleListeners.get(name) ?? [])]
+  1712	    .filter((hook) => hook.global || !filter || filter.call(thisArg, hook.ctx))
+  1713	    .map((hook) => hook.callback);
+  1714	  return [thisArg, callbacks, name];
+  1715	}
+  1716	
+  1717	function registerEventListener(name, listener, options, ctx) {
+  1718	  if (typeof listener !== 'function') return () => false;
+  1719	  const normalized = normalizeListenerOptions(options);
+  1720	  const hook = { ctx, callback: listener, ...normalized };
+  1721	  const hooks = lifecycleListeners.get(name) ?? [];
+  1722	  if (!lifecycleListeners.has(name)) lifecycleListeners.set(name, hooks);
+  1723	  if (normalized.prepend) hooks.unshift(hook);
+  1724	  else hooks.push(hook);
+  1725	  return () => {
+  1726	    const current = lifecycleListeners.get(name);
+  1727	    if (!current) return false;
+  1728	    const index = current.indexOf(hook);
+  1729	    if (index < 0) return false;
+  1730	    current.splice(index, 1);
+  1731	    if (current.length === 0) lifecycleListeners.delete(name);
+  1732	    return true;
+  1733	  };
+  1734	}
+  2027	function applyPushEvent(event) {
+  2028	  if (!event || typeof event.name !== 'string') return;
+  2029	  if (event.name === 'agents/snapshot') applyAgentSnapshot(event.args);
+  2030	  else if (event.name === 'subagents/snapshot') applySubagentSnapshot(event.args);
+  2031	  else if (event.name === 'webUpgradeSocket') deliverUpgradeSocketEvent(event.args);
+  2032	}
+  4757	    emit(...args) {
+  4758	      workerEvents.emit(...args);
+  4759	      const name = typeof args[0] === 'object' || typeof args[0] === 'function' ? args[1] : args[0];
+  4760	      notifyHost(name, args.slice(typeof args[0] === 'object' || typeof args[0] === 'function' ? 2 : 1));
+  4761	    },
+  4762	    waterfall(...args) {
+  4763	      return workerEvents.waterfall(...args);
+  4764	    },
+--- node_worker projections 3952-4042
+  3952	function installBridgeProjections(scope, scopeServices) {
+  3953	  const names = scope?.serviceNames ?? [];
+  3954	  if (names.includes('tools') && serviceRegistry.tools === undefined) {
+  3955	    serviceRegistry.tools = makeToolsProjection();
+  3956	    serviceOwners.set('tools', 'bridge-projection');
+  3957	  }
+  3958	  if (names.includes('systemPrompt') && serviceRegistry.systemPrompt === undefined) {
+  3959	    serviceRegistry.systemPrompt = makeSystemPromptProjection();
+  3960	    serviceOwners.set('systemPrompt', 'bridge-projection');
+  3961	  }
+  3962	  if (names.includes('sessionProjections') && serviceRegistry.sessionProjections === undefined) {
+  3963	    serviceRegistry.sessionProjections = makeSessionProjectionsProjection();
+  3964	    serviceOwners.set('sessionProjections', 'bridge-projection');
+  3965	  }
+  3966	  if (names.includes('workingDirectory') && serviceRegistry.workingDirectory === undefined) {
+  3967	    serviceRegistry.workingDirectory = makeWorkingDirectoryProjection(scope);
+  3968	    serviceOwners.set('workingDirectory', 'bridge-projection');
+  3969	  }
+  3970	  if ((names.includes('connection') || names.includes('connection.authentication')) && serviceRegistry.connection === undefined) {
+  3971	    serviceRegistry.connection = makeConnectionProjection();
+  3972	    serviceOwners.set('connection', 'bridge-projection');
+  3973	  }
+  3974	  if (names.includes('connection.authentication') && serviceRegistry['connection.authentication'] === undefined) {
+  3975	    serviceRegistry['connection.authentication'] = {};
+  3976	    serviceOwners.set('connection.authentication', 'bridge-projection');
+  3977	  }
+  3978	  if (names.includes('webServer') && serviceRegistry.webServer === undefined) {
+  3979	    serviceRegistry.webServer = makeWebServerProjection(scope);
+  3980	    serviceOwners.set('webServer', 'bridge-projection');
+  3981	  }
+  3982	  if (names.includes('connection') && serviceRegistry.connection === undefined) {
+  3983	    serviceRegistry.connection = makeConnectionProjection();
+  3984	    serviceOwners.set('connection', 'bridge-projection');
+  3985	  }
+  3986	  if (names.includes('llm') && serviceRegistry.llm === undefined) {
+  3987	    serviceRegistry.llm = makeLlmProjection();
+  3988	    serviceOwners.set('llm', 'bridge-projection');
+  3989	  }
+  3990	  if (names.includes('approval') && serviceRegistry.approval === undefined) {
+  3991	    serviceRegistry.approval = makeApprovalProjection();
+  3992	    serviceOwners.set('approval', 'bridge-projection');
+  3993	  }
+  3994	  if (names.includes('loader') && serviceRegistry.loader === undefined) {
+  3995	    serviceRegistry.loader = getWorkerRootContext().loader;
+  3996	    serviceOwners.set('loader', 'bridge-projection');
+  3997	  }
+  3998	  if (names.includes('agents') && serviceRegistry.agents === undefined) {
+  3999	    serviceRegistry.agents = makeAgentsProjection();
+  4000	    serviceOwners.set('agents', 'bridge-projection');
+  4001	  }
+  4002	  if (names.includes('subagents') && serviceRegistry.subagents === undefined) {
+  4003	    serviceRegistry.subagents = makeSubagentsProjection();
+  4004	    serviceOwners.set('subagents', 'bridge-projection');
+  4005	  }
+  4006	  // Hydrate the agent/subagent mirror once per worker. Mutations arrive as
+  4007	  // host pushes afterwards; this pull covers everything admitted before the
+  4008	  // worker spawned.
+  4009	  if ((serviceRegistry.agents !== undefined || serviceRegistry.subagents !== undefined) && !mirrorHydrationRequested) {
+  4010	    mirrorHydrationRequested = true;
+  4011	    void hostServiceCall('mirror/snapshot', {}).then((snapshot) => {
+  4012	      if (snapshot && typeof snapshot === 'object') {
+  4013	        applyAgentSnapshot(snapshot.agents);
+  4014	        applySubagentSnapshot(snapshot.subagents);
+  4015	      }
+  4016	    }).catch(() => undefined);
+  4017	  }
+  4018	}
+  4019	
+  4020	let mirrorHydrationRequested = false;
+  4021	
+  4022	function makeContextView(scope, effectiveEnv) {
+  4023	  const { dshHomePath, dshPath } = makePathHelpers(scope, effectiveEnv);
+  4024	  const services = Object.assign(Object.create(null), scope?.services ?? {});
+  4025	  const serviceNames = new Set(scope?.serviceNames ?? []);
+  4026	  const ctxObj = Object.create(null);
+  4027	  ctxObj.dshHomePath = dshHomePath;
+  4028	  ctxObj.dshPath = dshPath;
+  4029	  ctxObj.baseUrl = bridgeLoaderBaseUrl;
+  4030	  const lookup = (name) => {
+  4031	    // A live worker provision always wins over the sanitized projection that
+  4032	    // may have crossed the native scope earlier. Generic bridge projections
+  4033	    // are only stand-ins for native services, though: when the native service
+  4034	    // itself was published as exact serializable data, that data remains the
+  4035	    // oracle value visible to loader expressions.
+  4036	    if (serviceRegistry[name] !== undefined && serviceOwners.get(name) !== 'bridge-projection') {
+  4037	      return serviceRegistry[name];
+  4038	    }
+  4039	    if (Object.prototype.hasOwnProperty.call(services, name)) return services[name];
+  4040	    if (serviceRegistry[name] !== undefined) return serviceRegistry[name];
+  4041	    if (serviceNames.has(name)) return {};
+  4042	    return undefined;
+--- js_bridge JsToolCapture
+   390	/// One tool registration captured from a JS plugin's `ctx.tools.register` call.
+   391	///
+   392	/// Function-valued facets (execute, render, presenters) stay live inside the
+   393	/// bridge backend under `callback_id`; every serialized facet is the exact
+   394	/// oracle `defineTool` projection (compiled JSON Schema parameters and output).
+   395	#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+   396	#[serde(rename_all = "camelCase")]
+   397	pub struct JsToolCapture {
+   398	    pub callback_id: String,
+   399	    pub name: String,
+   400	    pub description: String,
+   401	    pub parameters: Map<String, Value>,
+   402	    pub output_schema: Value,
+   403	    #[serde(default)]
+   404	    pub timeout_ms: Option<f64>,
+   405	    #[serde(default)]
+   406	    pub defer_loading: Option<bool>,
+   407	    #[serde(default)]
+   408	    pub has_render: bool,
+   409	}
+--- js_mirror private cwd + None facets
+    43	pub struct ToolRegistryMirror {
+    44	    registry: ToolRegistry,
+    45	    registrations: Mutex<Vec<ToolRegistration>>,
+    46	    working_directory: Arc<WorkingDirectoryService>,
+    47	}
+    48	
+    49	impl ToolRegistryMirror {
+    50	    pub fn new(registry: ToolRegistry) -> Arc<Self> {
+    51	        let launch_directory = std::env::current_dir()
+    52	            .expect("launch directory must resolve for the working-directory service")
+    53	            .to_string_lossy()
+    54	            .into_owned();
+    55	        let service_directory = launch_directory.clone();
+    56	        let working_directory = WorkingDirectoryService::new(
+    57	            Arc::new(HostFsFacade),
+    58	            WorkingDirectoryConfig {
+    59	                default_directory: Some(service_directory),
+    60	            },
+    61	            move || launch_directory,
+    62	            None,
+    63	        )
+    64	        .expect("absolute launch directory constructs the working-directory service");
+    65	        Arc::new(Self {
+    66	            registry,
+    67	            registrations: Mutex::new(Vec::new()),
+    68	            working_directory,
+    69	        })
+    70	    }
+    71	
+    72	    /// Number of live mirrored registrations, exposed for interop diagnostics.
+    73	    pub fn mirrored_count(&self) -> usize {
+    74	        self.registrations.lock().expect("mirror poisoned").len()
+    75	    }
+    76	}
+    77	
+    78	struct MirrorToolInvocationHost {
+    79	    working_directory: Arc<WorkingDirectoryService>,
+    80	    agent: Arc<dyn AgentFacade>,
+    81	}
+    82	
+    83	#[async_trait]
+    84	impl JsToolInvocationHost for MirrorToolInvocationHost {
+    85	    async fn invoke_service(
+    86	        &self,
+    87	        service: &str,
+    88	        method: &str,
+    89	        args: Value,
+    90	    ) -> Result<Value, String> {
+    91	        if service != "workingDirectory" {
+    92	            return Err(format!("unsupported native service projection {service}"));
+    93	        }
+    94	        match method {
+    95	            "ensure" => self
+    96	                .working_directory
+    97	                .ensure(self.agent.clone(), None)
+    98	                .await
+    99	                .map(Value::String)
+   100	                .map_err(|error| error.message),
+   101	            "set" => {
+   102	                let Some(path) = args.get("path").and_then(Value::as_str) else {
+   103	                    return Err("workingDirectory.set requires a string path".to_owned());
+   104	                };
+   105	                self.working_directory
+   106	                    .set(self.agent.clone(), path, None)
+   107	                    .await
+   108	                    .map(Value::String)
+   109	                    .map_err(|error| error.message)
+   110	            }
+   111	            _ => Err(format!(
+   112	                "unsupported workingDirectory method projection {method}"
+   113	            )),
+   114	        }
+   115	    }
+   273	        let definition = ToolDefinition {
+   274	            name: capture.name.clone(),
+   275	            description: capture.description.clone(),
+   276	            parameters: capture.parameters.clone(),
+   277	            defer_loading: capture.defer_loading,
+   278	            timeout_ms: capture.timeout_ms,
+   279	            output: ToolOutputDefinition {
+   280	                schema: capture.output_schema.clone(),
+   281	                render: Arc::new(render),
+   282	                presentation_meta: None,
+   283	            },
+   284	            execute: Arc::new(execute),
+   285	            project_content: None,
+   286	            finalize_content: None,
+   287	            is_concurrency_safe: None,
+   288	            present_call: None,
+   289	            present_result: None,
+   290	        };
+--- pipeline meta
+   899	    fn create_success_result(
+   900	        &self,
+   901	        exec: &ToolRunContext,
+   902	        tool: &ToolDefinition,
+   903	        value: Value,
+   904	    ) -> Result<ToolExecutionResult, HarnessError> {
+   905	        let violations = validate_json_schema_value(&tool.output.schema, &value, "value");
+   906	        if !violations.is_empty() {
+   907	            return Err(tool_output_error(&tool.name, &violations));
+   908	        }
+   909	        let content = (tool.output.render)(&exec.arguments, &value)
+   910	            .map_err(|error| projection_error(&tool.name, "render", error))?;
+   911	        let meta = match &tool.output.presentation_meta {
+   912	            Some(projector) => Some(
+   913	                projector(&exec.arguments, &value)
+   914	                    .map_err(|error| projection_error(&tool.name, "presentationMeta", error))?,
+   915	            ),
+   916	            None => None,
+   917	        };
+   918	        let mut result = ToolExecutionResult::success(value, content);
+   919	        result.meta = meta;
+   920	        if exec.concludes_turn() {
+   921	            result.concludes_turn = Some(true);
+   922	        }
+   923	        Ok(self.mark_canonical(exec, self.materialize_final_result(result)))
+--- boot admission/factories
+   446	    LegacyAdmission {
+   447	        name: "@deepseek-ai/dsh-tool-fs",
+   448	        reason: "first-party product compatibility admission pending native factory implementation",
+   449	    },
+   450	    LegacyAdmission {
+   451	        name: "@deepseek-ai/dsh-tool-fs-search",
+   452	        reason: "first-party product compatibility admission pending native factory implementation",
+   453	    },
+   454	    LegacyAdmission {
+    97	/// Register every factory shipped by the composition root. Registrations are
+    98	/// defaults so an embedding launcher can install a narrower test double first.
+    99	pub fn register_builtin_factories(registry: &mut Registry) {
+   100	    register_preset_declarations(registry);
+   101	    register_persistence_backends(registry);
+   102	    register_core_factories(registry);
+   103	    jobs_factories::register_jobs_factories(registry);
+   104	    register_host_factories(registry);
+   105	    dsh_bundle_acp_app::units::u103a::register_acp_startup(registry);
+   106	    dsh_bundle_sdk_app::units::u100b::register_sdk_app_startup(registry);
+   107	    dsh_bundle_web_app::units::u099c::register_web_startup(registry);
+   108	}
+--- native search algorithms/process
+   107	/// Build the exact fixed `rg --files` argv. Model-controlled values are argv
+   108	/// elements, never shell text; the search root follows `--`.
+   109	pub fn build_glob_command(input: &GlobInput) -> Vec<String> {
+   110	    let directories: Vec<&str> = input
+   111	        .pattern
+   112	        .split('/')
+   113	        .collect::<Vec<_>>()
+   114	        .split_at(input.pattern.split('/').count().saturating_sub(1))
+   115	        .0
+   116	        .to_vec();
+   117	    let mut pruning = Vec::new();
+   118	    if input.path.is_none()
+   119	        && !directories.is_empty()
+   120	        && directories.iter().all(|part| {
+   121	            !part.is_empty()
+   122	                && part
+   123	                    .chars()
+   124	                    .all(|ch| ch.is_alphanumeric() || matches!(ch, '_' | ' ' | '.' | '-'))
+   125	                && *part != "."
+   126	                && *part != ".."
+   127	                && !GLOB_VCS_EXCLUDES.contains(part)
+   128	        })
+   129	    {
+   130	        let mut unique = Vec::new();
+   201	/// Round-robin an over-cap result across distinct top-level entries. Every
+   202	/// entry receives one slot before any receives a second; group and item order
+   203	/// preserve ripgrep's modification-time ordering.
+   204	pub fn sample_across_top_level(paths: &[String], max_items: usize, root: &str) -> GlobSample {
+   205	    let mut groups: BTreeMap<String, Vec<String>> = BTreeMap::new();
+   206	    let mut order = Vec::new();
+   207	    for path in paths {
+   208	        let key = top_level_segment(&relative_to_search_root(path, root));
+   209	        if !groups.contains_key(&key) {
+   210	            order.push(key.clone());
+   211	        }
+   212	        groups.entry(key).or_default().push(path.clone());
+   213	    }
+   214	    let mut indices: BTreeMap<String, usize> = BTreeMap::new();
+   215	    let mut taken: Vec<(String, String)> = Vec::new();
+   216	    while taken.len() < max_items {
+   217	        let mut progressed = false;
+   218	        for key in &order {
+   219	            if taken.len() >= max_items {
+   220	                break;
+   221	            }
+   222	            let index = indices.get(key).copied().unwrap_or(0);
+   223	            if let Some(path) = groups[key].get(index) {
+   224	                taken.push((key.clone(), path.clone()));
+   225	                indices.insert(key.clone(), index + 1);
+   226	                progressed = true;
+   227	            }
+   228	        }
+   229	        if !progressed {
+   230	            break;
+   231	        }
+   232	    }
+   233	    let shown = taken
+   234	        .iter()
+   235	        .map(|(key, _)| key)
+   236	        .collect::<std::collections::BTreeSet<_>>()
+   237	        .len();
+   238	    GlobSample {
+   239	        items: taken.into_iter().map(|(_, path)| path).collect(),
+   240	        shown,
+   241	        total: groups.len(),
+   242	    }
+   243	}
+   385	fn parse_record(line: &str) -> SearchResult<Option<GrepMatch>> {
+   386	    let parsed: serde_json::Value =
+   387	        serde_json::from_str(line).map_err(|_| malformed_record("a line is not JSON"))?;
+   388	    if parsed.get("type").and_then(|value| value.as_str()) != Some("match") {
+   389	        return Ok(None);
+   390	    }
+   391	    let data = parsed
+   392	        .get("data")
+   393	        .filter(|value| value.is_object())
+   394	        .ok_or_else(|| malformed_record("a match record has no data"))?;
+   395	    let path = data
+   396	        .get("path")
+   397	        .and_then(|value| value.get("text"))
+   398	        .and_then(|value| value.as_str())
+   399	        .ok_or_else(|| malformed_record("a match record has no path text"))?;
+   400	    let line_number =
+   401	        data.get("line_number")
+   402	            .and_then(|value| value.as_u64())
+   403	            .ok_or_else(|| malformed_record("a match record has no line number"))? as usize;
+   599	/// Run ripgrep without a shell. `--no-config` prevents host configuration from
+   600	/// injecting preprocessors. Exit 0 means results; exit 1 means a successful
+   601	/// zero-result search. Oversized stdout is never parsed as a partial result.
+   602	pub fn run_ripgrep(
+   603	    tool: &str,
+   604	    argv: &[String],
+   605	    workdir: &Path,
+   606	    caps: SearchCaps,
+   607	) -> SearchResult<RipgrepRun> {
+   608	    let program = env::var_os("DSH_RG_PATH").unwrap_or_else(|| "rg".into());
+   609	    let output = Command::new(program)
+   610	        .arg("--no-config")
+   611	        .args(argv)
+   612	        .current_dir(workdir)
+   613	        .stdin(Stdio::null())
+   614	        .stdout(Stdio::piped())
+   615	        .stderr(Stdio::piped())
+   616	        .output()
+   617	        .map_err(|error| {
+   618	            SearchError::new(
+   619	                "SEARCH_FAILED",
+   620	                format!(
+   621	                    "{tool} could not start its search command (ripgrep launch failed): {error}"
+   622	                ),
+   623	            )
+   624	        })?;
+   625	    if output.stdout.len() > caps.raw_output_max_bytes {
+   626	        return Err(SearchError::new(
+   627	            "SEARCH_RAW_OUTPUT_OVERFLOW",
+   628	            format!(
+   629	                "{tool} produced {} bytes of raw output, over the {}-byte cap; narrow pattern, path, or include and retry",
+   630	                output.stdout.len(),
+   631	                caps.raw_output_max_bytes
+   632	            ),
+   633	        ));
+   634	    }
+   635	    let (stderr, _) = stderr_tail(&output.stderr, caps.stderr_max_bytes);
+   636	    let code = output.status.code();
+   637	    if code.is_none() {
+   638	        return Err(SearchError::new(
+   639	            "SEARCH_FAILED",
+   640	            format!("{tool} search command was killed by signal (unknown)"),
+   641	        ));
+   642	    }
+   643	    let code = code.unwrap();
+   644	    if code != 0 && code != 1 {
+   645	        return Err(classify_run_failure(tool, code, &stderr));
+   646	    }
+   647	    Ok(RipgrepRun {
+   648	        stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+   649	        no_matches: code == 1,
+   650	        workdir: workdir.to_path_buf(),
+   651	    })
+   652	}
+   660	pub fn execute_glob(
+   661	    input: &GlobInput,
+   662	    workdir: &Path,
+   663	    caps: SearchCaps,
+   664	) -> SearchResult<GlobValue> {
+   665	    let run = run_ripgrep("glob", &build_glob_command(input), workdir, caps)?;
+   666	    let root = input
+   667	        .path
+   668	        .as_deref()
+   669	        .map_or(".".into(), |path| to_workdir_relative(path, &run.workdir));
+   670	    if run.no_matches {
+   671	        return Ok(GlobValue {
+   672	            root,
+   673	            paths: vec![],
+   674	        });
+   675	    }
+   676	    Ok(GlobValue {
+   677	        root,
+   678	        paths: run
+   679	            .stdout
+   680	            .lines()
+   681	            .filter(|line| !line.is_empty())
+   682	            .map(|line| to_workdir_relative(line, &run.workdir))
+   683	            .collect(),
+   684	    })
+   685	}
+   686	
+   687	#[derive(Debug, Clone, PartialEq, Eq)]
+   688	pub struct GrepValue {
+   689	    pub matches: Vec<GrepMatch>,
+   690	}
+   691	
+   692	pub fn execute_grep(
+   693	    input: &GrepInput,
+   694	    workdir: &Path,
+   695	    caps: SearchCaps,
+   696	) -> SearchResult<GrepValue> {
+   697	    let run = run_ripgrep("grep", &build_grep_command(input), workdir, caps)?;
+   698	    if run.no_matches {
+   699	        return Ok(GrepValue { matches: vec![] });
+   700	    }
+   701	    Ok(GrepValue {
+   702	        matches: parse_grep_matches(&run.stdout)?
+   703	            .into_iter()
+   704	            .map(|mut found| {
+   705	                found.path = to_workdir_relative(&found.path, &run.workdir);
+   706	                found
+   707	            })
+   708	            .collect(),
+   709	    })
+--- GPUI search narrowing/render
+   460	/// Derive a settled root grep/glob card from persisted metadata.
+   461	pub fn search_card_model(block: &ToolCallBlock) -> Option<SearchCardModel> {
+   462	    if block.parent_call_id().is_some() {
+   463	        return None;
+   464	    }
+   465	    let result = block.result()?;
+   466	    if result.is_error {
+   467	        return None;
+   468	    }
+   469	    let tool = valid_search_call(block)?;
+   470	    let meta = result.meta.as_ref()?.as_object()?;
+   471	    let truncated = meta.get("truncated")?.as_bool()?;
+   472	    let total = meta.get("total")?.as_u64()? as usize;
+   473	    let recovery = if truncated {
+   474	        flatten_content(&result.content)
+   475	    } else {
+   476	        None
+   477	    };
+   478	    if tool == "grep" {
+   479	        if meta.get("shape").and_then(Value::as_str) != Some("matches") {
+   480	            return None;
+   481	        }
+   482	        let files = search_files(meta.get("files")?)?;
+   483	        return Some(SearchCardModel {
+   484	            recovery,
+   485	            card: SearchCardProps::Matches {
+   486	                files,
+   487	                truncated,
+   488	                total,
+   489	            },
+   490	        });
+   491	    }
+   492	    if meta.get("shape").and_then(Value::as_str) != Some("paths") {
+   493	        return None;
+   494	    }
+   495	    let paths = meta
+   496	        .get("paths")?
+   497	        .as_array()?
+   498	        .iter()
+   499	        .map(|path| path.as_str().map(ToOwned::to_owned))
+   500	        .collect::<Option<Vec<_>>>()?;
+   501	    Some(SearchCardModel {
+   502	        recovery,
+   503	        card: SearchCardProps::Paths {
+   504	            paths,
+   505	            truncated,
+   506	            total,
+   507	        },
+   508	    })
+   509	}
+   770	/// Render a grep/glob result card and its capped-search recovery footer.
+   771	pub fn search_card(model: &SearchCardModel, t: &TranslateFn<'_>, cx: &App) -> Div {
+   772	    let p = cx.theme().palette;
+   773	    let mut root = div().flex().flex_col();
+   774	    let mut card = div()
+   775	        .flex()
+   776	        .flex_col()
+   777	        .m(px(4.0))
+   778	        .ml(px(4.0))
+   779	        .border(px(0.5))
+   780	        .border_color(p.alias_border_l1)
+   781	        .rounded(px(radius::LG))
+   782	        .bg(p.alias_markdown_code_block)
+   783	        .overflow_hidden();
+   784	    match &model.card {
+   785	        SearchCardProps::Matches {
+   786	            files,
+   787	            truncated,
+   788	            total,
+   789	        } => {
+   790	            let mut body = div()
+   791	                .flex()
+   792	                .flex_col()
+   793	                .p(px(8.0))
+   794	                .max_h(px(260.0))
+   795	                .overflow_hidden();
+   796	            if files.is_empty() {
+   797	                body = body.child(label_text(
+   798	                    tr(t, "search.noResults"),
+   799	                    p.alias_label_tertiary,
+   800	                    12.0,
+   801	                ));
+   802	            }
+   803	            for file in files {
+   804	                body = body.child(
+   805	                    div()
+   806	                        .mt(px(4.0))
+   807	                        .text_size(px(12.0))
+   808	                        .font_weight(FontWeight::MEDIUM)
+   809	                        .text_color(p.alias_label_caption)
+   810	                        .child(SharedString::from(file.path.clone())),
+   811	                );
+   812	                for found in &file.matches {
+   813	                    body = body.child(
+   814	                        div()
+   815	                            .flex()
+   816	                            .gap(px(8.0))
+   817	                            .child(
+   818	                                div()
+   819	                                    .w(px(42.0))
+   820	                                    .text_right()
+   821	                                    .text_size(px(11.0))
+   822	                                    .font_family("monospace")
+   823	                                    .text_color(p.alias_label_caption)
+   824	                                    .child(SharedString::from(found.line_number.to_string())),
+   825	                            )
+   826	                            .child(
+   827	                                div()
+   828	                                    .flex_1()
+   829	                                    .text_size(px(12.0))
+   830	                                    .line_height(px(18.0))
+   831	                                    .font_family("monospace")
+   832	                                    .text_color(p.alias_label_secondary)
+   833	                                    .child(SharedString::from(found.line.clone())),
+   834	                            ),
+   835	                    );
+   836	                }
+   837	            }
+   838	            if *truncated {
+   839	                body = body.child(label_text(
+   840	                    trp(
+   841	                        t,
+   842	                        "search.matches.truncated",
+   843	                        &[
+   844	                            ("shown", files.len().to_string()),
+   845	                            ("total", total.to_string()),
+   846	                            ("files", files.len().to_string()),
+   847	                        ],
+   848	                    ),
+   849	                    p.alias_label_tertiary,
+   850	                    11.0,
+   851	                ));
+   852	            }
+   853	            card = card.child(body);
+   854	        }
+   855	        SearchCardProps::Paths {
+   856	            paths,
+   857	            truncated,
+   858	            total,
+   859	        } => {
+   860	            let mut body = div()
+   861	                .flex()
+   862	                .flex_col()
+   863	                .p(px(8.0))
+   864	                .max_h(px(260.0))
+   865	                .overflow_hidden();
+   866	            if paths.is_empty() {
+   867	                body = body.child(label_text(
+   868	                    tr(t, "search.noResults"),
+   869	                    p.alias_label_tertiary,
+   870	                    12.0,
+   871	                ));
+   872	            }
+   873	            for path in paths {
+   874	                body = body.child(
+   875	                    div()
+   876	                        .text_size(px(12.0))
+   877	                        .line_height(px(18.0))
+   878	                        .font_family("monospace")
+   879	                        .text_color(p.alias_label_secondary)
+   880	                        .child(SharedString::from(path.clone())),
+   881	                );
+   882	            }
+   883	            if *truncated {
+   884	                body = body.child(label_text(
+   885	                    trp(
+   886	                        t,
+   887	                        "search.paths.truncated",
+   888	                        &[
+   889	                            ("shown", paths.len().to_string()),
+   890	                            ("total", total.to_string()),
+   891	                        ],
+   892	                    ),
+   893	                    p.alias_label_tertiary,
+   894	                    11.0,
+   895	                ));
+   896	            }
+   897	            card = card.child(body);
+   898	        }
+   899	    }
+   900	    root = root.child(card);
+   901	    if let Some(recovery) = &model.recovery {
+   902	        root = root.child(
+   903	            div()
+   904	                .m(px(4.0))
+   905	                .ml(px(4.0))
+   906	                .text_size(px(12.0))
+   907	                .line_height(px(18.0))
+   908	                .text_color(p.alias_label_tertiary)
+   909	                .child(SharedString::from(recovery.clone())),
+   910	        );
+   911	    }
+   912	    root
+   913	}
+--- exact candidate grep: subprocess in js bridge
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/cordis/src/js_bridge/node_worker.rs:1://! Isolated Node.js subprocess backend for [`JsBridge`].
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/cordis/src/js_bridge/node_worker.rs:716:        "node-subprocess-v1"
+--- exact candidate grep: production on_access
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/session/working-directory/src/units/u030c/tests.rs:832:    let _dispose = fixture.service.on_access(std::sync::Arc::new(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/session/working-directory/src/units/u030c/tests.rs:862:        let _dispose = fixture.service.on_access(std::sync::Arc::new(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/session/working-directory/src/units/u030c/tests.rs:900:    let dispose = fixture.service.on_access(std::sync::Arc::new(

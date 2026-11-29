@@ -1,0 +1,107 @@
+{
+  "lane": "prompt-error-cancel-surface",
+  "status": "fail",
+  "central_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "validation_head": "94dca89161d346718661593dcac0d0b06be36273",
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "candidate_commit_timestamp": "2026-11-28T21:51:08-08:00",
+  "integration_central_commit": "028c2cb85",
+  "generated_at": "2026-11-29T06:11:15.662769Z",
+  "oracle": {
+    "repository": "/Users/devin/repos/deepseek-harness",
+    "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "references": [
+      "packages/api/session-controller/src/client/sessions/session.ts:378-388",
+      "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:71",
+      "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:123-141",
+      "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:437-447",
+      "packages/client/ui-conversation/src/client/apply.ts:262-265",
+      "packages/client/ui-primitives/src/Toast.tsx:7-20,46-60,75-100",
+      "packages/api/session-controller/tests/session.client.spec.ts:918,1151,1312",
+      "packages/client/ui-conversation/tests/input-bar.client.spec.tsx:2123-2134"
+    ]
+  },
+  "static": {
+    "result": "fail",
+    "fleet44_classification": "residual",
+    "exact_source_method": "git show/git grep at 94dca89161d346718661593dcac0d0b06be36273 only",
+    "key_findings": [
+      "rust/crates/api/session-controller/src/units/u003/session.rs:608-632 stores prompt_error op=Stop on cancel business failure (pass)",
+      "zero hits for prompt_error/PromptError/promptError under rust/apps at candidate",
+      "rust/apps/dsh-gpui/src/main.rs:19048-19049 hardcodes notice/toast to None",
+      "rust/apps/dsh-gpui/src/main.rs:13521-13530 writes cancel failure to runtime.error",
+      "rust/apps/dsh-gpui/src/main.rs:19945-19950 appends runtime.error as transcript Row::Error",
+      "rust/crates/api/session-controller/src/units/u003/wire.rs:126-129 Display formats code: message instead of oracle message (code)",
+      "rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:57-125 is present but has no app caller",
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:874-891 renders facts.toast only as a static row, with no timer/fade/dismiss logic in that file (latent mismatch)"
+    ],
+    "fleet44_diff": "main.rs gained 166 unrelated lines; focused diff for toast: None, cancel failure runtime.error assignment, and Row::Error routing is empty; session.rs and prompt_error.rs unchanged"
+  },
+  "runtime": {
+    "manifest_path": "/Users/devin/dsh-fleet45-runtime/build-manifest.json",
+    "manifest_candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+    "manifest_built_at": "2026-11-29T06:01:22.763363+00:00",
+    "binary_sha256_verified": true,
+    "dsh_gpui_sha256": "5311fb821a3df62232ba7e1f7a9a9fd6367cd1ceb189e460af456ce3c76c9c8f",
+    "dsh_sha256": "e3ab2e75bf9c8fe9a5e3835c134476f0238ec1ceb3d524620738c95bd363f73e",
+    "launched": false,
+    "launch_time": "",
+    "screenshot_times": {},
+    "lock": "never acquired for measurement; non-stealing atomic-mkdir waiter ran 2026-11-29T06:07:15Z-06:10:04Z while active fleet lanes held the lock; waiter terminated before acquisition; no active lock stolen",
+    "result": "not run due serialized runtime contention; not needed for verdict because exact-source routing is direct and a true reproduction requires forcing backend cancel RPC failure",
+    "process_cleanup": "no app process launched; waiter terminated; no lane temp profile remains"
+  },
+  "defect_count": 1,
+  "defects": [
+    {
+      "id": "PE-CANCEL-1",
+      "severity": "major",
+      "classification": "residual",
+      "fleet44_overlap": [
+        "prompt-error-cancel-surface/PE-CANCEL-1"
+      ],
+      "title": "promptError composer surface is unwired and cancel failures are misrouted to transcript rows",
+      "rust_evidence": [
+        "rust/crates/api/session-controller/src/units/u003/session.rs:608-632 stores prompt_error op Stop (partial pass)",
+        "zero hits for prompt_error/PromptError/promptError under rust/apps at 94dca89161d346718661593dcac0d0b06be36273",
+        "rust/apps/dsh-gpui/src/main.rs:19048-19049 hardcodes notice/toast to None",
+        "rust/apps/dsh-gpui/src/main.rs:13521-13530 writes cancel failure to runtime.error",
+        "rust/apps/dsh-gpui/src/main.rs:19945-19950 appends runtime.error as transcript Row::Error",
+        "rust/crates/api/session-controller/src/units/u003/wire.rs:126-129 formats Display as code: message rather than oracle message (code)",
+        "rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:57-125 is present but has no app caller"
+      ],
+      "oracle_evidence": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:71 reads promptError",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:123-141 announces transient toast copy message (code)",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:437-447 renders keyed Toast",
+        "packages/client/ui-primitives/src/Toast.tsx:7-20,46-60 implements 3s hold + 1s fade + onDone",
+        "packages/client/ui-conversation/src/client/apply.ts:262-265 treats promptError as the stop failure surface"
+      ],
+      "reproduction": "Force session/cancel or subagents/interruptByUser to return a business failure and invoke Stop during a running turn. Oracle: transient composer toast `<message> (<code>)`, no transcript error row. Candidate: composer toast can never appear because InputBarFacts.toast is hardcoded None and prompt_error is unread; failure is written to runtime.error and rendered as a transcript Row::Error.",
+      "runtime_evidence": "No runtime reproduction; exact-source path is direct. Runtime was not launched because the serialized lock remained owned by other active lanes."
+    }
+  ],
+  "pass_fail_matrix": "pass-fail-matrix.json",
+  "artifacts": [
+    "result.json",
+    "evidence.md",
+    "commands.log",
+    "pass-fail-matrix.json",
+    "excerpts/rust-candidate.txt",
+    "excerpts/oracle.txt",
+    "logs/static-grep.log",
+    "logs/binary-verification.json",
+    "logs/build-manifest.snapshot.json",
+    "logs/runtime-lock.log",
+    "runtime/timestamps.log",
+    "runtime/runner.stdout.log",
+    "runtime/runner.stderr.log",
+    "runtime/runner.exitcode",
+    "run-runtime-smoke.sh",
+    "ui-driver.swift",
+    "window-info.swift"
+  ],
+  "summary": "Residual fleet44 defect: object-layer cancel failure correctly records promptError op=stop, but GPUI never consumes promptError, hardcodes composer toast to None, and routes cancel failure text into runtime.error rendered as a permanent transcript Row::Error. The relevant routing is unchanged at the exact fleet45 candidate. Fresh binary hashes matched the exact candidate manifest, but no runtime app was launched because the serialized lock stayed occupied by other active lanes; the fail verdict rests on decisive exact-source routing evidence.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/prompt-error-cancel-surface",
+  "binary_built_at": ""
+}

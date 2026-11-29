@@ -1,0 +1,59 @@
+--- rust/crates/client/ui-permission-presets/src/units/u147b/view.rs 389,446p
+   389	        let trigger_glyph = permission_glyph(
+   390	            &current.value,
+   391	            PermissionGlyphSurface::Trigger,
+   392	            16.,
+   393	            p.alias_label_secondary.into(),
+   394	        );
+   395	        let has_trigger_glyph = trigger_glyph.is_some();
+   396	        let compact = matches!(self.surface, Surface::Session { compact: true, .. });
+   397	        let trigger = if matches!(self.surface, Surface::Settings { .. }) {
+   398	            // Settings `.selector` pill: taller module-platform control with
+   399	            // symmetric padding and no permission glyph.
+   400	            div()
+   401	                .flex()
+   402	                .h(px(36.))
+   403	                .min_w_0()
+   404	                .items_center()
+   405	                .gap(px(12.))
+   406	                .px(px(14.))
+   407	                .rounded(px(12.))
+   408	                .bg(p.alias_bg_module_platform)
+   409	                .text_size(px(14.))
+   410	                .line_height(px(22.))
+   411	                .text_color(p.alias_label_primary)
+   412	                .child(truncated(self.label(current)))
+   413	                .child(icon("chevron-down-outline").size(14.))
+   414	        } else {
+   415	            div()
+   416	                .flex()
+   417	                .h(px(28.))
+   418	                .max_w(px(220.))
+   419	                .min_w_0()
+   420	                .items_center()
+   421	                .gap(px(4.))
+   422	                .pl(px(12.))
+   423	                .pr(px(4.))
+   424	                .rounded(px(8.))
+   425	                .text_size(px(13.))
+   426	                .line_height(px(20.))
+   427	                .font_weight(FontWeight::MEDIUM)
+   428	                .text_color(p.alias_label_secondary)
+   429	                .children(trigger_glyph)
+   430	                .when(!has_trigger_glyph || !compact, |row| {
+   431	                    row.child(truncated(self.label(current)))
+   432	                })
+   433	                .child(div().text_color(p.alias_label_caption).child({
+   434	                    let chevron = svg()
+   435	                        .path(icon_asset_path("chevron-down-outline", IconWeight::Regular))
+   436	                        .size(px(14.))
+   437	                        .text_color(p.alias_label_caption);
+   438	                    if self.open {
+   439	                        chevron.with_transformation(Transformation::rotate(radians(
+   440	                            180f32.to_radians(),
+   441	                        )))
+   442	                    } else {
+   443	                        chevron
+   444	                    }
+   445	                }))
+   446	        };

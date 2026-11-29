@@ -1,0 +1,51 @@
+# negative grep evidence at exact candidate 94dca89161d346718661593dcac0d0b06be36273
+$ git grep -n -E "(self\\.failed)|self\\.failed\\(" 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/remote.rs
+(no matches)
+
+$ git grep -n -F "$events/result" 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src
+(no matches)
+
+$ git grep -n -F "waterfall" 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src
+(no matches)
+
+$ git grep -n -F "revision" 94dca89161d346718661593dcac0d0b06be36273 -- rust/crates/api/session-controller/src/units/u003/assistant_stream.rs
+(no matches)
+
+$ git grep -n -F "llm/models-updated" 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src
+(no matches)
+
+$ git grep -n "parse_remote_event\\|RemoteEventDownlink\\|interaction::" 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src
+(no matches)
+
+# positive stored-field/control greps
+$ git grep -n "failed" 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/remote.rs | sed -n 1,20p
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs:45:        format!("Host transport failed: {error}"),
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs:129:                    "Host unary {endpoint} failed with HTTP {}",
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs:562:    workspace_transport_failure(format!("Host transport failed: {error}"))
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs:641:                            Err(_) => workspace_transport_failure("Remote workspace stream failed"),
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs:676:    failed: StreamFailureListener,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs:687:        failed: StreamFailureListener,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs:694:            failed,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs:837:                                failure("gateway/internal", "Remote stream failed")
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs:954:        failed: StreamFailureListener,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs:956:        NativeSessionEventStream::new(self.client.clone(), address, publish, failed)
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs:1094:            .map_err(|error| format!("gateway/internal: Remote stream request failed: {error}"))?;
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs:1098:                format!("gateway/carrier-lost: Remote stream connect failed: {error}")
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs:1121:                "gateway/carrier-lost: Remote stream open failed: {error}"
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs:1139:                        let _ = output.send(Err(format!("gateway/carrier-lost: Remote stream read failed: {error}"))).await;
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs:1170:                                let _ = output.send(Err(format!("gateway/result-invalid: Remote stream item failed to decode: {error}"))).await;
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs:1178:                        let text = error.get("message").and_then(Value::as_str).unwrap_or("Remote stream failed");
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs:1192:                                let _ = output.send(Err(format!("gateway/input-invalid: Remote uplink item failed to encode: {error}"))).await;
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs:1198:                            let _ = output.send(Err(format!("gateway/carrier-lost: Remote uplink write failed: {error}"))).await;
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs:1510:                        | "failed"
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs:1957:                            failure("gateway/internal", "Remote control stream failed")
+
+# u002 transport is present but not integrated into the GPUI session event path
+$ git grep -n "translate_follow" 94dca89161d346718661593dcac0d0b06be36273 -- rust
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/api/session-controller/src/units/u002/transport.rs:215:    pub fn translate_follow(
+
+$ git grep -n "NativeSessionEventStreamFactory" 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/remote.rs
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs:939:pub struct NativeSessionEventStreamFactory {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs:943:impl NativeSessionEventStreamFactory {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs:949:impl SessionEventStreamFactory for NativeSessionEventStreamFactory {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs:1999:        event_streams: Arc::new(NativeSessionEventStreamFactory::new(client)),

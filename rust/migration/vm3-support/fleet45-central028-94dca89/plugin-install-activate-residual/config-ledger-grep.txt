@@ -1,0 +1,38 @@
+485:            ledger: ConfigLedger::default(),
+553:        self.rebuild_official_items();
+567:        self.rebuild_official_items();
+777:    fn rebuild_official_items(&mut self) {
+826:        self.ledger.items = items.into_iter().map(|(_, item)| item).collect();
+1406:    /// Render the four official plugin configuration cards through the same
+1409:    fn render_config_slots(&self, window: &mut Window, cx: &mut Context<Self>) -> SlotContent {
+1417:        for item in &self.ledger.items {
+2165:        let slots = self.render_config_slots(window, cx);
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-manager/src/units/u151a/page_model.rs:158:pub fn parts_summary(rows: &[PackageRow], t: &Translate<'_>) -> String {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-manager/src/units/u151a/page_model.rs:330:    pub rows: Vec<PluginRowRef>,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-manager/src/units/u151a/page_model.rs:351:        rows: pkg.rows.iter().map(row_ref).collect(),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-manager/src/units/u151a/page_model.rs:483:pub fn filter_rows<'a>(rows: &'a [PackageRow], query: &str) -> Vec<&'a PackageRow> {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-manager/src/units/u151a/page_model.rs:494:    'rows: for (index, row) in rows.iter().enumerate() {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-manager/src/units/u151a/page_model.rs:1065:            rows: vec![row("row", enabled)],
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-manager/src/units/u151a/page_view.rs:89:    pub detail_sections: HashMap<String, Vec<AnyElement>>,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-manager/src/units/u151a/page_view.rs:91:    pub settings_sections: HashMap<String, Vec<AnyElement>>,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-manager/src/units/u151a/page_view.rs:1172:    rows: &[PackageRow],
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-manager/src/units/u151b/logic.rs:11:use dsh_util_official_bundles::units::u072b::{EXTENSION_BUNDLES, HIDDEN_BUNDLES, MORE_BUNDLES};
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-manager/src/units/u151b/logic.rs:104:pub fn parts_summary(rows: &[PackageRow], t: &Translate<'_>) -> String {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-manager/src/units/u151b/logic.rs:557:/// Both lists read one order over the eligible bundles: the main list holds
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-manager/src/units/u151b/logic/tests.rs:45:        rows: vec![],
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:588:    rows: &[PackageRow],
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:934:    sections: &[SettingsSectionItem],
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:2520:                    && dsh_util_official_bundles::units::u072b::MORE_BUNDLES
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:2782:        let sections: Vec<SettingsSectionItem> = if configured {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-manager/src/units/u153a/config_ledger.rs:46:pub struct ConfigLedger {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-manager/src/units/u153a/config_ledger.rs:48:    pub bundles: HashSet<String>,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-manager/src/units/u153a/config_ledger.rs:49:    pub rows: HashSet<String>,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-manager/src/units/u153a/config_ledger.rs:50:    pub sections: Vec<SettingsSectionItem>,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-manager/src/units/u153a/config_ledger.rs:61:pub struct ConfigLedgerSource {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-manager/src/units/u153a/config_ledger.rs:95:            bundles: keys(bundles),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-manager/src/units/u153a/config_ledger.rs:96:            rows: keys(rows),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-manager/src/units/u153a/config_ledger.rs:97:            sections: sections
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-manager/src/units/u153b/protocol.rs:163:    pub rows: Vec<R>,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-manager/src/units/u153b/tests.rs:359:        rows: Vec::new(),
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-manager/src/units/u153b/wire.rs:332:    rows: Vec<WireBundleRow>,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-plugin-manager/src/units/u153c/slots.rs:58:    pub rows: Vec<PluginRow>,

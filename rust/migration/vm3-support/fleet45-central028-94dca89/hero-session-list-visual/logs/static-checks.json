@@ -1,0 +1,23 @@
+{
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "generated_at": "2026-11-29T06:04:45Z",
+  "mechanical_observations": {
+    "actions_hidden_then_visibility_only": true,
+    "archive_pin_action_size_14": true,
+    "ellipsis_context_trigger_size": 1451,
+    "flat_render_loop_suppression_present": false,
+    "gpui_lock_version_0_2_2": true,
+    "hero_helper_accepts_agent_preset_and_min_width_zero": true,
+    "hero_row_has_workspace_chip": true,
+    "integrated_hero_row_closes_before_agent_preset": 19716,
+    "integrated_hero_row_min_width_zero_present": false,
+    "paint_inset_modeled_as_focus_ring_width": true,
+    "radius_md_value": true,
+    "resting_passive_pin_size": true,
+    "resting_uses_compact_timestamp": true,
+    "running_marker_loading_outline_size_10": true,
+    "session_radius_md": true,
+    "session_row_margin_top_every_row": 1322,
+    "workspace_triangle_size": 2028
+  }
+}

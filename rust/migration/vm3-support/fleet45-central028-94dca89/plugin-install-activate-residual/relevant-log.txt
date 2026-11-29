@@ -1,0 +1,2 @@
+79dd3032d fix: match plugin oracle failure and artwork
+d1362bb9c wire native composer model picker and plugin ids

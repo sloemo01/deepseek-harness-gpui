@@ -1,0 +1,126 @@
+   120	        }
+   121	    }
+   122	
+   123	    fn run(&self, input: Value, context: &ToolContext) -> Result<Value, ToolError> {
+   124	        context.check_cancelled()?;
+   125	        match self.operation {
+   126	            Operation::Read(caps) => {
+   127	                let args: ReadArgs = parse(input)?;
+   128	                let offset = positive(args.offset, 1, "offset")?;
+   129	                let limit = positive(args.limit, caps.limit, "limit")?;
+   130	                if limit > caps.limit {
+   131	                    return Err(ToolError::invalid_args(format!(
+   132	                        "limit must be less than or equal to {}",
+   133	                        caps.limit
+   134	                    )));
+   135	                }
+   136	                let target = self.target(&context.cwd, &args.file_path)?;
+   137	                let Some(info) = self.provider.stat(&target)? else {
+   138	                    self.observe(&target, None);
+   139	                    return Err(FsError::at(
+   140	                        FsErrorCode::NotFound,
+   141	                        "read",
+   142	                        &target.display_path,
+   143	                        "not found",
+   144	                    )
+   145	                    .into());
+   146	                };
+   147	                if info.kind != EntryKind::File {
+   148	                    return Err(FsError::at(
+   149	                        FsErrorCode::NotRegularFile,
+   150	                        "read",
+   151	                        &target.display_path,
+   152	                        "not a regular file",
+   153	                    )
+   154	                    .into());
+   155	                }
+   156	                let data = self.provider.read_bytes(&target, caps.max_file_bytes)?;
+   157	                let result = window::build(&data, &target, offset, limit, caps, context)?;
+   158	                self.observe(&target, Some(info.version));
+   159	                serde_json::to_value(result).map_err(|error| {
+   160	                    ToolError::new("ToolError", "TOOL_RESULT_INVALID", error.to_string())
+   161	                })
+   162	            }
+   163	            Operation::Write => {
+   164	                let args: WriteArgs = parse(input)?;
+   165	                let target = self.target(&context.cwd, &args.file_path)?;
+   166	                let guard = match &self.observations {
+   167	                    ObservationPolicy::Disabled => None,
+   168	                    ObservationPolicy::Agentless => Some(WriteGuard::CreateIfAbsent),
+   169	                    ObservationPolicy::Session(observations) => {
+   170	                        Some(observations.write_intent(&target))
+   171	                    }
+   172	                };
+   173	                let intent = guard.as_ref().map(|guard| match guard {
+   174	                    WriteGuard::CreateIfAbsent => WriteIntent::CreateIfAbsent,
+   175	                    WriteGuard::ReplaceIfVersion(version) => WriteIntent::ReplaceIfVersion(version),
+   176	                });
+   177	                context.check_cancelled()?;
+   178	                let outcome = self
+   179	                    .provider
+   180	                    .write_text(&target, &args.content, intent)
+   181	                    .map_err(|error| remediated(error, &target.display_path))?;
+   182	                self.observe(&target, Some(outcome.version));
+   183	                Ok(
+   184	                    json!({"path":display_path(&target.key), "operation": if outcome.created { "create" } else { "update" },
+   185	                    "before":outcome.before, "after":outcome.after}),
+   186	                )
+   187	            }
+   188	            Operation::Edit => {
+   189	                let args: EditArgs = parse(input)?;
+   190	                if args.old_string.is_empty() {
+   191	                    return Err(ToolError::invalid_args(
+   192	                        "old_string must be a non-empty string",
+   193	                    ));
+   194	                }
+   195	                if args.old_string == args.new_string {
+   196	                    return Err(ToolError::invalid_args(
+   197	                        "old_string and new_string must differ",
+   198	                    ));
+   199	                }
+   200	                let target = self.target(&context.cwd, &args.file_path)?;
+   201	                let guard = match &self.observations {
+   202	                    ObservationPolicy::Disabled => None,
+   203	                    ObservationPolicy::Agentless => {
+   204	                        return Err(remediated(
+   205	                            FsError::new(FsErrorCode::NotObserved, "no session"),
+   206	                            &target.display_path,
+   207	                        ));
+   208	                    }
+   209	                    ObservationPolicy::Session(observations) => Some(
+   210	                        observations
+   211	                            .edit_intent(&target)
+   212	                            .map_err(|error| remediated(error, &target.display_path))?,
+   213	                    ),
+   214	                };
+   215	                context.check_cancelled()?;
+   216	                let outcome = self
+   217	                    .provider
+   218	                    .edit_text(
+   219	                        &target,
+   220	                        EditRequest {
+   221	                            old: &args.old_string,
+   222	                            new: &args.new_string,
+   223	                            replace_all: args.replace_all,
+   224	                        },
+   225	                        guard.as_ref(),
+   226	                    )
+   227	                    .map_err(|error| remediated(error, &target.display_path))?;
+   228	                self.observe(&target, Some(outcome.version));
+   229	                Ok(
+   230	                    json!({"path":display_path(&target.key), "before":outcome.before, "after":outcome.after}),
+   231	                )
+   232	            }
+   233	        }
+   234	    }
+   235	}
+   236	
+   237	fn display_path(path: &Path) -> String {
+   238	    path.to_string_lossy().into_owned()
+   239	}
+   240	
+   241	#[async_trait]
+   242	impl Tool for FsTool {
+   243	    fn schema(&self) -> ToolSchema {
+   244	        let field = |description| json!({"type":"string", "description":description});
+   245	        let (name, description, properties, required) = match self.operation {

@@ -1,0 +1,23 @@
+    50	export function Modal({
+    51	  open, onClose, title, closeLabel, description, children, footer, className, contentClassName,
+    52	  onKeyDownCapture, headless = false, backdropBlur = true, shortcutModal, tone,
+    53	}: ModalProps) {
+    54	  const dialog = useRef<HTMLDivElement>(null)
+    55	  useModalLayer(dialog, open, onClose)
+    56	
+    57	  if (!open) return null
+    58	
+    59	  return createPortal((
+    60	    <div className={css.root} role="presentation" onKeyDownCapture={onKeyDownCapture}>
+    61	      <div className={css.mask} style={backdropBlur ? undefined : { backdropFilter: 'none' }} aria-hidden="true" onClick={onClose} />
+    62	      <div
+    63	        ref={dialog}
+    64	        tabIndex={-1}
+    65	        data-shortcut-modal={shortcutModal}
+    66	        className={clsx(css.dialog, !headless && tone === 'warning' && css.warning, className)}
+    67	        role="dialog"
+    68	        aria-modal="true"
+    69	        aria-label={title}
+    70	      >
+    71	        {headless
+    72	          ? children

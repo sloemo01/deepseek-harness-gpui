@@ -1,0 +1,2 @@
+wait_begin=2026-11-29T06:08:38Z pid=87999
+wait_abandoned=2026-11-29T06:17:01Z pid=87999 reason=continued-lock-contention; no dsh/dsh-gpui process was launched by this lane; no lock was stolen or removed

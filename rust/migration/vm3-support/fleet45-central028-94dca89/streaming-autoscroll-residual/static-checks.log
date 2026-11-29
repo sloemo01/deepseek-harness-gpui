@@ -1,0 +1,26 @@
+cd /Users/devin/repos/deepseek-harness-gpui
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs | grep -nE 'ChatChrome|following_tail|ChatReading|ScrollFollow|decide_content_scroll|render_chat|FOLLOW_THRESHOLD|returnToBottom|follow_tail'
+--- streaming renderer consumers in production source ---
+git grep -n 'StreamingMarkdownRenderer' 94dca89161d346718661593dcac0d0b06be36273 -- 'rust/**/*.rs'
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:1058:pub struct StreamingMarkdownRenderer {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:1067:impl StreamingMarkdownRenderer {
+--- relevant file diffs fleet44 candidate -> fleet45 candidate ---
+git diff --name-status 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- relevant paths
+--- main.rs relevant diff lines ---
+@@ -1,6 +1,7 @@
+@@ -153,6 +154,10 @@ use dsh_client_ui_entry_customization::units::u139c::{
+@@ -348,6 +353,7 @@ use dsh_ui_prelude::{
+@@ -4332,6 +4338,13 @@ struct HarnessShell {
+@@ -5742,6 +5755,12 @@ impl HarnessShell {
+@@ -5856,6 +5875,13 @@ impl HarnessShell {
+@@ -6121,6 +6147,7 @@ impl HarnessShell {
+@@ -6513,6 +6540,140 @@ impl HarnessShell {
+@@ -18913,7 +19074,9 @@ impl HarnessShell {
+@@ -18995,6 +19158,9 @@ impl HarnessShell {
+--- gpui dependency selection ---
+454:gpui = "0.2.2"
+7999:name = "gpui"
+8000-version = "0.2.2"
+8001-source = "registry+https://github.com/rust-lang/crates.io-index"
+8002-checksum = "979b45cfa6ec723b6f42330915a1b3769b930d02b2d505f9697f8ca602bee707"
+--- browser.rs fleet44/fleet45 diff ---

@@ -1,0 +1,215 @@
+{
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "method": "exact candidate source through git show; pattern checks are corroborating evidence, with full excerpts in candidate-source-excerpts.txt/oracle-source-excerpts.txt",
+  "checks": [
+    {
+      "id": "D1.row_reasoning_running_field_absent",
+      "status": "fail",
+      "evidence": "Row::Reasoning contains only seq/text/language; no running bit",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs": [
+          92,
+          96
+        ],
+        "running_token_present": false
+      }
+    },
+    {
+      "id": "D1.browser_projection_drops_status",
+      "status": "fail",
+      "evidence": "BrowserAssistantBlock::Reasoning projection does not consult row.status",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs": [
+          555,
+          560
+        ],
+        "row_status_present": false
+      }
+    },
+    {
+      "id": "D1.renderer_hardcodes_running_false",
+      "status": "fail",
+      "evidence": "reasoning_row_model(text, false, open, true) is hard-coded",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs": [
+          1629
+        ]
+      }
+    },
+    {
+      "id": "D2.collapsed_rows_use_static_think_icon",
+      "status": "fail",
+      "evidence": "collapsed Think rows select think-outline rather than oracle idle/hover chevron-down pair",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs": [
+          170,
+          174
+        ],
+        "chevron_down_occurrences": []
+      }
+    },
+    {
+      "id": "D2.expanded_body_metrics_not_delta_aware",
+      "status": "fail",
+      "evidence": "expanded body remains pl 22, text 13, line-height 20 without font-delta arithmetic",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs": [
+          222,
+          230
+        ],
+        "delta_in_body": false
+      }
+    },
+    {
+      "id": "D2_D9.shimmer_is_opacity_pulse",
+      "status": "fail",
+      "evidence": "text_shimmer overlays duplicate text and animates opacity(delta); no translated opposed sweep/highlight masks",
+      "lines": {
+        "rust/crates/client/ui-primitives/src/units/u131b/controls.rs": [
+          554
+        ],
+        "translate_occurrences": []
+      }
+    },
+    {
+      "id": "D3.no_nested_disclosure_reset_generation",
+      "status": "fail",
+      "evidence": "process_open_rows stores reasoning:<seq> manually toggled state and no disclosureReset equivalent exists",
+      "lines": {
+        "rust/apps/dsh-gpui/src/main.rs": [
+          20032
+        ],
+        "disclosure_reset_occurrences": []
+      }
+    },
+    {
+      "id": "D4.no_terminal_reason_always_open_exception",
+      "status": "fail",
+      "evidence": "the process-row retain closure has no Aborted/Interrupted/Error or always_open exception",
+      "lines": {
+        "rust/apps/dsh-gpui/src/main.rs": [
+          19768,
+          19793
+        ],
+        "terminal_tokens_present": {
+          "Aborted": false,
+          "Interrupted": false,
+          "Error": false,
+          "always_open": false,
+          "end_reason": false
+        }
+      }
+    },
+    {
+      "id": "D4.footer_suppression_uses_localized_label_strings",
+      "status": "fail",
+      "evidence": "replacement_status compares localized labels rather than typed end reason",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs": [
+          2046,
+          2048
+        ]
+      }
+    },
+    {
+      "id": "D8.presentation_policy_not_consumed_by_pipeline",
+      "status": "fail",
+      "evidence": "transcriptView/collapseTiming/foldedReplies are absent from the flat transcript filter/open-state pipeline; settings only mirror rows",
+      "lines": {
+        "rust/apps/dsh-gpui/src/main.rs": {
+          "settings_rows": [
+            7280,
+            7299,
+            7409,
+            7431
+          ],
+          "pipeline": [
+            19730,
+            20080
+          ]
+        },
+        "pipeline_preference_tokens": {
+          "transcriptView": false,
+          "collapseTiming": false,
+          "foldedReplies": false,
+          "answerStep": false,
+          "presentationPolicy": false
+        }
+      }
+    },
+    {
+      "id": "D5.running_label_lacks_tabular_numeric_shaping",
+      "status": "fail",
+      "evidence": "running label concatenates duration fragments into a plain string passed to text_shimmer; tnum shaping exists only in closed footer styled text",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u126a/running.rs": [
+          17,
+          25,
+          100
+        ],
+        "tnum_occurrences": []
+      }
+    },
+    {
+      "id": "D5.running_divider_unconditional",
+      "status": "fail",
+      "evidence": "running divider child is painted unconditionally; oracle opacity depends on preceding visible row kind",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u126a/running.rs": [
+          83,
+          90
+        ]
+      }
+    },
+    {
+      "id": "D6.no_paused_input_or_connection_freeze",
+      "status": "fail",
+      "evidence": "running status API and GPUI row construction have no paused input; Utc::now is injected each render/clock tick",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u126a/running.rs": [
+          45,
+          65
+        ],
+        "paused_in_signature": false,
+        "rust/apps/dsh-gpui/src/main.rs": {
+          "clock": [
+            19328,
+            19345
+          ],
+          "utc_now_injection": [
+            19810
+          ]
+        }
+      }
+    },
+    {
+      "id": "D7.whale_apng_passed_to_single_frame_png_path",
+      "status": "fail",
+      "evidence": "candidate passes APNG directly to gpui::img; gpui 0.2.2 expands frames only for GIF/WebP and PNG falls through to one frame",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u126a/running.rs": [
+          28,
+          39
+        ],
+        "external_gpui": "src/elements/img.rs:634-689"
+      }
+    },
+    {
+      "id": "D9.footer_chrome_transition_absent",
+      "status": "fail",
+      "evidence": "footer rotation and hover color are immediate GPUI state/style changes; no 100ms transition equivalent",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs": [
+          2063,
+          2110
+        ]
+      }
+    }
+  ],
+  "fleet44_relevant_file_diff": {
+    "ui_thinking_running_files_changed": false,
+    "main_rs_changed": "+166 lines, model picker/composer slot additions only; no thinking/running transcript hunk",
+    "evidence": "fleet44-to-candidate-diff.txt and main-diff-fleet44-to-candidate.diff"
+  }
+}

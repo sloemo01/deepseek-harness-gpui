@@ -1,0 +1,124 @@
+{
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "fleet44_commit": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "fleet44_to_candidate_relevant_diff_stat": " rust/apps/dsh-gpui/src/main.rs | 166 +++++++++++++++++++++++++++++++++++++++++\n 1 file changed, 166 insertions(+)\n",
+  "compact": {
+    "catalog_registration_lines": [
+      770
+    ],
+    "handler_match_has_compact_arm": false,
+    "unsupported_fallback_lines": [
+      739
+    ],
+    "unsupported_message_lines": [
+      58
+    ],
+    "ported_execute_compact_lines": [
+      297
+    ],
+    "production_compact_usage_grep": [
+      "94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u117a/assembler.rs:13:    AssistantBlock, AssistantTiming, CommandCompaction, CommandOutcome, CompactionProgress,",
+      "94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u117a/assembler.rs:725:            Box::new(CommandCompaction {",
+      "94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/conversation/assembler.rs:13:    AssistantBlock, AssistantTiming, CommandCompaction, CommandOutcome, CompactionProgress,",
+      "94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/conversation/assembler.rs:701:            Box::new(CommandCompaction {",
+      "94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/conversation/records.rs:246:pub struct CommandCompaction {",
+      "94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-core/src/conversation/records.rs:321:        compaction: Option<Box<CommandCompaction>>,",
+      "94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:297:pub async fn execute_compact(",
+      "94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:385:/// the cordis effect's LIFO teardown: [`CommandCompact::shutdown`] first",
+      "94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:388:pub struct CommandCompact {",
+      "94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:392:impl CommandCompact {",
+      "94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:429:) -> Result<CommandCompact, anyhow::Error> {",
+      "94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:445:            let result = execute_compact(compaction.as_ref(), invocation).await;",
+      "94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:475:    Ok(CommandCompact { active })",
+      "94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:549:        let result = execute_compact(&seam, invocation(\"  now\", CancellationToken::new()))",
+      "94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:563:        let result = execute_compact(&seam, invocation(\"   \", CancellationToken::new()))",
+      "94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:578:        let result = execute_compact(&seam, invocation(\"\", CancellationToken::new()))",
+      "94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:620:            let result = execute_compact(&seam, invocation(\"\", CancellationToken::new()))",
+      "94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:651:        let result = execute_compact(&PanicSeam, invocation(\"\", signal))",
+      "94dca89161d346718661593dcac0d0b06be36273:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:678:        let error = execute_compact(&PanicSeam, invocation(\"\", CancellationToken::new()))"
+    ]
+  },
+  "feedback": {
+    "production_append_feedback_kind_lines": [
+      730
+    ],
+    "production_hardcoded_anonymous_lines": [
+      722
+    ],
+    "production_source_event_seq_lines": [
+      734
+    ],
+    "unit_execute_lines": [
+      89
+    ]
+  },
+  "unmatched": {
+    "session_command_bool_lines": [
+      651
+    ],
+    "detached_execute_command_line_lines": [
+      12420
+    ],
+    "detached_only_error_handling_lines": [
+      12433
+    ],
+    "typed_bare_noinput_call_lines": [
+      4897
+    ],
+    "menu_noinput_call_lines": [
+      12534
+    ],
+    "correct_helper_lines": [
+      408
+    ],
+    "admit_outcome_production_use_grep": [
+      "94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-commands/src/units/u144b/surface.rs:408:pub fn admit_outcome(",
+      "94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-commands/src/units/u144b/surface.rs:768:            admit_outcome(\"/missing\", None, 0).0,",
+      "94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-commands/src/units/u144b/surface.rs:772:            admit_outcome(\"/compact\", Some(&error), 0).0,",
+      "94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-commands/src/units/u144b/surface.rs:776:            admit_outcome(\"/compact\", Some(&error), 2).0,",
+      "94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-commands/src/units/u144b/surface.rs:784:            admit_outcome(\"/export\", Some(&success), 1),"
+    ]
+  },
+  "export": {
+    "requested_constant_lines": [
+      40,
+      605
+    ],
+    "args_error_constant_lines": [
+      41,
+      610
+    ],
+    "handler_export_arm_lines": [
+      602
+    ],
+    "command_executed_production_grep": [
+      "94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-commands/src/units/u144b/surface.rs:407:/// `command/executed` acknowledgment payload when the outcome was admitted."
+    ],
+    "session_menu_write_json_lines": [
+      20343,
+      20344
+    ],
+    "session_menu_write_call_lines": [
+      20345
+    ],
+    "rust_download_controller_use_grep": [
+      "94dca89161d346718661593dcac0d0b06be36273:rust/crates/extensions/cordis-client-runner/src/units/u092/data/slot-catalog.json:4759:        \"session-log-export SessionLogDownloadDialog id 'session-log-download'\""
+    ]
+  },
+  "archive": {
+    "hardcoded_v2_lines": [
+      7
+    ],
+    "write_zip_lines": [
+      250
+    ],
+    "entries_fn_lines": [
+      309
+    ],
+    "zip_route_use_grep": [
+      "94dca89161d346718661593dcac0d0b06be36273:rust/crates/session-query/session-log-export/src/units/u030b/archive.rs:309:pub fn session_log_zip_entries(",
+      "94dca89161d346718661593dcac0d0b06be36273:rust/crates/session-query/session-log-export/src/units/u030b/routes.rs:10:pub fn markdown_route_response(markdown: Option<String>) -> ExportHttpResponse {",
+      "94dca89161d346718661593dcac0d0b06be36273:rust/crates/session-query/session-log-export/src/units/u030b/routes.rs:26:pub fn zip_route_response("
+    ]
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "generated_at": "2026-11-29T06:06:43Z",
+  "candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "runtime_status": "completed: Start screenshot at 2026-11-29T06:11:54Z confirmed exactly 3 cards in order Workspace files, New terminal, More tools; no Browser; ⌥⌘P chip visible",
+  "rows": [
+    {
+      "surface": "Start tab guide exists",
+      "oracle": "fixed guide kind / Start tab",
+      "candidate": "guide composition present",
+      "status": "pass",
+      "evidence": "candidate main.rs:16182-16617"
+    },
+    {
+      "surface": "guide entry registry order",
+      "oracle": "sort(order): files 10, terminal 20, browser 30; More follows entries",
+      "candidate": "hardcoded files then terminal then More; no browser guide-entry id",
+      "status": "fail",
+      "defect": "D1-browser-card-missing",
+      "evidence": "oracle definition.tsx:31-38; terminal index.ts:74; browser definition.tsx:22-25; candidate main.rs:16404,16462,16494"
+    },
+    {
+      "surface": "Workspace files title/description",
+      "oracle": "Workspace files / Browse files in this session's workspace",
+      "candidate": "same oracle copy accessed through files_copy guide.title/guide.description",
+      "status": "pass",
+      "evidence": "candidate main.rs:16446,16454; oracle locales"
+    },
+    {
+      "surface": "Browser title/description card",
+      "oracle": "Browser / Browse web pages, order 30",
+      "candidate": "absent entirely",
+      "status": "fail",
+      "defect": "D1-browser-card-missing",
+      "evidence": "oracle browser locales/definition; candidate browser_guide_card_present=false"
+    },
+    {
+      "surface": "New terminal title/description",
+      "oracle": "New terminal / description, order 20, ctrl-backquote",
+      "candidate": "terminal card hardcoded with terminal_copy and ctrl/backquote chips",
+      "status": "pass",
+      "evidence": "candidate main.rs:16462-16490; oracle index.ts:55-74"
+    },
+    {
+      "surface": "More tools card position/content",
+      "oracle": "More tools follows all guide entries",
+      "candidate": "More tools follows terminal because browser is absent; menu structure present",
+      "status": "fail",
+      "defect": "D1-browser-card-missing",
+      "evidence": "candidate main.rs:16494-16613; oracle GuideBody.tsx:161-173"
+    },
+    {
+      "surface": "card geometry",
+      "oracle": "380px width, max-width 100%, min-height 56px, padding 14px 20px, gap 14px, radius xl, 0.5px border, 26px icon",
+      "candidate": "same numeric GPUI geometry",
+      "status": "pass",
+      "evidence": "oracle GuideBody.module.css:41-84; candidate main.rs:16404-16419,16462-16478,16494-16510"
+    },
+    {
+      "surface": "hero and guide column geometry",
+      "oracle": "56px hero, margin-bottom 16px, column gap 14px, padding 14px 24px, overflow-y auto, trailing 10% collapsible lift",
+      "candidate": "same numeric GPUI geometry",
+      "status": "pass",
+      "evidence": "oracle GuideBody.module.css:4-39; candidate main.rs:16182-16204,16613-16621"
+    },
+    {
+      "surface": "overflow centering safety",
+      "oracle": "justify-content: safe center",
+      "candidate": "plain GPUI .justify_center()",
+      "status": "fail",
+      "defect": "D3-unsafe-overflow-centering",
+      "evidence": "oracle GuideBody.module.css:16; candidate main.rs:16187"
+    },
+    {
+      "surface": "Workspace files shortcut chip",
+      "oracle": "live shortcut catalog; desktop macOS default primary KeyP = ⌘P",
+      "candidate": "hardcoded ⌥⌘P / Ctrl+Alt+P; actual rust binding secondary-shift-f",
+      "status": "fail",
+      "defect": "D2-shortcut-chip-hardcoded-web-binding",
+      "evidence": "oracle files index.ts:131-139; candidate main.rs:16393-16397,16457,21138,21159"
+    },
+    {
+      "surface": "opening existing page from guide",
+      "oracle": "openTab(replaceTab) then guide close always",
+      "candidate": "open_dock_page early-returns for existing tab without closing guide",
+      "status": "fail",
+      "defect": "D4-existing-files-page-leaves-guide-open",
+      "evidence": "oracle GuideBody.tsx:138-142; candidate main.rs:13902-13935"
+    }
+  ],
+  "result": "fail"
+}

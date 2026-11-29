@@ -1,0 +1,141 @@
+ 21310	                                        );
+ 21311	                                        // Startup restoration is arbitration over two asynchronous
+ 21312	                                        // baselines. Like the oracle's watchNavigation reconcile, no
+ 21313	                                        // fixed grace interval may substitute for readiness: a relaunch
+ 21314	                                        // whose Workspace frame arrives later still restores the real
+ 21315	                                        // registry instead of manufacturing an ungrouped Session.
+ 21316	                                        let mut workspace_startup_invalidations = workspaces.invalidations();
+ 21317	                                        let (session_startup_tx, mut session_startup_invalidations) =
+ 21318	                                            tokio::sync::watch::channel(0_u64);
+ 21319	                                        let startup_session_list_subscription = sessions.subscribe_list(Arc::new(move || {
+ 21320	                                            session_startup_tx.send_modify(|revision| {
+ 21321	                                                *revision = revision.wrapping_add(1);
+ 21322	                                            });
+ 21323	                                        }));
+ 21324	                                        loop {
+ 21325	                                            let workspace_ready = matches!(
+ 21326	                                                workspaces.snapshot().phase,
+ 21327	                                                WorkspaceListPhase::Ready
+ 21328	                                            );
+ 21329	                                            let sessions_ready = matches!(
+ 21330	                                                sessions.list_snapshot().phase,
+ 21331	                                                api::SessionListPhase::Ready
+ 21332	                                            );
+ 21333	                                            if workspace_ready && sessions_ready {
+ 21334	                                                break;
+ 21335	                                            }
+ 21336	                                            tokio::select! {
+ 21337	                                                changed = workspace_startup_invalidations.changed() => {
+ 21338	                                                    if changed.is_err() { break }
+ 21339	                                                }
+ 21340	                                                changed = session_startup_invalidations.changed() => {
+ 21341	                                                    if changed.is_err() { break }
+ 21342	                                                }
+ 21343	                                                // The poll is only a missed-notification backstop; it
+ 21344	                                                // never makes an unready projection eligible.
+ 21345	                                                _ = tokio::time::sleep(std::time::Duration::from_millis(250)) => {}
+ 21346	                                            }
+ 21347	                                        }
+ 21348	                                        drop(startup_session_list_subscription);
+ 21349	                                        let mut snapshot = workspaces.snapshot();
+ 21350	                                        let session_list = sessions.list_snapshot();
+ 21351	                                        let saved_selection = startup_saved_selection(
+ 21352	                                            &main_selection.get_snapshot(),
+ 21353	                                            &snapshot,
+ 21354	                                            &session_list,
+ 21355	                                        );
+ 21356	                                        let (id, hint) = if let Some(saved) = saved_selection {
+ 21357	                                            match saved {
+ 21358	                                                StartupSavedSelection::Session(session_id) => {
+ 21359	                                                    let hint = hint_for_workspace_session(
+ 21360	                                                        &snapshot,
+ 21361	                                                        &session_list,
+ 21362	                                                        &session_id,
+ 21363	                                                    );
+ 21364	                                                    (session_id, hint)
+ 21365	                                                }
+ 21366	                                                StartupSavedSelection::WorkspaceBlank {
+ 21367	                                                    workspace_id,
+ 21368	                                                    session_id,
+ 21369	                                                } => {
+ 21370	                                                    let hint = restore_workspace_blank_session(
+ 21371	                                                        sessions.clone(),
+ 21372	                                                        workspaces.clone(),
+ 21373	                                                        workspace_id,
+ 21374	                                                        session_id,
+ 21375	                                                    )
+ 21376	                                                    .await?;
+ 21377	                                                    (hint.session_id.clone(), Some(hint))
+ 21378	                                                }
+ 21379	                                            }
+ 21380	                                        } else {
+ 21381	                                            if snapshot.items.is_empty() && session_list.ids.is_empty() {
+ 21382	                                                let initialized = workspaces.initialize_default(None).await;
+ 21383	                                                if let workspace_api::RemoteResult::Err(error) = initialized {
+ 21384	                                                    Err(format!("{}: {}", error.code, error.message))?
+ 21385	                                                }
+ 21386	                                                snapshot = workspaces.snapshot();
+ 21387	                                            }
+ 21388	                                            let target = recent_workspace_id(&snapshot.items, &session_list);
+ 21389	                                            if let Some(target) = target {
+ 21390	                                                let hint = connect_workspace_session(
+ 21391	                                                    sessions.clone(),
+ 21392	                                                    workspaces.clone(),
+ 21393	                                                    target,
+ 21394	                                                    None,
+ 21395	                                                )
+ 21396	                                                .await?;
+ 21397	                                                (hint.session_id.clone(), Some(hint))
+ 21398	                                            } else {
+ 21399	                                                let cwd = std::env::current_dir()
+ 21400	                                                    .ok()
+ 21401	                                                    .map(|path| path.display().to_string());
+ 21402	                                                let id = sessions
+ 21403	                                                    .create(api::SessionCreateRequest {
+ 21404	                                                        workspace_id: None,
+ 21405	                                                        cwd,
+ 21406	                                                        session_id: None,
+ 21407	                                                        agent_preset: None,
+ 21408	                                                    })
+ 21409	                                                    .await
+ 21410	                                                    .map_err(|error| error.to_string())?;
+ 21411	                                                (id, None)
+ 21412	                                            }
+ 21413	                                        };
+ 21414	                                        Ok::<_, String>((
+ 21415	                                            sessions,
+ 21416	                                            workspaces,
+ 21417	                                            follow,
+ 21418	                                            session_control,
+ 21419	                                            workspace_subscription,
+ 21420	                                            id,
+ 21421	                                            terminals,
+ 21422	                                            client,
+ 21423	                                            hint,
+ 21424	                                            tokio::runtime::Handle::current(),
+ 21425	                                        ))
+ 21426	                                    }
+ 21427	                                    .await;
+ 21428	                                    let _ = tx.send(result);
+ 21429	                                });
+ 21430	                            }
+ 21431	                        }
+ 21432	                        workspace_changed = workspace_changed_rx.recv() => {
+ 21433	                            if workspace_changed.is_some() {
+ 21434	                                let _ = runtime.update(cx, |_, cx| cx.notify());
+ 21435	                            }
+ 21436	                        }
+ 21437	                        created = created_rx.recv() => {
+ 21438	                            let Some(result) = created else { break };
+ 21439	                            match result {
+ 21440	                                Ok((
+ 21441	                                    sessions,
+ 21442	                                    workspaces,
+ 21443	                                    follow,
+ 21444	                                    session_control,
+ 21445	                                    workspace_subscription,
+ 21446	                                    id,
+ 21447	                                    terminals,
+ 21448	                                    client,
+ 21449	                                    hint,
+ 21450	                                    host_runtime,

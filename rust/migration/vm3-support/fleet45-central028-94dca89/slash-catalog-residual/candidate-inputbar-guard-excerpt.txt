@@ -1,0 +1,177 @@
+    35	
+    36	/// Composer bar presentation variant.
+    37	pub type InputBarVariant = ConversationPresentation;
+    38	
+    39	/// Reactive facts projected by the owner. They intentionally mirror the
+    40	/// useInput/useSession/useProjection reads in `InputBar.tsx`; all branching is
+    41	/// pure and testable through [`derive_input_bar`].
+    42	#[derive(Clone, Debug, Default)]
+    43	pub struct InputBarFacts {
+    44	    pub live_input: bool,
+    45	    pub live_keyboard: bool,
+    46	    pub live_actions: bool,
+    47	    pub draft: String,
+    48	    pub draft_rev: u64,
+    49	    pub attachment_count: usize,
+    50	    pub queue_len: usize,
+    51	    pub phase: InputPhase,
+    52	    pub claim: Option<CommandClaim>,
+    53	    pub inert: bool,
+    54	    pub blocked: bool,
+    55	    pub removed: bool,
+    56	    pub running: bool,
+    57	    pub retryable_failure: bool,
+    58	    /// Whether the owner can execute the retry continuation. The oracle tests
+    59	    /// `retry !== undefined`; retryable failure alone does not offer Continue.
+    60	    pub retry_available: bool,
+    61	    pub pending_human_input: bool,
+    62	    pub history_open: bool,
+    63	    pub submission_pending: bool,
+    64	    pub subagent: bool,
+    65	    pub continuable_subagent: bool,
+    66	    pub plan_active: bool,
+    67	    pub has_goal: bool,
+    68	    pub command_menu_open: bool,
+    69	    /// Live result of the trigger/menu arbitration for Enter. The owner computes
+    70	    /// highlight-sensitive arbitration; the native input consumes Enter when set.
+    71	    pub enter_claimed: bool,
+    72	    pub busy_enter: InputSubmitMode,
+    73	    pub workspace_trigger_available: bool,
+    74	    pub workspace_picker_open: bool,
+    75	    pub prompt_denied: bool,
+    76	    pub cancel_denied: bool,
+    77	    pub upload_denied: bool,
+    78	    /// Whether the owner has an add-files operation. The oracle includes
+    79	    /// `addFiles !== undefined` in the drop gate; capability denial alone is
+    80	    /// not enough to accept files.
+    81	    pub file_intake_available: bool,
+    82	    pub uploads_pending: bool,
+    83	    /// Exact localized explanation shown when Enter is held by pending uploads.
+    84	    pub uploads_held_text: SharedString,
+    85	    pub notice: Option<(NoticeKind, SharedString, u64)>,
+    86	    pub toast: Option<(SharedString, u64)>,
+    87	    pub owner_placeholder: Option<SharedString>,
+    88	    pub session_present: bool,
+    89	    pub column_width: f32,
+    90	    pub user_width: Option<f32>,
+    91	    pub activity_expanded: bool,
+    92	    /// Canonical `contextPressure` projection consumed by the oracle meter.
+    93	    pub context_pressure: Option<crate::units::u117c::ContextPressureProjection>,
+    94	    /// Canonical `contextBreakdown` projection consumed by the oracle meter.
+    95	    pub context_breakdown: Option<crate::units::u117c::ContextBreakdown>,
+    96	}
+    97	
+    98	/// Notice level of the input machine.
+    99	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+   100	pub enum NoticeKind {
+   101	    Info,
+   102	    Error,
+   103	}
+   104	
+   105	/// Pure branch result of `InputBar.tsx`.
+   106	#[derive(Clone, Debug, PartialEq)]
+   107	pub struct InputBarDecision {
+   108	    pub live: bool,
+   109	    pub empty: bool,
+   110	    pub disabled: bool,
+   111	    pub locked: bool,
+   112	    pub model_seat_locked: bool,
+   113	    pub machine_busy: bool,
+   114	    pub sending: bool,
+   115	    pub workspace_trigger: bool,
+   116	    pub editor_disabled: bool,
+   117	    pub editable: bool,
+   118	    pub steering_available: bool,
+   119	    pub can_steer_queue: bool,
+   120	    pub primary_stops: bool,
+   121	    pub primary_retries: bool,
+   122	    pub primary_disabled: bool,
+   123	    pub interruptible: bool,
+   124	    pub primary_submit_mode: InputSubmitMode,
+   125	    pub plain_message_draft: bool,
+   126	    pub primary_label_key: &'static str,
+   127	    pub show_primary: bool,
+   128	    pub can_accept_drop: bool,
+   129	}
+   130	
+   131	impl Default for InputBarDecision {
+   132	    fn default() -> Self {
+   133	        derive_input_bar(&InputBarFacts::default())
+   134	    }
+   135	}
+   136	
+   137	/// Submission-policy function from `input/submission-policy.ts`.
+   138	pub fn resolve_submit_mode(
+   139	    preferred: InputSubmitMode,
+   140	    running: bool,
+   141	    accelerated: bool,
+   142	    steering_available: bool,
+   143	) -> InputSubmitMode {
+   144	    if !running || !steering_available {
+   145	        return InputSubmitMode::Queue;
+   146	    }
+   147	    if !accelerated {
+   148	        return preferred;
+   149	    }
+   150	    match preferred {
+   151	        InputSubmitMode::Queue => InputSubmitMode::Steer,
+   152	        InputSubmitMode::Steer => InputSubmitMode::Queue,
+   153	    }
+   154	}
+   155	
+   156	/// Derive every boolean branch and primary-button mode exactly as the TSX does.
+   157	pub fn derive_input_bar(facts: &InputBarFacts) -> InputBarDecision {
+   158	    let live = facts.live_input && facts.live_keyboard && facts.live_actions;
+   159	    let empty = facts.draft.trim().is_empty() && facts.attachment_count == 0;
+   160	    let disabled = facts.removed || facts.inert || !live || facts.blocked;
+   161	    let locked = disabled;
+   162	    let model_seat_locked = facts.removed || facts.inert || !live;
+   163	    let machine_busy = matches!(
+   164	        facts.phase,
+   165	        InputPhase::Adjudicating | InputPhase::Submitting | InputPhase::Sending
+   166	    );
+   167	    let sending = facts.phase == InputPhase::Sending;
+   168	    let workspace_trigger = facts.inert && !facts.removed && facts.workspace_trigger_available;
+   169	    let editor_disabled = facts.removed || (locked && !workspace_trigger);
+   170	    let editable = live && !locked && !machine_busy;
+   171	    let steering_available = !facts.subagent || facts.continuable_subagent;
+   172	    let can_steer_queue = !locked
+   173	        && !machine_busy
+   174	        && !facts.command_menu_open
+   175	        && empty
+   176	        && facts.running
+   177	        && steering_available
+   178	        && facts.queue_len > 0;
+   179	    let primary_stops = facts.running && !facts.subagent && !sending && (empty || facts.blocked);
+   180	    let primary_retries = !facts.running
+   181	        && !facts.subagent
+   182	        && empty
+   183	        && facts.retryable_failure
+   184	        && facts.retry_available
+   185	        && !facts.pending_human_input
+   885	                    .bg(palette.alias_state_error_secondary)
+   886	                    .text_size(px(12.0))
+   887	                    .line_height(px(18.0))
+   888	                    .text_color(palette.alias_state_error_primary)
+   889	                    .child(icon("warning-outline").size(14.0))
+   890	                    .child(text.clone()),
+   891	            );
+   892	        }
+   893	
+   894	        let input_present = facts.live_input && facts.session_present;
+   895	        let overlay = if facts.session_present {
+   896	            self.render_slot(InputBarSlot::Overlay, decision.locked, popover_viewport, cx)
+   897	        } else {
+   898	            None
+   899	        };
+   900	        let accessory = self
+   901	            .accessory_renderer
+   902	            .as_ref()
+   903	            .map(|renderer| renderer(cx));
+   904	        let attachments = self.render_slot(
+   905	            InputBarSlot::Attachments,
+   906	            decision.locked,
+   907	            popover_viewport,
+   908	            cx,
+   909	        );
+   910	

@@ -1,0 +1,45 @@
+diff name-only fleet44 candidate -> fleet45 candidate relevant paths
+rust/apps/dsh-gpui/src/main.rs
+
+grep relevant exact candidate
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:112:    TurnUsageDispatch, TurnUsageGesture, TurnUsageToggleSuppressions, apply_turn_usage_gesture,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:4516:    usage_open_turns: BTreeSet<u32>,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:6053:            usage_open_turns: BTreeSet::new(),
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:7377:    fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:7382:        let usage_open = !self.usage_open_turns.is_empty();
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:7387:            self.usage_open_turns.clear();
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:9381:            || !self.usage_open_turns.is_empty()
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:9383:            self.close_stats_popover_on_escape(event, cx);
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:10577:        self.usage_open_turns.clear();
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:11758:        self.usage_open_turns.clear();
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:19971:            let usage_open_turns = self.usage_open_turns.clone();
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:20127:                                move |gesture: TurnUsageGesture,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:20131:                                        apply_turn_usage_gesture(
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:20132:                                            &mut this.usage_open_turns,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:20137:                                        if this.usage_open_turns.len() > MAX_RESIDENT_TURN_TAILS
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:20139:                                                this.usage_open_turns.iter().next().copied()
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:20141:                                            this.usage_open_turns.remove(&oldest);
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:20165:                                usage_open: usage_open_turns.contains(&turn),
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:20484:                self.usage_open_turns.clear();
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:20613:            .capture_key_down(cx.listener(Self::shortcut_key_down))
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:20615:            .capture_any_mouse_down(cx.listener(|this, _, _, cx| {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u116b/usage.rs:130:pub enum TurnUsageGesture {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u116b/usage.rs:141:pub type TurnUsageDispatch = Rc<dyn Fn(TurnUsageGesture, &mut Window, &mut App)>;
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u116b/usage.rs:147:pub fn apply_turn_usage_gesture(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u116b/usage.rs:151:    gesture: TurnUsageGesture,
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u116b/usage.rs:154:        TurnUsageGesture::Toggle {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u116b/usage.rs:168:        TurnUsageGesture::CloseOutside { position } => {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u116b/usage.rs:307:                TurnUsageGesture::Toggle {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u116b/usage.rs:327:                    TurnUsageGesture::CloseOutside {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u116b/usage.rs:380:        apply_turn_usage_gesture(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u116b/usage.rs:384:            TurnUsageGesture::Toggle {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u116b/usage.rs:391:        apply_turn_usage_gesture(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u116b/usage.rs:395:            TurnUsageGesture::CloseOutside { position },
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u116b/usage.rs:397:        apply_turn_usage_gesture(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u116b/usage.rs:401:            TurnUsageGesture::Toggle {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u116b/usage.rs:408:        apply_turn_usage_gesture(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u116b/usage.rs:412:            TurnUsageGesture::Toggle {
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u116b/usage.rs:425:            apply_turn_usage_gesture(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u116b/usage.rs:429:                TurnUsageGesture::CloseOutside { position },
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u116b/usage.rs:434:        apply_turn_usage_gesture(
+94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-chat/src/units/u116b/usage.rs:438:            TurnUsageGesture::Toggle {

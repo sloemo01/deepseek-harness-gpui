@@ -1,0 +1,33 @@
+{
+  "lane": "attachment-picker-chips",
+  "generated_utc": "2026-11-29T06:11:03.189324Z",
+  "fresh_binary_available": true,
+  "binary_built_at": "2026-11-29T06:01:22.763363+00:00",
+  "manifest_candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "runtime_launched": false,
+  "blocked_reason": "runtime serialization lock /tmp/dsh45-runtime-lock was continuously owned by other lanes during the validation window; validation never launched or stole the lock",
+  "lock_attempts": [
+    {
+      "observed_at": "2026-11-29T06:06:00Z",
+      "result": "busy",
+      "owner": "lane=memory-base-light pid=13468 acquired=2026-11-29T06:06:38Z"
+    },
+    {
+      "observed_at": "2026-11-29T06:08:10Z",
+      "result": "busy",
+      "owner": "lane=memory-base-light pid=13468 acquired=2026-11-29T06:06:38Z"
+    },
+    {
+      "observed_at": "2026-11-29T06:09:25Z",
+      "result": "busy",
+      "owner": "lane=memory-base-light pid=13468 acquired=2026-11-29T06:06:38Z"
+    },
+    {
+      "observed_at": "2026-11-29T06:10:39Z",
+      "result": "busy",
+      "owner": "lane=sync-session-multiclient-residual pid=4795 acquired=2026-11-29T06:10:02Z"
+    }
+  ],
+  "launch_time": null,
+  "screenshot_time": null
+}

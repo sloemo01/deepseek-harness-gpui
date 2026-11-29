@@ -1,0 +1,20 @@
+# exact command record (all paths absolute where material); timestamps in JSON/evidence
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/right-sidebar-start-cards-residual
+cat /Users/devin/dsh-fleet45-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+stat -f '%N %Sm %z' /Users/devin/dsh-fleet45-runtime/dsh /Users/devin/dsh-fleet45-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify 94dca89161d346718661593dcac0d0b06be36273^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'terminal-guide-scroll\|files_shortcut_keys\|fn open_dock_page\|More tools\|Workspace files\|Browser' 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff -U0 2675a9da7b56bebc9de1c7531ad02a036ac1b2b1 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs | grep '^@@'
+python3 static_validate.py
+python3 mechanical_compare.py
+# immutable oracle source was read with git show at deepseek-harness HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 by mechanical_compare.py
+# runtime lock: prior lock owner pid 4795 was verified dead with ps before removing stale owner/pid files and rmdir; no live lock stolen
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/right-sidebar-start-cards-residual && python3 runtime_validate.py
+# runtime_validate.py: verified-manifest binaries /Users/devin/dsh-fleet45-runtime/dsh-gpui and dsh; acquired /tmp/dsh45-runtime-lock; launched 2026-11-29T06:11:03Z; command-J probe; screencapture; terminated process tree; released lock 2026-11-29T06:11:57Z; removed runtime home/instance/user-data/workspace
+ffmpeg -y -loglevel error -i runtime/11-start-guide.png -vf crop=540:820:900:190 runtime/11-start-guide-rightcrop540.png
+ffmpeg -y -loglevel error -i runtime/11-start-guide.png -vf crop=500:820:1100:190 runtime/11-start-guide-right-crop.png
+shasum -a 256 runtime/*.png
+ffmpeg -y -loglevel error -i runtime/11-start-guide-rightcrop540.png -vf crop=110:48:330:335,scale=440:192:flags=neighbor runtime/11-files-chip-zoom.png
+ffmpeg -y -loglevel error -i runtime/11-start-guide-rightcrop540.png -vf crop=450:230:50:300,scale=900:460:flags=neighbor runtime/11-cards-zoom.png
