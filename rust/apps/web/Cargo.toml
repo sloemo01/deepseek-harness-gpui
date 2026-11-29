@@ -10,6 +10,8 @@ dsh-prelude = { path = "../../crates/prelude" }
 dsh-ui-prelude = { path = "../../crates/ui-prelude" }
 dsh-api-gateway = { path = "../../crates/api/gateway" }
 dsh-api-remotes = { path = "../../crates/api/remotes" }
+dsh-app-cli = { path = "../cli" }
+dsh-boot-app-boot = { path = "../../crates/boot/app-boot" }
 dsh-bundle-web-app = { path = "../../crates/bundle/web-app" }
 dsh-client-connection = { path = "../../crates/client/connection" }
 dsh-client-connection-trust = { path = "../../crates/client/connection-trust" }
@@ -28,6 +30,7 @@ dsh-boot-plugin-manager = { path = "../../crates/boot/plugin-manager" }
 dsh-core = { path = "../../crates/core" }
 dsh-core-agent-default-model = { path = "../../crates/core/agent-default-model" }
 dsh-core-session = { path = "../../crates/core/session" }
+dsh-core-system-prompt = { path = "../../crates/core/system-prompt" }
 dsh-core-tools = { path = "../../crates/core/tools" }
 dsh-preset-agent-preset-registry = { path = "../../crates/preset/agent-preset-registry" }
 dsh-feedback-message-feedback = { path = "../../crates/feedback/message-feedback" }
