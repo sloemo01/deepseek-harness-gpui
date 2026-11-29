@@ -240,6 +240,134 @@ impl SettingsSchemaOperations for NoNamespaces {
     }
 }
 
+struct DirectoryFailureFixture {
+    fail_next: Mutex<bool>,
+    credential_configured: Mutex<bool>,
+}
+
+#[async_trait]
+impl ModelsReadHost for DirectoryFailureFixture {
+    async fn list_providers(&self) -> RemoteAnswer<Vec<RegisteredProvider>> {
+        if std::mem::replace(&mut *self.fail_next.lock().unwrap(), false) {
+            return Ok(Err(RemoteRefusal {
+                code: "gateway/internal".into(),
+                message: "provider directory unreachable".into(),
+            }));
+        }
+        Ok(Ok(vec![RegisteredProvider {
+            id: "openai".into(),
+            name: "OpenAI".into(),
+        }]))
+    }
+    async fn list_configurable_providers(&self) -> RemoteAnswer<Vec<ConfigurableProvider>> {
+        Ok(Ok(Vec::new()))
+    }
+    async fn ensure_settings(&self) -> Result<()> {
+        Ok(())
+    }
+    fn settings_snapshot(&self) -> SettingsMirrorSnapshot {
+        SettingsMirrorSnapshot {
+            view: Some(SettingsDescription {
+                writable: true,
+                has_document: false,
+                namespaces: Vec::new(),
+            }),
+            error: Some("settings refresh down".into()),
+        }
+    }
+    async fn account_catalog_available(&self) -> RemoteAnswer<bool> {
+        Ok(Ok(false))
+    }
+    async fn describe_credentials(
+        &self,
+        refs: &[String],
+    ) -> RemoteAnswer<HashMap<String, CredentialInfo>> {
+        let configured = *self.credential_configured.lock().unwrap();
+        Ok(Ok(refs
+            .iter()
+            .map(|reference| {
+                (
+                    reference.clone(),
+                    CredentialInfo {
+                        configured,
+                        writable: true,
+                        source: configured.then(|| "user".to_owned()),
+                        masked: configured.then(|| "sk-…live".to_owned()),
+                    },
+                )
+            })
+            .collect()))
+    }
+}
+
+#[test]
+fn provider_directory_failure_is_visible_and_a_held_settings_view_still_refreshes() {
+    let host = Arc::new(DirectoryFailureFixture {
+        fail_next: Mutex::new(false),
+        credential_configured: Mutex::new(false),
+    });
+    let store = ModelsSettingsStore::new(host.clone(), Arc::new(NoNamespaces));
+    let first = store.load();
+    block_on(first.refresh);
+    block_on(first.completion).unwrap();
+    assert_eq!(store.snapshot().rows.len(), 1);
+
+    *host.fail_next.lock().unwrap() = true;
+    let failed = store.load();
+    block_on(failed.refresh);
+    block_on(failed.completion).unwrap();
+    assert_eq!(store.snapshot().status, ModelsStatus::Error);
+    assert_eq!(
+        store.snapshot().error.as_deref(),
+        Some("provider directory unreachable")
+    );
+    assert_eq!(store.snapshot().rows.len(), 1);
+
+    let recovered = store.load();
+    block_on(recovered.refresh);
+    block_on(recovered.completion).unwrap();
+    assert_eq!(store.snapshot().status, ModelsStatus::Ready);
+    assert!(store.snapshot().error.is_none());
+    assert_eq!(
+        store.snapshot().rows[0]
+            .derived_credential
+            .as_ref()
+            .map(|info| info.configured),
+        Some(false)
+    );
+
+    // A credential invalidation is represented here by refresh_if_loaded; the
+    // exact event names that call it are pinned below.
+    *host.credential_configured.lock().unwrap() = true;
+    let refresh = store.refresh_if_loaded().expect("opened catalog refreshes");
+    block_on(refresh.refresh);
+    block_on(refresh.completion).unwrap();
+    assert_eq!(
+        store.snapshot().rows[0]
+            .derived_credential
+            .as_ref()
+            .map(|info| info.configured),
+        Some(true)
+    );
+
+    let idle = ModelsSettingsStore::new(host, Arc::new(NoNamespaces));
+    assert!(idle.refresh_if_loaded().is_none());
+}
+
+#[test]
+fn oracle_invalidation_trigger_set_is_exact() {
+    assert_eq!(
+        INVALIDATIONS,
+        [
+            "settings/document-updated",
+            "credentials/record-updated",
+            "credentials/reference-updated",
+            "llm/adapters-updated",
+            "connection/reset",
+        ]
+    );
+}
+
 #[test]
 fn superseded_callers_follow_the_current_projection_and_partial_credentials_are_nonfatal() {
     let host = Arc::new(ReadFixture {

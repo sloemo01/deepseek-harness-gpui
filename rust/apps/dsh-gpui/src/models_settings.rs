@@ -2446,6 +2446,7 @@ pub(crate) struct NativeModelsSection {
     schema: Arc<NativeSchemaOps>,
     state: projection::ModelsSettingsState,
     loading: bool,
+    refresh_requested: bool,
     editing: Option<EditorTarget>,
     editor: Option<Entity<NativeProviderEditor>>,
     editor_is_add: bool,
@@ -2478,6 +2479,7 @@ impl NativeModelsSection {
             schema: Arc::new(NativeSchemaOps),
             state: projection::ModelsSettingsState::default(),
             loading: false,
+            refresh_requested: false,
             editing: None,
             editor: None,
             editor_is_add: false,
@@ -2500,9 +2502,15 @@ impl NativeModelsSection {
 
     fn load(&mut self, cx: &mut Context<Self>) {
         if self.loading {
+            // Coalesce concurrent invalidations into one follow-up read. The
+            // single bit is deliberate backpressure: events never build an
+            // unbounded queue, but a stale in-flight projection cannot swallow
+            // the newest credential/settings commit.
+            self.refresh_requested = true;
             return;
         }
         self.loading = true;
+        self.refresh_requested = false;
         self.state.status = projection::ModelsStatus::Loading;
         cx.notify();
         let host = self.host.clone();
@@ -2518,9 +2526,20 @@ impl NativeModelsSection {
                     }
                 }
                 cx.notify();
+                if std::mem::take(&mut view.refresh_requested) {
+                    view.load(cx);
+                }
             });
         })
         .detach();
+    }
+
+    /// Pushed invalidations refresh an opened catalog without fetching for a
+    /// page that has never been shown, mirroring the oracle's refreshIfLoaded.
+    pub(crate) fn refresh_if_loaded(&mut self, cx: &mut Context<Self>) {
+        if self.state.status != projection::ModelsStatus::Idle {
+            self.load(cx);
+        }
     }
 
     fn close_editor(&mut self, changed: bool, cx: &mut Context<Self>) {
