@@ -1,0 +1,96 @@
+gpui 0.2.2 exact API excerpts from cargo registry used by candidate Cargo.lock
+
+--- styled.rs:45-75 ---
+        self.style().display = Some(Display::Flex);
+        self
+    }
+
+    /// Sets the display type of the element to `grid`.
+    /// [Docs](https://tailwindcss.com/docs/display)
+    fn grid(mut self) -> Self {
+        self.style().display = Some(Display::Grid);
+        self
+    }
+
+    /// Sets the display type of the element to `none`.
+    /// [Docs](https://tailwindcss.com/docs/display)
+    fn hidden(mut self) -> Self {
+        self.style().display = Some(Display::None);
+        self
+    }
+
+    /// Sets the whitespace of the element to `normal`.
+    /// [Docs](https://tailwindcss.com/docs/whitespace#normal)
+    fn whitespace_normal(mut self) -> Self {
+        self.text_style()
+            .get_or_insert_with(Default::default)
+            .white_space = Some(WhiteSpace::Normal);
+        self
+    }
+
+    /// Sets the whitespace of the element to `nowrap`.
+    /// [Docs](https://tailwindcss.com/docs/whitespace#nowrap)
+    fn whitespace_nowrap(mut self) -> Self {
+        self.text_style()
+
+--- style.rs:292-310 ---
+        self.grid_location.get_or_insert_default()
+    }
+}
+
+/// The value of the visibility property, similar to the CSS property `visibility`
+#[derive(Default, Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub enum Visibility {
+    /// The element should be drawn as normal.
+    #[default]
+    Visible,
+    /// The element should not be drawn, but should still take up space in the layout.
+    Hidden,
+}
+
+/// The possible values of the box-shadow property
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct BoxShadow {
+    /// What color should the shadow have?
+    pub color: Hsla,
+
+--- geometry.rs:2488-2505 ---
+    Deserialize,
+    Debug,
+)]
+#[repr(transparent)]
+pub struct Radians(pub f32);
+
+/// Create a `Radian` from a raw value
+pub fn radians(value: f32) -> Radians {
+    Radians(value)
+}
+
+/// A type representing a percentage value.
+#[derive(
+    Clone,
+    Copy,
+    Default,
+    Add,
+    AddAssign,
+
+--- div.rs:2492-2510 ---
+            {
+                style.refine(focus_style);
+            }
+        }
+
+        if let Some(hitbox) = hitbox {
+            if !cx.has_active_drag() {
+                if let Some(group_hover) = self.group_hover_style.as_ref()
+                    && let Some(group_hitbox_id) = GroupHitboxes::get(&group_hover.group, cx)
+                    && group_hitbox_id.is_hovered(window)
+                {
+                    style.refine(&group_hover.style);
+                }
+
+                if let Some(hover_style) = self.hover_style.as_ref()
+                    && hitbox.is_hovered(window)
+                {
+                    style.refine(hover_style);
+                }

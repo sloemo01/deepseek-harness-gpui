@@ -1,0 +1,28 @@
+# Exact command record for fleet48 lane usage-panel-dismiss-residual.
+# Evidence-only; no product source edits, commits, pushes, PRs, branch switches, or artifact binary copies.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/usage-panel-dismiss-residual
+cat /Users/devin/dsh-fleet48-runtime/build-manifest.json
+ls -la /Users/devin/dsh-fleet48-runtime
+
+# Exact candidate object availability and integration diff probes:
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 95f4830e7a686e3877023d3e25579d64674e42f2
+git -C /Users/devin/repos/deepseek-harness-gpui show --stat --oneline --no-renames 95f4830e7a686e3877023d3e25579d64674e42f2
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only 94dca89161d346718661593dcac0d0b06be36273 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/crates/client/ui-chat/src/units/u116b rust/crates/client/ui-core/src/chat/format.rs rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/crates/client/ui-chat/src/units/u116b rust/crates/client/ui-core/src/chat/format.rs rust/apps/dsh-gpui/src/main.rs
+
+# Immutable exact-candidate source extraction (never the mutable parent checkout):
+git -C /Users/devin/repos/deepseek-harness-gpui show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-chat/src/units/u116b/usage.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-chat/src/units/u116b/controls.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-chat/src/units/u116b/turn_tail.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-core/src/chat/format.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'u115a::view|units::u115a::view' 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps rust/crates
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'turn_usage_control|TurnUsageGesture' 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src/units/u116b
+
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/usage-panel-dismiss-residual/mechanical_compare.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/usage-panel-dismiss-residual/driver/runtime_control.py verify
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/usage-panel-dismiss-residual/driver/runtime_control.py prepare
+
+# Runtime lock probes used exactly:
+if [ -d /tmp/dsh48-runtime-lock ]; then cat /tmp/dsh48-runtime-lock/owner; else echo FREE; fi

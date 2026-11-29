@@ -1,0 +1,110 @@
+     1	mod config;
+     2	#[cfg(unix)]
+     3	mod desktop;
+     4	mod desktop_remote;
+     5	mod runtime_boot;
+     6	
+     7	use crate::runtime_boot::{
+     8	    RuntimeBoot, RuntimeBootOptions, boot_profile, discover_install_directory, harness_home,
+     9	};
+    10	use dsh_boot_plugin_manager::units::u094c::{
+    11	    InstallLogStream, PackageOperationContext, PackageOperationOptions, run_plugin_command,
+    12	};
+    13	use dsh_bundle_web_app::units::u099c::{
+    14	    WEB_STARTUP_SERVICE, WebAppConfig, WebServerFacts, WebStartup, validate_web_mount,
+    15	};
+    16	use dsh_client_connection_trust::assert_trusted_authority;
+    17	use dsh_cordis::js_bridge::JsServiceValue;
+    18	use dsh_host::{
+    19	    HostOptions, HostState, resolve_bind_address, serve_until,
+    20	    shutdown::{Exit, PROCESS_SHUTDOWN_TIMEOUT, Trigger, shutdown},
+    21	};
+    22	use std::{io, path::PathBuf, process::ExitCode, sync::Arc};
+    23	use tokio::sync::oneshot;
+    24	
+    25	#[tokio::main]
+    26	async fn main() -> anyhow::Result<ExitCode> {
+    27	    match config::parse(std::env::args().skip(1))? {
+    28	        config::Command::Help => {
+    29	            println!("{}", config::USAGE);
+    30	            Ok(ExitCode::SUCCESS)
+    31	        }
+    32	        config::Command::Serve {
+    33	            profile,
+    34	            args,
+    35	            overlays,
+    36	        } => serve_web(profile, args, overlays).await,
+    37	        config::Command::Plugin { profile, args } => run_plugin(profile, args).await,
+    38	        config::Command::DesktopHost {
+    39	            runtime_dir,
+    40	            project_dir,
+    41	        } => {
+    42	            init_tracing();
+    43	            #[cfg(unix)]
+    44	            return desktop::run(Signals::install()?, runtime_dir, project_dir).await;
+    45	            #[cfg(not(unix))]
+    46	            anyhow::bail!("desktop-host is not supported on this platform");
+    47	        }
+    48	    }
+    49	}
+    50	
+    51	async fn run_plugin(profile: String, args: Vec<String>) -> anyhow::Result<ExitCode> {
+    52	    let home = harness_home(None)?;
+    53	    let install_anchor = crate::runtime_boot::install_anchor(&discover_install_directory());
+    54	    let context = PackageOperationContext {
+    55	        profile,
+    56	        dir: None,
+    57	        install_anchor,
+    58	        cwd: std::env::current_dir()?,
+    59	        home: Some(home),
+    60	    };
+    61	    let options = PackageOperationOptions {
+    62	        execution: "cli".into(),
+    63	        output_bytes: 16_384,
+    64	        lock_wait_ms: Some(120_000),
+    65	        lookup_timeout_ms: Some(120_000),
+    66	        on_output: Some(Arc::new(|text, stream| {
+    67	            if stream == InstallLogStream::Stdout {
+    68	                print!("{text}");
+    69	            } else {
+    70	                eprint!("{text}");
+    71	            }
+    72	        })),
+    73	        ..PackageOperationOptions::default()
+    74	    };
+    75	    let result = run_plugin_command(&context, &args, &options)
+    76	        .await
+    77	        .map_err(anyhow::Error::msg)?;
+    78	    if result.exit_code == 127 {
+    79	        eprintln!("dsh: pnpm was not found; install pnpm and make it available on PATH.");
+    80	    }
+    81	    if let Some(incompatible) = result.incompatible {
+    82	        for issue in incompatible {
+    83	            eprintln!(
+    84	                "dsh: to accept the risk, run: dsh plugin --profile {} allow-version {}@{} --dsh-version {} --accept-risk",
+    85	                context.profile, issue.name, issue.version, issue.runtime_version
+    86	            );
+    87	        }
+    88	    }
+    89	    if result.exit_code != 0 {
+    90	        eprintln!(
+    91	            "dsh: plugin command failed; diagnostics: {}",
+    92	            result.log_path
+    93	        );
+    94	    }
+    95	    Ok(ExitCode::from(result.exit_code.clamp(0, 255) as u8))
+    96	}
+    97	
+    98	async fn settle_interrupted_boot(
+    99	    boot: tokio::task::JoinHandle<anyhow::Result<RuntimeBoot>>,
+   100	    code: u8,
+   101	) -> anyhow::Result<ExitCode> {
+   102	    // Startup owns partially mounted effects even when a signal arrives before
+   103	    // activation settles. Let activation finish, then unwind its real stack.
+   104	    match boot.await {
+   105	        Ok(Ok(runtime)) => runtime.shutdown().await,
+   106	        Ok(Err(error)) => return Err(error),
+   107	        Err(error) => return Err(anyhow::anyhow!("profile boot task failed to join: {error}")),
+   108	    }
+   109	    Ok(ExitCode::from(code))
+   110	}

@@ -1,0 +1,201 @@
+ 13440	                        .pt(px(5.0))
+ 13441	                        .pb(px(2.0))
+ 13442	                        .when(!first, |row| row.mt(px(3.0)))
+ 13443	                        .text_size(px(11.0))
+ 13444	                        .line_height(px(16.0))
+ 13445	                        .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
+ 13446	                        .text_color(p.alias_label_tertiary)
+ 13447	                        .child(section.unwrap_or_default()),
+ 13448	                );
+ 13449	            }
+ 13450	            let row_command = command.clone();
+ 13451	            let row_hit = hit.clone();
+ 13452	            let row_shell = shell.clone();
+ 13453	            let name = command.name.clone();
+ 13454	            let alias = (!label.eq_ignore_ascii_case(&name)).then_some(name);
+ 13455	            let glyph = match command.name.as_str() {
+ 13456	                "goal" => Some("goal-outline"),
+ 13457	                "plan" => Some("plan-outline"),
+ 13458	                "feedback" => Some("paper-plane-outline"),
+ 13459	                "compact" => Some("compact-outline"),
+ 13460	                "permission" => Some("shield-outline"),
+ 13461	                "export" => Some("download-outline"),
+ 13462	                _ => None,
+ 13463	            };
+ 13464	            list = list.child(
+ 13465	                div()
+ 13466	                    .id(SharedString::from(format!(
+ 13467	                        "slash-command-{}",
+ 13468	                        command.name
+ 13469	                    )))
+ 13470	                    .flex()
+ 13471	                    .items_center()
+ 13472	                    .gap(px(6.0))
+ 13473	                    .w_full()
+ 13474	                    .min_h(px(34.0))
+ 13475	                    .px(px(8.0))
+ 13476	                    .py(px(6.0))
+ 13477	                    .rounded(px(radius::MD))
+ 13478	                    .cursor_pointer()
+ 13479	                    .text_size(px(13.0))
+ 13480	                    .line_height(px(20.0))
+ 13481	                    .text_color(p.alias_label_primary)
+ 13482	                    .when(row_index == active_index, |row| {
+ 13483	                        row.bg(p.alias_interactive_bg_hover)
+ 13484	                    })
+ 13485	                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+ 13486	                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+ 13487	                        cx.stop_propagation();
+ 13488	                        let _ = row_shell.update(cx, |this, cx| {
+ 13489	                            this.pick_command_candidate(row_command.clone(), row_hit.clone(), cx);
+ 13490	                        });
+ 13491	                    })
+ 13492	                    .when_some(glyph, |row, glyph| {
+ 13493	                        row.child(
+ 13494	                            div()
+ 13495	                                .flex_none()
+ 13496	                                .size(px(14.0))
+ 13497	                                .text_color(p.alias_menu_icon)
+ 13498	                                .child(icon(glyph).size(14.0)),
+ 13499	                        )
+ 13500	                    })
+ 13501	                    .child(
+ 13502	                        div()
+ 13503	                            .flex_none()
+ 13504	                            .max_w(relative(0.4))
+ 13505	                            .truncate()
+ 13506	                            .whitespace_nowrap()
+ 13507	                            .child(label),
+ 13508	                    )
+ 13509	                    .when_some(alias, |row, alias| {
+ 13510	                        row.child(
+ 13511	                            div()
+ 13512	                                .flex_none()
+ 13513	                                .max_w(relative(0.2))
+ 13514	                                .truncate()
+ 13515	                                .text_size(px(12.0))
+ 13516	                                .line_height(px(18.0))
+ 13517	                                .text_color(p.alias_label_tertiary)
+ 13518	                                .child(alias),
+ 13519	                        )
+ 13520	                    })
+ 13521	                    .child(
+ 13522	                        div()
+ 13523	                            .flex_1()
+ 13524	                            .min_w_0()
+ 13525	                            .truncate()
+ 13526	                            .text_right()
+ 13527	                            .text_size(px(12.0))
+ 13528	                            .line_height(px(18.0))
+ 13529	                            .text_color(p.alias_label_tertiary)
+ 13530	                            .child(description),
+ 13531	                    ),
+ 13532	            );
+ 13533	        }
+ 13534	        div()
+ 13535	            .absolute()
+ 13536	            .bottom_full()
+ 13537	            .left_0()
+ 13538	            .right_0()
+ 13539	            .mb(px(4.0))
+ 13540	            .p(px(4.0))
+ 13541	            .rounded(px(radius::LG))
+ 13542	            .bg(p.specific_menu)
+ 13543	            .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+ 13544	            .child(list)
+ 13545	            .into_any_element()
+ 13546	    }
+ 13547	
+ 13548	    fn composer_draft_text(&self, cx: &App) -> String {
+ 13549	        self.composer
+ 13550	            .read(cx)
+ 13551	            .editor()
+ 13552	            .read(cx)
+ 13553	            .draft()
+ 13554	            .text()
+ 13555	            .to_owned()
+ 13556	    }
+ 13557	
+ 13558	    fn steer_composer_queue(&mut self, cx: &mut Context<Self>) {
+ 13559	        let (running, subagent, session, queued) = match self.runtime.read(cx).session.as_ref() {
+ 13560	            Some(session) => {
+ 13561	                let snapshot = session.snapshot();
+ 13562	                let queued = session
+ 13563	                    .projections
+ 13564	                    .get("inbox")
+ 13565	                    .map(|inbox| decode_inbox_projection(&inbox).next_turn)
+ 13566	                    .unwrap_or_default();
+ 13567	                (
+ 13568	                    snapshot.running,
+ 13569	                    snapshot.subagent,
+ 13570	                    Some(session.clone()),
+ 13571	                    queued,
+ 13572	                )
+ 13573	            }
+ 13574	            None => (false, None, None, Vec::new()),
+ 13575	        };
+ 13576	        let steering_available = composer_steering_available(subagent.as_ref());
+ 13577	        if !running || !steering_available || queued.is_empty() {
+ 13578	            return;
+ 13579	        }
+ 13580	        let Some(session) = session else { return };
+ 13581	        let runtime_entity = self.runtime.clone();
+ 13582	        let steer_failed_text = cx.t(ns::CONVERSATION, "queue.steerFailed").to_string();
+ 13583	        cx.spawn(async move |_, cx| {
+ 13584	            for item in queued {
+ 13585	                match session
+ 13586	                    .update_queue(api::MessageId::from(item.id), api::QueueAction::Steer)
+ 13587	                    .await
+ 13588	                {
+ 13589	                    Ok(_) => continue,
+ 13590	                    Err(error)
+ 13591	                        if error.code == "session/steer-unavailable"
+ 13592	                            || error.code == "session/queue-item-not-found" =>
+ 13593	                    {
+ 13594	                        return;
+ 13595	                    }
+ 13596	                    Err(_) => {
+ 13597	                        let _ = runtime_entity.update(cx, |runtime, cx| {
+ 13598	                            runtime.error = Some(steer_failed_text.clone());
+ 13599	                            cx.notify();
+ 13600	                        });
+ 13601	                        return;
+ 13602	                    }
+ 13603	                }
+ 13604	            }
+ 13605	        })
+ 13606	        .detach();
+ 13607	    }
+ 13608	
+ 13609	    fn submit_composer(&mut self, accelerated: bool, cx: &mut Context<Self>) {
+ 13610	        let draft_text = self.composer_draft_text(cx);
+ 13611	        let (running, subagent) = match self.runtime.read(cx).session.as_ref() {
+ 13612	            Some(session) => {
+ 13613	                let snapshot = session.snapshot();
+ 13614	                (snapshot.running, snapshot.subagent)
+ 13615	            }
+ 13616	            None => (false, None),
+ 13617	        };
+ 13618	        let steering_available = composer_steering_available(subagent.as_ref());
+ 13619	        if accelerated && draft_text.trim().is_empty() {
+ 13620	            self.steer_composer_queue(cx);
+ 13621	            return;
+ 13622	        }
+ 13623	        let preferred = busy_enter_preference(self.setting("ui-conversation", "busyEnter"));
+ 13624	        let gesture = if accelerated {
+ 13625	            ComposerSubmitGesture::Accelerated
+ 13626	        } else {
+ 13627	            ComposerSubmitGesture::Enter
+ 13628	        };
+ 13629	        let input_mode = resolve_submit_mode(preferred, running, gesture, steering_available);
+ 13630	        self.submit_composer_admission(draft_text, input_mode, cx);
+ 13631	    }
+ 13632	
+ 13633	    fn submit_composer_admission(
+ 13634	        &mut self,
+ 13635	        draft_text: String,
+ 13636	        input_mode: InputSubmitMode,
+ 13637	        cx: &mut Context<Self>,
+ 13638	    ) {
+ 13639	        if self.composer_submitting {
+ 13640	            return;

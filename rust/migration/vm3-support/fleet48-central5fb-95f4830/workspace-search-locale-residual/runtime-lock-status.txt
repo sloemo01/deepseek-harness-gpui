@@ -1,0 +1,4 @@
+2026-11-29T07:46:53Z busy owner: lane=bash-foreground-env-cwd pid=36938 acquired=2026-11-29T07:45:44Z
+2026-11-29T07:49:03Z busy owner: lane=memory-base-light pid=53200 acquired=2026-11-29T07:48:45Z
+2026-11-29T07:50:07Z busy owner: lane=memory-base-light pid=53200 acquired=2026-11-29T07:48:45Z
+no lock acquired; no product process launched

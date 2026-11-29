@@ -1,0 +1,181 @@
+     1	//! Native Conversation plugin assembly wiring (`apply.ts`).
+     2	//!
+     3	//! The TypeScript module connects target-neutral behavior to the browser slot
+     4	//! renderer. In the Rust port the same wiring is represented as an explicit,
+     5	//! inspectable composition plan plus executable target-neutral operations. The
+     6	//! GPUI host consumes the slot plan; no browser or JavaScript runtime is
+     7	//! involved.
+     8	
+     9	use std::collections::{BTreeMap, BTreeSet};
+    10	use std::sync::{Arc, OnceLock, RwLock};
+    11	
+    12	use super::contract_input::{DraftAttachmentId, InputPhase, InputState};
+    13	use super::snapshot::{SnapshotStore, StaticSnapshot};
+    14	use crate::units::u117a::draft_editor::ReferenceAppearance;
+    15	
+    16	/// Browser-shell bridge reporting the harness-host path of a picked file.
+    17	/// Desktop installs one process bridge; a served/native shell without host
+    18	/// file access leaves it absent, so every non-image file uploads there.
+    19	pub trait HostPathBridge: Send + Sync {
+    20	    /// Absolute harness-host path of one picked file, or empty when the shell
+    21	    /// has none for it.
+    22	    fn path_for(&self, file: &HostFile) -> String;
+    23	}
+    24	
+    25	static HOST_PATH_BRIDGE: OnceLock<RwLock<Option<Arc<dyn HostPathBridge>>>> = OnceLock::new();
+    26	
+    27	fn bridge_slot() -> &'static RwLock<Option<Arc<dyn HostPathBridge>>> {
+    28	    HOST_PATH_BRIDGE.get_or_init(|| RwLock::new(None))
+    29	}
+    30	
+    31	/// Install the shell-owned host-path bridge. This is the native equivalent of
+    32	/// the Desktop preload writing `globalThis.__DSH_HOST_PATHS__`.
+    33	pub fn install_host_path_bridge(bridge: Arc<dyn HostPathBridge>) {
+    34	    *bridge_slot().write().expect("host path bridge poisoned") = Some(bridge);
+    35	}
+    36	
+    37	/// Remove the shell bridge during shell teardown or tests.
+    38	pub fn clear_host_path_bridge() {
+    39	    *bridge_slot().write().expect("host path bridge poisoned") = None;
+    40	}
+    41	
+    42	/// The shell-installed bridge, when this process runs inside the desktop app.
+    43	pub fn host_path_bridge() -> Option<Arc<dyn HostPathBridge>> {
+    44	    bridge_slot()
+    45	        .read()
+    46	        .expect("host path bridge poisoned")
+    47	        .clone()
+    48	}
+    49	
+    50	/// Browser-file data crossing the native file-drop boundary.
+    51	#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+    52	pub struct HostFile {
+    53	    /// Stable browser/drag item identity used for directory-set membership.
+    54	    pub id: String,
+    55	    pub name: String,
+    56	    pub media_type: String,
+    57	    pub size: u64,
+    58	}
+    59	
+    60	/// Whether a browser-declared MIME selects the image draft path.
+    61	pub fn is_image_media_type(value: &str) -> bool {
+    62	    matches!(
+    63	        value,
+    64	        "image/png" | "image/jpeg" | "image/webp" | "image/gif"
+    65	    )
+    66	}
+    67	
+    68	/// Error surfaced when an image-like draft reaches an unsupported media type.
+    69	#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+    70	#[error("unsupported image media type: {0}")]
+   540	        (None, None) => 0,
+   541	    };
+   542	    &trimmed[cut..]
+   543	}
+   544	
+   545	fn unrepresentable_path(path: &str) -> bool {
+   546	    path.chars()
+   547	        .any(|ch| matches!(ch, '\u{0}'..='\u{1f}' | '\u{7f}'..='\u{9f}' | '"'))
+   548	}
+   549	
+   550	/// `formatFileMention({ path, kind: 'file' }, false)`. Directories pass a path
+   551	/// already ending in `/`, deliberately closing completion quotes because the
+   552	/// chip is a completed reference rather than a drill-down token.
+   553	pub fn format_completed_file_mention(path: &str) -> Option<String> {
+   554	    if unrepresentable_path(path) {
+   555	        return None;
+   556	    }
+   557	    if !path.chars().any(char::is_whitespace) {
+   558	        return Some(format!("@{path}"));
+   559	    }
+   560	    Some(format!("@\"{path}\""))
+   561	}
+   562	
+   563	/// Split a picked-file batch into uploads and file references using the exact
+   564	/// admission order and error precedence in the composer-bar inject callback.
+   565	pub fn classify_file_intake(
+   566	    files: &[HostFile],
+   567	    directories: &BTreeSet<String>,
+   568	    bridge: Option<&dyn HostPathBridge>,
+   569	) -> Result<FileIntakePlan, FileIntakeRejection> {
+   570	    let mut uploads = Vec::new();
+   571	    let mut references = Vec::new();
+   572	    for file in files {
+   573	        let directory = directories.contains(&file.id);
+   574	        if bridge.is_none() && directory {
+   575	            return Err(FileIntakeRejection::DirectoryDesktopOnly);
+   576	        }
+   577	        let path = bridge
+   578	            .map(|bridge| bridge.path_for(file))
+   579	            .unwrap_or_default();
+   580	        if directory && path.is_empty() {
+   581	            return Err(FileIntakeRejection::PathUnavailable);
+   582	        }
+   583	        if path.is_empty() || (!directory && is_image_media_type(&file.media_type)) {
+   584	            uploads.push(file.clone());
+   585	            continue;
+   586	        }
+   587	        let mention_path = if directory {
+   588	            format!("{path}/")
+   589	        } else {
+   590	            path.clone()
+   591	        };
+   592	        let Some(mention) = format_completed_file_mention(&mention_path) else {
+   593	            return Err(FileIntakeRejection::PathUnsupported);
+   594	        };
+   595	        let title = workspace_title_of(&path);
+   596	        let label = if title.is_empty() {
+   597	            file.name.as_str()
+   598	        } else {
+   599	            title
+   600	        };
+   601	        references.push(PlannedFileReference {
+   602	            mention,
+   603	            label: if directory {
+   604	                format!("{label}/")
+   605	            } else {
+   606	                label.to_string()
+   607	            },
+   608	            directory,
+   609	        });
+   610	    }
+   611	    Ok(FileIntakePlan {
+   612	        uploads,
+   613	        references,
+   614	    })
+   615	}
+   616	
+   617	impl PlannedFileReference {
+   618	    pub fn reference_insert(&self) -> crate::units::u117a::draft_editor::ReferenceInsert {
+   619	        crate::units::u117a::draft_editor::ReferenceInsert {
+   620	            source: "reference".into(),
+   621	            ref_id: self.mention.clone(),
+   622	            label: self.label.clone(),
+   623	            appearance: Some(if self.directory {
+   624	                ReferenceAppearance::Folder
+   625	            } else {
+   626	                ReferenceAppearance::File
+   627	            }),
+   628	            clipboard_text: self.mention.clone(),
+   629	        }
+   630	    }
+   631	}
+   632	
+   633	/// Stable no-session hook values used by the composer-bar inject branch.
+   634	#[derive(Clone)]
+   635	pub struct AbsentComposerHooks {
+   636	    pub notices: Arc<StaticSnapshot<Option<super::contract_input::InputNotice>>>,
+   637	    pub menu_launcher: Arc<StaticSnapshot<Option<String>>>,
+   638	    pub file_uploads: Arc<StaticSnapshot<BTreeMap<String, dsh_ui_prelude::serde_json::Value>>>,
+   639	}
+   640	
+   641	impl Default for AbsentComposerHooks {
+   642	    fn default() -> Self {
+   643	        Self {
+   644	            notices: Arc::new(StaticSnapshot::new(None)),
+   645	            menu_launcher: Arc::new(StaticSnapshot::new(None)),
+   646	            file_uploads: Arc::new(StaticSnapshot::new(BTreeMap::new())),
+   647	        }
+   648	    }
+   649	}
+   650	

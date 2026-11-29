@@ -1,0 +1,33 @@
+generated_at_utc: 2026-11-29T07:50:37.247227+00:00
+candidate: 95f4830e7a686e3877023d3e25579d64674e42f2
+candidate_log:
+95f4830e7a686e3877023d3e25579d64674e42f2
+2026-11-28 23:30:18 -0800
+Merge commit '5fbcc5e8b9079460c0a6d3521b2fbdad21741dfd' into vm3rem27/central7ee3-integration-validation
+fleet45_baseline: 94dca89161d346718661593dcac0d0b06be36273
+rust_parent_head_observed_not_used_as_evidence: 57a22bc1c9747bb065bf72aa8a7435697f503641
+oracle_head: 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+rust_status_short: (clean)
+oracle_status_short: (clean)
+
+file byte comparisons fleet45 -> candidate:
+SAME rust/crates/ui-prelude/src/composer_view.rs fleet45=95b48acec90124bb991d00d433473150618e1e4a04b15f34046bf9192aa4d0f9 candidate=95b48acec90124bb991d00d433473150618e1e4a04b15f34046bf9192aa4d0f9
+SAME rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs fleet45=dcf03a65e5f691f6eb03f4678e5991af866f89cd596b1f715700529b14979248 candidate=dcf03a65e5f691f6eb03f4678e5991af866f89cd596b1f715700529b14979248
+SAME rust/crates/client/ui-conversation/src/units/u121a/apply.rs fleet45=8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547 candidate=8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547
+SAME rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs fleet45=1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1 candidate=1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1
+SAME rust/crates/client/ui-conversation/src/units/u121b/keymap.rs fleet45=d0bd1f73da5f7d7bd283d23bc7a25bec87ba38b1b210e3479b2ea232a1a1a150 candidate=d0bd1f73da5f7d7bd283d23bc7a25bec87ba38b1b210e3479b2ea232a1a1a150
+SAME rust/crates/client/ui-attachment/src/units/u146a/mod.rs fleet45=f3467192dba876e049e05bd388feeedda4aead70d1319531c973bc5275d18cc6 candidate=f3467192dba876e049e05bd388feeedda4aead70d1319531c973bc5275d18cc6
+DIFF rust/crates/client/ui-attachment/src/units/u146a/view.rs fleet45=bd6738ab41e5d2fc70963fff4f213bbbc3a12e534d9be1f50a8f2d05fc8a3c3b candidate=d9816a4c59ec595bfee91b3152aaaf007f21136d19285332c21bc615cac2f3ab
+SAME rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs fleet45=e1cfcaa21bf281c9014265cd31a0553590bb55c90158cfeed1e353e2e7a45b0e candidate=e1cfcaa21bf281c9014265cd31a0553590bb55c90158cfeed1e353e2e7a45b0e
+DIFF rust/apps/dsh-gpui/src/main.rs fleet45=9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f candidate=d3dd61462e35d85162fa2db4ebca49076944e0277cbe59c5c5d6fce56d81ccd1
+DIFF rust/crates/boot/app-boot/src/units/u093a/factories.rs fleet45=61c2deac9ee5c19609edd0c8e75f66af562700105fd9d0249c52f3a115a6c7fd candidate=36aa4a6a522036ca219acf02e235f261f3f75e5f484723ef0e1ab40bbe42cfa5
+DIFF rust/apps/web/src/command_plane.rs fleet45=bcdd6c9abb6ff8f9b31167c41ce7810299d9a42587f6eae108fb77c825b305fe candidate=77977f215472d85d640a81e91aa9e289de2de259b415e9d6fb5c8985f8881898
+SAME rust/Cargo.toml fleet45=627a1adfdca3bd3f874d854432eb78987859ce01971c54f20cc8ecdcfd7dac34 candidate=627a1adfdca3bd3f874d854432eb78987859ce01971c54f20cc8ecdcfd7dac34
+
+relevant unified-zero diff term scan:
+rust/apps/dsh-gpui/src/main.rs:
+-            .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
+rust/crates/client/ui-attachment/src/units/u146a/view.rs:
++                        interactive(body, self.label("file.retry", name), cx).on_click(cx.listener(
+
+interpretation: main.rs changed substantially for unrelated workspace/file-navigation/session-panel work. The only zero-context attachment-term hit is removal of the workspace-import .on_drop, not the composer card .on_drop (which lives in byte-identical input_bar.rs). view.rs changed gallery/file failure presentation; no changed line matched refusal pinning, document drag/drop methods, or rail wheel logic.

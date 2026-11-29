@@ -1,0 +1,24 @@
+## git grep -n 'render_chat' 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/dsh-gpui/src/main.rs
+
+## git grep -n 'render_chat_node' 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/dsh-gpui/src/main.rs
+
+## git grep -n 'process_group' 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/dsh-gpui/src/main.rs
+
+## git grep -n 'transcriptView' 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/dsh-gpui/src/main.rs
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:5829:                    TranscriptPreferenceSelection::Mode(mode) => ("transcriptView", mode.as_str()),
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:7481:            self.setting("ui-chat", "transcriptView")
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:7610:            self.setting("ui-chat", "transcriptView")
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:8491:                    json!({"op": "set", "path": ["transcriptView"], "value": process}),
+
+## git grep -n 'collapseTiming' 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/dsh-gpui/src/main.rs
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:5831:                        ("collapseTiming", timing.as_str())
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:7486:            .setting("ui-chat", "collapseTiming")
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:7615:            .setting("ui-chat", "collapseTiming")
+
+## git grep -n 'foldedReplies' 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/dsh-gpui/src/main.rs
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:5834:                        ("foldedReplies", replies.as_str())
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:7491:            .setting("ui-chat", "foldedReplies")
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:7620:            .setting("ui-chat", "foldedReplies")
+
+## git grep -n 'format!("tool:' 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/dsh-gpui/src/main.rs
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:20189:                        Row::Tool { seq, call_id, .. } => Some(format!("tool:{seq}:{call_id}")),

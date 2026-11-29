@@ -1,0 +1,14 @@
+# exact source: 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/api/session-controller/src/units/u002/live.rs
+   292	                .map_err(|error| error.to_string());
+   293	        }
+   294	        Err(format!("inbox message \"{item_id}\" not found"))
+   295	    }
+   296	
+   297	    fn cancel_user_keep_inbox(&self) -> Result<(), String> {
+   298	        self.agent
+   299	            .cancel(CancelCause::User, true)
+   300	            .map_err(|error| error.to_string())
+   301	    }
+   302	}
+   303	
+   304	#[async_trait]

@@ -1,0 +1,217 @@
+     1	/**
+     2	 * SubmitMachine: the pure per-session submit-plane state machine.
+     3	 * Events in, effects out; zero React / DOM / cordis. Package-private; the
+     4	 * SessionInput shell owns editor state and executes the returned effects.
+     5	 *
+     6	 * Claimed commands and ordinary messages occupy the one frozen in-flight
+     7	 * slot. A message stays in the read-only editor until the Host accepts it;
+     8	 * only then does the editor clear, and a refusal or failure returns it to
+     9	 * editing unchanged.
+    10	 */
+    11	import type { InputSubmitMode, MessageSubmission } from '../contract/composer-submission.ts'
+    12	import type { DraftQuote, Occurrence } from '../contract/draft-editor.ts'
+    13	import type {
+    14	  CommandClaim, DraftAttachmentId, InputEffect, InputEvent, InputState, SubmitAttempt,
+    15	} from '../contract/input.ts'
+    16	
+    17	/** Exhaustiveness backstop for the closed InputEvent union. */
+    18	function unreachable(value: never): never {
+    19	  throw new Error(`unreachable input event: ${JSON.stringify(value)}`)
+    20	}
+    21	
+    22	/** Strip a claimed command token from its submit-time draft. */
+    23	function argsAfter(draft: string, token: string): string {
+    24	  const s = draft.trimStart()
+    25	  if (s.startsWith(token)) return s.slice(token.length)
+    26	  const base = token.trimEnd()
+    27	  if (s.startsWith(base)) {
+    28	    const rest = s.slice(base.length)
+    29	    return /^\s/.test(rest) ? rest.slice(1) : rest
+    30	  }
+    31	  return ''
+    32	}
+    33	
+    34	/** The submit-plane slice of the published InputState. */
+    35	export interface SubmitSnapshot {
+    36	  readonly phase: InputState['phase']
+    37	  readonly claim?: InputState['claim']
+    38	}
+    39	
+    40	/** Pure phase, claim, and attempt owner for one Session input. */
+    41	export class SubmitMachine {
+    42	  private phase: InputState['phase'] = 'plain'
+    43	  private claim: CommandClaim | undefined
+    44	  private seq = 0
+    45	  private inflight: {
+    46	    readonly attempt: SubmitAttempt
+    47	    readonly controller: AbortController
+    48	  } | undefined
+    49	
+    50	  /** Read-only snapshot of the submit-plane state. */
+    51	  get state(): SubmitSnapshot {
+    52	    const c = this.claim
+    53	    return {
+    54	      phase: this.phase,
+    55	      ...(c
+    56	        ? {
+    57	          claim: {
+    58	            name: c.name,
+    59	            token: c.token,
+    60	            ...(c.hint !== undefined ? { hint: c.hint } : {}),
+    61	            ...(c.attachments === true ? { attachments: true } : {}),
+    62	          },
+    63	        }
+    64	        : {}),
+    65	    }
+    66	  }
+    67	
+    68	  /** The attempt of the message being sent; undefined outside the sending phase. */
+    69	  get sendingAttempt(): SubmitAttempt | undefined {
+    70	    return this.phase === 'sending' ? this.inflight?.attempt : undefined
+    71	  }
+    72	
+    73	  /**
+    74	   * Feed one event through the machine.
+    75	   * @param ev - submit-plane event.
+    76	   * @returns effects for the SessionInput shell, in execution order.
+    77	   */
+    78	  dispatch(ev: InputEvent): readonly InputEffect[] {
+    79	    switch (ev.type) {
+    80	      case 'draft-changed': return this.followCommand(ev.command)
+    81	      case 'claim': return this.followCommand(ev.claim)
+    82	      case 'enter': return this.onEnter(ev)
+    83	      case 'adjudicated': return this.onAdjudicated(ev.attempt, ev.outcome)
+    84	      case 'adjudication-failed': return this.onAdjudicationFailed(ev.attempt, ev.message)
+    85	      case 'submit-settled': return this.onSubmitSettled(ev)
+    86	      case 'sink-settled': return this.onSinkSettled(ev)
+    87	      case 'release': return this.onRelease()
+    88	      default: return unreachable(ev)
+    89	    }
+    90	  }
+    91	
+    92	  /**
+    93	   * Outside a transaction the claim follows the document's leading command
+    94	   * chip: deleting or displacing the chip releases it, and a history restore
+    95	   * of the chip re-enters claimed. The claim event applies the same rule to a
+    96	   * chip the editor just inserted, before its update commits; busy phases
+    97	   * refuse both.
+    98	   */
+    99	  private followCommand(command: CommandClaim | undefined): readonly InputEffect[] {
+   100	    if (this.phase !== 'plain' && this.phase !== 'claimed') return []
+   101	    this.claim = command
+   102	    this.phase = command === undefined ? 'plain' : 'claimed'
+   103	    return []
+   104	  }
+   105	
+   106	  /** Occupy the frozen slot with the draft, references, quotes, and attachments the user sent. */
+   107	  private beginAttempt(
+   108	    mode: InputSubmitMode,
+   109	    draft: string,
+   110	    occurrences: readonly Occurrence[],
+   111	    quotes: readonly DraftQuote[],
+   112	    attachmentIds: readonly DraftAttachmentId[],
+   113	    submission?: MessageSubmission,
+   114	  ): SubmitAttempt {
+   115	    const controller = new AbortController()
+   116	    this.seq += 1
+   117	    const attempt: SubmitAttempt = {
+   118	      seq: this.seq,
+   119	      signal: controller.signal,
+   120	      draftSnapshot: draft,
+   121	      occurrences,
+   122	      quotes,
+   123	      attachmentIds,
+   124	      mode,
+   125	      ...submission === undefined ? {} : { submission },
+   126	    }
+   127	    this.inflight = { attempt, controller }
+   128	    return attempt
+   129	  }
+   130	
+   131	  /** Send the frozen message; the editor stays read-only until the Host accepts it. */
+   132	  private send(attempt: SubmitAttempt): readonly InputEffect[] {
+   133	    this.claim = undefined
+   134	    this.phase = 'sending'
+   135	    return [{ type: 'default-sink', attempt, draft: attempt.draftSnapshot, mode: attempt.mode }]
+   136	  }
+   137	
+   138	  private onEnter(ev: Extract<InputEvent, { type: 'enter' }>): readonly InputEffect[] {
+   139	    if (this.phase === 'adjudicating' || this.phase === 'submitting' || this.phase === 'sending') return []
+   140	    const { mode, draft, occurrences, quotes, attachmentIds, submission } = ev
+   141	    if (this.phase === 'claimed' && this.claim !== undefined) {
+   142	      const attempt = this.beginAttempt(mode, draft, occurrences, quotes, attachmentIds, submission)
+   143	      this.phase = 'submitting'
+   144	      return [{ type: 'begin-submit', attempt, claim: this.claim, args: argsAfter(draft, this.claim.token) }]
+   145	    }
+   146	    const trimmed = draft.trim()
+   147	    if (trimmed === '' && attachmentIds.length === 0 && ev.allowEmpty !== true) return []
+   148	    const attempt = this.beginAttempt(mode, draft, occurrences, quotes, attachmentIds, submission)
+   149	    if (trimmed.startsWith('/')) {
+   150	      this.phase = 'adjudicating'
+   151	      return [{ type: 'adjudicate', attempt, draft }]
+   152	    }
+   153	    return this.send(attempt)
+   154	  }
+   155	
+   156	  private onAdjudicated(
+   157	    attempt: SubmitAttempt,
+   158	    outcome: Extract<InputEvent, { type: 'adjudicated' }>['outcome'],
+   159	  ): readonly InputEffect[] {
+   160	    const flight = this.inflight
+   161	    if (this.phase !== 'adjudicating' || flight === undefined || flight.attempt.seq !== attempt.seq) return []
+   162	    if (outcome !== undefined && outcome !== 'handled' && 'claim' in outcome) {
+   163	      this.claim = outcome.claim
+   164	      this.phase = 'submitting'
+   165	      return [{
+   166	        type: 'begin-submit',
+   167	        attempt,
+   168	        claim: outcome.claim,
+   169	        args: argsAfter(attempt.draftSnapshot, outcome.claim.token),
+   170	      }]
+   171	    }
+   172	    if (outcome === undefined) return this.send(attempt)
+   173	    this.inflight = undefined
+   174	    this.phase = 'plain'
+   175	    return []
+   176	  }
+   177	
+   178	  private onAdjudicationFailed(attempt: SubmitAttempt, message: string): readonly InputEffect[] {
+   179	    if (this.phase !== 'adjudicating' || this.inflight?.attempt.seq !== attempt.seq) return []
+   180	    this.inflight = undefined
+   181	    this.phase = 'plain'
+   182	    return [{ type: 'notice', level: 'error', text: message }]
+   183	  }
+   184	
+   185	  /** Claimed command settlement; after a failure the claim follows the leading command chip again. */
+   186	  private onSubmitSettled(ev: Extract<InputEvent, { type: 'submit-settled' }>): readonly InputEffect[] {
+   187	    const flight = this.inflight
+   188	    if (this.phase !== 'submitting' || flight === undefined || flight.attempt.seq !== ev.attempt.seq) return []
+   189	    this.inflight = undefined
+   190	    if (ev.ok) {
+   191	      this.phase = 'plain'
+   192	      this.claim = undefined
+   193	      const effects: InputEffect[] = [{ type: 'commit-draft', retainSuffixOf: flight.attempt.draftSnapshot }]
+   194	      if (ev.outcome?.text !== undefined) {
+   195	        effects.push({ type: 'notice', level: ev.outcome.kind === 'error' ? 'error' : 'info', text: ev.outcome.text })
+   196	      }
+   197	      return effects
+   198	    }
+   199	    const text = ev.message ?? ev.outcome?.text
+   200	    this.claim = ev.command
+   201	    this.phase = ev.command === undefined ? 'plain' : 'claimed'
+   202	    return text === undefined ? [] : [{ type: 'notice', level: 'error', text }]
+   203	  }
+   204	
+   205	  /** An accepted message clears the editor; a refused or failed one returns to editing unchanged. */
+   206	  private onSinkSettled(ev: Extract<InputEvent, { type: 'sink-settled' }>): readonly InputEffect[] {
+   207	    const flight = this.inflight
+   208	    if (this.phase !== 'sending' || flight === undefined || flight.attempt.seq !== ev.attempt.seq) return []
+   209	    this.inflight = undefined
+   210	    this.phase = 'plain'
+   211	    const effects: InputEffect[] = ev.ok ? [{ type: 'commit-draft', retainSuffixOf: null }] : []
+   212	    const text = ev.message ?? ev.outcome?.text
+   213	    if (text !== undefined) {
+   214	      effects.push({ type: 'notice', level: ev.ok && ev.outcome?.kind !== 'error' ? 'info' : 'error', text })
+   215	    }
+   216	    return effects
+   217	  }

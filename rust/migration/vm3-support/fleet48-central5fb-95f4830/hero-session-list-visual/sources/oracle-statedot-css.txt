@@ -1,0 +1,63 @@
+# oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-primitives/src/StateDot.module.css lines 34-95
+   34	/* Ongoing is the sole non-dot state: a quiet full ring sits behind a centered
+   35	 * breathing arc while the complete glyph rotates continuously. Both animations
+   36	 * share one 1.5s period so pinning their start times aligns them together. */
+   37	.spinner {
+   38	  flex: none;
+   39	  color: var(--dsw-alias-label-tertiary);
+   40	}
+   41	
+   42	.spinnerMotion {
+   43	  transform-origin: center;
+   44	  animation: dsh-state-dot-spin 1.5s linear infinite;
+   45	}
+   46	
+   47	.spinnerTrack,
+   48	.spinnerArc {
+   49	  fill: none;
+   50	  stroke: currentColor;
+   51	  stroke-width: 2;
+   52	  stroke-linecap: round;
+   53	}
+   54	
+   55	.spinnerTrack {
+   56	  opacity: 0.25;
+   57	}
+   58	
+   59	.spinnerArc {
+   60	  stroke-dasharray: 12 150;
+   61	  animation: dsh-state-dot-dash 1.5s ease-in-out infinite;
+   62	}
+   63	
+   64	@keyframes dsh-state-dot-spin {
+   65	  to { transform: rotate(360deg); }
+   66	}
+   67	
+   68	@keyframes dsh-state-dot-dash {
+   69	  0% {
+   70	    stroke-dasharray: 12 150;
+   71	    stroke-dashoffset: 0;
+   72	  }
+   73	
+   74	  50% {
+   75	    stroke-dasharray: 24 150;
+   76	    stroke-dashoffset: -6;
+   77	  }
+   78	
+   79	  100% {
+   80	    stroke-dasharray: 12 150;
+   81	    stroke-dashoffset: 0;
+   82	  }
+   83	}
+   84	
+   85	@media (prefers-reduced-motion: reduce) {
+   86	  .spinnerMotion,
+   87	  .spinnerArc {
+   88	    animation: none;
+   89	  }
+   90	
+   91	  .spinnerArc {
+   92	    stroke-dasharray: 18 150;
+   93	    stroke-dashoffset: -3;
+   94	  }
+   95	}

@@ -1,0 +1,10 @@
+2026-11-29T07:50:06Z attempt
+busy
+lane=memory-base-light
+pid=53200
+acquired=2026-11-29T07:48:45Z
+2026-11-29T07:50:55Z attempt
+busy
+lane=memory-base-light
+pid=53200
+acquired=2026-11-29T07:48:45Z

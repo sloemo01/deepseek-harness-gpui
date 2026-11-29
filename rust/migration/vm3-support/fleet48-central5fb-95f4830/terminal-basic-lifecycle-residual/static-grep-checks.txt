@@ -1,0 +1,89 @@
+# exact-candidate grep checks at 95f4830e7a686e3877023d3e25579d64674e42f2
+## input/selection helper use in integrated main.rs
+## helper definitions/use in u168c
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-sidebar-terminal/src/units/u168c/input.rs:187:pub fn evaluate_terminal_key(input: TerminalKeyInput<'_>) -> TerminalKeyAction {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-sidebar-terminal/src/units/u168c/input.rs:362:pub fn terminal_paste_data(text: &str, bracketed_paste_mode: bool) -> String {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-sidebar-terminal/src/units/u168c/input.rs:377:        evaluate_terminal_key(TerminalKeyInput {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-sidebar-terminal/src/units/u168c/input.rs:443:            evaluate_terminal_key(TerminalKeyInput {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-sidebar-terminal/src/units/u168c/input.rs:463:            evaluate_terminal_key(TerminalKeyInput {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-sidebar-terminal/src/units/u168c/input.rs:483:        assert_eq!(terminal_paste_data("a\nb", true), "\x1b[200~a\rb\x1b[201~");
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-sidebar-terminal/src/units/u168c/input.rs:484:        assert_eq!(terminal_paste_data("a\nb", false), "a\rb");
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-sidebar-terminal/src/units/u168c/mod.rs:18:    evaluate_terminal_key, prepare_terminal_paste_text, terminal_paste_data,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-sidebar-terminal/src/units/u168c/mod.rs:29:    selection_end_for_length, terminal_cell_in_selection, terminal_line_selection,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-sidebar-terminal/src/units/u168c/mod.rs:30:    terminal_row_text, terminal_row_trimmed_len, terminal_selection_text, terminal_word_selection,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-sidebar-terminal/src/units/u168c/mod.rs:38:    TerminalBodyView, terminal_copy, terminal_cursor_colors, terminal_row_styled_text,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs:140:pub fn terminal_selection_text(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs:209:pub fn terminal_cell_in_selection(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs:440:/// terminal columns, so copying it through `terminal_selection_text` reproduces
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs:442:pub fn terminal_word_selection(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs:568:            terminal_selection_text(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs:579:            terminal_selection_text(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs:597:            terminal_selection_text(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs:608:            terminal_selection_text(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs:624:            terminal_word_selection(&screen, 30, TerminalGridPosition::new(0, 7), false)
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs:628:            terminal_selection_text(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:239:pub struct TerminalBodyView {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:247:impl TerminalBodyView {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:295:impl Render for TerminalBodyView {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:327:                            "terminal-new-missing",
+## cursor fill uses
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:16204:            let (cursor_fill, _) =
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:16269:                                    .bg(cursor_fill)
+## mouse handlers in integrated terminal screen excerpt
+ 16226	            body = body.child(
+ 16227	                div()
+ 16228	                    .id("terminal-screen")
+ 16229	                    .flex()
+ 16230	                    .flex_col()
+ 16231	                    .flex_1()
+ 16232	                    .min_h_0()
+ 16233	                    .overflow_hidden()
+ 16234	                    .p(px(8.0))
+ 16235	                    .bg(p.alias_bg_base)
+ 16236	                    .text_color(if focused {
+ 16237	                        p.alias_label_primary
+ 16238	                    } else {
+ 16239	                        p.alias_label_secondary
+ 16240	                    })
+ 16241	                    .font_family(terminal_family.clone())
+ 16242	                    .text_size(px(terminal_size))
+ 16243	                    .line_height(px(terminal_line_height))
+ 16244	                    .track_focus(&self.terminal_focus)
+ 16245	                    .focus_ring(cx)
+ 16246	                    .on_key_down(cx.listener(Self::terminal_key))
+ 16247	                    .on_mouse_down(
+ 16248	                        MouseButton::Left,
+ 16249	                        cx.listener(|this, _, window, cx| {
+ 16250	                            window.focus(&this.terminal_focus);
+ 16251	                            cx.notify();
+ 16252	                        }),
+ 16253	                    )
+ 16254	                    .relative()
+ 16255	                    .when(
+ 16256	                        focused
+ 16257	                            && state.process_state == Some(TerminalProcessState::Running)
+ 16258	                            && !cursor_hidden
+ 16259	                            && cursor_visible,
+ 16260	                        |this| {
+ 16261	                            this.child(
+ 16262	                                div()
+ 16263	                                    .absolute()
+ 16264	                                    .left(px(8.0 + cursor_col as f32 * terminal_cell_width))
+ 16265	                                    .top(px(8.0 + cursor_screen_y))
+ 16266	                                    .w(px(terminal_cell_width.max(4.0)))
+ 16267	                                    .h(px((terminal_line_height - 1.0).max(4.0)))
+ 16268	                                    .rounded(px(1.0))
+ 16269	                                    .bg(cursor_fill)
+ 16270	                                    .opacity(0.75),
+ 16271	                            )
+ 16272	                        },
+ 16273	                    )
+ 16274	                    .child(scroll_area(
+ 16275	                        "terminal-scroll",
+ 16276	                        &terminal_scroll,
+ 16277	                        Elevation::L1,
+ 16278	                        screen_rows,
+ 16279	                        cx,
+ 16280	                    )),
+ 16281	            );
+ 16282	            let issue_error = state

@@ -1,0 +1,62 @@
+# exact-command log
+shasum -a 256 /Users/devin/dsh-fleet48-runtime/dsh /Users/devin/dsh-fleet48-runtime/dsh-gpui
+8294dee292fa0578279caace3dfc3ca32d2c30cd87c34f406c63872b3214260d  /Users/devin/dsh-fleet48-runtime/dsh
+3badb930e7f08847752624f4c18cf145c6b66ebcb6b93257a557f3762c90c8f7  /Users/devin/dsh-fleet48-runtime/dsh-gpui
+
+stat -f %Sm%z%m%N ...
+Nov 28 23:45:08 2026 61717872 1795938308 /Users/devin/dsh-fleet48-runtime/dsh
+Nov 28 23:45:08 2026 59225152 1795938308 /Users/devin/dsh-fleet48-runtime/dsh-gpui
+Nov 28 23:45:08 2026 597 1795938308 /Users/devin/dsh-fleet48-runtime/build-manifest.json
+
+git diff --stat 94dca89161d346718661593dcac0d0b06be36273 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/dsh rust/crates/cordis rust/crates/boot rust/crates/host rust/apps/dsh-gpui
+ rust/apps/dsh-gpui/Cargo.toml                      |    3 +
+ rust/apps/dsh-gpui/src/main.rs                     |  535 ++++---
+ rust/apps/dsh-gpui/src/workspace_files.rs          |  336 ++++-
+ rust/apps/dsh/src/desktop.rs                       |   26 +-
+ rust/apps/dsh/src/desktop_remote.rs                |  103 +-
+ rust/apps/dsh/src/runtime_boot.rs                  |    5 +-
+ rust/crates/boot/app-boot/Cargo.toml               |    1 +
+ .../boot/app-boot/src/units/u093a/factories.rs     |  151 +-
+ .../boot/app-boot/src/units/u093a/inventory.rs     |    2 +
+ rust/crates/boot/app-boot/src/units/u093a/mod.rs   |   73 +-
+ .../boot/plugin-manager/src/units/u094b/manager.rs |   78 +-
+ rust/crates/cordis/src/js_bridge/electron_shim.cjs | 1212 ++++++++++++++++
+ rust/crates/cordis/src/js_bridge/mod.rs            |  420 +++++-
+ rust/crates/cordis/src/js_bridge/node_worker.rs    | 1496 +++++++++++++++++++-
+ rust/crates/host/src/lib.rs                        |   16 +
+ .../host/webserver/src/units/u007c/js_mirror.rs    |  120 +-
+ .../host/webserver/src/units/u007c/server.rs       |    8 +
+ 17 files changed, 4289 insertions(+), 296 deletions(-)
+
+git diff --name-status same
+M	rust/apps/dsh-gpui/Cargo.toml
+M	rust/apps/dsh-gpui/src/main.rs
+M	rust/apps/dsh-gpui/src/workspace_files.rs
+M	rust/apps/dsh/src/desktop.rs
+M	rust/apps/dsh/src/desktop_remote.rs
+M	rust/apps/dsh/src/runtime_boot.rs
+M	rust/crates/boot/app-boot/Cargo.toml
+M	rust/crates/boot/app-boot/src/units/u093a/factories.rs
+M	rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+M	rust/crates/boot/app-boot/src/units/u093a/mod.rs
+M	rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+A	rust/crates/cordis/src/js_bridge/electron_shim.cjs
+M	rust/crates/cordis/src/js_bridge/mod.rs
+M	rust/crates/cordis/src/js_bridge/node_worker.rs
+M	rust/crates/host/src/lib.rs
+M	rust/crates/host/webserver/src/units/u007c/js_mirror.rs
+M	rust/crates/host/webserver/src/units/u007c/server.rs
+
+grep heap bounds exact candidate
+
+hashes candidate payload/node files
+rust/apps/dsh/src/runtime_boot.rs candidate md5 3e8b57968aced67f3c207eb06eb553bc
+rust/apps/dsh/src/runtime_boot.rs fleet45 md5 82fbc14e50f1a5d8dda0bbb5a427583f
+rust/apps/dsh/src/assets/legacy-payload-materializer.mjs candidate md5 4d263d4618bad8369ae1544accfb0efc
+rust/apps/dsh/src/assets/legacy-payload-materializer.mjs fleet45 md5 4d263d4618bad8369ae1544accfb0efc
+rust/crates/cordis/src/js_bridge/node_worker.rs candidate md5 3a366252adfbe71978dc0eae6b0031bb
+rust/crates/cordis/src/js_bridge/node_worker.rs fleet45 md5 14677997b4cdc8ffdc96065d4176de93
+rust/crates/boot/app-boot/src/units/u093a/desktop_plane.rs candidate md5 8b8e187f23bcc22cd287ff606f07cdf9
+rust/crates/boot/app-boot/src/units/u093a/desktop_plane.rs fleet45 md5 8b8e187f23bcc22cd287ff606f07cdf9
+rust/crates/boot/app-boot/src/units/u093a/inventory.rs candidate md5 8e73306b03cc7dd0542e4fcb93ed8553
+rust/crates/boot/app-boot/src/units/u093a/inventory.rs fleet45 md5 d4d6e9eef21449561d5cb4671f61a05a

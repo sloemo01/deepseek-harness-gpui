@@ -1,0 +1,76 @@
+--- candidate rust/apps/web/src/backend.rs lines 690-738
+  690	    dispatcher: &mut TypertGatewayDispatcher,
+  691	    backend: Arc<BrowserBackend>,
+  692	) {
+  693	    dispatcher
+  694	        .providers
+  695	        .register_lookup(Arc::new(CommandsAgentLookupProvider {
+  696	            backend: backend.clone(),
+  697	        }));
+  698	    let mut descriptor = descriptor("commands", "execute", vec![], false);
+  699	    descriptor.cancellation = true;
+  700	    descriptor.parameters = vec![
+  701	        InvocationParameterDescriptor {
+  702	            name: "agent".to_owned(),
+  703	            wire: "agentId".to_owned(),
+  704	            source: InvocationParameterSource::Lookup,
+  705	            lookup: Some("agent".to_owned()),
+  706	            codec: TypertCodec::SrcJson,
+  707	            accepts_undefined: false,
+  708	        },
+  709	        parameter("line"),
+  710	        parameter("submittedAttachments"),
+  711	    ];
+  712	    dispatcher.register(RegisteredRemoteMethod {
+  713	        descriptor,
+  714	        resources: Vec::new(),
+  715	        handler: Arc::new(UnaryHandler {
+  716	            function: Arc::new(move |args, invocation| {
+  717	                let backend = backend.clone();
+  718	                Box::pin(async move {
+  719	                    let agent_id = decode(&args, 0, "commands/execute agentId")?;
+  720	                    let line = decode(&args, 1, "commands/execute line")?;
+  721	                    let submitted_attachments =
+  722	                        decode(&args, 2, "commands/execute submittedAttachments")?;
+  723	                    backend
+  724	                        .commands_execute(
+  725	                            agent_id,
+  726	                            line,
+  727	                            submitted_attachments,
+  728	                            invocation.signal.clone(),
+  729	                        )
+  730	                        .await
+  731	                })
+  732	            }),
+  733	        }),
+  734	    });
+  735	}
+  736	
+  737	fn register_unary_cancellable(
+  738	    dispatcher: &mut TypertGatewayDispatcher,
+--- candidate rust/apps/web/src/backend.rs lines 5828-5852
+ 5828	                let request = decode(&args, 0, "session/search request")?;
+ 5829	                backend.session_search(request).await
+ 5830	            })
+ 5831	        })
+ 5832	    });
+ 5833	    // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` —
+ 5834	    // name-sorted effective descriptors of the receiving agent's scope after
+ 5835	    // scoped shadowing, read live from the one backend-owned registry.
+ 5836	    register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+ 5837	        let backend = backend.clone();
+ 5838	        Arc::new(move |args, _invocation| {
+ 5839	            let backend = backend.clone();
+ 5840	            Box::pin(async move {
+ 5841	                let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+ 5842	                let scope = ScopeKey::new(agent_id);
+ 5843	                encode(backend.command_runtime().list(Some(&scope)))
+ 5844	            })
+ 5845	        })
+ 5846	    });
+ 5847	    register_unary(&mut dispatcher, "session", "create", vec!["request"], {
+ 5848	        let backend = backend.clone();
+ 5849	        Arc::new(move |args, _invocation| {
+ 5850	            let backend = backend.clone();
+ 5851	            Box::pin(async move {
+ 5852	                let request = decode(&args, 0, "session/create request")?;

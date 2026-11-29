@@ -1,0 +1,59 @@
+--- candidate rust/apps/dsh-gpui/src/main.rs lines 12405-12435
+12405	            match (&runtime.session_client, &runtime.active_session_id) {
+12406	                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+12407	                _ => return,
+12408	            }
+12409	        };
+12410	        let key = session_id.as_str().to_owned();
+12411	        if self.command_catalog.contains_key(&key) || self.command_catalog_loading.contains(&key) {
+12412	            return;
+12413	        }
+12414	        self.command_catalog_loading.insert(key.clone());
+12415	        cx.spawn(async move |this, cx| {
+12416	            let result = client
+12417	                .unary_args::<Vec<NativeCommandDescriptor>>(
+12418	                    "commands/list",
+12419	                    json!({ "agentId": session_id }),
+12420	                )
+12421	                .await;
+12422	            let _ = this.update(cx, |this, cx| {
+12423	                this.command_catalog_loading.remove(&key);
+12424	                match result {
+12425	                    Ok(commands) => {
+12426	                        this.command_catalog.insert(key, commands);
+12427	                    }
+12428	                    Err(error) => {
+12429	                        this.command_catalog.insert(key, Vec::new());
+12430	                        this.runtime.update(cx, |runtime, cx| {
+12431	                            runtime.error = Some(error.to_string());
+12432	                            cx.notify();
+12433	                        });
+12434	                    }
+12435	                }
+--- candidate rust/apps/dsh-gpui/src/main.rs lines 12625-12650
+12625	                            })
+12626	                            .collect::<Vec<_>>()
+12627	                    })
+12628	            } else {
+12629	                Err(
+12630	                    "conversation.serializeDraftAttachments: attachment store is unavailable"
+12631	                        .to_owned(),
+12632	                )
+12633	            };
+12634	            let outcome = match serialized {
+12635	                Ok(attachments) => client
+12636	                    .unary_args::<Option<Value>>(
+12637	                        "commands/execute",
+12638	                        json!({
+12639	                            "agentId": session_id,
+12640	                            "line": line.clone(),
+12641	                            "submittedAttachments": attachments,
+12642	                        }),
+12643	                    )
+12644	                    .await
+12645	                    .map_err(|error| error.to_string())
+12646	                    .and_then(|value| {
+12647	                        let Some(value) = value else {
+12648	                            return Err(format!("unknown or malformed command: {line}"));
+12649	                        };
+12650	                        if value

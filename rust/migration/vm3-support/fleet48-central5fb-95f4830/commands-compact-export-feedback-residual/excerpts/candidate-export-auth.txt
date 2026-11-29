@@ -1,0 +1,147 @@
+## host rpc route delegation
+   165	                entry.insert(handler);
+   166	                Ok(())
+   167	            }
+   168	        }
+   169	    }
+   170	}
+   171	
+   172	fn valid_endpoint(endpoint: &str) -> bool {
+   173	    endpoint.split('/').all(|segment| {
+   174	        !matches!(segment, "" | "." | "..")
+   175	            && segment
+   176	                .bytes()
+   177	                .all(|byte| byte.is_ascii_alphanumeric() || b"_$.-".contains(&byte))
+   178	    })
+   179	}
+   180	
+   181	pub(crate) async fn handle(State(state): State<Arc<HostState>>, request: Request) -> Response {
+   182	    // Oracle `/api` is one webserver prefix route whose exact Fetch routes and
+   183	    // longer plugin prefixes win inside the webserver table. The Rust host keeps
+   184	    // a native unary adapter for endpoints that have no webserver owner, but it
+   185	    // must not shadow an explicitly registered plugin route such as
+   186	    // `/api/bili-duty` or `/api/dsh-free-search-settings/describe`.
+   187	    if state
+   188	        .webserver()
+   189	        .is_some_and(|webserver| webserver.has_named_route(request.uri().path()))
+   190	    {
+   191	        return crate::serve_webserver_route(state, request).await;
+   192	    }
+   193	    let (parts, body) = request.into_parts();
+   194	    let uri = parts.uri.clone();
+   195	    let content_type = parts
+   196	        .headers
+   197	        .get(header::CONTENT_TYPE)
+   198	        .and_then(|value| value.to_str().ok());
+   199	    let endpoint = match check_unary_http(API_PATH, parts.method.as_str(), uri.path(), content_type)
+   200	    {
+   201	        Ok(endpoint) => endpoint,
+   202	        Err(rejection) => {
+   203	            let status = StatusCode::from_u16(rejection.status()).unwrap();
+   204	            return (status, rejection.body()).into_response();
+   205	        }
+## webhost admission rejection
+   255	            runtime.guard_mut().begin_shutdown()
+   256	        };
+   257	        for peer in peers {
+   258	            let api = self
+   259	                .api_peers
+   260	                .lock()
+   261	                .expect("api peer mutex poisoned")
+   262	                .get(peer.id().as_str())
+   263	                .cloned();
+   264	            if let Some(api) = api {
+   265	                peer.abort();
+   266	                api.gateway.signal.cancel("host shutdown");
+   267	                api.web.signal.cancel();
+   268	                let mut runtime = self.runtime.lock().await;
+   269	                runtime.guard_mut().complete_socket_release(&peer);
+   270	            }
+   271	        }
+   272	        self.browser.gateway.signal.cancel("host shutdown");
+   273	        self.browser.web.signal.cancel();
+   274	    }
+   275	}
+   276	
+   277	fn unauthorized() -> Response<Body> {
+   278	    (
+   279	        StatusCode::UNAUTHORIZED,
+   280	        [(axum::http::header::CACHE_CONTROL, "no-store")],
+   281	        "unauthorized",
+   282	    )
+   283	        .into_response()
+   284	}
+   285	
+   286	fn gateway_interactions(interactions: ConnectionInteractions) -> Interactions {
+   287	    match interactions {
+   288	        ConnectionInteractions::Answer => Interactions::Answer,
+   289	        ConnectionInteractions::None => Interactions::None,
+   290	    }
+## host authentication-desktop exists
+    90	        &super::types::node_ascii_buffer(expected_secret),
+    91	    )
+    92	}
+    93	
+    94	/// Provider registered with `connection.authentication`. It owns only captured
+    95	/// credential bytes and the already-created shared Peer; requests never mutate either.
+    96	pub struct DesktopAuthenticationProvider {
+    97	    expected: Vec<u8>,
+    98	    peer: Arc<dyn PeerScopeHandle>,
+    99	}
+   100	
+   101	impl DesktopAuthenticationProvider {
+   102	    pub fn new(expected: Vec<u8>, peer: Arc<dyn PeerScopeHandle>) -> Self {
+   103	        Self { expected, peer }
+   104	    }
+   105	}
+   106	
+   107	impl std::fmt::Debug for DesktopAuthenticationProvider {
+   108	    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+   109	        f.debug_struct("DesktopAuthenticationProvider")
+   110	            .field("peer_id", &self.peer.id())
+   111	            .finish_non_exhaustive()
+   112	    }
+   113	}
+   114	
+   115	impl AuthenticationProvider for DesktopAuthenticationProvider {
+   116	    fn authenticate(&self, request: &ConnectionTrustRequest) -> Option<Arc<dyn PeerScopeHandle>> {
+   117	        authenticate_desktop_cookie_bytes(request.cookie_string(), &self.expected)
+   118	            .then(|| self.peer.clone())
+   119	    }
+   120	}
+   121	
+   122	/// Active plugin registration. Dropping or disposing the handle withdraws the
+   123	/// authentication provider and begins teardown of the one shared Desktop Peer.
+   124	pub struct DesktopAuthenticationHandle {
+   125	    provider: Arc<DesktopAuthenticationProvider>,
+   126	    peer: Arc<dyn PeerScopeHandle>,
+   127	    unregister: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+   128	}
+   129	
+   130	impl DesktopAuthenticationHandle {
+   185	///
+   186	/// Ordering matches the TypeScript body: read the in-memory secret once, create the
+   187	/// owner Peer once, then append the authentication provider. If registration fails,
+   188	/// the partially created Peer is torn down before the activation error is returned.
+   189	pub fn apply(
+   190	    connection: &dyn DesktopConnection,
+   191	    config: Config,
+   192	) -> Result<DesktopAuthenticationHandle, DesktopAuthenticationError> {
+   193	    let expected = super::types::node_ascii_buffer(&config.read_secret());
+   194	    let peer = connection.create_peer(CreatePeerOptions::OWNER)?;
+   195	    let provider = Arc::new(DesktopAuthenticationProvider::new(expected, peer.clone()));
+   196	    let unregister = match connection.register_authentication_provider(provider.clone()) {
+   197	        Ok(unregister) => unregister,
+   198	        Err(error) => {
+   199	            peer.dispose();
+   200	            return Err(error);
+   201	        }
+   202	    };
+   203	    Ok(DesktopAuthenticationHandle {
+   204	        provider,
+   205	        peer,
+   206	        unregister: Mutex::new(Some(unregister)),
+   207	    })
+   208	}
+   209	
+   210	#[cfg(test)]

@@ -1,0 +1,140 @@
+diff --git a/rust/crates/client/ui-trajectory/src/units/mod.rs b/rust/crates/client/ui-trajectory/src/units/mod.rs
+index 0e619f573..339e9a339 100644
+--- a/rust/crates/client/ui-trajectory/src/units/mod.rs
++++ b/rust/crates/client/ui-trajectory/src/units/mod.rs
+@@ -1,14 +1,13 @@
+ pub mod u132a;
+ #[cfg(not(target_arch = "wasm32"))]
+ pub mod u132b;
+ #[cfg(not(target_arch = "wasm32"))]
+ pub mod u132c;
+ #[cfg(not(target_arch = "wasm32"))]
+ pub mod u135b;
+ #[cfg(not(target_arch = "wasm32"))]
+ pub mod u135c;
+-#[cfg(not(target_arch = "wasm32"))]
+ pub mod u136b;
+ #[cfg(not(target_arch = "wasm32"))]
+ pub mod u140b;
+ pub mod u142a;
+diff --git a/rust/crates/client/ui-trajectory/src/units/u136b/mod.rs b/rust/crates/client/ui-trajectory/src/units/u136b/mod.rs
+index aead27477..f558dcc2f 100644
+--- a/rust/crates/client/ui-trajectory/src/units/u136b/mod.rs
++++ b/rust/crates/client/ui-trajectory/src/units/u136b/mod.rs
+@@ -1,18 +1,21 @@
+ //! Migration unit `u136b`: turn-aware trajectory ledger and inspector.
+ //!
+ //! `model.rs` is the platform-neutral exact derivation layer ported from
+ //! `TrajectoryTable.tsx`; `view.rs` is its native GPUI render adapter.
+ 
+ pub mod model;
++#[cfg(not(target_arch = "wasm32"))]
+ mod vector;
++#[cfg(not(target_arch = "wasm32"))]
+ pub mod view;
+ 
+ pub use model::{
+     DetailTab, DetailTabItem, ParentRecords, ParsedToolSchema, PromptDiffLine, PromptDiffLineKind,
+     RecordPresentationValue, RecordState, RequestPurpose, TableRecord, ToolCallTextParts,
+     TrajectoryRequestNumber, TrajectoryUsage,
+ };
++#[cfg(not(target_arch = "wasm32"))]
+ pub use view::{RecordTarget, TrajectoryTable, TrajectoryTableEvent, TrajectoryTableSnapshot};
+ 
+-#[cfg(test)]
++#[cfg(all(test, not(target_arch = "wasm32")))]
+ mod tests;
+diff --git a/rust/crates/client/ui-trajectory/src/units/u136b/model.rs b/rust/crates/client/ui-trajectory/src/units/u136b/model.rs
+index 754dfbc33..114bce062 100644
+--- a/rust/crates/client/ui-trajectory/src/units/u136b/model.rs
++++ b/rust/crates/client/ui-trajectory/src/units/u136b/model.rs
+@@ -1,30 +1,30 @@
+ //! Presentation-free behavior of `TrajectoryTable.tsx`.
+ //!
+ //! This module is the exact Rust face of the ledger row/collapse/inspector
+ //! derivations. It deliberately carries no GPUI types so the logic can be
+ //! reused by a future browser UI; `view.rs` is the native render adapter.
+ 
+ use std::collections::{BTreeMap, BTreeSet, HashMap};
+ 
+-use dsh_prelude::chrono::{Local, TimeZone};
+-use dsh_prelude::serde_json::{Map, Value as JsonValue};
++use crate::prelude::chrono::{Local, TimeZone};
++use crate::prelude::serde_json::{Map, Value as JsonValue};
+ 
+ use crate::units::u132a::{
+     COMPACTION_INTERRUPTED_ERROR, CollapsedSummaryKind, TrajectoryCellKind, TrajectoryCellProps,
+     TrajectoryTurnModel, Translator, code_program, format_elapsed_seconds, is_program_tool,
+     trajectory_preview_text, trajectory_record_id,
+ };
+ 
+ pub const BOTTOM_FOLLOW_THRESHOLD_PX: f32 = 2.0;
+ pub const OLDER_LOAD_THRESHOLD_PX: f32 = 48.0;
+ pub const HISTORY_LOAD_ROW_HEIGHT_PX: f32 = 30.0;
+ pub const VIRTUALIZATION_THRESHOLD: usize = 100;
+ pub const VIRTUAL_OVERSCAN_ROWS: usize = 12;
+ pub const VIRTUAL_INITIAL_VIEWPORT_HEIGHT_PX: f32 = 600.0;
+ 
+ pub const DETAILS_MIN_WIDTH: f32 = 320.0;
+ pub const DETAILS_MAX_WIDTH: f32 = 720.0;
+ pub const TABLE_MIN_WIDTH: f32 = 280.0;
+ pub const DETAILS_RESIZE_STEP: f32 = 16.0;
+ pub const TOOL_REQUEST_SHARE: f32 = 0.58;
+ pub const TOOL_REQUEST_MIN_WIDTH: f32 = 180.0;
+@@ -1366,54 +1366,54 @@ pub fn prompt_diff_lines(before: &str, after: &str) -> Vec<PromptDiffLine> {
+         out.push(PromptDiffLine {
+             kind: PromptDiffLineKind::Meta,
+             text: format!("@@ -{old_start},{old_lines} +{new_start},{new_lines} @@"),
+         });
+         for (op, line, _, _) in &ops[start..end] {
+             let (kind, prefix) = match op {
+                 Op::Added => (PromptDiffLineKind::Added, "+"),
+                 Op::Removed => (PromptDiffLineKind::Removed, "-"),
+                 Op::Context => (PromptDiffLineKind::Context, " "),
+             };
+             out.push(PromptDiffLine {
+                 kind,
+                 text: format!("{prefix}{line}"),
+             });
+         }
+     }
+     out
+ }
+ 
+ pub fn parse_tool_schema(value: &str) -> Option<ParsedToolSchema> {
+-    let parsed = dsh_prelude::serde_json::from_str::<JsonValue>(value).ok()?;
++    let parsed = crate::prelude::serde_json::from_str::<JsonValue>(value).ok()?;
+     let schema = parsed.as_object()?;
+     let name = schema.get("name")?.as_str()?.to_string();
+     let description = schema.get("description")?.as_str()?.to_string();
+     let parameters = schema.get("parameters")?.as_object()?.clone();
+     Some(ParsedToolSchema {
+         name,
+         description,
+         parameters,
+     })
+ }
+ 
+ pub fn parse_json_container(value: &str) -> Option<JsonValue> {
+-    let parsed = dsh_prelude::serde_json::from_str::<JsonValue>(value).ok()?;
++    let parsed = crate::prelude::serde_json::from_str::<JsonValue>(value).ok()?;
+     (parsed.is_object() || parsed.is_array()).then_some(parsed)
+ }
+ 
+ /// Usage assembled from assistant cell token fields when the request row has
+ /// no richer provider payload.
+ pub fn usage_from_assistant(cell: &TrajectoryCellProps) -> Option<TrajectoryUsage> {
+     if cell.input.is_none()
+         && cell.cache_read.is_none()
+         && cell.cache_write.is_none()
+         && cell.output.is_none()
+         && cell.think.is_none()
+     {
+         return None;
+     }
+     Some(TrajectoryUsage {
+         input: cell.input,
+         cache_read: cell.cache_read,
+         cache_write: cell.cache_write,
+         output: cell.output,
+         reasoning: cell.think,

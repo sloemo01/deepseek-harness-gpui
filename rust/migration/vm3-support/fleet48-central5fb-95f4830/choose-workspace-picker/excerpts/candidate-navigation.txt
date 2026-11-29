@@ -1,0 +1,162 @@
+     1	//! Native sidebar rows, workspace choices, and keyboard traversal.
+     2	//!
+     3	//! Callers project the visible rows from their session/workspace state and
+     4	//! subscribe to `NavigationEvent`. Focus is local to the list.
+     5	
+     6	use std::collections::HashMap;
+     7	use std::f32::consts::TAU;
+     8	use std::time::Duration;
+     9	
+    10	use gpui::{
+    11	    Animation, AnimationExt, AnyElement, App, Context, Div, EventEmitter, FocusHandle,
+    12	    KeyDownEvent, Render, ScrollHandle, SharedString, Stateful, Transformation, Window, div,
+    13	    prelude::*, px, radians, relative, svg,
+    14	};
+    15	
+    16	use crate::components::{scroll_area_rows, truncated};
+    17	use crate::icons::{IconWeight, icon_asset_path};
+    18	use crate::metrics::{radius, sidebar};
+    19	use crate::{ActiveTheme, Elevation, FocusRing, InputModality, icon};
+    20	
+    21	const ROW_GAP: f32 = 2.0;
+    22	pub(crate) const WORKSPACE_CHOICE_HEIGHT: f32 = 34.0;
+    23	pub(crate) const VISIBLE_WORKSPACE_CHOICES: usize = 6;
+    24	const TREE_INDENT: f32 = 12.0;
+    25	const SLOT_WIDTH: f32 = 16.0;
+    26	const SLOT_HEIGHT: f32 = 20.0;
+    27	
+    28	#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+    29	pub enum NavigationId {
+    30	    Workspace(SharedString),
+    31	    Session(SharedString),
+    32	}
+    33	
+    34	/// Action requested by a row. The caller applies it and publishes a fresh row
+    35	/// snapshot, allowing failed or pending backend operations to leave selection intact.
+   235	                .unwrap_or_else(|| cx.focus_handle().tab_stop(true));
+   236	            self.handles.insert(id, focus);
+   237	        }
+   238	    }
+   239	
+   240	    fn focus_row(&self, index: usize, window: &mut Window) -> bool {
+   241	        let Some(row) = self.rows.get(index) else {
+   242	            return false;
+   243	        };
+   244	        self.scroll.scroll_to_item(index);
+   245	        self.handles[&row.id()].focus(window);
+   246	        window.refresh();
+   247	        true
+   248	    }
+   249	
+   250	    fn on_key(
+   251	        &mut self,
+   252	        id: &NavigationId,
+   253	        event: &KeyDownEvent,
+   254	        window: &mut Window,
+   255	        cx: &mut Context<Self>,
+   256	    ) {
+   257	        if event.keystroke.modifiers.modified() {
+   258	            return;
+   259	        }
+   260	        let Some(index) = self.index_of(id) else {
+   261	            return;
+   262	        };
+   263	        match keyboard_command(&self.rows, index, self.mode, &event.keystroke.key) {
+   264	            Some(KeyboardCommand::Focus(index)) => {
+   265	                InputModality::set(cx, InputModality::Keyboard);
+   266	                self.focus_row(index, window);
+   267	            }
+   268	            Some(KeyboardCommand::Emit(action)) => {
+   269	                if !event.is_held {
+   270	                    cx.emit(action);
+   271	                }
+   272	            }
+   273	            None => return,
+   274	        }
+   275	        cx.stop_propagation();
+   276	    }
+   277	}
+   278	
+   279	impl Render for NavigationList {
+   280	    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+   281	        let rows = self.rows.iter().map(|row| {
+   282	            let id = row.id();
+   283	            let focus = self.handles[&id].clone();
+   284	            let (title, path) = row.tooltip();
+   285	            let element = row_element(row, self.mode, cx).track_focus(&focus);
+   286	            let element = match self.mode {
+   287	                NavigationMode::Tree => element.focus_ring_inset(cx),
+   288	                NavigationMode::WorkspacePicker => {
+   289	                    let hover = cx.theme().palette.alias_interactive_bg_hover;
+   290	                    element.focus(move |style| style.bg(hover))
+   291	                }
+   292	            };
+   293	            let click_id = id.clone();
+   294	            element
+   295	                .tooltip(move |_, cx| {
+   296	                    cx.new(|_| NavigationTooltip(title.clone(), path.clone()))
+   297	                        .into()
+   298	                })
+   299	                .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
+   300	                    // GPUI also synthesizes a click on Enter/Space key-up.
+   301	                    if event.is_keyboard() {
+   302	                        return;
+   303	                    }
+   304	                    if let Some(index) = this.index_of(&click_id) {
+   305	                        cx.emit(this.rows[index].activation());
+   306	                    }
+   307	                }))
+   308	                .on_key_down(cx.listener(move |this, event, window, cx| {
+   309	                    if focus.is_focused(window) {
+   310	                        this.on_key(&id, event, window, cx);
+   311	                    }
+   312	                }))
+   313	        });
+   314	        let scroller = div()
+   315	            .id("navigation-scroll")
+   490	                                .group_hover(group, |style| style.visible())
+   491	                                .child(triangle),
+   492	                        ),
+   493	                )
+   494	                .child(truncated(title.clone()).flex_1())
+   495	        }
+   496	        NavigationRow::WorkspaceChoice {
+   497	            title,
+   498	            detail,
+   499	            selected,
+   500	            ..
+   501	        } => root
+   502	            .child(leading_slot().child(icon("folder-close").size(SLOT_WIDTH)))
+   503	            .child(
+   504	                div()
+   505	                    .flex()
+   506	                    .flex_1()
+   507	                    .min_w_0()
+   508	                    .items_center()
+   509	                    .gap(px(4.0))
+   510	                    .child(truncated(title.clone()))
+   511	                    .children(detail.clone().map(|detail| {
+   512	                        truncated(detail)
+   513	                            .max_w(relative(0.5))
+   514	                            .text_color(p.alias_label_tertiary)
+   515	                    })),
+   516	            )
+   517	            .child(leading_slot().children(selected.then(|| icon("check-outline").size(14.0)))),
+   518	        NavigationRow::Session { title, row, .. } => root
+   519	            .child(
+   520	                leading_slot().children(
+   521	                    (!row.blank && !row.archived)
+   522	                        .then(|| activity_marker(row.activity, cx))
+   523	                        .flatten(),
+   524	                ),
+   525	            )
+   526	            .child(
+   527	                truncated(title.clone())
+   528	                    .flex_1()
+   529	                    .mr(px(6.0))
+   530	                    .text_color(if row.archived {
+   531	                        p.alias_label_caption
+   532	                    } else {
+   533	                        p.alias_label_primary
+   534	                    }),
+   535	            )

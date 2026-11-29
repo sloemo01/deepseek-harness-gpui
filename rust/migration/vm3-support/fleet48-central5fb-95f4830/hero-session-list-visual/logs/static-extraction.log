@@ -1,0 +1,43 @@
+{
+  "wrote": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/hero-session-list-visual",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "checks": {
+    "main_calls_render_hero_workspace_row": false,
+    "integrated_workspace_chip_line": 19865,
+    "integrated_agent_preset_child_line": 19872,
+    "integrated_agent_preset_immediately_after_workspace_row_close": true,
+    "integrated_row_has_min_width_zero": false,
+    "helper_accepts_agent_preset_and_min_width_zero": true,
+    "session_row_margin_top_lines": [
+      1322,
+      2891
+    ],
+    "flat_loop_enumerate_or_suppression_present": false,
+    "paint_inset_uses_focus_ring_width": true,
+    "sidebar_paint_inset_constant_exists_but_unused_in_row_padding": true,
+    "radius_md_is_12": true,
+    "session_radius_md": true,
+    "actions_hidden_then_visibility_only": true,
+    "actions_display_none_not_undone": true,
+    "ellipsis_context_trigger_size_16_lines": [
+      1451,
+      2100
+    ],
+    "archive_pin_action_size_14": true,
+    "resting_passive_pin_size_14": true,
+    "resting_uses_compact_timestamp": true,
+    "running_marker_loading_outline_size_10": true,
+    "workspace_triangle_size_16_line": 2028,
+    "workspace_triangle_replacement_behavior": true,
+    "gpui_lock_version_0_2_2": true,
+    "agent_preset_seat_metrics": {
+      "anchor_min_54": true,
+      "max_width_240": true,
+      "min_height_28": true,
+      "pad_x_8": true,
+      "gap_4": true,
+      "icon_16": true,
+      "chevron_14": true
+    }
+  }
+}

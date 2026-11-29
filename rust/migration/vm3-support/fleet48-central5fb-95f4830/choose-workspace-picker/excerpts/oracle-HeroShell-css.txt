@@ -1,0 +1,41 @@
+   140	  z-index: 10;
+   141	  display: flex;
+   142	  align-items: center;
+   143	  min-width: 0;
+   144	  /* figma 75:8208 workspace row: px 8 above the card. */
+   145	  padding-left: 8px;
+   146	}
+   147	
+   148	/* Folder + label + chevron — transparent at rest; fill only on hover / open.
+   149	   Overflow-driven degradation, no breakpoint: the label shrinks with an
+   150	   ellipsis down to nothing, so folder and chevron always sit snug against
+   151	   whatever text remains — full text, ellipsized text, or none. */
+   152	.workspace {
+   153	  display: inline-flex;
+   154	  align-items: center;
+   155	  gap: 4px;
+   156	  max-width: min(100%, 360px);
+   157	  min-height: 28px;
+   158	  padding: 0 8px;
+   159	  border: none;
+   160	  border-radius: var(--dsw-radius-sm);
+   161	  background: transparent;
+   162	  color: var(--dsw-alias-label-primary);
+   163	  font-size: 13px;
+   164	  line-height: 20px;
+   165	  font-weight: 500;
+   166	  cursor: pointer;
+   167	}
+   168	
+   169	.workspace[aria-expanded='true'] {
+   170	  background: var(--dsw-alias-interactive-bg-hover);
+   171	}
+   172	
+   173	@media (hover: hover) {
+   174	  .workspace:not(:disabled):hover {
+   175	    background: var(--dsw-alias-interactive-bg-hover);
+   176	  }
+   177	}
+   178	
+   179	/* Locked form (bound guidance state): a static echo — no hover feedback, no
+   180	   pointer affordance; label keeps full contrast. */

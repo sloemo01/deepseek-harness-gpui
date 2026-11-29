@@ -1,0 +1,240 @@
+     1	/**
+     2	 * Headless popupSelect shell state: one controller per client
+     3	 * session, owned by CommandUiRuntime's per-session map and torn down by the
+     4	 * session scope disposer. The shell is a transient layer (never in the input
+     5	 * state machine): it loads options once, filters them locally against the
+     6	 * shell's own search text, and settles a selection through the context
+     7	 * captured at open time. Draft consumption and composer focus are injected
+     8	 * callbacks — the session wiring dispatches the consume-token event (the
+     9	 * Input side owns the span/bare-token CAS guard) and focuses the composer;
+    10	 * the controller never touches the input machine.
+    11	 */
+    12	import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
+    13	import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
+    14	import type { TokenSpan } from '@deepseek-ai/dsh-client-ui-input-trigger/client'
+    15	import { TextSearchIndex } from '@deepseek-ai/dsh-util-text-search'
+    16	import type { PopupSearchLabels, PopupSelectSpec, SelectOption } from './contract.ts'
+    17	import { groupOptions } from './option-groups.ts'
+    18	
+    19	/**
+    20	 * The command token segment snapshotted at shell-open time, replayed to the
+    21	 * injected {@link PopupSelectDeps.consume} callback after a successful
+    22	 * selection. The Input side guards it: a menu-path span consumes iff draftRev
+    23	 * is unchanged, an enter-path line iff the trimmed draft still equals the
+    24	 * bare token.
+    25	 */
+    26	export type TokenSegment =
+    27	  | { readonly via: 'menu'; readonly span: TokenSpan }
+    28	  | { readonly via: 'enter'; readonly token: string }
+    29	
+    30	/**
+    31	 * Structural business spec the shell settles against — the popupSelect half
+    32	 * of CommandUiSpec, generic in the context value the opener captures (the
+    33	 * session wiring passes its session projection; the controller only carries
+    34	 * it from open() to the callbacks).
+    35	 */
+    36	export interface PopupSpec<TCtx> extends Pick<PopupSelectSpec, 'searchLabels'> {
+    37	  /** Load the option rows once per open (retry after failure reuses the same signal). */
+    38	  options(context: TCtx, signal: AbortSignal): Promise<readonly SelectOption[]>
+    39	  /** Settle the picked option against the open-time context. */
+    40	  onSelect(option: SelectOption, context: TCtx): void | Promise<void>
+    41	}
+    42	
+    43	/** Injected session-wiring callbacks of one controller (tests pass fakes). */
+    44	export interface PopupSelectDeps {
+    45	  /**
+    46	   * Consume the open-time token segment after a successful onSelect (the
+    47	   * wiring dispatches the consume-token event to the opening session).
+    48	   * @param segment - the open-time token segment snapshot.
+    49	   * @returns whether the token was consumed; false (CAS miss) is benign and
+    50	   * never retried.
+    51	   */
+    52	  consume(segment: TokenSegment): boolean
+    53	  /** Return focus to the session composer (successful settle and Escape close paths). */
+    54	  focusComposer(): void
+    55	}
+    56	
+    57	/** Popup shell state (the shell component renders from here; closed = render null). */
+    58	export interface PopupState {
+    59	  readonly open: boolean
+    60	  /** Command name the shell is open for (null while closed). */
+    61	  readonly command: string | null
+    62	  /** Options-load lifecycle; 'failed' keeps the shell open for retry(). */
+    63	  readonly status: 'pending' | 'ready' | 'failed'
+    64	  /** Options as loaded — never re-fetched per keystroke; views render {@link filterOptions} over them. */
+    65	  readonly options: readonly SelectOption[]
+    66	  /** Local filter text over the loaded options. */
+    67	  readonly search: string
+    68	  /** Command-owned copy for this opening; null uses generic shell labels. */
+    69	  readonly searchLabels: PopupSearchLabels | null
+    70	  /**
+    71	   * Highlight index into the filtered row list: 0 until options land; afterwards
+    72	   * the row the loaded list marks as the current value
+    73	   * ({@link SelectOption.active}), else 0. A search rebases it to the top of the
+    74	   * filtered rows.
+    75	   */
+    76	  readonly active: number
+    77	  /** A select() settlement is in flight: further select/search/highlight no-op until it settles. */
+    78	  readonly submitting: boolean
+    79	  /** Option waiting for explicit risk acknowledgement; null during normal selection. */
+    80	  readonly confirming: SelectOption | null
+    81	  /** Caller-controlled checkbox state for the pending confirmation. */
+    82	  readonly acknowledged: boolean
+    83	  /** Surfaced settlement failure (options load or onSelect); null when none. */
+    84	  readonly error: string | null
+    85	}
+    86	
+    87	const CLOSED: PopupState = {
+    88	  open: false, command: null, status: 'pending', options: [], search: '', searchLabels: null, active: 0,
+    89	  submitting: false, confirming: null, acknowledged: false, error: null,
+    90	}
+    91	
+    92	/**
+    93	 * Filter and rank rows within each group: labels match fuzzily, details as substrings.
+    94	 * Blank search keeps every row; groups keep their order.
+    95	 * @param options - the loaded rows.
+    96	 * @param search - the shell's search text.
+    97	 * @returns the original option objects in the order shown and used for selection.
+    98	 */
+    99	export function filterOptions(options: readonly SelectOption[], search: string): readonly SelectOption[] {
+   100	  return groupOptions(options).flatMap(group =>
+   101	    new TextSearchIndex(group.rows, option => ({ fuzzy: [option.label], substring: [option.detail] })).search(search))
+   102	}
+   103	
+   104	/**
+   105	 * Highlight index for a freshly loaded row list: the row marked as the current
+   106	 * value when the live search still shows it, else the top row. Opening parks
+   107	 * the highlight on the value the session already uses, so an accept gesture
+   108	 * made without looking confirms that value instead of the topmost row.
+   109	 * @param options - the loaded rows.
+   110	 * @param search - the shell's live filter text (non-empty after a retry).
+   111	 * @returns index into the filtered rows.
+   112	 */
+   113	function currentIndex(options: readonly SelectOption[], search: string): number {
+   114	  const at = filterOptions(options, search).findIndex(option => option.active === true)
+   115	  return at === -1 ? 0 : at
+   116	}
+   117	
+   118	/** One open shell's bindings (spec + open-time context + segment snapshot + options-fetch abort). */
+   119	interface OpenBinding<TCtx> {
+   120	  readonly command: string
+   121	  readonly spec: PopupSpec<TCtx>
+   122	  readonly context: TCtx
+   123	  readonly segment: TokenSegment
+   124	  readonly abort: AbortController
+   125	}
+   126	
+   127	/** The shell's error-strip line for a settlement failure. */
+   128	function errorText(error: unknown): string {
+   129	  return error instanceof Error ? error.message : String(error)
+   130	}
+   131	
+   132	/**
+   133	 * Headless controller of one session's popupSelect shell. Late settlements
+   134	 * lose their write rights through binding identity: dismiss/dispose/reopen
+   135	 * swap the binding, so a settling options fetch or onSelect that no longer
+   136	 * matches writes nothing and consumes nothing.
+   137	 */
+   138	export class PopupSelectController<TCtx = unknown> {
+   139	  /** Shell state store (the overlay component subscribes here). */
+   140	  readonly state: SnapshotStore<PopupState> = createSnapshotStore<PopupState>(CLOSED)
+   141	  private binding: OpenBinding<TCtx> | null = null
+   142	
+   143	  /**
+   144	   * @param deps - session-wiring callbacks (token consumption + composer focus).
+   145	   */
+   146	  constructor(private readonly deps: PopupSelectDeps) {}
+   147	
+   148	  /**
+   149	   * Open the shell for one command: publish pending state and fetch options
+   150	   * once through the business spec. A reopen supersedes the previous shell
+   151	   * (its options fetch is aborted, its late settlements are dropped).
+   152	   * @param command - command name the shell serves.
+   153	   * @param spec - the registered popupSelect spec.
+   154	   * @param context - open-time context snapshot, handed verbatim to options/onSelect.
+   155	   * @param segment - open-time token segment snapshot for post-select consumption.
+   156	   */
+   157	  open(command: string, spec: PopupSpec<TCtx>, context: TCtx, segment: TokenSegment): void {
+   158	    const searchLabels = spec.searchLabels?.() ?? null
+   159	    this.binding?.abort.abort()
+   160	    const binding: OpenBinding<TCtx> = { command, spec, context, segment, abort: new AbortController() }
+   161	    this.binding = binding
+   162	    this.state.set({ ...CLOSED, open: true, command, searchLabels })
+   163	    this.load(binding)
+   164	  }
+   165	
+   166	  /** Run the one options fetch of a binding; settlement rights die with the binding. */
+   167	  private load(binding: OpenBinding<TCtx>): void {
+   168	    binding.spec.options(binding.context, binding.abort.signal).then(
+   169	      (options) => {
+   170	        if (this.binding !== binding) return
+   171	        const current = this.state.getSnapshot()
+   172	        this.state.set({ ...current, status: 'ready', options, active: currentIndex(options, current.search), error: null })
+   173	      },
+   174	      (error: unknown) => {
+   175	        if (this.binding !== binding) return
+   176	        console.error(`[ui-commands] popupSelect options failed for /${binding.command}:`, error)
+   177	        this.state.set({ ...this.state.getSnapshot(), status: 'failed', options: [], active: 0, error: errorText(error) })
+   178	      },
+   179	    )
+   180	  }
+   181	
+   182	  /** Re-run a failed options fetch (search survives; no-op unless status is 'failed'). */
+   183	  retry(): void {
+   184	    const binding = this.binding
+   185	    const s = this.state.getSnapshot()
+   186	    if (binding === null || !s.open || s.status !== 'failed') return
+   187	    this.state.set({ ...s, status: 'pending', error: null })
+   188	    this.load(binding)
+   189	  }
+   190	
+   191	  /**
+   192	   * Replace the local search text (pure local filter — the provider is never
+   193	   * re-queried) and rebase the highlight to the top of the new filtered list:
+   194	   * typing searches for something other than the current value.
+   195	   * @param search - the shell search input's text.
+   196	   */
+   197	  setSearch(search: string): void {
+   198	    const s = this.state.getSnapshot()
+   199	    if (!s.open || s.submitting || s.confirming !== null || search === s.search) return
+   200	    this.state.set({ ...s, search, active: 0 })
+   201	  }
+   202	
+   203	  /**
+   204	   * Move the highlight across the filtered rows (wraps around; no-op unless
+   205	   * options are ready and no selection is in flight).
+   206	   * @param dir - +1 down, -1 up.
+   207	   */
+   208	  move(dir: 1 | -1): void {
+   209	    const s = this.state.getSnapshot()
+   210	    if (!s.open || s.status !== 'ready' || s.submitting || s.confirming !== null) return
+   211	    const rows = filterOptions(s.options, s.search)
+   212	    if (rows.length === 0) return
+   213	    const active = (s.active + dir + rows.length) % rows.length
+   214	    this.state.set({ ...s, active })
+   215	  }
+   216	
+   217	  /**
+   218	   * Set the highlight directly (pointer hover; no-op unless ready, idle, and
+   219	   * in filtered range).
+   220	   * @param index - filtered-row index.
+   221	   */
+   222	  highlight(index: number): void {
+   223	    const s = this.state.getSnapshot()
+   224	    if (!s.open || s.status !== 'ready' || s.submitting || s.confirming !== null) return
+   225	    if (index < 0 || index >= filterOptions(s.options, s.search).length || index === s.active) return
+   226	    this.state.set({ ...s, active: index })
+   227	  }
+   228	
+   229	  /**
+   230	   * Select one filtered row: single-flight — the first call enters
+   231	   * `submitting` and later calls no-op until it settles. Success consumes the
+   232	   * open-time token segment (a false CAS answer is benign), closes, and
+   233	   * returns focus to the composer. Failure keeps the shell open with search,
+   234	   * highlight, and token intact, surfaces the error, and re-arms select as
+   235	   * the retry.
+   236	   * @param index - filtered-row index (callers pass the highlight or the clicked row).
+   237	   * @returns settled when the attempt has closed the shell or surfaced its failure.
+   238	   */
+   239	  async select(index: number): Promise<void> {
+   240	    const binding = this.binding

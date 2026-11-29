@@ -1,0 +1,146 @@
+  9180	                    if self.settings_state.active_id.as_deref() == Some("remote-connection")
+  9181	                        && id != "remote-connection"
+  9182	                    {
+  9183	                        self.leave_remote_connection_settings();
+  9184	                    }
+  9185	                    self.settings_state.select(id.clone());
+  9186	                    if id == "remote-connection" {
+  9187	                        self.activate_remote_connection_settings(cx);
+  9188	                    }
+  9189	                    self.request_section_data(&id, cx);
+  9190	                }
+  9191	            }
+  9192	            G::OpenSection(id) => {
+  9193	                self.settings_state.open();
+  9194	                self.ensure_remote_connection_probe(cx);
+  9195	                self.settings_state.select(id.clone());
+  9196	                if id == "remote-connection" {
+  9197	                    self.activate_remote_connection_settings(cx);
+  9198	                }
+  9199	                self.request_section_data(&id, cx);
+  9200	            }
+  9201	            G::OpenOnboarding(id) => {
+  9202	                self.unmount_agent_preset_section(window, cx);
+  9203	                self.settings_state.request_onboarding(id);
+  9204	            }
+  9205	            G::OpenSettingsDocument => {
+  9206	                if self.settings_document.begin_open() {
+  9207	                    self.host_bridge.spawn_rpc_named(
+  9208	                        "settings/openSettingsDocument",
+  9209	                        json!({}),
+  9210	                        self.host_events.clone(),
+  9211	                    );
+  9212	                }
+  9213	            }
+  9214	            G::ToggleDeveloperTools(enabled) => {
+  9215	                self.developer_tools = enabled;
+  9216	                self.agent_preset_developer_tools.set(enabled);
+  9217	                if !enabled {
+  9218	                    *self.agent_preset_stage.borrow_mut() = AgentPresetStage::default();
+  9219	                    let seat = self.agent_preset_seat_controller.clone();
+  9220	                    cx.spawn(async move |_, _| {
+  9221	                        seat.apply().await;
+  9222	                    })
+  9223	                    .detach();
+  9224	                }
+  9225	                self.reconcile_agent_preset_coding_tools(cx);
+  9226	                self.persist_setting("ui-settings", "enabled", json!(enabled));
+  9227	            }
+  9228	            G::SelectDesktopChannel(channel) => {
+  9229	                self.desktop_channel_menu_open = false;
+  9230	                if let Some(revision) = self.settings_desktop_channel.begin_select(channel) {
+  9231	                    let bridge = self.desktop_channel_bridge.clone();
+  9232	                    cx.spawn(async move |entity, cx| {
+  9233	                        let result = DesktopChannelBridge::set(bridge.as_ref(), channel).await;
+  9234	                        let _ = entity.update(cx, |this, cx| {
+  9235	                            this.settings_desktop_channel
+  9236	                                .finish_select(revision, Some(result));
+  9237	                            cx.notify();
+  9238	                        });
+  9239	                    })
+  9240	                    .detach();
+  9241	                }
+  9242	            }
+  9243	            G::ToggleDesktopChannelMenu => {
+  9244	                self.desktop_channel_menu_open = !self.desktop_channel_menu_open;
+  9245	            }
+  9246	            G::DismissChannelNotice(sequence) => {
+  9247	                self.settings_desktop_channel.dismiss_notice(sequence);
+  9248	            }
+  9249	            G::OpenDesktopUpdate => {
+  9250	                if let Some(operation) = self.desktop_update_source.begin_open() {
+  9251	                    self.settings_desktop_update = self.desktop_update_source.view().clone();
+  9252	                    let bridge = self.desktop_update_bridge.clone();
+  9253	                    cx.spawn(async move |entity, cx| {
+  9254	                        let opened = bridge.open_result().await;
+  9255	                        let _ = entity.update(cx, |this, cx| {
+  9256	                            this.desktop_update_source.finish_open(operation, !opened);
+  9257	                            this.settings_desktop_update =
+  9258	                                this.desktop_update_source.view().clone();
+  9259	                            cx.notify();
+  9260	                        });
+  9261	                    })
+  9262	                    .detach();
+  9263	                }
+  9264	            }
+  9265	            G::Reconnect => {
+  9266	                self.connection_indicator = Some(ConnectionIndicatorState::Connecting);
+  9267	                self.reload_agent_preset_surfaces(cx);
+  9268	                self.request_settings_describe(cx);
+  9269	            }
+  9270	            G::DismissReleasePrompt => {
+  9271	                self.host_release_tracker.dismiss();
+  9272	            }
+  9273	            G::ReloadPage => {
+  9274	                self.host_release_tracker.dismiss();
+  9275	                spawn_relaunch_trampoline();
+  9276	                cx.dispatch_action(&Quit);
+  9277	            }
+  9278	        }
+  9279	        cx.notify();
+  9280	    }
+  9281	
+  9282	    fn shortcut_modal(&self, cx: &App) -> Option<String> {
+  9283	        if self.account_ui.read(cx).overlay_blocks_shell() {
+  9284	            return Some("other".to_owned());
+  9285	        }
+  9286	        self.settings_state.open.then(|| "settings".to_owned())
+  9287	    }
+  9288	
+  9289	    fn shortcut_region(&self, window: &Window, cx: &App) -> ShortcutRegion {
+  9290	        if self.terminal_focus.contains_focused(window, cx) {
+  9291	            return ShortcutRegion::Terminal;
+  9292	        }
+  9293	        let composer_focus = self.composer.read(cx).editor().read(cx).focus_handle(cx);
+  9294	        if composer_focus.contains_focused(window, cx)
+  9295	            || self.operation_focus.contains_focused(window, cx)
+  9296	        {
+  9297	            return ShortcutRegion::Editable;
+  9298	        }
+  9299	        ShortcutRegion::Page
+  9300	    }
+  9301	
+  9302	    fn shortcut_context(
+  9303	        &self,
+  9304	        source: ShortcutSource,
+  9305	        window: &Window,
+  9306	        cx: &App,
+  9307	    ) -> ShortcutContext {
+  9308	        ShortcutContext {
+  9309	            source: Some(source),
+  9310	            region: self.shortcut_region(window, cx),
+  9311	            modal: self.shortcut_modal(cx),
+  9312	            target: None,
+  9313	        }
+  9314	    }
+  9315	
+  9316	    fn shortcut_key_down(
+  9317	        &mut self,
+  9318	        event: &KeyDownEvent,
+  9319	        window: &mut Window,
+  9320	        cx: &mut Context<Self>,
+  9321	    ) {
+  9322	        let identity = gpui_key_identity(&event.keystroke);
+  9323	        if self.shortcut_recording_active
+  9324	            || identity.code.is_empty()
+  9325	            || identity.composition

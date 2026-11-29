@@ -1,0 +1,107 @@
+    90	        let Some(pos) = text.get(at..).and_then(|tail| tail.find(ch)) else {
+    91	            return false;
+    92	        };
+    93	        at += pos + ch.len_utf8();
+    94	    }
+    95	    true
+    96	}
+    97	
+    98	/// Subsequence score in `[0,1)`. It rewards compact aligned spans and word
+    99	/// starts; exact/contiguous hits are classified by higher tiers before this.
+   100	fn subsequence_score(term: &str, name: &str) -> Option<f32> {
+   101	    let folded_term = fold(term);
+   102	    let stripped = strip(name);
+   103	    let folded_name = folded_term.as_str();
+   104	    let folded_target = strip(name).to_lowercase();
+   105	    if folded_term.is_empty() || !in_order(&folded_term, &folded_target) {
+   106	        return None;
+   107	    }
+   108	    let first = folded_term.chars().next()?;
+   109	    let mut best: Option<f32> = None;
+   110	    for (start, ch) in stripped.char_indices() {
+   111	        if ch.to_lowercase().next() != Some(first) || !word_start(&stripped, start) {
+   112	            continue;
+   113	        }
+   114	        let tail = &stripped[start..];
+   115	        let mut positions = Vec::with_capacity(folded_term.chars().count());
+   116	        let mut at = 0;
+   117	        let mut ok = true;
+   118	        for needle in folded_term.chars() {
+   119	            match tail.get(at..).and_then(|rest| rest.find(needle)) {
+   120	                Some(pos) => {
+   121	                    positions.push(at + pos);
+   122	                    at += pos + needle.len_utf8();
+   123	                }
+   124	                None => {
+   125	                    ok = false;
+   145	#[derive(Clone, Debug)]
+   146	struct PreparedKeys {
+   147	    fuzzy: Vec<(String, String)>,
+   148	    substring: Vec<String>,
+   149	}
+   150	
+   151	#[derive(Clone, Debug)]
+   152	pub struct TextSearchIndex<T> {
+   153	    items: Vec<T>,
+   154	    keys: Vec<PreparedKeys>,
+   155	}
+   156	
+   157	impl<T: Clone> TextSearchIndex<T> {
+   158	    pub fn new(items: Vec<T>, keys: impl Fn(&T) -> SearchKeys) -> Self {
+   159	        let keys = items
+   160	            .iter()
+   161	            .map(|item| {
+   162	                let keys = keys(item);
+   163	                PreparedKeys {
+   164	                    fuzzy: keys
+   165	                        .fuzzy
+   166	                        .into_iter()
+   167	                        .filter(|v| !v.is_empty())
+   168	                        .map(|v| {
+   169	                            let stripped = strip(&v);
+   170	                            let folded = stripped.to_lowercase();
+   171	                            (stripped, folded)
+   172	                        })
+   173	                        .collect(),
+   174	                    substring: keys
+   175	                        .substring
+   176	                        .into_iter()
+   177	                        .filter(|v| !v.is_empty())
+   178	                        .map(|v| fold(&v))
+   179	                        .collect(),
+   180	                }
+   181	            })
+   182	            .collect();
+   183	        Self { items, keys }
+   184	    }
+   185	
+   186	    pub fn update(&self, items: Vec<T>, keys: impl Fn(&T) -> SearchKeys) -> Self {
+   187	        Self::new(items, keys)
+   188	    }
+   189	
+   190	    pub fn search(&self, query: &str) -> Vec<T> {
+   191	        let terms: Vec<(String, String)> = query
+   192	            .split_whitespace()
+   193	            .map(|term| (strip(term), fold(term)))
+   194	            .filter(|(_, folded)| !folded.is_empty())
+   195	            .collect();
+   196	        if terms.is_empty() {
+   197	            return self.items.clone();
+   198	        }
+   199	        let mut ranked: Vec<(usize, f32)> = Vec::new();
+   200	        'items: for (index, keys) in self.keys.iter().enumerate() {
+   201	            let mut total = 0.0;
+   202	            for (stripped, folded) in &terms {
+   203	                let mut best: Option<f32> = None;
+   204	                for (_, name_folded) in &keys.fuzzy {
+   205	                    if name_folded.starts_with(folded) {
+   206	                        best = Some(best.map_or(FUZZY_PREFIX, |old| old.max(FUZZY_PREFIX)));
+   207	                    } else if name_folded.contains(folded) {
+   208	                        best = Some(best.map_or(FUZZY_SUBSTRING, |old| old.max(FUZZY_SUBSTRING)));
+   209	                    } else if let Some(score) = subsequence_score(stripped, name_folded) {
+   210	                        best = Some(best.map_or(FUZZY_SUBSEQUENCE + score, |old| {
+   211	                            old.max(FUZZY_SUBSEQUENCE + score)
+   212	                        }));
+   213	                    }
+   214	                }
+   215	                for text in &keys.substring {

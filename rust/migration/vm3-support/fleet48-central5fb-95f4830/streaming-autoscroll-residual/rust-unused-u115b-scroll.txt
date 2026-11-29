@@ -1,0 +1,210 @@
+      1	//! Reading-state, follow ownership, and history-navigation composition
+      2	//! (`use-chat-reading.ts`, `use-scroll-follow.ts`, `use-chat-navigation.ts`,
+      3	//! `use-chat-scroll.ts`).
+      4	//!
+      5	//! `u115a` owns the reusable toolkit-independent scroll primitives. This unit
+      6	//! supplies the oracle's composition rules and re-exports the primitives as the
+      7	//! public u115b surface.
+      8	
+      9	pub use crate::units::u115a::scroll::{
+     10	    ChatNavigationState, ChatReading, ChatReadingState, ChatScrollPosition, FollowBehavior,
+     11	    HistoryAction, HistoryIntent, HistoryLoadStatus, JumpDecision, ReadingSample, ScrollCommand,
+     12	    ScrollFollow, TurnJump, TurnJumpLanding, TurnJumpPhase, ViewportMetrics,
+     13	    automatic_history_action,
+     14	};
+     15	
+     16	/// Settled-position sampling interval in milliseconds.
+     17	pub const READING_SAMPLE_INTERVAL_MS: u64 = 500;
+     18	
+     19	/// Follow tolerance passed by the original hook: source constant 24 plus one.
+     20	pub const SCROLL_FOLLOW_THRESHOLD: f64 = 25.0;
+     21	
+     22	/// Input facts for one immutable content/layout pass.
+     23	#[derive(Clone, Copy, Debug, Default, PartialEq)]
+     24	pub struct ChatScrollContentFacts {
+     25	    /// Node content, stream view, or scrollport identity changed since the prior pass.
+     26	    pub content_changed: bool,
+     27	    /// A pending initial layout exists, or following bottom requires one.
+     28	    pub initial_layout: bool,
+     29	    /// Initial node geometry is not measurable yet.
+     30	    pub initial_waiting: bool,
+     31	    /// Current growth came from the reader's own submitted input.
+     32	    pub own_input: bool,
+     33	    /// Bottom edge changed and can be attributed to that input.
+     34	    pub tip_changed: bool,
+     35	    /// At least one Chat node is loaded.
+     36	    pub has_loaded_content: bool,
+     37	    pub following_tail: bool,
+     38	    pub initialized: bool,
+     39	    pub active_turn: Option<u32>,
+     40	    pub bottom_turn: Option<u32>,
+     41	    pub reduced_motion: bool,
+     42	}
+     43	
+     44	/// One owner-level content-scroll decision.
+     45	#[derive(Clone, Copy, Debug, PartialEq)]
+     46	pub enum ChatScrollDecision {
+     47	    WaitForInitialLayout,
+     48	    OwnInputBottom(FollowBehavior),
+     49	    FollowTailBottom(FollowBehavior),
+     50	    /// Preserve the current semantic position across reflow/history prepend.
+     51	    RestorePosition,
+     52	    FollowActiveTurn {
+     53	        turn: u32,
+     54	        instant: bool,
+     55	    },
+     56	    None,
+     57	}
+     58	
+     59	/// Compose the oracle's effect ordering into one deterministic decision.
+     60	pub fn decide_content_scroll(facts: ChatScrollContentFacts) -> ChatScrollDecision {
+     61	    if facts.content_changed {
+     62	        if facts.initial_layout {
+     63	            if facts.initial_waiting {
+     64	                return ChatScrollDecision::WaitForInitialLayout;
+     65	            }
+     66	            if facts.own_input
+     67	                && facts.tip_changed
+     68	                && facts.has_loaded_content
+     69	                && !facts.following_tail
+     70	            {
+     71	                return ChatScrollDecision::OwnInputBottom(FollowBehavior::Instant);
+     72	            }
+     73	            return ChatScrollDecision::FollowTailBottom(if facts.reduced_motion {
+     74	                FollowBehavior::Instant
+     75	            } else {
+     76	                FollowBehavior::Smooth
+     77	            });
+     78	        }
+     79	        if facts.own_input && facts.tip_changed && facts.has_loaded_content {
+     80	            let behavior = if facts.following_tail {
+     81	                FollowBehavior::Instant
+     82	            } else {
+     83	                FollowBehavior::Smooth
+     84	            };
+     85	            return ChatScrollDecision::OwnInputBottom(behavior);
+     86	        }
+     87	        if facts.following_tail {
+     88	            return ChatScrollDecision::FollowTailBottom(FollowBehavior::Instant);
+     89	        }
+     90	        return ChatScrollDecision::RestorePosition;
+     91	    }
+     92	    if facts.initialized && !facts.following_tail {
+     93	        if let Some(turn) = facts.active_turn {
+     94	            if Some(turn) != facts.bottom_turn {
+     95	                return ChatScrollDecision::FollowActiveTurn {
+     96	                    turn,
+     97	                    instant: facts.reduced_motion,
+     98	                };
+     99	            }
+    100	        }
+    101	    }
+    102	    ChatScrollDecision::None
+    103	}
+    104	
+    105	/// Detect user-authored input from complete stream-view/message facts. Both
+    106	/// web oracle conditions are represented: an input-owning action at the stream
+    107	/// head, or a newly visible latest user echo after stream actions.
+    108	pub fn own_input_detected(
+    109	    last_stream_action_is_input: bool,
+    110	    last_stream_action_is_before_latest_user_echo: bool,
+    111	    prior_tip_changed: bool,
+    112	) -> bool {
+    113	    (last_stream_action_is_input || last_stream_action_is_before_latest_user_echo)
+    114	        && prior_tip_changed
+    115	}
+    116	
+    117	/// History-edge decision combining manual/auto intent, current status, and errors.
+    118	pub fn history_action_for(
+    119	    following_tail: bool,
+    120	    edge_visible: bool,
+    121	    has_more: bool,
+    122	    status: HistoryLoadStatus,
+    123	    intent: HistoryIntent,
+    124	    manual_click: bool,
+    125	) -> HistoryAction {
+    126	    if manual_click {
+    127	        return if status == HistoryLoadStatus::Error {
+    128	            HistoryAction::LoadOlder
+    129	        } else {
+    130	            HistoryAction::Check
+    131	        };
+    132	    }
+    133	    if intent != HistoryIntent::Manual {
+    134	        return automatic_history_action(following_tail, edge_visible, has_more, status);
+    135	    }
+    136	    if !has_more {
+    137	        return HistoryAction::None;
+    138	    }
+    139	    match status {
+    140	        HistoryLoadStatus::Idle => HistoryAction::LoadOlder,
+    141	        HistoryLoadStatus::PendingConsumption => HistoryAction::Consume,
+    142	        HistoryLoadStatus::Loading | HistoryLoadStatus::Error => HistoryAction::None,
+    143	    }
+    144	}
+    145	
+    146	/// Reader interaction behavior shared by wheel/touch/keyboard adapters.
+    147	pub fn reader_interaction(
+    148	    reading: &mut ChatReading,
+    149	    navigation: &mut ChatNavigationState,
+    150	    metrics: ViewportMetrics,
+    151	) -> ScrollCommand {
+    152	    reading.pause_following();
+    153	    navigation.reader_interacted();
+    154	    reading.follow.interrupt(metrics)
+    155	}
+    156	
+    157	#[cfg(test)]
+    158	mod tests {
+    159	    use super::*;
+    160	
+    161	    #[test]
+    162	    fn own_input_wins_before_tail_follow() {
+    163	        let decision = decide_content_scroll(ChatScrollContentFacts {
+    164	            content_changed: true,
+    165	            initial_layout: false,
+    166	            own_input: true,
+    167	            tip_changed: true,
+    168	            has_loaded_content: true,
+    169	            following_tail: false,
+    170	            initialized: true,
+    171	            ..Default::default()
+    172	        });
+    173	        assert_eq!(
+    174	            decision,
+    175	            ChatScrollDecision::OwnInputBottom(FollowBehavior::Smooth)
+    176	        );
+    177	    }
+    178	
+    179	    #[test]
+    180	    fn initial_layout_waits_for_measurable_nodes() {
+    181	        assert_eq!(
+    182	            decide_content_scroll(ChatScrollContentFacts {
+    183	                content_changed: true,
+    184	                initial_layout: true,
+    185	                initial_waiting: true,
+    186	                ..Default::default()
+    187	            }),
+    188	            ChatScrollDecision::WaitForInitialLayout
+    189	        );
+    190	    }
+    191	
+    192	    #[test]
+    193	    fn manual_history_consumes_pending_page() {
+    194	        assert_eq!(
+    195	            history_action_for(
+    196	                false,
+    197	                false,
+    198	                true,
+    199	                HistoryLoadStatus::PendingConsumption,
+    200	                HistoryIntent::Manual,
+    201	                false,
+    202	            ),
+    203	            HistoryAction::Consume
+    204	        );
+    205	    }
+    206	}
+    207	
+    208	/// Identity facts used by the committed-content effect in `use-chat-scroll.ts`.
+    209	#[derive(Clone, Debug, PartialEq, Eq)]
+    210	pub struct ChatScrollIdentity {

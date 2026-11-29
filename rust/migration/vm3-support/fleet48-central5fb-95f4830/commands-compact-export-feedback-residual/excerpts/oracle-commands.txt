@@ -1,0 +1,184 @@
+oracle_commit=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+## compact oracle
+    59	/** Execute one argument-free manual compaction request. */
+    60	async function executeCompact(
+    61	  ctx: Context,
+    62	  invocation: CommandInvocation,
+    63	): Promise<CommandResult> {
+    64	  if (invocation.rawInput.trim().length > 0) {
+    65	    return { kind: 'error', text: USAGE }
+    66	  }
+    67	  try {
+    68	    const result = await ctx.compaction.compactNow(invocation.agent, invocation.signal, invocation.commandId)
+    69	    if (result === null) return { kind: 'success', text: 'No compactable history yet.' }
+    70	    return {
+    71	      kind: 'success',
+    72	      text: `Compacted ${result.shadowedSeqs.length} history items (~${result.shadowedTokenCount} tokens).`,
+    73	      sourceEventSeq: result.summarySeq,
+    74	    }
+    75	  } catch (error: unknown) {
+    76	    if (invocation.signal.aborted) return { kind: 'error', text: 'Compaction cancelled.' }
+    77	    if (error instanceof ManualCompactionError) return expectedFailure(error)
+    78	    throw error
+    79	  }
+    80	}
+    81	
+    82	/**
+    83	 * Register `/compact` for every composed human-command adapter.
+    84	 * @param ctx - context carrying the command registry and the compaction seam.
+    85	 */
+    86	export function apply(ctx: Context): void {
+    87	  const active = new Set<Promise<CommandResult>>()
+    88	  const handler = (invocation: CommandInvocation): Promise<CommandResult> => {
+    89	    const operation = executeCompact(ctx, invocation)
+    90	    active.add(operation)
+    91	    const retire = (): void => { active.delete(operation) }
+    92	    // Both branches retire without rethrowing, so the derived observer promise
+    93	    // cannot become an unhandled mirror of an expected handler rejection.
+    94	    void operation.then(retire, retire)
+    95	    return operation
+    96	  }
+    97	
+    98	  ctx.effect(function* () {
+    99	    // Yield drain before registration: composite teardown is LIFO, so no new
+   100	    // invocation can enter while already-started handler promises quiesce.
+   101	    yield async () => { await Promise.allSettled(active) }
+   102	    yield ctx.commands.register({
+   103	      definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-compact'),
+   104	      name: 'compact',
+   105	      description: 'Compact older conversation history',
+   106	      handler,
+   107	    })
+   108	  }, 'command-compact lifecycle')
+
+## feedback oracle
+    59	export function recordFeedback(session: Session, entry: FeedbackRecord): void {
+    60	  const text = entry.text?.trim() ?? ''
+    61	  session.append('feedback/record', {
+    62	    ...(text.length === 0 ? {} : { text }),
+    63	    ...(entry.category === undefined ? {} : { category: entry.category }),
+    64	  })
+    65	}
+    66	
+    67	/**
+    68	 * Validate, record, and acknowledge one feedback entry. Returning an error
+    69	 * leaves no `feedback/record` event.
+    70	 * @param invocation - receiving agent, raw command input, and UI cancellation.
+    71	 * @returns an acknowledgement containing the receiving session and anonymous
+    72	 * user ids, or a usage error when no feedback text was supplied.
+    73	 */
+    74	function executeFeedbackCommand(invocation: CommandInvocation): CommandResult {
+    75	  if (invocation.rawInput.trim().length === 0) {
+    76	    return { kind: 'error', text: `Feedback text is required. ${USAGE}` }
+    77	  }
+    78	  recordFeedback(invocation.agent.session, { text: invocation.rawInput })
+    79	  return {
+    80	    kind: 'success',
+    81	    text: `Feedback recorded for session ${invocation.agent.session.id}\nAnonymous user: ${getOrCreateAnonymousUserId()}.`,
+    82	  }
+   118	export function apply(ctx: Context): void {
+   119	  ctx.plugin(SessionFeedbackService)
+   120	  ctx.commands.register({
+   121	    definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-feedback'),
+   122	    name: 'feedback',
+   123	    description: 'Record feedback about this session',
+   124	    input: { hint: '<text>' },
+   125	    recordInput: false,
+   126	    handler: executeFeedbackCommand,
+   127	  })
+
+## anonymous id oracle
+    68	export function getOrCreateAnonymousUserId(options: AnonymousUserIdOptions = {}): AnonymousUserId {
+    69	  const file = join(resolveDshHome(undefined, options.env ?? process.env), ANONYMOUS_USER_ID_FILE_NAME)
+    70	  const cached = memo.get(file)
+    71	  if (cached !== undefined) return cached
+    72	
+    73	  let id = readPersistedId(file)
+    74	  if (id === undefined) {
+    75	    const generate = options.randomUUID ?? randomUUID
+    76	    const created = generate() as AnonymousUserId
+    77	    try {
+    78	      mkdirSync(dirname(file), { recursive: true })
+    79	      writeFileSync(file, `${created}\n`, { encoding: 'utf8', flag: 'wx' })
+    80	      id = created
+    81	    } catch {
+    82	      // A wx refusal (EEXIST) covers both a concurrent winner and a
+    83	      // pre-existing corrupt file: the reread adopts a valid winner, and an
+    84	      // invalid reread falls through to the overwrite path. Non-EEXIST
+    85	      // failures (read-only home) land there too, accepted best-effort below.
+    86	      id = readPersistedId(file)
+    87	      if (id === undefined) {
+    88	        try {
+    89	          writeFileSync(file, `${created}\n`, 'utf8')
+    90	        } catch (_homeUnwritable) {
+    91	          // An unwritable home only loses persistence: the fresh id stays in
+    92	          // memory, so this run still reports a consistent id.
+    93	        }
+    94	        id = created
+    95	      }
+    96	    }
+    97	  }
+    98	  memo.set(file, id)
+    99	  return id
+
+## ui command oracle
+   420	  private async execute(
+   421	    session: ClientSessionContext,
+   422	    line: string,
+   423	    attachments: readonly SubmitAttachment[] = [],
+   424	  ): Promise<SubmitOutcome> {
+   425	    const result = await this.ctx.remote.commands.execute(session.sessionId, line, attachments)
+   426	    if (!result.ok) throw new Error(`command.execute failed: ${result.error.code}: ${result.error.message}`)
+   427	    if (result.value === undefined) return { kind: 'error', text: `unknown or malformed command: ${line}` }
+   428	    this.notifyExecuted(session.sessionId, submittedCommandName(line), result.value.result)
+   429	    // A submission consumes its attachments only after handler success; an
+   430	    // error outcome keeps the draft and attachments in the composer.
+   431	    if (attachments.length > 0 && result.value.result.kind === 'error') {
+   432	      return { kind: 'error', text: result.value.result.text }
+   433	    }
+   434	    return { kind: 'success' }
+   435	  }
+   436	
+   437	  /** Publish the local acknowledgment without letting an observer change command admission. */
+   438	  private notifyExecuted(sessionId: SessionId, name: string, result: CommandResult): void {
+   439	    const args = ['command/executed', sessionId, name, result]
+   440	    for (const listener of this.ctx.events.dispatch('emit', args) as Array<(...listenerArgs: unknown[]) => unknown>) {
+   441	      try {
+   442	        const returned = listener(sessionId, name, result)
+   443	        if (returned != null && typeof (returned as PromiseLike<unknown>).then === 'function') {
+   444	          void Promise.resolve(returned as PromiseLike<unknown>).then(undefined, (error: unknown) => {
+   445	            this.warnExecutedListenerFailure(name, error)
+   446	          })
+   447	        }
+   448	      } catch (error) {
+   449	        this.warnExecutedListenerFailure(name, error)
+   450	      }
+   451	    }
+   452	  }
+   453	
+   454	  /** Log one contained `command/executed` observer failure. */
+   455	  private warnExecutedListenerFailure(name: string, error: unknown): void {
+   456	    this.ctx.logger.warn('client command: a command/executed listener for "%s" failed', name)
+   457	    this.ctx.logger.warn(error)
+   458	  }
+   459	
+   460	  /**
+   461	   * Fire-and-forget execute for the internal ('handled') paths. Outcomes are
+   462	   * NOT surfaced here: the host executor durably logs the command lifecycle
+   463	   * (`command/run`/`command/done`), and the mux-broadcast events render as a
+   464	   * persistent flow node on every tab. Only an admission failure — which never
+   465	   * entered a handler and therefore never logged — falls back to the composer
+   466	   * notice as immediate feedback.
+   467	   */
+   468	  private runDetached(desc: CommandDescriptor, session: ClientSessionContext, line: string): void {
+   469	    void this.execute(session, line).then(
+   470	      (outcome) => {
+   471	        // matched:false maps to an error outcome with no logged lifecycle.
+   472	        if (outcome.kind === 'error') this.noticeFor(session.sessionId, 'error', outcome.text ?? `/${desc.name} failed`)
+   473	      },
+   474	      (error: unknown) => {
+   475	        this.noticeFor(session.sessionId, 'error', error instanceof Error ? error.message : String(error))
+   476	      },
+   477	    )
+   478	  }

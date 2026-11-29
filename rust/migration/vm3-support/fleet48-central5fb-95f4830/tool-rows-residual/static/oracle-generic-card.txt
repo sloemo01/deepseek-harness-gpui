@@ -1,0 +1,93 @@
+    47	  const autoReview = model.autoReviewDenial === null
+    48	    ? null
+    49	    : localizeAutoReviewDenial(model.autoReviewDenial, t)
+    50	  const terminal = terminalCardModel(block, cwd)
+    51	  const read = readCardModel(block, cwd, home)
+    52	  const diff = diffCardModel(block)
+    53	  const search = searchCardModel(block)
+    54	  const web = webCardModel(block)
+    55	  // A failing exit status is the terminal card's own error signal (the call
+    56	  // itself settles isError:false), surfaced through the row's error summary.
+    57	  const state = model.state === 'ok' && terminal !== null && terminalFailed(terminal)
+    58	    ? 'error'
+    59	    : model.state
+    60	  const singleFile = model.filePath !== undefined
+    61	  return (
+    62	    <ToolRow
+    63	      fileContextMenuProps={model.filePath === undefined ? undefined : getFileTriggerProps(model.filePath)}
+    64	      useDisclosure={useDisclosure}
+    65	      t={t}
+    66	      variant={model.variant}
+    67	      toolName={toolName}
+    68	      icon={VARIANT_ICONS[model.variant]}
+    69	      title={t(model.titleKey)}
+    70	      summary={model.summary}
+    71	      // Single-file tools never expose an args body — the path link is the only
+    72	      // args interaction. A card is not an args body: a read/write/edit row is
+    73	      // single-file AND carries a card, so the card expands under the path link.
+    74	      bodyRaw={singleFile || autoReview !== null ? null : model.bodyRaw}
+    75	      output={autoReview?.output ?? model.output}
+    76	      errorSummary={autoReview?.summary ?? model.errorSummary}
+    77	      terminal={terminal}
+    78	      diff={diff}
+    79	      read={read}
+    80	      search={search}
+    81	      web={web}
+    82	      state={state}
+    83	      filePath={model.filePath}
+    84	      onOpenFile={singleFile ? openFile : undefined}
+    85	      inspect={inspect}
+    86	    />
+
+    85	  }
+    86	}
+    87	
+    88	/**
+    89	 * True when a settled terminal card reports a failing exit — a non-zero code,
+    90	 * an explicitly missing exit code, or a terminating signal. The bash tool settles
+    91	 * a failing command as a completed call (`isError` stays false: the exit status is result data), so
+    92	 * the row retains that failure state alongside its exit capsule.
+    93	 * @param model - a derived terminal card.
+    94	 * @returns whether the card's exit status is a failure.
+    95	 */
+    96	export function terminalFailed(model: TerminalCardModel): boolean {
+    97	  const { exitCode, signal, running } = model.card
+    98	  return running !== true && ((exitCode !== undefined && exitCode !== 0) || signal !== undefined)
+    99	}
+   100	
+   101	/**
+   102	 * Localize a settled foreground command's exit status without inventing a code.
+   103	 * @param model - terminal card, absent for generic execution errors.
+   104	 * @param t - conversation locale.
+   105	 * @returns the capsule label, or null for running, background, or successful calls.
+   106	 */
+   107	export function terminalExitLabel(model: TerminalCardModel | null | undefined, t: TranslateNS<'conversation'>): string | null {
+   108	  if (model == null || model.card.background || !terminalFailed(model)) return null
+   109	  const { exitCode, signal } = model.card
+   110	  if (signal !== undefined) return t('terminal.signal', { signal })
+   111	  if (exitCode == null) return t('terminal.noExitCode')
+   112	  return t('terminal.exitCode', { code: exitCode })
+   113	}
+
+   287	/**
+   288	 * Parse the marker literals owned by `@deepseek-ai/dsh-shell/render` without
+   289	 * importing that Host-only package into the Client dependency graph.
+   290	 * @param text - rendered shell result text.
+   291	 * @returns output with a trailing exit-code or signal marker extracted.
+   292	 */
+   293	function parseExitStatus(text: string): { output: string; exitCode?: number | null; signal?: string } {
+   294	  const signal = /\n\[killed by signal: ([^\]\n]+)\]$/.exec(text)
+   295	  if (signal?.[1] !== undefined) return { output: text.slice(0, signal.index), signal: signal[1] }
+   296	  const exit = /\n\[exit code: (-?\d+|null)\]$/.exec(text)
+   297	  if (exit?.[1] !== undefined) return { output: text.slice(0, exit.index), exitCode: exit[1] === 'null' ? null : Number(exit[1]) }
+   298	  return { output: text, exitCode: 0 }
+   299	}
+
+   343	  if (block.isError || (call.kind === 'shell' && call.persistent) || isSpilledShellCall(block)) return null
+   344	  if (call.kind === 'shell' && call.background) {
+   345	    return { copy, card: { cwd, running: false, background: call.background } }
+   346	  }
+   347	  const output = singleResultText(block)
+   348	  if (output === undefined) return null
+   349	  const status = call.kind === 'terminal-send' ? { output } : parseExitStatus(output)
+   350	  return {

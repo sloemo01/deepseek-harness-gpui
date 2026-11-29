@@ -1,0 +1,931 @@
+===== rust/apps/dsh-gpui/src/main.rs:13850-13945 =====
+ 13850	        }
+ 13851	        next.push('/');
+ 13852	        self.command_menu_dismissed = None;
+ 13853	        self.composer.update(cx, |bar, cx| {
+ 13854	            bar.editor().update(cx, |input, cx| {
+ 13855	                input.set_draft(Draft::new(&next), cx);
+ 13856	            });
+ 13857	        });
+ 13858	        cx.notify();
+ 13859	    }
+ 13860	
+ 13861	    fn toggle_terminal(&mut self, _: &ToggleTerminal, _: &mut Window, cx: &mut Context<Self>) {
+ 13862	        self.terminal_sidebar.toggle_expanded();
+ 13863	        cx.notify();
+ 13864	    }
+ 13865	
+ 13866	    fn new_terminal(&mut self, _: &NewTerminal, window: &mut Window, cx: &mut Context<Self>) {
+ 13867	        self.open_terminal(None, window, cx);
+ 13868	    }
+ 13869	
+ 13870	    fn open_terminal(
+ 13871	        &mut self,
+ 13872	        shell_path: Option<String>,
+ 13873	        window: &mut Window,
+ 13874	        cx: &mut Context<Self>,
+ 13875	    ) {
+ 13876	        self.sync_terminal_session();
+ 13877	        let Some(service) = self.ensure_terminal_service(cx) else {
+ 13878	            self.terminal_error = Some("Host terminal controller is not connected".into());
+ 13879	            self.terminal_sidebar.layout.expanded = true;
+ 13880	            self.terminal_sidebar.hidden = false;
+ 13881	            cx.notify();
+ 13882	            return;
+ 13883	        };
+ 13884	        let guide_key = self
+ 13885	            .active_right_tab()
+ 13886	            .filter(|tab| tab.guide)
+ 13887	            .map(|tab| occurrence_key(&tab));
+ 13888	        let shell = shell_path.or_else(|| self.terminal_selected_shell.clone());
+ 13889	        if let Some(shell) = shell.as_deref() {
+ 13890	            service.select_shell(shell);
+ 13891	        }
+ 13892	        let content_id = uuid::Uuid::new_v4().to_string();
+ 13893	        let key = self.terminal_sidebar.open_content(
+ 13894	            "terminal",
+ 13895	            Some(format!("sidebar://terminal/{content_id}")),
+ 13896	            Some(content_id.clone()),
+ 13897	            None,
+ 13898	        );
+ 13899	        let session = self.terminal_sidebar.session_id.clone();
+ 13900	        let view = service.view(&session, &key, &content_id, None, shell);
+ 13901	        self.terminal_views
+ 13902	            .insert((session.clone(), key.clone()), Arc::clone(&view));
+ 13903	        self.terminal_presentations
+ 13904	            .entry((session, key.clone()))
+ 13905	            .or_default()
+ 13906	            .mount(&view);
+ 13907	        self.terminal_error = None;
+ 13908	        self.terminal_sidebar.layout.primary.active = Some(key.clone());
+ 13909	        if let Some(guide_key) = guide_key {
+ 13910	            self.terminal_sidebar.close(&guide_key);
+ 13911	            self.terminal_sidebar.layout.expanded = true;
+ 13912	            self.terminal_sidebar.hidden = false;
+ 13913	            self.terminal_sidebar.layout.primary.active = Some(key.clone());
+ 13914	        }
+ 13915	        self.sync_terminal_retention();
+ 13916	        self.ensure_terminal_watch();
+ 13917	        window.focus(&self.terminal_focus);
+ 13918	        cx.notify();
+ 13919	    }
+ 13920	
+ 13921	    fn ensure_terminal_service(&mut self, cx: &mut Context<Self>) -> Option<Arc<ClientTerminals>> {
+ 13922	        if self.terminals.is_none() {
+ 13923	            self.terminals = self.runtime.read(cx).terminals.clone();
+ 13924	        }
+ 13925	        self.terminals.clone()
+ 13926	    }
+ 13927	
+ 13928	    /// Start one menu-lifetime shell discovery. Like the oracle AbortSignal,
+ 13929	    /// dismissal invalidates late completion instead of publishing stale state.
+ 13930	    fn request_terminal_shells(&mut self, cx: &mut Context<Self>) {
+ 13931	        let Some(service) = self.ensure_terminal_service(cx) else {
+ 13932	            self.terminal_error = Some("Host terminal controller is not connected".into());
+ 13933	            self.terminal_shells_requested = false;
+ 13934	            return;
+ 13935	        };
+ 13936	        if let Some(cancellation) = self.terminal_shell_cancellation.take() {
+ 13937	            cancellation.abort("terminal shell menu superseded");
+ 13938	        }
+ 13939	        self.terminal_shells_generation = self.terminal_shells_generation.wrapping_add(1);
+ 13940	        let generation = self.terminal_shells_generation;
+ 13941	        let cancellation = TerminalCancelToken::new();
+ 13942	        self.terminal_shell_cancellation = Some(cancellation.clone());
+ 13943	        self.terminal_shells_requested = true;
+ 13944	        self.terminal_error = None;
+ 13945	        let session = self.terminal_sidebar.session_id.clone();
+===== rust/apps/dsh-gpui/src/main.rs:14160-14245 =====
+ 14160	            .cloned()
+ 14161	    }
+ 14162	
+ 14163	    fn terminal_for_key(&mut self, key: &str) -> Option<(String, Arc<TerminalView>)> {
+ 14164	        let tab = self.right_tab(key)?;
+ 14165	        if tab.id != "terminal" && tab.page != "terminal" {
+ 14166	            return None;
+ 14167	        }
+ 14168	        let view = self.ensure_terminal_view(key)?;
+ 14169	        Some((key.to_owned(), view))
+ 14170	    }
+ 14171	
+ 14172	    fn active_terminal(&mut self) -> Option<(String, Arc<TerminalView>)> {
+ 14173	        let tab = self.active_right_tab()?;
+ 14174	        let key = occurrence_key(&tab);
+ 14175	        self.terminal_for_key(&key)
+ 14176	    }
+ 14177	
+ 14178	    fn open_dock_page(&mut self, kind: &str, title: String) -> String {
+ 14179	        let existing = [&self.terminal_sidebar.layout.primary]
+ 14180	            .into_iter()
+ 14181	            .chain(self.terminal_sidebar.layout.secondary.iter())
+ 14182	            .chain(self.terminal_sidebar.layout.floating.values())
+ 14183	            .flat_map(|pane| pane.tabs.iter())
+ 14184	            .find(|tab| tab.id == kind)
+ 14185	            .map(occurrence_key);
+ 14186	        if let Some(key) = existing {
+ 14187	            self.select_terminal_tab(&key);
+ 14188	            self.terminal_sidebar.layout.expanded = true;
+ 14189	            self.terminal_sidebar.hidden = false;
+ 14190	            return key;
+ 14191	        }
+ 14192	        let guide_key = self
+ 14193	            .active_right_tab()
+ 14194	            .filter(|tab| tab.guide)
+ 14195	            .map(|tab| occurrence_key(&tab));
+ 14196	        let content = uuid::Uuid::new_v4().to_string();
+ 14197	        let key = self.terminal_sidebar.open_content(
+ 14198	            kind,
+ 14199	            Some(format!("sidebar://{kind}/{content}")),
+ 14200	            Some(content),
+ 14201	            Some(title),
+ 14202	        );
+ 14203	        if let Some(guide_key) = guide_key {
+ 14204	            self.terminal_sidebar.close(&guide_key);
+ 14205	            self.terminal_sidebar.layout.expanded = true;
+ 14206	            self.terminal_sidebar.hidden = false;
+ 14207	            self.terminal_sidebar.layout.primary.active = Some(key.clone());
+ 14208	        }
+ 14209	        key
+ 14210	    }
+ 14211	
+ 14212	    fn open_files_page(&mut self) -> String {
+ 14213	        self.files_open = true;
+ 14214	        self.open_dock_page("files", "Files".into())
+ 14215	    }
+ 14216	
+ 14217	    fn open_browser_page(&mut self) -> String {
+ 14218	        self.open_dock_page("browser", "Browser".into())
+ 14219	    }
+ 14220	
+ 14221	    fn ensure_browser_view(&mut self, key: &str, cx: &mut Context<Self>) -> Entity<BrowserTabView> {
+ 14222	        if let Some(view) = self.browser_views.get(key) {
+ 14223	            return view.clone();
+ 14224	        }
+ 14225	        let initial = self.browser_store.borrow().by_tab.get(key).cloned();
+ 14226	        let controller = BrowserController::new(
+ 14227	            key,
+ 14228	            "https://app.deepseek.local",
+ 14229	            initial,
+ 14230	            self.browser_store.clone(),
+ 14231	        );
+ 14232	        let view = cx.new(|cx| BrowserTabView::new(controller, cx));
+ 14233	        self.browser_views.insert(key.to_owned(), view.clone());
+ 14234	        view
+ 14235	    }
+ 14236	
+ 14237	    /// Begin the oracle's inline terminal-title editor. Dockkit owns the drag
+ 14238	    /// gesture, so the double-click itself neither starts a drag nor selects the tab twice.
+ 14239	    fn begin_terminal_rename(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
+ 14240	        let Some((key, view)) = self.terminal_for_key(key) else {
+ 14241	            return;
+ 14242	        };
+ 14243	        let state = view.state.get_snapshot();
+ 14244	        let title = state
+ 14245	            .title
+===== rust/apps/dsh-gpui/src/main.rs:16130-16290 =====
+ 16130	                    let has_info = state.process_state.is_some();
+ 16131	                    row = row.child(
+ 16132	                        div()
+ 16133	                            .id("terminal-reconnect")
+ 16134	                            .px(px(8.0))
+ 16135	                            .h(px(22.0))
+ 16136	                            .flex()
+ 16137	                            .items_center()
+ 16138	                            .rounded(px(5.0))
+ 16139	                            .cursor_pointer()
+ 16140	                            .bg(p.alias_button_tool_bar_fill)
+ 16141	                            .text_color(p.alias_label_primary)
+ 16142	                            .hover(move |style| style.bg(p.alias_button_tool_bar_hover))
+ 16143	                            .on_click(cx.listener(move |_, _, _, cx| {
+ 16144	                                if has_info {
+ 16145	                                    reconnect_view.connect();
+ 16146	                                } else {
+ 16147	                                    let refresh_view = refresh_view.clone();
+ 16148	                                    runtime.spawn(async move {
+ 16149	                                        let _ = refresh_view.refresh().await;
+ 16150	                                    });
+ 16151	                                }
+ 16152	                                cx.notify();
+ 16153	                            }))
+ 16154	                            .child(terminal_copy(
+ 16155	                                cx,
+ 16156	                                if state.phase == TerminalPhase::Disconnected {
+ 16157	                                    "reconnect"
+ 16158	                                } else {
+ 16159	                                    "retry"
+ 16160	                                },
+ 16161	                                &[],
+ 16162	                            )),
+ 16163	                    );
+ 16164	                }
+ 16165	                if ended {
+ 16166	                    row = row.child(
+ 16167	                        div()
+ 16168	                            .id("terminal-new-ended")
+ 16169	                            .px(px(8.0))
+ 16170	                            .h(px(22.0))
+ 16171	                            .flex()
+ 16172	                            .items_center()
+ 16173	                            .rounded(px(5.0))
+ 16174	                            .cursor_pointer()
+ 16175	                            .bg(p.alias_button_tool_bar_fill)
+ 16176	                            .text_color(p.alias_label_primary)
+ 16177	                            .hover(move |style| style.bg(p.alias_button_tool_bar_hover))
+ 16178	                            .on_click(cx.listener(|this, _, window, cx| {
+ 16179	                                this.open_terminal(None, window, cx)
+ 16180	                            }))
+ 16181	                            .child(new_label.clone()),
+ 16182	                    );
+ 16183	                }
+ 16184	                body = body.child(row);
+ 16185	            }
+ 16186	            let row_height = terminal_line_height;
+ 16187	            const OVERSCAN_ROWS: usize = 4;
+ 16188	            let rows = terminal_visible_rows(&state.styled_screen);
+ 16189	            let row_count = rows.len();
+ 16190	            let total_rows = row_count.max(1);
+ 16191	            let scroll_top = (-f32::from(terminal_scroll.offset().y)).max(0.0);
+ 16192	            let viewport_height = f32::from(terminal_scroll.bounds().size.height).max(row_height);
+ 16193	            let (first, last) = terminal_row_window(
+ 16194	                row_count,
+ 16195	                scroll_top,
+ 16196	                viewport_height,
+ 16197	                row_height,
+ 16198	                OVERSCAN_ROWS,
+ 16199	            );
+ 16200	            let trailing_rows = total_rows.saturating_sub(last);
+ 16201	            let cursor_screen_y = cursor_row as f32 * terminal_line_height - scroll_top;
+ 16202	            let cursor_visible = cursor_screen_y >= 0.0 && cursor_screen_y <= viewport_height;
+ 16203	            let focused = self.terminal_focus.is_focused(window);
+ 16204	            let (cursor_fill, _) =
+ 16205	                terminal_cursor_colors(&state.theme, p.alias_label_primary, p.alias_bg_layer_1);
+ 16206	            let mut screen_rows = div()
+ 16207	                .relative()
+ 16208	                .flex()
+ 16209	                .flex_col()
+ 16210	                .min_w_0()
+ 16211	                .h(px(total_rows as f32 * row_height))
+ 16212	                .child(div().flex_none().h(px(first as f32 * row_height)))
+ 16213	                .children(rows[first..last].iter().map(|row| {
+ 16214	                    div()
+ 16215	                        .h(px(row_height))
+ 16216	                        .whitespace_nowrap()
+ 16217	                        .child(terminal_row_styled_text(
+ 16218	                            row,
+ 16219	                            &state.theme,
+ 16220	                            p.alias_label_primary,
+ 16221	                            p.alias_bg_base,
+ 16222	                        ))
+ 16223	                        .into_any_element()
+ 16224	                }))
+ 16225	                .child(div().flex_none().h(px(trailing_rows as f32 * row_height)));
+ 16226	            body = body.child(
+ 16227	                div()
+ 16228	                    .id("terminal-screen")
+ 16229	                    .flex()
+ 16230	                    .flex_col()
+ 16231	                    .flex_1()
+ 16232	                    .min_h_0()
+ 16233	                    .overflow_hidden()
+ 16234	                    .p(px(8.0))
+ 16235	                    .bg(p.alias_bg_base)
+ 16236	                    .text_color(if focused {
+ 16237	                        p.alias_label_primary
+ 16238	                    } else {
+ 16239	                        p.alias_label_secondary
+ 16240	                    })
+ 16241	                    .font_family(terminal_family.clone())
+ 16242	                    .text_size(px(terminal_size))
+ 16243	                    .line_height(px(terminal_line_height))
+ 16244	                    .track_focus(&self.terminal_focus)
+ 16245	                    .focus_ring(cx)
+ 16246	                    .on_key_down(cx.listener(Self::terminal_key))
+ 16247	                    .on_mouse_down(
+ 16248	                        MouseButton::Left,
+ 16249	                        cx.listener(|this, _, window, cx| {
+ 16250	                            window.focus(&this.terminal_focus);
+ 16251	                            cx.notify();
+ 16252	                        }),
+ 16253	                    )
+ 16254	                    .relative()
+ 16255	                    .when(
+ 16256	                        focused
+ 16257	                            && state.process_state == Some(TerminalProcessState::Running)
+ 16258	                            && !cursor_hidden
+ 16259	                            && cursor_visible,
+ 16260	                        |this| {
+ 16261	                            this.child(
+ 16262	                                div()
+ 16263	                                    .absolute()
+ 16264	                                    .left(px(8.0 + cursor_col as f32 * terminal_cell_width))
+ 16265	                                    .top(px(8.0 + cursor_screen_y))
+ 16266	                                    .w(px(terminal_cell_width.max(4.0)))
+ 16267	                                    .h(px((terminal_line_height - 1.0).max(4.0)))
+ 16268	                                    .rounded(px(1.0))
+ 16269	                                    .bg(cursor_fill)
+ 16270	                                    .opacity(0.75),
+ 16271	                            )
+ 16272	                        },
+ 16273	                    )
+ 16274	                    .child(scroll_area(
+ 16275	                        "terminal-scroll",
+ 16276	                        &terminal_scroll,
+ 16277	                        Elevation::L1,
+ 16278	                        screen_rows,
+ 16279	                        cx,
+ 16280	                    )),
+ 16281	            );
+ 16282	            let issue_error = state
+ 16283	                .issue
+ 16284	                .map(|issue| terminal_copy(cx, issue.locale_key(), &[]).to_string());
+ 16285	            if let Some(error) = issue_error.or(state.error).or(self.terminal_error.clone()) {
+ 16286	                body = body.child(
+ 16287	                    div()
+ 16288	                        .flex_none()
+ 16289	                        .px(px(12.0))
+ 16290	                        .py(px(10.0))
+===== rust/apps/dsh-gpui/src/main.rs:16670-16860 =====
+ 16670	                vec!["⌥", "⌘", "P"]
+ 16671	            } else {
+ 16672	                vec!["Ctrl", "Alt", "P"]
+ 16673	            };
+ 16674	            if !self
+ 16675	                .right_unpinned_guide_entries
+ 16676	                .contains("files:workspace")
+ 16677	            {
+ 16678	                guide = guide.child(
+ 16679	                    div()
+ 16680	                        .id("guide-entry-files-workspace")
+ 16681	                        .flex()
+ 16682	                        .items_center()
+ 16683	                        .gap(px(14.0))
+ 16684	                        .w(px(380.0))
+ 16685	                        .max_w_full()
+ 16686	                        .min_h(px(56.0))
+ 16687	                        .px(px(20.0))
+ 16688	                        .py(px(14.0))
+ 16689	                        .overflow_hidden()
+ 16690	                        .rounded(px(radius::XL))
+ 16691	                        .border(px(0.5))
+ 16692	                        .border_color(p.alias_border_l3)
+ 16693	                        .bg(p.alias_bg_layer_1)
+ 16694	                        .cursor_pointer()
+ 16695	                        .hover(|style| style.bg(p.alias_interactive_bg_hover))
+ 16696	                        .on_click(cx.listener(|this, _, _, cx| {
+ 16697	                            this.open_files_page();
+ 16698	                            this.sync_workspace_watch(cx);
+ 16699	                            cx.notify();
+ 16700	                        }))
+ 16701	                        .child(
+ 16702	                            div()
+ 16703	                                .flex_none()
+ 16704	                                .w(px(26.0))
+ 16705	                                .h(px(26.0))
+ 16706	                                .items_center()
+ 16707	                                .justify_center()
+ 16708	                                .child(inline_svg(GUIDE_FILES_ARTWORK_SVG, 26.0)),
+ 16709	                        )
+ 16710	                        .child(
+ 16711	                            div()
+ 16712	                                .flex()
+ 16713	                                .flex_col()
+ 16714	                                .flex_1()
+ 16715	                                .min_w_0()
+ 16716	                                .gap(px(3.0))
+ 16717	                                .child(
+ 16718	                                    div()
+ 16719	                                        .text_size(px(14.0))
+ 16720	                                        .line_height(px(19.6))
+ 16721	                                        .text_color(p.alias_label_primary)
+ 16722	                                        .truncate()
+ 16723	                                        .child(files_copy(cx, "guide.title", &[])),
+ 16724	                                )
+ 16725	                                .child(
+ 16726	                                    div()
+ 16727	                                        .text_size(px(11.0))
+ 16728	                                        .line_height(px(15.4))
+ 16729	                                        .text_color(p.alias_label_tertiary)
+ 16730	                                        .truncate()
+ 16731	                                        .child(files_copy(cx, "guide.description", &[])),
+ 16732	                                ),
+ 16733	                        )
+ 16734	                        .child(render_shortcut_keys(&files_shortcut_keys, false, cx)),
+ 16735	                );
+ 16736	            }
+ 16737	            guide = guide.child(
+ 16738	                div()
+ 16739	                    .id("terminal-guide-entry")
+ 16740	                    .flex()
+ 16741	                    .items_center()
+ 16742	                    .gap(px(14.0))
+ 16743	                    .w(px(380.0))
+ 16744	                    .max_w_full()
+ 16745	                    .min_h(px(56.0))
+ 16746	                    .px(px(20.0))
+ 16747	                    .py(px(14.0))
+ 16748	                    .overflow_hidden()
+ 16749	                    .rounded(px(radius::XL))
+ 16750	                    .border(px(0.5))
+ 16751	                    .border_color(p.alias_border_l3)
+ 16752	                    .bg(p.alias_bg_layer_1)
+ 16753	                    .cursor_pointer()
+ 16754	                    .hover(|style| style.bg(p.alias_interactive_bg_hover))
+ 16755	                    .on_click(cx.listener(|this, _, window, cx| {
+ 16756	                        this.open_terminal(None, window, cx);
+ 16757	                    }))
+ 16758	                    .child(
+ 16759	                        div()
+ 16760	                            .flex_none()
+ 16761	                            .w(px(26.0))
+ 16762	                            .h(px(26.0))
+ 16763	                            .items_center()
+ 16764	                            .justify_center()
+ 16765	                            .child(inline_svg(TERMINAL_ARTWORK_SVG, 26.0)),
+ 16766	                    )
+ 16767	                    .child(card_text)
+ 16768	                    .child(render_shortcut_keys(&[shortcut_modifier, "`"], false, cx)),
+ 16769	            );
+ 16770	            let mut more_card = div()
+ 16771	                .id("guide-entry-more-tools")
+ 16772	                .relative()
+ 16773	                .flex()
+ 16774	                .items_center()
+ 16775	                .gap(px(14.0))
+ 16776	                .w(px(380.0))
+ 16777	                .max_w_full()
+ 16778	                .min_h(px(56.0))
+ 16779	                .px(px(20.0))
+ 16780	                .py(px(14.0))
+ 16781	                .overflow_hidden()
+ 16782	                .rounded(px(radius::XL))
+ 16783	                .border(px(0.5))
+ 16784	                .border_color(p.alias_border_l3)
+ 16785	                .bg(if self.right_more_menu_open {
+ 16786	                    p.alias_interactive_bg_hover
+ 16787	                } else {
+ 16788	                    p.alias_bg_layer_1
+ 16789	                })
+ 16790	                .cursor_pointer()
+ 16791	                .hover(|style| style.bg(p.alias_interactive_bg_hover))
+ 16792	                .on_click(cx.listener(|this, _, _, cx| {
+ 16793	                    cx.stop_propagation();
+ 16794	                    this.right_more_menu_open = !this.right_more_menu_open;
+ 16795	                    cx.notify();
+ 16796	                }))
+ 16797	                .child(
+ 16798	                    div()
+ 16799	                        .flex_none()
+ 16800	                        .w(px(26.0))
+ 16801	                        .h(px(26.0))
+ 16802	                        .items_center()
+ 16803	                        .justify_center()
+ 16804	                        .child(inline_svg(GUIDE_MORE_ARTWORK_SVG, 22.0)),
+ 16805	                )
+ 16806	                .child(
+ 16807	                    div()
+ 16808	                        .flex()
+ 16809	                        .flex_col()
+ 16810	                        .flex_1()
+ 16811	                        .min_w_0()
+ 16812	                        .gap(px(3.0))
+ 16813	                        .child(
+ 16814	                            div()
+ 16815	                                .text_size(px(14.0))
+ 16816	                                .line_height(px(19.6))
+ 16817	                                .text_color(p.alias_label_primary)
+ 16818	                                .truncate()
+ 16819	                                .child(sidebar_copy(cx, "tab.guide.more", &[])),
+ 16820	                        ),
+ 16821	                );
+ 16822	            if self.right_more_menu_open {
+ 16823	                let menu_entries: [SidebarMenuEntry<'_>; 0] = [];
+ 16824	                let shell = cx.entity();
+ 16825	                let menu_action: entry_customization::MenuAction =
+ 16826	                    Rc::new(move |_, action, window, cx| {
+ 16827	                        let _ = shell.update(cx, |this, cx| {
+ 16828	                            this.right_more_menu_open = false;
+ 16829	                            match action {
+ 16830	                                entry_customization::Action::Open(id) => {
+ 16831	                                    if id.starts_with("terminal:") {
+ 16832	                                        this.open_terminal(None, window, cx);
+ 16833	                                    } else if id.starts_with("browser:") {
+ 16834	                                        this.open_browser_page();
+ 16835	                                    }
+ 16836	                                }
+ 16837	                                entry_customization::Action::Pin(id) => {
+ 16838	                                    this.right_unpinned_guide_entries.remove(id);
+ 16839	                                }
+ 16840	                                entry_customization::Action::Browse => {
+ 16841	                                    this.sidebar_state
+ 16842	                                        .select_panel(sidebar_shell::FIXED_PANEL_ID);
+ 16843	                                }
+ 16844	                                entry_customization::Action::Create => {
+ 16845	                                    this.start_rightbar_creator_draft(cx);
+ 16846	                                }
+ 16847	                            }
+ 16848	                            cx.notify();
+ 16849	                        });
+ 16850	                    });
+ 16851	                let secondary_ink = p.alias_label_secondary;
+ 16852	                let entry_icon = move |request: EntryIconRequest<'_>| {
+ 16853	                    icon("plugin-pinwheel-outline")
+ 16854	                        .size(request.size as f32)
+ 16855	                        .color(secondary_ink)
+ 16856	                        .into_any_element()
+ 16857	                };
+ 16858	                let content = entry_customization::menu_content(
+ 16859	                    EntryRegion::Rightbar,
+ 16860	                    &menu_entries,
+===== rust/apps/dsh-gpui/src/main.rs:15030-15110 =====
+ 15030	                        self.sidebar_more_focus.browse.clone(),
+ 15031	                        SidebarAction::BrowsePlugins,
+ 15032	                    ));
+ 15033	                }
+ 15034	                focus_walk.push((
+ 15035	                    self.sidebar_more_focus.create.clone(),
+ 15036	                    SidebarAction::CreatePlugin,
+ 15037	                ));
+ 15038	                if !focus_walk.iter().any(|(focus, _)| focus.is_focused(window))
+ 15039	                    && let Some((focus, _)) = focus_walk.first()
+ 15040	                {
+ 15041	                    window.focus(focus);
+ 15042	                }
+ 15043	
+ 15044	                let menu_max_width = (f32::from(window.viewport_size().width) - 24.0).max(0.0);
+ 15045	                let outside_dispatch = self.sidebar_dispatch.clone();
+ 15046	                let key_dispatch = self.sidebar_dispatch.clone();
+ 15047	                let anchor_focus = self.sidebar_more_focus.anchor.clone();
+ 15048	                let key_anchor_focus = anchor_focus.clone();
+ 15049	                let mut panel = div()
+ 15050	                    .id("sidebar-more-menu")
+ 15051	                    .flex()
+ 15052	                    .flex_col()
+ 15053	                    .w(px(288.0))
+ 15054	                    .max_w(px(menu_max_width))
+ 15055	                    .gap(px(2.0))
+ 15056	                    .p(px(4.0))
+ 15057	                    .rounded(px(radius::MD))
+ 15058	                    .bg(p.alias_bg_layer_2)
+ 15059	                    .border(px(0.5))
+ 15060	                    .border_color(p.alias_border_l2)
+ 15061	                    .on_mouse_down_out(move |_, window, cx| {
+ 15062	                        outside_dispatch(SidebarAction::DismissMoreMenu, window, cx);
+ 15063	                    })
+ 15064	                    .on_key_down(move |event: &KeyDownEvent, window, cx| {
+ 15065	                        let key = event.keystroke.key.as_str();
+ 15066	                        if key == "escape" || (key == "tab" && event.keystroke.modifiers.shift) {
+ 15067	                            cx.stop_propagation();
+ 15068	                            key_dispatch(SidebarAction::DismissMoreMenu, window, cx);
+ 15069	                            window.focus(&key_anchor_focus);
+ 15070	                            return;
+ 15071	                        }
+ 15072	                        let focused = focus_walk
+ 15073	                            .iter()
+ 15074	                            .position(|(focus, _)| focus.is_focused(window));
+ 15075	                        if matches!(key, "down" | "up" | "home" | "end") {
+ 15076	                            cx.stop_propagation();
+ 15077	                            let next = match key {
+ 15078	                                "home" => 0,
+ 15079	                                "end" => focus_walk.len().saturating_sub(1),
+ 15080	                                "down" => focused.map_or(0, |index| (index + 1) % focus_walk.len()),
+ 15081	                                _ => focused.map_or(0, |index| {
+ 15082	                                    if index == 0 {
+ 15083	                                        focus_walk.len() - 1
+ 15084	                                    } else {
+ 15085	                                        index - 1
+ 15086	                                    }
+ 15087	                                }),
+ 15088	                            };
+ 15089	                            if let Some((focus, _)) = focus_walk.get(next) {
+ 15090	                                window.focus(focus);
+ 15091	                            }
+ 15092	                            return;
+ 15093	                        }
+ 15094	                        if key == "tab" {
+ 15095	                            cx.stop_propagation();
+ 15096	                            if let Some((_, action)) =
+ 15097	                                focused.and_then(|index| focus_walk.get(index))
+ 15098	                            {
+ 15099	                                key_dispatch(SidebarAction::DismissMoreMenu, window, cx);
+ 15100	                                key_dispatch(action.clone(), window, cx);
+ 15101	                            } else if let Some((focus, _)) = focus_walk.first() {
+ 15102	                                window.focus(focus);
+ 15103	                            }
+ 15104	                        }
+ 15105	                    })
+ 15106	                    .child(content);
+ 15107	                let menu_x = if wide {
+ 15108	                    self.sidebar_state.width + 8.0
+ 15109	                } else {
+ 15110	                    layout::SIDEBAR_COLLAPSED + 8.0
+===== rust/apps/dsh-gpui/src/terminal.rs:1-310 =====
+     1	//! Native terminal-controller integration support.
+     2	//!
+     3	//! The Host terminal-controller owns terminal processes. This module owns the
+     4	//! native shell's persistent browser-storage seam and the emulator projection
+     5	//! that turns the controller's ordered frames into GPUI-visible screen state.
+     6	
+     7	use std::collections::BTreeMap;
+     8	use std::num::NonZeroU16;
+     9	use std::path::{Path, PathBuf};
+    10	use std::sync::{Arc, Mutex};
+    11	
+    12	use dsh_api_terminal_controller::units::u004b::types::{
+    13	    TerminalCell, TerminalCellColor, TerminalCellStyle, TerminalFrame, TerminalParty,
+    14	    TerminalProcessState as HostProcessState, TerminalRow, TerminalSandboxMode as HostSandboxMode,
+    15	    TerminalStyledScreen,
+    16	};
+    17	use dsh_api_terminal_controller::units::u004c::model::{
+    18	    TerminalView, TerminalViewIssue as HostIssue, TerminalViewPhase as HostPhase,
+    19	    TerminalViewState as HostViewState,
+    20	};
+    21	use dsh_api_terminal_controller::units::u004c::storage::KeyValueStorage;
+    22	use dsh_client_ui_sidebar_terminal::units::u168c::{
+    23	    SandboxMode, TerminalIssue, TerminalPhase, TerminalProcessState, TerminalScrollFollow,
+    24	    TerminalTheme, TerminalViewState,
+    25	};
+    26	
+    27	/// Conservative Host-limit fallback used before environment discovery completes.
+    28	pub const MAX_COLS: u16 = 256;
+    29	/// Conservative row-limit fallback used before environment discovery completes.
+    30	pub const MAX_ROWS: u16 = 128;
+    31	
+    32	/// JSON-file implementation of the browser `localStorage` seam used by the
+    33	/// converted terminal client. Writes are atomic replacements; a corrupt or
+    34	/// unavailable file behaves like unavailable browser storage and never blocks
+    35	/// terminal startup.
+    36	pub struct FileKeyValueStorage {
+    37	    path: PathBuf,
+    38	    values: Mutex<BTreeMap<String, String>>,
+    39	}
+    40	
+    41	impl FileKeyValueStorage {
+    42	    pub fn new(path: impl AsRef<Path>) -> Arc<Self> {
+    43	        let path = path.as_ref().to_path_buf();
+    44	        let values = std::fs::read_to_string(&path)
+    45	            .ok()
+    46	            .and_then(|raw| serde_json::from_str::<BTreeMap<String, String>>(&raw).ok())
+    47	            .unwrap_or_default();
+    48	        Arc::new(Self {
+    49	            path,
+    50	            values: Mutex::new(values),
+    51	        })
+    52	    }
+    53	
+    54	    fn persist(&self, values: &BTreeMap<String, String>) -> Result<(), String> {
+    55	        if let Some(parent) = self.path.parent() {
+    56	            std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    57	        }
+    58	        let raw = serde_json::to_string_pretty(values).map_err(|error| error.to_string())?;
+    59	        let temporary = self.path.with_extension("json.tmp");
+    60	        std::fs::write(&temporary, raw).map_err(|error| error.to_string())?;
+    61	        std::fs::rename(&temporary, &self.path).map_err(|error| error.to_string())
+    62	    }
+    63	}
+    64	
+    65	impl KeyValueStorage for FileKeyValueStorage {
+    66	    fn get(&self, key: &str) -> Option<String> {
+    67	        self.values
+    68	            .lock()
+    69	            .expect("terminal file storage poisoned")
+    70	            .get(key)
+    71	            .cloned()
+    72	    }
+    73	
+    74	    fn set(&self, key: &str, value: &str) -> Result<(), String> {
+    75	        let mut values = self
+    76	            .values
+    77	            .lock()
+    78	            .expect("terminal file storage poisoned")
+    79	            .clone();
+    80	        values.insert(key.to_owned(), value.to_owned());
+    81	        self.persist(&values)?;
+    82	        *self.values.lock().expect("terminal file storage poisoned") = values;
+    83	        Ok(())
+    84	    }
+    85	
+    86	    fn remove(&self, key: &str) -> Result<(), String> {
+    87	        let mut values = self
+    88	            .values
+    89	            .lock()
+    90	            .expect("terminal file storage poisoned")
+    91	            .clone();
+    92	        if values.remove(key).is_none() {
+    93	            return Ok(());
+    94	        }
+    95	        self.persist(&values)?;
+    96	        *self.values.lock().expect("terminal file storage poisoned") = values;
+    97	        Ok(())
+    98	    }
+    99	
+   100	    fn keys(&self) -> Vec<String> {
+   101	        self.values
+   102	            .lock()
+   103	            .expect("terminal file storage poisoned")
+   104	            .keys()
+   105	            .cloned()
+   106	            .collect()
+   107	    }
+   108	}
+   109	
+   110	/// OSC observations needed by presentation but not applied to vt100's cell grid.
+   111	/// Color programs use OSC 4/10-12/104/110-112; xterm observes the same commands
+   112	/// without letting them replace product defaults.
+   113	#[derive(Default)]
+   114	struct TerminalCallbacks {
+   115	    theme: TerminalTheme,
+   116	}
+   117	
+   118	impl vt100::Callbacks for TerminalCallbacks {
+   119	    fn unhandled_osc(&mut self, _: &mut vt100::Screen, params: &[&[u8]]) {
+   120	        let Some((code, data)) = params.split_first() else {
+   121	            return;
+   122	        };
+   123	        let Ok(code) = std::str::from_utf8(code).unwrap_or("").parse::<u16>() else {
+   124	            return;
+   125	        };
+   126	        let data = data
+   127	            .iter()
+   128	            .map(|part| String::from_utf8_lossy(part).into_owned())
+   129	            .collect::<Vec<_>>()
+   130	            .join(";");
+   131	        self.theme.osc(code, &data);
+   132	    }
+   133	}
+   134	
+   135	type EmulatorParser = vt100::Parser<TerminalCallbacks>;
+   136	
+   137	fn parser(cols: usize, rows: usize, scrollback: usize) -> EmulatorParser {
+   138	    vt100::Parser::new_with_callbacks(
+   139	        NonZeroU16::new(rows.max(1) as u16).expect("terminal rows"),
+   140	        NonZeroU16::new(cols.max(2) as u16).expect("terminal cols"),
+   141	        scrollback,
+   142	        TerminalCallbacks::default(),
+   143	    )
+   144	}
+   145	
+   146	fn convert_color(color: vt100::Color) -> TerminalCellColor {
+   147	    match color {
+   148	        vt100::Color::Default => TerminalCellColor::Default,
+   149	        vt100::Color::Idx(index) => TerminalCellColor::Indexed { index },
+   150	        vt100::Color::Rgb(red, green, blue) => TerminalCellColor::Rgb { red, green, blue },
+   151	    }
+   152	}
+   153	
+   154	fn capture_row(screen: &vt100::Screen, row: u16, cols: u16) -> TerminalRow {
+   155	    let mut cells = Vec::with_capacity(usize::from(cols));
+   156	    for col in 0..cols {
+   157	        let Some(cell) = screen.cell(row, col) else {
+   158	            continue;
+   159	        };
+   160	        cells.push(TerminalCell {
+   161	            text: cell.contents().to_owned(),
+   162	            width: if cell.is_wide() { 2 } else { 1 },
+   163	            continuation: cell.is_wide_continuation(),
+   164	            style: TerminalCellStyle {
+   165	                foreground: convert_color(cell.fgcolor()),
+   166	                background: convert_color(cell.bgcolor()),
+   167	                bold: cell.bold(),
+   168	                dim: cell.dim(),
+   169	                italic: cell.italic(),
+   170	                underline: cell.underline(),
+   171	                inverse: cell.inverse(),
+   172	            },
+   173	        });
+   174	    }
+   175	    while cells.last().is_some_and(|cell| {
+   176	        cell.text.is_empty() && !cell.continuation && cell.style == TerminalCellStyle::default()
+   177	    }) {
+   178	        cells.pop();
+   179	    }
+   180	    TerminalRow {
+   181	        cells,
+   182	        wrapped: screen.row_wrapped(row),
+   183	    }
+   184	}
+   185	
+   186	/// Capture exact physical rows across the bounded retained buffer, restoring
+   187	/// the live viewport before returning.
+   188	fn capture_styled_screen(parser: &mut EmulatorParser) -> TerminalStyledScreen {
+   189	    let (viewport_rows, cols) = parser.screen().size();
+   190	    let viewport_rows = viewport_rows.get();
+   191	    let cols = cols.get();
+   192	    let viewport_rows_usize = usize::from(viewport_rows);
+   193	    let scrollback_len = parser.screen().scrollback_len();
+   194	    let mut rows = Vec::with_capacity(scrollback_len + viewport_rows_usize);
+   195	    if scrollback_len > 0 && viewport_rows_usize > 0 {
+   196	        let chunks = scrollback_len.div_ceil(viewport_rows_usize);
+   197	        for chunk in 0..chunks {
+   198	            let offset = scrollback_len - chunk * viewport_rows_usize;
+   199	            parser.screen_mut().set_scrollback(offset);
+   200	            let visible_scrollback = offset.min(viewport_rows_usize);
+   201	            for row in 0..visible_scrollback {
+   202	                rows.push(capture_row(parser.screen(), row as u16, cols));
+   203	            }
+   204	        }
+   205	    }
+   206	    parser.screen_mut().set_scrollback(0);
+   207	    for row in 0..viewport_rows {
+   208	        rows.push(capture_row(parser.screen(), row, cols));
+   209	    }
+   210	    let (cursor_row, cursor_col) = parser.screen().cursor_position();
+   211	    TerminalStyledScreen {
+   212	        rows,
+   213	        scrollback_len,
+   214	        cursor_row: scrollback_len + usize::from(cursor_row),
+   215	        cursor_col: usize::from(cursor_col),
+   216	        cursor_hidden: parser.screen().hide_cursor(),
+   217	    }
+   218	}
+   219	
+   220	fn capture_encoded_screen(parser: &EmulatorParser) -> String {
+   221	    let mut encoded = String::new();
+   222	    let mut capture = vt100::capture::BasicFormattedCaptureState::new();
+   223	    let _ = parser.screen().write_contents_formatted_basic(
+   224	        &mut encoded,
+   225	        vt100::capture::BasicFormattedCaptureRange::Full(&mut capture),
+   226	    );
+   227	    encoded
+   228	}
+   229	
+   230	/// Per-occurrence emulator and mount ownership for one controller view.
+   231	pub struct TerminalPresentation {
+   232	    parser: EmulatorParser,
+   233	    acknowledged_revision: u64,
+   234	    resize_pending: Option<(usize, usize)>,
+   235	    scroll_follow: TerminalScrollFollow,
+   236	    detach: Option<Box<dyn FnOnce()>>,
+   237	}
+   238	
+   239	impl Default for TerminalPresentation {
+   240	    fn default() -> Self {
+   241	        Self {
+   242	            parser: parser(80, 24, 0),
+   243	            acknowledged_revision: 0,
+   244	            resize_pending: None,
+   245	            scroll_follow: TerminalScrollFollow::default(),
+   246	            detach: None,
+   247	        }
+   248	    }
+   249	}
+   250	
+   251	impl TerminalPresentation {
+   252	    /// Mount the controller view once for this sidebar occurrence. The returned
+   253	    /// detach ownership stays with the presentation, so hiding a tab never
+   254	    /// accidentally terminates its Host process.
+   255	    pub fn mount(&mut self, view: &Arc<TerminalView>) {
+   256	        if self.detach.is_none() {
+   257	            self.detach = Some(view.mount());
+   258	        }
+   259	    }
+   260	
+   261	    /// Detach the UI attachment while leaving the Host process retained.
+   262	    pub fn unmount(&mut self) {
+   263	        if let Some(detach) = self.detach.take() {
+   264	            detach();
+   265	        }
+   266	    }
+   267	
+   268	    /// Apply the oldest unacknowledged controller frame exactly once. vt100
+   269	    /// parsing is synchronous in the native renderer, so acknowledgement is
+   270	    /// issued only after the complete frame has entered the emulator.
+   271	    pub fn apply_render(&mut self, view: &TerminalView, state: &HostViewState) -> bool {
+   272	        let Some(render) = state.render.clone() else {
+   273	            return false;
+   274	        };
+   275	        if render.revision <= self.acknowledged_revision {
+   276	            return false;
+   277	        }
+   278	        match render.frame {
+   279	            TerminalFrame::Snapshot {
+   280	                screen,
+   281	                info,
+   282	                input_window: _,
+   283	                ..
+   284	            } => {
+   285	                let scrollback = state.environment.as_ref().map_or(0, |env| env.scrollback);
+   286	                self.parser = parser(info.cols, info.rows, scrollback);
+   287	                self.parser.process(screen.as_bytes());
+   288	                if self.resize_pending == Some((info.cols, info.rows)) {
+   289	                    self.resize_pending = None;
+   290	                }
+   291	            }
+   292	            TerminalFrame::Output { data, .. } => {
+   293	                if let Some(info) = state.info.as_ref() {
+   294	                    self.resize_local(info.cols, info.rows);
+   295	                    if self.resize_pending == Some((info.cols, info.rows)) {
+   296	                        self.resize_pending = None;
+   297	                    }
+   298	                }
+   299	                self.parser.process(data.as_bytes());
+   300	            }
+   301	            TerminalFrame::State { .. } | TerminalFrame::Ack { .. } => {}
+   302	        }
+   303	        self.acknowledged_revision = render.revision;
+   304	        view.acknowledge(render.revision);
+   305	        true
+   306	    }
+   307	
+   308	    /// Resize the local emulator before sending the corresponding controller
+   309	    /// resize, matching xterm's fit ordering in the oracle.
+   310	    pub fn resize_host(&mut self, cols: usize, rows: usize) {

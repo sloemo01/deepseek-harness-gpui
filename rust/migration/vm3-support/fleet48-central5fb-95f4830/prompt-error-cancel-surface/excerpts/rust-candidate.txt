@@ -1,0 +1,328 @@
+--- rust/crates/api/session-controller/src/units/u003/session.rs:111-142 ---
+   111	#[derive(Clone, Debug, PartialEq)]
+   112	pub struct PromptError {
+   113	    pub op: PromptOperation,
+   114	    pub error: RemoteFailure,
+   115	}
+   116	
+   117	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+   118	pub enum PromptOperation {
+   119	    Send,
+   120	    Stop,
+   121	}
+   122	
+   123	/// Immutable Session lifecycle and control snapshot.
+   124	#[derive(Clone, Debug, PartialEq)]
+   125	pub struct SessionSnapshot {
+   126	    pub session_id: SessionId,
+   127	    pub pending_submissions: Vec<PendingSubmission>,
+   128	    pub running: bool,
+   129	    pub subagent: Option<SubagentAddress>,
+   130	    pub removed: bool,
+   131	    pub open_state: OpenState,
+   132	    pub open_error: Option<RemoteFailure>,
+   133	    pub has_more: bool,
+   134	    pub history_was_partial: bool,
+   135	    pub loading_older: bool,
+   136	    pub history_load_status: HistoryLoadStatus,
+   137	    pub prompt_error: Option<PromptError>,
+   138	    pub blank: bool,
+   139	    pub last_agent_error: Option<String>,
+   140	    pub prompt_attempted: bool,
+   141	    pub awaiting_first_turn: bool,
+   142	}
+--- rust/crates/api/session-controller/src/units/u003/session.rs:390-406 ---
+   390	            session_id: self.session_id.clone(),
+   391	            pending_submissions: state.accepted_submissions.clone(),
+   392	            running: state.running,
+   393	            subagent,
+   394	            removed: state.removed,
+   395	            open_state: state.open_state,
+   396	            open_error: state.open_error.clone(),
+   397	            has_more: state.has_more,
+   398	            history_was_partial: state.history_was_partial,
+   399	            loading_older: state.history_load_status == HistoryLoadStatus::Loading,
+   400	            history_load_status: state.history_load_status,
+   401	            prompt_error: state.prompt_error.clone(),
+   402	            blank: state.blank,
+   403	            last_agent_error: state.last_agent_error.clone(),
+   404	            prompt_attempted: state.prompt_attempted,
+   405	            awaiting_first_turn: state.first_prompt_pending_turn && !state.blank,
+   406	        }
+--- rust/crates/api/session-controller/src/units/u003/session.rs:608-632 ---
+   608	    /// Stop the active turn while preserving pending inbox work.
+   609	    pub async fn cancel(&self) -> RemoteResult<SessionCancelValue> {
+   610	        let address = self.lock().address.clone();
+   611	        let result = if let Some(address) = address {
+   612	            self.remote
+   613	                .subagents
+   614	                .interrupt_by_user(address.child_session_id)
+   615	                .await
+   616	                .map(|_| AcceptedValue { accepted: true })
+   617	        } else {
+   618	            self.remote
+   619	                .session
+   620	                .cancel(SessionCancelRequest {
+   621	                    session_id: self.session_id.clone(),
+   622	                })
+   623	                .await
+   624	        };
+   625	        if let Err(error) = &result {
+   626	            self.lock().prompt_error = Some(PromptError {
+   627	                op: PromptOperation::Stop,
+   628	                error: error.clone(),
+   629	            });
+   630	            self.mark_dirty();
+   631	        }
+   632	        result
+
+--- rust/apps/dsh-gpui/src/main.rs:13773-13812 ---
+ 13773	    fn cancel_active_session(&mut self, generation: u64, cx: &mut Context<Self>) {
+ 13774	        let Some(session) = self.runtime.read(cx).session.clone() else {
+ 13775	            stop_trace("cancel dropped: no installed session");
+ 13776	            return;
+ 13777	        };
+ 13778	        if !self.runtime.read(cx).owns_session_generation(generation) {
+ 13779	            stop_trace(format!(
+ 13780	                "cancel dropped: stale generation={generation} current={}",
+ 13781	                self.runtime.read(cx).session_generation
+ 13782	            ));
+ 13783	            return;
+ 13784	        }
+ 13785	        stop_trace(format!("invoking session.cancel generation={generation}"));
+ 13786	        let (done_tx, done_rx) = tokio::sync::oneshot::channel();
+ 13787	        self.runtime_handle.spawn(async move {
+ 13788	            let _ = done_tx.send(session.cancel().await);
+ 13789	        });
+ 13790	        let runtime_entity = self.runtime.clone();
+ 13791	        cx.spawn(async move |_, cx| {
+ 13792	            let outcome = done_rx.await;
+ 13793	            let _ = runtime_entity.update(cx, |runtime, cx| {
+ 13794	                if !runtime.owns_session_generation(generation) {
+ 13795	                    return;
+ 13796	                }
+ 13797	                let failure = match outcome {
+ 13798	                    Ok(Ok(value)) if value.accepted => None,
+ 13799	                    Ok(Ok(_)) => Some("Host did not accept turn cancellation".to_owned()),
+ 13800	                    Ok(Err(error)) => Some(error.to_string()),
+ 13801	                    Err(_) => Some("Host cancellation ended without a result".to_owned()),
+ 13802	                };
+ 13803	                if let Some(failure) = failure {
+ 13804	                    stop_trace(format!("session.cancel failed: {failure}"));
+ 13805	                    runtime.error = Some(failure);
+ 13806	                    cx.notify();
+ 13807	                } else {
+ 13808	                    stop_trace("session.cancel accepted");
+ 13809	                }
+ 13810	            });
+ 13811	        })
+ 13812	        .detach();
+--- rust/apps/dsh-gpui/src/main.rs:19157-19213 ---
+ 19157	        let facts = InputBarFacts {
+ 19158	            live_input: session_present,
+ 19159	            live_keyboard: session_present,
+ 19160	            live_actions: session_present,
+ 19161	            draft: draft.clone(),
+ 19162	            draft_rev: 0,
+ 19163	            attachment_count: attachments.len(),
+ 19164	            queue_len,
+ 19165	            phase: if self.composer_submitting {
+ 19166	                InputPhase::Sending
+ 19167	            } else if command_claim.is_some() {
+ 19168	                InputPhase::Claimed
+ 19169	            } else {
+ 19170	                InputPhase::Plain
+ 19171	            },
+ 19172	            claim: command_claim,
+ 19173	            inert: !session_present,
+ 19174	            blocked: false,
+ 19175	            removed,
+ 19176	            running,
+ 19177	            retryable_failure,
+ 19178	            retry_available: false,
+ 19179	            pending_human_input,
+ 19180	            history_open: open_state == Some(api::OpenState::Open),
+ 19181	            submission_pending: pending_submissions,
+ 19182	            subagent: subagent.is_some(),
+ 19183	            continuable_subagent,
+ 19184	            plan_active,
+ 19185	            has_goal,
+ 19186	            command_menu_open: slash_trigger_open || reference_trigger_open,
+ 19187	            enter_claimed: (slash_trigger_open
+ 19188	                && !self.command_menu_candidates.borrow().is_empty()
+ 19189	                && self.command_menu_highlight < self.command_menu_candidates.borrow().len())
+ 19190	                || self.reference_menu.borrow().as_ref().is_some_and(|menu| {
+ 19191	                    !menu.loading
+ 19192	                        && !menu.rows.is_empty()
+ 19193	                        && self.reference_menu_highlight < menu.rows.len()
+ 19194	                }),
+ 19195	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+ 19196	            workspace_trigger_available: true,
+ 19197	            workspace_picker_open: self.workspace_picker_open,
+ 19198	            prompt_denied: false,
+ 19199	            cancel_denied: false,
+ 19200	            upload_denied: self.composer_upload_denied,
+ 19201	            file_intake_available: session_present && self.composer_controller.is_some(),
+ 19202	            uploads_pending,
+ 19203	            uploads_held_text: uploads_held_text.into(),
+ 19204	            notice: None,
+ 19205	            toast: None,
+ 19206	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+ 19207	            session_present,
+ 19208	            column_width: column,
+ 19209	            user_width: None,
+ 19210	            activity_expanded: false,
+ 19211	            context_pressure: projections.context_pressure,
+ 19212	            context_breakdown: projections.context_breakdown,
+ 19213	        };
+--- rust/apps/dsh-gpui/src/main.rs:20095-20107 ---
+ 20095	                compaction_bindings.push(Some(CompactionRowBinding {
+ 20096	                    available,
+ 20097	                    interaction,
+ 20098	                    open,
+ 20099	                }));
+ 20100	            }
+ 20101	            if let Some(error) = runtime_error {
+ 20102	                transcript_rows.push(Row::Error {
+ 20103	                    seq: 0,
+ 20104	                    text: error,
+ 20105	                });
+ 20106	                compaction_bindings.push(None);
+ 20107	            }
+
+--- rust/crates/api/session-controller/src/units/u003/wire.rs:126-130 ---
+   126	impl fmt::Display for RemoteFailure {
+   127	    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+   128	        write!(f, "{}: {}", self.code, self.message)
+   129	    }
+   130	}
+
+--- rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:54-76 ---
+    54	/// Exact InputBar promptError toast text. Operation identity deliberately
+    55	/// does not alter copy in the oracle; it remains useful diagnostic ownership
+    56	/// for the caller.
+    57	pub fn prompt_error_text(
+    58	    language: &str,
+    59	    error: &PromptErrorSurface,
+    60	    limits: Option<ImageAttachmentLimits>,
+    61	) -> String {
+    62	    if error.code == "session/writer-held" {
+    63	        return l10n::t(language, "error.sessionInUse", &[]);
+    64	    }
+    65	    if matches!(
+    66	        error.code.as_str(),
+    67	        "session/attachment-invalid" | "subagent/attachment-invalid"
+    68	    ) {
+    69	        return attachment_error_text(
+    70	            language,
+    71	            error.attachment_reason.as_deref().unwrap_or(""),
+    72	            limits,
+    73	        );
+    74	    }
+    75	    format!("{} ({})", error.message, error.code)
+    76	}
+--- rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:86-125 ---
+    86	/// Prompt-error announcement machine mirroring the oracle's object-identity
+    87	/// effect. A retained `Arc` is the Rust object identity: observing the same
+    88	/// publication again is a no-op, while a new `Arc` with byte-identical failure
+    89	/// fields announces again. Dropping and recreating this machine is a composer
+    90	/// remount, so the still-unresolved failure intentionally announces once more.
+    91	#[derive(Default)]
+    92	pub struct PromptErrorToastMachine {
+    93	    seen: Option<Arc<PromptErrorSurface>>,
+    94	    next_seq: u64,
+    95	}
+    96	
+    97	impl PromptErrorToastMachine {
+    98	    pub fn new() -> Self {
+    99	        Self::default()
+   100	    }
+   101	
+   102	    /// Observe the session's current prompt-error object. `None` only clears
+   103	    /// future input; banners already published remain owned by the view until
+   104	    /// their ordinary dismissal, as in the React effect.
+   105	    pub fn observe(
+   106	        &mut self,
+   107	        error: Option<&Arc<PromptErrorSurface>>,
+   108	        language: &str,
+   109	        limits: Option<ImageAttachmentLimits>,
+   110	    ) -> Option<PromptErrorToast> {
+   111	        let error = error?;
+   112	        if self
+   113	            .seen
+   114	            .as_ref()
+   115	            .is_some_and(|seen| Arc::ptr_eq(seen, error))
+   116	        {
+   117	            return None;
+   118	        }
+   119	        self.seen = Some(error.clone());
+   120	        self.next_seq += 1;
+   121	        Some(PromptErrorToast {
+   122	            seq: self.next_seq,
+   123	            text: prompt_error_text(language, error, limits),
+   124	        })
+   125	    }
+
+--- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:78-90 ---
+    78	    /// Whether the owner has an add-files operation. The oracle includes
+    79	    /// `addFiles !== undefined` in the drop gate; capability denial alone is
+    80	    /// not enough to accept files.
+    81	    pub file_intake_available: bool,
+    82	    pub uploads_pending: bool,
+    83	    /// Exact localized explanation shown when Enter is held by pending uploads.
+    84	    pub uploads_held_text: SharedString,
+    85	    pub notice: Option<(NoticeKind, SharedString, u64)>,
+    86	    pub toast: Option<(SharedString, u64)>,
+    87	    pub owner_placeholder: Option<SharedString>,
+    88	    pub session_present: bool,
+    89	    pub column_width: f32,
+    90	    pub user_width: Option<f32>,
+--- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:868-892 ---
+   868	                    .line_height(px(18.0))
+   869	                    .text_color(palette.alias_label_secondary)
+   870	                    .child(text.clone()),
+   871	            );
+   872	        }
+   873	
+   874	        if let Some((text, seq)) = &facts.toast {
+   875	            root = root.child(
+   876	                div()
+   877	                    .id(SharedString::from(format!("input-toast-{seq}")))
+   878	                    .mb(px(6.0))
+   879	                    .flex()
+   880	                    .items_center()
+   881	                    .gap(px(6.0))
+   882	                    .px(px(10.0))
+   883	                    .py(px(5.0))
+   884	                    .rounded(px(radius::MD))
+   885	                    .bg(palette.alias_state_error_secondary)
+   886	                    .text_size(px(12.0))
+   887	                    .line_height(px(18.0))
+   888	                    .text_color(palette.alias_state_error_primary)
+   889	                    .child(icon("warning-outline").size(14.0))
+   890	                    .child(text.clone()),
+   891	            );
+   892	        }
+
+--- rust/crates/client/ui-core/src/states.rs:436-456 ---
+   436	/// Transient composer error-banner copy for one prompt failure. Attachment
+   437	/// rejections use product recovery copy; writer contention uses its localized
+   438	/// guidance; all other failures retain `message (code)`.
+   439	pub fn prompt_error_toast_text(
+   440	    catalog: &MessageCatalog,
+   441	    code: &str,
+   442	    message: &str,
+   443	    details_reason: Option<&str>,
+   444	    limits: Option<&ImageAttachmentLimits>,
+   445	) -> String {
+   446	    if code == "session/writer-held" {
+   447	        return catalog.text(ns::CONVERSATION, "error.sessionInUse");
+   448	    }
+   449	    if matches!(
+   450	        code,
+   451	        "session/attachment-invalid" | "subagent/attachment-invalid"
+   452	    ) {
+   453	        return attachment_error_text(catalog, details_reason.unwrap_or(""), limits);
+   454	    }
+   455	    format!("{message} ({code})")
+   456	}

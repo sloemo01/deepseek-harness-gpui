@@ -1,0 +1,161 @@
+   110	        const result = await ctx.remote.commands.list(sessionId)
+   111	        if (!result.ok) throw new Error(`command.list failed: ${result.error.code}: ${result.error.message}`)
+   112	        return result.value
+   113	      })
+   114	    })
+   115	    const inputTriggers = ctx.get('inputTriggers')
+   116	    if (inputTriggers === undefined) throw new Error('ui-commands: slash service unavailable')
+   117	    ctx.effect(() => inputTriggers.registerSource({
+   118	      trigger: '/',
+   119	      name: 'command',
+   120	      candidates: (session, req) => this.candidates(session, req),
+   121	      onPick: pick => this.dispatch(pick),
+   122	      matchSpace: (session, token) => this.matchSpace(session, token),
+   123	      matchClaim: (session, token, signal) => this.matchClaim(session, token, signal),
+   124	      matchEnter: (session, line, signal, envelope) => this.matchEnter(session, line, signal, envelope),
+   125	      warm: (session) => { this.directory.warm(session.sessionId) },
+   126	    }), 'command: slash source')
+   127	    ctx.remote.$on('commands/change', () => { this.directory.invalidateAll() })
+   128	    // A preset switch changes which commands one session's agent resolves and
+   129	    // registers nothing globally. Drop that key's old composition before
+   130	    // prewarming so a newly opened menu waits for the replacement catalog.
+   131	    ctx.remote.$on('agent-preset/selected', (sessionId) => { this.directory.resetSession(sessionId) })
+   132	    ctx.on('connection/reset', () => { this.directory.resetConnected() })
+   133	  }
+   134	
+   135	  /**
+   136	   * Register one client command contribution; effect disposer (rides the
+   137	   * caller's fiber). Duplicate names throw.
+   138	   * @param contribution - the contribution (descriptor + availability + popup spec).
+   139	   * @returns the disposer removing the registration.
+   140	   */
+   141	  register(contribution: CommandContribution): () => void {
+   142	    const dispose = this.ctx.effect(() => {
+   143	      const { contributions } = this.live
+   144	      if (contributions.has(contribution.name)) {
+   145	        throw new Error(`ui-commands: duplicate contribution for /${contribution.name}`)
+   146	      }
+   147	      contributions.set(contribution.name, contribution)
+   148	      return () => { contributions.delete(contribution.name) }
+   149	    }, 'command.register()')
+   150	    return () => { void dispose() }
+   151	  }
+   152	
+   153	  /**
+   154	   * Hang a bare-invocation decoration on one host command; effect disposer
+   155	   * (rides the caller's fiber). Duplicate names throw.
+   156	   * @param decoration - host command name + availability + popup spec.
+   157	   * @returns the disposer removing the registration.
+   158	   */
+   159	  decorate(decoration: CommandDecoration): () => void {
+   160	    const dispose = this.ctx.effect(() => {
+   161	      const { decorations } = this.live
+   162	      if (decorations.has(decoration.name)) {
+   163	        throw new Error(`ui-commands: duplicate decoration for /${decoration.name}`)
+   164	      }
+   165	      decorations.set(decoration.name, decoration)
+   166	      return () => { decorations.delete(decoration.name) }
+   167	    }, 'command.decorate()')
+   168	    return () => { void dispose() }
+   169	  }
+   170	
+   171	  /**
+   172	   * Close every open popup for a command whose options have become stale.
+   173	   * Pending loads and confirmations lose their binding; drafts stay intact.
+   174	   * @param name - command name without the leading slash.
+   175	   */
+   176	  dismiss(name: string): void {
+   177	    for (const popup of this.live.popups.values) {
+   178	      // A catalog that went stale underneath the card takes its rows away; the
+   179	      // composer keeps the keyboard the card was holding, like every other
+   180	      // dismissal path.
+   181	      if (popup.state.getSnapshot().command === name) popup.dismiss({ focusComposer: true })
+   182	    }
+   183	  }
+   184	
+   185	  /**
+   186	   * Resolve the per-session popup controller (lazy; dies with the session
+   187	   * scope). The controller's consume callback dispatches the scoped
+   188	   * consume-token event back to this session; focusComposer reaches the
+   189	   * session's composer through the conversation input face.
+   190	   * @param actx - session-scope ctx.
+   191	   * @returns the resident controller.
+   192	   * @throws when the Context no longer belongs to a retained Session generation.
+   193	   */
+   194	  popupFor(actx: ClientContext): PopupSelectController<ClientSessionContext> {
+   195	    const sessions = this.sessions()
+   196	    const session = sessions.sessionOf(actx)
+   197	    const binding = session === undefined ? undefined : sessions.binding(session.sessionId)
+   198	    if (binding === undefined || binding.session !== session) {
+   199	      throw new Error('command.popupFor requires a retained Session scope')
+   200	    }
+   201	    const { popups } = this.live
+   202	    const existing = popups.get(binding)
+   203	    if (existing !== undefined) return existing
+   204	    const controller = new PopupSelectController<ClientSessionContext>({
+   205	      consume: segment => binding.ctx.bail(binding.ctx, 'slash/input-consume-token', {
+   206	        guard: segment.via === 'menu'
+   207	          ? { kind: 'span', span: segment.span }
+   208	          : { kind: 'bare-token', token: segment.token },
+   209	      }) === true,
+   210	      // The shell took the keyboard; the composer restores it, caret included.
+   211	      focusComposer: () => { binding.ctx.get('conversation')?.input.for(binding.ctx).focus() },
+   212	    })
+   213	    popups.set(binding, controller)
+   214	    binding.ctx.effect(() => () => {
+   215	      controller.dispose()
+   216	      popups.delete(binding)
+   217	    }, 'command: session popup')
+   218	    return controller
+   219	  }
+   220	
+   221	  /**
+   222	   * Menu candidates: host catalog + contribution availability, built-in rows
+   223	   * localized, then position filtering; sections for an empty query, the
+   224	   * shared search filter for a typed one.
+   225	   */
+   226	  private async candidates(session: ClientSessionContext, req: CandidateRequest): Promise<readonly InputTriggerCandidate[]> {
+   227	    const list = await this.directory.ensureReady(session.sessionId, req.signal)
+   228	    const rows: InputTriggerCandidate[] = []
+   229	    const seen = new Set<string>()
+   230	    for (const c of list) {
+   231	      seen.add(c.name)
+   232	      rows.push({
+   233	        name: c.name,
+   234	        ...(builtinRowFace(c, this.t) ?? { description: c.description }),
+   235	        ...(c.input !== undefined ? { hint: c.input.hint } : {}),
+   236	      })
+   237	    }
+   238	    for (const contribution of this.live.contributions.values()) {
+   239	      if (!contribution.available(session)) continue
+   240	      if (seen.has(contribution.name)) {
+   241	        throw new Error(`ui-commands: contribution /${contribution.name} collides with a host command`)
+   242	      }
+   243	      rows.push({
+   244	        name: contribution.name,
+   245	        ...(contribution.label === undefined ? {} : { label: contribution.label() }),
+   246	        ...(contribution.description === undefined ? {} : { description: contribution.description() }),
+   247	        ...(contribution.icon === undefined ? {} : { icon: contribution.icon }),
+   248	      })
+   249	    }
+   250	    const visible = rows.filter(c => req.position === 'leading' || c.hint === undefined)
+   251	    return req.query === '' ? sectionRows(visible, this.t) : new TextSearchIndex(visible, row => ({ fuzzy: [row.name, row.label] })).search(req.query)
+   252	  }
+   253	
+   254	  /** Decision table, menu column: contribution/decorated-host → popup or action; host input → claim; host bare → detached execute. */
+   255	  private dispatch(pick: InputTriggerPick): PickOutcome {
+   256	    const name = pick.candidate.name
+   257	    const contribution = this.live.contributions.get(name)
+   258	    if (contribution !== undefined && contribution.available(pick.session)) {
+   259	      this.invoke(name, contribution.ui, pick.session, { via: 'menu', span: pick.span })
+   260	      return 'handled'
+   261	    }
+   262	    const desc = this.directory.resolve(pick.session.sessionId, name)
+   263	    if (desc === undefined) return undefined // snapshot swapped between menu and pick → miss
+   264	    // A decoration replaces the HOST row's bare invocation with its popup or
+   265	    // action; it decorates only a resolvable host command (checked above),
+   266	    // never manufactures one, and never touches the argument claim below.
+   267	    const decoration = this.live.decorations.get(name)
+   268	    if (decoration !== undefined && decoration.available(pick.session)) {
+   269	      this.invoke(name, decoration.ui, pick.session, { via: 'menu', span: pick.span })
+   270	      return 'handled'

@@ -1,0 +1,97 @@
+  7098	                stop_trace("host cancel request carried an error result");
+  7099	            }
+  7100	            return;
+  7101	        }
+  7102	        match event.method {
+  7103	            "remoteAccess/frame" => {
+  7104	                match event.result {
+  7105	                    Ok(value) => {
+  7106	                        if let Ok(frame) = serde_json::from_value::<
+  7107	                            dsh_api_remote_access::units::u009a::RemoteAccessFrame,
+  7108	                        >(value)
+  7109	                        {
+  7110	                            if matches!(
+  7111	                                frame,
+  7112	                                dsh_api_remote_access::units::u009a::RemoteAccessFrame::Baseline { .. }
+  7113	                            ) {
+  7114	                                self.remote_access_ready = true;
+  7115	                            }
+  7116	                            self.remote_access_state.replace(frame);
+  7117	                        }
+  7118	                    }
+  7119	                    Err(_) => {
+  7120	                        self.remote_access_ready = false;
+  7121	                        self.remote_access_state.unavailable();
+  7122	                    }
+  7123	                }
+  7124	                self.refresh_composer_access();
+  7125	                cx.notify();
+  7126	            }
+  7127	            "remoteAccess/closed" => {
+  7128	                self.remote_access_ready = false;
+  7129	                self.remote_access_state.unavailable();
+  7130	                self.refresh_composer_access();
+  7131	                cx.notify();
+  7132	            }
+ 12155	        let (uplink_tx, uplink_rx) = tokio::sync::mpsc::unbounded_channel::<Value>();
+ 12156	        self.remote_access_uplink = Some(uplink_tx);
+ 12157	        let client = client.clone();
+ 12158	        let events = self.host_events.clone();
+ 12159	        self.runtime_handle.spawn(async move {
+ 12160	            let mut frames = remote::open_mux_stream::<
+ 12161	                dsh_api_remote_access::units::u009a::RemoteAccessFrame,
+ 12162	                Value,
+ 12163	            >(
+ 12164	                client,
+ 12165	                "remoteAccess/follow",
+ 12166	                json!({}),
+ 12167	                dsh_api_terminal_controller::units::u004b::signal::CancelToken::new(),
+ 12168	                uplink_rx,
+ 12169	            );
+ 12170	            while let Some(result) = frames.recv().await {
+ 12171	                let result = result.and_then(|frame| {
+ 12172	                    serde_json::to_value(frame).map_err(|error| error.to_string())
+ 12173	                });
+ 12174	                if events
+ 12175	                    .send(HostEvent {
+ 12176	                        method: "remoteAccess/frame",
+ 12177	                        result,
+ 12178	                    })
+ 12179	                    .is_err()
+ 12180	                {
+ 12181	                    return;
+ 12182	                }
+ 12183	            }
+ 12184	            let _ = events.send(HostEvent {
+ 12185	                method: "remoteAccess/closed",
+ 12186	                result: Ok(Value::Null),
+ 12187	            });
+ 12188	        });
+ 12189	    }
+ 12190	
+ 12191	    fn refresh_composer_access(&mut self) {
+ 12192	        let access = self.remote_access_state.global("fileUploads/upload").get();
+ 12193	        self.composer_upload_denied = !access;
+ 12194	    }
+ 12195	
+ 12196	    fn ensure_composer_file_lifecycle(&mut self, cx: &mut Context<Self>) {
+ 12197	        let (client, session_id) = {
+ 12198	            let runtime = self.runtime.read(cx);
+ 12199	            match (&runtime.session_client, &runtime.active_session_id) {
+ 12200	                (Some(client), Some(session_id)) => {
+ 12201	                    (Some(client.clone()), Some(session_id.as_str().to_owned()))
+ 12202	                }
+ 12203	                _ => (None, None),
+ 12204	            }
+ 12205	        };
+ 12206	        let (Some(client), Some(session_id)) = (client, session_id) else {
+ 12207	            self.release_composer_attachments();
+ 12208	            return;
+ 12209	        };
+ 12210	        self.ensure_remote_access_follow(&client);
+ 12211	        self.refresh_composer_access();
+ 12212	        if self.composer_attachment_session.as_deref() != Some(session_id.as_str())
+ 12213	            && !self.composer_attachment_ids.is_empty()
+ 12214	        {
+ 12215	            self.release_composer_attachments();
+ 12216	        }

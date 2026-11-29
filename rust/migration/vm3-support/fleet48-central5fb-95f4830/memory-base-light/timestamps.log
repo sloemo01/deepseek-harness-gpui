@@ -1,0 +1,11 @@
+2026-11-29T07:48:45Z lock acquired pid=53200
+2026-11-29T07:48:45Z run start
+2026-11-29T07:48:45Z gate pid 88231
+2026-11-29T07:48:49Z shell pid detected: 88244
+2026-11-29T07:50:35Z light-use driving start
+geometry: 160, 190, 1280, 820
+2026-11-29T07:50:41Z screenshot light-use-composer.png
+2026-11-29T07:50:45Z light-use driving end
+2026-11-29T07:51:24Z gate finished rc=0
+2026-11-29T07:51:29Z isolated profile removed
+2026-11-29T07:51:29Z lock released rc=0

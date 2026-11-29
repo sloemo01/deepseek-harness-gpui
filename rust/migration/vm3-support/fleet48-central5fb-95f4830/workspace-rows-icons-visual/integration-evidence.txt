@@ -1,0 +1,32 @@
+exact candidate integration references:
+command: git show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs | grep -nE ...
+327:use dsh_client_ui_workspace::units::u165c::ordering::{
+331:use dsh_client_ui_workspace::units::u165c::{
+332:    BrowserSnapshot, WorkspaceBrowser, WorkspaceBrowserEvent,
+4614:    workspace_browser: Entity<WorkspaceBrowser>,
+5109:        let workspace_browser = cx.new(|cx| WorkspaceBrowser::new(workspace_snapshot.clone(), cx));
+5150:        let workspace_events = cx.subscribe(&workspace_browser, |this, _, event, cx| {
+5151:            this.handle_workspace_browser_event(event.clone(), cx);
+6154:            workspace_browser,
+11683:        let browser = self.workspace_browser.clone();
+11720:        let browser = self.workspace_browser.clone();
+11749:    fn handle_workspace_browser_event(
+11751:        event: WorkspaceBrowserEvent,
+11755:            WorkspaceBrowserEvent::OpenSession(session) => {
+11758:            WorkspaceBrowserEvent::NotifyArchivedNotOpenable => {
+11761:            WorkspaceBrowserEvent::SetGroupExpanded { key, expanded } => {
+11764:            WorkspaceBrowserEvent::SetSessionOrder { account_key, order } => {
+11774:            WorkspaceBrowserEvent::InsertWorkspaceBefore {
+11780:            WorkspaceBrowserEvent::StartSession(workspace_id) => {
+11783:            WorkspaceBrowserEvent::RequestSearch => {
+11787:            WorkspaceBrowserEvent::MarkSessionUnread { .. } => {
+11791:            WorkspaceBrowserEvent::RequestAddWorkspace => self.add_workspace(cx),
+11792:            WorkspaceBrowserEvent::CloseAddWorkspace => {}
+11793:            WorkspaceBrowserEvent::ExpandSidebar => {
+11800:            WorkspaceBrowserEvent::RemoteSearchRequested(query) => {
+11803:            WorkspaceBrowserEvent::UnarchiveSession(session_id) => {
+11806:            WorkspaceBrowserEvent::ArchiveSession(session_id) => {
+11809:            WorkspaceBrowserEvent::PinSession(session_id) => {
+11812:            WorkspaceBrowserEvent::UnpinSession(session_id) => {
+11815:            WorkspaceBrowserEvent::RenameWorkspaceRequest {
+11839:            WorkspaceBrowserEvent::DeleteWorkspaceRequest {

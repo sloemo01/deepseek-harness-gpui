@@ -1,0 +1,143 @@
+--- oracle packages/boot/plugin-manager/src/index.ts lines 417-480
+  417	  @Remote
+  418	  async readBundleDetail(name: string, language: string, options?: { npmFileSources?: NpmFileSource[] }): Promise<BundleDetail> {
+  419	    return await readBundleDocument(await this.listedBundle(name), language, options?.npmFileSources ?? [], this.detail)
+  420	  }
+  421	
+  422	  private async listedBundle(name: string): Promise<BundleInfo> {
+  423	    const bundle = (await this.listBundles()).find(candidate => candidate.name === name)
+  424	    if (bundle === undefined) throw new RemoteError('plugin-manager/unknown-bundle', `No such bundle: ${name}`, { name })
+  425	    return bundle
+  426	  }
+  427	
+  428	  /**
+  429	   * Answer `GET ${DETAIL_FILE_PATH}?bundle=<name>&document=<path>&path=<destination>[&sources=<cdn>,...]` with one image
+  430	   * beside a bundle document; `sources` names npm file CDNs to ask first for an offered bundle, as `readBundleDetail` does.
+  431	   */
+  432	  private async serveDetailFile(request: Request): Promise<Response> {
+  433	    const params = new URL(request.url).searchParams
+  434	    const [bundle, document, path] = [params.get('bundle'), params.get('document'), params.get('path')]
+  435	    // Images are read again on every request, so a reinstalled bundle shows its own.
+  436	    const cache = 'no-store'
+  437	    if (bundle === null || document === null || path === null) return detailImageResponse('invalid', cache)
+  438	    try {
+  439	      const image = await readBundleImage(await this.listedBundle(bundle), document, path, params.get('sources')?.split(',') ?? [], this.detail)
+  440	      return detailImageResponse(image, cache)
+  441	    } catch (error) {
+  442	      const failure = remoteErrorOf(error)
+  443	      if (failure?.code === 'plugin-manager/unknown-bundle') return detailImageResponse(undefined, cache)
+  444	      if (failure?.code === 'plugin-manager/detail-unavailable') return detailImageResponse(failure.details.reason, cache)
+  445	      throw error
+  446	    }
+  447	  }
+  448	
+  449	  /** Read exact plugin-version exemptions saved in this profile.
+  450	   * @returns Accepted package-name@version keys with the runtime versions they may run on, and any
+  451	   * record or file problem the reader rejected, which the caller reports instead of failing.
+  452	   */
+  453	  @Remote
+  454	  listVersionExemptions(): { exemptions: Record<string, string[]>; warnings: string[] } {
+  455	    const { exemptions, warnings } = readProfileCompatibility(this.profile.dir)
+  456	    return { exemptions, warnings }
+  457	  }
+  458	
+  459	  /** Grant or revoke one exact plugin/runtime exemption and reevaluate live plugins.
+  460	   * @param packageVersion Exact manifest package name followed by @ and its version; never an installation spec or alias.
+  461	   * @param runtimeVersion Exact current DSH version for grants; revocation may name a previous runtime.
+  462	   * @param enabled Whether to grant rather than revoke the exemption.
+  463	   * @param acceptRisk Required true for grants after the user accepts possible crashes and data loss.
+  464	   * @returns Saved and runtime outcomes. Startup-only profiles require restart.
+  465	   */
+  466	  @Remote
+  467	  setVersionExemption(packageVersion: string, runtimeVersion: string, enabled: boolean, acceptRisk?: boolean): Promise<ChangeResult> {
+  468	    return this.change(result => this.configure(async () => {
+  469	      await setProfileVersionExemption(this.profile.dir, packageVersion, runtimeVersion, enabled, acceptRisk === true)
+  470	      Object.assign(result, await this.reload())
+  471	    }), { stage: 'enable', target: packageVersion, enabled }, 'bundle', exemptionOperationIdentity(packageVersion, runtimeVersion))
+  472	  }
+  473	
+  474	  /** Read current plugins, including why a row cannot be changed through the profile patch.
+  475	   * @returns Current runtime entries with persistent patch targets.
+  476	   * @throws {PluginManagerError} `PLUGIN_MANAGER_PROFILE_READ_FAILED` to in-process callers when the profile patches
+  477	   *   cannot be read; Remote callers receive `gateway/internal`.
+  478	   */
+  479	  @Remote
+  480	  async listPlugins(): Promise<PluginInfo[]> {
+--- oracle packages/boot/plugin-manager/src/index.ts lines 505-512
+  505	  @Remote
+  506	  listBundles(): Promise<BundleInfo[]> {
+  507	    return Promise.resolve(this.readBundles().map((bundle) => {
+  508	      const target = updateRefusal(bundle, bundle.name)
+  509	      return typeof target === 'string' ? bundle : { ...bundle, update: target.kind }
+  510	    }))
+  511	  }
+  512	
+--- oracle packages/boot/plugin-manager/src/index.ts lines 611-630
+  611	  @Remote
+  612	  async registries(): Promise<PluginRegistries> {
+  613	    return {
+  614	      ...this.configuredRegistries, fallbackRegistries: [...this.configuredRegistries.fallbackRegistries],
+  615	      resolved: await readProfileRegistry(this.profile.dir, {
+  616	        ...this.profile.packageManager ?? { command: this.pnpmCommand }, timeoutMs: this.inspectTimeoutMs,
+  617	      }),
+  618	    }
+  619	  }
+  620	
+  621	  /** Read what a spec names before installing it.
+  622	   * @param spec One package spec: a registry name, an absolute path, a git address, or a tarball.
+  623	   * @param options The registry asked first.
+  624	   * @param signal Ends a registry lookup early.
+  625	   * @returns The package the spec names, or why it is refused.
+  626	   */
+  627	  @Remote
+  628	  async inspect(spec: string, options?: InspectOptions, signal?: AbortSignal): Promise<PluginSpecInspection> {
+  629	    let parsed
+  630	    try {
+--- oracle packages/boot/plugin-manager/src/index.ts lines 687-690
+  687	  @Remote
+  688	  async listVersions(name: string, options?: ListVersionsOptions, signal?: AbortSignal): Promise<PluginVersionList> {
+  689	    const target = updateRefusal((await this.listBundles()).find(bundle => bundle.name === name), name)
+  690	    if (typeof target === 'string') return { status: 'refused', problem: 'not-updatable', reason: target, attempts: [] }
+--- oracle packages/boot/plugin-manager/src/index.ts lines 745-748
+  745	  @Remote
+  746	  async updateBundle(name: string, version: string, options?: UpdateBundleOptions): Promise<PluginUpdateResult> {
+  747	    const requestId = options?.requestId
+  748	    const announce = (step: PluginUpdateStep): void => {
+--- oracle packages/boot/plugin-manager/src/index.ts lines 936-940
+  936	  @Remote
+  937	  setPluginEnabled(id: PluginEntryId, enabled: boolean): Promise<ChangeResult> {
+  938	    return this.change(result => this.configure(async () => {
+  939	      const row = (await this.listPlugins()).find(item => item.entryId === id)
+  940	      if (row === undefined) throw new ManagementFailure('unknown-plugin')
+--- oracle packages/boot/plugin-manager/src/index.ts lines 954-958
+  954	  @Remote
+  955	  setBundleEnabled(name: string, enabled: boolean): Promise<ChangeResult> {
+  956	    return this.change(result => this.configure(async () => {
+  957	      await this.selectBundle(name, enabled)
+  958	      Object.assign(result, enabled ? await this.publishAndReload(this.bundleRows(name).map(row => row.id)) : await this.reload())
+--- oracle packages/boot/plugin-manager/src/index.ts lines 976-980
+  976	  @Remote
+  977	  installBundle(spec: string, options?: InstallBundleOptions): Promise<ChangeResult> {
+  978	    const requestId = options?.requestId
+  979	    const control: InstallControl = { abort: new AbortController(), phase: 'installing', result: Promise.resolve(null) }
+  980	    const stopped = (): boolean => control.abort.signal.aborted || this.abort.signal.aborted
+--- oracle packages/boot/plugin-manager/src/index.ts lines 1128-1141
+ 1128	  @Remote
+ 1129	  async waitForInstall(requestId: PluginInstallRequestId): Promise<ChangeResult | null> {
+ 1130	    return this.installs.get(requestId)?.result ?? null
+ 1131	  }
+ 1132	
+ 1133	  /** Stop an installation this manager owns and wait until its files are back.
+ 1134	   * @param requestId The id the installation was started with.
+ 1135	   * @returns `cancelled` once the Git check or pnpm exited and the files are restored, `too-late` once the bundle is being
+ 1136	   * applied, `not-running` for any other id.
+ 1137	   */
+ 1138	  @Remote
+ 1139	  async cancelInstall(requestId: PluginInstallRequestId): Promise<PluginInstallCancellation> {
+ 1140	    const control = this.installs.get(requestId)
+ 1141	    if (control === undefined) return { status: 'not-running' }
+--- oracle packages/boot/plugin-manager/src/index.ts lines 1155-1158
+ 1155	  @Remote
+ 1156	  removeBundle(name: string): Promise<ChangeResult> {
+ 1157	    return this.change(async (result) => {
+ 1158	      const installed = await this.configure(async () => {

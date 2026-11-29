@@ -1,0 +1,1504 @@
+===== rust/apps/dsh-gpui/src/remote.rs 650-940 =====
+   650	                _ => {}
+   651	            }
+   652	        }
+   653	        Ok(accepted)
+   654	    }
+   655	    .await;
+   656	    match result {
+   657	        Ok(_) => WorkspaceFollowOutcome::Retry(workspace_transport_failure(
+   658	            "workspace/follow carrier disconnected",
+   659	        )),
+   660	        Err(error) if error.message.contains("more than one opening snapshot") => {
+   661	            WorkspaceFollowOutcome::Terminal(error)
+   662	        }
+   663	        Err(error) if error.code == "gateway/result-invalid" => {
+   664	            WorkspaceFollowOutcome::Terminal(error)
+   665	        }
+   666	        Err(error) => WorkspaceFollowOutcome::Retry(error),
+   667	    }
+   668	}
+   669	
+   670	/// One event-stream generation. It owns exactly one logical Remote stream and
+   671	/// publishes the Session journal changes consumed by the object layer.
+   672	pub struct NativeSessionEventStream {
+   673	    client: HostUnaryClient,
+   674	    address: SessionAddress,
+   675	    publish: JournalListener,
+   676	    failed: StreamFailureListener,
+   677	    options: Mutex<Option<SessionPageOptions>>,
+   678	    stop: Mutex<watch::Sender<bool>>,
+   679	    task: Mutex<Option<tokio::task::JoinHandle<()>>>,
+   680	}
+   681	
+   682	impl NativeSessionEventStream {
+   683	    fn new(
+   684	        client: HostUnaryClient,
+   685	        address: SessionAddress,
+   686	        publish: JournalListener,
+   687	        failed: StreamFailureListener,
+   688	    ) -> Arc<Self> {
+   689	        let (stop, _) = watch::channel(false);
+   690	        Arc::new(Self {
+   691	            client,
+   692	            address,
+   693	            publish,
+   694	            failed,
+   695	            options: Mutex::new(None),
+   696	            stop: Mutex::new(stop),
+   697	            task: Mutex::new(None),
+   698	        })
+   699	    }
+   700	
+   701	    fn stop_receiver(&self) -> watch::Receiver<bool> {
+   702	        self.stop
+   703	            .lock()
+   704	            .expect("session event stop lock poisoned")
+   705	            .subscribe()
+   706	    }
+   707	
+   708	    fn websocket_url(&self) -> String {
+   709	        let mut url = format!(
+   710	            "{}/api/remote.mux",
+   711	            self.client.base_url().trim_end_matches('/')
+   712	        );
+   713	        if let Some(rest) = url.strip_prefix("https://") {
+   714	            url = format!("wss://{rest}");
+   715	        } else if let Some(rest) = url.strip_prefix("http://") {
+   716	            url = format!("ws://{rest}");
+   717	        }
+   718	        url
+   719	    }
+   720	
+   721	    async fn read_page(&self, options: SessionPrependOptions) -> RemoteResult<()> {
+   722	        let request = SessionPageRequest {
+   723	            address: self.address.clone(),
+   724	            through_seq: None,
+   725	            before_seq: Some(options.before_seq),
+   726	            max_messages: Some(options.max_messages),
+   727	            turn_window: Some(options.turn_window),
+   728	        };
+   729	        let page: SessionPage = self
+   730	            .client
+   731	            .unary("session/events", "request", &request)
+   732	            .await?;
+   733	        let entries = page
+   734	            .records
+   735	            .into_iter()
+   736	            .map(|record| SessionEventLikeEntry::Event(record.event))
+   737	            .collect();
+   738	        (self.publish)(SessionJournalChange::Prepend {
+   739	            entries,
+   740	            has_more: page.has_more,
+   741	        });
+   742	        Ok(())
+   743	    }
+   744	
+   745	    async fn follow(
+   746	        client: HostUnaryClient,
+   747	        address: SessionAddress,
+   748	        options: SessionPageOptions,
+   749	        publish: JournalListener,
+   750	        mut stop: watch::Receiver<bool>,
+   751	        ready: oneshot::Sender<RemoteResult<()>>,
+   752	    ) {
+   753	        let mut ready = Some(ready);
+   754	        macro_rules! finish_ready {
+   755	            ($value:expr) => {
+   756	                if let Some(ready) = ready.take() {
+   757	                    let _ = ready.send($value);
+   758	                }
+   759	            };
+   760	        }
+   761	        let result: RemoteResult<()> = async {
+   762	            let request =
+   763	                mux_request(client.base_url(), client.cookie()).map_err(transport_error)?;
+   764	            let (socket, _) = tokio_tungstenite::connect_async(request)
+   765	                .await
+   766	                .map_err(transport_error)?;
+   767	            let (mut writer, mut reader) = socket.split();
+   768	            let stream_id = uuid::Uuid::new_v4().to_string();
+   769	            let follow = SessionFollowRequest {
+   770	                address,
+   771	                activate: Some(true),
+   772	                assistant_stream: Some(true),
+   773	                max_messages: Some(options.max_messages),
+   774	                turn_window: Some(options.turn_window),
+   775	            };
+   776	            let open = json!({
+   777	                "type": "open",
+   778	                "streamId": stream_id,
+   779	                "endpoint": "session/follow",
+   780	                "payload": { "args": { "request": follow } },
+   781	            });
+   782	            writer
+   783	                .send(Message::Text(open.to_string().into()))
+   784	                .await
+   785	                .map_err(transport_error)?;
+   786	            while let Some(message) = reader.next().await {
+   787	                if *stop.borrow() {
+   788	                    break;
+   789	                }
+   790	                let message = message.map_err(transport_error)?;
+   791	                let Message::Text(text) = message else {
+   792	                    if matches!(message, Message::Close(_)) {
+   793	                        break;
+   794	                    }
+   795	                    continue;
+   796	                };
+   797	                let frame: Value = serde_json::from_str(&text).map_err(transport_error)?;
+   798	                match frame.get("type").and_then(Value::as_str) {
+   799	                    Some("item") => {
+   800	                        let value = frame.get("value").cloned().unwrap_or(Value::Null);
+   801	                        let follow_frame: SessionFollowFrame = serde_json::from_value(value)
+   802	                            .map_err(|error| {
+   803	                                failure("gateway/result-invalid", error.to_string())
+   804	                            })?;
+   805	                        match follow_frame {
+   806	                            SessionFollowFrame::Snapshot {
+   807	                                records,
+   808	                                has_more,
+   809	                                projections,
+   810	                                assistant_stream,
+   811	                                ..
+   812	                            } => {
+   813	                                let entries = records
+   814	                                    .into_iter()
+   815	                                    .map(|record| SessionEventLikeEntry::Event(record.event))
+   816	                                    .collect();
+   817	                                publish(SessionJournalChange::Replace {
+   818	                                    entries,
+   819	                                    has_more,
+   820	                                    projections: Some(projections),
+   821	                                    assistant_stream,
+   822	                                });
+   823	                                finish_ready!(Ok(()));
+   824	                            }
+   825	                            SessionFollowFrame::Event { event } => {
+   826	                                publish(SessionJournalChange::Append { entry: event });
+   827	                            }
+   828	                            SessionFollowFrame::AssistantStream { frame } => {
+   829	                                publish(SessionJournalChange::AssistantStream { frame });
+   830	                            }
+   831	                        }
+   832	                    }
+   833	                    Some("error") => {
+   834	                        let error = frame.get("error").cloned().unwrap_or(Value::Null);
+   835	                        let remote: RemoteFailure =
+   836	                            serde_json::from_value(error).unwrap_or_else(|_| {
+   837	                                failure("gateway/internal", "Remote stream failed")
+   838	                            });
+   839	                        finish_ready!(Err(remote.clone()));
+   840	                        return Err(remote);
+   841	                    }
+   842	                    Some("end") => {
+   843	                        let error = failure(
+   844	                            "gateway/internal",
+   845	                            "session/follow ended without a terminal result",
+   846	                        );
+   847	                        finish_ready!(Err(error.clone()));
+   848	                        return Err(error);
+   849	                    }
+   850	                    _ => {}
+   851	                }
+   852	            }
+   853	            let error = failure("gateway/internal", "session/follow carrier disconnected");
+   854	            finish_ready!(Err(error.clone()));
+   855	            Err(error)
+   856	        }
+   857	        .await;
+   858	        if let Err(error) = result {
+   859	            finish_ready!(Err(error));
+   860	        }
+   861	    }
+   862	}
+   863	
+   864	#[async_trait]
+   865	impl SessionEventStream for NativeSessionEventStream {
+   866	    async fn open(&self, options: SessionPageOptions) -> RemoteResult<()> {
+   867	        if let Ok(mut slot) = self.options.lock() {
+   868	            *slot = Some(options.clone());
+   869	        }
+   870	        let (ready, wait) = oneshot::channel();
+   871	        let task = tokio::spawn(Self::follow(
+   872	            self.client.clone(),
+   873	            self.address.clone(),
+   874	            options,
+   875	            self.publish.clone(),
+   876	            self.stop_receiver(),
+   877	            ready,
+   878	        ));
+   879	        if let Ok(mut slot) = self.task.lock() {
+   880	            *slot = Some(task);
+   881	        }
+   882	        wait.await
+   883	            .map_err(|_| failure("gateway/internal", "session/follow startup was dropped"))?
+   884	    }
+   885	
+   886	    async fn prepend(&self, options: SessionPrependOptions) -> RemoteResult<()> {
+   887	        self.read_page(options).await
+   888	    }
+   889	
+   890	    fn buffer_older(&self, _entries: Vec<SessionEventLikeEntry>, _first_seq: i64, _has_more: bool) {
+   891	        // The generic object layer can always reread pages through `prepend` in
+   892	        // this first native integration. Keeping no shadow buffer preserves the
+   893	        // wire source of truth rather than risking stale duplicated entries.
+   894	    }
+   895	
+   896	    fn restart(&self) {
+   897	        let options = self.options.lock().ok().and_then(|slot| slot.clone());
+   898	        let Some(options) = options else { return };
+   899	        if let Some(task) = self.task.lock().ok().and_then(|mut slot| slot.take()) {
+   900	            task.abort();
+   901	        }
+   902	        let receiver = {
+   903	            let mut current = self.stop.lock().expect("session event stop lock poisoned");
+   904	            current.send_replace(true);
+   905	            let (next, receiver) = watch::channel(false);
+   906	            *current = next;
+   907	            receiver
+   908	        };
+   909	        let (ready, wait) = oneshot::channel();
+   910	        let task = tokio::spawn(Self::follow(
+   911	            self.client.clone(),
+   912	            self.address.clone(),
+   913	            options,
+   914	            self.publish.clone(),
+   915	            receiver,
+   916	            ready,
+   917	        ));
+   918	        if let Ok(mut slot) = self.task.lock() {
+   919	            *slot = Some(task);
+   920	        }
+   921	        tokio::spawn(async move {
+   922	            if let Ok(Err(error)) = wait.await {
+   923	                let _ = error;
+   924	            }
+   925	        });
+   926	    }
+   927	
+   928	    async fn dispose(&self) {
+   929	        if let Ok(stop) = self.stop.lock() {
+   930	            stop.send_replace(true);
+   931	        }
+   932	        let task = self.task.lock().ok().and_then(|mut slot| slot.take());
+   933	        if let Some(task) = task {
+   934	            task.abort();
+   935	        }
+   936	    }
+   937	}
+   938	
+   939	pub struct NativeSessionEventStreamFactory {
+   940	    client: HostUnaryClient,
+===== rust/apps/dsh-gpui/src/main.rs 3200-3600 =====
+  3200	            return async move { Err(HostRpcError::transport("desktop backend is unavailable")) }
+  3201	                .boxed_local();
+  3202	        };
+  3203	        let task = self
+  3204	            .runtime
+  3205	            .spawn(async move { host_rpc_typed(&backend, method, args).await });
+  3206	        async move {
+  3207	            task.await
+  3208	                .map_err(|error| HostRpcError::transport(format!("Host task failed: {error}")))?
+  3209	        }
+  3210	        .boxed_local()
+  3211	    }
+  3212	
+  3213	    /// Generated-Remote call whose arguments already have their exact wire
+  3214	    /// field names. Typert payloads are objects, not positional arrays.
+  3215	    pub(crate) fn rpc_local_object(
+  3216	        &self,
+  3217	        method: &'static str,
+  3218	        args: Value,
+  3219	    ) -> LocalBoxFuture<'static, Result<Value, HostRpcError>> {
+  3220	        let Some(backend) = self.backend.clone() else {
+  3221	            return async move { Err(HostRpcError::transport("desktop backend is unavailable")) }
+  3222	                .boxed_local();
+  3223	        };
+  3224	        let task = self
+  3225	            .runtime
+  3226	            .spawn(async move { host_rpc_named_typed(&backend, method, args).await });
+  3227	        async move {
+  3228	            task.await
+  3229	                .map_err(|error| HostRpcError::transport(format!("Host task failed: {error}")))?
+  3230	        }
+  3231	        .boxed_local()
+  3232	    }
+  3233	
+  3234	    /// Subscribe to the Host `$events` stream and republish each emit frame on
+  3235	    /// the shell's local event channel. The stream reconnects with bounded
+  3236	    /// backoff so restart/sync notices survive Host reloads.
+  3237	    pub(crate) fn spawn_events_stream(&self, events: mpsc::Sender<HostEvent>) {
+  3238	        let Some(backend) = self.backend.clone() else {
+  3239	            return;
+  3240	        };
+  3241	        self.runtime.spawn(async move {
+  3242	            let mut failures = 0_u32;
+  3243	            loop {
+  3244	                let connected: Result<(), String> = async {
+  3245	                    let Some((_, process_backend)) = backend.host() else {
+  3246	                        return Err("desktop backend is not ready".to_owned());
+  3247	                    };
+  3248	                    let process = process_backend
+  3249	                        .process()
+  3250	                        .ok_or_else(|| "desktop host process is not ready".to_owned())?;
+  3251	                    let mut ready_receiver = process.ready_receiver();
+  3252	                    let ready = ready_receiver
+  3253	                        .wait_for(Option::is_some)
+  3254	                        .await
+  3255	                        .map_err(|_| "desktop host readiness channel closed".to_owned())?
+  3256	                        .clone()
+  3257	                        .expect("ready receiver settled")
+  3258	                        .map_err(|error| error.to_string())?;
+  3259	                    let request = remote::mux_request(&ready.url, &ready.authentication_cookie)
+  3260	                        .map_err(|error| error.to_string())?;
+  3261	                    let (socket, _) = tokio_tungstenite::connect_async(request)
+  3262	                        .await
+  3263	                        .map_err(|error| error.to_string())?;
+  3264	                    let (mut writer, mut reader) = socket.split();
+  3265	                    let open = json!({
+  3266	                        "type": "open",
+  3267	                        "streamId": uuid::Uuid::new_v4().to_string(),
+  3268	                        "endpoint": "$events",
+  3269	                        "payload": { "args": {} },
+  3270	                    });
+  3271	                    writer
+  3272	                        .send(tokio_tungstenite::tungstenite::Message::Text(
+  3273	                            open.to_string().into(),
+  3274	                        ))
+  3275	                        .await
+  3276	                        .map_err(|error| error.to_string())?;
+  3277	                    // A replacement generation cannot replay notifications missed while
+  3278	                    // the socket was down. Ask lifecycle subscribers to reconcile their
+  3279	                    // baseline once the new logical stream is open.
+  3280	                    let _ = events.send(HostEvent {
+  3281	                        method: "$events",
+  3282	                        result: Ok(json!({
+  3283	                            "event": "plugin-manager/changed",
+  3284	                            "args": [{ "reason": "connection-replaced" }],
+  3285	                        })),
+  3286	                    });
+  3287	                    while let Some(message) = reader.next().await {
+  3288	                        let Ok(tokio_tungstenite::tungstenite::Message::Text(text)) = message
+  3289	                        else {
+  3290	                            continue;
+  3291	                        };
+  3292	                        let Ok(frame) = serde_json::from_str::<Value>(&text) else {
+  3293	                            continue;
+  3294	                        };
+  3295	                        if frame.get("type").and_then(Value::as_str) != Some("item") {
+  3296	                            continue;
+  3297	                        }
+  3298	                        let value = frame.get("value").cloned().unwrap_or(Value::Null);
+  3299	                        if value.get("type").and_then(Value::as_str) != Some("emit") {
+  3300	                            continue;
+  3301	                        }
+  3302	                        if events
+  3303	                            .send(HostEvent {
+  3304	                                method: "$events",
+  3305	                                result: Ok(json!({
+  3306	                                    "event": value.get("event").cloned().unwrap_or(Value::Null),
+  3307	                                    "args": value.get("args").cloned().unwrap_or(Value::Null),
+  3308	                                })),
+  3309	                            })
+  3310	                            .is_err()
+  3311	                        {
+  3312	                            return Err("shell event receiver closed".to_owned());
+  3313	                        }
+  3314	                    }
+  3315	                    Err("Host events stream closed".to_owned())
+  3316	                }
+  3317	                .await;
+  3318	                if connected
+  3319	                    .as_ref()
+  3320	                    .err()
+  3321	                    .is_some_and(|error| error == "shell event receiver closed")
+  3322	                {
+  3323	                    break;
+  3324	                }
+  3325	                failures = failures.saturating_add(1).min(6);
+  3326	                tokio::time::sleep(Duration::from_millis(250 * u64::from(failures))).await;
+  3327	            }
+  3328	        });
+  3329	    }
+  3330	
+  3331	    /// Probe the served Host index for its published boot release and report
+  3332	    /// it as a `shell/hostBootProbe` event: the decoded release JSON, null
+  3333	    /// when the Host publishes none, or an Err when the probe never read the
+  3334	    /// index (which is no evidence about the Host release at all).
+  3335	    fn spawn_boot_probe(&self, events: mpsc::Sender<HostEvent>) {
+  3336	        const METHOD: &'static str = "shell/hostBootProbe";
+  3337	        let Some(backend) = self.backend.clone() else {
+  3338	            return;
+  3339	        };
+  3340	        self.runtime.spawn(async move {
+  3341	            let result = host_boot_release(&backend)
+  3342	                .await
+  3343	                .map(|release| match release {
+  3344	                    Some(release) => json!({
+  3345	                        "version": release.version,
+  3346	                        "commit": release.commit,
+  3347	                    }),
+  3348	                    None => Value::Null,
+  3349	                });
+  3350	            let _ = events.send(HostEvent {
+  3351	                method: METHOD,
+  3352	                result,
+  3353	            });
+  3354	        });
+  3355	    }
+  3356	}
+  3357	
+  3358	fn permission_catalog_text(
+  3359	    preset: &Value,
+  3360	    key: &str,
+  3361	    budget: usize,
+  3362	    total_text: &mut usize,
+  3363	) -> Result<String, String> {
+  3364	    const TOTAL_TEXT_BUDGET: usize = 64 * 1024;
+  3365	
+  3366	    let text = preset
+  3367	        .get(key)
+  3368	        .and_then(Value::as_str)
+  3369	        .ok_or_else(|| format!("permission preset missing {key}"))?;
+  3370	    if text.len() > budget {
+  3371	        return Err("permission catalog exceeded the shell text memory budget".into());
+  3372	    }
+  3373	    *total_text = total_text.saturating_add(text.len());
+  3374	    if *total_text > TOTAL_TEXT_BUDGET {
+  3375	        return Err("permission catalog exceeded the shell catalog memory budget".into());
+  3376	    }
+  3377	    Ok(text.to_owned())
+  3378	}
+  3379	
+  3380	fn parse_permission_catalog(value: Value) -> Result<permission_domain::Catalog, String> {
+  3381	    const OPTION_BUDGET: usize = 64;
+  3382	    const TEXT_BUDGET: usize = 4 * 1024;
+  3383	    const DESCRIPTION_BUDGET: usize = 8 * 1024;
+  3384	    const TOTAL_TEXT_BUDGET: usize = 64 * 1024;
+  3385	
+  3386	    let mut total_text = 0usize;
+  3387	    let mut presets = |key: &str| -> Result<Vec<PermissionPreset>, String> {
+  3388	        let rows = value
+  3389	            .get(key)
+  3390	            .and_then(Value::as_array)
+  3391	            .ok_or_else(|| format!("permission catalog missing {key}"))?;
+  3392	        if rows.len() > OPTION_BUDGET {
+  3393	            return Err(format!(
+  3394	                "permission catalog exceeded the {OPTION_BUDGET}-option shell memory budget"
+  3395	            ));
+  3396	        }
+  3397	        rows.iter()
+  3398	            .map(|preset| {
+  3399	                let description = preset.get("description").and_then(Value::as_str);
+  3400	                if let Some(description) = description {
+  3401	                    if description.len() > DESCRIPTION_BUDGET {
+  3402	                        return Err(
+  3403	                            "permission catalog exceeded the shell description memory budget"
+  3404	                                .into(),
+  3405	                        );
+  3406	                    }
+  3407	                    total_text = total_text.saturating_add(description.len());
+  3408	                    if total_text > TOTAL_TEXT_BUDGET {
+  3409	                        return Err(
+  3410	                            "permission catalog exceeded the shell catalog memory budget".into(),
+  3411	                        );
+  3412	                    }
+  3413	                }
+  3414	                Ok(PermissionPreset {
+  3415	                    value: permission_catalog_text(preset, "value", TEXT_BUDGET, &mut total_text)?,
+  3416	                    name: permission_catalog_text(preset, "name", TEXT_BUDGET, &mut total_text)?,
+  3417	                    description: description.map(str::to_owned),
+  3418	                })
+  3419	            })
+  3420	            .collect()
+  3421	    };
+  3422	    let catalog = permission_domain::Catalog {
+  3423	        session_options: presets("options")?,
+  3424	        default_options: presets("defaultOptions")?,
+  3425	        default_preset: {
+  3426	            let default = value
+  3427	                .get("defaultPreset")
+  3428	                .and_then(Value::as_str)
+  3429	                .ok_or_else(|| "permission catalog missing defaultPreset".to_owned())?;
+  3430	            if default.len() > TEXT_BUDGET {
+  3431	                return Err("permission catalog exceeded the shell text memory budget".into());
+  3432	            }
+  3433	            default.to_owned()
+  3434	        },
+  3435	    };
+  3436	    Ok(catalog)
+  3437	}
+  3438	
+  3439	/// Generated `settings/mutate` arguments. Optional revisions are absent from
+  3440	/// the object, matching the oracle's `undefined` wire semantics exactly.
+  3441	pub(crate) fn settings_mutate_args(ns: &str, ops: Value, expected_revision: Option<u64>) -> Value {
+  3442	    let mut args = json!({ "ns": ns, "ops": ops });
+  3443	    if let Some(revision) = expected_revision {
+  3444	        args["expectedRevision"] = json!(revision);
+  3445	    }
+  3446	    args
+  3447	}
+  3448	
+  3449	fn permission_mutation_args(mutation: &PermissionMutation) -> Value {
+  3450	    settings_mutate_args(
+  3451	        "permission",
+  3452	        json!([{ "op": "set", "path": ["defaultPreset"], "value": mutation.preset.clone() }]),
+  3453	        mutation.settings_revision,
+  3454	    )
+  3455	}
+  3456	
+  3457	async fn permission_event_generation(
+  3458	    bridge: &HostBridge,
+  3459	    events: &mpsc::Sender<HostEvent>,
+  3460	    invalidation_pending: &Arc<AtomicBool>,
+  3461	    settings_invalidation_pending: &Arc<AtomicBool>,
+  3462	) -> Result<(), HostRpcError> {
+  3463	    use tokio_tungstenite::tungstenite::Message;
+  3464	
+  3465	    let backend = bridge
+  3466	        .backend
+  3467	        .clone()
+  3468	        .ok_or_else(|| HostRpcError::transport("desktop backend is unavailable"))?;
+  3469	    let (base_url, cookie) = host_ready_metadata(&backend).await?;
+  3470	    let request = remote::mux_request(&base_url, &cookie).map_err(|error| {
+  3471	        HostRpcError::transport(format!("Remote event request failed: {error}"))
+  3472	    })?;
+  3473	    let socket_config = tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default()
+  3474	        .read_buffer_size(16 * 1024)
+  3475	        .write_buffer_size(8 * 1024)
+  3476	        .max_write_buffer_size(64 * 1024)
+  3477	        .max_message_size(Some(64 * 1024))
+  3478	        .max_frame_size(Some(16 * 1024));
+  3479	    let (socket, _) =
+  3480	        tokio_tungstenite::connect_async_with_config(request, Some(socket_config), false)
+  3481	            .await
+  3482	            .map_err(|error| {
+  3483	                HostRpcError::transport(format!("Remote event socket failed: {error}"))
+  3484	            })?;
+  3485	    let (mut writer, mut reader) = socket.split();
+  3486	    let stream_id = uuid::Uuid::new_v4().to_string();
+  3487	    let open = json!({
+  3488	        "type": "open",
+  3489	        "streamId": stream_id.clone(),
+  3490	        "endpoint": "$events",
+  3491	        "payload": { "args": {} },
+  3492	    });
+  3493	    writer
+  3494	        .send(Message::Text(open.to_string().into()))
+  3495	        .await
+  3496	        .map_err(|error| HostRpcError::transport(format!("Remote event open failed: {error}")))?;
+  3497	    let mut ready = false;
+  3498	    while let Some(message) = reader.next().await {
+  3499	        let message = message.map_err(|error| {
+  3500	            HostRpcError::transport(format!("Remote event read failed: {error}"))
+  3501	        })?;
+  3502	        let Message::Text(text) = message else {
+  3503	            if matches!(message, Message::Close(_)) {
+  3504	                break;
+  3505	            }
+  3506	            continue;
+  3507	        };
+  3508	        let frame: Value = serde_json::from_str(&text).map_err(|error| {
+  3509	            HostRpcError::transport(format!("Remote event frame was invalid JSON: {error}"))
+  3510	        })?;
+  3511	        if frame.get("streamId").and_then(Value::as_str) != Some(stream_id.as_str()) {
+  3512	            continue;
+  3513	        }
+  3514	        match frame.get("type").and_then(Value::as_str) {
+  3515	            Some("item") => {
+  3516	                let value = frame.get("value").cloned().unwrap_or(Value::Null);
+  3517	                if !ready {
+  3518	                    if value.get("type").and_then(Value::as_str) != Some("ready") {
+  3519	                        return Err(HostRpcError::transport(
+  3520	                            "Remote event stream did not begin with ready",
+  3521	                        ));
+  3522	                    }
+  3523	                    ready = true;
+  3524	                    let _ = events.send(HostEvent {
+  3525	                        method: "permissionPresets/events-ready",
+  3526	                        result: Ok(Value::Null),
+  3527	                    });
+  3528	                    continue;
+  3529	                }
+  3530	                if value.get("type").and_then(Value::as_str) == Some("emit") {
+  3531	                    let (method, pending) = match value.get("event").and_then(Value::as_str) {
+  3532	                        Some("permission-presets/catalog-changed") => {
+  3533	                            ("permission-presets/catalog-changed", invalidation_pending)
+  3534	                        }
+  3535	                        Some("settings/document-updated") => {
+  3536	                            ("settings/document-updated", settings_invalidation_pending)
+  3537	                        }
+  3538	                        _ => continue,
+  3539	                    };
+  3540	                    if !pending.swap(true, Ordering::SeqCst)
+  3541	                        && events
+  3542	                            .send(HostEvent {
+  3543	                                method,
+  3544	                                result: Ok(Value::Null),
+  3545	                            })
+  3546	                            .is_err()
+  3547	                    {
+  3548	                        pending.store(false, Ordering::SeqCst);
+  3549	                        return Err(HostRpcError::transport(
+  3550	                            "Remote event listener receiver is closed",
+  3551	                        ));
+  3552	                    }
+  3553	                }
+  3554	            }
+  3555	            Some("error") => {
+  3556	                let message = frame
+  3557	                    .get("error")
+  3558	                    .and_then(|error| error.get("message"))
+  3559	                    .and_then(Value::as_str)
+  3560	                    .unwrap_or("Remote event stream failed");
+  3561	                return Err(HostRpcError::transport(message.to_owned()));
+  3562	            }
+  3563	            Some("end") => {
+  3564	                return Err(HostRpcError::transport(
+  3565	                    "Remote event stream ended unexpectedly",
+  3566	                ));
+  3567	            }
+  3568	            _ => {}
+  3569	        }
+  3570	    }
+  3571	    Err(HostRpcError::transport(
+  3572	        "Remote event stream carrier disconnected",
+  3573	    ))
+  3574	}
+  3575	
+  3576	fn start_permission_event_listener(
+  3577	    bridge: HostBridge,
+  3578	    events: mpsc::Sender<HostEvent>,
+  3579	    invalidation_pending: Arc<AtomicBool>,
+  3580	    settings_invalidation_pending: Arc<AtomicBool>,
+  3581	) {
+  3582	    let runtime = bridge.runtime.clone();
+  3583	    runtime.spawn(async move {
+  3584	        loop {
+  3585	            let _ = permission_event_generation(
+  3586	                &bridge,
+  3587	                &events,
+  3588	                &invalidation_pending,
+  3589	                &settings_invalidation_pending,
+  3590	            )
+  3591	            .await;
+  3592	            tokio::time::sleep(Duration::from_millis(500)).await;
+  3593	        }
+  3594	    });
+  3595	}
+  3596	
+  3597	async fn host_origin(
+  3598	    backend: &Arc<BackendController<ProcessBackend>>,
+  3599	) -> Result<String, HostRpcError> {
+  3600	    let (_, process_backend) = backend
+===== rust/apps/dsh-gpui/src/main.rs 5700-5900 =====
+  5700	        let language = locale.code();
+  5701	        let sidebar_panels = vec![
+  5702	            SidebarPanelMetadata {
+  5703	                id: "plugins".into(),
+  5704	                order: 0,
+  5705	                label: plugin_copy(language, "panel", &[]),
+  5706	                icon_glyph: "plugin-pinwheel-outline",
+  5707	                trailing_badge: None,
+  5708	            },
+  5709	            SidebarPanelMetadata {
+  5710	                id: "schedules".into(),
+  5711	                order: 10,
+  5712	                label: ScheduleCopy::manager(language).template("panel").to_owned(),
+  5713	                icon_glyph: "clock-outline",
+  5714	                trailing_badge: None,
+  5715	            },
+  5716	        ];
+  5717	        let sidebar_panel_actions = vec![SidebarPanelActionsOccupant::EntryCustomization];
+  5718	        let sidebar_open = f32::from(window.viewport_size().width) >= layout::SIDEBAR_AUTO_COLLAPSE;
+  5719	        let mut sidebar_state = SidebarState::default();
+  5720	        sidebar_state.collapsed = !sidebar_open;
+  5721	        sidebar_state.width = layout::SIDEBAR_DEFAULT;
+  5722	        sidebar_state.has_entry_actions = !sidebar_panel_actions.is_empty();
+  5723	        let mut sidebar_more_focus = SidebarMoreFocus {
+  5724	            anchor: cx.focus_handle(),
+  5725	            browse: cx.focus_handle(),
+  5726	            create: cx.focus_handle(),
+  5727	            entries: HashMap::new(),
+  5728	        };
+  5729	        for panel in &sidebar_panels {
+  5730	            if panel.id != sidebar_shell::FIXED_PANEL_ID {
+  5731	                sidebar_more_focus.entries.insert(
+  5732	                    panel.id.clone(),
+  5733	                    EntryFocusHandles {
+  5734	                        row: cx.focus_handle(),
+  5735	                        pin: cx.focus_handle(),
+  5736	                    },
+  5737	                );
+  5738	            }
+  5739	        }
+  5740	        let (shortcut_registry, shortcut_copy) =
+  5741	            shortcuts::create_registry(locale, host_events.clone());
+  5742	        let shortcut_persistence =
+  5743	            shortcuts::create_persistence(Arc::clone(&shortcut_registry), host_events.clone());
+  5744	        let registry_events = host_events.clone();
+  5745	        let shortcut_registry_unsubscribe = shortcut_registry.subscribe(Box::new(move || {
+  5746	            let _ = registry_events.send(HostEvent {
+  5747	                method: "shortcuts/changed",
+  5748	                result: Ok(Value::Null),
+  5749	            });
+  5750	        }));
+  5751	        let shortcut_platform = shortcut_registry.platform;
+  5752	        let describe = Rc::new(move |chord: &shortcut_ui::Chord| {
+  5753	            shortcuts::describe_chord(chord, shortcut_platform)
+  5754	        });
+  5755	        let validate_registry = Arc::clone(&shortcut_registry);
+  5756	        let validate = Rc::new(move |id: &str, chord: &shortcut_ui::Chord| {
+  5757	            let (issue, mut conflicts) = shortcuts::validate_chord(&validate_registry, chord);
+  5758	            conflicts.retain(|conflict| conflict != id);
+  5759	            (issue, conflicts)
+  5760	        });
+  5761	        let recording_events = host_events.clone();
+  5762	        let recording_hook: Rc<dyn Fn(bool)> = Rc::new(move |active| {
+  5763	            let _ = recording_events.send(HostEvent {
+  5764	                method: "shortcuts/recording",
+  5765	                result: Ok(Value::Bool(active)),
+  5766	            });
+  5767	        });
+  5768	        let shortcut_reference = cx.new(|cx| {
+  5769	            let mut reference = ReferenceView::new(
+  5770	                locale,
+  5771	                shortcuts::ui_platform(shortcut_registry.platform),
+  5772	                Rc::new(gpui_key_identity),
+  5773	                describe,
+  5774	                validate,
+  5775	                cx,
+  5776	            );
+  5777	            reference.set_recording_hook(recording_hook);
+  5778	            reference
+  5779	        });
+  5780	        let shortcut_write_events = cx.subscribe(&shortcut_reference, |this, _, event, cx| {
+  5781	            this.handle_shortcut_write(event.write.clone(), cx);
+  5782	        });
+  5783	        {
+  5784	            let persistence = Arc::clone(&shortcut_persistence);
+  5785	            runtime_handle.spawn(async move {
+  5786	                persistence.read_current().await;
+  5787	            });
+  5788	        }
+  5789	        let shortcut_system = shortcuts::ShortcutSystem {
+  5790	            registry: shortcut_registry,
+  5791	            persistence: shortcut_persistence,
+  5792	            copy: shortcut_copy,
+  5793	        };
+  5794	        let (terminal_roster_sender, terminal_roster_receiver) = mpsc::channel();
+  5795	        let mut settings_onboarding_registry =
+  5796	            settings_shell::SettingsOnboardingRegistry::default();
+  5797	        settings_onboarding_registry.register("welcome-notice", -100);
+  5798	        settings_onboarding_registry.register("deepseek-official", 0);
+  5799	        let onboarding_use_api_key = Rc::new(RefCell::new(None));
+  5800	        let plugin_manager_surface = cx.new(|cx| {
+  5801	            plugin_manager::PluginManagerSurface::new(
+  5802	                host_bridge.clone(),
+  5803	                host_events.clone(),
+  5804	                locale,
+  5805	                f32::from(window.viewport_size().width),
+  5806	                window,
+  5807	                cx,
+  5808	            )
+  5809	        });
+  5810	        let (remote_connection_clipboard_sender, remote_connection_clipboard_receiver) =
+  5811	            mpsc::channel();
+  5812	        let theme_runtime = ThemeRuntime::new(
+  5813	            None,
+  5814	            matches!(
+  5815	                appearance_from_window(window.appearance()),
+  5816	                Appearance::Dark
+  5817	            ),
+  5818	            None,
+  5819	        );
+  5820	        let appearance_row =
+  5821	            cx.new(|cx| ThemeAppearanceRow::new(theme_runtime.clone(), locale.code(), cx));
+  5822	        let font_settings_group =
+  5823	            cx.new(|cx| FontSettingsGroup::new(theme_runtime.clone(), locale.code(), window, cx));
+  5824	        let transcript_bridge = host_bridge.clone();
+  5825	        let transcript_events = host_events.clone();
+  5826	        let transcript_settings = cx.new(|_| {
+  5827	            TranscriptViewRowView::new(Arc::new(move |selection, _, _| {
+  5828	                let (key, value) = match selection {
+  5829	                    TranscriptPreferenceSelection::Mode(mode) => ("transcriptView", mode.as_str()),
+  5830	                    TranscriptPreferenceSelection::CollapseTiming(timing) => {
+  5831	                        ("collapseTiming", timing.as_str())
+  5832	                    }
+  5833	                    TranscriptPreferenceSelection::FoldedReplies(replies) => {
+  5834	                        ("foldedReplies", replies.as_str())
+  5835	                    }
+  5836	                };
+  5837	                transcript_bridge.spawn_rpc(
+  5838	                    "settings/mutate",
+  5839	                    vec![
+  5840	                        json!("ui-chat"),
+  5841	                        json!([{ "op": "set", "path": [key], "value": value }]),
+  5842	                    ],
+  5843	                    transcript_events.clone(),
+  5844	                );
+  5845	            }))
+  5846	        });
+  5847	        let enter_bridge = host_bridge.clone();
+  5848	        let enter_events = host_events.clone();
+  5849	        let enter_behavior_row = cx.new(|cx| {
+  5850	            EnterBehaviorRow::new(
+  5851	                InputSubmitMode::Queue,
+  5852	                move |behavior| {
+  5853	                    let value = match behavior {
+  5854	                        InputSubmitMode::Queue => "queue",
+  5855	                        InputSubmitMode::Steer => "steer",
+  5856	                    };
+  5857	                    enter_bridge.spawn_rpc(
+  5858	                        "settings/mutate",
+  5859	                        vec![
+  5860	                            json!("ui-conversation"),
+  5861	                            json!([{ "op": "set", "path": ["busyEnter"], "value": value }]),
+  5862	                        ],
+  5863	                        enter_events.clone(),
+  5864	                    );
+  5865	                },
+  5866	                cx,
+  5867	            )
+  5868	        });
+  5869	        let appearance_events = cx.observe(&appearance_row, |this, _, cx| {
+  5870	            this.theme_rows_changed(cx);
+  5871	        });
+  5872	        let font_events = cx.observe(&font_settings_group, |this, _, cx| {
+  5873	            this.theme_rows_changed(cx);
+  5874	        });
+  5875	        let theme_snapshot = theme_runtime.snapshot();
+  5876	        let default_text_family = cx.theme().typography.text_family.to_string();
+  5877	        let default_code_family = cx.theme().typography.code_family.to_string();
+  5878	        let permission_invalidation_pending = Arc::new(AtomicBool::new(false));
+  5879	        let settings_invalidation_pending = Arc::new(AtomicBool::new(false));
+  5880	        start_permission_event_listener(
+  5881	            host_bridge.clone(),
+  5882	            host_events.clone(),
+  5883	            permission_invalidation_pending.clone(),
+  5884	            settings_invalidation_pending.clone(),
+  5885	        );
+  5886	        let permission_picker = cx.new(|cx| {
+  5887	            PermissionPicker::new(
+  5888	                PermissionSurface::Settings {
+  5889	                    configured: None,
+  5890	                    revision: 0,
+  5891	                    writable: false,
+  5892	                },
+  5893	                locale,
+  5894	                cx,
+  5895	            )
+  5896	        });
+  5897	        let permission_events = cx.subscribe(&permission_picker, |this, _, mutation, cx| {
+  5898	            this.select_permission_preset(mutation.clone(), cx);
+  5899	        });
+  5900	        let permission_session_picker = cx.new(|cx| {
+===== rust/apps/dsh-gpui/src/main.rs 6500-6750 =====
+  6500	                } else {
+  6501	                    let error = "settings/describe exceeded the shell memory budget".to_owned();
+  6502	                    self.settings_error = Some(error.clone());
+  6503	                    if !self.settings_descriptor_ready {
+  6504	                        self.permission_descriptor_error = Some(error);
+  6505	                    }
+  6506	                }
+  6507	            }
+  6508	            Err(failure) => {
+  6509	                // A business refusal from settings is panel state, not proof that the
+  6510	                // otherwise Ready backend connection dropped. Only transport failures
+  6511	                // own the global disconnected indicator.
+  6512	                self.connection_indicator = failure
+  6513	                    .transport
+  6514	                    .then_some(ConnectionIndicatorState::Disconnected);
+  6515	                self.settings_error = Some(failure.message.clone());
+  6516	                if !self.settings_descriptor_ready {
+  6517	                    self.permission_descriptor_error = Some(failure.message.clone());
+  6518	                }
+  6519	                self.settings_document
+  6520	                    .apply_describe(None, Some(failure.message));
+  6521	            }
+  6522	        }
+  6523	    }
+  6524	
+  6525	    fn sync_welcome_settings_revision(&self) {
+  6526	        let revision = self
+  6527	            .settings_values
+  6528	            .get("ui-settings-general")
+  6529	            .and_then(|namespace| namespace.get("revision"))
+  6530	            .and_then(Value::as_u64)
+  6531	            .unwrap_or(u64::MAX);
+  6532	        self.welcome_settings_revision
+  6533	            .store(revision, Ordering::Release);
+  6534	    }
+  6535	
+  6536	    fn accept_settings_namespace(&mut self, value: Value, cx: &mut Context<Self>) {
+  6537	        self.settings_describe_generation = self.settings_describe_generation.saturating_add(1);
+  6538	        if self.settings_loading {
+  6539	            self.settings_describe_rerun = true;
+  6540	        }
+  6541	        if !self.settings_descriptor_ready {
+  6542	            return;
+  6543	        }
+  6544	        let Some(ns) = value.get("ns").and_then(Value::as_str).map(str::to_owned) else {
+  6545	            return;
+  6546	        };
+  6547	        let Some((new_nodes, new_text)) = Self::wire_json_measure(&value) else {
+  6548	            return;
+  6549	        };
+  6550	        if !self.settings_values.contains_key(&ns) && self.settings_values.len() >= 128 {
+  6551	            return;
+  6552	        }
+  6553	        let mut retained_nodes = 0usize;
+  6554	        let mut retained_text = 0usize;
+  6555	        for (retained_ns, retained) in &self.settings_values {
+  6556	            if retained_ns == &ns {
+  6557	                continue;
+  6558	            }
+  6559	            let Some((nodes, text)) = Self::wire_json_measure(retained) else {
+  6560	                return;
+  6561	            };
+  6562	            retained_nodes = retained_nodes.saturating_add(nodes);
+  6563	            retained_text = retained_text.saturating_add(text);
+  6564	        }
+  6565	        if retained_nodes.saturating_add(new_nodes) > 20_000
+  6566	            || retained_text.saturating_add(new_text) > 2 * 1024 * 1024
+  6567	        {
+  6568	            return;
+  6569	        }
+  6570	        self.settings_values.insert(ns.clone(), value.clone());
+  6571	        self.sync_stop_sequence_interval();
+  6572	        self.plugin_manager_surface.update(cx, |surface, cx| {
+  6573	            surface.accept_settings_namespace(&value, cx);
+  6574	        });
+  6575	        self.sync_welcome_settings_revision();
+  6576	        self.project_permission_picker(cx);
+  6577	        if ns == "locale" {
+  6578	            let preference = self
+  6579	                .setting("locale", "preference")
+  6580	                .and_then(Value::as_str)
+  6581	                .map(str::to_owned);
+  6582	            if let Some(preference) = preference
+  6583	                && let Some(locale) = Locale::ALL
+  6584	                    .iter()
+  6585	                    .copied()
+  6586	                    .find(|locale| locale.code() == preference)
+  6587	            {
+  6588	                cx.update_global::<Catalog, _>(|catalog, _| catalog.set_locale(locale));
+  6589	                self.adopt_locale_preference(cx);
+  6590	            }
+  6591	        }
+  6592	        if ns == "ui-theme" {
+  6593	            let theme_value = value.get("value").cloned().unwrap_or_else(|| json!({}));
+  6594	            if let Ok(section) = serde_json::from_value::<ThemeSettings>(theme_value) {
+  6595	                self.theme_runtime.adopt(section);
+  6596	                let snapshot = self.theme_runtime.snapshot();
+  6597	                self.theme_snapshot = snapshot.clone();
+  6598	                self.apply_theme_snapshot(&snapshot, cx);
+  6599	            }
+  6600	        }
+  6601	        if ns == "ui-conversation" {
+  6602	            let behavior = self
+  6603	                .setting("ui-conversation", "busyEnter")
+  6604	                .and_then(Value::as_str)
+  6605	                .and_then(|behavior| match behavior {
+  6606	                    "steer" => Some(InputSubmitMode::Steer),
+  6607	                    "queue" => Some(InputSubmitMode::Queue),
+  6608	                    _ => None,
+  6609	                });
+  6610	            if let Some(behavior) = behavior {
+  6611	                self.enter_behavior_row.update(cx, |row, cx| {
+  6612	                    row.sync(behavior, cx);
+  6613	                });
+  6614	            }
+  6615	        }
+  6616	        self.sync_chat_preference_rows(cx);
+  6617	    }
+  6618	
+  6619	    fn spawn_permission_read(&mut self, read: permission_domain::Read, cx: &mut Context<Self>) {
+  6620	        let bridge = self.host_bridge.clone();
+  6621	        cx.spawn(async move |entity, cx| {
+  6622	            let result = bridge
+  6623	                .rpc_local_object("permissionPresets/catalog", json!({}))
+  6624	                .await
+  6625	                .map_err(|error| {
+  6626	                    HarnessShell::bounded_text(
+  6627	                        &format!("{}: {}", error.code, error.message),
+  6628	                        4 * 1024,
+  6629	                    )
+  6630	                })
+  6631	                .and_then(parse_permission_catalog);
+  6632	            let _ = entity.update(cx, |this, cx| {
+  6633	                if this.permission_directory.settle(read, result) {
+  6634	                    if this.permission_directory.value().is_some() {
+  6635	                        this.permission_error = None;
+  6636	                    }
+  6637	                    this.project_permission_picker(cx);
+  6638	                    if this.permission_refresh_after_pending {
+  6639	                        this.permission_refresh_after_pending = false;
+  6640	                        this.refresh_permission_catalog(cx);
+  6641	                    }
+  6642	                    cx.notify();
+  6643	                }
+  6644	            });
+  6645	        })
+  6646	        .detach();
+  6647	    }
+  6648	
+  6649	    fn request_permission_catalog(&mut self, cx: &mut Context<Self>) {
+  6650	        self.permission_refresh_after_pending = false;
+  6651	        if let Some(read) = self
+  6652	            .permission_directory
+  6653	            .connect(Some(self.permission_connection_generation))
+  6654	        {
+  6655	            self.spawn_permission_read(read, cx);
+  6656	        }
+  6657	    }
+  6658	
+  6659	    fn refresh_permission_catalog(&mut self, cx: &mut Context<Self>) {
+  6660	        if self.permission_directory.pending() {
+  6661	            self.permission_refresh_after_pending = true;
+  6662	            return;
+  6663	        }
+  6664	        if let Some(read) = self.permission_directory.changed() {
+  6665	            self.spawn_permission_read(read, cx);
+  6666	        }
+  6667	    }
+  6668	
+  6669	    fn project_permission_picker(&mut self, cx: &mut Context<Self>) {
+  6670	        let configured = self
+  6671	            .setting("permission", "defaultPreset")
+  6672	            .and_then(Value::as_str)
+  6673	            .map(str::to_owned);
+  6674	        let revision = self
+  6675	            .settings_values
+  6676	            .get("permission")
+  6677	            .and_then(|namespace| namespace.get("revision"))
+  6678	            .and_then(Value::as_u64)
+  6679	            .unwrap_or(0);
+  6680	        let catalog = self.permission_directory.value().cloned().or_else(|| {
+  6681	            self.permission_directory
+  6682	                .failure()
+  6683	                .map(|_| permission_domain::Catalog {
+  6684	                    session_options: Vec::new(),
+  6685	                    default_options: Vec::new(),
+  6686	                    default_preset: String::new(),
+  6687	                })
+  6688	        });
+  6689	        let locale = cx.global::<Catalog>().locale();
+  6690	        let writable = self.settings_writable;
+  6691	        self.permission_picker.update(cx, |picker, cx| {
+  6692	            picker.project(
+  6693	                catalog,
+  6694	                PermissionSurface::Settings {
+  6695	                    configured,
+  6696	                    revision,
+  6697	                    writable,
+  6698	                },
+  6699	                locale,
+  6700	                cx,
+  6701	            );
+  6702	        });
+  6703	    }
+  6704	
+  6705	    /// Current-session permission projection (`permissions.currentValue` in
+  6706	    /// the oracle). Absence means the capability is not composed and the
+  6707	    /// composer seat stays empty.
+  6708	    fn permission_session_current(&self, cx: &App) -> Option<String> {
+  6709	        self.runtime
+  6710	            .read(cx)
+  6711	            .session
+  6712	            .as_ref()?
+  6713	            .projections
+  6714	            .get("permissions")?
+  6715	            .get("currentValue")
+  6716	            .and_then(Value::as_str)
+  6717	            .map(str::to_owned)
+  6718	    }
+  6719	
+  6720	    fn project_permission_session_picker(&mut self, locked: bool, cx: &mut Context<Self>) {
+  6721	        let Some(current) = self.permission_session_current(cx) else {
+  6722	            return;
+  6723	        };
+  6724	        let catalog = self.permission_directory.value().cloned();
+  6725	        let locale = cx.global::<Catalog>().locale();
+  6726	        self.permission_session_picker.update(cx, |picker, cx| {
+  6727	            picker.project(
+  6728	                catalog,
+  6729	                PermissionSurface::Session {
+  6730	                    current,
+  6731	                    locked,
+  6732	                    compact: false,
+  6733	                },
+  6734	                locale,
+  6735	                cx,
+  6736	            );
+  6737	        });
+  6738	    }
+  6739	
+  6740	    /// Session picks use the oracle's existing `/permission <preset>` command
+  6741	    /// writer rather than the settings mutation path used by the general
+  6742	    /// settings row.
+  6743	    fn model_current_selection(&self, cx: &App) -> Option<ModelSelection> {
+  6744	        let projection = self
+  6745	            .runtime
+  6746	            .read(cx)
+  6747	            .session
+  6748	            .as_ref()?
+  6749	            .projections
+  6750	            .get("modelSelection")?;
+===== rust/crates/api/terminal-controller/src/units/u004b/terminal.rs 760-870 =====
+   760	enum InputFailure {
+   761	    Refusal(TerminalControlRefusal),
+   762	    Failed(String),
+   763	    Cancelled(Cancelled),
+   764	}
+   765	
+   766	/// One output/input attachment. Its process remains alive when this value detaches or is dropped.
+   767	pub struct TerminalAttachment {
+   768	    terminal: Arc<BrowserTerminal>,
+   769	    id: u64,
+   770	    follower: TerminalFollower,
+   771	    baseline: Mutex<Option<TerminalFrame>>,
+   772	    cancellation: CancelToken,
+   773	    input_task: Mutex<Option<JoinHandle<()>>>,
+   774	    detached: Mutex<bool>,
+   775	}
+   776	
+   777	impl TerminalAttachment {
+   778	    /// Receive the baseline first, then ordered follower frames.
+   779	    pub async fn next(&self) -> Result<Option<TerminalFrame>, TerminalFollowerError> {
+   780	        if let Some(frame) = self
+   781	            .baseline
+   782	            .lock()
+   783	            .expect("terminal attachment baseline poisoned")
+   784	            .take()
+   785	        {
+   786	            return Ok(Some(frame));
+   787	        }
+   788	        self.follower.next(&self.cancellation).await
+   789	    }
+   790	
+   791	    /// Detach output and input without terminating the process, joining the in-flight input operation first.
+   792	    pub async fn detach(&self) {
+   793	        {
+   794	            let mut detached = self
+   795	                .detached
+   796	                .lock()
+   797	                .expect("terminal attachment state poisoned");
+   798	            if *detached {
+   799	                return;
+   800	            }
+   801	            *detached = true;
+   802	        }
+   803	        self.cancellation.abort("Terminal attachment detached");
+   804	        self.follower.close();
+   805	        {
+   806	            let mut state = self
+   807	                .terminal
+   808	                .state
+   809	                .lock()
+   810	                .expect("browser terminal state poisoned");
+   811	            state.followers.remove(&self.id);
+   812	            if state.controller == Some(self.id) {
+   813	                state.controller = None;
+   814	                drop(state);
+   815	                self.terminal.broadcast_state();
+   816	            }
+   817	        }
+   818	        let task = {
+   819	            let mut input_task = self
+   820	                .input_task
+   821	                .lock()
+   822	                .expect("terminal attachment input task poisoned");
+   823	            input_task.take()
+   824	        };
+   825	        if let Some(task) = task {
+   826	            let _ = task.await;
+   827	        }
+   828	    }
+   829	
+   830	    pub fn writable(&self) -> bool {
+   831	        self.terminal.writable(self.id)
+   832	    }
+   833	
+   834	    pub fn follower(&self) -> TerminalFollower {
+   835	        self.follower.clone()
+   836	    }
+   837	}
+   838	
+   839	impl Drop for TerminalAttachment {
+   840	    fn drop(&mut self) {
+   841	        self.cancellation.abort("Terminal attachment dropped");
+   842	        self.follower.close();
+   843	        let mut state = self
+   844	            .terminal
+   845	            .state
+   846	            .lock()
+   847	            .expect("browser terminal state poisoned");
+   848	        state.followers.remove(&self.id);
+   849	        if state.controller == Some(self.id) {
+   850	            state.controller = None;
+   851	        }
+   852	    }
+   853	}
+   854	
+   855	/// A live emulator marker tied to terminal screen-release validation.
+   856	pub struct TerminalScreenMark {
+   857	    terminal_state: Arc<Mutex<TerminalMutableState>>,
+   858	    mark: EmulatorMark,
+   859	}
+   860	
+   861	impl TerminalScreenMark {
+   862	    pub fn lines(&mut self) -> Result<TerminalScreenMarkLines, AgentTerminalError> {
+   863	        let mut state = self
+   864	            .terminal_state
+   865	            .lock()
+   866	            .expect("browser terminal state poisoned");
+   867	        if state.screen_disposed {
+   868	            return Err(AgentTerminalError::new(
+   869	                AgentTerminalErrorCode::Unavailable,
+   870	                "The terminal was closed",
+===== rust/crates/api/terminal-controller/src/units/u004c/model.rs 180-330 =====
+   180	        }
+   181	        let view = Arc::clone(self);
+   182	        Box::new(move || {
+   183	            *view.mounted.lock().expect("terminal view mounted poisoned") = false;
+   184	            view.detach();
+   185	        })
+   186	    }
+   187	
+   188	    /// Start or explicitly retry this tab, sharing Session discovery with other views.
+   189	    pub async fn refresh(self: &Arc<Self>) -> Result<(), String> {
+   190	        let _operation = self.operation_lock.lock().await;
+   191	        if self.lifetime.is_aborted()
+   192	            || self.state.get_snapshot().phase == TerminalViewPhase::Closing
+   193	        {
+   194	            return Ok(());
+   195	        }
+   196	        self.patch(TerminalViewState {
+   197	            phase: TerminalViewPhase::Loading,
+   198	            error: None,
+   199	            issue: None,
+   200	            ..self.state.get_snapshot()
+   201	        });
+   202	        let environment = self
+   203	            .remote
+   204	            .environment(&self.session_id, &self.lifetime)
+   205	            .await;
+   206	        let environment = match environment {
+   207	            Ok(environment) => environment,
+   208	            Err(error) => {
+   209	                self.fail(&error);
+   210	                return Err(error);
+   211	            }
+   212	        };
+   213	        if self.stopped() {
+   214	            return Ok(());
+   215	        }
+   216	        self.patch(TerminalViewState {
+   217	            environment: Some(environment.clone()),
+   218	            ..self.state.get_snapshot()
+   219	        });
+   220	
+   221	        let create = *self
+   222	            .create_when_missing
+   223	            .lock()
+   224	            .expect("terminal view creation poisoned");
+   225	        if !create {
+   226	            match self.inventory.read(false).await {
+   227	                Ok(available) => {
+   228	                    if let Some(info) = available.get(&self.id).cloned() {
+   229	                        self.adopt(info);
+   230	                        return Ok(());
+   231	                    }
+   232	                    self.fail_issue(TerminalViewIssue::MissingTerminal, "missingTerminal");
+   233	                    return Err("missingTerminal".into());
+   234	                }
+   235	                Err(error) => {
+   236	                    self.fail(&error);
+   237	                    return Err(error);
+   238	                }
+   239	            }
+   240	        }
+   241	
+   242	        let mut path = self.shell_path.clone();
+   243	        if path.is_none() {
+   244	            let shells = match self.remote.shells(&self.session_id, &self.lifetime).await {
+   245	                Ok(shells) => shells,
+   246	                Err(error) => {
+   247	                    self.fail(&error);
+   248	                    return Err(error);
+   249	                }
+   250	            };
+   251	            let previous = preferred_shell(self.storage.as_ref());
+   252	            path = shells
+   253	                .iter()
+   254	                .find(|shell| Some(&shell.path) == previous.as_ref())
+   255	                .or_else(|| shells.first())
+   256	                .map(|shell| shell.path.clone());
+   257	        }
+   258	        if self.stopped() {
+   259	            return Ok(());
+   260	        }
+   261	        if let Some(path) = path.as_ref() {
+   262	            remember_shell(self.storage.as_ref(), path);
+   263	        }
+   264	        self.create(environment, path).await
+   265	    }
+   266	
+   267	    async fn create(
+   268	        self: &Arc<Self>,
+   269	        environment: TerminalEnvironment,
+   270	        shell_path: Option<String>,
+   271	    ) -> Result<(), String> {
+   272	        self.patch(TerminalViewState {
+   273	            phase: TerminalViewPhase::Creating,
+   274	            error: None,
+   275	            issue: None,
+   276	            ..self.state.get_snapshot()
+   277	        });
+   278	        let request = TerminalCreateRequest {
+   279	            id: self.id.clone(),
+   280	            shell_path,
+   281	            cols: 80.min(environment.max_cols),
+   282	            rows: 24.min(environment.max_rows),
+   283	        };
+   284	        match self
+   285	            .remote
+   286	            .create(&self.session_id, request, &self.lifetime)
+   287	            .await
+   288	        {
+   289	            Ok(info) => {
+   290	                if !self.lifetime.is_aborted() {
+   291	                    self.inventory.update(info.clone());
+   292	                    self.adopt(info);
+   293	                }
+   294	                Ok(())
+   295	            }
+   296	            Err(error) => {
+   297	                self.fail(&error);
+   298	                Err(error)
+   299	            }
+   300	        }
+   301	    }
+   302	
+   303	    fn adopt(self: &Arc<Self>, info: WebTerminalInfo) {
+   304	        *self
+   305	            .create_when_missing
+   306	            .lock()
+   307	            .expect("terminal view creation poisoned") = false;
+   308	        self.patch(TerminalViewState {
+   309	            title: Some(info.title.clone()),
+   310	            info: Some(info),
+   311	            ..self.state.get_snapshot()
+   312	        });
+   313	        if !*self.mounted.lock().expect("terminal view mounted poisoned") || self.stopped() {
+   314	            return;
+   315	        }
+   316	        let retain = Arc::clone(&self.retain);
+   317	        let cancellation = self.lifetime.clone();
+   318	        let view = Arc::clone(self);
+   319	        self.runtime.spawn(async move {
+   320	            match retain(cancellation).await {
+   321	                Ok(()) => {
+   322	                    if *view.mounted.lock().expect("terminal view mounted poisoned")
+   323	                        && !view.stopped()
+   324	                    {
+   325	                        view.connect();
+   326	                    }
+   327	                }
+   328	                Err(error) => {
+   329	                    if !view.stopped() {
+   330	                        view.fail(&error);
+===== rust/crates/api/terminal-controller/src/units/u004c/model.rs 680-770 =====
+   680	                }
+   681	                state.title = Some(title.trim().into());
+   682	                self.patch(state);
+   683	                Ok(())
+   684	            }
+   685	            Err(error) => {
+   686	                self.fail(&error);
+   687	                Err(error)
+   688	            }
+   689	        }
+   690	    }
+   691	
+   692	    /// Explicitly terminate this view's process independently of its UI lifetime.
+   693	    pub async fn close(&self) -> Result<(), String> {
+   694	        let _close_operation = self.close_lock.lock().await;
+   695	        if self.state.get_snapshot().phase == TerminalViewPhase::Closed {
+   696	            return Ok(());
+   697	        }
+   698	        self.patch(TerminalViewState {
+   699	            phase: TerminalViewPhase::Closing,
+   700	            writable: false,
+   701	            error: None,
+   702	            issue: None,
+   703	            ..self.state.get_snapshot()
+   704	        });
+   705	        self.detach();
+   706	        match self.remote.close(&self.session_id, &self.id).await {
+   707	            Ok(()) => {
+   708	                self.inventory.remove(&self.id);
+   709	                self.patch(TerminalViewState {
+   710	                    phase: TerminalViewPhase::Closed,
+   711	                    writable: false,
+   712	                    ..self.state.get_snapshot()
+   713	                });
+   714	                Ok(())
+   715	            }
+   716	            Err(error) => {
+   717	                self.fail(&error);
+   718	                Err(error)
+   719	            }
+   720	        }
+   721	    }
+   722	
+   723	    /// Stop Client work on plugin unload without closing Host terminals.
+   724	    pub async fn dispose(&self) {
+   725	        *self.mounted.lock().expect("terminal view mounted poisoned") = false;
+   726	        self.lifetime.abort("Terminal view disposed");
+   727	        self.detach();
+   728	    }
+   729	
+   730	    fn detach(&self) {
+   731	        if let Some(connection) = self
+   732	            .connection
+   733	            .lock()
+   734	            .expect("terminal view connection poisoned")
+   735	            .take()
+   736	        {
+   737	            connection.abort("Terminal attachment detached");
+   738	        }
+   739	        if let Some(task) = self
+   740	            .connector
+   741	            .lock()
+   742	            .expect("terminal view connector poisoned")
+   743	            .take()
+   744	        {
+   745	            task.abort();
+   746	        }
+   747	        if let Some(attachment) = self
+   748	            .attachment
+   749	            .lock()
+   750	            .expect("terminal view attachment poisoned")
+   751	            .take()
+   752	        {
+   753	            attachment
+   754	                .cancellation
+   755	                .abort("Terminal attachment detached");
+   756	        }
+   757	        self.pending_render
+   758	            .lock()
+   759	            .expect("terminal view render poisoned")
+   760	            .take();
+   761	        self.render_acknowledged.notify_waiters();
+   762	    }
+   763	
+   764	    async fn consume(
+   765	        self: Arc<Self>,
+   766	        mut receiver: dsh_prelude::tokio::sync::mpsc::Receiver<Result<TerminalFrame, String>>,
+   767	        attachment: Arc<ActiveAttachment>,
+   768	    ) -> AttachmentOutcome {
+   769	        let mut sequence = 0u64;
+   770	        let mut snapshot_seen = false;

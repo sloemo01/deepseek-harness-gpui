@@ -1,0 +1,11 @@
+{
+  "checked_at": "2026-11-29T07:50:58.176696Z",
+  "candidate_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "candidate_object_type": "commit",
+  "mutable_parent_checkout_head_context_only": "57a22bc1c9747bb065bf72aa8a7435697f503641",
+  "runtime_source_root": "/Users/devin/dsh41-integrated-build",
+  "runtime_source_root_head": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "runtime_source_root_status_porcelain": "",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime_source_root_exact_and_clean": true
+}

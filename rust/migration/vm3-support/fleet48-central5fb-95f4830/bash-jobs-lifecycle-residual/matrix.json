@@ -1,0 +1,132 @@
+{
+  "generated_at": "2026-11-29T07:51:22.208081Z",
+  "candidate_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "matrix": [
+    {
+      "id": "BG-01",
+      "surface": "run_in_background schema advertisement and output schema",
+      "status": "fail",
+      "classification": "residual",
+      "defect": "BASH-SCHEMA-BACKGROUND",
+      "oracle": "tool-bash/src/index.ts:414-512",
+      "rust": "backend.rs:2360-2380"
+    },
+    {
+      "id": "BG-02",
+      "surface": "background start acknowledgement",
+      "status": "fail",
+      "classification": "residual",
+      "defect": "BASH-BG-ACK-TEXT",
+      "oracle": "tool-bash/src/index.ts:514-520",
+      "rust": "backend.rs:1705-1754,2428-2439"
+    },
+    {
+      "id": "BG-03",
+      "surface": "job registration, owner, output pump, durable registered/settled records",
+      "status": "pass-static-with-residuals",
+      "classification": "partial-pass",
+      "oracle": "jobs-local/src/index.ts:514-700",
+      "rust": "backend.rs:2245-2353; registry.rs:514-700",
+      "notes": "Core registry/pump path is present; outcome/kill/notice defects remain separate. Production now attaches the required controller token."
+    },
+    {
+      "id": "BG-04",
+      "surface": "job_output consuming cursor/result delivery",
+      "status": "pass-static-with-residuals",
+      "classification": "partial-pass",
+      "oracle": "jobs-local/src/index.ts:481-498; tool-jobs/src/index.ts:460-545",
+      "rust": "registry.rs:729-752; jobs_factories.rs:732-760",
+      "notes": "Cursor/result mechanics exist; concurrency/wait/error defects remain separate."
+    },
+    {
+      "id": "BG-05",
+      "surface": "job_output concurrency contract",
+      "status": "fail",
+      "classification": "residual",
+      "defect": "JOBS-OUTPUT-CONCURRENCY"
+    },
+    {
+      "id": "BG-06",
+      "surface": "wait release and exactly-once completion settlement",
+      "status": "fail",
+      "classification": "residual",
+      "defect": "JOBS-WAITER-LEAK"
+    },
+    {
+      "id": "BG-07",
+      "surface": "job tool error identity and kill failure propagation",
+      "status": "fail",
+      "classification": "residual",
+      "defect": "JOBS-ERROR-IDENTITY"
+    },
+    {
+      "id": "BG-08",
+      "surface": "completion notices and jobs system prompt in GPUI production composition",
+      "status": "fail",
+      "classification": "residual",
+      "defect": "JOBS-PRODUCTION-NOTICE-WIRING",
+      "notes": "Controller-token attachment changed, but no prompt/subscription/delivery path exists."
+    },
+    {
+      "id": "BG-09",
+      "surface": "foreground timeout promotion into background job",
+      "status": "fail",
+      "classification": "residual",
+      "defect": "BASH-TIMEOUT-PROMOTION-MISSING"
+    },
+    {
+      "id": "BG-10",
+      "surface": "job_kill reaches running process",
+      "status": "fail",
+      "classification": "residual",
+      "defect": "JOBS-KILL-LOCKOUT"
+    },
+    {
+      "id": "BG-11",
+      "surface": "SIGTERM-to-SIGKILL termination escalation",
+      "status": "fail",
+      "classification": "residual",
+      "defect": "PROC-KILL-ESCALATION"
+    },
+    {
+      "id": "BG-12",
+      "surface": "process-tree/managed-range termination",
+      "status": "fail",
+      "classification": "residual",
+      "defect": "PROC-PROCESS-GROUP-ESCAPE"
+    },
+    {
+      "id": "BG-13",
+      "surface": "background bash terminal outcome detail in job_output/job_list/notices",
+      "status": "fail",
+      "classification": "residual",
+      "defect": "JOBS-BASH-OUTCOME-DETAIL"
+    },
+    {
+      "id": "BG-14",
+      "surface": "large-output spill path/drop notices for foreground and job output",
+      "status": "fail",
+      "classification": "residual",
+      "defect": "BASH-SPILL-LOSS"
+    },
+    {
+      "id": "BG-15",
+      "surface": "background/foreground cwd projection feeding bash jobs",
+      "status": "fail",
+      "classification": "residual",
+      "defect": "BASH-CWD-PROJECTION"
+    },
+    {
+      "id": "BG-16",
+      "surface": "managed DSH_* environment in bash jobs",
+      "status": "fail",
+      "classification": "residual",
+      "defect": "BASH-ENV-BUILTINS"
+    }
+  ],
+  "status_counts": {
+    "fail": 14,
+    "pass-static-with-residuals": 2
+  }
+}

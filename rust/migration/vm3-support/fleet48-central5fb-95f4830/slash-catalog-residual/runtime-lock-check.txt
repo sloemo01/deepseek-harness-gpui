@@ -1,0 +1,20 @@
+runtime lock check lane=slash-catalog-residual commit=95f4830e7a686e3877023d3e25579d64674e42f2
+attempt=1 utc=2026-11-29T07:50:54Z
+held
+lane=memory-base-light
+pid=53200
+acquired=2026-11-29T07:48:45Z
+53200
+attempt=2 utc=2026-11-29T07:50:55Z
+held
+lane=memory-base-light
+pid=53200
+acquired=2026-11-29T07:48:45Z
+53200
+attempt=3 utc=2026-11-29T07:50:56Z
+held
+lane=memory-base-light
+pid=53200
+acquired=2026-11-29T07:48:45Z
+53200
+decision: no dsh/dsh-gpui launch; static exact-source evidence decisive and runtime lock is contended by active fleet lanes

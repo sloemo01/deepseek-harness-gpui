@@ -1,0 +1,26 @@
+   245	  /** Re-project, sync the claim with the leading command chip, publish, and feed trigger tracking after every editor commit. */
+   246	  private onEditorUpdate(): void {
+   247	    const prev = this.draftEditor.refreshProjection()
+   248	    // Selection-only commits advance neither the revision nor the published
+   249	    // state: menus still track the caret below, while draftRev moves only
+   250	    // with content so a snapshot-built span (apply.ts) stays CAS-valid across
+   251	    // caret motion and subscribers do not re-render per caret move.
+   252	    if (projectionContentChanged(prev, this.projection)) {
+   253	      this.rev += 1
+   254	      this.dispatchRun(({ type: 'draft-changed', command: this.projection.command }))
+   255	    }
+   256	    const caret = this.projection.caret
+   257	    if (caret !== null) {
+   258	      this.deps.inputTriggers?.()?.track(
+   259	        this.projection.detectText, caret, { tier: guardOf(this.core.state.phase) }, this.rev,
+   260	      )
+   261	    }
+   262	  }
+   263	
+   264	  // ---- SessionInput face ----
+   265	
+   266	  /**
+   267	   * Replace the whole draft (persisted-draft seed and programmatic writes).
+   268	   * Placeholder-sanitized; newlines split paragraphs; the caret lands at the
+   269	   * end. Merged into history so a seed is not an undoable step of its own.
+   270	   * @param text - plain text or the complete semantic document.

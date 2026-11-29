@@ -1,0 +1,49 @@
+{
+  "checked_at": "2026-11-29T07:46:30.892166Z",
+  "manifest": {
+    "binaries": {
+      "dsh": {
+        "mtime": "2026-11-29T07:45:08.672550+00:00",
+        "sha256": "8294dee292fa0578279caace3dfc3ca32d2c30cd87c34f406c63872b3214260d",
+        "size": 61717872
+      },
+      "dsh-gpui": {
+        "mtime": "2026-11-29T07:45:08.751821+00:00",
+        "sha256": "3badb930e7f08847752624f4c18cf145c6b66ebcb6b93257a557f3762c90c8f7",
+        "size": 59225152
+      }
+    },
+    "built_at": "2026-11-29T07:45:08.856644+00:00",
+    "candidate_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+    "central_commit": "5fbcc5e8b",
+    "validation_head": "95f4830e7a686e3877023d3e25579d64674e42f2"
+  },
+  "binaries": {
+    "dsh": {
+      "path": "/Users/devin/dsh-fleet48-runtime/dsh",
+      "sha256": "8294dee292fa0578279caace3dfc3ca32d2c30cd87c34f406c63872b3214260d",
+      "expected_sha256": "8294dee292fa0578279caace3dfc3ca32d2c30cd87c34f406c63872b3214260d",
+      "sha256_match": true,
+      "size": 61717872,
+      "expected_size": 61717872,
+      "size_match": true,
+      "mtime_epoch": 1795938308.6725502,
+      "mtime_utc": "2026-11-29T07:45:08.672550Z",
+      "manifest_mtime": "2026-11-29T07:45:08.672550+00:00"
+    },
+    "dsh-gpui": {
+      "path": "/Users/devin/dsh-fleet48-runtime/dsh-gpui",
+      "sha256": "3badb930e7f08847752624f4c18cf145c6b66ebcb6b93257a557f3762c90c8f7",
+      "expected_sha256": "3badb930e7f08847752624f4c18cf145c6b66ebcb6b93257a557f3762c90c8f7",
+      "sha256_match": true,
+      "size": 59225152,
+      "expected_size": 59225152,
+      "size_match": true,
+      "mtime_epoch": 1795938308.7518213,
+      "mtime_utc": "2026-11-29T07:45:08.751821Z",
+      "manifest_mtime": "2026-11-29T07:45:08.751821+00:00"
+    }
+  },
+  "fresh_exact_candidate": true,
+  "all_verified": true
+}

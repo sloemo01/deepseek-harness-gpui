@@ -1,0 +1,32 @@
+## compact production symbol grep
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:47:pub const COMPACT_DEFINITION_ID: &str = "@deepseek-ai/dsh-command-compact";
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:297:pub async fn execute_compact(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:445:            let result = execute_compact(compaction.as_ref(), invocation).await;
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:465:        definition_id: Some(CommandDefinitionId(COMPACT_DEFINITION_ID.to_string())),
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:549:        let result = execute_compact(&seam, invocation("  now", CancellationToken::new()))
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:563:        let result = execute_compact(&seam, invocation("   ", CancellationToken::new()))
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:578:        let result = execute_compact(&seam, invocation("", CancellationToken::new()))
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:620:            let result = execute_compact(&seam, invocation("", CancellationToken::new()))
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:651:        let result = execute_compact(&PanicSeam, invocation("", signal))
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:678:        let error = execute_compact(&PanicSeam, invocation("", CancellationToken::new()))
+## feedback production symbol grep
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/web/src/command_handlers.rs:719:                match dsh_feedback_command_feedback::units::u004c::execute_feedback_command(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/web/src/command_handlers.rs:730:                            .append_session_event("feedback", serde_json::to_value(event).unwrap_or(Value::Null))
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/api/session-controller/src/units/u010b/wire_event.rs:41:    "feedback/record",
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/src/events.rs:35:    "feedback/record",
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/feedback/command-feedback/src/units/u004c/mod.rs:89:pub fn execute_feedback_command(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/session/session-format-v0-to-v1/src/units/u025b/mod.rs:178:        "feedback/record" => disposition(&["text"], &[], &[]),
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/session/session-format-v0-to-v1/src/units/u025b/mod.rs:326:        "feedback/record",
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/session/session-format-v0-to-v1/src/units/u025b/mod.rs:2265:        "feedback/record" => {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/session/session-format-v1-to-v2/src/units/u042c/mod.rs:140:        "feedback/record" => Some((&["text"], &[])),
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/session/session-format-v3-to-v4/src/units/u034b/migration.rs:35:    "feedback/record",
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/session/session-log-deepseek/src/units/u032b/types.rs:55:    "feedback/record",
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/session/session-telemetry-otel/src/units/u036a/backend.rs:129:        "feedback/record" => true,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/session/session-telemetry-otel/src/units/u036a/backend.rs:815:            event(2, "feedback/record", json!({"text": "explicit report"})),
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/session/session-telemetry-otel/src/units/u036a/backend.rs:838:            ["request/header", "turn/start", "feedback/record"]
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/session/session-telemetry-otel/src/units/u036a/backend.rs:843:        let forged = event(2, "feedback/record", json!({"text": "explicit report"}));
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/session/session-telemetry-otel/src/units/u036a/backend.rs:857:        let feedback = event(0, "feedback/record", json!({"text": "old"}));
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/session/session-telemetry-otel/src/units/u036a/backend.rs:975:            event(2, "feedback/record", json!({"text": "explicit report"})),
+## export route/controller grep
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-commands/src/units/u144b/surface.rs:606:/// `command/executed` acknowledgment payload when the outcome was admitted.
+## desktop authentication composition grep

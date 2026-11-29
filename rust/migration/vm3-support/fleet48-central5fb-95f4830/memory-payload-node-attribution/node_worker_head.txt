@@ -1,0 +1,380 @@
+     1	//! Isolated Node.js subprocess backend for [`JsBridge`].
+     2	//!
+     3	//! Spawns lazily only when a `!!js` expression or existing JavaScript plugin is
+     4	//! actually evaluated/mounted. All protocol framing uses dedicated NDJSON lines
+     5	//! over stdin/stdout with `console.*` redirected away from stdout.
+     6	//!
+     7	//! Transport concurrency: worker requests are multiplexed — a single reader
+     8	//! task dispatches responses by id while a write mutex serializes stdin. This
+     9	//! is required for oracle-faithful tool interop: a long-running tool `execute`
+    10	//! must not block a concurrent cooperative `abortInvoke`, and activations must
+    11	//! not serialize against in-flight invocations.
+    12	
+    13	use crate::js_bridge::{
+    14	    EvalScope, EvalValue, JsActivation, JsApprovalHandler, JsApprovalRequest, JsBridge,
+    15	    JsBridgeError, JsCommandInvocationFacts, JsDisposeReport, JsHostServiceHandler,
+    16	    JsLlmTopologyHandler, JsLogLevel, JsLogRecord, JsPluginMetadata, JsPluginSpec, JsToolExecFacts,
+    17	    JsToolInvocationHost, JsToolInvokeOutcome, JsWebIndexTapCapture, JsWebRouteCapture,
+    18	    JsWebRouteMirror, JsWebRouteRequest, JsWebRouteResponse, JsWebUpgradeSocketSink,
+    19	};
+    20	use base64::Engine as _;
+    21	use dsh_prelude::{
+    22	    async_trait,
+    23	    serde::{Deserialize, Serialize},
+    24	    serde_json::{self, Value, json},
+    25	    tokio::{
+    26	        io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+    27	        process::{Child, ChildStdin, Command},
+    28	        sync::{Mutex, oneshot},
+    29	        task::JoinHandle,
+    30	        time::{self, Duration},
+    31	    },
+    32	};
+    33	use std::{
+    34	    collections::{BTreeMap, HashMap},
+    35	    path::PathBuf,
+    36	    process::Stdio,
+    37	    sync::{
+    38	        Arc,
+    39	        atomic::{AtomicU64, Ordering},
+    40	    },
+    41	};
+    42	
+    43	const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+    44	const DEFAULT_WORKER_IDLE_TIMEOUT: Duration = Duration::from_secs(15);
+    45	
+    46	/// Upper bound on one newline-delimited worker frame. Legitimate frames carry
+    47	/// tool schemas and bounded service facts — kilobytes, not megabytes — while a
+    48	/// runaway worker serialization grows without limit. 32 MiB is two orders of
+    49	/// magnitude above the largest legitimate activation report the bounded
+    50	/// worker-side sanitizer can produce (16384 nodes of small JSON), so crossing
+    51	/// it means the worker is malfunctioning and the frame is a transport fault.
+    52	const MAX_WORKER_FRAME_BYTES: usize = 32 * 1024 * 1024;
+    53	
+    54	/// Configuration for [`NodeJsBridge`].
+    55	#[derive(Debug, Clone)]
+    56	pub struct NodeJsBridgeConfig {
+    57	    /// Executable name or path for Node.js (defaults to `"node"`).
+    58	    pub node_bin: PathBuf,
+    59	    /// Per-RPC request timeout for control-plane methods (eval, inspect,
+    60	    /// activate, dispose). Tool invocations size their own timeout from the
+    61	    /// captured `timeoutMs` facet plus this margin.
+    62	    pub request_timeout: Duration,
+    63	    /// Extra `node` arguments, e.g. `--experimental-strip-types` or loader
+    64	    /// hooks for workspace resolution in source checkouts.
+    65	    pub node_args: Vec<String>,
+    66	    /// How long the Node worker may sit idle without any live plugin
+    67	    /// activation before the bridge tears it down. `!!js` evaluation and
+    68	    /// module inspection are stateless across calls, so once no activation
+    69	    /// remains the resident worker only pins tens of MiB of V8/heap memory;
+    70	    /// the next request lazily respawns a fresh worker. A zero timeout
+    71	    /// disables idle reaping and keeps the worker resident until
+    72	    /// [`JsBridge::shutdown`].
+    73	    pub worker_idle_timeout: Duration,
+    74	}
+    75	
+    76	impl Default for NodeJsBridgeConfig {
+    77	    fn default() -> Self {
+    78	        Self {
+    79	            node_bin: PathBuf::from("node"),
+    80	            request_timeout: DEFAULT_REQUEST_TIMEOUT,
+    81	            node_args: Vec::new(),
+    82	            worker_idle_timeout: DEFAULT_WORKER_IDLE_TIMEOUT,
+    83	        }
+    84	    }
+    85	}
+    86	
+    87	type PendingMap = Arc<Mutex<HashMap<u64, oneshot::Sender<Value>>>>;
+    88	
+    89	type PendingWebRoutes = Arc<std::sync::Mutex<Vec<JsWebRouteCapture>>>;
+    90	type PendingWebDisposals = Arc<std::sync::Mutex<Vec<String>>>;
+    91	
+    92	/// Worker topology frames can race activation commit across the process
+    93	/// boundary. Keep a small replay log until the composition arms the mirror;
+    94	/// 512 is far above legitimate plugin route counts and bounds a malfunctioning
+    95	/// worker's native memory growth.
+    96	const MAX_PENDING_WEB_TOPOLOGY_EVENTS: usize = 512;
+    97	
+    98	struct WorkerProcess {
+    99	    child: Child,
+   100	    stdin: Arc<Mutex<ChildStdin>>,
+   101	    pending: PendingMap,
+   102	    reader: JoinHandle<()>,
+   103	}
+   104	
+   105	impl WorkerProcess {
+   106	    async fn kill(&mut self) {
+   107	        self.reader.abort();
+   108	        let _ = self.child.kill().await;
+   109	        self.pending.lock().await.clear();
+   110	    }
+   111	}
+   112	
+   113	/// Mutex-serialized worker state. Activations live and die with the worker
+   114	/// process, so they are tracked in the same critical section: a worker
+   115	/// restart always clears the activation set, mirroring what the worker
+   116	/// itself retains.
+   117	#[derive(Debug, Clone, PartialEq, Eq)]
+   118	pub struct JsWorkerActivationSnapshot {
+   119	    pub activation_id: String,
+   120	    pub plugin_id: String,
+   121	    pub specifier: String,
+   122	}
+   123	
+   124	#[derive(Debug, Clone)]
+   125	struct WorkerActivation {
+   126	    plugin_id: String,
+   127	    specifier: String,
+   128	}
+   129	
+   130	#[derive(Default)]
+   131	struct WorkerSlot {
+   132	    worker: Option<WorkerProcess>,
+   133	    activations: HashMap<String, WorkerActivation>,
+   134	    generation: u64,
+   135	}
+   136	
+   137	/// Replaceable [`JsBridge`] backend backed by an isolated Node.js ESM worker.
+   138	pub struct NodeJsBridge {
+   139	    config: NodeJsBridgeConfig,
+   140	    slot: Arc<Mutex<WorkerSlot>>,
+   141	    metadata_slot: Arc<Mutex<WorkerSlot>>,
+   142	    next_id: AtomicU64,
+   143	    invocation_hosts: Arc<Mutex<HashMap<String, Arc<dyn JsToolInvocationHost>>>>,
+   144	    approval_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsApprovalHandler>>>>,
+   145	    llm_topology_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsLlmTopologyHandler>>>>,
+   146	    web_route_mirror: Arc<std::sync::Mutex<Option<(Arc<dyn JsWebRouteMirror>, Arc<dyn JsBridge>)>>>,
+   147	    pending_web_routes: PendingWebRoutes,
+   148	    pending_web_disposals: PendingWebDisposals,
+   149	    host_service_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsHostServiceHandler>>>>,
+   150	    upgrade_sockets: Arc<std::sync::Mutex<HashMap<String, Arc<dyn JsWebUpgradeSocketSink>>>>,
+   151	}
+   152	
+   153	impl Default for NodeJsBridge {
+   154	    fn default() -> Self {
+   155	        Self::new(NodeJsBridgeConfig::default())
+   156	    }
+   157	}
+   158	
+   159	impl NodeJsBridge {
+   160	    pub fn new(config: NodeJsBridgeConfig) -> Self {
+   161	        Self {
+   162	            config,
+   163	            slot: Arc::new(Mutex::new(WorkerSlot::default())),
+   164	            metadata_slot: Arc::new(Mutex::new(WorkerSlot::default())),
+   165	            next_id: AtomicU64::new(1),
+   166	            invocation_hosts: Arc::new(Mutex::new(HashMap::new())),
+   167	            approval_handler: Arc::new(std::sync::Mutex::new(None)),
+   168	            llm_topology_handler: Arc::new(std::sync::Mutex::new(None)),
+   169	            web_route_mirror: Arc::new(std::sync::Mutex::new(None)),
+   170	            pending_web_routes: Arc::new(std::sync::Mutex::new(Vec::new())),
+   171	            pending_web_disposals: Arc::new(std::sync::Mutex::new(Vec::new())),
+   172	            host_service_handler: Arc::new(std::sync::Mutex::new(None)),
+   173	            upgrade_sockets: Arc::new(std::sync::Mutex::new(HashMap::new())),
+   174	        }
+   175	    }
+   176	
+   177	    /// Install the native approval owner used for worker-originated escalation asks.
+   178	    /// Composition mounts tools before execution begins, so setting this after boot is
+   179	    /// still ahead of every model-triggered tool invocation.
+   180	    pub fn set_approval_handler(&self, handler: Option<Arc<dyn JsApprovalHandler>>) {
+   181	        *self
+   182	            .approval_handler
+   183	            .lock()
+   184	            .expect("js approval handler poisoned") = handler;
+   185	    }
+   186	
+   187	    /// Install the native owner answering worker-projection service operations
+   188	    /// (`subagents/…`, `agents/…`). Composition installs it after boot, ahead
+   189	    /// of every plugin operation that crosses the bridge.
+   190	    pub fn set_host_service_handler(&self, handler: Option<Arc<dyn JsHostServiceHandler>>) {
+   191	        *self
+   192	            .host_service_handler
+   193	            .lock()
+   194	            .expect("js host service handler poisoned") = handler;
+   195	    }
+   196	
+   197	    /// Push one mirror-maintenance event into the activation worker outside any
+   198	    /// request/response pair. Worker projections apply these to their local
+   199	    /// mirror so oracle-synchronous reads (`agents.list`, tree residency)
+   200	    /// observe the same state the native registries publish. No-op when the
+   201	    /// worker has not been spawned.
+   202	    pub async fn push_event(&self, name: &str, args: Value) {
+   203	        let frame = {
+   204	            let guard = self.slot.lock().await;
+   205	            let Some(worker) = guard.worker.as_ref() else {
+   206	                return;
+   207	            };
+   208	            worker.stdin.clone()
+   209	        };
+   210	        let Ok(mut line) =
+   211	            serde_json::to_string(&json!({"pushEvent": {"name": name, "args": args}}))
+   212	        else {
+   213	            return;
+   214	        };
+   215	        line.push('\n');
+   216	        let mut stdin = frame.lock().await;
+   217	        if stdin.write_all(line.as_bytes()).await.is_ok() {
+   218	            let _ = stdin.flush().await;
+   219	        }
+   220	    }
+   221	
+   222	    /// Snapshot every live plugin activation retaining the compatibility worker.
+   223	    /// Scoped preset activations share this bridge, so the report is the complete
+   224	    /// residency set rather than only top-level composition rows.
+   225	    pub async fn retained_activations(&self) -> Vec<JsWorkerActivationSnapshot> {
+   226	        let mut rows = self
+   227	            .slot
+   228	            .lock()
+   229	            .await
+   230	            .activations
+   231	            .iter()
+   232	            .map(|(activation_id, activation)| JsWorkerActivationSnapshot {
+   233	                activation_id: activation_id.clone(),
+   234	                plugin_id: activation.plugin_id.clone(),
+   235	                specifier: activation.specifier.clone(),
+   236	            })
+   237	            .collect::<Vec<_>>();
+   238	        rows.sort_by(|left, right| {
+   239	            left.plugin_id
+   240	                .cmp(&right.plugin_id)
+   241	                .then_with(|| left.activation_id.cmp(&right.activation_id))
+   242	        });
+   243	        rows
+   244	    }
+   245	
+   246	    /// Retire the stateless metadata worker after a composition pass. Runtime
+   247	    /// evaluation remains correct because evaluation and inspection carry no
+   248	    /// cross-call state; a later request lazily spawns a fresh metadata worker.
+   249	    pub async fn retire_metadata_worker(&self) {
+   250	        let mut guard = self.metadata_slot.lock().await;
+   251	        if let Some(mut worker) = guard.worker.take() {
+   252	            worker.kill().await;
+   253	        }
+   254	    }
+   255	
+   256	    /// Schedule worker teardown once the idle timeout elapses without any
+   257	    /// new request and without any live activation. Every request bumps the
+   258	    /// slot generation, so a stale reaper always observes its own generation
+   259	    /// as outdated and exits without touching the worker.
+   260	    fn schedule_idle_reap(&self, slot: &Arc<Mutex<WorkerSlot>>, generation: u64) {
+   261	        let timeout = self.config.worker_idle_timeout;
+   262	        if timeout.is_zero() {
+   263	            return;
+   264	        }
+   265	        let slot = slot.clone();
+   266	        tokio::spawn(async move {
+   267	            time::sleep(timeout).await;
+   268	            let mut guard = slot.lock().await;
+   269	            if guard.generation != generation || !guard.activations.is_empty() {
+   270	                return;
+   271	            }
+   272	            if let Some(mut worker) = guard.worker.take() {
+   273	                worker.kill().await;
+   274	            }
+   275	        });
+   276	    }
+   277	
+   278	    fn spawn_worker(&self) -> Result<WorkerProcess, JsBridgeError> {
+   279	        let mut cmd = Command::new(&self.config.node_bin);
+   280	        // The Electron compatibility shim ships inside the worker script as a
+   281	        // JSON-encoded string literal; the worker materializes it to a
+   282	        // worker-private module file at startup so both the CJS and ESM
+   283	        // resolution interception can point at a real module.
+   284	        let shim_json =
+   285	            serde_json::to_string(ELECTRON_SHIM_CJS).expect("electron shim source is valid utf-8");
+   286	        let worker_script = WORKER_SCRIPT.replace("__DSH_ELECTRON_SHIM_SOURCE_JSON__", &shim_json);
+   287	        cmd.args(&self.config.node_args)
+   288	            .args(["--input-type=module", "-e", &worker_script])
+   289	            .stdin(Stdio::piped())
+   290	            .stdout(Stdio::piped())
+   291	            // Plugin console output is diagnostic product output in the oracle's
+   292	            // single process. stdout is the bridge protocol, so the worker
+   293	            // redirects console methods to stderr; inheriting that stream keeps
+   294	            // activation failures and plugin diagnostics visible instead of
+   295	            // silently discarding them.
+   296	            .stderr(Stdio::inherit())
+   297	            .kill_on_drop(true);
+   298	
+   299	        let mut child = cmd
+   300	            .spawn()
+   301	            .map_err(|err| JsBridgeError::BridgeUnavailable {
+   302	                operation: "spawn_node_worker",
+   303	                reason: format!(
+   304	                    "failed to launch Node.js ({}): {err}",
+   305	                    self.config.node_bin.display()
+   306	                ),
+   307	            })?;
+   308	
+   309	        let stdin = child
+   310	            .stdin
+   311	            .take()
+   312	            .ok_or_else(|| JsBridgeError::RuntimeTransport {
+   313	                message: "node worker stdin pipe unavailable".to_owned(),
+   314	            })?;
+   315	        let stdout = child
+   316	            .stdout
+   317	            .take()
+   318	            .ok_or_else(|| JsBridgeError::RuntimeTransport {
+   319	                message: "node worker stdout pipe unavailable".to_owned(),
+   320	            })?;
+   321	
+   322	        let pending: PendingMap = Arc::new(Mutex::new(HashMap::new()));
+   323	        let reader_pending = pending.clone();
+   324	        let stdin = Arc::new(Mutex::new(stdin));
+   325	        let reader_stdin = stdin.clone();
+   326	        let reader_hosts = self.invocation_hosts.clone();
+   327	        let approval_handler = self.approval_handler.clone();
+   328	        let llm_topology_handler = self.llm_topology_handler.clone();
+   329	        let web_route_mirror = self.web_route_mirror.clone();
+   330	        let pending_web_routes = self.pending_web_routes.clone();
+   331	        let pending_web_disposals = self.pending_web_disposals.clone();
+   332	        let host_service_handler = self.host_service_handler.clone();
+   333	        let upgrade_sockets = self.upgrade_sockets.clone();
+   334	        let reader = tokio::spawn(async move {
+   335	            // Frames are newline-delimited JSON. The worker bounds its own
+   336	            // serialized output, but the host must never buffer an unbounded
+   337	            // line: one runaway frame otherwise multiplies the worker's own
+   338	            // memory explosion into the host process (observed: host RSS
+   339	            // ballooning past 8 GiB before readiness while one oversized
+   340	            // activation frame was still being written). Any frame beyond
+   341	            // this budget is a transport fault handled exactly like worker
+   342	            // death: every pending request fails and the caller retires the
+   343	            // worker.
+   344	            let mut lines = BufReader::new(stdout);
+   345	            let mut line: Vec<u8> = Vec::new();
+   346	            let mut overlong = false;
+   347	            loop {
+   348	                let (take, newline) = {
+   349	                    match lines.fill_buf().await {
+   350	                        Ok(fill) if fill.is_empty() => {
+   351	                            // Worker exited or the pipe broke: fail every pending
+   352	                            // request so callers never hang.
+   353	                            reader_pending.lock().await.clear();
+   354	                            return;
+   355	                        }
+   356	                        Ok(fill) => {
+   357	                            let newline = fill.iter().position(|byte| *byte == b'\n');
+   358	                            let take = newline.map_or(fill.len(), |index| index + 1);
+   359	                            if !overlong {
+   360	                                let content = newline.map_or(take, |index| index);
+   361	                                if line.len() + content <= MAX_WORKER_FRAME_BYTES {
+   362	                                    line.extend_from_slice(&fill[..content]);
+   363	                                } else {
+   364	                                    overlong = true;
+   365	                                    line.clear();
+   366	                                }
+   367	                            }
+   368	                            (take, newline.is_some())
+   369	                        }
+   370	                        Err(_) => {
+   371	                            reader_pending.lock().await.clear();
+   372	                            return;
+   373	                        }
+   374	                    }
+   375	                };
+   376	                lines.consume(take);
+   377	                if !newline {
+   378	                    continue;
+   379	                }
+   380	                if overlong {

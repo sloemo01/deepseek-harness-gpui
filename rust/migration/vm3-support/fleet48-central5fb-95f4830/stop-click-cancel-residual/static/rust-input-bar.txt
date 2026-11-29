@@ -1,0 +1,85 @@
+# exact source: 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+   170	    let editable = live && !locked && !machine_busy;
+   171	    let steering_available = !facts.subagent || facts.continuable_subagent;
+   172	    let can_steer_queue = !locked
+   173	        && !machine_busy
+   174	        && !facts.command_menu_open
+   175	        && empty
+   176	        && facts.running
+   177	        && steering_available
+   178	        && facts.queue_len > 0;
+   179	    let primary_stops = facts.running && !facts.subagent && !sending && (empty || facts.blocked);
+   180	    let primary_retries = !facts.running
+   181	        && !facts.subagent
+   182	        && empty
+   183	        && facts.retryable_failure
+   184	        && facts.retry_available
+   185	        && !facts.pending_human_input
+   186	        && facts.history_open
+   187	        && !facts.submission_pending
+   188	        && !disabled
+   189	        && facts.queue_len == 0
+   190	        && facts.phase == InputPhase::Plain;
+   191	    let primary_disabled = if primary_stops {
+   192	        facts.cancel_denied
+   193	    } else {
+   194	        (!primary_retries && empty) || disabled || machine_busy || facts.uploads_pending
+   195	    };
+   196	    let interruptible =
+   197	        facts.running && (facts.continuable_subagent || (sending && !facts.subagent));
+   198	    let primary_submit_mode =
+   199	        resolve_submit_mode(facts.busy_enter, facts.running, false, steering_available);
+   200	    let plain_message_draft =
+   201	        !empty && facts.phase == InputPhase::Plain && !facts.draft.trim_start().starts_with('/');
+   202	    let primary_label_key = if primary_stops {
+   203	        "input.stop"
+   204	    } else if sending {
+   205	        "input.sending"
+
+   725	    fn emit_primary(&mut self, cx: &mut Context<Self>) {
+   726	        let decision = derive_input_bar(&self.props.facts);
+   727	        if decision.primary_disabled {
+   728	            return;
+   729	        }
+   730	        if decision.primary_stops {
+   731	            cx.emit(InputBarEvent::Stop);
+   732	        } else if decision.primary_retries {
+   733	            cx.emit(InputBarEvent::RetryContinuation);
+   734	        } else {
+   735	            let draft = self.editor.read(cx).draft().text().to_owned();
+   736	            cx.emit(InputBarEvent::Submit {
+   737	                draft,
+   738	                mode: decision.primary_submit_mode,
+   739	                source: SubmissionSource::Click,
+   740	            });
+   741	        }
+   742	    }
+
+  1188	            } else {
+  1189	                div().flex().flex_none().items_center()
+  1190	            };
+  1191	            trailing = trailing.child(seat.child(activity));
+  1192	        }
+  1193	
+  1194	        if decision.interruptible && !facts.cancel_denied {
+  1195	            let mut stop = Self::circular_button(
+  1196	                "composer-independent-stop",
+  1197	                stop_label.clone(),
+  1198	                false,
+  1199	                true,
+  1200	                false,
+  1201	                cx,
+  1202	            )
+  1203	            .child(icon("stop-fill").size(16.0));
+  1204	            // keepFocus in the oracle prevents the card-level editor focus grab
+  1205	            // from replacing the hit target before mouseup emits click.
+  1206	            stop = stop
+  1207	                .on_mouse_down(
+  1208	                    dsh_ui_prelude::gpui::MouseButton::Left,
+  1209	                    cx.listener(|_, _, _, cx| cx.stop_propagation()),
+  1210	                )
+  1211	                .on_click(cx.listener(|_, _, _, cx| cx.emit(InputBarEvent::Stop)));
+  1212	            trailing = trailing.child(stop);
+  1213	        }
+  1214	
+  1215	        if decision.show_primary {

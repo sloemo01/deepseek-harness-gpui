@@ -1,0 +1,5 @@
+wait_started_at=2026-11-29T07:46:53Z
+lock_busy_at=2026-11-29T07:46:53Z owner=bash-foreground-env-cwd pid=36938
+lock_busy_at=2026-11-29T07:49:03Z owner=memory-base-light pid=53200
+lock_busy_at=2026-11-29T07:50:07Z owner=memory-base-light pid=53200
+runtime_blocked_no_launch_at=2026-11-29T07:50:47Z

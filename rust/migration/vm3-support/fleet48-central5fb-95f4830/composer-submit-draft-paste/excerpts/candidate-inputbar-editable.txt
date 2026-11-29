@@ -1,0 +1,21 @@
+   156	/// Derive every boolean branch and primary-button mode exactly as the TSX does.
+   157	pub fn derive_input_bar(facts: &InputBarFacts) -> InputBarDecision {
+   158	    let live = facts.live_input && facts.live_keyboard && facts.live_actions;
+   159	    let empty = facts.draft.trim().is_empty() && facts.attachment_count == 0;
+   160	    let disabled = facts.removed || facts.inert || !live || facts.blocked;
+   161	    let locked = disabled;
+   162	    let model_seat_locked = facts.removed || facts.inert || !live;
+   163	    let machine_busy = matches!(
+   164	        facts.phase,
+   165	        InputPhase::Adjudicating | InputPhase::Submitting | InputPhase::Sending
+   166	    );
+   167	    let sending = facts.phase == InputPhase::Sending;
+   168	    let workspace_trigger = facts.inert && !facts.removed && facts.workspace_trigger_available;
+   169	    let editor_disabled = facts.removed || (locked && !workspace_trigger);
+   170	    let editable = live && !locked && !machine_busy;
+   171	    let steering_available = !facts.subagent || facts.continuable_subagent;
+   172	    let can_steer_queue = !locked
+   173	        && !machine_busy
+   174	        && !facts.command_menu_open
+   175	        && empty
+   176	        && facts.running

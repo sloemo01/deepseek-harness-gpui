@@ -1,0 +1,77 @@
+{
+ "generated_at": "2026-11-29T07:51:25Z",
+ "method": "transitive exact-input proof, not copied conclusions: fleet45 mechanically compared these inputs as zero-diff; candidate Rust copy blobs are byte-identical and oracle checkout is the same clean commit",
+ "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+ "oracle_relevant_dirty_files": [],
+ "oracle_blobs": {
+  "packages/client/ui-settings-general/src/client/locales.ts": "a6a6bc28a4efa52ac30049b64a490fadbae74cde",
+  "packages/client/ui-chat/src/client/locale.ts": "cff9c4e1df1a4a35d1548f2a352d5209ed8037b8",
+  "packages/client/ui-theme/src/client/locales.ts": "3e4888aa8cd661b85f48c39e3ce4b6ec59f1d79c",
+  "packages/client/ui-shortcuts/src/client/locales.ts": "6261df423a9834f7a3105bb2680ee5add9cd13a0",
+  "packages/client/ui-action-cards/src/client/locales.ts": "2a2cd4a49f5a87d585cac51422b9a97940011324",
+  "packages/client/ui-settings-session-log/src/client/locales.ts": "aeb0d22bbd39e278d3b08c47a63fc74cbf9e3ea9",
+  "packages/client/ui-permission-presets/src/client/locales.ts": "9fe5025f875e99026302fd4e130e23298ed8f751",
+  "packages/client/ui-conversation/src/client/locales.ts": "2186b0e80c8289399f5c35a4823bd0826f94f774"
+ },
+ "rust_copy_inputs": [
+  {
+   "rust_path": "rust/crates/client/ui-settings-general/src/units/u158a/locales.rs",
+   "fleet45_blob": "75055c7b4ed2dbf31643bcfbbe656a17091d732e",
+   "candidate_blob": "75055c7b4ed2dbf31643bcfbbe656a17091d732e",
+   "unchanged_since_fleet45": true
+  },
+  {
+   "rust_path": "rust/crates/client/ui-core/src/chat/locale_data.rs",
+   "fleet45_blob": "73ad9bec8146c68638f9d0809adefa56c5376c4c",
+   "candidate_blob": "73ad9bec8146c68638f9d0809adefa56c5376c4c",
+   "unchanged_since_fleet45": true
+  },
+  {
+   "rust_path": "rust/crates/client/ui-theme/src/units/u138a/locales.rs",
+   "fleet45_blob": "7694c0b05f1a75c115e2232588b1b00c872adfc9",
+   "candidate_blob": "7694c0b05f1a75c115e2232588b1b00c872adfc9",
+   "unchanged_since_fleet45": true
+  },
+  {
+   "rust_path": "rust/crates/client/ui-shortcuts/src/units/u142c/copy.rs",
+   "fleet45_blob": "de6ea5e94f3925897c239c4627de66654c29d563",
+   "candidate_blob": "de6ea5e94f3925897c239c4627de66654c29d563",
+   "unchanged_since_fleet45": true
+  },
+  {
+   "rust_path": "rust/crates/client/ui-action-cards/src/units/u142a/copy.rs",
+   "fleet45_blob": "ede92263154609f18c5efe243cefc4827f0c2a93",
+   "candidate_blob": "ede92263154609f18c5efe243cefc4827f0c2a93",
+   "unchanged_since_fleet45": true
+  },
+  {
+   "rust_path": "rust/crates/client/ui-settings-session-log/src/units/u152c/locales.rs",
+   "fleet45_blob": "f89fec62d86303844a70584fae26205fa617dc29",
+   "candidate_blob": "f89fec62d86303844a70584fae26205fa617dc29",
+   "unchanged_since_fleet45": true
+  },
+  {
+   "rust_path": "rust/crates/client/ui-permission-presets/src/units/u147b/copy.rs",
+   "fleet45_blob": "322567a5c5a57131ae635095f97adbdc71efb98d",
+   "candidate_blob": "322567a5c5a57131ae635095f97adbdc71efb98d",
+   "unchanged_since_fleet45": true
+  },
+  {
+   "rust_path": "rust/crates/client/ui-conversation/src/units/u117a/locales.rs",
+   "fleet45_blob": "c1e8c5d81128a2742f2c3507c01cf794aa23e962",
+   "candidate_blob": "c1e8c5d81128a2742f2c3507c01cf794aa23e962",
+   "unchanged_since_fleet45": true
+  }
+ ],
+ "fleet45_zero_diff_artifacts": [
+  "fleet45-central028-94dca89/settings-chat-effects-popovers/locale-diff.json",
+  "chat-settings-diff.json",
+  "theme-diff.json",
+  "shortcuts-diff.json",
+  "actioncards-diff.json",
+  "sessionlog-diff.json",
+  "permission-diff.json",
+  "enterbehavior-diff.json"
+ ],
+ "copy_status": "pass"
+}

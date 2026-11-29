@@ -1,0 +1,24 @@
+{
+  "event_count": 14,
+  "event_counts": {
+    "agent/inbox/spliced": 2,
+    "assistant/attempt": 1,
+    "request/header": 1,
+    "session": 1,
+    "session/title": 1,
+    "session/title-llm-request": 2,
+    "step/end": 1,
+    "step/start": 1,
+    "system/message": 1,
+    "turn/end": 1,
+    "turn/start": 1,
+    "user/message": 1
+  },
+  "source_in_temporary_profile": "/tmp/dsh48-composer-submit-draft-paste-runtime/project/desktop-backend/sessions/--private-tmp-dsh48-composer-submit-draft-paste-runtime-workspace--/session-152c4bc2-75f7-48c9-8b0c-cbf8b4ec7c18/session.v4.jsonl.zstd",
+  "user_texts": [
+    "FLEET48 freeze probe"
+  ],
+  "user_texts_hex": [
+    "464c454554343820667265657a652070726f6265"
+  ]
+}

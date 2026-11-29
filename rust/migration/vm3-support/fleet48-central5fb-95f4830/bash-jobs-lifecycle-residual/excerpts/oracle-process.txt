@@ -1,0 +1,187 @@
+TypeScript oracle commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+--- subprocess spec ---
+   77: export interface SubprocessSpawnSpec {
+   78:   /** Executable and arguments; `argv[0]` is the program. Never shell-interpreted here. */
+   79:   argv: readonly string[]
+   80:   /** Working directory for the child. */
+   81:   cwd: string
+   82:   /** Per-stream stdio dispositions. */
+   83:   stdio: SubprocessStdio
+   84:   /**
+   85:    * Positive finite grace period in milliseconds, no greater than
+   86:    * `MAX_TIMER_DELAY_MS`, available to the provider's termination procedure
+   87:    * and used for draining still-open collected pipes after the process exits
+   88:    * (an inherited descriptor held by a survivor cannot hold the outcome open
+   89:    * indefinitely). Providers document whether range termination is staged or
+   90:    * immediate.
+   91:    */
+   92:   graceMs: number
+   93:   /**
+   94:    * Abort signal — starts the terminate escalation on the managed range when
+   95:    * it fires. The caller owns deadlines and cause classification; this seam
+   96:    * only reacts to the abort.
+   97:    */
+   98:   signal?: AbortSignal | undefined
+   99:   /**
+  100:    * Explicit environment entries merged onto the implementation's scrubbed
+  101:    * parent base (see `scrubbedParentEnv`), with no namespace validation. A
+  102:    * string is a deliberate caller opt-in, so a forwarded credential-shaped
+  103:    * entry or current `DSH_*` fact survives the scrub; `undefined` is a
+  104:    * tombstone that removes an ordinary ambient entry from the child.
+  105:    */
+  106:   env?: NodeJS.ProcessEnv | undefined
+
+--- subprocess tree/escalation/spawn ---
+  115: export function taskkillProcessTree(pid: number | undefined): void {
+  116:   if (pid === undefined || pid <= 0) return
+  117:   // Outcome deliberately unchecked: an already-absent tree (status 128), exit
+  118:   // races, and a missing taskkill binary (spawnSync reports, never throws) are
+  119:   // as tolerable here as ESRCH is for a POSIX group signal.
+  120:   spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], {
+  121:     stdio: 'ignore',
+  122:     windowsHide: true,
+  123:   })
+  124: }
+  125: 
+  126: /**
+  127:  * Signal a detached process tree with platform-correct semantics: POSIX
+  128:  * signals the negative process-group id and falls back to the direct child
+  129:  * when the group is gone; Windows terminates the tree via taskkill (any
+  130:  * signal value force-terminates — Node maps signals to TerminateProcess).
+  131:  */
+  132: function signalTree(
+  133:   platform: NodeJS.Platform,
+  134:   pid: number | undefined,
+  135:   sig: NodeJS.Signals,
+  136:   child: ChildProcess,
+  137:   taskkill: (pid: number) => void,
+  138: ): void {
+  139:   /* v8 ignore next -- kill/terminate gate on treeAlive(), which is false without a pid; this guard protects direct callers only. */
+  140:   if (pid === undefined) return
+  141:   if (platform === 'win32') {
+  142:     taskkill(pid)
+  143:     return
+  144:   }
+  145:   try {
+  146:     process.kill(-pid, sig)
+  147:   } catch {
+  148:     /* v8 ignore start -- the fallback needs a live child whose group signal fails
+  149:        (EPERM-style), which POSIX CI cannot stage; the swallow keeps teardown idempotent. */
+  150:     try {
+  151:       child.kill(sig)
+  152:     } catch (_childAlreadyExited) {
+  153:       // The direct child already exited; teardown remains idempotent.
+  154:     }
+  155:     /* v8 ignore stop */
+  156:   }
+  157: }
+  158: 
+  159: /**
+  160:  * Validate the synchronous portion of one ordinary spawn request.
+  161:  * @param spec - exact target request.
+  162:  * @throws when grace, cancellation, or argv is invalid before launch.
+  163:  */
+  164: export function validateSubprocessSpec(spec: SubprocessSpawnSpec): void {
+  165:   if (!Number.isFinite(spec.graceMs) || spec.graceMs <= 0 || spec.graceMs > MAX_TIMER_DELAY_MS) {
+  166:     throw new Error(`subprocess graceMs must be a positive finite number no greater than ${MAX_TIMER_DELAY_MS}`)
+  167:   }
+  168:   if (spec.signal?.aborted) {
+  169:     let reason = 'aborted'
+  170:     try {
+  340:    * cleanup, retain a failed observation because removing its private evidence
+  341:    * must not turn a later wait into a false success. The first confirmed
+  342:    * absence is the permanent no-more-signals boundary and cancels pending
+  343:    * escalation before stale identity can be used.
+  344:    */
+  345:   const observeRangeExit = (): Promise<void> => {
+  346:     rangeExitObservation ??= (async () => {
+  347:       await launch.owner.waitForExit()
+  348:       rangeExitObserved = true
+  349:       if (graceTimer !== undefined) clearTimeout(graceTimer)
+  350:       graceTimer = undefined
+  351:       spec.signal?.removeEventListener('abort', onAbort)
+  352:       scheduleOwnerCleanup()
+  353:     })().catch((error: unknown) => {
+  354:       if (!settled || !scheduleOwnerCleanup()) rangeExitObservation = undefined
+  355:       throw error
+  356:     })
+  357:     return rangeExitObservation
+  358:   }
+  359: 
+  360:   const kill = (sig: 'SIGTERM' | 'SIGKILL', cancellationReason?: unknown): void => {
+  361:     if (rangeExitObserved) return
+  362:     launch.owner.signal(sig, cancellationReason)
+  363:   }
+  364: 
+  365:   const terminateWithReason = (cancellationReason: unknown): void => {
+  366:     if (rangeExitObserved || terminationStarted) return
+  367:     terminationStarted = true
+  368:     // Keep the shared observation rejection available to waitForExit() without
+  369:     // leaking an unhandled rejection when a caller only invokes terminate().
+  370:     void observeRangeExit().catch(() => {})
+  371:     kill('SIGTERM', cancellationReason)
+  372:     graceTimer = setTimeout(() => {
+  373:       graceTimer = undefined
+  374:       kill('SIGKILL')
+  375:     }, spec.graceMs)
+  376:   }
+  377: 
+  378:   const terminate = (): void => {
+  379:     terminateWithReason(new Error('subprocess terminated before target start'))
+  380:   }
+  381: 
+  382:   const terminateForHostExit = (): void => {
+  383:     launch.owner.terminateForHostExit()
+  384:   }
+  385: 
+  386:   // The caller owns timeout classification; this layer only reacts to abort.
+  387:   const onAbort = (): void => { terminateWithReason(spec.signal?.reason) }
+  388:   spec.signal?.addEventListener('abort', onAbort, { once: true })
+  389: 
+  390:   // Batch stdin is written and closed up front; process exit and captured
+  456: /**
+  457:  * Spawn one detached PGID/taskkill fallback and bind the common lifecycle.
+  458:  * @param spec - fully resolved argv, cwd, stdio, grace, cancellation, environment.
+  459:  * @param internals - test-only spill-directory, platform, and taskkill overrides.
+  460:  * @returns live subprocess handle.
+  461:  */
+  462: export function spawnSubprocess(spec: SubprocessSpawnSpec, internals: SpawnInternals = {}): LocalSubprocessHandle {
+  463:   const binding = prepareManagedProcessBinding(internals)
+  464:   const platform = internals.platform ?? process.platform
+  465:   const [program, ...args] = spec.argv
+  466:   const stdio: import('node:child_process').StdioOptions = [
+  467:     spec.stdio.stdin === 'ignore' ? 'ignore' : 'pipe',
+  468:     spec.stdio.stdout === 'inherit' ? 'inherit' : 'pipe',
+  469:     spec.stdio.stderr === 'inherit' ? 'inherit' : 'pipe',
+  470:   ]
+  471:   if (spec.stdio.control === 'pipe') {
+  472:     while (stdio.length < SUBPROCESS_CONTROL_FD) stdio.push('ignore')
+  473:     stdio.push('overlapped')
+  474:   }
+  475:   const child = (internals.spawn ?? spawn)(program as string, args, {
+  476:     cwd: spec.cwd,
+  477:     env: controlEnvironment(childEnv(spec.env), spec.stdio.control),
+  478:     stdio,
+  479:     detached: platform !== 'win32',
+  480:     windowsHide: platform === 'win32',
+  481:   })
+  482:   const direct = directChildResult(child)
+  483:   const pid = child.pid
+  484:   const owner = fallbackOwner(
+  485:     platform,
+  486:     pid,
+  487:     child,
+  488:     internals.taskkill ?? taskkillProcessTree,
+  489:     internals.linuxProcessGroupLiveMember ?? linuxProcessGroupLiveMember,
+  490:     direct,
+  491:   )
+  492:   return bindManagedProcess(spec, {
+  493:     stdin: child.stdin,
+  494:     stdout: child.stdout,
+  495:     stderr: child.stderr,
+  496:     control: controlPipe(child, spec.stdio.control),
+  497:     direct,
+  498:     owner,
+  499:   }, binding)
+  500: }

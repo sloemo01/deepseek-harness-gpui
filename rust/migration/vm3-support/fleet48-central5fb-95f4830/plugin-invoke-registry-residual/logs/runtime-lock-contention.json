@@ -1,0 +1,9 @@
+{
+  "lock": "/tmp/dsh48-runtime-lock",
+  "generated_at": "2026-11-29T07:51:15.348689Z",
+  "attempts_log": "logs/runtime-lock-attempts.txt",
+  "acquired": false,
+  "current_owner_file": "lane=memory-base-light\npid=53200\nacquired=2026-11-29T07:48:45Z\n",
+  "runtime_launched": false,
+  "reason": "mandatory runtime lock remained owned by another fleet48 lane; no dsh/dsh-gpui process was launched and no screenshot was taken"
+}

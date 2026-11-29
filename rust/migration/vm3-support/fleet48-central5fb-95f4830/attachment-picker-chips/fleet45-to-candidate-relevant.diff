@@ -1,0 +1,2903 @@
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+index 2029d100d..f64275145 100644
+--- a/rust/apps/dsh-gpui/src/main.rs
++++ b/rust/apps/dsh-gpui/src/main.rs
+@@ -279,10 +279,17 @@ use dsh_client_ui_sidebar_terminal::units::u168c::{
+ };
+ use dsh_client_ui_skill::units::u154c::locales::{SkillKey, message as skill_message};
+ use dsh_client_ui_skill::units::u154c::row::{
+     ResultBlock as SkillResultBlock, SkillCall, SkillRow, ToolError as SkillToolError,
+ };
++use dsh_client_ui_subagent::units::u156a::{
++    Activity as SubagentActivity, CatalogActions, CatalogRow as SubagentCatalogRow,
++    Catalogs as SubagentCatalogs, FormatStatus as SubagentFormatStatus,
++    ProjectionState as SubagentProjectionState, SessionOrigin as SubagentSessionOrigin,
++    SessionSummary as SubagentPanelSessionSummary, SubagentCatalogSnapshot, SubagentCopy,
++    SubagentMode, SubagentsSectionView, Summaries as SubagentSummaries,
++};
+ use dsh_client_ui_theme::units::u138a::{FontRole, ThemeRuntime, ThemeSettings, ThemeSnapshot};
+ use dsh_client_ui_theme::units::u138b::{
+     AppearanceRow as ThemeAppearanceRow, FontSettingsGroup,
+     shortcuts::{Gesture as FontSizeGesture, match_font_size_gesture},
+ };
+@@ -362,12 +369,12 @@ use settings_integrations::{
+     NativeModelsHost, NativeRemoteConnectionRemote, NativeSettingsSchema,
+     NativeSettingsUpdateRemote, remote_connection_call_raw, remote_connection_method_missing,
+ };
+ use terminal::TerminalPresentation;
+ use workspace_files::{
+-    BINARY_PREVIEW_BYTES, FileOperationKind, WorkspaceBackend, available_open_apps,
+-    open_target_path,
++    BINARY_PREVIEW_BYTES, FileOperationKind, WorkspaceBackend, WorkspaceFileWatch,
++    available_open_apps, open_target_path,
+ };
+ 
+ const MAX_RESIDENT_TURN_TAILS: usize = 256;
+ 
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+@@ -4278,10 +4285,158 @@ struct RightTabDrag {
+     origin_y: f32,
+     x: f32,
+     y: f32,
+ }
+ 
++fn native_subagent_mode(value: Option<&str>) -> SubagentMode {
++    match value {
++        Some("one-shot") => SubagentMode::OneShot,
++        Some("external") => SubagentMode::External,
++        Some("continuable") => SubagentMode::Continuable,
++        _ => SubagentMode::Unknown,
++    }
++}
++
++fn native_subagent_projection_state(state: api::ProjectionLoadState) -> SubagentProjectionState {
++    match state {
++        api::ProjectionLoadState::Idle => SubagentProjectionState::Idle,
++        api::ProjectionLoadState::Loading => SubagentProjectionState::Loading,
++        api::ProjectionLoadState::Ready => SubagentProjectionState::Ready,
++        api::ProjectionLoadState::MigrationRequired => SubagentProjectionState::MigrationRequired,
++        api::ProjectionLoadState::Error => SubagentProjectionState::Error,
++    }
++}
++
++fn native_subagent_catalogs_and_summaries(
++    list: &api::SessionListState,
++) -> (SubagentCatalogs, SubagentSummaries) {
++    let summaries: SubagentSummaries = list
++        .by_id
++        .iter()
++        .map(|(id, summary)| {
++            let projections = summary.projection_values.clone().unwrap_or_default();
++            let token_usage = projections
++                .get("tokenUsage")
++                .and_then(Value::as_object)
++                .map(|usage| dsh_client_ui_subagent::units::u156a::TokenUsage {
++                    uncached_input_tokens: usage
++                        .get("uncachedInputTokens")
++                        .and_then(Value::as_u64)
++                        .unwrap_or(0),
++                    output_tokens: usage
++                        .get("outputTokens")
++                        .and_then(Value::as_u64)
++                        .unwrap_or(0),
++                    cache_read_tokens: usage
++                        .get("cacheReadTokens")
++                        .and_then(Value::as_u64)
++                        .unwrap_or(0),
++                    cache_write_tokens: usage
++                        .get("cacheWriteTokens")
++                        .and_then(Value::as_u64)
++                        .unwrap_or(0),
++                });
++            let subagent_timing = projections
++                .get("subagentTiming")
++                .and_then(Value::as_object)
++                .map(
++                    |timing| dsh_client_ui_subagent::units::u156a::SubagentTiming {
++                        settled_ms: timing.get("settledMs").and_then(Value::as_i64).unwrap_or(0),
++                        active: timing.get("active").and_then(Value::as_object).and_then(
++                            |active| {
++                                Some(dsh_client_ui_subagent::units::u156a::ActiveTurnTiming {
++                                    since: active.get("since").and_then(Value::as_i64)?,
++                                    through: active.get("through").and_then(Value::as_i64)?,
++                                })
++                            },
++                        ),
++                        last_turn_completed: timing
++                            .get("lastTurnCompleted")
++                            .and_then(Value::as_bool),
++                    },
++                );
++            (
++                id.as_str().to_owned(),
++                SubagentPanelSessionSummary {
++                    id: id.as_str().to_owned(),
++                    title: summary.title.clone(),
++                    updated_at: summary.updated_at,
++                    running: summary.running,
++                    format_status: summary.format_status.map(|status| match status {
++                        api::SessionFormatStatus::Current => SubagentFormatStatus::Current,
++                        api::SessionFormatStatus::MigrationRequired => {
++                            SubagentFormatStatus::MigrationRequired
++                        }
++                    }),
++                    parent_id: summary.parent_id.as_ref().map(|id| id.as_str().to_owned()),
++                    origin: summary.origin.map(|_| SubagentSessionOrigin::Subagent),
++                    projection_values: dsh_client_ui_subagent::units::u156a::SummaryProjections {
++                        token_usage,
++                        subagent_timing,
++                    },
++                },
++            )
++        })
++        .collect();
++    let catalogs: SubagentCatalogs = list
++        .projections_by_session
++        .iter()
++        .map(|(parent, projection)| {
++            let entries = projection
++                .values
++                .get("subagentCatalog")
++                .and_then(Value::as_array)
++                .map(|rows| {
++                    rows.iter()
++                        .filter_map(|row| {
++                            let object = row.as_object()?;
++                            let id = object.get("id").and_then(Value::as_str)?.to_owned();
++                            let activity =
++                                if summaries.get(&id).is_some_and(|summary| summary.running) {
++                                    SubagentActivity::Running
++                                } else {
++                                    SubagentActivity::Inactive
++                                };
++                            Some(SubagentCatalogRow {
++                                id,
++                                created_at: object
++                                    .get("createdAt")
++                                    .and_then(Value::as_i64)
++                                    .unwrap_or(0),
++                                mode: native_subagent_mode(
++                                    object.get("mode").and_then(Value::as_str),
++                                ),
++                                label: object
++                                    .get("label")
++                                    .and_then(Value::as_str)
++                                    .map(str::to_owned),
++                                name: object
++                                    .get("name")
++                                    .and_then(Value::as_str)
++                                    .map(str::to_owned),
++                                activity,
++                            })
++                        })
++                        .collect()
++                })
++                .unwrap_or_default();
++            (
++                parent.as_str().to_owned(),
++                SubagentCatalogSnapshot {
++                    state: native_subagent_projection_state(projection.state),
++                    error: projection
++                        .error
++                        .as_ref()
++                        .map(|error| format!("{}: {}", error.code, error.message)),
++                    entries,
++                },
++            )
++        })
++        .collect();
++    (catalogs, summaries)
++}
++
+ struct HarnessShell {
+     sidebar_open: bool,
+     sidebar_state: SidebarState,
+     sidebar_panels: Vec<SidebarPanelMetadata>,
+     sidebar_panel_actions: Vec<SidebarPanelActionsOccupant>,
+@@ -4529,18 +4684,21 @@ struct HarnessShell {
+     _central_effects: CentralWorkflowEffects,
+     central_engine: CentralConversationEngine,
+     workflow_panels: HashMap<String, Entity<WorkflowRunPanel>>,
+     session_id: SessionId,
+     pending_navigations: Rc<RefCell<Vec<SubagentAddress>>>,
++    session_panel_subagents: Option<(String, Entity<SubagentsSectionView>)>,
+     files_open: bool,
+     files_navigator: Entity<FilesNavigatorView>,
+     document_preview: Entity<DocumentPreview>,
+     open_target: Entity<OpenTargetButton>,
+     session_open_path_cell: Rc<RefCell<Option<String>>>,
+     open_toast: Entity<OpenInAppToast>,
+     open_toast_source: Rc<OpenInAppToastSource>,
+     workspace: Option<Arc<WorkspaceBackend>>,
++    workspace_watch: Option<WorkspaceFileWatch>,
++    workspace_watch_generation: u64,
+     manual_workspace: Result<Arc<WorkspaceBackend>, String>,
+     file_workspace_key: Option<String>,
+     file_workspace_generation: u64,
+     workspace_error: Option<String>,
+     workspace_truncated: bool,
+@@ -6066,18 +6224,21 @@ impl HarnessShell {
+             _central_effects: central_effects,
+             central_engine,
+             workflow_panels: HashMap::new(),
+             session_id: SessionId("local".to_owned()),
+             pending_navigations: Rc::new(RefCell::new(Vec::new())),
++            session_panel_subagents: None,
+             files_open: false,
+             files_navigator,
+             document_preview,
+             open_target,
+             session_open_path_cell,
+             open_toast,
+             open_toast_source,
+             manual_workspace,
++            workspace_watch: None,
++            workspace_watch_generation: 0,
+             file_workspace_key: Some(MANUAL_FILE_WORKSPACE_KEY.to_owned()),
+             file_workspace_generation: 0,
+             workspace,
+             workspace_error,
+             workspace_truncated: false,
+@@ -6171,11 +6332,11 @@ impl HarnessShell {
+             });
+         })
+         .detach();
+         this.refresh_workspace(cx);
+         this.load_open_apps(cx);
+-        this.start_workspace_polling(cx);
++        this.sync_workspace_watch(cx);
+         this.start_host_listener(host_rx, cx);
+         this.start_running_clock(cx);
+         this.start_account_stream(cx);
+         this.host_bridge
+             .spawn_events_stream(this.host_events.clone());
+@@ -6404,17 +6565,56 @@ impl HarnessShell {
+         if retained_nodes.saturating_add(new_nodes) > 20_000
+             || retained_text.saturating_add(new_text) > 2 * 1024 * 1024
+         {
+             return;
+         }
+-        self.settings_values.insert(ns, value.clone());
++        self.settings_values.insert(ns.clone(), value.clone());
+         self.sync_stop_sequence_interval();
+         self.plugin_manager_surface.update(cx, |surface, cx| {
+             surface.accept_settings_namespace(&value, cx);
+         });
+         self.sync_welcome_settings_revision();
+         self.project_permission_picker(cx);
++        if ns == "locale" {
++            let preference = self
++                .setting("locale", "preference")
++                .and_then(Value::as_str)
++                .map(str::to_owned);
++            if let Some(preference) = preference
++                && let Some(locale) = Locale::ALL
++                    .iter()
++                    .copied()
++                    .find(|locale| locale.code() == preference)
++            {
++                cx.update_global::<Catalog, _>(|catalog, _| catalog.set_locale(locale));
++                self.adopt_locale_preference(cx);
++            }
++        }
++        if ns == "ui-theme" {
++            let theme_value = value.get("value").cloned().unwrap_or_else(|| json!({}));
++            if let Ok(section) = serde_json::from_value::<ThemeSettings>(theme_value) {
++                self.theme_runtime.adopt(section);
++                let snapshot = self.theme_runtime.snapshot();
++                self.theme_snapshot = snapshot.clone();
++                self.apply_theme_snapshot(&snapshot, cx);
++            }
++        }
++        if ns == "ui-conversation" {
++            let behavior = self
++                .setting("ui-conversation", "busyEnter")
++                .and_then(Value::as_str)
++                .and_then(|behavior| match behavior {
++                    "steer" => Some(InputSubmitMode::Steer),
++                    "queue" => Some(InputSubmitMode::Queue),
++                    _ => None,
++                });
++            if let Some(behavior) = behavior {
++                self.enter_behavior_row.update(cx, |row, cx| {
++                    row.sync(behavior, cx);
++                });
++            }
++        }
+         self.sync_chat_preference_rows(cx);
+     }
+ 
+     fn spawn_permission_read(&mut self, read: permission_domain::Read, cx: &mut Context<Self>) {
+         let bridge = self.host_bridge.clone();
+@@ -9584,10 +9784,11 @@ impl HarnessShell {
+         std::mem::take(&mut *self.pending_navigations.borrow_mut())
+     }
+ 
+     fn toggle_files(&mut self, _: &ToggleFiles, _: &mut Window, cx: &mut Context<Self>) {
+         self.open_files_page();
++        self.sync_workspace_watch(cx);
+         cx.notify();
+     }
+ 
+     fn navigator_changed(&mut self, navigator: Entity<FilesNavigatorView>, cx: &mut Context<Self>) {
+         let (selected, query, expanded, excluded_paths, include_hidden, respect_gitignore) = {
+@@ -9607,10 +9808,11 @@ impl HarnessShell {
+         self.files_search_excluded_paths = excluded_paths;
+         self.files_search_include_hidden = include_hidden;
+         self.files_search_respect_gitignore = respect_gitignore;
+         if expanded != self.loaded_dirs {
+             self.loaded_dirs = expanded;
++            self.sync_workspace_watch(cx);
+             self.refresh_workspace(cx);
+         }
+         if query != self.files_query || search_preferences_changed {
+             self.files_query = query.clone();
+             if query.trim().is_empty() {
+@@ -9654,10 +9856,106 @@ impl HarnessShell {
+             }
+             cx.notify();
+         });
+     }
+ 
++    /// Own the workspace watch for the current backend and visible targets.
++    /// There is deliberately no polling fallback: the oracle reports
++    /// `watch-unsupported` while reads and manual reload stay available.
++    fn sync_workspace_watch(&mut self, cx: &mut Context<Self>) {
++        let Some(backend) = self.workspace.clone() else {
++            if self.workspace_watch.take().is_some() {
++                self.workspace_watch_generation = self.workspace_watch_generation.wrapping_add(1);
++            }
++            return;
++        };
++        let replace = self
++            .workspace_watch
++            .as_ref()
++            .is_none_or(|watch| !watch.same_backend(&backend));
++        if replace {
++            self.workspace_watch = None;
++            self.workspace_watch_generation = self.workspace_watch_generation.wrapping_add(1);
++            match WorkspaceFileWatch::start(backend.clone()) {
++                Ok((watch, events)) => {
++                    self.workspace_watch = Some(watch);
++                    let generation = self.workspace_watch_generation;
++                    cx.spawn(async move |this, cx| {
++                        let mut events = events;
++                        while events.recv().await.is_some() {
++                            let keep_watching = this
++                                .update(cx, |this, cx| {
++                                    if this.workspace_watch_generation != generation {
++                                        return false;
++                                    }
++                                    this.handle_workspace_watch_event(cx);
++                                    true
++                                })
++                                .unwrap_or(false);
++                            if !keep_watching {
++                                break;
++                            }
++                        }
++                    })
++                    .detach();
++                }
++                Err(error) => {
++                    self.workspace_error = Some(error);
++                    return;
++                }
++            }
++        }
++
++        let empty = BTreeSet::new();
++        let tree_enabled = self.files_open;
++        let expanded = if tree_enabled {
++            &self.loaded_dirs
++        } else {
++            &empty
++        };
++        let document = self.selected_file.clone();
++        let sync = self
++            .workspace_watch
++            .as_mut()
++            .map(|watch| watch.sync(tree_enabled, expanded, document.as_deref()));
++        match sync {
++            Some(Ok(true)) => {
++                self.workspace_status = Some(
++                    "Automatic workspace refresh is bounded to 256 watched targets; use Reload for omitted directories."
++                        .into(),
++                );
++            }
++            Some(Ok(false)) => {}
++            Some(Err(error)) => {
++                self.workspace_error = Some(format!("workspace watch unavailable: {error}"));
++            }
++            None => {}
++        }
++    }
++
++    fn handle_workspace_watch_event(&mut self, cx: &mut Context<Self>) {
++        let invalidation = self
++            .workspace_watch
++            .as_mut()
++            .map(|watch| watch.drain_invalidation());
++        let Some(invalidation) = invalidation else {
++            return;
++        };
++        if let Some(error) = invalidation.error {
++            self.workspace_error = Some(format!("workspace watch failed: {error}"));
++        }
++        // Target types can change across delete/recreate. Re-resolve before the
++        // next event batch, matching the oracle's stat-driven target semantics.
++        self.sync_workspace_watch(cx);
++        if invalidation.tree && self.files_open {
++            self.refresh_workspace(cx);
++        }
++        if invalidation.document {
++            self.poll_selected_document(cx);
++        }
++    }
++
+     fn refresh_workspace(&mut self, cx: &mut Context<Self>) {
+         let Some(backend) = self.workspace.clone() else {
+             return;
+         };
+         self.scan_generation = self.scan_generation.wrapping_add(1);
+@@ -9759,35 +10057,10 @@ impl HarnessShell {
+             });
+         })
+         .detach();
+     }
+ 
+-    /// Poll the real filesystem backend at desktop UI cadence. This preserves
+-    /// live-refresh behavior on platforms where the local capability does not
+-    /// expose an invalidation stream through the migrated units yet.
+-    fn start_workspace_polling(&mut self, cx: &mut Context<Self>) {
+-        cx.spawn(async move |this, cx| {
+-            loop {
+-                cx.background_executor().timer(Duration::from_secs(2)).await;
+-                let alive = this
+-                    .update(cx, |this, cx| {
+-                        if this.files_open {
+-                            this.refresh_workspace(cx);
+-                        }
+-                        if this.preview_tab.auto_refresh {
+-                            this.poll_selected_document(cx);
+-                        }
+-                    })
+-                    .is_ok();
+-                if !alive {
+-                    break;
+-                }
+-            }
+-        })
+-        .detach();
+-    }
+-
+     fn spawn_workspace_search(&mut self, query: String, cx: &mut Context<Self>) {
+         let Some(backend) = self.workspace.clone() else {
+             return;
+         };
+         self.search_generation = self.search_generation.wrapping_add(1);
+@@ -10017,10 +10290,11 @@ impl HarnessShell {
+     fn activate_document_path(&mut self, path: String, cx: &mut Context<Self>) {
+         if self.selected_file.as_deref() == Some(path.as_str()) {
+             return;
+         }
+         self.selected_file = Some(path.clone());
++        self.sync_workspace_watch(cx);
+         self.preview_zoom = ZoomPreference::default();
+         if let Some(workspace) = &self.workspace {
+             if let Ok(absolute) = workspace.absolute_child(&path) {
+                 *self.open_path_cell.borrow_mut() = Some(absolute.display().to_string());
+             }
+@@ -10326,10 +10600,11 @@ impl HarnessShell {
+                 self.workspace_error = None;
+                 if operation.kind == FileOperationKind::Delete
+                     && self.selected_file.as_deref() == Some(path.as_str())
+                 {
+                     self.selected_file = None;
++                    self.sync_workspace_watch(cx);
+                     *self.open_path_cell.borrow_mut() = self
+                         .workspace
+                         .as_ref()
+                         .map(|workspace| workspace.root().display().to_string());
+                     self.update_document_snapshot(cx);
+@@ -10964,10 +11239,11 @@ impl HarnessShell {
+                 self.workspace = None;
+                 self.workspace_error = None;
+             }
+         }
+         self.update_open_target(cx);
++        self.sync_workspace_watch(cx);
+         if self.workspace.is_some() {
+             self.refresh_workspace(cx);
+         }
+         cx.notify();
+     }
+@@ -16417,10 +16693,11 @@ impl HarnessShell {
+                         .bg(p.alias_bg_layer_1)
+                         .cursor_pointer()
+                         .hover(|style| style.bg(p.alias_interactive_bg_hover))
+                         .on_click(cx.listener(|this, _, _, cx| {
+                             this.open_files_page();
++                            this.sync_workspace_watch(cx);
+                             cx.notify();
+                         }))
+                         .child(
+                             div()
+                                 .flex_none()
+@@ -16705,14 +16982,10 @@ impl HarnessShell {
+             enum FileMenuAction {
+                 OpenInSidebar,
+                 OpenInFloat,
+                 OpenExternal,
+                 Reveal,
+-                NewFile,
+-                NewFolder,
+-                Rename,
+-                Delete,
+                 CopyPath,
+             }
+ 
+             let locale = cx.global::<Catalog>().locale();
+             let reveal_label = open_in_app_message(locale, "menu.finder");
+@@ -16748,16 +17021,10 @@ impl HarnessShell {
+                         open_in_app_message(locale, "menu.copyPath"),
+                         FileMenuAction::CopyPath,
+                     ),
+                 ]
+             };
+-            items.extend([
+-                (5, "New file".to_owned(), FileMenuAction::NewFile),
+-                (6, "New folder".to_owned(), FileMenuAction::NewFolder),
+-                (7, "Rename".to_owned(), FileMenuAction::Rename),
+-                (8, "Delete".to_owned(), FileMenuAction::Delete),
+-            ]);
+             let mut menu = div()
+                 .id("workspace-file-context-menu")
+                 .flex()
+                 .flex_col()
+                 .min_w(px(160.0))
+@@ -16808,42 +17075,10 @@ impl HarnessShell {
+                                         &menu_path,
+                                         OpenTargetOperation::Reveal,
+                                         cx,
+                                     );
+                                 }
+-                                FileMenuAction::NewFile | FileMenuAction::NewFolder => {
+-                                    let base = if directory {
+-                                        menu_path.clone()
+-                                    } else {
+-                                        menu_path
+-                                            .rsplit_once('/')
+-                                            .map(|(parent, _)| parent.to_string())
+-                                            .unwrap_or_default()
+-                                    };
+-                                    let kind = if matches!(action, FileMenuAction::NewFile) {
+-                                        FileOperationKind::NewFile
+-                                    } else {
+-                                        FileOperationKind::NewFolder
+-                                    };
+-                                    this.begin_file_operation_at(kind, base, window, cx);
+-                                }
+-                                FileMenuAction::Rename => {
+-                                    this.begin_file_operation_at(
+-                                        FileOperationKind::Rename,
+-                                        menu_path.clone(),
+-                                        window,
+-                                        cx,
+-                                    );
+-                                }
+-                                FileMenuAction::Delete => {
+-                                    this.begin_file_operation_at(
+-                                        FileOperationKind::Delete,
+-                                        menu_path.clone(),
+-                                        window,
+-                                        cx,
+-                                    );
+-                                }
+                                 FileMenuAction::CopyPath => {
+                                     if let Some(backend) = &this.workspace
+                                         && let Ok(path) = backend.absolute_child(&menu_path)
+                                     {
+                                         cx.write_to_clipboard(ClipboardItem::new_string(
+@@ -18444,98 +18679,25 @@ impl HarnessShell {
+                 .text_size(px(11.0))
+                 .line_height(px(16.0))
+                 .cursor_pointer()
+                 .child(label)
+         };
+-        let selected = self.selected_file.is_some();
+         let toolbar = div()
+             .flex()
+             .flex_wrap()
+             .gap(px(4.0))
+             .px(px(8.0))
+             .pb(px(6.0))
+-            .child(
+-                action_button("workspace-new-file", "New file", true).on_click(cx.listener(
+-                    |this, _, window, cx| {
+-                        this.begin_file_operation(FileOperationKind::NewFile, window, cx)
+-                    },
+-                )),
+-            )
+-            .child(
+-                action_button("workspace-new-folder", "New folder", true).on_click(cx.listener(
+-                    |this, _, window, cx| {
+-                        this.begin_file_operation(FileOperationKind::NewFolder, window, cx)
+-                    },
+-                )),
+-            )
+-            .child(
+-                action_button("workspace-rename", "Rename", selected).on_click(cx.listener(
+-                    |this, _, window, cx| {
+-                        this.begin_file_operation(FileOperationKind::Rename, window, cx)
+-                    },
+-                )),
+-            )
+-            .child(
+-                action_button("workspace-delete", "Delete", selected).on_click(cx.listener(
+-                    |this, _, window, cx| {
+-                        this.begin_file_operation(FileOperationKind::Delete, window, cx)
+-                    },
+-                )),
+-            )
+             .child(
+                 action_button("workspace-refresh", "Refresh", true)
+                     .on_click(cx.listener(|this, _, _, cx| this.refresh_workspace(cx))),
+             )
+             .child(
+                 action_button("workspace-reveal", "Reveal", true).on_click(cx.listener(
+                     |this, _, _, cx| this.spawn_open_selected(OpenTargetOperation::Reveal, cx),
+                 )),
+             );
+-        let operation_editor = self.operation.as_ref().map(|operation| {
+-            let kind = match operation.kind {
+-                FileOperationKind::NewFile => "New file",
+-                FileOperationKind::NewFolder => "New folder",
+-                FileOperationKind::Rename => "Rename",
+-                FileOperationKind::Delete => "Delete (Enter confirms)",
+-            };
+-            div()
+-                .flex()
+-                .items_center()
+-                .gap(px(6.0))
+-                .mx(px(8.0))
+-                .mb(px(6.0))
+-                .px(px(7.0))
+-                .py(px(5.0))
+-                .rounded(px(radius::SM))
+-                .bg(p.specific_input_major)
+-                .track_focus(&self.operation_focus)
+-                .on_key_down(cx.listener(Self::file_operation_key))
+-                .on_mouse_down(
+-                    MouseButton::Left,
+-                    cx.listener(|this, _, window, _| {
+-                        window.focus(&this.operation_focus);
+-                    }),
+-                )
+-                .child(
+-                    div()
+-                        .text_size(px(11.0))
+-                        .text_color(p.alias_label_secondary)
+-                        .child(kind),
+-                )
+-                .child(
+-                    div()
+-                        .flex_1()
+-                        .min_w_0()
+-                        .text_size(px(12.0))
+-                        .text_color(p.alias_label_primary)
+-                        .child(if operation.draft.is_empty() {
+-                            SharedString::from("type name/path")
+-                        } else {
+-                            SharedString::from(operation.draft.clone())
+-                        }),
+-                )
+-        });
+         let status = self
+             .workspace_error
+             .as_ref()
+             .map(|message| (message.clone(), p.alias_state_warn_label))
+             .or_else(|| {
+@@ -18575,16 +18737,10 @@ impl HarnessShell {
+             .w(px(width))
+             .h_full()
+             .border_l_1()
+             .border_color(p.alias_border_l2)
+             .bg(p.alias_bg_layer_1)
+-            .drag_over::<ExternalPaths>(move |style, _, _, _| {
+-                style.bg(p.alias_state_business_tertiary)
+-            })
+-            .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
+-                this.import_external_paths(paths.paths(), cx)
+-            }))
+             .child(
+                 div()
+                     .flex()
+                     .items_center()
+                     .justify_between()
+@@ -18609,16 +18765,16 @@ impl HarnessShell {
+                             .px(px(5.0))
+                             .text_color(p.alias_label_secondary)
+                             .child("×")
+                             .on_click(cx.listener(|this, _, _, cx| {
+                                 this.files_open = false;
++                                this.sync_workspace_watch(cx);
+                                 cx.notify();
+                             })),
+                     ),
+             )
+             .child(toolbar)
+-            .children(operation_editor)
+             .children(status)
+             .child(navigator)
+             .child(open_row)
+             .child(preview)
+             .child(
+@@ -18629,11 +18785,11 @@ impl HarnessShell {
+                     .text_size(px(10.0))
+                     .text_color(p.alias_label_tertiary)
+                     .child(if self.workspace_truncated {
+                         "Listing/search truncated; narrow the query."
+                     } else {
+-                        "Drop files here to import them."
++                        ""
+                     }),
+             )
+     }
+ 
+     fn composer_attachment_slot(
+@@ -20408,20 +20564,81 @@ impl HarnessShell {
+                 id: ENVIRONMENT_SECTION_ID.to_owned(),
+                 label: panel_copy.section_environment.to_owned(),
+                 order: 0,
+             };
+             let row = native_session_project_row(&path, cx);
++            let mut sections = vec![
++                dsh_client_ui_session_panel::units::u126b::SessionPanelSectionView {
++                    entry,
++                    actions: None,
++                    body: Some(row),
++                },
++            ];
++            if let Some(list) = self
++                .runtime
++                .read(cx)
++                .sessions
++                .as_ref()
++                .map(|sessions| sessions.list_snapshot())
++            {
++                let (catalogs, summaries) = native_subagent_catalogs_and_summaries(&list);
++                let shell = cx.entity().downgrade();
++                let open_child: dsh_client_ui_subagent::units::u156a::AddressAction =
++                    Rc::new(move |address, _, app| {
++                        let child = api::SessionId::from(address.child_session_id.clone());
++                        if let Some(entity) = shell.upgrade() {
++                            let _ = entity.update(app, |this, cx| {
++                                this.open_session_or_archived_notice(child.as_str(), cx);
++                            });
++                        }
++                    });
++                let actions = CatalogActions {
++                    open_child: open_child.clone(),
++                    open_child_aside: open_child,
++                    prepare_level: Rc::new(|_, _, _| {}),
++                    on_opened: Rc::new(|_, _| {}),
++                };
++                let section = match self.session_panel_subagents.as_ref() {
++                    Some((mounted_session, section)) if *mounted_session == session_key => {
++                        section.clone()
++                    }
++                    _ => {
++                        let section = cx.new(|cx| {
++                            SubagentsSectionView::new(
++                                session_key.clone(),
++                                SubagentCopy::new(cx.global::<Catalog>().locale()),
++                                actions,
++                                None,
++                                cx,
++                            )
++                        });
++                        self.session_panel_subagents = Some((session_key.clone(), section.clone()));
++                        section
++                    }
++                };
++                section.update(cx, |section, cx| {
++                    section.set_data(catalogs, summaries, cx);
++                    section.set_reduced_motion(false, cx);
++                });
++                sections.push(
++                    dsh_client_ui_session_panel::units::u126b::SessionPanelSectionView {
++                        entry: SessionPanelSectionEntry {
++                            id: "subagents".to_owned(),
++                            label: SubagentCopy::new(cx.global::<Catalog>().locale())
++                                .t("section.title")
++                                .to_string(),
++                            order: 10,
++                        },
++                        actions: None,
++                        body: Some(section.into_any_element()),
++                    },
++                );
++            }
+             session_panel(
+                 dsh_client_ui_session_panel::units::u126b::SessionPanelRenderInput {
+                     presentation: panel_presentation,
+-                    sections: vec![
+-                        dsh_client_ui_session_panel::units::u126b::SessionPanelSectionView {
+-                            entry,
+-                            actions: None,
+-                            body: Some(row),
+-                        },
+-                    ],
++                    sections,
+                     aside_gutter: 360.0,
+                     aside_width: 360.0,
+                     end_reserve_max: 348.0,
+                     viewport_height: 800.0,
+                     composer_height: 120.0,
+diff --git a/rust/crates/client/ui-attachment/Cargo.toml b/rust/crates/client/ui-attachment/Cargo.toml
+index b4221646a..59577cae5 100644
+--- a/rust/crates/client/ui-attachment/Cargo.toml
++++ b/rust/crates/client/ui-attachment/Cargo.toml
+@@ -3,8 +3,39 @@ name = "dsh-client-ui-attachment"
+ version = "0.0.0"
+ edition = "2024"
+ license = "MIT"
+ publish = false
+ 
+-[dependencies]
++[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+ dsh-prelude = { path = "../../prelude" }
+ dsh-ui-prelude = { path = "../../ui-prelude" }
++
++[target.'cfg(target_arch = "wasm32")'.dependencies]
++js-sys = "0.3"
++leptos = { workspace = true }
++wasm-bindgen = { workspace = true }
++web-sys = { workspace = true, features = [
++  "AddEventListenerOptions",
++  "DataTransfer",
++  "DataTransferItem",
++  "DataTransferItemList",
++  "Document",
++  "DragEvent",
++  "Element",
++  "Event",
++  "EventTarget",
++  "File",
++  "FileList",
++  "FileSystemEntry",
++  "FocusEvent",
++  "PointerEvent",
++  "DomRect",
++  "HtmlElement",
++  "KeyboardEvent",
++  "MediaQueryList",
++  "MouseEvent",
++  "ResizeObserver",
++  "ScrollBehavior",
++  "ScrollToOptions",
++  "WheelEvent",
++  "Window",
++] }
+diff --git a/rust/crates/client/ui-attachment/src/browser.rs b/rust/crates/client/ui-attachment/src/browser.rs
+new file mode 100644
+index 000000000..04d06fbfb
+--- /dev/null
++++ b/rust/crates/client/ui-attachment/src/browser.rs
+@@ -0,0 +1,1181 @@
++//! Leptos browser presentation for the attachment surface.
++//!
++//! The components in this module are the browser render layer of the same
++//! oracle contract implemented natively in `units/u146a`: composer file cards,
++//! image chips with determinate/indeterminate upload progress, retry/refusal
++//! affordances, document drag state, rail overflow controls, and original-image
++//! preview. Inputs are already-localized projections; host integration owns the
++//! upload service and attachment collection.
++
++use std::cell::Cell;
++use std::rc::Rc;
++use std::time::Duration;
++
++use leptos::leptos_dom::helpers::{
++    TimeoutHandle, request_animation_frame, set_timeout_with_handle,
++};
++use leptos::portal::Portal;
++use leptos::prelude::*;
++use wasm_bindgen::JsCast;
++use wasm_bindgen::closure::Closure;
++use web_sys::{DragEvent, Element, WheelEvent};
++
++mod artwork {
++    include!("units/u146a/artwork.rs");
++}
++
++use crate::browser_model::{
++    BrowserAnchorRect, BrowserAttachmentCopy, BrowserAttachmentKind, BrowserCardState,
++    BrowserComposerAttachment, BrowserImageVariant, BrowserMessageImage, BrowserTooltipPlacement,
++    BrowserTooltipSide, FILE_DRAG_TOKEN_TYPE, browser_image_variant, place_browser_tooltip,
++    progress_width_percent, project_composer_attachment, project_message_image,
++};
++
++pub const ATTACHMENT_BROWSER_CSS: &str = r#"
++.dsh-att-rail-root{position:relative;min-width:0}
++.dsh-att-rail{display:flex;align-items:stretch;gap:10px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2);--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2)}
++.dsh-att-rail::-webkit-scrollbar{display:none}
++.dsh-att-item-wrap{flex:none;height:64px}
++.dsh-att-arrow{position:absolute;top:50%;z-index:2;display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;--dsw-elevation-stroke-color:var(--dsw-alias-border-l2-darkmode-thin);border-radius:999px;corner-shape:round;background:var(--dsw-specific-input-major);color:var(--dsw-alias-label-secondary);box-shadow:var(--dsw-elevation-panel);cursor:pointer;transform:translateY(-50%)}
++@media (hover:hover){.dsh-att-arrow:hover{background:var(--dsw-alias-interactive-bg-hover-solid)}}
++.dsh-att-arrow-left{left:4px}.dsh-att-arrow-right{right:4px}
++.dsh-att-composer-rail{min-width:0;padding:2px 10px 0;margin-bottom:-6px}
++.dsh-att-file-card{position:relative;display:inline-flex;align-items:center;gap:10px;width:240px;height:64px;padding:0 12px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-lg);background:var(--dsw-specific-input-major,transparent);box-sizing:border-box;text-align:left}
++.dsh-att-file-card[data-state=error]{border-color:var(--dsw-alias-state-error-primary)}
++.dsh-att-file-icon{display:inline-flex;flex:none;align-items:center;justify-content:center;width:28px;height:28px}
++.dsh-att-file-icon-code{color:var(--dsw-static-deepseek-500)}
++.dsh-att-file-icon-excel{color:var(--dsw-static-green-500)}
++.dsh-att-file-icon-html,.dsh-att-file-icon-markdown{color:var(--dsw-static-deepseek-500)}
++.dsh-att-file-icon-image,.dsh-att-file-icon-video{color:rgb(139 118 246)}
++.dsh-att-file-icon-other{color:var(--dsw-static-neutral-bluish-300)}
++.dsh-att-file-icon-pdf{color:var(--dsw-static-red-600)}
++.dsh-att-file-icon-ppt{color:var(--dsw-static-amber-500)}
++.dsh-att-file-icon-word{color:var(--dsw-static-deepseek-450)}
++.dsh-att-spinner{width:20px;height:20px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;corner-shape:round;animation:dsh-att-spin .8s linear infinite;box-sizing:border-box}
++@keyframes dsh-att-spin{to{transform:rotate(360deg)}}
++.dsh-att-file-body{display:flex;flex:1;flex-direction:column;min-width:0;padding:8px 0}
++.dsh-att-retry-body{padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
++.dsh-att-file-name{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--dsw-alias-label-primary);font-size:14px;font-weight:500;line-height:22px}
++.dsh-att-file-meta{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:15px}
++.dsh-att-file-meta-error{color:var(--dsw-alias-state-error-primary)}
++.dsh-att-remove{position:absolute;top:6px;right:6px;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;border:none;border-radius:50%;corner-shape:round;background:var(--dsw-alias-button-contrast-fill);color:var(--dsw-alias-label-primary-inverted);opacity:0;cursor:pointer;transition:opacity .2s ease-in-out}
++.dsh-att-image-item .dsh-att-remove{top:4px;right:4px;z-index:1;display:grid}
++.dsh-att-remove:focus-visible{opacity:1}
++@media (hover:hover){.dsh-att-file-card:hover .dsh-att-remove,.dsh-att-image-item:hover .dsh-att-remove{opacity:1}}
++@media (hover:none),(pointer:coarse){.dsh-att-remove{opacity:1}}
++@media (prefers-reduced-motion:reduce){.dsh-att-remove{transition:none}.dsh-att-progress-bar{animation:none}.dsh-att-loading-icon{animation:none}}
++.dsh-att-file-card:focus-within .dsh-att-file-name{padding-right:18px}
++@media (hover:hover){.dsh-att-file-card:hover .dsh-att-file-name{padding-right:18px}}
++.dsh-att-remove-error{background:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-label-on-color);opacity:1}
++.dsh-att-progress-track{position:absolute;right:12px;bottom:5px;left:12px;overflow:hidden;height:2px;border-radius:1px;background:var(--dsw-specific-file-upload-track)}
++.dsh-att-image-item .dsh-att-progress-track{right:8px;bottom:6px;left:8px;pointer-events:none}
++.dsh-att-progress-bar{display:block;width:35%;height:100%;border-radius:inherit;background:var(--dsw-alias-brand-primary);animation:dsh-att-progress 1.2s ease-in-out infinite alternate}
++.dsh-att-progress-bar[data-determinate]{animation:none}
++@keyframes dsh-att-progress{from{transform:translateX(-70%)}to{transform:translateX(220%)}}
++.dsh-att-image-item{position:relative;width:64px;height:64px}
++.dsh-att-thumbnail{width:64px;height:64px;padding:0;overflow:hidden;border:.5px solid var(--dsw-alias-border-l2-darkmode-thin);border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-interactive-bg-hover);cursor:zoom-in}
++.dsh-att-thumbnail img{display:block;width:100%;height:100%;object-fit:cover}
++.dsh-att-thumbnail-failed{border-color:var(--dsw-alias-state-error-primary);cursor:pointer}
++.dsh-att-thumbnail-failed img{opacity:.4}
++.dsh-att-thumbnail-refused{cursor:default}
++.dsh-att-failure-glyph{position:absolute;inset:0;display:grid;place-items:center;color:var(--dsw-alias-state-error-primary);}
++.dsh-att-tooltip-bubble{display:inline-flex;align-items:safe center;gap:8px;position:fixed;z-index:1100;width:max-content;box-sizing:border-box;max-width:min(50vw,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;padding:3px 7px;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-tooltip-bg);color:var(--dsw-alias-tooltip-label);font-size:13px;line-height:20px;white-space:pre-line;overflow-wrap:break-word;pointer-events:none;animation:dsh-att-tooltip-in 150ms var(--ds-ease-in-out,ease-in-out)}
++.dsh-att-tooltip-bubble[data-pinned]{pointer-events:auto}
++.dsh-att-tooltip-bubble[data-side=right],.dsh-att-tooltip-bubble[data-side=left]{transform:translateY(-50%)}
++.dsh-att-tooltip-bubble[data-side=bottom]{transform:translateX(-50%)}
++.dsh-att-tooltip-bubble[data-side=top]{transform:translate(-50%,-100%)}
++@keyframes dsh-att-tooltip-in{from{opacity:0}}
++@media (prefers-reduced-motion:reduce){.dsh-att-tooltip-bubble{animation:none}}
++.dsh-att-drop-mask{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;pointer-events:none;background-color:var(--dsw-alias-bg-mask-drop);backdrop-filter:blur(10px);animation:dsh-att-fade-in 160ms ease-out}
++@keyframes dsh-att-fade-in{from{opacity:0}to{opacity:1}}
++@media (prefers-reduced-motion:reduce){.dsh-att-drop-mask{animation:none}}
++.dsh-att-drop-wrap{display:flex;flex-direction:column;align-items:center;margin-top:-3%;padding:0 40px;color:var(--dsw-alias-label-primary);text-align:center}
++.dsh-att-drop-illustration{width:115px;height:84px}
++.dsh-att-drop-title{margin-top:16px;font:var(--dsw-font-l-20)}
++.dsh-att-drop-desc{margin-top:16px;font:var(--dsw-font-s-14);color:var(--dsw-alias-label-tertiary);white-space:pre-wrap}
++.dsh-att-gallery{display:flex;flex-wrap:wrap;gap:10px;max-width:100%}
++.dsh-att-gallery[data-align=end]{justify-content:flex-end;align-self:flex-end}
++.dsh-att-gallery[data-align=start]{justify-content:flex-start;align-self:flex-start}
++.dsh-att-message-frame{display:grid;flex:0 0 auto;place-items:center;min-width:44px;min-height:44px;padding:0;overflow:hidden;border:.5px solid var(--dsw-alias-border-l2-darkmode-thin);border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-interactive-bg-hover);cursor:zoom-in}
++.dsh-att-message-frame[data-variant=tile]{width:64px;height:64px;min-width:64px;min-height:64px}
++.dsh-att-message-frame img{display:block;width:100%;height:100%;object-fit:cover}
++.dsh-att-message-loading,.dsh-att-message-error{color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}
++.dsh-att-message-error{max-width:240px;padding:10px 12px;border:.5px solid var(--dsw-alias-border-l2-darkmode-thin);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-interactive-bg-hover-danger);cursor:pointer}
++.dsh-att-message-error[data-variant=tile]{width:64px;height:64px;padding:4px;overflow:hidden;border-radius:var(--dsw-radius-xl)}
++.dsh-att-message-frame[data-variant=thumbnail],.dsh-att-message-error[data-variant=thumbnail]{box-sizing:border-box;display:grid;place-items:center;width:48px;height:48px;min-width:48px;min-height:48px;padding:2px;overflow:hidden;border-radius:var(--dsw-radius-lg)}
++.dsh-att-message-frame[data-variant=thumbnail] img{object-fit:contain}
++.dsh-att-loading-icon{animation:dsh-att-spin .9s linear infinite}
++.dsh-att-message-frame:focus-visible,.dsh-att-message-error:focus-visible,.dsh-att-file-card:focus-visible,.dsh-att-thumbnail:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}
++.dsh-att-lightbox-backdrop{position:fixed;inset:0;z-index:1000}
++.dsh-att-lightbox-stage{position:absolute;inset:var(--dsh-frame-chrome-top,0px) 0 0;display:flex;align-items:center;justify-content:center;padding:40px}
++.dsh-att-lightbox-mask{position:absolute;inset:0;background:var(--dsw-alias-bg-mask-1);backdrop-filter:var(--dsw-mask-blur)}
++.dsh-att-lightbox-image{position:relative;max-width:min(100%,1600px);max-height:100%;object-fit:contain;border-radius:var(--dsw-radius-lg);background:var(--dsw-specific-input-major);border:0;box-shadow:var(--dsw-elevation-prominent)}
++.dsh-att-lightbox-close{position:absolute;top:20px;right:20px;z-index:1;display:grid;place-items:center;width:36px;height:36px;border:.5px solid var(--dsw-alias-border-l2-darkmode-thin);border-radius:999px;corner-shape:round;background:var(--dsw-specific-input-major);color:var(--dsw-alias-label-primary);cursor:pointer}
++.dsh-att-lightbox-close:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:3px}
++"#;
++
++#[component]
++pub fn AttachmentBrowserStyles() -> impl IntoView {
++    view! { <style>{ATTACHMENT_BROWSER_CSS}</style> }
++}
++
++fn product_icon(kind: &'static str, size: u32) -> impl IntoView {
++    match kind {
++        "close-fill" => view! { <svg width=size height=size viewBox="1 1 14 14" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M3.5 3.5L12.5 12.5" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M12.5 3.5L3.5 12.5" stroke="currentColor"></path></svg> }.into_any(),
++        "close-outline" => view! { <svg width=size height=size viewBox="1 1 14 14" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M3.5 3.5L12.5 12.5" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M12.5 3.5L3.5 12.5" stroke="currentColor"></path></svg> }.into_any(),
++        "refresh-outline" => view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M14.5001 8C14.5 9.28552 14.1188 10.5422 13.4045 11.611C12.6903 12.6799 11.6752 13.5129 10.4875 14.0049C9.29982 14.4968 7.99295 14.6255 6.73212 14.3747C5.4713 14.124 4.31314 13.505 3.4041 12.596C2.49514 11.687 1.87614 10.5288 1.62537 9.26798C1.37459 8.00716 1.50331 6.70028 1.99525 5.51261C2.48719 4.32494 3.32025 3.30981 4.3891 2.59557C5.45795 1.88134 6.71458 1.50008 8.0001 1.5C9.9001 1.5 11.7001 2.3 13.0001 3.6L14.5001 5.1" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M14.4999 1.5V5.1H10.8999" stroke="currentColor"></path></svg> }.into_any(),
++        "warning-outline" => view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M8 14.5C11.5899 14.5 14.5 11.5899 14.5 8C14.5 4.41015 11.5899 1.5 8 1.5C4.41015 1.5 1.5 4.41015 1.5 8C1.5 11.5899 4.41015 14.5 8 14.5Z" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M8 4.29199V9.79199" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M8 10.708V11.708" stroke="currentColor"></path></svg> }.into_any(),
++        "loading-outline" => view! { <svg class="dsh-att-loading-icon" width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M12.596 12.596C11.687 13.5049 10.5288 14.1239 9.26798 14.3747C8.00716 14.6255 6.70028 14.4968 5.51261 14.0048C4.32494 13.5129 3.30981 12.6798 2.59557 11.611C1.88134 10.5421 1.50008 9.2855 1.5 7.99998C1.50008 6.71446 1.88134 5.45783 2.59557 4.38898C3.30981 3.32013 4.32494 2.48707 5.51261 1.99513C6.70028 1.50319 8.00716 1.37447 9.26798 1.62524C10.5288 1.87602 11.687 2.49502 12.596 3.40398" stroke="currentColor"></path></svg> }.into_any(),
++        "chevron-left-outline" => view! { <svg width=size height=size viewBox="1 1 14 14" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M10 4L6.70711 7.29289C6.31658 7.68342 6.31658 8.31658 6.70711 8.70711L10 12" stroke="currentColor"></path></svg> }.into_any(),
++        _ => view! { <svg width=size height=size viewBox="1 1 14 14" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M6 4L9.29289 7.29289C9.68342 7.68342 9.68342 8.31658 9.29289 8.70711L6 12" stroke="currentColor"></path></svg> }.into_any(),
++    }
++}
++
++const FILE_BODY: &str = "M8.48924 28H19.5108C21.6479 28 22.7165 28 23.5594 27.6509C24.6833 27.1853 25.5762 26.2924 26.0417 25.1685C26.3909 24.3256 26.3909 23.257 26.3909 21.1199V8.79443C26.3909 8.32877 26.3909 8.09593 26.3471 7.87507C26.2887 7.58058 26.173 7.30042 26.0067 7.05048C25.882 6.86303 25.7177 6.69799 25.3893 6.36792L20.0611 1.01354C19.7304 0.681235 19.5651 0.515081 19.3769 0.38885C19.126 0.220541 18.8443 0.103463 18.5481 0.0443412C18.3259 0 18.0915 0 17.6226 0H8.48924C6.35209 0 5.28351 0 4.4406 0.349145C3.31672 0.814671 2.4238 1.70759 1.95828 2.83147C1.60913 3.67438 1.60913 4.74296 1.60913 6.88011V21.1199C1.60913 23.257 1.60913 24.3256 1.95828 25.1685C2.4238 26.2924 3.31672 27.1853 4.4406 27.6509C5.28351 28 6.35209 28 8.48924 28Z";
++const FILE_FOLD: &str = "M26.3909 7.37445L19.0525 0V3.77445C19.0525 4.89271 19.0525 5.45184 19.2352 5.89289C19.4788 6.48096 19.946 6.94818 20.5341 7.19176C20.9751 7.37445 21.5342 7.37445 22.6525 7.37445H26.3909Z";
++
++fn file_type_kind(name: &str) -> &'static str {
++    let lower = name
++        .rsplit(['/', '\\'])
++        .next()
++        .unwrap_or(name)
++        .to_ascii_lowercase();
++    if matches!(lower.as_str(), "changelog" | "contributing" | "readme") {
++        return "markdown";
++    }
++    let extension = lower
++        .rsplit_once('.')
++        .map_or("", |(_, extension)| extension);
++    match extension {
++        "csv" | "tsv" | "xls" | "xlsx" | "xlsm" | "xlsb" | "xlt" | "xltx" | "xltm" | "ods"
++        | "ots" | "fods" | "numbers" => "excel",
++        "html" | "htm" => "html",
++        "png" | "jpg" | "jpeg" | "gif" | "svg" | "webp" | "avif" | "bmp" | "ico" | "tif"
++        | "tiff" | "heic" | "heif" => "image",
++        "md" | "mdx" | "markdown" => "markdown",
++        "pdf" => "pdf",
++        "ppt" | "pptx" | "key" => "ppt",
++        "mp4" | "mov" | "m4v" | "webm" | "mkv" | "avi" | "mpg" | "mpeg" => "video",
++        "doc" | "docx" | "rtf" | "odt" | "pages" => "word",
++        "scss" | "sass" | "less" | "vue" | "svelte" | "astro" | "bat" | "cmd" => "code",
++        _ => "other",
++    }
++}
++
++fn file_type_icon(name: &str) -> impl IntoView {
++    let kind = file_type_kind(name);
++    let class = format!("dsh-att-file-kind dsh-att-file-icon-{kind}");
++    let mark = match kind {
++        "excel" => view! { <path d="M14 11.5H11.4C10.5599 11.5 10.1399 11.5 9.81901 11.6635C9.53677 11.8073 9.3073 12.0368 9.16349 12.319C9 12.6399 9 13.0599 9 13.9V16.5M14 11.5H16.6C17.4401 11.5 17.8601 11.5 18.181 11.6635C18.4632 11.8073 18.6927 12.0368 18.8365 12.319C19 12.6399 19 13.0599 19 13.9V16.5M14 11.5V21.5M14 21.5H16.6C17.4401 21.5 17.8601 21.5 18.181 21.3365C18.4632 21.1927 18.6927 20.9632 18.8365 20.681C19 20.3601 19 19.9401 19 19.1V16.5M14 21.5H11.4C10.5599 21.5 10.1399 21.5 9.81901 21.3365C9.53677 21.1927 9.3073 20.9632 9.16349 20.681C9 20.3601 9 19.9401 9 19.1V16.5M19 16.5H9" stroke="currentColor" stroke-width="1.2"></path> }.into_any(),
++        "code" => view! { <><path d="M10.0053 13.126L7.0236 16.3788C6.96052 16.4476 6.96052 16.5532 7.0236 16.622L10.0053 19.8748" stroke="currentColor" stroke-width="1.35"></path><path d="M17.9941 13.126L20.9759 16.3788C21.039 16.4476 21.039 16.5532 20.9759 16.622L17.9941 19.8748" stroke="currentColor" stroke-width="1.35"></path><path d="M15.2652 12.957L12.7344 20.0433" stroke="currentColor" stroke-width="1.35"></path></> }.into_any(),
++        "image" => view! { <><path d="M10.4212 15.9204C10.5756 15.6558 10.9579 15.6558 11.1123 15.9204L13.6493 20.2696C13.8048 20.5362 13.6125 20.8711 13.3037 20.8711H8.22974C7.92102 20.8711 7.72868 20.5362 7.88423 20.2696L10.4212 15.9204Z" fill="currentColor"></path><path d="M15.4981 13.186C15.6505 12.9117 16.0451 12.9117 16.1975 13.186L20.1368 20.2769C20.2849 20.5435 20.0922 20.8711 19.7872 20.8711H11.9084C11.6034 20.8711 11.4107 20.5435 11.5588 20.2769L15.4981 13.186Z" fill="currentColor"></path><path d="M11.8603 11.3997C11.8603 12.286 11.1418 13.0045 10.2555 13.0045C9.36924 13.0045 8.65076 12.286 8.65076 11.3997C8.65076 10.5134 9.36924 9.79492 10.2555 9.79492C11.1418 9.79492 11.8603 10.5134 11.8603 11.3997Z" fill="currentColor"></path></> }.into_any(),
++        "video" => view! { <path d="M17.5 14.634C18.1667 15.0189 18.1667 15.9811 17.5 16.366L11.5 19.8301C10.8333 20.215 10 19.7339 10 18.9641L10 12.0359C10 11.2661 10.8333 10.785 11.5 11.1699L17.5 14.634Z" fill="currentColor"></path> }.into_any(),
++        "pdf" => view! { <path d="M6.80616 19.5V14.6H9.04616C9.49416 14.6 9.87916 14.6723 10.2012 14.817C10.5278 14.9617 10.7798 15.1717 10.9572 15.447C11.1345 15.7177 11.2232 16.0397 11.2232 16.413C11.2232 16.7817 11.1345 17.1013 10.9572 17.372C10.7798 17.6427 10.5278 17.8527 10.2012 18.002C9.87916 18.1467 9.49416 18.219 9.04616 18.219H7.57616L8.19216 17.617V19.5H6.80616ZM8.19216 17.764L7.57616 17.127H8.96216C9.2515 17.127 9.46616 17.064 9.60616 16.938C9.75083 16.812 9.82316 16.637 9.82316 16.413C9.82316 16.1843 9.75083 16.007 9.60616 15.881C9.46616 15.755 9.2515 15.692 8.96216 15.692H7.57616L8.19216 15.055V17.764ZM11.8989 19.5V14.6H14.2159C14.7573 14.6 15.2333 14.7003 15.6439 14.901C16.0546 15.1017 16.3743 15.384 16.6029 15.748C16.8363 16.112 16.9529 16.546 16.9529 17.05C16.9529 17.5493 16.8363 17.9833 16.6029 18.352C16.3743 18.716 16.0546 18.9983 15.6439 19.199C15.2333 19.3997 14.7573 19.5 14.2159 19.5H11.8989ZM13.2849 18.394H14.1599C14.4399 18.394 14.6826 18.3427 14.8879 18.24C15.0979 18.1327 15.2613 17.9787 15.3779 17.778C15.4946 17.5727 15.5529 17.33 15.5529 17.05C15.5529 16.7653 15.4946 16.5227 15.3779 16.322C15.2613 16.1213 15.0979 15.9697 14.8879 15.867C14.6826 15.7597 14.4399 15.706 14.1599 15.706H13.2849V18.394ZM17.6821 19.5V14.6H21.5251V15.671H19.0681V19.5H17.6821ZM18.9701 17.82V16.749H21.2311V17.82H18.9701Z" fill="currentColor"></path> }.into_any(),
++        "ppt" => view! { <path d="M11.0132 20.5V13.5H14.2132C14.8532 13.5 15.4032 13.6033 15.8632 13.81C16.3299 14.0167 16.6899 14.3167 16.9432 14.71C17.1966 15.0967 17.3232 15.5567 17.3232 16.09C17.3232 16.6167 17.1966 17.0733 16.9432 17.46C16.6899 17.8467 16.3299 18.1467 15.8632 18.36C15.4032 18.5667 14.8532 18.67 14.2132 18.67H12.1132L12.9932 17.81V20.5H11.0132ZM12.9932 18.02L12.1132 17.11H14.0932C14.5066 17.11 14.8132 17.02 15.0132 16.84C15.2199 16.66 15.3232 16.41 15.3232 16.09C15.3232 15.7633 15.2199 15.51 15.0132 15.33C14.8132 15.15 14.5066 15.06 14.0932 15.06H12.1132L12.9932 14.15V18.02Z" fill="currentColor"></path> }.into_any(),
++        "word" => view! { <path d="M10.5118 20.5L8.24179 13.5H10.2818L12.1918 19.56H11.1618L13.1718 13.5H14.9918L16.8918 19.56H15.9018L17.8718 13.5H19.7618L17.4918 20.5H15.3718L13.7518 15.35H14.3218L12.6318 20.5H10.5118Z" fill="currentColor"></path> }.into_any(),
++        "html" => view! { <path fill-rule="evenodd" clip-rule="evenodd" d="M13.9994 9.68298C17.212 9.68298 19.8167 12.2872 19.8168 15.4997C19.8168 18.7123 17.2121 21.3171 13.9994 21.3171C10.7869 21.3169 8.18274 18.7122 8.18274 15.4997C8.1829 12.2873 10.787 9.68315 13.9994 9.68298ZM9.26213 16.0247C9.47025 17.9241 10.7936 19.4876 12.5639 20.0463C12.42 19.7977 12.2952 19.5152 12.1879 19.2116C11.885 18.3541 11.693 17.2434 11.6424 16.0247H9.26213ZM16.3565 16.0247C16.3059 17.2434 16.1145 18.3542 15.8116 19.2116C15.7044 19.5151 15.5788 19.7971 15.435 20.0456C17.2054 19.487 18.5293 17.9242 18.7374 16.0247H16.3565ZM12.6938 16.0247C12.7439 17.1459 12.9212 18.1334 13.1784 18.8616C13.332 19.2962 13.503 19.61 13.6686 19.805C13.834 19.9996 13.9473 20.0256 13.9994 20.0258C14.0514 20.0258 14.1651 20.0002 14.331 19.805C14.4966 19.61 14.6676 19.2962 14.8211 18.8616C15.0784 18.1334 15.2557 17.1459 15.3058 16.0247H12.6938ZM13.9994 10.733C13.9473 10.7331 13.834 10.7598 13.6686 10.9545C13.503 11.1494 13.3319 11.4633 13.1784 11.8978C12.903 12.6777 12.7188 13.7545 12.6849 14.9747H15.3147C15.2808 13.7545 15.0966 12.6777 14.8211 11.8978C14.6676 11.4633 14.4965 11.1494 14.331 10.9545C14.1651 10.7593 14.0514 10.733 13.9994 10.733ZM15.5888 11.0051C15.6701 11.1756 15.7444 11.3576 15.8116 11.5478C16.1343 12.4613 16.3308 13.6619 16.3647 14.9747H18.7374C18.5352 13.1307 17.2817 11.6036 15.5888 11.0051ZM12.4101 11.0051C10.7174 11.6037 9.46428 13.1308 9.26213 14.9747H11.6349C11.6688 13.6619 11.8652 12.4613 12.1879 11.5478C12.2551 11.3577 12.3288 11.1756 12.4101 11.0051Z" fill="currentColor"></path> }.into_any(),
++        "markdown" => view! { <path d="M8.7588 19.5V14.6H9.8998L11.9298 17.932H11.3278L13.3018 14.6H14.4428L14.4568 19.5H13.1828L13.1688 16.539H13.3858L11.9088 19.017H11.2928L9.7738 16.539H10.0398V19.5H8.7588ZM15.4375 19.5V14.6H17.7545C18.2958 14.6 18.7718 14.7003 19.1825 14.901C19.5932 15.1017 19.9128 15.384 20.1415 15.748C20.3748 16.112 20.4915 16.546 20.4915 17.05C20.4915 17.5493 20.3748 17.9833 20.1415 18.352C19.9128 18.716 19.5932 18.9983 19.1825 19.199C18.7718 19.3997 18.2958 19.5 17.7545 19.5H15.4375ZM16.8235 18.394H17.6985C17.9785 18.394 18.2212 18.3427 18.4265 18.24C18.6365 18.1327 18.7998 17.9787 18.9165 17.778C19.0332 17.5727 19.0915 17.33 19.0915 17.05C19.0915 16.7653 19.0332 16.5227 18.9165 16.322C18.7998 16.1213 18.6365 15.9697 18.4265 15.867C18.2212 15.7597 17.9785 15.706 17.6985 15.706H16.8235V18.394Z" fill="currentColor"></path> }.into_any(),
++        _ => view! {}.into_any(),
++    };
++    let transform = if matches!(kind, "html" | "image" | "video") {
++        Some("translate(14 16) scale(1.12) translate(-14 -16)")
++    } else if matches!(kind, "pdf" | "ppt" | "word" | "markdown") {
++        Some("translate(14 16) scale(1.22) translate(-14 -16)")
++    } else {
++        None
++    };
++    view! {
++        <svg class=class width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
++            <path d=FILE_BODY fill="currentColor"></path>
++            {if kind == "other" { view! { <path d=FILE_FOLD fill="var(--dsw-static-neutral-400)"></path> }.into_any() } else { view! { <path d=FILE_FOLD fill="var(--dsw-static-neutral-00)" fill-opacity=".7"></path> }.into_any() }}
++            {transform.map(|transform| view! { <g color="var(--dsw-static-neutral-00)" data-file-type-mark transform=transform>{mark}</g> })}
++        </svg>
++    }
++}
++
++fn progress_track(progress: Option<f64>) -> impl IntoView {
++    let bar = match progress {
++        Some(progress) => view! {
++            <span class="dsh-att-progress-bar" data-determinate="" style:width=format!("{}%", progress_width_percent(progress))></span>
++        }.into_any(),
++        None => view! { <span class="dsh-att-progress-bar"></span> }.into_any(),
++    };
++    view! { <span class="dsh-att-progress-track" aria-hidden="true">{bar}</span> }
++}
++
++fn transfer_types(transfer: &web_sys::DataTransfer) -> Vec<String> {
++    let types = transfer.types();
++    (0..types.length())
++        .filter_map(|index| types.get(index).as_string())
++        .collect()
++}
++
++fn over_composer(event: &DragEvent) -> bool {
++    event
++        .target()
++        .and_then(|target| target.dyn_into::<Element>().ok())
++        .and_then(|element| element.closest("[data-composer-card]").ok().flatten())
++        .is_some()
++}
++
++fn recognized_transfer(event: &DragEvent) -> Option<(web_sys::DataTransfer, bool)> {
++    let transfer = event.data_transfer()?;
++    let types = transfer_types(&transfer);
++    let files = types.iter().any(|kind| kind == "Files");
++    let internal = types.iter().any(|kind| kind == FILE_DRAG_TOKEN_TYPE);
++    if !files && !internal {
++        return None;
++    }
++    if internal && !over_composer(event) {
++        return None;
++    }
++    Some((transfer, internal))
++}
++
++fn file_list(transfer: &web_sys::DataTransfer) -> Vec<web_sys::File> {
++    transfer
++        .files()
++        .map(|files| {
++            (0..files.length())
++                .filter_map(|index| files.get(index))
++                .collect()
++        })
++        .unwrap_or_default()
++}
++
++fn directory_files(
++    transfer: &web_sys::DataTransfer,
++    files: &[web_sys::File],
++) -> Vec<web_sys::File> {
++    let mut directories = Vec::new();
++    let mut file_index = 0usize;
++    let items = transfer.items();
++    for index in 0..items.length() {
++        let Some(item) = items.get(index) else {
++            continue;
++        };
++        if item.kind() != "file" {
++            continue;
++        }
++        let file = files.get(file_index);
++        file_index += 1;
++        if item
++            .webkit_get_as_entry()
++            .ok()
++            .flatten()
++            .is_some_and(|entry| entry.is_directory())
++            && let Some(file) = file
++        {
++            directories.push(file.clone());
++        }
++    }
++    directories
++}
++
++fn install_document_drop_events(
++    can_accept_drop: Signal<bool>,
++    drag_active: RwSignal<bool>,
++    on_add_files: Callback<(Vec<web_sys::File>, Vec<web_sys::File>)>,
++    read_file_drag: Callback<web_sys::DataTransfer, Option<web_sys::File>>,
++) {
++    let Some(document) = web_sys::window().and_then(|window| window.document()) else {
++        return;
++    };
++    let Some(window) = web_sys::window() else {
++        return;
++    };
++    let depth = Rc::new(Cell::new(0usize));
++    let reset = Rc::new({
++        let depth = depth.clone();
++        move || {
++            depth.set(0);
++            drag_active.set(false);
++        }
++    });
++
++    let enter_depth = depth.clone();
++    let enter_reset = reset.clone();
++    let drag_enter = Closure::wrap(Box::new(move |event: DragEvent| {
++        let Some((_transfer, internal)) = recognized_transfer(&event) else {
++            return;
++        };
++        event.prevent_default();
++        enter_depth.set(enter_depth.get() + 1);
++        if !internal {
++            let _ = enter_reset;
++            drag_active.set(true);
++        }
++    }) as Box<dyn FnMut(_)>);
++    let _ =
++        document.add_event_listener_with_callback("dragenter", drag_enter.as_ref().unchecked_ref());
++
++    let drag_over = Closure::wrap(Box::new(move |event: DragEvent| {
++        let Some((transfer, _)) = recognized_transfer(&event) else {
++            return;
++        };
++        event.prevent_default();
++        transfer.set_drop_effect(if can_accept_drop.get_untracked() {
++            "copy"
++        } else {
++            "none"
++        });
++    }) as Box<dyn FnMut(_)>);
++    let _ =
++        document.add_event_listener_with_callback("dragover", drag_over.as_ref().unchecked_ref());
++
++    let leave_depth = depth.clone();
++    let leave_reset = reset.clone();
++    let drag_leave = Closure::wrap(Box::new(move |event: DragEvent| {
++        if recognized_transfer(&event).is_none() {
++            return;
++        }
++        leave_depth.set(leave_depth.get().saturating_sub(1));
++        if leave_depth.get() == 0 {
++            drag_active.set(false);
++        }
++        let left_viewport = event.client_x() <= 0
++            || event.client_y() <= 0
++            || event.client_x()
++                >= web_sys::window()
++                    .map(|window| {
++                        window
++                            .inner_width()
++                            .ok()
++                            .and_then(|v| v.as_f64())
++                            .unwrap_or(0.) as i32
++                    })
++                    .unwrap_or(0)
++            || event.client_y()
++                >= web_sys::window()
++                    .map(|window| {
++                        window
++                            .inner_height()
++                            .ok()
++                            .and_then(|v| v.as_f64())
++                            .unwrap_or(0.) as i32
++                    })
++                    .unwrap_or(0);
++        let target_root = event
++            .target()
++            .and_then(|target| target.dyn_into::<Element>().ok())
++            .is_some_and(|element| {
++                element.tag_name().eq_ignore_ascii_case("html")
++                    || element.tag_name().eq_ignore_ascii_case("body")
++            });
++        if target_root && left_viewport {
++            leave_reset();
++        }
++    }) as Box<dyn FnMut(_)>);
++    let _ =
++        document.add_event_listener_with_callback("dragleave", drag_leave.as_ref().unchecked_ref());
++
++    let drop_reset = reset.clone();
++    let drop = Closure::wrap(Box::new(move |event: DragEvent| {
++        let Some((transfer, internal)) = recognized_transfer(&event) else {
++            return;
++        };
++        event.prevent_default();
++        drop_reset();
++        if can_accept_drop.get_untracked() {
++            let files = if internal {
++                match read_file_drag.run(transfer.clone()) {
++                    Some(image) => vec![image],
++                    None => file_list(&transfer),
++                }
++            } else {
++                file_list(&transfer)
++            };
++            if !files.is_empty() {
++                let directories = directory_files(&transfer, &files);
++                on_add_files.run((files, directories));
++            }
++        }
++    }) as Box<dyn FnMut(_)>);
++    let _ = document.add_event_listener_with_callback("drop", drop.as_ref().unchecked_ref());
++
++    let dragend_reset = reset.clone();
++    let dragend = Closure::wrap(Box::new(move |_event: DragEvent| {
++        dragend_reset();
++    }) as Box<dyn FnMut(_)>);
++    let _ = window.add_event_listener_with_callback("dragend", dragend.as_ref().unchecked_ref());
++
++    // The composer is a root-lifetime surface in the browser shell. Keeping the
++    // listeners resident also preserves document-drop behavior through nested
++    // replacement renders; ownership transfer to the host mount is explicit.
++    drag_enter.forget();
++    drag_over.forget();
++    drag_leave.forget();
++    drop.forget();
++    dragend.forget();
++}
++
++#[component]
++pub fn AttachmentDropOverlay(
++    disabled: bool,
++    title: String,
++    description: Option<String>,
++) -> impl IntoView {
++    let illustration = if disabled {
++        artwork::UPLOAD_DISABLED_ILLUSTRATION
++    } else {
++        artwork::UPLOAD_ILLUSTRATION
++    };
++    let show_description = !disabled && description.is_some();
++    let description_text = RwSignal::new(description.unwrap_or_default());
++    view! {
++        <Portal>
++            <div class="dsh-att-drop-mask" role="status">
++                <div class="dsh-att-drop-wrap">
++                    <div class="dsh-att-drop-illustration" aria-hidden="true" inner_html=illustration></div>
++                    <div class="dsh-att-drop-title">{title.clone()}</div>
++                    <Show when=move || show_description>
++                        <div class="dsh-att-drop-desc">{move || description_text.get()}</div>
++                    </Show>
++                </div>
++            </div>
++        </Portal>
++    }
++}
++
++struct LightboxKeydownGuard {
++    target: web_sys::EventTarget,
++    callback: Closure<dyn FnMut(web_sys::KeyboardEvent)>,
++}
++
++impl Drop for LightboxKeydownGuard {
++    fn drop(&mut self) {
++        let _ = self.target.remove_event_listener_with_callback_and_bool(
++            "keydown",
++            self.callback.as_ref().unchecked_ref(),
++            true,
++        );
++    }
++}
++
++#[component]
++pub fn AttachmentLightbox(
++    src: String,
++    alt: String,
++    dialog_label: String,
++    close_label: String,
++    on_close: Callback<()>,
++) -> impl IntoView {
++    let close_ref = NodeRef::<leptos::html::Button>::new();
++    let restore = StoredValue::new_local(None::<web_sys::HtmlElement>);
++    if let Some(active) = web_sys::window()
++        .and_then(|window| window.document())
++        .and_then(|document| document.active_element())
++        .and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok())
++    {
++        restore.set_value(Some(active));
++    }
++    close_ref.on_load(move |element| {
++        let _ = element.focus();
++    });
++    on_cleanup(move || {
++        if let Some(active) = restore.get_value() {
++            let _ = active.focus();
++        }
++    });
++    if let Some(window) = web_sys::window() {
++        let keydown = Closure::wrap(Box::new(move |event: web_sys::KeyboardEvent| {
++            if event.default_prevented() {
++                return;
++            }
++            if event.key() == "Escape" {
++                event.stop_propagation();
++                on_close.run(());
++            }
++            if event.key() == "Tab" {
++                event.prevent_default();
++                if let Some(close) = close_ref.get() {
++                    let _ = close.focus();
++                }
++            }
++        }) as Box<dyn FnMut(_)>);
++        let target: web_sys::EventTarget = window.unchecked_into();
++        if target
++            .add_event_listener_with_callback_and_bool(
++                "keydown",
++                keydown.as_ref().unchecked_ref(),
++                true,
++            )
++            .is_ok()
++        {
++            StoredValue::new_local(LightboxKeydownGuard {
++                target,
++                callback: keydown,
++            });
++        }
++    }
++    view! {
++        <Portal>
++            <div class="dsh-att-lightbox-backdrop" role="dialog" aria-modal="true" aria-label=dialog_label.clone()>
++                <div class="dsh-att-lightbox-stage">
++                    <div class="dsh-att-lightbox-mask" aria-hidden="true" on:mousedown=move |_| on_close.run(())></div>
++                    <img class="dsh-att-lightbox-image" src=src.clone() alt=alt.clone()/>
++                    <button node_ref=close_ref type="button" class="dsh-att-lightbox-close" aria-label=close_label.clone() on:click=move |_| on_close.run(())>{product_icon("close-outline", 16)}</button>
++                </div>
++            </div>
++        </Portal>
++    }
++}
++
++#[component]
++pub fn AttachmentRail(
++    item_count: Signal<usize>,
++    copy: Signal<BrowserAttachmentCopy>,
++    children: ChildrenFn,
++) -> impl IntoView {
++    let rail_ref = NodeRef::<leptos::html::Div>::new();
++    let edges = RwSignal::new((false, false));
++    let prior_count = StoredValue::new_local(None::<usize>);
++
++    let update_edges = Rc::new(move || {
++        let Some(element) = rail_ref.get() else {
++            return;
++        };
++        let element: &Element = element.unchecked_ref();
++        let left = element.scroll_left() > 1;
++        let right = element.scroll_left() < element.scroll_width() - element.client_width() - 1;
++        if edges.get_untracked() != (left, right) {
++            edges.set((left, right));
++        }
++    });
++
++    let wheel_update = update_edges.clone();
++    rail_ref.on_load(move |element| {
++        let element_ref: &web_sys::HtmlElement = element.unchecked_ref();
++        let scroll_element = element_ref.clone();
++        let wheel = Closure::wrap(Box::new(move |event: WheelEvent| {
++            if event.delta_y() == 0. {
++                return;
++            }
++            let scale = if event.delta_mode() == WheelEvent::DOM_DELTA_LINE {
++                16.
++            } else if event.delta_mode() == WheelEvent::DOM_DELTA_PAGE {
++                scroll_element.client_width() as f64
++            } else {
++                1.
++            };
++            event.prevent_default();
++            let left = if event.delta_x() != 0. {
++                event.delta_x() * scale
++            } else {
++                event.delta_y().signum() * (event.delta_y().abs() * scale).min(60.)
++            };
++            let options = web_sys::ScrollToOptions::new();
++            options.set_left(left);
++            options.set_behavior(web_sys::ScrollBehavior::Auto);
++            scroll_element.scroll_by_with_scroll_to_options(&options);
++            wheel_update();
++        }) as Box<dyn FnMut(_)>);
++        let options = web_sys::AddEventListenerOptions::new();
++        options.set_passive(false);
++        let element_target: &web_sys::EventTarget = element_ref.unchecked_ref();
++        let _ = element_target.add_event_listener_with_callback_and_add_event_listener_options(
++            "wheel",
++            wheel.as_ref().unchecked_ref(),
++            &options,
++        );
++        wheel.forget();
++    });
++
++    let resize_update = update_edges.clone();
++    Effect::new(move |_| {
++        if web_sys::window().is_none() || rail_ref.get().is_none() {
++            return;
++        }
++        let Some(element) = rail_ref.get() else {
++            return;
++        };
++        let update = resize_update.clone();
++        let callback = Closure::wrap(Box::new(move || {
++            update();
++        }) as Box<dyn FnMut()>);
++        if let Ok(observer) = web_sys::ResizeObserver::new(callback.as_ref().unchecked_ref()) {
++            observer.observe(element.unchecked_ref());
++            callback.forget();
++            on_cleanup(move || observer.disconnect());
++        }
++    });
++
++    let count_update_edges = update_edges.clone();
++    Effect::new(move |_| {
++        let count = item_count.get();
++        let grew = prior_count
++            .get_value()
++            .is_some_and(|previous| count > previous);
++        prior_count.set_value(Some(count));
++        if grew && let Some(element) = rail_ref.get() {
++            let element: &Element = element.unchecked_ref();
++            element.set_scroll_left(element.scroll_width() - element.client_width());
++        }
++        count_update_edges();
++    });
++
++    let page = {
++        move |direction: f64| {
++            let Some(element) = rail_ref.get() else {
++                return;
++            };
++            let element: &web_sys::HtmlElement = element.unchecked_ref();
++            let distance = ((element.client_width() as f64) - 64.).max(200.);
++            let options = web_sys::ScrollToOptions::new();
++            options.set_left(direction * distance);
++            let reduce = web_sys::window()
++                .and_then(|window| {
++                    window
++                        .match_media("(prefers-reduced-motion: reduce)")
++                        .ok()
++                        .flatten()
++                })
++                .is_some_and(|query| query.matches());
++            options.set_behavior(if reduce {
++                web_sys::ScrollBehavior::Auto
++            } else {
++                web_sys::ScrollBehavior::Smooth
++            });
++            element.scroll_by_with_scroll_to_options(&options);
++        }
++    };
++
++    view! {
++        <div class="dsh-att-rail-root">
++            {move || edges.get().0.then(|| {
++                let copy = copy.get();
++                view! { <button type="button" class="dsh-att-arrow dsh-att-arrow-left" aria-label=copy.attachment_scroll_left on:click=move |_| page(-1.)>{product_icon("chevron-left-outline", 16)}</button> }
++            })}
++            <div node_ref=rail_ref class="dsh-att-rail" role="group" aria-label=move || copy.get().attachment_pending on:scroll=move |_| update_edges()>
++                {children()}
++            </div>
++            {move || edges.get().1.then(|| {
++                let copy = copy.get();
++                view! { <button type="button" class="dsh-att-arrow dsh-att-arrow-right" aria-label=copy.attachment_scroll_right on:click=move |_| page(1.)>{product_icon("chevron-right-outline", 16)}</button> }
++            })}
++        </div>
++    }
++}
++
++#[derive(Clone)]
++struct BrowserChipTooltip {
++    id: String,
++    label: String,
++    anchor: BrowserAnchorRect,
++    pinned: bool,
++    open_on_click: bool,
++}
++
++type ChipTooltipSignal = RwSignal<Option<BrowserChipTooltip>>;
++type TooltipTimer = StoredValue<Option<TimeoutHandle>, leptos::reactive::owner::LocalStorage>;
++
++fn event_anchor_rect(target: Option<web_sys::EventTarget>) -> Option<BrowserAnchorRect> {
++    let element = target?.dyn_into::<web_sys::HtmlElement>().ok()?;
++    let rect = element.get_bounding_client_rect();
++    Some(BrowserAnchorRect {
++        left: rect.left(),
++        right: rect.right(),
++        top: rect.top(),
++        bottom: rect.bottom(),
++    })
++}
++
++fn cancel_tooltip_timer(timer: TooltipTimer) {
++    if let Some(handle) = timer.get_value() {
++        handle.clear();
++        timer.set_value(None);
++    }
++}
++
++fn schedule_chip_tooltip(
++    tooltip: ChipTooltipSignal,
++    timer: TooltipTimer,
++    id: String,
++    label: String,
++    anchor: BrowserAnchorRect,
++    delay_ms: u64,
++    open_on_click: bool,
++) {
++    cancel_tooltip_timer(timer);
++    let handle = set_timeout_with_handle(
++        move || {
++            tooltip.set(Some(BrowserChipTooltip {
++                id,
++                label,
++                anchor,
++                pinned: false,
++                open_on_click,
++            }));
++        },
++        Duration::from_millis(delay_ms),
++    );
++    timer.set_value(handle.ok());
++}
++
++fn hide_unpinned_chip_tooltip(tooltip: ChipTooltipSignal, id: &str) {
++    if tooltip
++        .get_untracked()
++        .is_some_and(|state| state.id == id && !state.pinned)
++    {
++        tooltip.set(None);
++    }
++}
++
++fn composer_attachment_row(
++    attachment: BrowserComposerAttachment,
++    copy: Signal<BrowserAttachmentCopy>,
++    on_remove_attachment: Callback<String>,
++    on_retry_file: Callback<String>,
++    preview: RwSignal<Option<String>>,
++    chip_tooltip: ChipTooltipSignal,
++    chip_tooltip_timer: TooltipTimer,
++) -> AnyView {
++    let copy_row = copy.get();
++    let row = project_composer_attachment(&attachment, &copy_row);
++    let id = row.id.clone();
++    let remove_id = row.id.clone();
++    let retry_id = row.id.clone();
++    let open_id = row.id.clone();
++    let name = row.name.clone();
++    let remove_label = row.remove_label.clone();
++    let retry_label = row.retry_label.clone();
++    let uploading = row.state == BrowserCardState::Uploading;
++    let failed = row.state == BrowserCardState::Error;
++    let inner = if row.kind == BrowserAttachmentKind::File {
++        let meta_class = if failed {
++            "dsh-att-file-meta dsh-att-file-meta-error"
++        } else {
++            "dsh-att-file-meta"
++        };
++        let body = if row.retryable {
++            view! {
++                                        <button type="button" class="dsh-att-file-body dsh-att-retry-body" aria-label=retry_label.clone() on:click=move |_| on_retry_file.run(retry_id.clone())>
++                                            <span class="dsh-att-file-name">{name.clone()}</span>
++                                            <span class=meta_class>{row.meta.clone()}</span>
++                                        </button>
++                                    }.into_any()
++        } else {
++            view! {
++                <span class="dsh-att-file-body" aria-label=copy_row.file_pending.clone()>
++                    <span class="dsh-att-file-name">{name.clone()}</span>
++                    <span class=meta_class>{row.meta.clone()}</span>
++                </span>
++            }
++            .into_any()
++        };
++        view! {
++                                    <div class="dsh-att-file-card" title=name.clone() data-state=if uploading { "uploading" } else if failed { "error" } else { "ready" }>
++                                        <span class="dsh-att-file-icon" aria-hidden="true">{if uploading { view! { <span class="dsh-att-spinner"></span> }.into_any() } else { file_type_icon(&name).into_any() }}</span>
++                                        {body}
++                                        <button type="button" class=if failed { "dsh-att-remove dsh-att-remove-error" } else { "dsh-att-remove" } aria-label=remove_label.clone() on:click=move |_| on_remove_attachment.run(remove_id.clone())>{product_icon("close-fill", 12)}</button>
++                                        {uploading.then(|| progress_track(row.progress))}
++                                    </div>
++                                }.into_any()
++    } else {
++        let preview_url = row.preview_url.clone();
++        let img = preview_url
++            .clone()
++            .map(|url| view! { <img src=url alt=name.clone()/> }.into_any());
++        let failure_img = preview_url
++            .clone()
++            .map(|url| view! { <img src=url alt=""/> }.into_any());
++        let thumbnail = if let Some(refusal) = row.refusal.clone() {
++            let pin_id = row.id.clone();
++            let enter_id = row.id.clone();
++            let leave_id = row.id.clone();
++            let focus_id = row.id.clone();
++            let blur_id = row.id.clone();
++            let described_id = row.id.clone();
++            let enter_label = refusal.clone();
++            let focus_label = refusal.clone();
++            view! {
++                <button type="button" class="dsh-att-thumbnail dsh-att-thumbnail-failed dsh-att-thumbnail-refused" aria-label=refusal.clone() aria-describedby=move || {
++                    chip_tooltip.get().and_then(|state| {
++                        (state.id == described_id).then_some("dsh-attachment-chip-tooltip")
++                    })
++                } on:pointerenter=move |event| {
++                    if event.pointer_type() == "touch" {
++                        return;
++                    }
++                    if let Some(anchor) = event_anchor_rect(event.current_target()) {
++                        schedule_chip_tooltip(chip_tooltip, chip_tooltip_timer, enter_id.clone(), enter_label.clone(), anchor, 300, true);
++                    }
++                } on:pointerleave=move |_| {
++                    cancel_tooltip_timer(chip_tooltip_timer);
++                    hide_unpinned_chip_tooltip(chip_tooltip, &leave_id);
++                } on:focus=move |event| {
++                    if let Some(anchor) = event_anchor_rect(event.current_target()) {
++                        schedule_chip_tooltip(chip_tooltip, chip_tooltip_timer, focus_id.clone(), focus_label.clone(), anchor, 500, true);
++                    }
++                } on:blur=move |_| {
++                    cancel_tooltip_timer(chip_tooltip_timer);
++                    hide_unpinned_chip_tooltip(chip_tooltip, &blur_id);
++                } on:click=move |event| {
++                    cancel_tooltip_timer(chip_tooltip_timer);
++                    let Some(anchor) = event_anchor_rect(event.current_target()) else {
++                        return;
++                    };
++                    if chip_tooltip
++                        .get_untracked()
++                        .is_some_and(|state| state.pinned && state.id == pin_id)
++                    {
++                        chip_tooltip.set(None);
++                    } else {
++                        chip_tooltip.set(Some(BrowserChipTooltip {
++                            id: pin_id.clone(),
++                            label: refusal.clone(),
++                            anchor,
++                            pinned: true,
++                            open_on_click: true,
++                        }));
++                    }
++                }>
++                    {failure_img}
++                    <span class="dsh-att-failure-glyph" aria-hidden="true">{product_icon("warning-outline", 16)}</span>
++                </button>
++            }.into_any()
++        } else if row.retryable {
++            let retry_tip = copy_row.file_upload_failed.clone();
++            let enter_id = row.id.clone();
++            let leave_id = row.id.clone();
++            let focus_id = row.id.clone();
++            let blur_id = row.id.clone();
++            let enter_label = retry_tip.clone();
++            let focus_label = retry_tip.clone();
++            view! {
++                <button type="button" class="dsh-att-thumbnail dsh-att-thumbnail-failed" aria-label=retry_label.clone() on:pointerenter=move |event| {
++                    if event.pointer_type() == "touch" {
++                        return;
++                    }
++                    if let Some(anchor) = event_anchor_rect(event.current_target()) {
++                        schedule_chip_tooltip(chip_tooltip, chip_tooltip_timer, enter_id.clone(), enter_label.clone(), anchor, 300, false);
++                    }
++                } on:pointerleave=move |_| {
++                    cancel_tooltip_timer(chip_tooltip_timer);
++                    hide_unpinned_chip_tooltip(chip_tooltip, &leave_id);
++                } on:focus=move |event| {
++                    if let Some(anchor) = event_anchor_rect(event.current_target()) {
++                        schedule_chip_tooltip(chip_tooltip, chip_tooltip_timer, focus_id.clone(), focus_label.clone(), anchor, 500, false);
++                    }
++                } on:blur=move |_| {
++                    cancel_tooltip_timer(chip_tooltip_timer);
++                    hide_unpinned_chip_tooltip(chip_tooltip, &blur_id);
++                } on:click=move |_| {
++                    cancel_tooltip_timer(chip_tooltip_timer);
++                    chip_tooltip.set(None);
++                    on_retry_file.run(retry_id.clone());
++                }>
++                    {failure_img}
++                    <span class="dsh-att-failure-glyph" aria-hidden="true">{product_icon("refresh-outline", 16)}</span>
++                </button>
++            }.into_any()
++        } else {
++            view! {
++                <button type="button" class="dsh-att-thumbnail" title=row.open_label.clone() aria-busy=row.busy.to_string() on:click=move |_| preview.set(Some(open_id.clone()))>
++                    {img}
++                </button>
++            }.into_any()
++        };
++        view! {
++                                    <div class="dsh-att-image-item">
++                                        {thumbnail}
++                                        {uploading.then(|| progress_track(row.progress))}
++                                        <button type="button" class=if failed { "dsh-att-remove dsh-att-remove-error" } else { "dsh-att-remove" } aria-label=remove_label.clone() on:click=move |_| on_remove_attachment.run(remove_id.clone())>{product_icon("close-fill", 12)}</button>
++                                    </div>
++                                }.into_any()
++    };
++    view! { <div class="dsh-att-item-wrap" data-attachment-id=id>{inner}</div> }.into_any()
++}
++
++fn point_inside_anchor(x: i32, y: i32, anchor: BrowserAnchorRect) -> bool {
++    let x = x as f64;
++    let y = y as f64;
++    x >= anchor.left && x <= anchor.right && y >= anchor.top && y <= anchor.bottom
++}
++
++fn install_chip_tooltip_dismissal(tooltip: ChipTooltipSignal) {
++    let Some(document) = web_sys::window().and_then(|window| window.document()) else {
++        return;
++    };
++    let pointer = Closure::wrap(Box::new(move |event: web_sys::PointerEvent| {
++        let Some(state) = tooltip.get_untracked() else {
++            return;
++        };
++        if point_inside_anchor(event.client_x(), event.client_y(), state.anchor) {
++            return;
++        }
++        if let Some(document) = web_sys::window().and_then(|window| window.document())
++            && let Some(bubble) = document.get_element_by_id("dsh-attachment-chip-tooltip")
++        {
++            let rect = bubble.get_bounding_client_rect();
++            let x = event.client_x() as f64;
++            let y = event.client_y() as f64;
++            if x >= rect.left() && x <= rect.right() && y >= rect.top() && y <= rect.bottom() {
++                return;
++            }
++        }
++        tooltip.set(None);
++    }) as Box<dyn FnMut(_)>);
++    let target: &web_sys::EventTarget = document.unchecked_ref();
++    let _ = target.add_event_listener_with_callback_and_bool(
++        "pointerdown",
++        pointer.as_ref().unchecked_ref(),
++        true,
++    );
++    pointer.forget();
++
++    let keyboard = Closure::wrap(Box::new(move |event: web_sys::KeyboardEvent| {
++        if event.key() != "Escape" && event.key() != "Tab" {
++            return;
++        }
++        if tooltip.get_untracked().is_none() {
++            return;
++        }
++        if event.key() == "Escape" {
++            event.prevent_default();
++            event.stop_propagation();
++        }
++        tooltip.set(None);
++    }) as Box<dyn FnMut(_)>);
++    let _ = target.add_event_listener_with_callback_and_bool(
++        "keydown",
++        keyboard.as_ref().unchecked_ref(),
++        true,
++    );
++    keyboard.forget();
++}
++
++#[component]
++pub fn ComposerAttachmentSurface(
++    #[prop(into)] attachments: Signal<Vec<BrowserComposerAttachment>>,
++    #[prop(into)] copy: Signal<BrowserAttachmentCopy>,
++    #[prop(into)] can_accept_drop: Signal<bool>,
++    #[prop(into)] drop_limits: Signal<Option<(usize, String)>>,
++    on_add_files: Callback<(Vec<web_sys::File>, Vec<web_sys::File>)>,
++    on_remove_attachment: Callback<String>,
++    on_retry_file: Callback<String>,
++    read_file_drag: Callback<web_sys::DataTransfer, Option<web_sys::File>>,
++) -> impl IntoView {
++    let preview = RwSignal::new(None::<String>);
++    let chip_tooltip = RwSignal::new(None::<BrowserChipTooltip>);
++    let chip_tooltip_timer = StoredValue::new_local(None::<TimeoutHandle>);
++    let tooltip_layout = RwSignal::new(None::<BrowserTooltipPlacement>);
++    let tooltip_ref = NodeRef::<leptos::html::Span>::new();
++    let drag_active = RwSignal::new(false);
++    install_document_drop_events(can_accept_drop, drag_active, on_add_files, read_file_drag);
++    install_chip_tooltip_dismissal(chip_tooltip);
++
++    Effect::new(move |_| {
++        let rows = attachments.get();
++        if let Some(current) = preview.get()
++            && !rows.iter().any(|row| row.id == current)
++        {
++            preview.set(None);
++        }
++        if let Some(state) = chip_tooltip.get()
++            && !rows.iter().any(|row| row.id == state.id)
++        {
++            chip_tooltip.set(None);
++        }
++    });
++
++    Effect::new(move |_| {
++        let Some(state) = chip_tooltip.get() else {
++            tooltip_layout.set(None);
++            return;
++        };
++        let expected = state.id.clone();
++        request_animation_frame(move || {
++            if !chip_tooltip
++                .get_untracked()
++                .is_some_and(|current| current.id == expected)
++            {
++                return;
++            }
++            let Some(element) = tooltip_ref.get() else {
++                return;
++            };
++            let element: &web_sys::HtmlElement = element.unchecked_ref();
++            let width = element.offset_width() as f64;
++            let height = element.offset_height() as f64;
++            let Some(window) = web_sys::window() else {
++                return;
++            };
++            let viewport_width = window
++                .inner_width()
++                .ok()
++                .and_then(|value| value.as_f64())
++                .unwrap_or(0.);
++            let viewport_height = window
++                .inner_height()
++                .ok()
++                .and_then(|value| value.as_f64())
++                .unwrap_or(0.);
++            tooltip_layout.set(Some(place_browser_tooltip(
++                state.anchor,
++                width,
++                height,
++                viewport_width,
++                viewport_height,
++                8.,
++                BrowserTooltipSide::Top,
++            )));
++        });
++    });
++
++    view! {
++        {move || {
++            if !drag_active.get() {
++                return view! {}.into_any();
++            }
++            let copy = copy.get();
++            let accepting = can_accept_drop.get();
++            let (title, description) = if accepting {
++                let description = drop_limits.get().map(|(count, size)| copy.drop_description(count, &size));
++                (copy.attachment_drop_title, description)
++            } else {
++                (copy.attachment_drop_blocked, None)
++            };
++            view! { <AttachmentDropOverlay disabled=!accepting title=title description=description/> }.into_any()
++        }}
++        {move || {
++            let rows = attachments.get();
++            if rows.is_empty() {
++                return view! {}.into_any();
++            }
++            view! {
++                <div class="dsh-att-composer-rail">
++                    <AttachmentRail item_count=Signal::derive(move || attachments.get().len()) copy=copy>
++                        {move || attachments.get().into_iter().map(|attachment| {
++                            composer_attachment_row(attachment, copy, on_remove_attachment, on_retry_file, preview, chip_tooltip, chip_tooltip_timer)
++                        }).collect_view()}
++                    </AttachmentRail>
++                </div>
++            }.into_any()
++        }}
++        {move || {
++            let Some(state) = chip_tooltip.get() else {
++                return view! {}.into_any();
++            };
++            let label = state.label.clone();
++            let anchor = state.anchor;
++            let pinned = state.pinned;
++            let open_on_click = state.open_on_click;
++            view! {
++                <Portal>
++                    <span node_ref=tooltip_ref id=open_on_click.then_some("dsh-attachment-chip-tooltip") class="dsh-att-tooltip-bubble" role="tooltip" data-side=move || match tooltip_layout.get().map(|placement| placement.side) {
++                        Some(BrowserTooltipSide::Right) => "right",
++                        Some(BrowserTooltipSide::Left) => "left",
++                        Some(BrowserTooltipSide::Bottom) => "bottom",
++                        _ => "top",
++                    } data-pinned=pinned.then_some("true") style=move || {
++                        if let Some(placement) = tooltip_layout.get() {
++                            let mut left = placement.left;
++                            let mut top = placement.top;
++                            match placement.side {
++                                BrowserTooltipSide::Right | BrowserTooltipSide::Left => top += placement.height / 2.,
++                                BrowserTooltipSide::Bottom => left += placement.width / 2.,
++                                BrowserTooltipSide::Top => {
++                                    left += placement.width / 2.;
++                                    top += placement.height;
++                                }
++                            }
++                            format!("left:{}px;top:{}px;visibility:visible", left, top)
++                        } else {
++                            format!("left:{}px;top:{}px;visibility:hidden", anchor.left, anchor.bottom)
++                        }
++                    }>{label.clone()}</span>
++                </Portal>
++            }.into_any()
++        }}
++        {move || {
++            let Some(selected) = preview.get() else {
++                return view! {}.into_any();
++            };
++            let rows = attachments.get();
++            let Some(attachment) = rows.iter().find(|row| row.id == selected) else {
++                return view! {}.into_any();
++            };
++            let Some(src) = attachment.preview_url.clone() else {
++                return view! {}.into_any();
++            };
++            let copy = copy.get();
++            let alt = if attachment.name.is_empty() { copy.image_original } else { attachment.name.clone() };
++            view! {
++                <AttachmentLightbox src=src alt=alt dialog_label=copy.image_preview close_label=copy.image_close_preview on_close=Callback::new(move |_| preview.set(None))/>
++            }.into_any()
++        }}
++    }
++}
++
++#[component]
++pub fn MessageImageGalleryBrowser(
++    #[prop(into)] images: Signal<Vec<BrowserMessageImage>>,
++    #[prop(into)] copy: Signal<BrowserAttachmentCopy>,
++    #[prop(into)] align_end: Signal<bool>,
++    #[prop(into)] compact: Signal<bool>,
++    #[prop(into)] thumbnail: Signal<bool>,
++    #[prop(into)] on_retry_image: Callback<String>,
++) -> impl IntoView {
++    let open = RwSignal::new(None::<String>);
++    view! {
++        {move || {
++            let rows = images.get();
++            let copy_now = copy.get();
++            let Some(variant) = browser_image_variant(rows.len(), compact.get(), thumbnail.get()) else {
++                return view! {}.into_any();
++            };
++            let projections = rows
++                .iter()
++                .map(|image| project_message_image(image, variant, &copy_now))
++                .collect::<Vec<_>>();
++            view! {
++                <div class="dsh-att-gallery" data-align=if align_end.get() { "end" } else { "start" }>
++                    {projections.into_iter().map(|row| {
++                        let open_key = row.key.clone();
++                        if row.error {
++                            let text = copy.get().image_load_failed;
++                            let content = if row.variant == BrowserImageVariant::Thumbnail {
++                                view! { <span aria-hidden="true">{product_icon("refresh-outline", 16)}</span> }.into_any()
++                            } else {
++                                view! { {text.clone()} }.into_any()
++                            };
++                            let retry_key = row.key.clone();
++                            let thumbnail_error = row.variant == BrowserImageVariant::Thumbnail;
++                            let failure_label = thumbnail_error.then(|| copy.get().image_load_failed);
++                            return view! {
++                                <button type="button" class="dsh-att-message-error" data-variant=match row.variant { BrowserImageVariant::Single => "single", BrowserImageVariant::Tile => "tile", BrowserImageVariant::Thumbnail => "thumbnail" } title=failure_label.clone() aria-label=failure_label on:click=move |_| on_retry_image.run(retry_key.clone())>{content}</button>
++                            }.into_any();
++                        }
++                        let style = row.fit.map(|fit| format!("width:{}px;height:{}px", fit.width, fit.height));
++                        let object_position = row.fit.map(|fit| fit.object_position.css()).unwrap_or("center");
++                        let loading = row.loading;
++                        view! {
++                            <button type="button" class="dsh-att-message-frame" data-variant=match row.variant { BrowserImageVariant::Single => "single", BrowserImageVariant::Tile => "tile", BrowserImageVariant::Thumbnail => "thumbnail" } style=style title=if loading { copy.get().image_loading } else { copy.get().image_open_original } aria-label=if loading { copy.get().image_loading } else { row.open_label.clone() } aria-busy=(loading && row.variant == BrowserImageVariant::Thumbnail).then_some("true") on:click=move |_| if row.source.is_some() { open.set(Some(open_key.clone())) }>
++                                {match row.source.clone() {
++                                    Some(src) => view! { <img src=src alt=row.label.clone() style:object-position=object_position/> }.into_any(),
++                                    None if row.variant == BrowserImageVariant::Thumbnail => view! { <span class="dsh-att-message-loading" aria-hidden="true">{product_icon("loading-outline", 16)}</span> }.into_any(),
++                                    None => view! { <span class="dsh-att-message-loading">{copy.get().image_loading}</span> }.into_any(),
++                                }}
++                            </button>
++                        }.into_any()
++                    }).collect_view()}
++                </div>
++                {move || {
++                    let Some(selected) = open.get() else {
++                        return view! {}.into_any();
++                    };
++                    let rows = images.get();
++                    let Some(image) = rows.iter().find(|image| image.key == selected) else {
++                        return view! {}.into_any();
++                    };
++                    let Some(src) = image.source.clone() else {
++                        return view! {}.into_any();
++                    };
++                    let copy = copy.get();
++                    view! { <AttachmentLightbox src=src alt=image.label.clone() dialog_label=copy.image_preview close_label=copy.image_close_preview on_close=Callback::new(move |_| open.set(None))/> }.into_any()
++                }}
++            }.into_any()
++        }}
++    }
++}
+diff --git a/rust/crates/client/ui-attachment/src/browser_model.rs b/rust/crates/client/ui-attachment/src/browser_model.rs
+new file mode 100644
+index 000000000..6da252f24
+--- /dev/null
++++ b/rust/crates/client/ui-attachment/src/browser_model.rs
+@@ -0,0 +1,647 @@
++//! Browser-boundary attachment projections.
++//!
++//! These types carry already-localized copy and already-authorized image URLs.
++//! The wasm renderer consumes them without knowing about sessions, uploads, or
++//! Gateway transport; native tests exercise the same projection rules.
++
++/// Browser transfer marker shared with `dsh-util-file-drag`.
++pub const FILE_DRAG_TOKEN_TYPE: &str = "application/x-dsh-file";
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum BrowserAttachmentKind {
++    File,
++    Image,
++}
++
++/// Upload state projected by the conversation owner.
++#[derive(Clone, Debug, PartialEq)]
++pub enum BrowserUpload {
++    Uploading {
++        loaded: f64,
++        total: Option<f64>,
++    },
++    Ready,
++    /// `refusal` is the already-localized Host refusal. Its presence makes the
++    /// failure explanatory rather than retryable.
++    Error {
++        refusal: Option<String>,
++    },
++}
++
++impl Default for BrowserUpload {
++    fn default() -> Self {
++        Self::Uploading {
++            loaded: 0.,
++            total: None,
++        }
++    }
++}
++
++#[derive(Clone, Debug, PartialEq)]
++pub struct BrowserComposerAttachment {
++    pub id: String,
++    pub kind: BrowserAttachmentKind,
++    /// Browser file name. Empty names receive the localized fallback here,
++    /// exactly as the React composer does.
++    pub name: String,
++    pub bytes: f64,
++    pub preview_url: Option<String>,
++    /// `None` means the upload service has not published a row yet; the oracle
++    /// treats that draft as uploading.
++    pub upload: Option<BrowserUpload>,
++}
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum BrowserCardState {
++    Uploading,
++    Ready,
++    Error,
++}
++
++/// Fully-resolved copy used by the browser attachment surface. Template fields
++/// use the oracle `{name}`, `{count}`, `{size}`, and `{label}` substitutions.
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub struct BrowserAttachmentCopy {
++    pub attachment_pending: String,
++    pub attachment_scroll_left: String,
++    pub attachment_scroll_right: String,
++    pub attachment_drop_title: String,
++    pub attachment_drop_desc: String,
++    pub attachment_drop_blocked: String,
++    pub file_label: String,
++    pub file_pending: String,
++    pub file_remove: String,
++    pub file_uploading: String,
++    pub file_upload_failed: String,
++    pub file_retry: String,
++    pub image_label: String,
++    pub image_pending: String,
++    pub image_original: String,
++    pub image_preview: String,
++    pub image_close_preview: String,
++    pub image_open_original: String,
++    pub image_open_original_label: String,
++    pub image_loading: String,
++    pub image_load_failed: String,
++    pub image_remove: String,
++}
++
++pub fn interpolate(template: &str, name: &str, value: &str) -> String {
++    template.replace(&format!("{{{name}}}"), value)
++}
++
++impl BrowserAttachmentCopy {
++    pub fn file_remove(&self, name: &str) -> String {
++        interpolate(&self.file_remove, "name", name)
++    }
++
++    pub fn file_retry(&self, name: &str) -> String {
++        interpolate(&self.file_retry, "name", name)
++    }
++
++    pub fn image_remove(&self, name: &str) -> String {
++        interpolate(&self.image_remove, "name", name)
++    }
++
++    pub fn image_open_named(&self, label: &str) -> String {
++        interpolate(&self.image_open_original_label, "label", label)
++    }
++
++    pub fn drop_description(&self, count: usize, size: &str) -> String {
++        interpolate(
++            &interpolate(&self.attachment_drop_desc, "count", &count.to_string()),
++            "size",
++            size,
++        )
++    }
++}
++
++#[derive(Clone, Debug, PartialEq)]
++pub struct ComposerAttachmentProjection {
++    pub id: String,
++    pub kind: BrowserAttachmentKind,
++    pub name: String,
++    pub bytes: f64,
++    pub preview_url: Option<String>,
++    pub state: BrowserCardState,
++    /// `Some` is a determinate fraction before clamping; `None` is the oracle's
++    /// animated indeterminate bar.
++    pub progress: Option<f64>,
++    pub meta: String,
++    pub retryable: bool,
++    pub refusal: Option<String>,
++    pub remove_label: String,
++    pub retry_label: String,
++    pub open_label: String,
++    pub busy: bool,
++}
++
++pub fn determinate_progress(loaded: f64, total: Option<f64>) -> Option<f64> {
++    match total {
++        Some(total) if total > 0. => Some(loaded / total),
++        _ => None,
++    }
++}
++
++/// The width value written by the oracle. File cards clamp both ends; image
++/// upload counters cannot become negative in practice, and clamping here keeps
++/// the boundary total ordering explicit.
++pub fn progress_width_percent(progress: f64) -> f64 {
++    progress.clamp(0., 1.) * 100.
++}
++
++fn compact_unit(value: f64) -> String {
++    if value < 10. {
++        let rounded = ((value + f64::EPSILON) * 10.).round() / 10.;
++        format!("{rounded:.1}")
++    } else {
++        value.round().to_string()
++    }
++}
++
++fn trim_number(value: f64) -> String {
++    if value.fract() == 0. {
++        format!("{}", value as i64)
++    } else {
++        format!("{value:.1}")
++    }
++}
++
++/// Compact byte text matching `fileSizeText` (`312B`, `4.2KB`, `1.5MB`, `2.4GB`).
++pub fn file_size_text(bytes: f64) -> String {
++    if bytes < 1024. {
++        return format!("{}B", trim_number(bytes));
++    }
++    let kb = bytes / 1024.;
++    if kb < 1024. {
++        return format!("{}KB", compact_unit(kb));
++    }
++    let mb = kb / 1024.;
++    if mb < 1024. {
++        return format!("{}MB", compact_unit(mb));
++    }
++    format!("{}GB", compact_unit(mb / 1024.))
++}
++
++/// Extract the final suffix without changing case, using either path separator.
++pub fn file_extension(path: &str) -> &str {
++    let start = path.rfind(['/', '\\']).map_or(0, |separator| separator + 1);
++    let name = &path[start..];
++    name.rfind('.').map_or("", |dot| &name[dot + 1..])
++}
++
++/// Ready-file metadata: uppercase suffix capped at eight characters, then size.
++pub fn ready_file_meta(name: &str, bytes: f64) -> String {
++    let extension = file_extension(name).to_uppercase();
++    let extension = extension.chars().take(8).collect::<String>();
++    let size = file_size_text(bytes);
++    match (extension.is_empty(), size.is_empty()) {
++        (false, false) => format!("{extension} {size}"),
++        (false, true) => extension,
++        (true, false) => size,
++        (true, true) => String::new(),
++    }
++}
++
++pub fn project_composer_attachment(
++    attachment: &BrowserComposerAttachment,
++    copy: &BrowserAttachmentCopy,
++) -> ComposerAttachmentProjection {
++    let upload = attachment.upload.clone().unwrap_or_default();
++    let (state, progress, refusal) = match upload {
++        BrowserUpload::Uploading { loaded, total } => (
++            BrowserCardState::Uploading,
++            determinate_progress(loaded, total),
++            None,
++        ),
++        BrowserUpload::Ready => (BrowserCardState::Ready, None, None),
++        BrowserUpload::Error { refusal } => (BrowserCardState::Error, None, refusal),
++    };
++    let fallback = match attachment.kind {
++        BrowserAttachmentKind::File => &copy.file_label,
++        BrowserAttachmentKind::Image => &copy.image_pending,
++    };
++    let name = if attachment.name.is_empty() {
++        fallback.clone()
++    } else {
++        attachment.name.clone()
++    };
++    let meta = match state {
++        BrowserCardState::Uploading => copy.file_uploading.clone(),
++        BrowserCardState::Ready => ready_file_meta(&name, attachment.bytes),
++        BrowserCardState::Error => copy.file_upload_failed.clone(),
++    };
++    let retryable = state == BrowserCardState::Error && refusal.is_none();
++    ComposerAttachmentProjection {
++        id: attachment.id.clone(),
++        kind: attachment.kind,
++        remove_label: match attachment.kind {
++            BrowserAttachmentKind::File => copy.file_remove(&name),
++            BrowserAttachmentKind::Image => copy.image_remove(&name),
++        },
++        retry_label: copy.file_retry(&name),
++        open_label: copy.image_open_original.clone(),
++        busy: state == BrowserCardState::Uploading,
++        name,
++        bytes: attachment.bytes,
++        preview_url: attachment.preview_url.clone(),
++        state,
++        progress,
++        meta,
++        retryable,
++        refusal,
++    }
++}
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum BrowserImageVariant {
++    Single,
++    Tile,
++    Thumbnail,
++}
++
++pub fn browser_image_variant(
++    count: usize,
++    compact: bool,
++    thumbnail: bool,
++) -> Option<BrowserImageVariant> {
++    if count == 0 {
++        None
++    } else if thumbnail {
++        Some(BrowserImageVariant::Thumbnail)
++    } else if compact || count > 1 {
++        Some(BrowserImageVariant::Tile)
++    } else {
++        Some(BrowserImageVariant::Single)
++    }
++}
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum BrowserObjectPosition {
++    CenterTop,
++    LeftCenter,
++    Center,
++}
++
++impl BrowserObjectPosition {
++    pub fn css(self) -> &'static str {
++        match self {
++            Self::CenterTop => "center top",
++            Self::LeftCenter => "left center",
++            Self::Center => "center",
++        }
++    }
++}
++
++#[derive(Clone, Copy, Debug, PartialEq)]
++pub struct BrowserSingleFit {
++    pub width: u32,
++    pub height: u32,
++    pub object_position: BrowserObjectPosition,
++}
++
++/// Anchor geometry supplied to [`place_browser_tooltip`], in viewport pixels.
++#[derive(Clone, Copy, Debug, PartialEq)]
++pub struct BrowserAnchorRect {
++    pub left: f64,
++    pub right: f64,
++    pub top: f64,
++    pub bottom: f64,
++}
++
++/// Tooltip side selected by viewport fitting (`tooltip-placement.ts`).
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum BrowserTooltipSide {
++    Right,
++    Left,
++    Bottom,
++    Top,
++}
++
++/// Border-box placement before the CSS transform anchoring used by the oracle.
++#[derive(Clone, Copy, Debug, PartialEq)]
++pub struct BrowserTooltipPlacement {
++    pub left: f64,
++    pub top: f64,
++    pub width: f64,
++    pub height: f64,
++    pub side: BrowserTooltipSide,
++    pub overflow: bool,
++}
++
++/// Deterministic tooltip placement transcribed from
++/// `ui-primitives/src/tooltip-placement.ts`; attachment refusals request a
++/// bottom placement with a twelve-pixel gap.
++pub fn place_browser_tooltip(
++    anchor: BrowserAnchorRect,
++    width: f64,
++    height: f64,
++    viewport_width: f64,
++    viewport_height: f64,
++    gap: f64,
++    preferred: BrowserTooltipSide,
++) -> BrowserTooltipPlacement {
++    let margin = 12.;
++    let width = width.min((viewport_width - margin * 2.).max(0.));
++    let height = height.min((viewport_height - margin * 2.).max(0.));
++    let clamp_x = |x: f64| x.max(margin).min(viewport_width - margin - width);
++    let clamp_y = |y: f64| y.max(margin).min(viewport_height - margin - height);
++    let center_y = clamp_y((anchor.top + anchor.bottom - height) / 2.);
++    let center_x = clamp_x((anchor.left + anchor.right - width) / 2.);
++    let position = |side| match side {
++        BrowserTooltipSide::Right => (anchor.right + 10., center_y),
++        BrowserTooltipSide::Left => (anchor.left - 10. - width, center_y),
++        BrowserTooltipSide::Bottom => (center_x, anchor.bottom + gap),
++        BrowserTooltipSide::Top => (center_x, anchor.top - gap - height),
++    };
++    let opposite = match preferred {
++        BrowserTooltipSide::Right => BrowserTooltipSide::Left,
++        BrowserTooltipSide::Left => BrowserTooltipSide::Right,
++        BrowserTooltipSide::Bottom => BrowserTooltipSide::Top,
++        BrowserTooltipSide::Top => BrowserTooltipSide::Bottom,
++    };
++    let (first_perpendicular, second_perpendicular) = if matches!(
++        preferred,
++        BrowserTooltipSide::Right | BrowserTooltipSide::Left
++    ) {
++        (BrowserTooltipSide::Bottom, BrowserTooltipSide::Top)
++    } else {
++        (BrowserTooltipSide::Right, BrowserTooltipSide::Left)
++    };
++    for side in [
++        preferred,
++        opposite,
++        first_perpendicular,
++        second_perpendicular,
++    ] {
++        let (left, top) = position(side);
++        if left >= margin
++            && top >= margin
++            && left + width <= viewport_width - margin
++            && top + height <= viewport_height - margin
++        {
++            return BrowserTooltipPlacement {
++                left,
++                top,
++                width,
++                height,
++                side,
++                overflow: false,
++            };
++        }
++    }
++    let (left, top) = position(preferred);
++    BrowserTooltipPlacement {
++        left: clamp_x(left),
++        top: clamp_y(top),
++        width,
++        height,
++        side: preferred,
++        overflow: true,
++    }
++}
++
++/// DeepSeek Chat's lone-image rule: long edge 240px, aspect ratio clamped to
++/// `[0.25, 4]`, and never upscaled past the natural dimensions.
++pub fn browser_single_fit(width: u32, height: u32) -> BrowserSingleFit {
++    let width = width.max(1) as f32;
++    let height = height.max(1) as f32;
++    let natural = width / height;
++    let ratio = natural.clamp(0.25, 4.);
++    let (box_width, box_height) = if ratio >= 1. {
++        (240., 240. / ratio)
++    } else {
++        (240. * ratio, 240.)
++    };
++    let scale = (width / box_width).min(height / box_height).min(1.);
++    BrowserSingleFit {
++        width: ((box_width * scale).round() as u32).max(1),
++        height: ((box_height * scale).round() as u32).max(1),
++        object_position: if natural < 0.25 {
++            BrowserObjectPosition::CenterTop
++        } else if natural > 4. {
++            BrowserObjectPosition::LeftCenter
++        } else {
++            BrowserObjectPosition::Center
++        },
++    }
++}
++
++/// One already-resolved history image consumed by the wasm gallery.
++#[derive(Clone, Debug, PartialEq)]
++pub struct BrowserMessageImage {
++    pub key: String,
++    pub label: String,
++    pub file_name: String,
++    pub source: Option<String>,
++    pub error: bool,
++    pub width: Option<u32>,
++    pub height: Option<u32>,
++    pub media_type: Option<String>,
++}
++
++#[derive(Clone, Debug, PartialEq)]
++pub struct BrowserMessageImageProjection {
++    pub key: String,
++    pub label: String,
++    pub file_name: String,
++    pub source: Option<String>,
++    pub error: bool,
++    pub variant: BrowserImageVariant,
++    pub fit: Option<BrowserSingleFit>,
++    pub open_label: String,
++    pub loading: bool,
++    pub media_type: Option<String>,
++}
++
++pub fn project_message_image(
++    image: &BrowserMessageImage,
++    variant: BrowserImageVariant,
++    copy: &BrowserAttachmentCopy,
++) -> BrowserMessageImageProjection {
++    let dimensions = match (image.width, image.height) {
++        (Some(width), Some(height)) => Some((width, height)),
++        _ => None,
++    };
++    let fit = (variant == BrowserImageVariant::Single).then(|| match dimensions {
++        Some((width, height)) => browser_single_fit(width, height),
++        None => browser_single_fit(240, 240),
++    });
++    BrowserMessageImageProjection {
++        key: image.key.clone(),
++        label: image.label.clone(),
++        file_name: image.file_name.clone(),
++        source: image.source.clone(),
++        error: image.error,
++        variant,
++        fit,
++        open_label: copy.image_open_named(&image.label),
++        loading: image.source.is_none() && !image.error,
++        media_type: image.media_type.clone(),
++    }
++}
++
++/// Indices into the ordered file list whose entries are directories.
++pub fn dropped_directory_indices(
++    file_kind_items: &[Option<bool>],
++    file_count: usize,
++) -> std::collections::BTreeSet<usize> {
++    let mut directories = std::collections::BTreeSet::new();
++    for (index, directory) in file_kind_items.iter().take(file_count).enumerate() {
++        if *directory == Some(true) {
++            directories.insert(index);
++        }
++    }
++    directories
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn copy() -> BrowserAttachmentCopy {
++        BrowserAttachmentCopy {
++            attachment_pending: "Pending attachments".into(),
++            attachment_scroll_left: "Scroll attachments left".into(),
++            attachment_scroll_right: "Scroll attachments right".into(),
++            attachment_drop_title: "Drag files or images here to add them".into(),
++            attachment_drop_desc: "Image limit: up to {count} images, {size} each".into(),
++            attachment_drop_blocked: "Files and images cannot be added right now".into(),
++            file_label: "File".into(),
++            file_pending: "Pending file".into(),
++            file_remove: "Remove file {name}".into(),
++            file_uploading: "Uploading…".into(),
++            file_upload_failed: "Upload failed, click to retry".into(),
++            file_retry: "Retry upload {name}".into(),
++            image_label: "Image".into(),
++            image_pending: "Pending image".into(),
++            image_original: "Original image".into(),
++            image_preview: "Original image preview".into(),
++            image_close_preview: "Close original image preview".into(),
++            image_open_original: "View original".into(),
++            image_open_original_label: "{label}, view original".into(),
++            image_loading: "Loading image…".into(),
++            image_load_failed: "Image failed to load; click to retry".into(),
++            image_remove: "Remove image {name}".into(),
++        }
++    }
++
++    #[test]
++    fn composer_projection_matches_upload_states_and_fallbacks() {
++        let file = BrowserComposerAttachment {
++            id: "f".into(),
++            kind: BrowserAttachmentKind::File,
++            name: ".env".into(),
++            bytes: 3.,
++            preview_url: None,
++            upload: Some(BrowserUpload::Ready),
++        };
++        let ready = project_composer_attachment(&file, &copy());
++        assert_eq!(ready.meta, "ENV 3B");
++        assert_eq!(ready.state, BrowserCardState::Ready);
++
++        let uploading = BrowserComposerAttachment {
++            upload: Some(BrowserUpload::Uploading {
++                loaded: 1.,
++                total: Some(4.),
++            }),
++            ..file.clone()
++        };
++        let row = project_composer_attachment(&uploading, &copy());
++        assert_eq!(row.progress, Some(0.25));
++        assert_eq!(progress_width_percent(row.progress.unwrap()), 25.);
++        assert_eq!(row.meta, "Uploading…");
++        assert!(row.busy);
++
++        let image = BrowserComposerAttachment {
++            id: "i".into(),
++            kind: BrowserAttachmentKind::Image,
++            name: String::new(),
++            bytes: 0.,
++            preview_url: Some("blob:i".into()),
++            upload: Some(BrowserUpload::Error { refusal: None }),
++        };
++        let row = project_composer_attachment(&image, &copy());
++        assert_eq!(row.name, "Pending image");
++        assert_eq!(row.retry_label, "Retry upload Pending image");
++        assert_eq!(row.remove_label, "Remove image Pending image");
++        assert!(row.retryable);
++
++        let refused = BrowserComposerAttachment {
++            upload: Some(BrowserUpload::Error {
++                refusal: Some("too large".into()),
++            }),
++            ..image
++        };
++        let row = project_composer_attachment(&refused, &copy());
++        assert!(!row.retryable);
++        assert_eq!(row.refusal.as_deref(), Some("too large"));
++    }
++
++    #[test]
++    fn image_fit_variant_and_directory_projection_match_the_oracle() {
++        assert_eq!(
++            browser_image_variant(1, false, false),
++            Some(BrowserImageVariant::Single)
++        );
++        assert_eq!(
++            browser_image_variant(1, true, false),
++            Some(BrowserImageVariant::Tile)
++        );
++        assert_eq!(
++            browser_image_variant(4, false, true),
++            Some(BrowserImageVariant::Thumbnail)
++        );
++        let tall = browser_single_fit(100, 2000);
++        assert_eq!((tall.width, tall.height), (60, 240));
++        assert_eq!(tall.object_position.css(), "center top");
++        let wide = browser_single_fit(4000, 100);
++        assert_eq!((wide.width, wide.height), (240, 60));
++        assert_eq!(wide.object_position.css(), "left center");
++        let small = browser_single_fit(100, 100);
++        assert_eq!((small.width, small.height), (100, 100));
++
++        let dirs = dropped_directory_indices(&[Some(true), None, Some(false)], 2);
++        assert!(dirs.contains(&0));
++        assert_eq!(dirs.len(), 1);
++    }
++
++    #[test]
++    fn tooltip_placement_matches_bottom_opposite_then_perpendicular_fitting() {
++        let placement = place_browser_tooltip(
++            BrowserAnchorRect {
++                left: 100.,
++                right: 164.,
++                top: 100.,
++                bottom: 164.,
++            },
++            120.,
++            28.,
++            800.,
++            600.,
++            8.,
++            BrowserTooltipSide::Top,
++        );
++        assert_eq!(placement.side, BrowserTooltipSide::Top);
++        assert_eq!(placement.left, 72.);
++        assert_eq!(placement.top, 64.);
++        assert!(!placement.overflow);
++
++        let flipped = place_browser_tooltip(
++            BrowserAnchorRect {
++                left: 100.,
++                right: 164.,
++                top: 8.,
++                bottom: 72.,
++            },
++            120.,
++            28.,
++            800.,
++            640.,
++            8.,
++            BrowserTooltipSide::Top,
++        );
++        assert_eq!(flipped.side, BrowserTooltipSide::Bottom);
++        assert_eq!(flipped.top, 80.);
++    }
++}
+diff --git a/rust/crates/client/ui-attachment/src/lib.rs b/rust/crates/client/ui-attachment/src/lib.rs
+index 00174c290..f338d1cf1 100644
+--- a/rust/crates/client/ui-attachment/src/lib.rs
++++ b/rust/crates/client/ui-attachment/src/lib.rs
+@@ -2,6 +2,12 @@
+ //!
+ //! Implementation ownership during the migration is split by generated unit
+ //! directories. Integration passes are expected to replace this compatibility
+ //! layout with idiomatic crate modules after the behavior is available.
+ 
++pub mod browser_model;
++
++#[cfg(target_arch = "wasm32")]
++pub mod browser;
++
++#[cfg(not(target_arch = "wasm32"))]
+ pub mod units;
+diff --git a/rust/crates/client/ui-attachment/src/units/u146a/artwork.rs b/rust/crates/client/ui-attachment/src/units/u146a/artwork.rs
+index 8a4b4c5e0..0917bb174 100644
+--- a/rust/crates/client/ui-attachment/src/units/u146a/artwork.rs
++++ b/rust/crates/client/ui-attachment/src/units/u146a/artwork.rs
+@@ -1,7 +1,7 @@
+-//! Drop-overlay illustrations copied byte-exactly from `DropOverlay.tsx`
+-//! (JSX attribute casing converted to SVG XML names).
++// Drop-overlay illustrations copied byte-exactly from `DropOverlay.tsx`
++// (JSX attribute casing converted to SVG XML names).
+ 
+ /// Tilted photo-and-note cards (DeepSeek Chat upload illustration).
+ pub const UPLOAD_ILLUSTRATION: &str = r##"<svg width="115" height="84" viewBox="0 0 115 84" fill="none" xmlns="http://www.w3.org/2000/svg"><g clip-path="url(#dshDropOverlayClip)"><rect y="17.0742" width="44.1832" height="43.6431" rx="12" transform="rotate(-22.7338 0 17.0742)" fill="#9CE5ED"/><rect x="73.4043" y="8.54297" width="43.7267" height="50.5284" rx="8" transform="rotate(17.403 73.4043 8.54297)" fill="#679EFE"/><path d="M30.4917 28.1369L40.8865 33.4564L37.2232 34.9524L29.5302 31.0159L26.7919 39.2122L23.1285 40.7082L26.8287 29.6338L16.8967 24.5516L20.5601 23.0556L27.7902 26.7549L30.3639 19.052L34.0273 17.556L30.4917 28.1369Z" fill="white"/><path d="M77.5088 26.3047L101.057 33.7966" stroke="white" stroke-width="3"/><path d="M72.2646 42.7871L86.3938 47.2823" stroke="white" stroke-width="3"/><path d="M74.8867 34.5469L98.4353 42.0388" stroke="white" stroke-width="3"/><rect x="31.583" y="38.6641" width="44.9157" height="44.3666" rx="12" transform="rotate(-0.134233 31.583 38.6641)" fill="#3964FE"/><path d="M38.9521 73.0337C39.6129 71.7086 41.7113 66.0937 43.5113 61.1663C44.1607 59.3885 46.7484 59.3923 47.4591 61.1465C48.9728 64.8828 50.7969 68.6922 51.9988 69.1925C54.2946 70.1482 57.9854 59.3573 68.0064 70.1801" stroke="white" stroke-width="3"/><circle cx="60.6157" cy="52.247" r="4.38794" transform="rotate(22.5996 60.6157 52.247)" fill="white"/></g><defs><clipPath id="dshDropOverlayClip"><rect width="115" height="84" fill="white"/></clipPath></defs></svg>"##;
+ 
+ /// Greyed cards with a blocked badge (DeepSeek Chat disabled illustration).
+diff --git a/rust/crates/client/ui-attachment/src/units/u146a/view.rs b/rust/crates/client/ui-attachment/src/units/u146a/view.rs
+index 7b81202c4..8b04ab44b 100644
+--- a/rust/crates/client/ui-attachment/src/units/u146a/view.rs
++++ b/rust/crates/client/ui-attachment/src/units/u146a/view.rs
+@@ -362,23 +362,26 @@ impl AttachmentView {
+         let failed = matches!(item.upload, Upload::Failed { .. });
+         let retry =
+             matches!(item.upload, Upload::Failed { retryable: true }) && item.refusal.is_none();
+         let refused = item.refusal.is_some() || (failed && !retry);
+         let open = !failed && item.original.is_some();
++        // History failures replace the image frame with the oracle's compact
++        // retry control; they do not keep the image sizing or paint a thumbnail.
++        let gallery_error = item.image && failed && !composer;
+         let group: SharedString = format!("attachment:{}", item.id).into();
+-        let fit = single.then(|| match (item.width, item.height) {
++        let fit = (single && !gallery_error).then(|| match (item.width, item.height) {
+             (Some(width), Some(height)) => single_fit(width, height),
+             _ => single_fit(240, 240),
+         });
+         let mut frame = div()
+             .id("attachment-frame")
+             .relative()
+             .flex()
+             .items_center()
+             .overflow_hidden()
+             .border(px(0.5))
+-            .border_color(if failed {
++            .border_color(if failed && (composer || !item.image) {
+                 p.alias_state_error_primary
+             } else if item.image {
+                 p.alias_border_l2_darkmode_thin
+             } else {
+                 p.alias_border_l2
+@@ -390,20 +393,23 @@ impl AttachmentView {
+             } else {
+                 p.specific_input_major
+             })
+             .rounded(px(if thumbnail_variant {
+                 12.
++            } else if gallery_error && single {
++                8.
+             } else if item.image {
+                 16.
+             } else {
+                 12.
+             }))
+             .when(tile, |frame| {
+                 frame
+                     .size(px(64.))
+                     .min_w(px(64.))
+                     .min_h(px(64.))
++                    .when(gallery_error, |frame| frame.p(px(4.)))
+                     .justify_center()
+             })
+             .when(thumbnail_variant, |frame| {
+                 frame
+                     .size(px(48.))
+@@ -413,20 +419,23 @@ impl AttachmentView {
+                     .justify_center()
+             })
+             .when(!item.image, |frame| {
+                 frame.w(px(240.)).h(px(64.)).px(px(12.)).gap(px(10.))
+             })
+-            .when(single, |frame| {
+-                let fit = fit.expect("single images always compute a fit");
++            .when(single && gallery_error, |frame| {
++                frame.max_w(px(240.)).px(px(12.)).py(px(10.))
++            })
++            .when(single && !gallery_error, |frame| {
++                let fit = fit.expect("loaded single images always compute a fit");
+                 frame
+                     .w(px(fit.width as f32))
+                     .h(px(fit.height as f32))
+                     .min_w(px(44.))
+                     .min_h(px(44.))
+                     .justify_center()
+             });
+-        if item.image {
++        if item.image && !gallery_error {
+             let anchored_crop = single
+                 && fit.is_some_and(|fit| {
+                     matches!(
+                         fit.object_position,
+                         ObjectPosition::CenterTop | ObjectPosition::LeftCenter
+@@ -476,11 +485,10 @@ impl AttachmentView {
+             frame = frame.children(status.map(|key| {
+                 div()
+                     .text_size(px(12.))
+                     .line_height(px(18.))
+                     .text_color(p.alias_label_tertiary)
+-                    .p(px(4.))
+                     .child(message(self.locale, key))
+             }));
+             if matches!(item.upload, Upload::Loading(_))
+                 && thumbnail_variant
+                 && item.thumbnail.is_none()
+@@ -592,12 +600,13 @@ impl AttachmentView {
+                                         .text_color(p.static_neutral_00)
+                                         .child(icon(glyph).size(13.)),
+                                 )
+                         }),
+                 )
+-                .child(
+-                    div()
++                .child({
++                    let body = div()
++                        .id("attachment-file-body")
+                         .flex_1()
+                         .min_w_0()
+                         .py(px(8.))
+                         .child(
+                             truncated(name.to_owned())
+@@ -613,12 +622,22 @@ impl AttachmentView {
+                                 .text_color(if state == FileCardState::Error {
+                                     p.alias_state_error_primary
+                                 } else {
+                                     p.alias_label_tertiary
+                                 }),
+-                        ),
+-                );
++                        );
++                    if retry {
++                        let retry_id = item.id.clone();
++                        interactive(body, self.label("file.retry", name), cx).on_click(cx.listener(
++                            move |_, _, _, cx| {
++                                cx.emit(AttachmentEvent::Retry(retry_id.clone()));
++                            },
++                        ))
++                    } else {
++                        body
++                    }
++                });
+         }
+         if let Upload::Loading(progress) = item.upload {
+             let horizontal = if item.image { 8. } else { 12. };
+             let bottom = if item.image { 6. } else { 5. };
+             // File cards are fixed at 240px and composer image tiles at 64px, so
+@@ -664,11 +683,11 @@ impl AttachmentView {
+                     .rounded(px(1.))
+                     .bg(p.specific_file_upload_track)
+                     .child(bar),
+             );
+         }
+-        if retry || open {
++        if (retry && item.image) || open {
+             let label = if retry {
+                 self.label("file.retry", name)
+             } else {
+                 message(self.locale, "image.openOriginal").into()
+             };

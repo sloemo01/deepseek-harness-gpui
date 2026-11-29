@@ -1,0 +1,31 @@
+   535	            if (error instanceof UnsupportedImageMediaTypeError) return t('image.unsupportedType')
+   536	            return error instanceof Error ? error.message : String(error)
+   537	          }
+   538	        },
+   539	        removeAttachment: (id) => {
+   540	          if (shell.removeAttachment(id)) conversation.releaseDraftAttachment(id)
+   541	        },
+   542	        resolveDraftAttachments: ids => conversation.resolveDraftAttachments(ids),
+   543	        retryFileUpload: (id) => {
+   544	          if (sessions.binding(sessionId) !== undefined) conversation.retryFileUpload(sessionId, id)
+   545	        },
+   546	        toggleCommandMenu: inputTriggers === undefined
+   547	          ? undefined
+   548	          : (selection) => {
+   549	            shell.dismissPopup()
+   550	            const snapshot = shell.snapshot
+   551	            inputTriggers.toggleSource('command', {
+   552	              trigger: '/',
+   553	              query: '',
+   554	              quoted: false,
+   555	              position: snapshot.draft.slice(0, selection.start).trim() === '' ? 'leading' : 'inline',
+   556	              span: { ...selection, draftRev: snapshot.draftRev },
+   557	            })
+   558	          },
+   559	        stop: () => { stop(sessionId) },
+   560	        retry: (failureSeq) => { inputHub.retry(sessionId, failureSeq) },
+   561	        hooks: {
+   562	          stopShortcut,
+   563	          busyEnter: submissionPolicy.busyEnter,
+   564	          fileUploads: conversation.fileUploads,
+   565	          notices: shell.notices,

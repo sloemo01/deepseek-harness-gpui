@@ -1,0 +1,211 @@
+ 12680	                        this.composer_claim = None;
+ 12681	                    }
+ 12682	                    Err(error) => {
+ 12683	                        this.runtime.update(cx, |runtime, cx| {
+ 12684	                            runtime.error = Some(error);
+ 12685	                            cx.notify();
+ 12686	                        });
+ 12687	                    }
+ 12688	                }
+ 12689	                cx.notify();
+ 12690	            });
+ 12691	        })
+ 12692	        .detach();
+ 12693	        true
+ 12694	    }
+ 12695	
+ 12696	    fn execute_command_line(&mut self, line: String, clear_draft: bool, cx: &mut Context<Self>) {
+ 12697	        let Some(session) = self.runtime.read(cx).session.clone() else {
+ 12698	            return;
+ 12699	        };
+ 12700	        if clear_draft {
+ 12701	            self.composer.update(cx, |bar, cx| {
+ 12702	                bar.editor().update(cx, |input, cx| {
+ 12703	                    input.set_draft(Draft::new(""), cx);
+ 12704	                });
+ 12705	            });
+ 12706	        }
+ 12707	        let runtime_entity = self.runtime.clone();
+ 12708	        cx.spawn(async move |_, cx| {
+ 12709	            if let Err(error) = session.command(line).await {
+ 12710	                let _ = runtime_entity.update(cx, |runtime, cx| {
+ 12711	                    runtime.error = Some(error.to_string());
+ 12712	                    cx.notify();
+ 12713	                });
+ 12714	            }
+ 12715	        })
+ 12716	        .detach();
+ 12717	    }
+ 12718	
+ 12719	    fn handle_command_menu_key(&mut self, key: &str, cx: &mut Context<Self>) {
+ 12720	        let reference_menu = self.reference_menu.borrow().clone();
+ 12721	        if let Some(menu) = reference_menu {
+ 12722	            match key {
+ 12723	                "escape" | "tabBack" => {
+ 12724	                    self.reference_menu_dismissed =
+ 12725	                        Some((menu.hit.span.start, menu.hit.query.clone()));
+ 12726	                    self.reference_menu.replace(None);
+ 12727	                    self.reference_menu_highlight = 0;
+ 12728	                    cx.notify();
+ 12729	                }
+ 12730	                _ if menu.rows.is_empty() => {}
+ 12731	                "up" | "down" => {
+ 12732	                    let len = menu.rows.len();
+ 12733	                    let current = self.reference_menu_highlight.min(len - 1);
+ 12734	                    self.reference_menu_highlight = if key == "up" {
+ 12735	                        (current + len - 1) % len
+ 12736	                    } else {
+ 12737	                        (current + 1) % len
+ 12738	                    };
+ 12739	                    cx.notify();
+ 12740	                }
+ 12741	                "enter" | "tab" => {
+ 12742	                    let index = self.reference_menu_highlight.min(menu.rows.len() - 1);
+ 12743	                    let row = menu.rows[index].clone();
+ 12744	                    self.pick_reference_candidate(
+ 12745	                        row.clone(),
+ 12746	                        menu.hit.clone(),
+ 12747	                        key == "tab" && row.drill,
+ 12748	                        cx,
+ 12749	                    );
+ 12750	                }
+ 12751	                _ => {}
+ 12752	            }
+ 12753	            return;
+ 12754	        }
+ 12755	        let candidates = self.command_menu_candidates.borrow().clone();
+ 12756	        if candidates.is_empty() {
+ 12757	            return;
+ 12758	        }
+ 12759	        match key {
+ 12760	            "up" | "down" => {
+ 12761	                let len = candidates.len();
+ 12762	                let current = self.command_menu_highlight.min(len - 1);
+ 12763	                self.command_menu_highlight = if key == "up" {
+ 12764	                    (current + len - 1) % len
+ 12765	                } else {
+ 12766	                    (current + 1) % len
+ 12767	                };
+ 12768	                cx.notify();
+ 12769	            }
+ 12770	            "enter" | "tab" => {
+ 12771	                let index = self.command_menu_highlight.min(candidates.len() - 1);
+ 12772	                let (command, hit) = candidates[index].clone();
+ 12773	                self.pick_command_candidate(command, hit, cx);
+ 12774	                self.command_menu_highlight = 0;
+ 12775	            }
+ 12776	            "escape" | "tabBack" => {
+ 12777	                let index = self.command_menu_highlight.min(candidates.len() - 1);
+ 12778	                let hit = candidates[index].1.clone();
+ 12779	                self.command_menu_dismissed = Some((hit.span.start, hit.query));
+ 12780	                self.command_menu_highlight = 0;
+ 12781	                cx.notify();
+ 12782	            }
+ 12783	            _ => {}
+ 12784	        }
+ 12785	    }
+ 12786	
+ 12787	    fn pick_command_candidate(
+ 12788	        &mut self,
+ 12789	        command: NativeCommandDescriptor,
+ 12790	        hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+ 12791	        cx: &mut Context<Self>,
+ 12792	    ) {
+ 12793	        if command.name == "file" {
+ 12794	            self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+ 12795	            self.pick_composer_files(cx);
+ 12796	        } else if command.input.is_some() {
+ 12797	            let shown = if matches!(
+ 12798	                command.name.as_str(),
+ 12799	                "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+ 12800	            ) {
+ 12801	                cx.t("command", &format!("token.{}", command.name))
+ 12802	                    .to_string()
+ 12803	            } else {
+ 12804	                command.name.clone()
+ 12805	            };
+ 12806	            self.replace_composer_span(hit.span.start, hit.span.end, &format!("/{shown} "), cx);
+ 12807	        } else {
+ 12808	            self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+ 12809	            self.composer_claim = None;
+ 12810	            self.execute_command_line(format!("/{}", command.name), false, cx);
+ 12811	        }
+ 12812	    }
+ 12813	
+ 12814	    fn ensure_reference_menu(
+ 12815	        &mut self,
+ 12816	        hit: &dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+ 12817	        cx: &mut Context<Self>,
+ 12818	    ) {
+ 12819	        if hit.trigger != dsh_client_ui_input_trigger::units::u141b::TriggerChar::At {
+ 12820	            if self.reference_menu.borrow().is_some() {
+ 12821	                self.reference_menu.replace(None);
+ 12822	                self.reference_menu_highlight = 0;
+ 12823	            }
+ 12824	            return;
+ 12825	        }
+ 12826	        if self
+ 12827	            .reference_menu_dismissed
+ 12828	            .as_ref()
+ 12829	            .is_some_and(|(start, query)| *start == hit.span.start && hit.query.starts_with(query))
+ 12830	        {
+ 12831	            self.reference_menu.replace(None);
+ 12832	            return;
+ 12833	        }
+ 12834	        if self
+ 12835	            .reference_menu
+ 12836	            .borrow()
+ 12837	            .as_ref()
+ 12838	            .is_some_and(|menu| menu.hit == *hit)
+ 12839	        {
+ 12840	            return;
+ 12841	        }
+ 12842	        let (client, session_id) = {
+ 12843	            let runtime = self.runtime.read(cx);
+ 12844	            match (&runtime.session_client, &runtime.active_session_id) {
+ 12845	                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+ 12846	                _ => {
+ 12847	                    self.reference_menu.replace(None);
+ 12848	                    return;
+ 12849	                }
+ 12850	            }
+ 12851	        };
+ 12852	        self.reference_menu_generation += 1;
+ 12853	        let generation = self.reference_menu_generation;
+ 12854	        self.reference_menu_highlight = 0;
+ 12855	        let drilled = self
+ 12856	            .reference_menu_drilled
+ 12857	            .as_ref()
+ 12858	            .is_some_and(|(start, mention)| {
+ 12859	                *start == hit.span.start
+ 12860	                    && mention
+ 12861	                        .strip_prefix("@\"")
+ 12862	                        .or_else(|| mention.strip_prefix('@'))
+ 12863	                        .unwrap_or(mention)
+ 12864	                        == hit.query
+ 12865	            });
+ 12866	        self.reference_menu.replace(Some(NativeReferenceMenu {
+ 12867	            hit: hit.clone(),
+ 12868	            generation,
+ 12869	            loading: true,
+ 12870	            drilled,
+ 12871	            rows: Vec::new(),
+ 12872	        }));
+ 12873	        let locale = cx.global::<Catalog>().locale();
+ 12874	        let session_key = session_id.as_str().to_owned();
+ 12875	        let summaries = self
+ 12876	            .runtime
+ 12877	            .read(cx)
+ 12878	            .sessions
+ 12879	            .as_ref()
+ 12880	            .map(|sessions| sessions.list_snapshot().by_id)
+ 12881	            .unwrap_or_default()
+ 12882	            .into_iter()
+ 12883	            .map(|(id, row)| {
+ 12884	                (
+ 12885	                    id.as_str().to_owned(),
+ 12886	                    (
+ 12887	                        row.parent_id.map(|parent| parent.as_str().to_owned()),
+ 12888	                        row.origin,
+ 12889	                        row.updated_at,
+ 12890	                    ),

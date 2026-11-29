@@ -1,0 +1,10 @@
+{
+  "observed_at": "2026-11-29T07:49:22.929473Z",
+  "path": "/tmp/dsh48-runtime-lock",
+  "present": true,
+  "launched": false,
+  "acquired_by_this_lane": false,
+  "owner": "lane=memory-base-light\npid=53200\nacquired=2026-11-29T07:48:45Z",
+  "owner_pid": 53200,
+  "owner_ps": "53200 53195 02:00 bash /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/memory-base-light/acquire-and-run.sh"
+}

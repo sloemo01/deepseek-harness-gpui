@@ -1,0 +1,18 @@
+# Exact commands run by lane commands-catalog-residual (times UTC)
+
+## Static / freshness
+- `mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/commands-catalog-residual`
+- `cat /Users/devin/dsh-fleet48-runtime/build-manifest.json`
+- Python sha256/size verification of `/Users/devin/dsh-fleet48-runtime/dsh` and `dsh-gpui` against the manifest; output in `binary-verification.json`.
+- `git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 95f4830e7a686e3877023d3e25579d64674e42f2`
+- `git -C /Users/devin/repos/deepseek-harness-gpui rev-parse HEAD` (mutable parent head recorded only as context; candidate reads use `git show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/...`)
+- `git -C /Users/devin/dsh41-integrated-build rev-parse HEAD` => exact candidate `95f4830e7a686e3877023d3e25579d64674e42f2`; `git status --porcelain` empty when checked.
+- `git -C /Users/devin/repos/deepseek-harness rev-parse HEAD` => oracle checkout `4b399c39a6d1479cd84ca591b4d7c88e24d38a96`
+- `python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/commands-catalog-residual/static_validate.py`
+- Python artifact-local extraction wrote oracle/candidate excerpts, fleet45/current blob comparison, and relevant-neighborhood comparison; every candidate blob was read via `git show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/<path>`.
+
+## Serialized runtime
+- `sh /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/commands-catalog-residual/run_when_locked.sh`
+  - waits for mkdir lock `/tmp/dsh48-runtime-lock`, writes owner/pid/acquired time, invokes `validate_runtime.py`, then removes only its acquired lock directory.
+  - child command inside validator: `/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-commands-catalog-<random>/project` with fd-3 production control channel.
+  - HTTP unary posts: `/api/session/create`, then `/api/commands/list` using GPUI-shaped client-request envelopes.

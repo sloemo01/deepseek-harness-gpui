@@ -1,0 +1,161 @@
+    55	    preferred_x: Option<Pixels>,
+    56	    can_submit: DraftGate,
+    57	    claim_enter: DraftGate,
+    58	    menu_open: DraftGate,
+    59	}
+    60	
+    61	impl ComposerInput {
+    62	    pub fn new(draft: Draft, placeholder: impl Into<SharedString>, cx: &mut Context<Self>) -> Self {
+    63	        Self {
+    64	            draft,
+    65	            focus: cx.focus_handle(),
+    66	            placeholder: placeholder.into(),
+    67	            layout: None,
+    68	            mouse_selecting: false,
+    69	            preferred_x: None,
+    70	            can_submit: Box::new(|draft| !draft.text().trim().is_empty()),
+    71	            claim_enter: Box::new(|_| false),
+    72	            menu_open: Box::new(|_| false),
+    73	        }
+    74	    }
+    75	
+    76	    pub fn draft(&self) -> &Draft {
+    77	        &self.draft
+    78	    }
+    79	
+    80	    pub fn set_draft(&mut self, draft: Draft, cx: &mut Context<Self>) {
+    81	        self.draft = draft;
+    82	        self.edited(true, cx);
+    83	    }
+    84	
+    85	    pub fn set_placeholder(
+    86	        &mut self,
+    87	        placeholder: impl Into<SharedString>,
+    88	        cx: &mut Context<Self>,
+    89	    ) {
+    90	        self.placeholder = placeholder.into();
+    91	        cx.notify();
+    92	    }
+    93	
+    94	    /// Caret vertical metrics in the draft document's own coordinate space.
+    95	    /// `top`/`bottom` are relative to the top of the laid-out text, independent
+    96	    /// of the surrounding scrollport's current offset; the third value is the
+    97	    /// full laid-out document height.
+    98	    pub fn caret_document_metrics(&self) -> Option<(f32, f32, f32)> {
+    99	        let layout = self.layout.as_ref()?;
+   100	        let caret = layout.position(self.draft.caret())?;
+   101	        let top = f32::from(caret.y - layout.bounds.origin.y);
+   102	        let line_height = f32::from(layout.line_height);
+   103	        let content_height = if layout.empty {
+   104	            line_height
+   105	        } else {
+   106	            layout
+   107	                .rows
+   108	                .iter()
+   109	                .map(|row| f32::from(row.size(layout.line_height).height))
+   110	                .sum()
+   111	        };
+   112	        Some((top, top + line_height, content_height))
+   113	    }
+   114	
+   115	    pub fn set_can_submit(&mut self, gate: impl FnMut(&Draft) -> bool + 'static) {
+   116	        self.can_submit = Box::new(gate);
+   117	    }
+   118	
+   119	    /// Return true after handling Enter in an open completion or command menu.
+   120	    pub fn set_enter_arbitration(&mut self, claim: impl FnMut(&Draft) -> bool + 'static) {
+   121	        self.claim_enter = Box::new(claim);
+   122	    }
+   123	
+   124	    /// Return true while a trigger/completion menu owns navigation keys.
+   125	    pub fn set_menu_open(&mut self, open: impl FnMut(&Draft) -> bool + 'static) {
+   126	        self.menu_open = Box::new(open);
+   127	    }
+   128	
+   129	    fn edited(&mut self, changed: bool, cx: &mut Context<Self>) {
+   130	        self.preferred_x = None;
+   131	        if changed {
+   132	            self.layout = None;
+   133	            cx.emit(ComposerInputEvent::DraftChanged);
+   134	        }
+   135	        cx.notify();
+   136	    }
+   137	
+   138	    fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+   139	        let key = event.keystroke.key.as_str();
+   140	        let mods = event.keystroke.modifiers;
+   141	        // Trigger/completion overlays are rendered by the InputBar owner, outside
+   142	        // this editor entity. GPUI key propagation does not cross that entity
+   143	        // boundary into the owner, so the focused editor publishes their owned
+   144	        // keys explicitly instead of relying on bubble propagation.
+   145	        let menu_open = (self.menu_open)(&self.draft) && !self.draft.composition_guard();
+   146	        if menu_open {
+   147	            let menu_key = match key {
+   148	                "up" | "down" | "escape" => Some(key),
+   149	                "tab" if mods.shift || (self.claim_enter)(&self.draft) => {
+   150	                    Some(if mods.shift { "tabBack" } else { "tab" })
+   151	                }
+   152	                _ => None,
+   153	            };
+   154	            if let Some(menu_key) = menu_key {
+   155	                cx.emit(ComposerInputEvent::CommandKey(menu_key.to_owned()));
+   156	                window.prevent_default();
+   157	                cx.stop_propagation();
+   158	                return;
+   159	            }
+   160	        }
+   161	        if key == "escape" {
+   162	            cx.emit(ComposerInputEvent::Escape(ComposerEscapeKey {
+   163	                held: event.is_held,
+   164	                composing: self.draft.is_composing(),
+   165	                control: mods.control,
+   166	                alt: mods.alt,
+   167	                shift: mods.shift,
+   168	                platform: mods.platform,
+   169	            }));
+   170	            window.prevent_default();
+   171	            cx.stop_propagation();
+   172	            return;
+   173	        }
+   174	        let mut overlay_claimed_enter = false;
+   175	        if key == "enter" {
+   176	            let mut gesture = EnterGesture {
+   177	                shift: mods.shift,
+   178	                control: mods.control,
+   179	                command: mods.platform,
+   180	                alt: mods.alt,
+   181	                composing: self.draft.composition_guard(),
+   182	                repeat: event.is_held,
+   183	                ..EnterGesture::default()
+   184	            };
+   185	            if gesture.resolve() == EnterAction::Consume {
+   186	                gesture.claimed_by_overlay = !gesture.composing && (self.claim_enter)(&self.draft);
+   187	                overlay_claimed_enter = gesture.claimed_by_overlay;
+   188	                if !gesture.claimed_by_overlay && !gesture.repeat {
+   189	                    gesture.can_submit = (self.can_submit)(&self.draft);
+   190	                }
+   191	            }
+   192	            match gesture.resolve() {
+   193	                EnterAction::Pass => return,
+   194	                EnterAction::Consume => {
+   195	                    if overlay_claimed_enter {
+   196	                        cx.emit(ComposerInputEvent::CommandKey("enter".to_owned()));
+   197	                    }
+   198	                }
+   199	                EnterAction::Newline => {
+   200	                    let changed = self.draft.insert("\n");
+   201	                    self.edited(changed, cx);
+   202	                }
+   203	                EnterAction::Submit { modified } => {
+   204	                    cx.emit(ComposerInputEvent::Submit { modified })
+   205	                }
+   206	            }
+   207	        } else {
+   208	            if self.draft.is_composing() {
+   209	                return;
+   210	            }
+   211	            let mac = cfg!(target_os = "macos");
+   212	            let shortcut = if mac {
+   213	                mods.platform && !mods.control
+   214	            } else {
+   215	                mods.control && !mods.platform

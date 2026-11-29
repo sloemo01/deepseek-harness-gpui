@@ -1,0 +1,22 @@
+2026-11-29T07:49:07Z wrapper start pid=96997
+2026-11-29T07:49:07Z lock busy lane=memory-base-light pid=53200 acquired=2026-11-29T07:48:45Z 
+2026-11-29T07:49:15Z lock busy lane=memory-base-light pid=53200 acquired=2026-11-29T07:48:45Z 
+2026-11-29T07:49:23Z lock busy lane=memory-base-light pid=53200 acquired=2026-11-29T07:48:45Z 
+2026-11-29T07:49:31Z lock busy lane=memory-base-light pid=53200 acquired=2026-11-29T07:48:45Z 
+2026-11-29T07:49:39Z lock busy lane=memory-base-light pid=53200 acquired=2026-11-29T07:48:45Z 
+2026-11-29T07:49:47Z lock busy lane=memory-base-light pid=53200 acquired=2026-11-29T07:48:45Z 
+2026-11-29T07:49:55Z lock busy lane=memory-base-light pid=53200 acquired=2026-11-29T07:48:45Z 
+2026-11-29T07:50:03Z lock busy lane=memory-base-light pid=53200 acquired=2026-11-29T07:48:45Z 
+2026-11-29T07:50:11Z lock busy lane=memory-base-light pid=53200 acquired=2026-11-29T07:48:45Z 
+2026-11-29T07:50:19Z lock busy lane=memory-base-light pid=53200 acquired=2026-11-29T07:48:45Z 
+2026-11-29T07:50:27Z lock busy lane=memory-base-light pid=53200 acquired=2026-11-29T07:48:45Z 
+2026-11-29T07:50:35Z lock busy lane=memory-base-light pid=53200 acquired=2026-11-29T07:48:45Z 
+2026-11-29T07:50:43Z lock busy lane=memory-base-light pid=53200 acquired=2026-11-29T07:48:45Z 
+2026-11-29T07:50:52Z lock busy lane=memory-base-light pid=53200 acquired=2026-11-29T07:48:45Z 
+2026-11-29T07:51:00Z lock busy lane=memory-base-light pid=53200 acquired=2026-11-29T07:48:45Z 
+2026-11-29T07:51:08Z lock busy lane=memory-base-light pid=53200 acquired=2026-11-29T07:48:45Z 
+2026-11-29T07:51:16Z lock busy lane=memory-base-light pid=53200 acquired=2026-11-29T07:48:45Z 
+2026-11-29T07:51:24Z lock busy lane=memory-base-light pid=53200 acquired=2026-11-29T07:48:45Z 
+2026-11-29T07:51:32Z lock busy lane=workspace-relaunch-autoselect pid=89762 acquired=2026-11-29T07:51:29.914350Z 
+2026-11-29T07:51:40Z lock busy lane=workspace-relaunch-autoselect pid=89762 acquired=2026-11-29T07:51:29.914350Z 
+2026-11-29T07:51:48Z lock busy lane=sync-session-multiclient-residual pid=2205 acquired=2026-11-29T07:51:46Z 

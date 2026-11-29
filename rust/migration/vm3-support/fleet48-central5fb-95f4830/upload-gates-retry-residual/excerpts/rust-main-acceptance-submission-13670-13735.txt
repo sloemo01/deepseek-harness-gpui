@@ -1,0 +1,66 @@
+13670	            Err(error) => {
+13671	                self.runtime.update(cx, |runtime, cx| {
+13672	                    runtime.error = Some(error);
+13673	                    cx.notify();
+13674	                });
+13675	                return;
+13676	            }
+13677	        };
+13678	        let prompt_mode = composer_prompt_mode(input_mode);
+13679	        let (accept_tx, mut accept_rx) = tokio::sync::mpsc::unbounded_channel();
+13680	        let on_accept: api::session::AcceptCallback = Arc::new(move || {
+13681	            let _ = accept_tx.send(());
+13682	        });
+13683	        let submission = self.runtime.update(cx, |runtime, _| {
+13684	            runtime.begin_text_submission(
+13685	                body,
+13686	                content,
+13687	                echo_attachments,
+13688	                prompt_mode,
+13689	                Some(on_accept),
+13690	            )
+13691	        });
+13692	        let Some(submission) = submission else {
+13693	            cx.notify();
+13694	            return;
+13695	        };
+13696	        self.composer_submitting = true;
+13697	        self.composer_submit_gate.set(false);
+13698	        cx.notify();
+13699	        let runtime_entity = self.runtime.clone();
+13700	        let composer = self.composer.clone();
+13701	        let runtime_handle = self.runtime_handle.clone();
+13702	        cx.spawn(async move |this, cx| {
+13703	            let generation = submission.generation;
+13704	            let (done_tx, done_rx) = tokio::sync::oneshot::channel();
+13705	            runtime_handle.spawn(async move {
+13706	                let (completion_tx, completion_rx) =
+13707	                    tokio::sync::oneshot::channel::<api::RemoteResult<api::SessionPromptValue>>();
+13708	                tokio::spawn(async move {
+13709	                    let _ = completion_tx.send(submit_composer_prompt(&submission).await);
+13710	                });
+13711	                let outcome = tokio::select! {
+13712	                    completed = completion_rx => match completed {
+13713	                        Ok(result) => ComposerAdmission::Completed(result),
+13714	                        Err(_) => ComposerAdmission::TransportDropped,
+13715	                    },
+13716	                    accepted = accept_rx.recv() => match accepted {
+13717	                        Some(()) => ComposerAdmission::Accepted,
+13718	                        None => ComposerAdmission::AcceptChannelClosed,
+13719	                    },
+13720	                };
+13721	                let _ = done_tx.send(outcome);
+13722	            });
+13723	            let outcome = done_rx.await.unwrap_or(ComposerAdmission::TransportDropped);
+13724	            let mut admitted = matches!(&outcome, ComposerAdmission::Accepted);
+13725	            let mut failure = None;
+13726	            match &outcome {
+13727	                ComposerAdmission::Completed(result) => match result {
+13728	                    Ok(value) => admitted = value.accepted,
+13729	                    Err(error) => failure = Some(error.to_string()),
+13730	                },
+13731	                ComposerAdmission::AcceptChannelClosed => {
+13732	                    failure = Some("Host prompt admission closed before acceptance".to_owned());
+13733	                }
+13734	                ComposerAdmission::TransportDropped => {
+13735	                    failure = Some("Host prompt admission ended without a result".to_owned());

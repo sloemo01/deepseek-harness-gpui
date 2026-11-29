@@ -1,0 +1,203 @@
+    25	  --dsh-menu-row-height: 34px;
+    26	}
+    27	
+    28	/* Primary cards grow with their content between compact and readable bounds. */
+    29	.list {
+    30	  position: absolute;
+    31	  top: calc(100% + 4px);
+    32	  left: 0;
+    33	  z-index: 100;
+    34	  min-width: min(144px, calc(100vw - 24px));
+    35	  max-width: min(360px, calc(100vw - 24px));
+    36	}
+    37	
+    38	/* Legacy slots can render no rows; keep empty context popups out of layout. */
+    39	.list[data-context-menu]:not([data-menu-popup]):not(:has([role='menuitem'])) {
+    40	  display: none;
+    41	}
+    42	
+    43	/* Every candidate reserves layout-window margins while browser zoom moves the page. */
+    44	.portal {
+    45	  --dsh-menu-window-top: max(12px, var(--dsh-frame-overlay-top, 12px));
+    46	  position: fixed;
+    47	  position-area: none;
+    48	  top: max(var(--dsh-menu-window-top), calc(anchor(bottom) + 4px));
+    49	  bottom: 12px;
+    50	  left: max(12px, anchor(left));
+    51	  right: 12px;
+    52	  justify-self: start;
+    53	  align-self: start;
+    54	  margin: 0;
+    55	  position-try-fallbacks: --dsh-menu-wide-below, --dsh-menu-above, --dsh-menu-wide-above, --dsh-menu-window, --dsh-menu-wide-window;
+    56	  width: max-content;
+    57	  height: fit-content;
+    58	  z-index: 1100;
+    59	}
+    60	.portal[data-anchor-side='top'] {
+    61	  top: var(--dsh-menu-window-top);
+    62	  bottom: max(12px, calc(anchor(top) + 4px));
+    63	  align-self: end;
+    64	  position-try-fallbacks: --dsh-menu-wide-above, --dsh-menu-below, --dsh-menu-wide-below, --dsh-menu-window, --dsh-menu-wide-window;
+    65	}
+    66	.portal[data-anchor-side='right'] {
+    67	  top: max(var(--dsh-menu-window-top), anchor(top));
+    68	  bottom: 12px;
+    69	  left: max(12px, calc(anchor(right) + 4px));
+    70	  right: 12px;
+    71	  position-try-fallbacks: --dsh-menu-left, --dsh-menu-wide-below, --dsh-menu-window, --dsh-menu-wide-window;
+    72	}
+    73	.portal[data-anchor-align='end']:not([data-anchor-side='right']) {
+    74	  left: 12px;
+    75	  right: max(12px, anchor(right));
+    76	  justify-self: end;
+    77	  --dsh-menu-wide-align: start;
+    78	}
+    79	.portal[data-match-anchor-width] { min-width: min(anchor-size(width), calc(100vw - 24px)); }
+    80	.portal[data-context-menu] { --dsh-menu-window-top: 12px; }
+    81	
+    82	@position-try --dsh-menu-below {
+    83	  top: max(var(--dsh-menu-window-top), calc(anchor(bottom) + 4px));
+    84	  bottom: 12px;
+    85	  align-self: start;
+    86	}
+    87	@position-try --dsh-menu-above {
+    88	  top: var(--dsh-menu-window-top);
+    89	  bottom: max(12px, calc(anchor(top) + 4px));
+    90	  align-self: end;
+    91	}
+    92	@position-try --dsh-menu-wide-below {
+    93	  top: max(var(--dsh-menu-window-top), calc(anchor(bottom) + 4px));
+    94	  bottom: 12px;
+    95	  left: 12px;
+    96	  right: 12px;
+    97	  align-self: start;
+    98	  justify-self: safe var(--dsh-menu-wide-align, end);
+    99	}
+   100	@position-try --dsh-menu-wide-above {
+   101	  top: var(--dsh-menu-window-top);
+   102	  bottom: max(12px, calc(anchor(top) + 4px));
+   103	  left: 12px;
+   104	  right: 12px;
+   105	  align-self: end;
+   106	  justify-self: safe var(--dsh-menu-wide-align, end);
+   107	}
+   108	@position-try --dsh-menu-left {
+   109	  left: 12px;
+   110	  right: max(12px, calc(anchor(left) + 4px));
+   111	  justify-self: end;
+   112	}
+   113	/* A tall card keeps its trigger alignment before horizontal clamping is needed. */
+   114	@position-try --dsh-menu-window {
+   115	  top: var(--dsh-menu-window-top);
+   116	  bottom: 12px;
+   117	  align-self: safe start;
+   118	}
+   119	
+   120	@position-try --dsh-menu-wide-window {
+   121	  top: var(--dsh-menu-window-top);
+   122	  left: 12px;
+   123	  right: 12px;
+   124	  bottom: 12px;
+   125	  align-self: safe start;
+   145	}
+   146	
+   147	.viewport {
+   148	  display: flex;
+   149	  flex-direction: column;
+   150	  min-height: 0;
+   151	  max-height: calc(var(--dsh-menu-visible-rows) * var(--dsh-menu-row-height));
+   152	}
+   153	
+   154	.scrollable .viewport {
+   155	  overflow-y: auto;
+   156	}
+   157	
+   158	/* Pinned rows below the scroll region; l2 hairline (l1 is near-invisible on
+   159	 * the menu surface) mirrors the .separator spacing. */
+   160	.footer {
+   161	  flex: none;
+   162	  display: flex;
+   163	  flex-direction: column;
+   164	  margin-top: 3px;
+   165	  padding-top: 3px;
+   166	  border-top: 0.5px solid var(--dsw-alias-border-l2);
+   167	}
+   168	
+   169	.list[data-context-menu] .footer:has(> .separator:first-child) {
+   170	  margin-top: 0;
+   171	  padding-top: 0;
+   172	  border-top: none;
+   173	}
+   174	
+   175	.searchRows {
+   176	  display: flex;
+   177	  flex-direction: column;
+   178	  min-height: 0;
+   179	}
+   180	
+   181	.list:has(> .search) {
+   182	  min-width: min(216px, calc(100vw - 24px));
+   183	}
+   184	
+   185	.search {
+   186	  --dsh-search-field-height: var(--dsh-menu-row-height);
+   187	}
+   188	
+   189	.searchStatus {
+   190	  box-sizing: border-box;
+   191	  min-block-size: var(--dsh-menu-row-height);
+   192	  display: flex;
+   193	  align-items: center;
+   194	  padding: 6px 8px;
+   195	  font-size: 13px;
+   196	  line-height: 20px;
+   197	  color: var(--dsw-alias-label-secondary);
+   198	}
+   199	
+   200	.itemWrap {
+   201	  position: relative;
+   202	}
+   203	
+   204	/* Menu cell: compact text, icon, and selection spacing. */
+   205	.item {
+   206	  display: flex;
+   207	  align-items: center;
+   208	  gap: 6px;
+   209	  width: 100%;
+   210	  min-height: var(--dsh-menu-row-height);
+   211	  padding: 6px 8px;
+   212	  border: none;
+   213	  border-radius: var(--dsw-radius-md);
+   214	  background: transparent;
+   215	  cursor: pointer;
+   216	  font-size: 13px;
+   217	  line-height: 20px;
+   218	  color: var(--dsw-alias-label-primary);
+   219	  text-align: left;
+   220	}
+   221	
+   222	@media (hover: hover) {
+   223	  .item:hover:not(:disabled):not([aria-disabled='true']) {
+   224	    background: var(--dsw-alias-interactive-bg-hover);
+   225	  }
+   280	  opacity: 0.4;
+   281	  cursor: not-allowed;
+   282	}
+   283	
+   284	.itemIcon {
+   285	  display: inline-flex;
+   286	  flex: none;
+   287	  width: 14px;
+   288	  height: 14px;
+   289	  align-items: center;
+   290	  justify-content: center;
+   291	  color: var(--dsw-alias-menu-icon);
+   292	}
+   293	
+   294	.itemIcon svg,
+   295	.check {
+   296	  width: 14px;
+   297	  height: 14px;
+   298	}
+   299	
+   300	.compactList .itemIcon svg,

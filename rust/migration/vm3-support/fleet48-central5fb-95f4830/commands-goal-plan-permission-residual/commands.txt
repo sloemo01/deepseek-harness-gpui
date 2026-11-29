@@ -1,0 +1,44 @@
+# Exact command narrative — lane commands-goal-plan-permission-residual, fleet48 candidate 95f4830e7a686e3877023d3e25579d64674e42f2
+# All source reads used exact git objects; the mutable parent checkout was never switched.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/commands-goal-plan-permission-residual
+cat /Users/devin/dsh-fleet48-runtime/build-manifest.json
+stat -f 'path=%N mtime=%Sm size=%z' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet48-runtime/dsh /Users/devin/dsh-fleet48-runtime/dsh-gpui
+shasum -a 256 /Users/devin/dsh-fleet48-runtime/dsh /Users/devin/dsh-fleet48-runtime/dsh-gpui
+
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 95f4830e7a686e3877023d3e25579d64674e42f2
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 95f4830e7a686e3877023d3e25579d64674e42f2 -- <relevant rust paths>
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=30 94dca89161d346718661593dcac0d0b06be36273 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/dsh/src/desktop_remote.rs rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 95f4830e7a686e3877023d3e25579d64674e42f2:<path> | nl -ba | sed -n '<excerpt ranges>'
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 94dca89161d346718661593dcac0d0b06be36273:<relevant-file>
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 95f4830e7a686e3877023d3e25579d64674e42f2:<relevant-file>
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'permissionPresets/set\|set_preset\|goal_activation\|GoalService' 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps rust/crates
+
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:<oracle-path> | nl -ba | sed -n '<excerpt ranges>'
+node -e 'console.log(JSON.stringify({js_feff_trim_length:"\ufeff".trim().length,oracle_edit_regex:/^edit(?=\s)/iu.test("edit\ufeffobjective"),permission_trim:"\ufeff".trim(),rust_unicode_white_space_includes_feff:false}))'
+
+# Runtime serialization and exact-binary probe (script is preserved in logs/acquire_and_run.sh):
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/commands-goal-plan-permission-residual/logs/acquire_and_run.sh
+# Inside the serialized script:
+mkdir /tmp/dsh48-runtime-lock   # atomic acquisition only when absent; owner/pid written
+python3 logs/desktop_probe.py   # launches /Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-gpp-home/profiles/desktop
+python3 logs/analyze_probe.py
+# Probe API sequence:
+POST /api/session/create          args={"request":{"cwd":"/tmp/dsh48-gpp-runtime-workspace"}}
+POST /api/commands/list           args={"agentId":sid}
+POST /api/commands/execute        args={"agentId":sid,"line":"/goal runtime probe","submittedAttachments":[]}
+POST /api/commands/execute        args={"agentId":sid,"line":"/goal","submittedAttachments":[]}
+POST /api/commands/execute        args={"agentId":sid,"line":"/goal pause","submittedAttachments":[]}
+POST /api/commands/execute        args={"agentId":sid,"line":"/goal resume","submittedAttachments":[]}
+POST /api/commands/execute        args={"agentId":sid,"line":"/goal edit\uFEFFobjective","submittedAttachments":[]}
+POST /api/commands/execute        args={"agentId":sid,"line":"/goal clear","submittedAttachments":[]}
+POST /api/commands/execute        args={"agentId":sid,"line":"/plan","submittedAttachments":[]}
+POST /api/commands/execute        args={"agentId":sid,"line":"/plan off","submittedAttachments":[]}
+POST /api/commands/execute        args={"agentId":sid,"line":"/permission","submittedAttachments":[]}
+POST /api/commands/execute        args={"agentId":sid,"line":"/permission read-only","submittedAttachments":[]}
+POST /api/commands/execute        args={"agentId":sid,"line":"/permission \uFEFF","submittedAttachments":[]}
+POST /api/commands/execute        args={"agentId":sid,"line":"/permission not-a-preset","submittedAttachments":[]}
+POST /api/commands/execute        args={"agentId":sid,"line":"/definitely-not-a-command","submittedAttachments":[]}
+POST /api/commands/execute        args={"agentId":sid,"line":"not a slash command","submittedAttachments":[]}
+POST /api/permissionPresets/set   args={"request":{"sessionId":sid,"preset":"read-only"}}
+POST /api/session/events          args={"request":{"address":{"sessionId":sid},"maxMessages":300}}

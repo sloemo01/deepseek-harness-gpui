@@ -1,0 +1,43 @@
+--- candidate rust/apps/dsh/src/desktop.rs lines 164-205
+  164	    runtime.log_composition_diff();
+  165	
+  166	    let admission = DesktopAdmission::new(secret, DESKTOP_PEER.into());
+  167	    let mut router = RpcRouter::new(Arc::new(admission));
+  168	    let llm_runtime = runtime.booted.runtime.get::<LlmRuntime>("llm");
+  169	    let default_model = runtime
+  170	        .booted
+  171	        .runtime
+  172	        .get::<AgentDefaultModelConfig>("agentDefaultModel");
+  173	    let agent_presets =
+  174	        runtime
+  175	            .booted
+  176	            .runtime
+  177	            .get::<dsh_preset_agent_preset_registry::units::u103b::Registry>("agentPresets");
+  178	    let permission_presets = runtime.permission_presets.clone();
+  179	    let plugin_manager = runtime
+  180	        .booted
+  181	        .runtime
+  182	        .get::<dsh_boot_plugin_manager::units::u094b::manager::PluginManager>(
+  183	        dsh_boot_plugin_manager::units::u094b::manager::PLUGIN_MANAGER_SERVICE_KEY,
+  184	    );
+  185	    let gateway = match install_desktop_remote(
+  186	        &mut router,
+  187	        &backend_state_root,
+  188	        llm_runtime,
+  189	        default_model,
+  190	        agent_presets,
+  191	        permission_presets,
+  192	        plugin_manager,
+  193	    )
+  194	    .await
+  195	    {
+  196	        Ok(gateway) => gateway,
+  197	        Err(error) => {
+  198	            runtime.mark_transport_failed();
+  199	            let message = format!("dsh desktop host Remote composition failed: {error:#}");
+  200	            runtime.shutdown().await;
+  201	            events
+  202	                .send(HostEvent::Fatal {
+  203	                    message,
+  204	                    diagnostic: None,
+  205	                })

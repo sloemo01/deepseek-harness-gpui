@@ -1,0 +1,7 @@
+{"action": "runtime_script_start", "utc": "2026-11-29T07:48:20.914493Z"}
+{"action": "binary_verified", "built_at": "2026-11-29T07:45:08.856644+00:00", "utc": "2026-11-29T07:48:20.968760Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual pid=47772 acquired_at=2026-11-29T07:48:04.498719Z", "utc": "2026-11-29T07:48:20.968907Z"}
+{"action": "lock_busy", "owner": "lane=workspace-ownership-race pid=69265 acquired=2026-11-29T07:48:40Z", "utc": "2026-11-29T07:48:40.759578Z"}
+{"action": "lock_busy", "owner": "lane=memory-base-light pid=53200 acquired=2026-11-29T07:48:45Z", "utc": "2026-11-29T07:48:45.328402Z"}
+{"action": "lock_busy", "owner": "lane=workspace-relaunch-autoselect pid=89762 acquired=2026-11-29T07:51:29.914350Z", "utc": "2026-11-29T07:51:30.136603Z"}
+{"action": "lock_busy", "owner": "lane=sync-session-multiclient-residual pid=2205 acquired=2026-11-29T07:51:46Z", "utc": "2026-11-29T07:51:47.114523Z"}

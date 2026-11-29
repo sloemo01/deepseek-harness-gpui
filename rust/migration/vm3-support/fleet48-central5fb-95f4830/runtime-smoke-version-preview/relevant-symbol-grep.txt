@@ -1,0 +1,122 @@
+===rust/apps/dsh/src/config.rs
+===rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs
+20:pub struct WelcomeOverlay {
+23:    pub reduce_motion: bool,
+36:    overlay: WelcomeOverlay,
+47:        overlay: WelcomeOverlay,
+111:        let visible = self.is_visible();
+127:    fn continue_notice(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+165:                self.continue_notice(window, cx);
+171:                let page = (self.scroll.bounds().size.height - px(40.)).max(px(0.));
+172:                let bottom = -self.scroll.max_offset().height;
+208:        let continue_label = models_copy(locale, "welcomeContinue").unwrap_or("");
+212:        let narrow = window.viewport_size().width <= px(560.);
+215:            .id("welcome-continue")
+229:            .line_height(px(22.))
+230:            .when(disabled, |button| button.opacity(0.4).cursor_not_allowed())
+237:                        cx.listener(|notice, _, window, cx| notice.continue_notice(window, cx)),
+240:            .child(continue_label);
+252:            .overflow_hidden()
+259:                    .overflow_y_scroll()
+267:                            .line_height(px(28.))
+279:                            .line_height(px(24.))
+288:                                .line_height(px(22.))
+301:        let (mask, dialog) = if self.overlay.reduce_motion {
+306:                    mask.opacity(delta)
+311:                        dialog.opacity(delta)
+===rust/crates/client/ui-settings-models/src/units/u155c/copy.rs
+193:    ("keyRequired", "Enter an API key to continue."),
+259:    ("onboardingSave", "Save and continue"),
+318:        "DeepSeek Harness 0.2 is still in preview, and many areas need continued improvement and refinement. We welcome feedback and suggestions from all developers and users. The new desktop app now targets a broad range of users, while developer-related advanced features can be enabled in the settings. DeepSeek Harness’s product features and plugin APIs are expected to continue rapid iteration and evolution, and will gradually stabilize over time.\n\nWe look forward to exploring the limits of intelligence together with users and developers around the world, building on open-source, reusable, and composable infrastructure. We welcome everyone to bring their ideas to life with DeepSeek Harness and participate in the community to enrich the plugin ecosystem.",
+320:    ("welcomeContinue", "Continue"),
+586:    ("welcomeContinue", "继续"),
+915:    ("welcomeContinue", "続ける"),
+1277:    ("welcomeContinue", "Continuar"),
+1479:    ("keyRequired", "Entrez une clé API pour continuer."),
+1566:    ("onboardingSave", "Enregistrer et continuer"),
+1639:    ("welcomeContinue", "Continuer"),
+1992:    ("welcomeContinue", "Weiter"),
+2339:    ("welcomeContinue", "Продолжить"),
+2678:        "DeepSeek Harness 0.2 ainda está em versão prévia e muitas áreas precisam de melhorias e refinamentos contínuos. Agradecemos comentários e sugestões de todos os desenvolvedores e usuários. O novo aplicativo de desktop agora é direcionado a uma ampla gama de usuários, enquanto recursos avançados relacionados ao desenvolvedor podem ser habilitados nas configurações. Espera-se que os recursos do produto e as APIs de plug-in do DeepSeek Harness continuem com rápida iteração e evolução e se estabilizem gradualmente ao longo do tempo.\n\nEsperamos explorar os limites da inteligência junto com usuários e desenvolvedores em todo o mundo, desenvolvendo uma infraestrutura de código aberto, reutilizável e combinável. Convidamos todos a dar vida às suas ideias com DeepSeek Harness e participar da comunidade para enriquecer o ecossistema de plug-ins.",
+2680:    ("welcomeContinue", "Continuar"),
+===rust/apps/dsh-gpui/src/main.rs
+20435:                            seat.opacity(0.0)
+20641:                    aside_width: 360.0,
+20643:                    viewport_height: 800.0,
+20644:                    composer_height: 120.0,
+20719:        let viewport = f32::from(window.viewport_size().width);
+20727:            self.sidebar_width
+20742:                    controller.layout.width
+20753:            if self.terminal_sidebar.layout.width_customized {
+20754:                self.terminal_sidebar.layout.width
+20765:        let [right_sidebar_width, terminal_width, _] = scaled_right_panel_widths(
+20769:        let terminal_draw_width = if terminal_fullscreen {
+20772:            terminal_width
+20775:            view.set_rendered_width((right_sidebar_requested > 0.0).then_some(right_sidebar_width));
+20863:                            let viewport = f32::from(window.viewport_size().width);
+20864:                            let terminal_width = if this.terminal_sidebar.layout.fullscreen {
+20867:                                this.terminal_sidebar.layout.width
+20869:                            let start = (viewport - terminal_width).min(viewport).max(0.0);
+20872:                            let primary_width = if this.terminal_sidebar.layout.secondary.is_some()
+20874:                                terminal_width * ratio
+20876:                                terminal_width
+20879:                                && local_x >= primary_width
+20887:                                    primary_width
+20891:                                let width_estimate = 90.0;
+20892:                                let index = ((local_x - target_start - 10.0) / width_estimate)
+20909:                                && local_x > terminal_width * 0.6
+20933:                if let Some((origin, width)) = this.sidebar_drag {
+20934:                    this.sidebar_width = layout::clamp_width(
+20935:                        width + x - origin,
+20942:                    let width = this.terminal_sidebar.layout.width.max(1.0);
+20944:                        .resize_split(start_ratio + (x - origin) / width);
+20948:                    let viewport_width = f32::from(window.viewport_size().width);
+20949:                    let viewport_height = f32::from(window.viewport_size().height);
+20951:                        let width = drag.width + x - drag.origin_x;
+20952:                        let height = drag.height + y - drag.origin_y;
+20954:                            .resize_floating(&drag.pane_id, width, height);
+20956:                        let width = drag.width;
+20957:                        let height = drag.height;
+20961:                            width,
+20962:                            height,
+20963:                            viewport_width,
+20964:                            viewport_height,
+20982:        if right_sidebar_width > 0.0 && !right_fullscreen {
+20985:        if terminal_draw_width > 0.0 && !terminal_fullscreen {
+20986:            let height = f32::from(window.viewport_size().height);
+20987:            root = root.child(self.terminal_sidebar(terminal_draw_width, height, window, cx));
+20991:            let width = self.sidebar_width;
+21007:                            this.sidebar_drag = Some((f32::from(event.position.x), width));
+21017:                        this.sidebar_width = layout::clamp_width(
+21018:                            width + distance,
+21039:            let height = f32::from(window.viewport_size().height);
+21048:                    .child(self.terminal_sidebar(terminal_draw_width, height, window, cx)),
+21082:                f32::from(window.viewport_size().width),
+21083:                f32::from(window.viewport_size().height),
+21109:            let width = layout::SIDEBAR_DEFAULT.min(viewport);
+21129:                        .child(self.sidebar(width, true, window, cx)),
+21197:            .line_height(px(18.0))
+21215:                    .line_height(px(14.0))
+21235:            .line_height(px(18.0))
+21254:                continue;
+21492:                                let Some(backend) = backend.clone() else { continue };
+21919:    async fn shell_hero_composer_layout_uses_conversation_width(cx: &mut gpui::TestAppContext) {
+21953:        for width in [1280.0, 1024.0, 800.0, 640.0, 500.0, 400.0] {
+21954:            cx.simulate_resize(gpui::size(gpui::px(width), gpui::px(800.0)));
+21962:            let card_width = f32::from(card.size.width);
+21963:            let input_width = f32::from(input.size.width);
+21964:            let input_height = f32::from(input.size.height);
+21965:            let column_width = cx
+21967:                .map(|bounds| f32::from(bounds.size.width))
+21969:            let axis = dsh_client_ui_conversation::units::u119c::conversation_width_axis(
+21970:                column_width,
+21974:            let expected_card = (column_width - 2.0 * axis.side_clearance)
+21975:                .min(axis.composer_card_max_width)
+21977:            if (card_width - expected_card).abs() > 1.0 {
+21979:                    "viewport {width}: card {card_width} expected {expected_card} column {column_width}"
+21983:                input_width >= card_width - cm::SCROLL_MARGIN_RIGHT - 1.0
+21984:                    && input_width <= card_width,
+21985:                "viewport {width}: input width {input_width} should fill card width {card_width}"
+21988:                input_height < 180.0,
+21989:                "viewport {width}: horizontal wrapping should avoid a single-character column, got height {input_height} at width {input_width}"
+21994:            "composer card width should track the conversation column: {}",

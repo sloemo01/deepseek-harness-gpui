@@ -1,0 +1,511 @@
+Exact candidate 95f4830e7a686e3877023d3e25579d64674e42f2 rust/apps/web/src/backend.rs (obtained by git show; not mutable checkout)
+
+--- bash_result_text / capped temp files / native_tool_cwd ---
+ 1701: /// Oracle-faithful foreground `bash` tool surface used by the native browser
+ 1702: /// command plane while the legacy JavaScript compatibility lane is migrated.
+ 1703: /// It executes through the real shell and preserves the oracle's model-visible
+ 1704: /// output markers for foreground completion and timeout.
+ 1705: fn bash_result_text(value: &Value) -> String {
+ 1706:     let stream = |key: &str| {
+ 1707:         value
+ 1708:             .get(key)
+ 1709:             .and_then(|stream| stream.get("text"))
+ 1710:             .and_then(Value::as_str)
+ 1711:             .unwrap_or_default()
+ 1712:             .to_owned()
+ 1713:     };
+ 1714:     let mut body = stream("stdout");
+ 1715:     let stderr = stream("stderr");
+ 1716:     if !stderr.is_empty() {
+ 1717:         if !body.is_empty() && !body.ends_with('\n') {
+ 1718:             body.push('\n');
+ 1719:         }
+ 1720:         body.push_str("[stderr]\n");
+ 1721:         body.push_str(&stderr);
+ 1722:     }
+ 1723:     if body.is_empty() {
+ 1724:         body.push_str("(no output)");
+ 1725:     }
+ 1726:     let mut markers = Vec::new();
+ 1727:     if value.get("timedOut").and_then(Value::as_bool) == Some(true) {
+ 1728:         markers.push(format!(
+ 1729:             "[timed out after {}ms]",
+ 1730:             value
+ 1731:                 .get("timeoutMs")
+ 1732:                 .and_then(Value::as_f64)
+ 1733:                 .unwrap_or_default()
+ 1734:         ));
+ 1735:     }
+ 1736:     if let Some(signal) = value.get("signal").and_then(Value::as_str) {
+ 1737:         markers.push(format!("[killed by signal: {signal}]"));
+ 1738:     } else if value.get("exitCode").and_then(Value::as_i64) != Some(0) {
+ 1739:         markers.push(format!(
+ 1740:             "[exit code: {}]",
+ 1741:             value
+ 1742:                 .get("exitCode")
+ 1743:                 .and_then(Value::as_i64)
+ 1744:                 .unwrap_or_default()
+ 1745:         ));
+ 1746:     }
+ 1747:     if markers.is_empty() {
+ 1748:         return body;
+ 1749:     }
+ 1750:     if !body.ends_with('\n') {
+ 1751:         body.push('\n');
+ 1752:     }
+ 1753:     body + &markers.join("\n")
+ 1754: }
+ 1755: 
+ 1756: struct BashTempFiles {
+ 1757:     stdout: PathBuf,
+ 1758:     stderr: PathBuf,
+ 1759: }
+ 1760: 
+ 1761: impl BashTempFiles {
+ 1762:     fn create() -> Result<(Self, std::fs::File, std::fs::File), HarnessError> {
+ 1763:         let id = uuid::Uuid::new_v4();
+ 1764:         let root = std::env::temp_dir();
+ 1765:         let files = Self {
+ 1766:             stdout: root.join(format!("dsh-bash-{id}.stdout")),
+ 1767:             stderr: root.join(format!("dsh-bash-{id}.stderr")),
+ 1768:         };
+ 1769:         let stdout = std::fs::File::create(&files.stdout).map_err(|error| {
+ 1770:             HarnessError::type_error(format!("bash output file failed: {error}"))
+ 1771:         })?;
+ 1772:         let stderr = std::fs::File::create(&files.stderr).map_err(|error| {
+ 1773:             HarnessError::type_error(format!("bash error file failed: {error}"))
+ 1774:         })?;
+ 1775:         Ok((files, stdout, stderr))
+ 1776:     }
+ 1777: 
+ 1778:     fn read_capped(path: &std::path::Path) -> (String, bool) {
+ 1779:         const CAP: usize = 32 * 1024;
+ 1780:         let bytes = std::fs::read(path).unwrap_or_default();
+ 1781:         let truncated = bytes.len() > CAP;
+ 1782:         let start = bytes.len().saturating_sub(CAP);
+ 1783:         (
+ 1784:             String::from_utf8_lossy(&bytes[start..]).into_owned(),
+ 1785:             truncated,
+ 1786:         )
+ 1787:     }
+ 1788: 
+ 1789:     fn stdout(&self) -> (String, bool) {
+ 1790:         Self::read_capped(&self.stdout)
+ 1791:     }
+ 1792:     fn stderr(&self) -> (String, bool) {
+ 1793:         Self::read_capped(&self.stderr)
+ 1794:     }
+ 1795: }
+ 1796: 
+ 1797: impl Drop for BashTempFiles {
+ 1798:     fn drop(&mut self) {
+ 1799:         let _ = std::fs::remove_file(&self.stdout);
+ 1800:         let _ = std::fs::remove_file(&self.stderr);
+ 1801:     }
+ 1802: }
+ 1803: 
+ 1804: type NativeObservations = Arc<SyncMutex<HashMap<String, Arc<Observations>>>>;
+ 1805: 
+ 1806: fn native_tool_cwd(exec: &ToolRunContext, fallback: &str) -> PathBuf {
+ 1807:     exec.agent
+ 1808:         .as_ref()
+ 1809:         .and_then(|agent| agent.header().cwd)
+ 1810:         .map(PathBuf::from)
+ 1811:         .unwrap_or_else(|| PathBuf::from(fallback))
+ 1812: }
+
+--- legacy workingDirectory composition gap comment ---
+ 2571: struct LegacyToolsPresence;
+ 2572: 
+ 2573: #[dsh_prelude::async_trait]
+ 2574: impl dsh_cordis::Plugin for LegacyToolsPresence {
+ 2575:     fn name(&self) -> &'static str {
+ 2576:         "legacy-tools-presence"
+ 2577:     }
+ 2578: 
+ 2579:     async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+ 2580:         // Native presence facts consumed by the worker's inject gate and
+ 2581:         // capture-projection installation: `tools`/`systemPrompt` are backed
+ 2582:         // by the real native services through the mirror. `workingDirectory`
+ 2583:         // is a composition presence fact only; agent-less tool executions
+ 2584:         // never consult it, and agent-ful working-directory resolution is a
+ 2585:         // documented interop gap (see crate docs).
+ 2586:         ctx.provide("tools", Arc::new(0_u8))?;
+ 2587:         ctx.provide("systemPrompt", Arc::new(0_u8))?;
+ 2588:         ctx.provide("workingDirectory", Arc::new(0_u8))?;
+ 2589:         Ok(())
+ 2590:     }
+
+--- native background process/job implementation ---
+ 2175: struct NativeBashJobShared {
+ 2176:     child: tokio::sync::Mutex<tokio::process::Child>,
+ 2177:     files: BashTempFiles,
+ 2178:     killed: AtomicU64,
+ 2179: }
+ 2180: 
+ 2181: fn spawn_native_bash_job_process(
+ 2182:     command: &str,
+ 2183:     cwd: &Path,
+ 2184:     files: &BashTempFiles,
+ 2185:     agent_id: Option<String>,
+ 2186: ) -> Result<tokio::process::Child, HarnessError> {
+ 2187:     let stdout = std::fs::File::create(&files.stdout)
+ 2188:         .map_err(|error| HarnessError::type_error(format!("bash output file failed: {error}")))?;
+ 2189:     let stderr = std::fs::File::create(&files.stderr)
+ 2190:         .map_err(|error| HarnessError::type_error(format!("bash error file failed: {error}")))?;
+ 2191:     let mut process = tokio::process::Command::new("/bin/bash");
+ 2192:     process
+ 2193:         .arg("-c")
+ 2194:         .arg(command)
+ 2195:         .current_dir(cwd)
+ 2196:         .stdin(std::process::Stdio::null())
+ 2197:         .stdout(std::process::Stdio::from(stdout))
+ 2198:         .stderr(std::process::Stdio::from(stderr))
+ 2199:         .kill_on_drop(true);
+ 2200:     let ambient_dsh = std::env::vars()
+ 2201:         .map(|(key, _)| key)
+ 2202:         .filter(|key| key.starts_with("DSH_"))
+ 2203:         .collect::<Vec<_>>();
+ 2204:     for key in ambient_dsh {
+ 2205:         process.env_remove(key);
+ 2206:     }
+ 2207:     process
+ 2208:         .env("NO_COLOR", "1")
+ 2209:         .env("TERM", "dumb")
+ 2210:         .env("PAGER", "cat")
+ 2211:         .env("GIT_PAGER", "cat")
+ 2212:         .env("DSH_SHELL", "1");
+ 2213:     if let Some(agent) = agent_id {
+ 2214:         process.env("DSH_SESSION_ID", agent);
+ 2215:     }
+ 2216:     if let Some(home) = std::env::var_os("HOME") {
+ 2217:         process.env("DSH_HOME", home);
+ 2218:     }
+ 2219:     process.spawn().map_err(|error| {
+ 2220:         HarnessError::named(
+ 2221:             "ShellExecutionError",
+ 2222:             format!("failed to spawn bash: {error}"),
+ 2223:             "SPAWN_FAILED",
+ 2224:         )
+ 2225:     })
+ 2226: }
+ 2227: 
+ 2228: fn native_bash_job_output_source(
+ 2229:     path: PathBuf,
+ 2230:     channel: dsh_jobs_jobs_local::units::u039c::JobChannel,
+ 2231: ) -> dsh_jobs_jobs_local::units::u039c::JobOutputSource {
+ 2232:     dsh_jobs_jobs_local::units::u039c::JobOutputSource::new(Some(channel), move |offset| {
+ 2233:         let bytes = std::fs::read(&path).map_err(|error| error.to_string())?;
+ 2234:         let start = (offset as usize).min(bytes.len());
+ 2235:         let text = String::from_utf8_lossy(&bytes[start..]).into_owned();
+ 2236:         Ok(dsh_jobs_jobs_local::units::u039c::JobSourceRead {
+ 2237:             text,
+ 2238:             next_offset: bytes.len() as u64,
+ 2239:             lossy: false,
+ 2240:             spill_path: None,
+ 2241:         })
+ 2242:     })
+ 2243: }
+ 2244: 
+ 2245: fn start_native_bash_job(
+ 2246:     jobs: Arc<JobsService>,
+ 2247:     command: String,
+ 2248:     cwd: PathBuf,
+ 2249:     exec: &ToolRunContext,
+ 2250: ) -> Result<String, HarnessError> {
+ 2251:     if exec.signal().aborted() {
+ 2252:         return Err(HarnessError::abort(
+ 2253:             "tool call aborted before dispatch",
+ 2254:             "ABORTED_BEFORE_DISPATCH",
+ 2255:         ));
+ 2256:     }
+ 2257:     let (files, _, _) = BashTempFiles::create()?;
+ 2258:     let agent_id = exec
+ 2259:         .agent
+ 2260:         .as_ref()
+ 2261:         .map(|agent| agent.id().as_str().to_owned());
+ 2262:     let child = spawn_native_bash_job_process(&command, &cwd, &files, agent_id)?;
+ 2263:     let shared = Arc::new(NativeBashJobShared {
+ 2264:         child: tokio::sync::Mutex::new(child),
+ 2265:         files,
+ 2266:         killed: AtomicU64::new(0),
+ 2267:     });
+ 2268:     let owner = exec
+ 2269:         .agent
+ 2270:         .as_ref()
+ 2271:         .map(|agent| JobSessionId::from(agent.session().id().as_str()));
+ 2272:     let call_id = exec.call_id.clone();
+ 2273:     let root_call_id = exec.root_call_id.clone();
+ 2274:     let run_shared = shared.clone();
+ 2275:     let mut spec = LocalJobSpec::new("bash", command, move |_handle| {
+ 2276:         let done_shared = run_shared.clone();
+ 2277:         let cancel_shared = run_shared.clone();
+ 2278:         let done = async move {
+ 2279:             let status = {
+ 2280:                 let mut child = done_shared.child.lock().await;
+ 2281:                 child.wait().await
+ 2282:             };
+ 2283:             match status {
+ 2284:                 Ok(status) => {
+ 2285:                     let killed = done_shared.killed.load(Ordering::SeqCst) != 0;
+ 2286:                     let code = status.code();
+ 2287:                     Ok(JobOutcome {
+ 2288:                         status: if killed {
+ 2289:                             JobOutcomeStatus::Killed
+ 2290:                         } else {
+ 2291:                             JobOutcomeStatus::Completed
+ 2292:                         },
+ 2293:                         detail: if killed {
+ 2294:                             Some("killed".to_owned())
+ 2295:                         } else {
+ 2296:                             code.filter(|code| *code != 0)
+ 2297:                                 .map(|code| format!("exit code: {code}"))
+ 2298:                         },
+ 2299:                         exit_code: if killed {
+ 2300:                             None
+ 2301:                         } else {
+ 2302:                             code.map(|code| code as f64)
+ 2303:                         },
+ 2304:                         result: None,
+ 2305:                     })
+ 2306:                 }
+ 2307:                 Err(error) => Ok(JobOutcome {
+ 2308:                     status: if done_shared.killed.load(Ordering::SeqCst) != 0 {
+ 2309:                         JobOutcomeStatus::Killed
+ 2310:                     } else {
+ 2311:                         JobOutcomeStatus::Failed
+ 2312:                     },
+ 2313:                     detail: Some(format!("bash execution failed: {error}")),
+ 2314:                     exit_code: None,
+ 2315:                     result: None,
+ 2316:                 }),
+ 2317:             }
+ 2318:         };
+ 2319:         Ok(JobHooks::new(
+ 2320:             move |_reason| {
+ 2321:                 cancel_shared.killed.store(1, Ordering::SeqCst);
+ 2322:                 if let Ok(mut child) = cancel_shared.child.try_lock() {
+ 2323:                     let _ = child.start_kill();
+ 2324:                 }
+ 2325:                 Ok(())
+ 2326:             },
+ 2327:             done,
+ 2328:         ))
+ 2329:     });
+ 2330:     spec.output = vec![
+ 2331:         native_bash_job_output_source(
+ 2332:             shared.files.stdout.clone(),
+ 2333:             dsh_jobs_jobs_local::units::u039c::JobChannel::Stdout,
+ 2334:         ),
+ 2335:         native_bash_job_output_source(
+ 2336:             shared.files.stderr.clone(),
+ 2337:             dsh_jobs_jobs_local::units::u039c::JobChannel::Stderr,
+ 2338:         ),
+ 2339:     ];
+ 2340:     spec.owner = owner;
+ 2341:     spec.tool_call = Some(JobToolCall {
+ 2342:         call_id,
+ 2343:         root_call_id,
+ 2344:     });
+ 2345:     jobs.start(spec)
+ 2346:         .map(|id| id.as_str().to_owned())
+ 2347:         .map_err(|error| HarnessError {
+ 2348:             message: error.message,
+ 2349:             code: error.code.map(|code| code.as_str().to_owned()),
+ 2350:             name: Some(error.name.to_owned()),
+ 2351:             reason: None,
+ 2352:         })
+ 2353: }
+
+--- native bash schema/execute ---
+ 2355: fn register_native_bash_tool(
+ 2356:     registry: &ToolRegistry,
+ 2357:     fallback_cwd: &str,
+ 2358:     jobs: Option<Arc<JobsService>>,
+ 2359: ) -> Result<ToolRegistration, String> {
+ 2360:     let definition = define_tool(DefineToolOptions {
+ 2361:         name: "bash".into(),
+ 2362:         description: "Execute a bash command (`bash -c`) and return its stdout/stderr. Each call runs in a fresh shell; pass `workdir` instead of using `cd`. Managed `$DSH_*` variables expose current harness environment facts. Long output is truncated to its tail; the full output is saved to a file whose path is reported when available. Provide `description` before `command` in the arguments. Commands may run under a file sandbox; a blocked file operation is reported as `[sandbox: file access denied under <mode> mode]`, a policy denial: do not retry another way.".into(),
+ 2363:         parameters: json!({
+ 2364:             "description": {"type":"string","required":true,"description":"Clear, concise description of what this command does in active voice, 5-10 words."},
+ 2365:             "command": {"type":"string","required":true,"description":"The bash command to execute."},
+ 2366:             "timeoutMs": {"type":"number","description":"Timeout in milliseconds. Defaults to 120000 and is capped at 600000."},
+ 2367:             "workdir": {"type":"string","description":"Working directory for the command. Relative paths resolve against the session workspace."},
+ 2368:             "run_in_background": {"type":"boolean","description":"Run this command as a background job and return its job id."}
+ 2369:         }),
+ 2370:         output_schema: json!({"type":"object","additionalProperties":true}),
+ 2371:         render: Arc::new(|_args, value| {
+ 2372:             Ok(vec![ContentBlock::Text {
+ 2373:                 text: bash_result_text(value),
+ 2374:                 extra: Default::default(),
+ 2375:             }])
+ 2376:         }),
+ 2377:         presentation_meta: None,
+ 2378:         defer_loading: None,
+ 2379:         timeout_ms: Some(120_000.0),
+ 2380:         is_concurrency_safe: Some(Arc::new(|_| true)),
+ 2381:         execute: Arc::new({
+ 2382:             let fallback_cwd = fallback_cwd.to_owned();
+ 2383:             move |args, exec| {
+ 2384:             let fallback_cwd = fallback_cwd.clone();
+ 2385:             let jobs = jobs.clone();
+ 2386:             Box::pin(async move {
+ 2387:                 let command = args
+ 2388:                     .get("command")
+ 2389:                     .and_then(Value::as_str)
+ 2390:                     .ok_or_else(|| HarnessError::type_error("bash command must be a string"))?
+ 2391:                     .to_owned();
+ 2392:                 if args.get("description").and_then(Value::as_str).is_some_and(str::is_empty) {
+ 2393:                     return Err(HarnessError::type_error("bash description must not be empty"));
+ 2394:                 }
+ 2395:                 let timeout_ms = args
+ 2396:                     .get("timeoutMs")
+ 2397:                     .and_then(Value::as_f64)
+ 2398:                     .unwrap_or(120_000.0)
+ 2399:                     .max(1.0)
+ 2400:                     .min(600_000.0);
+ 2401:                 let run_in_background = args.get("run_in_background").and_then(Value::as_bool) == Some(true);
+ 2402:                 if run_in_background && jobs.is_none() {
+ 2403:                     return Err(HarnessError::named(
+ 2404:                         "ToolContextUnavailableError",
+ 2405:                         "background jobs unavailable: load @deepseek-ai/dsh-jobs and @deepseek-ai/dsh-tool-jobs",
+ 2406:                         "TOOL_CONTEXT_UNAVAILABLE",
+ 2407:                     ));
+ 2408:                 }
+ 2409:                 if exec.signal().aborted() {
+ 2410:                     return Err(HarnessError::abort(
+ 2411:                         "tool call aborted before dispatch",
+ 2412:                         "ABORTED_BEFORE_DISPATCH",
+ 2413:                     ));
+ 2414:                 }
+ 2415:                 let session_cwd = native_tool_cwd(&exec, &fallback_cwd);
+ 2416:                 let cwd = match args.get("workdir").and_then(Value::as_str) {
+ 2417:                     Some(workdir) if Path::new(workdir).is_absolute() => PathBuf::from(workdir),
+ 2418:                     Some(workdir) => session_cwd.join(workdir),
+ 2419:                     None => session_cwd,
+ 2420:                 };
+ 2421:                 if !cwd.is_dir() {
+ 2422:                     return Err(HarnessError::named(
+ 2423:                         "ShellExecutionError",
+ 2424:                         format!("bash workdir does not exist or is not a directory: {}", cwd.display()),
+ 2425:                         "WORKDIR_INVALID",
+ 2426:                     ));
+ 2427:                 }
+ 2428:                 if run_in_background {
+ 2429:                     let job_id = start_native_bash_job(
+ 2430:                         jobs.expect("background jobs checked before dispatch"),
+ 2431:                         command,
+ 2432:                         cwd.clone(),
+ 2433:                         &exec,
+ 2434:                     )?;
+ 2435:                     return Ok(json!({
+ 2436:                         "kind":"background",
+ 2437:                         "jobId":job_id,
+ 2438:                         "cwd":cwd,
+ 2439:                     }));
+ 2440:                 }
+ 2441:                 let (files, stdout_file, stderr_file) = BashTempFiles::create()?;
+ 2442:                 let mut process = tokio::process::Command::new("/bin/bash");
+ 2443:                 process
+ 2444:                     .arg("-c")
+ 2445:                     .arg(&command)
+ 2446:                     .current_dir(&cwd)
+ 2447:                     .stdin(std::process::Stdio::null())
+ 2448:                     .stdout(std::process::Stdio::from(stdout_file))
+ 2449:                     .stderr(std::process::Stdio::from(stderr_file))
+ 2450:                     .kill_on_drop(true);
+ 2451:                 let ambient_dsh = std::env::vars()
+ 2452:                     .map(|(key, _)| key)
+ 2453:                     .filter(|key| key.starts_with("DSH_"))
+ 2454:                     .collect::<Vec<_>>();
+ 2455:                 for key in ambient_dsh {
+ 2456:                     process.env_remove(key);
+ 2457:                 }
+ 2458:                 process
+ 2459:                     .env("NO_COLOR", "1")
+ 2460:                     .env("TERM", "dumb")
+ 2461:                     .env("PAGER", "cat")
+ 2462:                     .env("GIT_PAGER", "cat")
+ 2463:                     .env("DSH_SHELL", "1");
+ 2464:                 if let Some(agent) = &exec.agent {
+ 2465:                     process.env("DSH_SESSION_ID", agent.id().as_str());
+ 2466:                 }
+ 2467:                 if let Some(home) = std::env::var_os("HOME") {
+ 2468:                     process.env("DSH_HOME", home);
+ 2469:                 }
+ 2470:                 let mut child = process.spawn().map_err(|error| {
+ 2471:                     HarnessError::named(
+ 2472:                         "ShellExecutionError",
+ 2473:                         format!("failed to spawn bash: {error}"),
+ 2474:                         "SPAWN_FAILED",
+ 2475:                     )
+ 2476:                 })?;
+ 2477:                 enum BashWait {
+ 2478:                     Status(std::io::Result<std::process::ExitStatus>),
+ 2479:                     Aborted,
+ 2480:                     TimedOut,
+ 2481:                 }
+ 2482:                 let signal = exec.signal();
+ 2483:                 let status = match tokio::select! {
+ 2484:                     status = child.wait() => BashWait::Status(status),
+ 2485:                     _ = signal.wait() => BashWait::Aborted,
+ 2486:                     _ = tokio::time::sleep(Duration::from_millis(timeout_ms as u64)) => BashWait::TimedOut,
+ 2487:                 } {
+ 2488:                     BashWait::Status(Ok(status)) => status,
+ 2489:                     BashWait::Status(Err(error)) => {
+ 2490:                         return Err(HarnessError::named(
+ 2491:                             "ShellExecutionError",
+ 2492:                             format!("bash execution failed: {error}"),
+ 2493:                             "EXECUTION_FAILED",
+ 2494:                         ));
+ 2495:                     }
+ 2496:                     BashWait::Aborted => {
+ 2497:                         let _ = child.kill().await;
+ 2498:                         let _ = child.wait().await;
+ 2499:                         return Err(HarnessError::abort(
+ 2500:                             signal.reason().map(|reason| reason.message).unwrap_or_else(|| "tool call aborted".into()),
+ 2501:                             "ABORTED",
+ 2502:                         ));
+ 2503:                     }
+ 2504:                     BashWait::TimedOut => {
+ 2505:                         let _ = child.kill().await;
+ 2506:                         let _ = child.wait().await;
+ 2507:                         return Ok(json!({
+ 2508:                             "kind":"foreground",
+ 2509:                             "cwd":cwd,
+ 2510:                             "exitCode":null,
+ 2511:                             "signal":null,
+ 2512:                             "timedOut":true,
+ 2513:                             "aborted":false,
+ 2514:                             "timeoutMs":timeout_ms,
+ 2515:                             "stdout":{"text":files.stdout().0,"truncated":files.stdout().1},
+ 2516:                             "stderr":{"text":files.stderr().0,"truncated":files.stderr().1}
+ 2517:                         }));
+ 2518:                     }
+ 2519:                 };
+ 2520:                 let code = status.code();
+ 2521:                 #[cfg(unix)]
+ 2522:                 let signal = {
+ 2523:                     use std::os::unix::process::ExitStatusExt;
+ 2524:                     status.signal().map(|signal| signal.to_string())
+ 2525:                 };
+ 2526:                 #[cfg(not(unix))]
+ 2527:                 let signal: Option<String> = None;
+ 2528:                 Ok(json!({
+ 2529:                     "kind":"foreground",
+ 2530:                     "cwd":cwd,
+ 2531:                     "exitCode":code,
+ 2532:                     "signal":signal,
+ 2533:                     "timedOut":false,
+ 2534:                     "aborted":false,
+ 2535:                     "timeoutMs":timeout_ms,
+ 2536:                     "stdout":{"text":files.stdout().0,"truncated":files.stdout().1},
+ 2537:                     "stderr":{"text":files.stderr().0,"truncated":files.stderr().1}
+ 2538:                 }))
+ 2539:             })
+ 2540:         }}),
+ 2541:         project_content: None,
+ 2542:         finalize_content: None,
+ 2543:         present_call: None,
+ 2544:         present_result: None,
+ 2545:     })

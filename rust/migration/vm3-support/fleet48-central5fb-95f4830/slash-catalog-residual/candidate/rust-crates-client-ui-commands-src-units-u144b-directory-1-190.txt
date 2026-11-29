@@ -1,0 +1,190 @@
+     1	use std::{collections::BTreeMap, rc::Rc};
+     2	
+     3	use super::catalog::BuiltinCommand;
+     4	
+     5	#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+     6	pub enum Status {
+     7	    #[default]
+     8	    Cold,
+     9	    Pending,
+    10	    Ready,
+    11	    Failed,
+    12	}
+    13	
+    14	#[derive(Debug, PartialEq, Eq)]
+    15	pub struct Pull {
+    16	    pub session_id: String,
+    17	    epoch: u64,
+    18	}
+    19	
+    20	struct Entry<C, E> {
+    21	    status: Status,
+    22	    epoch: u64,
+    23	    commands: Rc<[C]>,
+    24	    failure: Option<E>,
+    25	}
+    26	
+    27	impl<C, E> Default for Entry<C, E> {
+    28	    fn default() -> Self {
+    29	        Self {
+    30	            status: Status::Cold,
+    31	            epoch: 0,
+    32	            commands: Rc::from([]),
+    33	            failure: None,
+    34	        }
+    35	    }
+    36	}
+    37	
+    38	pub trait Descriptor {
+    39	    fn name(&self) -> &str;
+    40	    fn definition_id(&self) -> Option<&str>;
+    41	}
+    42	
+    43	impl<T: Descriptor + ?Sized> Descriptor for &T {
+    44	    fn name(&self) -> &str {
+    45	        (*self).name()
+    46	    }
+    47	
+    48	    fn definition_id(&self) -> Option<&str> {
+    49	        (*self).definition_id()
+    50	    }
+    51	}
+    52	
+    53	impl<T: Descriptor + ?Sized> Descriptor for Rc<T> {
+    54	    fn name(&self) -> &str {
+    55	        self.as_ref().name()
+    56	    }
+    57	
+    58	    fn definition_id(&self) -> Option<&str> {
+    59	        self.as_ref().definition_id()
+    60	    }
+    61	}
+    62	
+    63	pub struct Directory<C, E> {
+    64	    entries: BTreeMap<String, Entry<C, E>>,
+    65	}
+    66	
+    67	impl<C, E> Default for Directory<C, E> {
+    68	    fn default() -> Self {
+    69	        Self {
+    70	            entries: BTreeMap::new(),
+    71	        }
+    72	    }
+    73	}
+    74	
+    75	impl<C, E> Directory<C, E> {
+    76	    pub fn status(&self, session: &str) -> Status {
+    77	        self.entries
+    78	            .get(session)
+    79	            .map_or(Status::Cold, |entry| entry.status)
+    80	    }
+    81	
+    82	    pub fn snapshot(&self, session: &str) -> Option<Rc<[C]>> {
+    83	        let entry = self.entries.get(session)?;
+    84	        (entry.status == Status::Ready).then(|| entry.commands.clone())
+    85	    }
+    86	
+    87	    pub fn last_error(&self, session: &str) -> Option<&E> {
+    88	        self.entries.get(session)?.failure.as_ref()
+    89	    }
+    90	
+    91	    pub fn warm(&mut self, session: &str) -> Option<Pull> {
+    92	        matches!(self.status(session), Status::Cold | Status::Failed).then(|| self.refresh(session))
+    93	    }
+    94	
+    95	    pub fn refresh(&mut self, session: &str) -> Pull {
+    96	        self.begin(session, false)
+    97	    }
+    98	
+    99	    pub fn reset_session(&mut self, session: &str) -> Pull {
+   100	        self.begin(session, true)
+   101	    }
+   102	
+   103	    pub fn invalidate_all(&mut self) -> Vec<Pull> {
+   104	        self.refresh_all(false)
+   105	    }
+   106	
+   107	    pub fn reset_connected(&mut self) -> Vec<Pull> {
+   108	        self.refresh_all(true)
+   109	    }
+   110	
+   111	    pub fn settle(&mut self, pull: Pull, result: Result<Vec<C>, E>) -> bool {
+   112	        let Some(entry) = self.entries.get_mut(&pull.session_id) else {
+   113	            return false;
+   114	        };
+   115	        if pull.epoch != entry.epoch {
+   116	            return false;
+   117	        }
+   118	        match result {
+   119	            Ok(commands) => {
+   120	                entry.commands = commands.into();
+   121	                entry.status = Status::Ready;
+   122	                entry.failure = None;
+   123	            }
+   124	            Err(error) => {
+   125	                entry.commands = Rc::from([]);
+   126	                entry.status = Status::Failed;
+   127	                entry.failure = Some(error);
+   128	            }
+   129	        }
+   130	        true
+   131	    }
+   132	
+   133	    fn begin(&mut self, session: &str, hard: bool) -> Pull {
+   134	        let entry = self.entries.entry(session.into()).or_default();
+   135	        if hard {
+   136	            entry.commands = Rc::from([]);
+   137	            entry.failure = None;
+   138	        }
+   139	        if hard || entry.status != Status::Ready {
+   140	            entry.status = Status::Pending;
+   141	        }
+   142	        entry.epoch += 1;
+   143	        Pull {
+   144	            session_id: session.into(),
+   145	            epoch: entry.epoch,
+   146	        }
+   147	    }
+   148	
+   149	    fn refresh_all(&mut self, hard: bool) -> Vec<Pull> {
+   150	        let sessions: Vec<_> = self.entries.keys().cloned().collect();
+   151	        sessions
+   152	            .iter()
+   153	            .map(|session| self.begin(session, hard))
+   154	            .collect()
+   155	    }
+   156	}
+   157	
+   158	/// Oracle `resolveCommand`: exact registered spellings win first, then the
+   159	/// English and Simplified Chinese first-party aliases select their stable
+   160	/// definition ids. Aliases never override an exact scoped command name.
+   161	pub fn resolve_command<'a, C: Descriptor>(spelling: &str, commands: &'a [C]) -> Option<&'a C> {
+   162	    if let Some(exact) = commands.iter().find(|row| row.name() == spelling) {
+   163	        return Some(exact);
+   164	    }
+   165	    let builtin = BuiltinCommand::ALL
+   166	        .into_iter()
+   167	        .find(|command| command.resolver_tokens().contains(&spelling))?;
+   168	    commands
+   169	        .iter()
+   170	        .find(|row| row.definition_id() == Some(builtin.definition_id()))
+   171	}
+   172	
+   173	impl<C: Descriptor, E> Directory<C, E> {
+   174	    /// Synchronous oracle lookup over one session's ready catalog.
+   175	    pub fn resolve<'a>(&'a self, session: &str, spelling: &str) -> Option<&'a C> {
+   176	        let entry = self.entries.get(session)?;
+   177	        if entry.status != Status::Ready {
+   178	            return None;
+   179	        }
+   180	        resolve_command(spelling, &entry.commands)
+   181	    }
+   182	}
+   183	
+   184	#[cfg(test)]
+   185	mod tests {
+   186	    use super::*;
+   187	
+   188	    #[test]
+   189	    fn soft_refresh_serves_ready_catalog_but_hard_refresh_fences_old_pulls() {
+   190	        let mut dir = Directory::<&str, &str>::default();

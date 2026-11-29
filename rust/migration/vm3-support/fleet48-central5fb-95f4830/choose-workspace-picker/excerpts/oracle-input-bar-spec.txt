@@ -1,0 +1,26 @@
+  1815	    expect(editableOf(textarea)).toBe(false)
+  1816	    expect(textarea.getAttribute('aria-haspopup')).toBe('menu')
+  1817	    expect(textarea.getAttribute('aria-expanded')).toBe('false')
+  1818	    expect((view.getByLabelText('添加文件或调用指令') as HTMLButtonElement).disabled).toBe(true)
+  1819	
+  1820	    fireEvent.click(textarea)
+  1821	    fireEvent.keyDown(textarea, { key: 'Enter' })
+  1822	    fireEvent.keyDown(textarea, { key: ' ' })
+  1823	    expect(onRequestWorkspace).toHaveBeenCalledTimes(3)
+  1824	
+  1825	    // The WHOLE capsule is the pick target, and its pointerdown never reaches
+  1826	    // the document — the open picker's outside-close must not race the reopen.
+  1827	    const card = view.container.querySelector('[data-composer-card]') as HTMLElement
+  1828	    fireEvent.click(card)
+  1829	    expect(onRequestWorkspace).toHaveBeenCalledTimes(4)
+  1830	    const onDocumentPointerDown = vi.fn()
+  1831	    document.addEventListener('pointerdown', onDocumentPointerDown)
+  1832	    try {
+  1833	      fireEvent.pointerDown(card)
+  1834	    } finally {
+  1835	      document.removeEventListener('pointerdown', onDocumentPointerDown)
+  1836	    }
+  1837	    expect(onDocumentPointerDown).not.toHaveBeenCalled()
+  1838	  })
+  1839	
+  1840	  it('the plan projection swaps the placeholder while its effective target is plan mode', () => {

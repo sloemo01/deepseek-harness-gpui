@@ -1,0 +1,15 @@
+# Principal exact commands run by fleet48 lane tool-rows-residual
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/tool-rows-residual
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 95f4830e7a686e3877023d3e25579d64674e42f2
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+cat /Users/devin/dsh-fleet48-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet48-runtime/dsh-gpui /Users/devin/dsh-fleet48-runtime/dsh
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/tool-rows-residual/extract_validate.py
+# extract_validate.py internally uses only read-only exact-commit git show/grep/diff commands, including:
+git -C /Users/devin/repos/deepseek-harness-gpui show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n render_chat 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only a70f8725f89a66a9ba425bb05e98adaf4003fe28 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/Cargo.toml rust/crates/client/ui-chat rust/crates/client/ui-tool rust/crates/client/ui-core/src/chat/process.rs
+# Runtime lock checks (no launch performed):
+if [ -d /tmp/dsh48-runtime-lock ]; then cat /tmp/dsh48-runtime-lock/owner; fi
+ps -p 45616 -o pid=,stat=,command=

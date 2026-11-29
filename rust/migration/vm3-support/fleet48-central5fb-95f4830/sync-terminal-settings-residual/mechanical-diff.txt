@@ -1,0 +1,21 @@
+# fleet45-to-candidate mechanical source comparison
+## diff name/status relevant
+M	rust/apps/dsh-gpui/src/main.rs
+M	rust/apps/dsh-gpui/src/workspace_files.rs
+M	rust/crates/api/session-controller/src/units/u002/composer.rs
+M	rust/crates/api/session-controller/src/units/u002/live.rs
+M	rust/crates/api/session-controller/src/units/u002/mod.rs
+A	rust/crates/api/session-controller/src/units/u002/titles.rs
+M	rust/crates/api/terminal-controller/src/units/u004b/screen.rs
+M	rust/crates/api/terminal-controller/src/units/u004b/stream.rs
+M	rust/crates/api/terminal-controller/src/units/u004b/terminal.rs
+## object equality checks
+UNCHANGED rust/apps/dsh-gpui/src/remote.rs old=5a11fb941f034f9fa87e35208d4d713f7d5a5153 new=5a11fb941f034f9fa87e35208d4d713f7d5a5153
+UNCHANGED rust/apps/dsh-gpui/src/models_host.rs old=e432184340819b1a9d8a38834d44e3e407b97d49 new=e432184340819b1a9d8a38834d44e3e407b97d49
+UNCHANGED rust/crates/api/session-controller/src/units/u003/session.rs old=c93507d55db6eec0a4bfb27c36ff14e33c45407e new=c93507d55db6eec0a4bfb27c36ff14e33c45407e
+UNCHANGED rust/crates/api/session-controller/src/units/u003/assistant_stream.rs old=eab04e47b0b988bee5d0ac646cf7bac06313ec6f new=eab04e47b0b988bee5d0ac646cf7bac06313ec6f
+UNCHANGED rust/crates/api/session-controller/src/units/u003/wire.rs old=7f1bf04310d91704ce51c099ceb47552e4901e93 new=7f1bf04310d91704ce51c099ceb47552e4901e93
+UNCHANGED rust/crates/api/terminal-controller/src/units/u004c/model.rs old=073f0c280bf262492e2cd76bd1ea643dec818540 new=073f0c280bf262492e2cd76bd1ea643dec818540
+CHANGED rust/apps/dsh-gpui/src/main.rs old=2029d100da008ff61b9ecdc3b2544d224c0dc71d new=f64275145af0772fd9348afdebafc77001b2c40b
+CHANGED rust/crates/api/terminal-controller/src/units/u004b/terminal.rs old=01fd3252defe2fdca6e7bf2ccd252658cb58f47d new=e3a80fd849c061dd4fc1572982701cd64f9446c4
+## main model selection diff only

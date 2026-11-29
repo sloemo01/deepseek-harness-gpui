@@ -1,0 +1,10 @@
+# Exact validation commands (paths abbreviated only in comments; runnable scripts are authoritative)
+shasum -a 256 /Users/devin/dsh-fleet48-runtime/dsh /Users/devin/dsh-fleet48-runtime/dsh-gpui
+swiftc -O memory-base-light/ui-driver.swift -o /tmp/dsh48-memlight-ui-driver
+bash memory-base-light/acquire-and-run.sh
+# acquire-and-run.sh atomically mkdirs /tmp/dsh48-runtime-lock, writes owner/pid, then executes:
+cd /Users/devin/dsh41-integrated-build && bash memory-base-light/run-validation.sh
+# run-validation.sh launches, through memory_gate.py:
+env HOME=/tmp/dsh48-memlight-profile/home DSH_DESKTOP_INSTANCE_DIR=/tmp/dsh48-memlight-profile/instance DSH_DESKTOP_HOST=/Users/devin/dsh-fleet48-runtime/dsh DSH_DESKTOP_RUNTIME_DIR=/Users/devin/dsh41-integrated-build DSH_REPORT_JS_RESIDENCY=1 DSH_TRACE_JS_ACTIVATIONS=1 /Users/devin/dsh-fleet48-runtime/dsh-gpui
+python3 memory-base-light/analyze_memory.py memory-base-light
+python3 memory-base-light/finalize.py

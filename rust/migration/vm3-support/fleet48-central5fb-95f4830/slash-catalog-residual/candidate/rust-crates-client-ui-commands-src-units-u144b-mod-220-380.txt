@@ -1,0 +1,161 @@
+   220	                    group: option.group.clone(),
+   221	                    rows: Vec::new(),
+   222	                },
+   223	            );
+   224	        }
+   225	        if let Some(group) = groups.get_mut(&key) {
+   226	            group.rows.push(option.clone());
+   227	        }
+   228	    }
+   229	    order
+   230	        .into_iter()
+   231	        .filter_map(|key| groups.remove(&key))
+   232	        .collect()
+   233	}
+   234	
+   235	/// Filter and rank rows within each group through the shared text-search
+   236	/// index: labels are fuzzy keys, details substring keys, a blank search keeps
+   237	/// every row in build order, and groups keep first-occurrence order.
+   238	pub fn filter_options(options: &[SelectOption], search: &str) -> Vec<SelectOption> {
+   239	    group_options(options)
+   240	        .into_iter()
+   241	        .flat_map(|group| {
+   242	            TextSearchIndex::new(group.rows, |option: &SelectOption| SearchKeys {
+   243	                fuzzy: vec![Some(option.label.clone())],
+   244	                substring: vec![option.detail.clone()],
+   245	            })
+   246	            .search(search)
+   247	            .into_iter()
+   248	            .cloned()
+   249	            .collect::<Vec<_>>()
+   250	        })
+   251	        .collect()
+   252	}
+   253	
+   254	fn current_index(options: &[SelectOption], search: &str) -> usize {
+   255	    filter_options(options, search)
+   256	        .iter()
+   257	        .position(|option| option.active)
+   258	        .unwrap_or(0)
+   259	}
+   260	
+   261	struct OpenBinding {
+   262	    generation: u64,
+   263	    behavior: Rc<dyn PopupSelectBehavior>,
+   264	    context: Rc<dyn Any>,
+   265	    segment: TokenSegment,
+   266	}
+   267	
+   268	/// Headless controller of one session's popup-select shell. Late settlements
+   269	/// lose write rights through generation identity.
+   270	pub struct PopupSelectController {
+   271	    state: PopupState,
+   272	    binding: Option<OpenBinding>,
+   273	    next_generation: u64,
+   274	    deps: PopupSelectDeps,
+   275	}
+   276	
+   277	impl PopupSelectController {
+   278	    /// Construct a controller with session wiring callbacks.
+   279	    pub fn new(deps: PopupSelectDeps) -> Self {
+   280	        Self {
+   281	            state: POPUP_CLOSED,
+   282	            binding: None,
+   283	            next_generation: 0,
+   284	            deps,
+   285	        }
+   286	    }
+   287	
+   288	    /// Current immutable snapshot.
+   289	    pub fn state(&self) -> &PopupState {
+   290	        &self.state
+   291	    }
+   292	
+   293	    /// Open the shell and publish its pending state. Call [`load_open`](Self::load_open)
+   294	    /// in the host's task executor to perform the single options fetch.
+   295	    pub fn open(
+   296	        &mut self,
+   297	        command: impl Into<String>,
+   298	        behavior: Rc<dyn PopupSelectBehavior>,
+   299	        context: Rc<dyn Any>,
+   300	        segment: TokenSegment,
+   301	    ) {
+   302	        self.next_generation += 1;
+   303	        let command = command.into();
+   304	        let search_labels = behavior.search_labels();
+   305	        self.binding = Some(OpenBinding {
+   306	            generation: self.next_generation,
+   307	            behavior,
+   308	            context,
+   309	            segment,
+   310	        });
+   311	        self.state = PopupState {
+   312	            open: true,
+   313	            command: Some(command),
+   314	            search_labels,
+   315	            ..POPUP_CLOSED
+   316	        };
+   317	    }
+   318	
+   319	    /// Run the one options fetch of the current binding.
+   320	    pub async fn load_open(&mut self) {
+   321	        let Some(binding) = self.binding.as_ref() else {
+   322	            return;
+   323	        };
+   324	        let generation = binding.generation;
+   325	        let behavior = binding.behavior.clone();
+   326	        let context = binding.context.clone();
+   327	        match behavior.options(&context).await {
+   328	            Ok(options) => {
+   329	                if self
+   330	                    .binding
+   331	                    .as_ref()
+   332	                    .is_none_or(|current| current.generation != generation)
+   333	                {
+   334	                    return;
+   335	                }
+   336	                let active = current_index(&options, &self.state.search);
+   337	                self.state.status = PopupStatus::Ready;
+   338	                self.state.options = options;
+   339	                self.state.active = active;
+   340	                self.state.error = None;
+   341	            }
+   342	            Err(error) => {
+   343	                if self
+   344	                    .binding
+   345	                    .as_ref()
+   346	                    .is_none_or(|current| current.generation != generation)
+   347	                {
+   348	                    return;
+   349	                }
+   350	                self.state.status = PopupStatus::Failed;
+   351	                self.state.options.clear();
+   352	                self.state.active = 0;
+   353	                self.state.error = Some(error);
+   354	            }
+   355	        }
+   356	    }
+   357	
+   358	    /// Re-run a failed options fetch. Search survives.
+   359	    pub async fn retry(&mut self) {
+   360	        if !self.state.open || self.state.status != PopupStatus::Failed {
+   361	            return;
+   362	        }
+   363	        self.state.status = PopupStatus::Pending;
+   364	        self.state.error = None;
+   365	        self.load_open().await;
+   366	    }
+   367	
+   368	    /// Replace local search text; the provider is never re-queried.
+   369	    pub fn set_search(&mut self, search: impl Into<String>) {
+   370	        let search = search.into();
+   371	        if !self.state.open
+   372	            || self.state.submitting
+   373	            || self.state.confirming.is_some()
+   374	            || search == self.state.search
+   375	        {
+   376	            return;
+   377	        }
+   378	        self.state.search = search;
+   379	        self.state.active = 0;
+   380	    }

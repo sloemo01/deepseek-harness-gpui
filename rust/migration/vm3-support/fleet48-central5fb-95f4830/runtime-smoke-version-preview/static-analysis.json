@@ -1,0 +1,119 @@
+{
+  "baseline_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "candidate_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "cli_version_static": {
+    "config_lines_92_103_excerpt": "exact excerpt artifacts/excerpts/rust-dsh-config-1-117.txt",
+    "config_match_arms": "while index < args.len() {\n            match args[index].as_str() {\n                \"--profile\" => {\n                    index += 1;\n                    let name = args\n                        .get(index)\n                        .ok_or_else(|| anyhow::anyhow!(\"dsh plugin --profile needs a name\"))?;\n                    anyhow::ensure!(!name.is_empty(), \"dsh plugin --profile needs a name\");\n                    profile = Some(name.clone());\n                }\n                _ => break,\n            }\n            index += 1;\n        }\n        ",
+    "config_supports_version_flag": false,
+    "mechanical_result": "residual-mismatch: no --version command arm or output path in exact candidate Rust CLI parser",
+    "oracle_expected_stdout_exact": "0.2.3-alpha.2\\n",
+    "oracle_refs": [
+      "apps/cli/src/bin.ts:27-29",
+      "apps/cli/src/args.ts:146-155",
+      "packages/boot/app-boot/package.json:4"
+    ]
+  },
+  "copy_compare": {
+    "welcomeBody": {
+      "exact_literal_match": true,
+      "oracle": "DeepSeek Harness 0.2 is still in preview, and many areas need continued improvement and refinement. We welcome feedback and suggestions from all developers and users. The new desktop app now targets a broad range of users, while developer-related advanced features can be enabled in the settings. DeepSeek Harness’s product features and plugin APIs are expected to continue rapid iteration and evolution, and will gradually stabilize over time.\n\nWe look forward to exploring the limits of intelligence together with users and developers around the world, building on open-source, reusable, and composable infrastructure. We welcome everyone to bring their ideas to life with DeepSeek Harness and participate in the community to enrich the plugin ecosystem.",
+      "rust": "DeepSeek Harness 0.2 is still in preview, and many areas need continued improvement and refinement. We welcome feedback and suggestions from all developers and users. The new desktop app now targets a broad range of users, while developer-related advanced features can be enabled in the settings. DeepSeek Harness’s product features and plugin APIs are expected to continue rapid iteration and evolution, and will gradually stabilize over time.\n\nWe look forward to exploring the limits of intelligence together with users and developers around the world, building on open-source, reusable, and composable infrastructure. We welcome everyone to bring their ideas to life with DeepSeek Harness and participate in the community to enrich the plugin ecosystem."
+    },
+    "welcomeContinue": {
+      "exact_literal_match": true,
+      "oracle": "Continue",
+      "rust": "Continue"
+    },
+    "welcomeError": {
+      "exact_literal_match": true,
+      "oracle": "The acknowledgement could not be saved. Please try again.",
+      "rust": "The acknowledgement could not be saved. Please try again."
+    },
+    "welcomeTitle": {
+      "exact_literal_match": true,
+      "oracle": "Preview Notice",
+      "rust": "Preview Notice"
+    }
+  },
+  "source_hashes": {
+    "config": {
+      "byte_identical_to_fleet45": true,
+      "candidate_sha256": "d6b8959dcf8737917ca7b4baa4fa4306e36482ec18e27c4a4b54295eee4fadff",
+      "fleet45_sha256": "d6b8959dcf8737917ca7b4baa4fa4306e36482ec18e27c4a4b54295eee4fadff"
+    },
+    "copy": {
+      "byte_identical_to_fleet45": true,
+      "candidate_sha256": "48849543269acc35f75a1ef11ac6bccbd4057969544196c53fac169ffa7b77a0",
+      "fleet45_sha256": "48849543269acc35f75a1ef11ac6bccbd4057969544196c53fac169ffa7b77a0"
+    },
+    "main": {
+      "byte_identical_to_fleet45": false,
+      "candidate_sha256": "d3dd61462e35d85162fa2db4ebca49076944e0277cbe59c5c5d6fce56d81ccd1",
+      "fleet45_sha256": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f"
+    },
+    "metrics": {
+      "byte_identical_to_fleet45": true,
+      "candidate_sha256": "94ca7374584639307e7b13b98a9d69baa6ea63b9798f3eb2245fd5e05657e874",
+      "fleet45_sha256": "94ca7374584639307e7b13b98a9d69baa6ea63b9798f3eb2245fd5e05657e874"
+    },
+    "welcome": {
+      "byte_identical_to_fleet45": true,
+      "candidate_sha256": "99d2d47b00fdc19bd1fe03cd631ceb81df9d62c6a2c31c434cafa56cfaf24356",
+      "fleet45_sha256": "99d2d47b00fdc19bd1fe03cd631ceb81df9d62c6a2c31c434cafa56cfaf24356"
+    }
+  },
+  "welcome_static": {
+    "all_is_visible_occurrences_main": [],
+    "keyboard_handler_lines": {
+      "enter_space": [
+        164
+      ],
+      "escape": [
+        168
+      ],
+      "stop_propagation": [
+        189
+      ],
+      "tab": [
+        153
+      ]
+    },
+    "layout_lines": {
+      "max_h_full": [
+        246
+      ],
+      "max_w_600": [
+        245
+      ],
+      "overflow_hidden": [
+        252
+      ],
+      "overflow_y_scroll": [
+        259
+      ],
+      "track_scroll": [
+        260
+      ]
+    },
+    "mechanical_results": {
+      "copy": "exact match for English title/body/Continue/error literals",
+      "focus_isolation": "residual-mismatch: exact candidate shell does not call WelcomeNotice.is_visible() to inert/disable underlay, despite comment at welcome_view.rs:95-96",
+      "reduced_motion": "residual-mismatch: shell passes hardcoded false rather than platform preference; oracle media query disables animations",
+      "scroll_structure": "Rust now/continues to implement max_h_full + overflow_y_scroll + explicit scroll keyboard handling; runtime screenshot remains authoritative for actual clipping"
+    },
+    "oracle_refs": [
+      "packages/client/ui-settings-models/src/client/WelcomeNotice.tsx:57-75",
+      "packages/client/ui-settings-models/src/client/OnboardingModal.tsx:26-50",
+      "packages/client/ui-primitives/src/useModalLayer.ts:49-110",
+      "packages/client/ui-primitives/src/Modal.module.css:55-57",
+      "packages/client/ui-settings-models/src/client/OnboardingModal.module.css:1-14"
+    ],
+    "reduce_motion_conditional_lines": [
+      301
+    ],
+    "reduce_motion_false_lines": [
+      8600
+    ],
+    "shell_uses_is_visible": false
+  }
+}

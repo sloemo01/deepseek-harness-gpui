@@ -1,0 +1,5 @@
+{
+  "status": "not-captured",
+  "reason": "runtime serialization lock remained owned by other lanes; no GUI launched",
+  "generated_at": "2026-11-29T07:50:47Z"
+}

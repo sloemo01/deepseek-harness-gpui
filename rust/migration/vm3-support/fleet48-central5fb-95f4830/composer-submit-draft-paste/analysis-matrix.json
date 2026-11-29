@@ -1,0 +1,294 @@
+{
+  "candidate_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "defect_count": 3,
+  "defects": [
+    {
+      "candidate_refs": [
+        "input_bar.rs:163-170",
+        "input_bar.rs:617-630",
+        "input_bar.rs:704-715",
+        "composer_view.rs:199-201",
+        "composer_view.rs:262-315",
+        "composer_view.rs:424-444",
+        "main.rs:12559-12694",
+        "main.rs:13696-13698",
+        "main.rs:19165-19167"
+      ],
+      "classification": "residual",
+      "fleet45_overlap": "residual",
+      "id": "composer-submit-draft-paste-D1",
+      "oracle_refs": [
+        "machine.ts:6-9",
+        "machine.ts:131-153",
+        "InputBar.tsx:162-171",
+        "ComposerContentEditable.tsx:34-42",
+        "view-binding.ts:165-168"
+      ],
+      "reproduction": [
+        "Submit an ordinary message or an argued slash command.",
+        "Before Host acceptance/settlement, type, paste, delete, cut, undo/redo, or use IME/platform text replacement.",
+        "Oracle behavior: the in-flight editor is read-only and paste is refused. Candidate behavior: ComposerInput mutation methods have no editable/machine-busy gate; argued command execution does not set composer_submitting or any busy phase at all."
+      ],
+      "severity": "high",
+      "status": "residual",
+      "title": "In-flight composer remains mutable; command execution never enters a busy input phase"
+    },
+    {
+      "candidate_refs": [
+        "main.rs:12669-12681",
+        "main.rs:13750-13760",
+        "u119b/input_facade.rs:1552-1562 (correct but unintegrated)"
+      ],
+      "classification": "residual",
+      "fleet45_overlap": "residual",
+      "id": "composer-submit-draft-paste-D2",
+      "oracle_refs": [
+        "machine.ts:185-216",
+        "facade.ts:801-814"
+      ],
+      "reproduction": [
+        "Submit hello.",
+        "Before acceptance, mutate the draft (possible through D1), for example append \u201c world\u201d.",
+        "When the Host accepts, oracle commit-draft clears the committed content/history; candidate compares current text with the original exact string and skips the clear, leaving sent text plus drift.",
+        "The analogous command path compares trimmed current text with the submitted exact command before clearing."
+      ],
+      "severity": "high",
+      "status": "residual",
+      "title": "Accepted submission clear is conditional on exact current-draft equality, so any in-flight drift leaves sent content behind"
+    },
+    {
+      "candidate_refs": [
+        "draft_state.rs:173-178",
+        "composer_view.rs:294-315",
+        "u121b/runtime.rs:22-25 (sanitizer exists but is bypassed)"
+      ],
+      "classification": "residual",
+      "fleet45_overlap": "residual",
+      "id": "composer-submit-draft-paste-D3",
+      "oracle_refs": [
+        "runtime.ts:41-47",
+        "runtime.ts:252-267"
+      ],
+      "reproduction": [
+        "Copy text A<U+FFFC><U+E100>B (hex 41 efbfbc ee8480 42).",
+        "Paste into the GPUI composer.",
+        "Oracle inserts AB; candidate leaves placeholder codepoints in the draft. Runtime screenshots show the missing-glyph placeholder before submit and in the resulting session title."
+      ],
+      "runtime_refs": [
+        "screenshots/03-unicode-before-submit.png",
+        "screenshots/04-unicode-after-submit.png"
+      ],
+      "severity": "medium",
+      "status": "residual",
+      "title": "Integrated paste path does not strip reference placeholder codepoints U+FFFC/U+E100..U+E11D"
+    }
+  ],
+  "fleet45_classification": {
+    "fixed": [],
+    "new": [],
+    "residual": [
+      "composer-submit-draft-paste-D1",
+      "composer-submit-draft-paste-D2",
+      "composer-submit-draft-paste-D3"
+    ],
+    "stale": []
+  },
+  "generated_utc": "2026-11-29T07:51:41.557802Z",
+  "matrix": [
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:163-170",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:617-630",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:704-715",
+        "rust/crates/ui-prelude/src/composer_view.rs:199-201",
+        "rust/crates/ui-prelude/src/composer_view.rs:262-315",
+        "rust/crates/ui-prelude/src/composer_view.rs:424-444",
+        "rust/apps/dsh-gpui/src/main.rs:12559-12694"
+      ],
+      "contract": "In-flight ordinary and claimed-command drafts stay read-only until Host acceptance/settlement.",
+      "defect": "composer-submit-draft-paste-D1",
+      "evidence": "static",
+      "id": "inflight-draft-immutable",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/machine.ts:6-9",
+        "packages/client/ui-conversation/src/client/input/machine.ts:131-153",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:162-171",
+        "packages/client/ui-conversation/src/client/input/editor/ComposerContentEditable.tsx:34-42"
+      ],
+      "status": "fail"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/ui-prelude/src/composer_view.rs:294-315"
+      ],
+      "contract": "Paste is refused while machineBusy or locked.",
+      "defect": "composer-submit-draft-paste-D1",
+      "evidence": "static",
+      "id": "inflight-paste-refused",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/editor/view-binding.ts:165-168"
+      ],
+      "status": "fail"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13750-13760"
+      ],
+      "contract": "Accepted ordinary submission emits commit-draft retainSuffixOf null and clears committed content/history.",
+      "defect": "composer-submit-draft-paste-D2",
+      "evidence": "static",
+      "id": "accepted-ordinary-clears-committed-draft",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/machine.ts:205-216",
+        "packages/client/ui-conversation/src/client/input/facade.ts:801-814"
+      ],
+      "status": "fail"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:12669-12681"
+      ],
+      "contract": "Settled successful command commit removes the committed snapshot rather than testing exact current equality.",
+      "defect": "composer-submit-draft-paste-D2",
+      "evidence": "static",
+      "id": "accepted-command-clears-committed-draft",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/machine.ts:185-198",
+        "packages/client/ui-conversation/src/client/input/facade.ts:801-814"
+      ],
+      "status": "fail"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13723-13760"
+      ],
+      "contract": "Refused/failed ordinary submission returns to editing unchanged.",
+      "evidence": "Candidate clears only when admitted is true; failure path publishes runtime.error and does not clear. No refusal runtime fixture was available.",
+      "id": "failed-refused-ordinary-preserves-draft",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/machine.ts:205-216"
+      ],
+      "status": "pass-static"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:12669-12689"
+      ],
+      "contract": "Failed claimed command preserves draft/claim.",
+      "evidence": "commands/execute error path publishes runtime.error and does not clear draft or claim.",
+      "id": "failed-command-preserves-draft",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/machine.ts:185-203"
+      ],
+      "status": "pass-static"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:1885-1911",
+        "rust/apps/dsh-gpui/src/main.rs:2060-2074"
+      ],
+      "contract": "Local echo is registered before the Host prompt round trip.",
+      "evidence": "static plus runtime session log: agent/inbox/spliced seq 0 inserted user echo before user/message seq 5 and request/header seq 6.",
+      "id": "local-echo-before-host-prompt",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/machine.ts:131-135"
+      ],
+      "runtime_refs": [
+        "logs/runtime-session-events.jsonl"
+      ],
+      "status": "pass"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13639-13641",
+        "rust/apps/dsh-gpui/src/main.rs:19165-19167",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:163-170"
+      ],
+      "contract": "Only one ordinary submission occupies the frozen in-flight slot; busy Enter is locked.",
+      "evidence": "composer_submitting early-return and InputPhase::Sending derive machine_busy; Enter gate uses editable false. This does not excuse non-Enter mutations covered by D1.",
+      "id": "single-inflight-enter-lock",
+      "status": "pass-static"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13753-13759",
+        "rust/crates/client/ui-core/src/composer/draft_state.rs:287-294"
+      ],
+      "contract": "A successful clear cannot resurrect sent text through undo.",
+      "evidence": "On exact-match admission the editor is replaced with Draft::new(empty), discarding the prior undo stack; narrow because D2 makes the clear conditional.",
+      "id": "successful-exact-match-clear-cuts-undo",
+      "status": "pass-static-narrow"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-core/src/composer/draft_state.rs:173-178",
+        "rust/crates/ui-prelude/src/composer_view.rs:294-315"
+      ],
+      "contract": "Paste inserts plain text over selection and normalizes CRLF/CR to LF.",
+      "evidence": "runtime screenshot 02 shows paste_alpha/paste_beta/paste_gamma on three lines after clipboard contained CRLF and CR; static Draft.insert normalizes.",
+      "id": "paste-inserts-over-selection-normalizes-line-endings",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/editor/runtime.ts:245-267"
+      ],
+      "runtime_refs": [
+        "screenshots/02-paste-line-endings.png"
+      ],
+      "status": "pass"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/ui-prelude/src/composer_view.rs:294-312",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:659-661"
+      ],
+      "contract": "Mixed image+text paste preserves the text while routing images as attachments.",
+      "evidence": "paste branch emits PasteImages and still inserts item.text().",
+      "id": "mixed-image-text-paste-preserves-text",
+      "oracle_refs": [
+        "packages/client/ui-conversation/tests/input-bar.client.spec.tsx filtered paste tests"
+      ],
+      "status": "pass-static"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-core/src/composer/draft_state.rs:173-178",
+        "rust/crates/client/ui-core/src/composer/draft_state.rs:267-294"
+      ],
+      "contract": "One paste is one undo boundary.",
+      "evidence": "Draft.insert performs one replace and one record(snapshot).",
+      "id": "paste-single-undo-boundary",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/editor/runtime.ts:245-267"
+      ],
+      "status": "pass-static"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-core/src/composer/draft_state.rs:173-178",
+        "rust/crates/ui-prelude/src/composer_view.rs:294-315"
+      ],
+      "contract": "External pasted/seeded text strips U+FFFC and U+E100..U+E11D reference placeholders.",
+      "defect": "composer-submit-draft-paste-D3",
+      "evidence": "static plus runtime: clipboard hex 41 efbfbc ee8480 42; screenshot 03 shows missing-glyph placeholder in composer and screenshot 04 carries it into session title.",
+      "id": "paste-strips-reference-placeholders",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/editor/runtime.ts:41-47",
+        "packages/client/ui-conversation/src/client/input/editor/runtime.ts:252-267"
+      ],
+      "runtime_refs": [
+        "screenshots/03-unicode-before-submit.png",
+        "screenshots/04-unicode-after-submit.png",
+        "logs/runtime-actions.jsonl"
+      ],
+      "status": "fail"
+    }
+  ],
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime_interpretation": {
+    "freeze_probe": "inconclusive for D1/D2 because Host admission settled faster than the synthetic drift burst; static exact-candidate evidence is authoritative",
+    "line_ending_paste": "runtime confirms normalization visually",
+    "local_echo": "runtime session log confirms inbox echo before prompt request",
+    "status": "completed",
+    "unicode_paste": "runtime confirms placeholder survival visually",
+    "unscoped_observation": "chat transcript visually remained blank in screenshots even though the session log contained the user message; treated as transcript/rendering evidence outside this lane, not counted here"
+  }
+}

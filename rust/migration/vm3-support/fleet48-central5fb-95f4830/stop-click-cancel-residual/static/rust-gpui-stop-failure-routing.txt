@@ -1,0 +1,102 @@
+# exact source: 95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs
+  5064	                    this.runtime.update(cx, |runtime, cx| {
+  5065	                        runtime.error = Some(text);
+  5066	                        cx.notify();
+  5067	                    });
+  5068	                }
+  5069	                InputBarEvent::Stop => this.stop_composer(cx),
+  5070	                InputBarEvent::RetryContinuation => this.retry_composer_continuation(cx),
+  5071	                InputBarEvent::ToggleCommandMenu => {
+  5072	                    let focus = this.composer.read(cx).editor().read(cx).focus_handle(cx);
+
+ 13773	    fn cancel_active_session(&mut self, generation: u64, cx: &mut Context<Self>) {
+ 13774	        let Some(session) = self.runtime.read(cx).session.clone() else {
+ 13775	            stop_trace("cancel dropped: no installed session");
+ 13776	            return;
+ 13777	        };
+ 13778	        if !self.runtime.read(cx).owns_session_generation(generation) {
+ 13779	            stop_trace(format!(
+ 13780	                "cancel dropped: stale generation={generation} current={}",
+ 13781	                self.runtime.read(cx).session_generation
+ 13782	            ));
+ 13783	            return;
+ 13784	        }
+ 13785	        stop_trace(format!("invoking session.cancel generation={generation}"));
+ 13786	        let (done_tx, done_rx) = tokio::sync::oneshot::channel();
+ 13787	        self.runtime_handle.spawn(async move {
+ 13788	            let _ = done_tx.send(session.cancel().await);
+ 13789	        });
+ 13790	        let runtime_entity = self.runtime.clone();
+ 13791	        cx.spawn(async move |_, cx| {
+ 13792	            let outcome = done_rx.await;
+ 13793	            let _ = runtime_entity.update(cx, |runtime, cx| {
+ 13794	                if !runtime.owns_session_generation(generation) {
+ 13795	                    return;
+ 13796	                }
+ 13797	                let failure = match outcome {
+ 13798	                    Ok(Ok(value)) if value.accepted => None,
+ 13799	                    Ok(Ok(_)) => Some("Host did not accept turn cancellation".to_owned()),
+ 13800	                    Ok(Err(error)) => Some(error.to_string()),
+ 13801	                    Err(_) => Some("Host cancellation ended without a result".to_owned()),
+ 13802	                };
+ 13803	                if let Some(failure) = failure {
+ 13804	                    stop_trace(format!("session.cancel failed: {failure}"));
+ 13805	                    runtime.error = Some(failure);
+ 13806	                    cx.notify();
+ 13807	                } else {
+ 13808	                    stop_trace("session.cancel accepted");
+ 13809	                }
+ 13810	            });
+ 13811	        })
+ 13812	        .detach();
+ 13813	    }
+ 13814	
+ 13815	    fn stop_composer(&mut self, cx: &mut Context<Self>) {
+ 13816	        let generation = self.runtime.read(cx).session_generation;
+ 13817	        stop_trace(format!(
+ 13818	            "composer Stop event received generation={generation}"
+ 13819	        ));
+ 13820	        self.cancel_active_session(generation, cx);
+ 13821	    }
+ 13822	
+
+ 19196	            workspace_trigger_available: true,
+ 19197	            workspace_picker_open: self.workspace_picker_open,
+ 19198	            prompt_denied: false,
+ 19199	            cancel_denied: false,
+ 19200	            upload_denied: self.composer_upload_denied,
+ 19201	            file_intake_available: session_present && self.composer_controller.is_some(),
+ 19202	            uploads_pending,
+ 19203	            uploads_held_text: uploads_held_text.into(),
+ 19204	            notice: None,
+ 19205	            toast: None,
+ 19206	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+ 19207	            session_present,
+ 19208	            column_width: column,
+ 19209	            user_width: None,
+ 19210	            activity_expanded: false,
+
+ 19396	        let platform = theme.platform;
+ 19397	        let typography = theme.typography.clone();
+ 19398	        let terminal_header_button = self.terminal_header_button(cx);
+ 19399	        let (
+ 19400	            snapshot,
+ 19401	            runtime_error,
+ 19402	            turn_statuses,
+ 19403	            turn_tail_rows,
+ 19404	            session_running,
+ 19405	            running_turn_start_ms,
+
+ 20096	                    available,
+ 20097	                    interaction,
+ 20098	                    open,
+ 20099	                }));
+ 20100	            }
+ 20101	            if let Some(error) = runtime_error {
+ 20102	                transcript_rows.push(Row::Error {
+ 20103	                    seq: 0,
+ 20104	                    text: error,
+ 20105	                });
+ 20106	                compaction_bindings.push(None);
+ 20107	            }
+ 20108	            let workflow_rows: Vec<_> = workflow_nodes

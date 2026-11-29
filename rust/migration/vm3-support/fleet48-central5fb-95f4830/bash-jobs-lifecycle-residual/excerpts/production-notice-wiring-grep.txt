@@ -1,0 +1,10 @@
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'deliver_settlement|handle_event|plan_delivery|SystemPrompt|subscribe\(' 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/web/src/backend.rs rust/apps/dsh/src/desktop_remote.rs rust/apps/dsh/src/desktop.rs | sed -n '1,180p'
+exit 0
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/web/src/backend.rs:2951:        let subscription = jobs.registry().subscribe(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/web/src/backend.rs:3033:    fn subscribe(&self) -> broadcast::Receiver<api_jobs::JobRegistryEvent> {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/web/src/backend.rs:3034:        self.inner.events.subscribe()
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/web/src/backend.rs:3810:        let mut receiver = self.control_events.subscribe();
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/web/src/backend.rs:4457:        let mut receiver = self.workspace_events.subscribe();
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/web/src/backend.rs:5108:        let mut receiver = self.session_events.subscribe();
+
+Interpretation: backend.rs:2951-2977 is API/UI event forwarding only. No production direct path invokes ToolJobsController.handle_event or deliver_settlement; register_tool_jobs_tools returns the shared controller but does not subscribe it. attach_controller at backend.rs:3219 is only the registry scope token that permits job creation.

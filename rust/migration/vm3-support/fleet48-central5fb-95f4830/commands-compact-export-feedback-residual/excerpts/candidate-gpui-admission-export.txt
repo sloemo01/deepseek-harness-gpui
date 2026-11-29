@@ -1,0 +1,299 @@
+  5025	                    this.add_composer_draft_files(files.clone(), cx);
+  5026	                }
+  5027	                InputBarEvent::Submit { draft, mode, .. } => {
+  5028	                    let trimmed = draft.trim();
+  5029	                    if this.execute_claimed_command(trimmed.to_owned(), cx) {
+  5030	                        return;
+  5031	                    }
+  5032	                    let command = trimmed
+  5033	                        .strip_prefix('/')
+  5034	                        .and_then(|line| line.split_whitespace().next())
+  5035	                        .and_then(|name| {
+  5036	                            let session_id = this.runtime.read(cx).active_session_id.clone()?;
+  5037	                            this.command_catalog
+  5038	                                .get(session_id.as_str())
+  5039	                                .and_then(|commands| resolve_native_command(name, commands))
+  5040	                                .cloned()
+  5041	                        });
+  5042	                    if let Some(command) = command {
+  5043	                        let bare = trimmed.find(char::is_whitespace).is_none();
+  5044	                        if bare && command.input.is_none() {
+  5045	                            if !this.composer_attachment_ids.is_empty() {
+  5046	                                let text = cx
+  5047	                                    .t(ns::CONVERSATION, "command.attachmentsUnsupported")
+  5048	                                    .to_string();
+  5049	                                this.runtime.update(cx, |runtime, cx| {
+  5050	                                    runtime.error = Some(text);
+  5051	                                    cx.notify();
+  5052	                                });
+  5053	                                return;
+  5054	                            }
+  5055	                            this.execute_command_line(format!("/{}", command.name), true, cx);
+  5056	                            return;
+  5057	                        }
+  5058	                    }
+  5059	                    this.submit_composer_admission(draft.clone(), *mode, cx);
+  5060	                }
+  5061	                InputBarEvent::SteerQueue => this.steer_composer_queue(cx),
+  5062	                InputBarEvent::UploadsHeld(text) => {
+  5063	                    let text = text.to_string();
+  5064	                    this.runtime.update(cx, |runtime, cx| {
+  5065	                        runtime.error = Some(text);
+  5066	                        cx.notify();
+  5067	                    });
+  5068	                }
+  5069	                InputBarEvent::Stop => this.stop_composer(cx),
+  5070	                InputBarEvent::RetryContinuation => this.retry_composer_continuation(cx),
+  5071	                InputBarEvent::ToggleCommandMenu => {
+  5072	                    let focus = this.composer.read(cx).editor().read(cx).focus_handle(cx);
+  5073	                    window.focus(&focus);
+  5074	                    this.toggle_composer_command_menu(cx);
+  5075	                }
+ 12590	        if !accepts_attachments && !self.composer_attachment_ids.is_empty() {
+ 12591	            let text = cx
+ 12592	                .t(ns::CONVERSATION, "command.attachmentsUnsupported")
+ 12593	                .to_string();
+ 12594	            self.runtime.update(cx, |runtime, cx| {
+ 12595	                runtime.error = Some(text);
+ 12596	                cx.notify();
+ 12597	            });
+ 12598	            return true;
+ 12599	        }
+ 12600	        let args = separator
+ 12601	            .map(|index| trimmed[index..].trim_start())
+ 12602	            .unwrap_or("");
+ 12603	        let line = if args.is_empty() {
+ 12604	            format!("/{} ", claim.name)
+ 12605	        } else {
+ 12606	            format!("/{} {}", claim.name, args)
+ 12607	        };
+ 12608	        let submitted_draft = trimmed.to_owned();
+ 12609	        let attachment_ids = self.composer_attachment_ids.clone();
+ 12610	        let submitted_attachment_ids = attachment_ids.clone();
+ 12611	        let controller = self.composer_controller.clone();
+ 12612	        cx.spawn(async move |this, cx| {
+ 12613	            let serialized = if attachment_ids.is_empty() {
+ 12614	                Ok(Vec::new())
+ 12615	            } else if let Some(controller) = controller {
+ 12616	                controller
+ 12617	                    .serialize_draft_attachments(&attachment_ids)
+ 12618	                    .await
+ 12619	                    .map(|result| {
+ 12620	                        result
+ 12621	                            .attachments
+ 12622	                            .into_iter()
+ 12623	                            .map(|attachment| {
+ 12624	                                serde_json::to_value(attachment).unwrap_or(Value::Null)
+ 12625	                            })
+ 12626	                            .collect::<Vec<_>>()
+ 12627	                    })
+ 12628	            } else {
+ 12629	                Err(
+ 12630	                    "conversation.serializeDraftAttachments: attachment store is unavailable"
+ 12631	                        .to_owned(),
+ 12632	                )
+ 12633	            };
+ 12634	            let outcome = match serialized {
+ 12635	                Ok(attachments) => client
+ 12636	                    .unary_args::<Option<Value>>(
+ 12637	                        "commands/execute",
+ 12638	                        json!({
+ 12639	                            "agentId": session_id,
+ 12640	                            "line": line.clone(),
+ 12641	                            "submittedAttachments": attachments,
+ 12642	                        }),
+ 12643	                    )
+ 12644	                    .await
+ 12645	                    .map_err(|error| error.to_string())
+ 12646	                    .and_then(|value| {
+ 12647	                        let Some(value) = value else {
+ 12648	                            return Err(format!("unknown or malformed command: {line}"));
+ 12649	                        };
+ 12650	                        if value
+ 12651	                            .get("result")
+ 12652	                            .and_then(|result| result.get("kind"))
+ 12653	                            .and_then(Value::as_str)
+ 12654	                            == Some("error")
+ 12655	                            && !submitted_attachment_ids.is_empty()
+ 12656	                        {
+ 12657	                            Err(value
+ 12658	                                .get("result")
+ 12659	                                .and_then(|result| result.get("text"))
+ 12660	                                .and_then(Value::as_str)
+ 12661	                                .unwrap_or("Command failed")
+ 12662	                                .to_owned())
+ 12663	                        } else {
+ 12664	                            Ok(())
+ 12665	                        }
+ 12666	                    }),
+ 12667	                Err(error) => Err(error),
+ 12668	            };
+ 12669	            let _ = this.update(cx, |this, cx| {
+ 12670	                match outcome {
+ 12671	                    Ok(()) => {
+ 12672	                        if this.composer_draft_text(cx).trim() == submitted_draft {
+ 12673	                            this.composer.update(cx, |bar, cx| {
+ 12674	                                bar.editor().update(cx, |input, cx| {
+ 12675	                                    input.set_draft(Draft::new(""), cx);
+ 12676	                                });
+ 12677	                            });
+ 12678	                        }
+ 12679	                        this.release_composer_attachment_ids(&submitted_attachment_ids);
+ 12680	                        this.composer_claim = None;
+ 12681	                    }
+ 12682	                    Err(error) => {
+ 12683	                        this.runtime.update(cx, |runtime, cx| {
+ 12684	                            runtime.error = Some(error);
+ 12685	                            cx.notify();
+ 12686	                        });
+ 12687	                    }
+ 12688	                }
+ 12689	                cx.notify();
+ 12690	            });
+ 12691	        })
+ 12692	        .detach();
+ 12693	        true
+ 12694	    }
+ 12695	
+ 12696	    fn execute_command_line(&mut self, line: String, clear_draft: bool, cx: &mut Context<Self>) {
+ 12697	        let Some(session) = self.runtime.read(cx).session.clone() else {
+ 12698	            return;
+ 12699	        };
+ 12700	        if clear_draft {
+ 12701	            self.composer.update(cx, |bar, cx| {
+ 12702	                bar.editor().update(cx, |input, cx| {
+ 12703	                    input.set_draft(Draft::new(""), cx);
+ 12704	                });
+ 12705	            });
+ 12706	        }
+ 12707	        let runtime_entity = self.runtime.clone();
+ 12708	        cx.spawn(async move |_, cx| {
+ 12709	            if let Err(error) = session.command(line).await {
+ 12710	                let _ = runtime_entity.update(cx, |runtime, cx| {
+ 12711	                    runtime.error = Some(error.to_string());
+ 12712	                    cx.notify();
+ 12713	                });
+ 12714	            }
+ 12715	        })
+ 12716	        .detach();
+ 12717	    }
+ 12718	
+ 12719	    fn handle_command_menu_key(&mut self, key: &str, cx: &mut Context<Self>) {
+ 12720	        let reference_menu = self.reference_menu.borrow().clone();
+ 12721	        if let Some(menu) = reference_menu {
+ 12722	            match key {
+ 12723	                "escape" | "tabBack" => {
+ 12724	                    self.reference_menu_dismissed =
+ 12725	                        Some((menu.hit.span.start, menu.hit.query.clone()));
+ 12726	                    self.reference_menu.replace(None);
+ 12727	                    self.reference_menu_highlight = 0;
+ 12728	                    cx.notify();
+ 12729	                }
+ 12730	                _ if menu.rows.is_empty() => {}
+ 12731	                "up" | "down" => {
+ 12732	                    let len = menu.rows.len();
+ 12733	                    let current = self.reference_menu_highlight.min(len - 1);
+ 12734	                    self.reference_menu_highlight = if key == "up" {
+ 12735	                        (current + len - 1) % len
+ 12780	                self.command_menu_highlight = 0;
+ 12781	                cx.notify();
+ 12782	            }
+ 12783	            _ => {}
+ 12784	        }
+ 12785	    }
+ 12786	
+ 12787	    fn pick_command_candidate(
+ 12788	        &mut self,
+ 12789	        command: NativeCommandDescriptor,
+ 12790	        hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+ 12791	        cx: &mut Context<Self>,
+ 12792	    ) {
+ 12793	        if command.name == "file" {
+ 12794	            self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+ 12795	            self.pick_composer_files(cx);
+ 12796	        } else if command.input.is_some() {
+ 12797	            let shown = if matches!(
+ 12798	                command.name.as_str(),
+ 12799	                "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+ 12800	            ) {
+ 12801	                cx.t("command", &format!("token.{}", command.name))
+ 12802	                    .to_string()
+ 12803	            } else {
+ 12804	                command.name.clone()
+ 12805	            };
+ 12806	            self.replace_composer_span(hit.span.start, hit.span.end, &format!("/{shown} "), cx);
+ 12807	        } else {
+ 12808	            self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+ 12809	            self.composer_claim = None;
+ 12810	            self.execute_command_line(format!("/{}", command.name), false, cx);
+ 12811	        }
+ 12812	    }
+ 12813	
+ 12814	    fn ensure_reference_menu(
+ 12815	        &mut self,
+ 12816	        hit: &dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+ 12817	        cx: &mut Context<Self>,
+ 12818	    ) {
+ 12819	        if hit.trigger != dsh_client_ui_input_trigger::units::u141b::TriggerChar::At {
+ 12820	            if self.reference_menu.borrow().is_some() {
+ 12821	                self.reference_menu.replace(None);
+ 12822	                self.reference_menu_highlight = 0;
+ 12823	            }
+ 12824	            return;
+ 12825	        }
+ 20470	                        },
+ 20471	                        *label,
+ 20472	                        move |_, _, cx| {
+ 20473	                            close(cx);
+ 20474	                        },
+ 20475	                        cx,
+ 20476	                    ));
+ 20477	                }
+ 20478	            } else {
+ 20479	                let markdown = native_session_markdown(&snapshot);
+ 20480	                let copy_close = close.clone();
+ 20481	                rows = rows.child(native_header_menu_row(
+ 20482	                    "session-copy-markdown",
+ 20483	                    "copy-outline",
+ 20484	                    "Copy Session as Markdown",
+ 20485	                    move |_, _, cx| {
+ 20486	                        cx.write_to_clipboard(ClipboardItem::new_string(markdown.clone()));
+ 20487	                        copy_close(cx);
+ 20488	                    },
+ 20489	                    cx,
+ 20490	                ));
+ 20491	                let log = serde_json::to_string_pretty(&snapshot).unwrap_or_default();
+ 20492	                let download_close = close.clone();
+ 20493	                rows = rows.child(native_header_menu_row(
+ 20494	                    "session-download-log",
+ 20495	                    "download-outline",
+ 20496	                    "Download session log",
+ 20497	                    move |_, _, cx| {
+ 20498	                        let path = std::env::var("HOME")
+ 20499	                            .map(|home| format!("{home}/Downloads/dsh-session-log.json"))
+ 20500	                            .unwrap_or_else(|_| "dsh-session-log.json".to_owned());
+ 20501	                        let _ = std::fs::write(path, log.clone());
+ 20502	                        download_close(cx);
+ 20503	                    },
+ 20504	                    cx,
+ 20505	                ));
+ 20506	                rows = rows.child(div().h(px(1.0)).my(px(4.0)).bg(p.alias_border_l3));
+ 20507	                let open_path = self.session_open_path_cell.borrow().clone();
+ 20508	                let open_close = close.clone();
+ 20509	                rows = rows.child(native_header_menu_row(
+ 20510	                    "session-open-in",
+ 20511	                    "folder-open-outline",
+ 20512	                    "Open in",
+ 20513	                    move |_, _, cx| {
+ 20514	                        if let Some(path) = &open_path {
+ 20515	                            let _ = std::process::Command::new("open").arg(path).spawn();
+ 20516	                        }
+ 20517	                        open_close(cx);
+ 20518	                    },
+ 20519	                    cx,
+ 20520	                ));
+ 20521	                rows = rows.child(div().h(px(1.0)).my(px(4.0)).bg(p.alias_border_l3));
+ 20522	                let feedback_close = close.clone();
+ 20523	                rows = rows.child(native_header_menu_row(
+ 20524	                    "session-feedback",
+ 20525	                    "share-outline",

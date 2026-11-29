@@ -1,0 +1,10 @@
+artifact_created_at=2026-11-29T07:46:32Z
+candidate_commit=95f4830e7a686e3877023d3e25579d64674e42f2
+oracle_head=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+extract_started_at=2026-11-29T07:46:33Z
+extract_finished_at=2026-11-29T07:46:33Z
+mechanical_scripts_at=2026-11-29T07:47:01Z
+integration_scan_at=2026-11-29T07:47:41Z
+ripgrep_probe_at=2026-11-29T07:47:48Z
+source_excerpts_at=2026-11-29T07:48:05Z
+runtime_lock_observations_at=2026-11-29T07:50:47Z

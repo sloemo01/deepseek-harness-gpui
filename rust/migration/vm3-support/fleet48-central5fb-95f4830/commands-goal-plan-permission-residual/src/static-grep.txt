@@ -1,0 +1,24 @@
+# exact candidate grep: permissionPresets/set and registration/composition
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/interaction/permission-presets/src/units/u006b/types.rs:115:/// Request of the `permissionPresets.set` Remote: switch one live Session to
+
+# permission service registration in web backend
+(no matches)
+
+# goal service usage in production command handler
+87:    goal_activation:
+151:            goal_activation: Arc::new(Mutex::new(HashMap::new())),
+275:fn goal_activation_label(
+281:struct BackendGoalDomain {
+291:impl BackendGoalDomain {
+371:            activation: goal_activation_label(self.activation()),
+484:impl dsh_goal_command_goal::units::u035b::GoalDomain for BackendGoalDomain {
+677:                let mut domain = BackendGoalDomain {
+679:                    activation: self.context.goal_activation.clone(),
+
+# exact candidate callers of PermissionPresetService::set_preset
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/interaction/permission-presets/src/units/u006b/service.rs:697:    pub fn set_preset(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/interaction/permission-presets/src/units/u006b/service/tests.rs:867:        .set_preset(&PermissionPresetSetRequest {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/interaction/permission-presets/src/units/u006b/service/tests.rs:886:        .set_preset(&PermissionPresetSetRequest {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/interaction/permission-presets/src/units/u006b/service/tests.rs:904:        .set_preset(&PermissionPresetSetRequest {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/interaction/permission-presets/src/units/u006b/service/tests.rs:917:        .set_preset(&PermissionPresetSetRequest {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/interaction/permission-presets/src/units/u006b/service/tests.rs:938:        .set_preset(&PermissionPresetSetRequest {

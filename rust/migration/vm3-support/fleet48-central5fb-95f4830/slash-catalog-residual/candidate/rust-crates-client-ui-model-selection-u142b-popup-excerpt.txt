@@ -1,0 +1,206 @@
+     1	//! Native model catalog and per-session model-selection state.
+     2	//!
+     3	//! The composer seat and `/model` popup deliberately share one directory model.
+     4	//! This unit owns the catalog lifecycle, retained reasoning metadata, durable
+     5	//! selection projection merge, latest-selection-wins settlement, provider order,
+     6	//! and the searchable two-pane menu projection used by the GPUI view.
+     7	
+     8	use std::cell::RefCell;
+     9	use std::collections::{BTreeMap, HashMap};
+    10	use std::rc::Rc;
+    11	
+    12	use dsh_client_ui_commands::units::u144b::{
+    13	    PopupSearchLabels, PopupSelectBehavior, SelectOption, SelectOptionGroup,
+    14	};
+    15	use dsh_prelude::serde::{Deserialize, Serialize};
+    16	use dsh_ui_prelude::async_trait;
+    17	use dsh_util_text_search::units::u078a::{SearchKeys, TextSearchIndex};
+    18	
+    19	/// Complete model selection for one Session.
+    20	#[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
+    21	#[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
+    22	pub struct ModelSelection {
+    23	    /// Provider route id.
+    24	    pub provider: String,
+    25	    /// Provider-owned model id.
+    26	    pub model: String,
+    27	    /// Optional adapter-owned reasoning effort.
+    28	    #[serde(default, skip_serializing_if = "Option::is_none")]
+    29	    pub reasoning_effort: Option<String>,
+    30	}
+    31	
+    32	/// One adapter-owned reasoning effort for an exact model route.
+    33	#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+    34	#[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
+    35	pub struct ModelReasoningEffort {
+    36	    /// Effort id sent to the provider.
+    37	    pub id: String,
+    38	    /// Localized/display name supplied by the provider.
+    39	    pub name: String,
+    40	    /// Optional explanation.
+    41	    #[serde(default, skip_serializing_if = "Option::is_none")]
+    42	    pub description: Option<String>,
+    43	}
+    44	
+    45	/// Selectable reasoning metadata for one exact model route.
+    46	#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+    47	#[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
+    48	pub struct ModelReasoning {
+    49	    /// Selectable effort levels.
+    50	    pub efforts: Vec<ModelReasoningEffort>,
+    51	    /// Provider default effort id; absent means no explicit default is sent.
+    52	    #[serde(default, skip_serializing_if = "Option::is_none")]
+    53	    pub default_effort: Option<String>,
+    54	}
+    55	
+    56	/// Emphasis of one provider-authored model badge.
+    57	#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+    58	#[serde(crate = "dsh_prelude::serde", rename_all = "lowercase")]
+    59	pub enum LlmModelBadgeTone {
+    60	    /// Plain fact.
+    61	    Neutral,
+    62	    /// Highlighted model information.
+    63	    Info,
+    64	    /// Benefit/positive state.
+    65	    Success,
+    66	    /// Attention warning.
+    67	    Warning,
+    68	}
+    69	
+    70	/// Localized provider text: either one literal or a lowercase-language map
+    71	/// whose `en` entry is required by the upstream catalog validator.
+    72	#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+    73	#[serde(crate = "dsh_prelude::serde", untagged)]
+    74	pub enum LocalizedText {
+    75	    /// One locale-independent literal.
+    76	    Literal(String),
+    77	    /// Locale-to-text variants.
+    78	    Map(BTreeMap<String, String>),
+    79	}
+    80	
+    81	impl LocalizedText {
+    82	    /// Resolve through the shell locale order, always ending at the required
+    83	    /// English entry for map values. This mirrors `resolveText` without owning
+    84	    /// the shell's locale fallback chain.
+    85	    pub fn resolve<'a>(&'a self, locale_chain: &[&str]) -> &'a str {
+    86	        match self {
+    87	            Self::Literal(text) => text,
+    88	            Self::Map(map) => locale_chain
+    89	                .iter()
+    90	                .find_map(|locale| map.get(*locale))
+    91	                .or_else(|| map.get("en"))
+    92	                .map_or("", String::as_str),
+    93	        }
+    94	    }
+    95	}
+    96	
+    97	/// Provider-authored label shown beside a model name; display data only.
+    98	#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+    99	#[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
+   100	pub struct LlmModelBadge {
+  1760	    let index = TextSearchIndex::new(group.models.clone(), |model| SearchKeys {
+  1761	        fuzzy: vec![Some(model.name.clone()), Some(model.id.clone())],
+  1762	        substring: vec![model.description.clone()],
+  1763	    });
+  1764	    index.search(query).into_iter().cloned().collect()
+  1765	}
+  1766	
+  1767	/// Remote code whose only correct popup/copy surface is ownership guidance.
+  1768	pub const MODEL_SELECTION_WRITER_HELD_CODE: &str = "session/writer-held";
+  1769	
+  1770	/// `/model` popup business adapter. The generic popup shell owns loading,
+  1771	/// applying, focus restoration, key handling, and footer chrome; this adapter
+  1772	/// owns exact model rows and submits selections through the per-session directory.
+  1773	pub struct ModelPopupBehavior {
+  1774	    directory: Rc<RefCell<ModelDirectory>>,
+  1775	    catalog: Rc<RefCell<ModelCatalogDirectory>>,
+  1776	    projection: Rc<dyn Fn() -> Option<ModelSelectionProjection>>,
+  1777	    labels: PopupSearchLabels,
+  1778	    account_provider_name: String,
+  1779	    load_error: Rc<dyn Fn(&str) -> String>,
+  1780	    session_in_use: String,
+  1781	}
+  1782	
+  1783	impl ModelPopupBehavior {
+  1784	    /// Construct the `/model` behavior. `projection` is evaluated at each open
+  1785	    /// and selection so a live session never applies a stale picker snapshot.
+  1786	    #[allow(clippy::too_many_arguments)]
+  1787	    pub fn new(
+  1788	        directory: Rc<RefCell<ModelDirectory>>,
+  1789	        catalog: Rc<RefCell<ModelCatalogDirectory>>,
+  1790	        projection: impl Fn() -> Option<ModelSelectionProjection> + 'static,
+  1791	        labels: PopupSearchLabels,
+  1792	        account_provider_name: impl Into<String>,
+  1793	        load_error: impl Fn(&str) -> String + 'static,
+  1794	        session_in_use: impl Into<String>,
+  1795	    ) -> Self {
+  1796	        Self {
+  1797	            directory,
+  1798	            catalog,
+  1799	            projection: Rc::new(projection),
+  1800	            labels,
+  1801	            account_provider_name: account_provider_name.into(),
+  1802	            load_error: Rc::new(load_error),
+  1803	            session_in_use: session_in_use.into(),
+  1804	        }
+  1805	    }
+  1806	}
+  1807	
+  1808	#[async_trait(?Send)]
+  1809	impl PopupSelectBehavior for ModelPopupBehavior {
+  1810	    fn search_labels(&self) -> Option<PopupSearchLabels> {
+  1811	        Some(self.labels.clone())
+  1812	    }
+  1813	
+  1814	    async fn options(&self, _context: &Rc<dyn std::any::Any>) -> Result<Vec<SelectOption>, String> {
+  1815	        let projection = (self.projection)();
+  1816	        let state = {
+  1817	            let mut directory = self.directory.borrow_mut();
+  1818	            let mut catalog = self.catalog.borrow_mut();
+  1819	            directory.load(&mut catalog, projection.as_ref()).await?
+  1820	        };
+  1821	        Ok(popup_options(
+  1822	            &state,
+  1823	            &self.account_provider_name,
+  1824	            |message| (self.load_error)(message),
+  1825	        ))
+  1826	    }
+  1827	
+  1828	    async fn on_select(
+  1829	        &self,
+  1830	        option: &SelectOption,
+  1831	        _context: &Rc<dyn std::any::Any>,
+  1832	    ) -> Result<(), String> {
+  1833	        let selection = {
+  1834	            let directory = self.directory.borrow();
+  1835	            popup_selection_of(directory.state(), &option.id)
+  1836	        }
+  1837	        .ok_or_else(|| POPUP_UNRESOLVABLE_SELECTION_ERROR.to_string())?;
+  1838	        let projection = (self.projection)();
+  1839	        let result = {
+  1840	            let mut directory = self.directory.borrow_mut();
+  1841	            let catalog = self.catalog.borrow();
+  1842	            directory
+  1843	                .select(selection, &catalog, projection.as_ref())
+  1844	                .await
+  1845	        };
+  1846	        result.map_err(|error| {
+  1847	            if error.code == MODEL_SELECTION_WRITER_HELD_CODE {
+  1848	                self.session_in_use.clone()
+  1849	            } else {
+  1850	                error.wire_text()
+  1851	            }
+  1852	        })
+  1853	    }
+  1854	}
+  1855	
+  1856	/// Which pane the model dropdown shows.
+  1857	#[derive(Clone, Debug, Eq, PartialEq)]
+  1858	pub enum ModelMenuPane {
+  1859	    /// Root Model/Effort row pair.
+  1860	    Root,
+  1861	    /// Drilled model list.
+  1862	    Model,
+  1863	    /// Drilled effort list.
+  1864	    Effort,
+  1865	    /// Plugin-owned detail pane.

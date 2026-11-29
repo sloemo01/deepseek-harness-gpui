@@ -1,0 +1,75 @@
+{
+  "generated_at": "2026-11-29T07:51:22.208081Z",
+  "candidate_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "candidate": {
+    "rust/apps/web/src/backend.rs": {
+      "fn bash_result_text": 1705,
+      "fn native_tool_cwd": 1806,
+      "fn spawn_native_bash_job_process": 2181,
+      "fn start_native_bash_job": 2245,
+      "fn register_native_bash_tool": 2355,
+      "Run this command as a background job and return its job id.": 2368,
+      "output_schema: json!({\"type\":\"object\",\"additionalProperties\":true})": 2370,
+      "jobs_service.registry().attach_controller": 3219,
+      "register_tool_jobs_tools(": 3222,
+      "let subscription = jobs.registry().subscribe": 2951
+    },
+    "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs": {
+      "pub fn register_tool_jobs_tools": 471,
+      "is_concurrency_safe: Some(Arc::new(|_| true))": 700,
+      "async fn deliver_settlement": 863,
+      "let subscription = jobs.registry.subscribe": 583,
+      "map_err(|error| error.message)": 363
+    },
+    "rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs": {
+      "pub async fn run_job_output_wait": 194,
+      "tokio::time::timeout(std::time::Duration::from_millis(25), &mut wait)": 211,
+      "begin_released_read": 220
+    },
+    "rust/crates/jobs/jobs-local/src/units/u039c/registry.rs": {
+      "pub fn attach_controller": 493,
+      "pub async fn wait_with_cancellation": 815,
+      "job.waiter_ids.insert": 844,
+      "waiter_ids.remove": 861,
+      "let awaited = !job.waiter_ids.is_empty()": 1159
+    }
+  },
+  "oracle": {
+    "packages/shell/tool-bash/src/index.ts": {
+      "Run in the background and return a job id immediately": 434,
+      "started background job": 517,
+      "workingDirectory.ensure": 534,
+      "shellEnv.collect": 536,
+      "startJob": 307,
+      "waitOnJob": 340
+    },
+    "packages/jobs/tool-jobs/src/index.ts": {
+      "isConcurrencySafe": 554,
+      "systemPrompt": 34,
+      "jobs.subscribe": null,
+      "deliverSettlement": 353
+    },
+    "packages/jobs/jobs-local/src/index.ts": {
+      "JOB_NOT_FOUND": 415,
+      "JOB_FOREIGN_SESSION": 427,
+      "cancel": 8,
+      "waiterIds": null,
+      "awaited": 650
+    },
+    "packages/subprocess/subprocess-local/src/spawn.ts": {
+      "SIGTERM": 360,
+      "SIGKILL": 263,
+      "detached": 93,
+      "processGroup": 69
+    },
+    "packages/shell/bash-local/src/index.ts": {
+      "spillPath": 62,
+      "complete output": null
+    },
+    "packages/shell/tool-bash/src/background.ts": {
+      "exit code": 46,
+      "signal:": 61
+    }
+  }
+}

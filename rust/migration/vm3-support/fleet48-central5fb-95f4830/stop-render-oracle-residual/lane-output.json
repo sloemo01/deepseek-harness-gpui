@@ -1,0 +1,9 @@
+{
+  "lane": "stop-render-oracle-residual",
+  "status": "fail",
+  "summary": "4 residual defects at exact candidate: stop glyph geometry still uses stop-fill instead of the oracle rect; session prompt/cancel access denial is still hardwired false; stop tooltips still lack stopKeys/Esc Esc keycaps; stop/primary controls remain click-only Stateful Divs without button keyboard/ARIA semantics. primaryStops, interruptible derivation, and mouse click wiring still pass.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/stop-render-oracle-residual",
+  "defect_count": 4,
+  "central_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "binary_built_at": ""
+}

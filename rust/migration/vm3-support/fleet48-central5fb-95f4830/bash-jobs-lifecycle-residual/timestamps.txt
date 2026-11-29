@@ -1,0 +1,7 @@
+artifact_generation_utc=2026-11-29T07:51:22.208081Z
+manifest_built_at=2026-11-29T07:45:08.856644+00:00
+binary_mtime_dsh=2026-11-29T07:45:08.672550+00:00
+binary_mtime_dsh_gpui=2026-11-29T07:45:08.751821+00:00
+runtime_launch_time=
+screenshot_time=
+runtime_lock_acquired=false

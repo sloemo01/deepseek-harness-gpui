@@ -1,0 +1,23 @@
+Exact commands used (working directory /Users/devin/repos/deepseek-harness-gpui unless stated):
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/workspace-rows-icons-visual
+cat /Users/devin/dsh-fleet48-runtime/build-manifest.json
+git cat-file -e 95f4830e7a686e3877023d3e25579d64674e42f2^{commit}
+git ls-tree -r --name-only 95f4830e7a686e3877023d3e25579d64674e42f2 | grep -E 'u165c|generated.*icon|icons'
+git show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-workspace/src/units/u165c/view.rs > rust-u165c-view.rs
+git show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/ui-prelude/src/generated/icons.rs > rust-generated-icons.rs
+git show -s --format='%H%n%ci%n%s' 95f4830e7a686e3877023d3e25579d64674e42f2 > candidate-commit-info.txt
+# In /Users/devin/repos/deepseek-harness:
+git rev-parse HEAD
+git diff --quiet 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 HEAD -- packages/client/ui-workspace/src/client/rows packages/client/ui-primitives/src/icons/artwork.ts; echo oracle_diff_status=$?
+cp packages/client/ui-workspace/src/client/rows/{Rows.tsx,Rows.module.css,WorkspaceBrowser.tsx,WorkspaceBrowser.module.css} <artifact>/oracle/packages/client/ui-workspace/src/client/rows/
+cp packages/client/ui-primitives/src/icons/artwork.ts <artifact>/oracle/packages/client/ui-primitives/src/icons/artwork.ts
+python3 compare_icons.py > icon-artwork-comparison.txt
+python3 static_compare.py > static_compare_stdout.json 2> static_compare.log
+shasum -a 256 /Users/devin/dsh-fleet48-runtime/dsh /Users/devin/dsh-fleet48-runtime/dsh-gpui > binary-verification.txt
+stat -f '%N size=%z mtime=%Sm' /Users/devin/dsh-fleet48-runtime/dsh /Users/devin/dsh-fleet48-runtime/dsh-gpui >> binary-verification.txt
+diff -u <fleet45>/rust-u165c-view.rs rust-u165c-view.rs > u165c-diff-from-fleet45.txt
+diff -u <fleet45>/rust-generated-icons.rs rust-generated-icons.rs > generated-icons-diff-from-fleet45.txt
+git show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs | grep -nE 'WorkspaceBrowser|workspace_browser|u165c'
+git show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/Cargo.lock | awk '/name = "gpui"/{show=1} show&&/version =/{print; exit}'
+mkdir /tmp/dsh48-runtime-lock   # attempted three times; blocked by existing owner; never stolen

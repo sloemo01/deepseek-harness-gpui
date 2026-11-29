@@ -1,0 +1,45 @@
+{
+ "generated_at": "2026-11-29T07:51:25Z",
+ "greps": [
+  {
+   "pattern": "popupSelect",
+   "returncode": 1,
+   "matches": [],
+   "command": "git grep -n -E popupSelect 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/dsh-gpui rust/crates/client/ui-permission-presets rust/crates/client/ui-chat rust/crates/client/ui-conversation"
+  },
+  {
+   "pattern": "command\\.decorate",
+   "returncode": 1,
+   "matches": [],
+   "command": "git grep -n -E command\\.decorate 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/dsh-gpui rust/crates/client/ui-permission-presets rust/crates/client/ui-chat rust/crates/client/ui-conversation"
+  },
+  {
+   "pattern": "markdown_document\\(text, None",
+   "returncode": 0,
+   "matches": [
+    "95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1925:            .child(markdown_document(text, None, cx))"
+   ],
+   "command": "git grep -n -E markdown_document\\(text, None 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/dsh-gpui rust/crates/client/ui-permission-presets rust/crates/client/ui-chat rust/crates/client/ui-conversation"
+  },
+  {
+   "pattern": "compact: false",
+   "returncode": 0,
+   "matches": [
+    "95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:5905:                    compact: false,",
+    "95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:6732:                    compact: false,",
+    "95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-chat/src/units/u116c/turn_trigger.rs:124:        compact: false,",
+    "95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-chat/src/units/u126a/turn_trigger.rs:131:        compact: false,",
+    "95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u125b/skeleton_model.rs:363:            compact: false,"
+   ],
+   "command": "git grep -n -E compact: false 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/dsh-gpui rust/crates/client/ui-permission-presets rust/crates/client/ui-chat rust/crates/client/ui-conversation"
+  },
+  {
+   "pattern": "split\\(','\\)",
+   "returncode": 0,
+   "matches": [
+    "95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:7793:            .split(',')"
+   ],
+   "command": "git grep -n -E split\\(','\\) 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/dsh-gpui rust/crates/client/ui-permission-presets rust/crates/client/ui-chat rust/crates/client/ui-conversation"
+  }
+ ]
+}

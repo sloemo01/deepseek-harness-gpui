@@ -1,0 +1,28 @@
+{
+  "guide_composition": {
+    "old_lines": [
+      16182,
+      16617
+    ],
+    "new_lines": [
+      16459,
+      16891
+    ],
+    "old_sha256": "9f40609663f4c33cd75e9ee892ccf2738cccd64585d42aeaa7d49340707dd8d3",
+    "new_sha256": "c676455af70a08e58883500a37fc8ca35ce467864f2c573192c1cf6c591a3fa7",
+    "identical": false
+  },
+  "open_dock_page": {
+    "old_lines": [
+      13902,
+      13935
+    ],
+    "new_lines": [
+      14178,
+      14210
+    ],
+    "old_sha256": "7741b7ac7fd5ca489a7384482894efecfd306fdb2ce048b74f43f81af571ff0c",
+    "new_sha256": "54418484e743b7d9fa68307e720c3b68fc1e2bee4b75a6df5bd4340a6ed4a009",
+    "identical": false
+  }
+}

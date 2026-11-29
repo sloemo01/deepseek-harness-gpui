@@ -1,0 +1,65 @@
+## `classify_file_intake` in rust/apps/dsh-gpui at exact candidate
+(no matches)
+
+## `register_file_intake` in rust/apps/dsh-gpui at exact candidate
+(no matches)
+
+## `handle_paste` in rust/apps/dsh-gpui at exact candidate
+(no matches)
+
+## `drag_enter(` in rust/apps/dsh-gpui at exact candidate
+(no matches)
+
+## `drag_leave(` in rust/apps/dsh-gpui at exact candidate
+(no matches)
+
+## `drop_items` in rust/apps/dsh-gpui at exact candidate
+(no matches)
+
+## `render_file_drag_overlay` in rust/apps/dsh-gpui at exact candidate
+(no matches)
+
+## `ComposerFileIntake::default` in rust/apps/dsh-gpui at exact candidate
+(no matches)
+
+## `PasteFiles` in rust/apps/dsh-gpui at exact candidate
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:5024:                InputBarEvent::PasteFiles(files) => {
+
+## `ExternalFiles` in rust/apps/dsh-gpui at exact candidate
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:5018:                InputBarEvent::ExternalFiles(paths) => {
+
+## `classify_file_intake` all rust tree at exact candidate
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:565:pub fn classify_file_intake(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:700:        let plan = classify_file_intake(&files, &dirs, Some(&Paths)).unwrap();
+
+## `handle_paste` all rust tree at exact candidate
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u121b/keymap.rs:329:    pub fn handle_paste(
+
+## `drag_enter` all rust tree at exact candidate
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/browser.rs:298:    let drag_enter = Closure::wrap(Box::new(move |event: DragEvent| {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/browser.rs:310:        document.add_event_listener_with_callback("dragenter", drag_enter.as_ref().unchecked_ref());
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/browser.rs:405:    drag_enter.forget();
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/units/u146a/view.rs:230:    pub fn drag_enter(&mut self, drag: Drag, over_composer: bool, cx: &mut Context<Self>) -> bool {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:30:    pub fn on_drag_enter(&mut self) {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:133:        s.on_drag_enter();
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:134:        s.on_drag_enter();
+
+## `drag_leave` all rust tree at exact candidate
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/browser.rs:328:    let drag_leave = Closure::wrap(Box::new(move |event: DragEvent| {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/browser.rs:370:        document.add_event_listener_with_callback("dragleave", drag_leave.as_ref().unchecked_ref());
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/browser.rs:407:    drag_leave.forget();
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/units/u146a/view.rs:238:    pub fn drag_leave(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:35:    pub fn on_drag_leave(&mut self) {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:135:        s.on_drag_leave();
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-session-panel/src/units/u126b/behavior.rs:278:    pub fn drag_leave(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-session-panel/src/units/u126b/behavior.rs:388:        reorder.drag_leave("change-requests", 150.0, 160.0, 0.0, 140.0, 300.0, 40.0);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-session-panel/src/units/u126b/behavior.rs:393:        reorder.drag_leave("change-requests", -1.0, 160.0, 0.0, 140.0, 300.0, 40.0);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-settings-models/src/units/u155c/editor.rs:191:    pub fn drag_leave(&mut self, index: usize) {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-sidebar/src/units/u168b/scroll.rs:371:    pub fn drag_leave(&self, related_target_inside_viewport: bool) {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-sidebar/src/units/u168b/scroll.rs:622:        handoff.drag_leave(false);
+
+## `drop_items` all rust tree at exact candidate
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/units/u146a/view.rs:249:    pub fn drop_items<T>(
+
+## `register_file_intake` all rust tree at exact candidate
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:928:    pub register_file_intake: ComposerFileIntake,

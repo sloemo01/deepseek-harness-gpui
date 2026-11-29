@@ -1,0 +1,255 @@
+   451	function MarkdownFenceSeat({ lang, meta, code, streaming, labels }: {
+   452	  readonly lang: string
+   453	  readonly meta: string | undefined
+   454	  readonly code: string
+   455	  readonly streaming: boolean
+   456	  readonly labels: MarkdownCodeLabels
+   457	}): ReactNode {
+   458	  const { renderCode } = useMarkdownDelegate()
+   459	  if (renderCode !== undefined) {
+   460	    // The seat box spaces the fence among its siblings, so the delegate's blocks carry no margins of their own.
+   461	    return <div className={css.fenceSeat}>{renderCode({ lang: lang.toLowerCase(), code, streaming, meta })}</div>
+   462	  }
+   463	  // ```math fences render as display TeX once settled; while streaming they stay literal.
+   464	  if (!streaming && lang === 'math') return <FenceMathBlock code={code} />
+   465	  return <FenceCodeBlock lang={lang} code={code} streaming={streaming} labels={labels} />
+   466	}
+   467	
+   468	/** A list is loose when it or any of its items is spread; every item then keeps its paragraphs. */
+   469	function listLoose(list: Md.List): boolean {
+   470	  return (list.spread ?? false) || list.children.some(listItemLoose)
+   471	}
+   472	
+   473	function listItemLoose(item: Md.ListItem): boolean {
+   474	  return item.spread ?? item.children.length > 1
+   475	}
+   476	
+   477	function renderList(node: Md.List, key: Key, context: MarkdownRenderContext): ReactNode {
+   478	  const loose = listLoose(node)
+   479	  const properties: { start?: number; className?: string } = {}
+   480	  if (typeof node.start === 'number' && node.start !== 1) properties.start = node.start
+   481	  if (node.children.some(item => typeof item.checked === 'boolean')) {
+   482	    properties.className = 'contains-task-list'
+   483	  }
+   484	  return createElement(
+   485	    node.ordered === true ? 'ol' : 'ul',
+   486	    { key, ...properties },
+   487	    ...node.children.map((item, index) => renderListItem(item, loose, index, context)),
+   488	  )
+   489	}
+   490	
+   491	function renderListItem(
+   492	  item: Md.ListItem,
+   493	  loose: boolean,
+   494	  key: Key,
+   495	  context: MarkdownRenderContext,
+   496	): ReactNode {
+   497	  const entries = renderBlockEntries(item.children, context)
+   498	  const task = typeof item.checked === 'boolean'
+   499	  if (task) {
+   500	    const checkbox = <input key="task-checkbox" type="checkbox" checked={item.checked === true} disabled />
+   501	    const head = entries[0]
+   502	    if (head !== undefined && 'paragraph' in head) {
+   503	      head.paragraph = head.paragraph.length > 0 ? [checkbox, ' ', ...head.paragraph] : [checkbox]
+   504	    } else {
+   505	      entries.unshift({ paragraph: [checkbox] })
+   506	    }
+   507	  }
+   508	  // Newline placement and tight-paragraph unwrapping mirror
+   509	  // mdast-util-to-hast's list-item handler: a newline before every child
+   510	  // except a tight leading paragraph, and after a trailing non-paragraph
+   511	  // (or any trailing child when loose).
+   512	  const parts: ReactNode[] = []
+   513	  for (const [index, entry] of entries.entries()) {
+   514	    const isParagraph = 'paragraph' in entry
+   515	    if (loose || index !== 0 || !isParagraph) parts.push('\n')
+   516	    if (!isParagraph) parts.push(entry.element)
+   517	    else if (loose) parts.push(<p key={`p-${index}`}>{entry.paragraph}</p>)
+   518	    else parts.push(<Fragment key={`p-${index}`}>{entry.paragraph}</Fragment>)
+   519	  }
+   520	  const tail = entries[entries.length - 1]
+   521	  if (tail !== undefined && (loose || !('paragraph' in tail))) parts.push('\n')
+   522	  return (
+   523	    <li key={key} className={task ? 'task-list-item' : undefined}>
+   524	      {parts}
+   525	    </li>
+   526	  )
+   527	}
+   528	
+   529	function renderTable(node: Md.Table, key: Key, context: MarkdownRenderContext): ReactNode {
+   530	  const align = node.align ?? null
+   531	  const [headRow, ...bodyRows] = node.children
+   532	  const columns = align === null ? headRow?.children.length ?? 0 : align.length
+   533	  // Four or more columns read as a comparison matrix: the block keeps the
+   534	  // table at natural width and exposes the stable `md-table-wide` hook so a
+   535	  // hosting layout (the chat transcript) can widen it past the message
+   536	  // column. Narrower tables — and any table inside a blockquote — fill the
+   537	  // column and wrap instead (deepsuite chat TableWrapper parity).
+   538	  const wide = columns >= 4 && context.inBlockquote !== true
+   539	  return (
+   540	    // On hover-capable inputs, wide tables rest with overflow-x hidden (the
+   541	    // hover-revealed bar in MarkdownText.module.css), dropping Chromium's implicit scroller
+   542	    // focusability — the explicit tabindex keeps them keyboard-reachable,
+   543	    // and :focus-visible restores scrolling.
+   544	    <div
+   545	      key={key}
+   546	      className={clsx(css.tableScroll, wide ? 'md-table-wide' : css.tableFill)}
+   547	      tabIndex={wide ? 0 : undefined}
+   548	    >
+   549	      <table>
+   550	        {headRow !== undefined && <thead>{renderTableRow(headRow, 'th', align, 0, context)}</thead>}
+   551	        {bodyRows.length > 0 && (
+   552	          <tbody>
+   553	            {bodyRows.map((row, index) => renderTableRow(row, 'td', align, index + 1, context))}
+   554	          </tbody>
+   555	        )}
+   556	      </table>
+   557	    </div>
+   558	  )
+   559	}
+   560	
+   561	function renderTableRow(
+   562	  row: Md.TableRow,
+   563	  cellTag: 'th' | 'td',
+   564	  align: readonly Md.AlignType[] | null,
+   565	  key: Key,
+   566	  context: MarkdownRenderContext,
+   567	): ReactNode {
+   568	  // With column alignment present, every row renders exactly one cell per
+   569	  // column, padding or truncating the row (mdast-util-to-hast parity).
+   570	  const length = align === null ? row.children.length : align.length
+   571	  const cells: ReactNode[] = []
+   572	  for (let index = 0; index < length; index++) {
+   573	    const cell = row.children[index]
+   574	    const alignValue = align?.[index]
+   575	    cells.push(createElement(
+   576	      cellTag,
+   577	      // hast-util-to-jsx-runtime's default tableCellAlignToStyle turned the
+   578	      // deprecated align attribute into an inline style; keep that DOM.
+   579	      { key: index, style: alignValue == null ? undefined : { textAlign: alignValue } },
+   580	      ...(cell === undefined ? [] : renderChildren(cell.children, context)),
+   581	    ))
+   582	  }
+   583	  return <tr key={key}>{cells}</tr>
+   584	}
+   585	
+   586	/**
+   587	 * True when an anchor's markdown children are all images, so the anchor is a
+   588	 * clickable picture (badge, thumbnail): the leading URL glyph would dangle
+   589	 * beside the image instead of leading link text, so those anchors skip it.
+   590	 */
+   591	function anchorWrapsOnlyImages(children: Md.PhrasingContent[]): boolean {
+   592	  return children.length > 0 && children.every(child => child.type === 'image' || child.type === 'imageReference')
+   593	}
+   594	
+   595	/** Anchor over a safe absolute href, with optional owner navigation for HTTP(S). */
+   596	function renderSafeLink(href: string, children: ReactNode[], key: Key, glyph = true): ReactNode {
+   597	  const safeHref = sanitizeUrl(href)
+   598	  if (safeHref === '') return <Fragment key={key}>{children}</Fragment>
+   599	  return <MarkdownAnchor key={key} href={safeHref} glyph={glyph}>{children}</MarkdownAnchor>
+   600	}
+   601	
+   602	function MarkdownAnchor({ href, glyph, children }: {
+   603	  readonly href: string
+   604	  readonly glyph: boolean
+   605	  readonly children: ReactNode[]
+   606	}): ReactNode {
+   607	  const { openExternalLink, getTriggerProps } = useMarkdownDelegate()
+   608	  const external = ['http:', 'https:'].includes(new URL(href).protocol)
+   609	  const open = external ? openExternalLink : undefined
+   610	  return (
+   611	    <a
+   612	      href={href}
+   613	      {...external ? getTriggerProps?.({ kind: 'url', url: href }) : {}}
+   614	      {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+   615	      onClick={open === undefined ? undefined : (event) => {
+   616	        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+   617	        event.preventDefault()
+   618	        open(href)
+   619	      }}
+   620	    >
+   621	      {glyph && <LinkIconMedium kind="url" href={href} className={css.linkIcon} />}
+   622	      {children}
+   623	    </a>
+   624	  )
+   625	}
+   626	
+   627	/** Local destinations use the scoped file delegate after settlement. */
+   628	function renderAnchor(url: string, children: ReactNode[], key: Key, glyph = true, streaming = false): ReactNode {
+   629	  const file = parseFileLink(url)
+   630	  if (file !== undefined) {
+   631	    if (streaming) return <Fragment key={key}>{children}</Fragment>
+   632	    return <MarkdownFileLink key={key} file={file} glyph={glyph}>{children}</MarkdownFileLink>
+   633	  }
+   634	  return renderSafeLink(normalizeUri(url), children, key, glyph)
+   635	}
+   636	
+   637	function MarkdownFileLink({ file, glyph, children }: {
+   638	  readonly file: { path: string; line?: number }
+   639	  readonly glyph: boolean
+   640	  readonly children: ReactNode[]
+   641	}): ReactNode {
+   642	  const { openFile, fileImages, getTriggerProps } = useMarkdownDelegate()
+   643	  const [load] = useState(nextImageLoad)
+   644	  if (openFile === undefined) return <>{children}</>
+   645	  // Pure-image anchors already contain their preview and keep one navigation target.
+   646	  const preview = glyph && classifyLinkPath(file.path) === 'image' ? fileImages : undefined
+   647	  const resolved = preview?.resolve(file.path)
+   648	  const src = resolved === undefined ? undefined : freshImageUrl(resolved, load)
+   649	  const anchor = (
+   650	    <button
+   651	      type="button"
+   652	      className={clsx(css.fileMention, css.fileLink)}
+   653	      title={src === undefined ? file.path : undefined}
+   654	      {...getTriggerProps?.({ kind: 'file', ...file })}
+   655	      onClick={() => { openFile(file.path, file.line === undefined ? undefined : { line: file.line }) }}
+   656	    >
+   657	      {glyph && <LinkIconMedium kind={classifyLinkPath(file.path)} className={css.linkIcon} />}
+   658	      {children}
+   659	    </button>
+   660	  )
+   661	  if (src === undefined || preview === undefined) return anchor
+   662	  return <HoverCard inline anchor={anchor}
+   663	    content={<>
+   664	      <ImagePreview src={src} alt={file.path} loadingLabel={preview.labels.loading} failedLabel={preview.labels.failed} />
+   665	      <span className={css.previewName}>{file.path.split(/[\\/]/u).pop()}</span>
+   666	    </>} />
+   667	}
+   668	
+   669	/**
+   670	 * The complete inline-code value when it is exactly an absolute HTTP(S) URL
+   671	 * (no surrounding whitespace); anything else stays inert code.
+   672	 */
+   673	function inlineCodeHttpUrl(value: string): string | undefined {
+   674	  if (value.trim() !== value) return undefined
+   675	  try {
+   676	    const protocol = new URL(value).protocol
+   677	    return protocol === 'http:' || protocol === 'https:' ? value : undefined
+   678	  } catch {
+   679	    // Not an absolute URL at all — the only way new URL() rejects a string.
+   680	    return undefined
+   681	  }
+   682	}
+   683	
+   684	function renderImage(url: string, alt: string, key: Key, context: MarkdownRenderContext): ReactNode {
+   685	  return <MarkdownImage key={`${key}:${url}`} destination={url} alt={alt}
+   686	    pathImages={context.pathImages} streaming={context.streaming} inLink={context.inLink === true} />
+   687	}
+   688	
+   689	function MarkdownImage({ destination, alt, pathImages, streaming, inLink }: {
+   690	  destination: string
+   691	  alt: string
+   692	  pathImages: MarkdownPathImages | undefined
+   693	  streaming: boolean
+   694	  inLink: boolean
+   695	}): ReactNode {
+   696	  const { fileImages } = useMarkdownDelegate()
+   697	  const [load] = useState(nextImageLoad)
+   698	  const file = streaming ? undefined : parseFileLink(destination)
+   699	  const resolved = file === undefined ? undefined : fileImages?.resolve(file.path)
+   700	  const src = resolved === undefined ? imageSource(destination, pathImages, load) : freshImageUrl(resolved, load)
+   701	  if (src === undefined) return <span className={css.imageAlt}>{alt}</span>
+   702	  return <LoadedMarkdownImage key={src} src={src} alt={alt} destination={destination} preview={inLink ? undefined : fileImages} />
+   703	}
+   704	
+   705	function LoadedMarkdownImage({ src, alt, destination, preview }: {

@@ -1,0 +1,19 @@
+# Exact command/operation log for lane upload-gates-retry-residual
+# All timestamps UTC. Python heredocs were executed exactly as represented by their machine outputs and artifact files; key shell commands are transcribed here.
+
+2026-11-29T07:46:20Z mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/upload-gates-retry-residual/{excerpts,logs,screenshots}
+2026-11-29T07:46:25Z git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e 95f4830e7a686e3877023d3e25579d64674e42f2^{commit}
+2026-11-29T07:46:25Z git -C /Users/devin/repos/deepseek-harness-gpui show --no-patch --format='%H %ci %s' 95f4830e7a686e3877023d3e25579d64674e42f2
+2026-11-29T07:46:25Z git -C /Users/devin/repos/deepseek-harness-gpui ls-tree -r --name-only 95f4830e7a686e3877023d3e25579d64674e42f2
+2026-11-29T07:46:30Z python3 <extract exact candidate files with git show commit:path>  # outputs excerpts/manifest.json; no mutable checkout source used
+2026-11-29T07:46:52Z python3 <oracle needle/hash/excerpt extraction>  # outputs oracle-mechanical-checks.json and excerpts/oracle-*
+2026-11-29T07:47:22Z python3 <sha256/size/mtime verification of /Users/devin/dsh-fleet48-runtime/dsh and dsh-gpui against build-manifest.json>  # outputs runtime-verify.json
+2026-11-29T07:47:22Z mkdir /tmp/dsh48-runtime-lock  # failed; owner lane=bash-foreground-env-cwd pid=36938 acquired=2026-11-29T07:45:44Z; lock not stolen
+2026-11-29T07:48:10Z python3 <compare exact git blobs 94dca891... vs 95f4830...; extract function bodies/needles>  # outputs static-mechanical-checks.json
+2026-11-29T07:49:10Z git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=2 94dca89161d346718661593dcac0d0b06be36273 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/dsh-gpui/src/main.rs
+2026-11-29T07:49:30Z python3 <balanced-block comparison of upload wiring in fleet45 vs fleet48 main.rs>  # appended static-mechanical-checks.json
+2026-11-29T07:50:05Z test -d /tmp/dsh48-runtime-lock && cat /tmp/dsh48-runtime-lock/owner  # owner lane=memory-base-light pid=53200 acquired=2026-11-29T07:48:45Z; lock not stolen
+2026-11-29T07:50:16Z python3 -m py_compile driver/runtime_smoke.py
+2026-11-29T07:50:20Z python3 driver/runtime_smoke.py  # repeated at most once per 20 seconds for up to 12 attempts; each attempt performs its own atomic mkdir lock acquisition and exits 75 when another lane owns the lock
+2026-11-29T07:51:40Z python3 <write defects.json and pass-fail-matrix.json>
+2026-11-29T07:52:10Z git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=0 94dca89161d346718661593dcac0d0b06be36273 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/dsh-gpui/src/main.rs

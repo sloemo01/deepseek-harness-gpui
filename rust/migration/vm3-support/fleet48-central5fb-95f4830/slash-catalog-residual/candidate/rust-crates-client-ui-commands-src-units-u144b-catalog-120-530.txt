@@ -1,0 +1,411 @@
+   120	        }
+   121	    }
+   122	
+   123	    /// The two alias spellings `resolveCommand` recognizes, in oracle map order.
+   124	    pub fn resolver_tokens(self) -> [&'static str; 2] {
+   125	        [self.chinese_token(), self.english_token()]
+   126	    }
+   127	}
+   128	
+   129	/// Menu glyph identities. These names mirror the oracle ui-primitives assets;
+   130	/// the render layer owns the concrete SVG/component type for its framework.
+   131	#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+   132	pub enum SlashCommandIcon {
+   133	    /// `IconGoalOutlineRegular`.
+   134	    GoalOutline,
+   135	    /// `IconPlanOutlineRegular`.
+   136	    PlanOutline,
+   137	    /// `IconPaperPlaneOutlineRegular`.
+   138	    PaperPlaneOutline,
+   139	    /// `IconCompactOutlineRegular`.
+   140	    CompactOutline,
+   141	    /// `PermissionIconFullAccessRegular`.
+   142	    PermissionFullAccess,
+   143	    /// `IconDownloadOutlineRegular`.
+   144	    DownloadOutline,
+   145	    /// `IconPaperclipOutlineRegular` (the client File contribution).
+   146	    PaperclipOutline,
+   147	    /// `IconDataOutlineRegular` (the client Model contribution).
+   148	    DataOutline,
+   149	}
+   150	
+   151	impl SlashCommandIcon {
+   152	    /// Oracle ui-primitives product icon asset where one exists. Permission is
+   153	    /// a permission-category glyph rather than a product asset and returns None.
+   154	    pub fn product_asset(self) -> Option<&'static str> {
+   155	        match self {
+   156	            Self::GoalOutline => Some("goal-outline"),
+   157	            Self::PlanOutline => Some("plan-outline"),
+   158	            Self::PaperPlaneOutline => Some("paper-plane-outline"),
+   159	            Self::CompactOutline => Some("compact-outline"),
+   160	            Self::PermissionFullAccess => None,
+   161	            Self::DownloadOutline => Some("download-outline"),
+   162	            Self::PaperclipOutline => Some("paperclip-outline"),
+   163	            Self::DataOutline => Some("data-outline"),
+   164	        }
+   165	    }
+   166	}
+   167	
+   168	/// Exact command-namespace dictionary lookup. Keys are the oracle keys such as
+   169	/// `label.goal`, `description.plan`, `token.compact`, and `section.add`.
+   170	pub fn command_text(locale: CommandLocale, key: &str) -> Option<&'static str> {
+   171	    match (locale, key) {
+   172	        (CommandLocale::Zh, "section.add") => Some("添加"),
+   173	        (CommandLocale::Zh, "section.commands") => Some("指令"),
+   174	        (CommandLocale::Zh, "label.goal") => Some("目标"),
+   175	        (CommandLocale::Zh, "label.plan") => Some("计划"),
+   176	        (CommandLocale::Zh, "label.feedback") => Some("反馈"),
+   177	        (CommandLocale::Zh, "label.compact") => Some("压缩"),
+   178	        (CommandLocale::Zh, "label.permission") => Some("权限"),
+   179	        (CommandLocale::Zh, "label.export") => Some("下载日志"),
+   180	        (CommandLocale::Zh, "description.goal") => Some("设置或查看长期任务目标"),
+   181	        (CommandLocale::Zh, "description.plan") => Some("进入或退出计划模式"),
+   182	        (CommandLocale::Zh, "description.feedback") => Some("发送关于当前会话的反馈"),
+   183	        (CommandLocale::Zh, "description.compact") => Some("压缩以上对话内容"),
+   184	        (CommandLocale::Zh, "description.permission") => Some("切换权限预设（沙箱模式与审批策略）"),
+   185	        (CommandLocale::Zh, "description.export") => Some("将当前会话内容导出为 ZIP"),
+   186	        (CommandLocale::Zh, "token.goal") => Some("目标"),
+   187	        (CommandLocale::Zh, "token.plan") => Some("计划"),
+   188	        (CommandLocale::Zh, "token.feedback") => Some("反馈"),
+   189	        (CommandLocale::Zh, "token.compact") => Some("压缩"),
+   190	        (CommandLocale::Zh, "token.permission") => Some("权限"),
+   191	        (CommandLocale::Zh, "token.export") => Some("导出"),
+   192	        (CommandLocale::Zh, "search.placeholder") => Some("搜索…"),
+   193	        (CommandLocale::Zh, "search.aria") => Some("筛选选项"),
+   194	        (CommandLocale::Zh, "status.loading") => Some("正在加载选项…"),
+   195	        (CommandLocale::Zh, "status.applying") => Some("正在应用…"),
+   196	        (CommandLocale::Zh, "status.empty") => Some("无选项"),
+   197	        (CommandLocale::Zh, "overlay.aria") => Some("/{command} 选项"),
+   198	        (CommandLocale::Zh, "listbox.aria") => Some("/{command} 匹配项"),
+   199	        (CommandLocale::Zh, "notice.attachmentsUnsupported") => {
+   200	            Some("/{command} 不接受附件，请先移除附件")
+   201	        }
+   202	        (CommandLocale::En, "section.add") => Some("Add"),
+   203	        (CommandLocale::En, "section.commands") => Some("Commands"),
+   204	        (CommandLocale::En, "label.goal") => Some("Goal"),
+   205	        (CommandLocale::En, "label.plan") => Some("Plan"),
+   206	        (CommandLocale::En, "label.feedback") => Some("Feedback"),
+   207	        (CommandLocale::En, "label.compact") => Some("Compact"),
+   208	        (CommandLocale::En, "label.permission") => Some("Permission"),
+   209	        (CommandLocale::En, "label.export") => Some("Export"),
+   210	        (CommandLocale::En, "description.goal") => {
+   211	            Some("Set or view the goal for a long-running task")
+   212	        }
+   213	        (CommandLocale::En, "description.plan") => Some("Enter or leave plan mode"),
+   214	        (CommandLocale::En, "description.feedback") => Some("Record feedback about this session"),
+   215	        (CommandLocale::En, "description.compact") => Some("Compact older conversation history"),
+   216	        (CommandLocale::En, "description.permission") => {
+   217	            Some("Switch the permission preset (sandbox mode + approval policy)")
+   218	        }
+   219	        (CommandLocale::En, "description.export") => {
+   220	            Some("Download this Session log as a ZIP archive")
+   221	        }
+   222	        (CommandLocale::En, "token.goal") => Some("goal"),
+   223	        (CommandLocale::En, "token.plan") => Some("plan"),
+   224	        (CommandLocale::En, "token.feedback") => Some("feedback"),
+   225	        (CommandLocale::En, "token.compact") => Some("compact"),
+   226	        (CommandLocale::En, "token.permission") => Some("permission"),
+   227	        (CommandLocale::En, "token.export") => Some("export"),
+   228	        (CommandLocale::En, "search.placeholder") => Some("Search…"),
+   229	        (CommandLocale::En, "search.aria") => Some("Filter options"),
+   230	        (CommandLocale::En, "status.loading") => Some("Loading options…"),
+   231	        (CommandLocale::En, "status.applying") => Some("Applying…"),
+   232	        (CommandLocale::En, "status.empty") => Some("No options"),
+   233	        (CommandLocale::En, "overlay.aria") => Some("/{command} options"),
+   234	        (CommandLocale::En, "listbox.aria") => Some("/{command} matches"),
+   235	        (CommandLocale::En, "notice.attachmentsUnsupported") => {
+   236	            Some("/{command} does not accept attachments; remove them first")
+   237	        }
+   238	        (CommandLocale::Ja, "section.add") => Some("追加"),
+   239	        (CommandLocale::Ja, "section.commands") => Some("コマンド"),
+   240	        (CommandLocale::Ja, "label.goal") => Some("目標"),
+   241	        (CommandLocale::Ja, "label.plan") => Some("計画"),
+   242	        (CommandLocale::Ja, "label.feedback") => Some("フィードバック"),
+   243	        (CommandLocale::Ja, "label.compact") => Some("圧縮"),
+   244	        (CommandLocale::Ja, "label.permission") => Some("権限"),
+   245	        (CommandLocale::Ja, "label.export") => Some("エクスポート"),
+   246	        (CommandLocale::Ja, "description.goal") => {
+   247	            Some("長時間実行するタスクの目標を設定または表示")
+   248	        }
+   249	        (CommandLocale::Ja, "description.plan") => Some("計画モードに入るまたは終了する"),
+   250	        (CommandLocale::Ja, "description.feedback") => {
+   251	            Some("このセッションに関するフィードバックを記録")
+   252	        }
+   253	        (CommandLocale::Ja, "description.compact") => Some("古い会話履歴を圧縮"),
+   254	        (CommandLocale::Ja, "description.permission") => {
+   255	            Some("権限プリセットを切り替える (サンドボックスモード + 承認ポリシー)")
+   256	        }
+   257	        (CommandLocale::Ja, "description.export") => {
+   258	            Some("このセッションログを ZIP アーカイブとしてダウンロード")
+   259	        }
+   260	        (CommandLocale::Ja, "token.goal") => Some("goal"),
+   261	        (CommandLocale::Ja, "token.plan") => Some("plan"),
+   262	        (CommandLocale::Ja, "token.feedback") => Some("feedback"),
+   263	        (CommandLocale::Ja, "token.compact") => Some("compact"),
+   264	        (CommandLocale::Ja, "token.permission") => Some("permission"),
+   265	        (CommandLocale::Ja, "token.export") => Some("export"),
+   266	        (CommandLocale::Ja, "search.placeholder") => Some("検索…"),
+   267	        (CommandLocale::Ja, "search.aria") => Some("オプションを絞り込む"),
+   268	        (CommandLocale::Ja, "status.loading") => Some("オプションを読み込み中…"),
+   269	        (CommandLocale::Ja, "status.applying") => Some("適用中…"),
+   270	        (CommandLocale::Ja, "status.empty") => Some("オプションなし"),
+   271	        (CommandLocale::Ja, "overlay.aria") => Some("/{command} のオプション"),
+   272	        (CommandLocale::Ja, "listbox.aria") => Some("/{command} の一致項目"),
+   273	        (CommandLocale::Ja, "notice.attachmentsUnsupported") => {
+   274	            Some("/{command} は添付ファイルを受け付けません。先に削除してください")
+   275	        }
+   276	        (CommandLocale::Es, "section.add") => Some("Añadir"),
+   277	        (CommandLocale::Es, "section.commands") => Some("Comandos"),
+   278	        (CommandLocale::Es, "label.goal") => Some("Objetivo"),
+   279	        (CommandLocale::Es, "label.plan") => Some("Planificar"),
+   280	        (CommandLocale::Es, "label.feedback") => Some("Comentarios"),
+   281	        (CommandLocale::Es, "label.compact") => Some("Compacto"),
+   282	        (CommandLocale::Es, "label.permission") => Some("Permiso"),
+   283	        (CommandLocale::Es, "label.export") => Some("Exportar"),
+   284	        (CommandLocale::Es, "description.goal") => {
+   285	            Some("Establecer o ver el objetivo de una tarea de larga duración")
+   286	        }
+   287	        (CommandLocale::Es, "description.plan") => Some("Entrar o salir del modo plan"),
+   288	        (CommandLocale::Es, "description.feedback") => {
+   289	            Some("Registrar comentarios sobre esta sesión")
+   290	        }
+   291	        (CommandLocale::Es, "description.compact") => {
+   292	            Some("Historial de conversaciones antiguo compacto")
+   293	        }
+   294	        (CommandLocale::Es, "description.permission") => Some(
+   295	            "Cambiar el ajuste preestablecido de permisos (modo sandbox + política de aprobación)",
+   296	        ),
+   297	        (CommandLocale::Es, "description.export") => {
+   298	            Some("Descargue este registro de sesión como un archivo ZIP")
+   299	        }
+   300	        (CommandLocale::Es, "token.goal") => Some("objetivo"),
+   301	        (CommandLocale::Es, "token.plan") => Some("planear"),
+   302	        (CommandLocale::Es, "token.feedback") => Some("retroalimentación"),
+   303	        (CommandLocale::Es, "token.compact") => Some("compacto"),
+   304	        (CommandLocale::Es, "token.permission") => Some("permiso"),
+   305	        (CommandLocale::Es, "token.export") => Some("exportar"),
+   306	        (CommandLocale::Es, "search.placeholder") => Some("Buscar…"),
+   307	        (CommandLocale::Es, "search.aria") => Some("Opciones de filtro"),
+   308	        (CommandLocale::Es, "status.loading") => Some("Cargando opciones…"),
+   309	        (CommandLocale::Es, "status.applying") => Some("Aplicando…"),
+   310	        (CommandLocale::Es, "status.empty") => Some("Sin opciones"),
+   311	        (CommandLocale::Es, "overlay.aria") => Some("Opciones de /{command}"),
+   312	        (CommandLocale::Es, "listbox.aria") => Some("/{command} coincidencias"),
+   313	        (CommandLocale::Es, "notice.attachmentsUnsupported") => {
+   314	            Some("/{command} no acepta archivos adjuntos; eliminarlos primero")
+   315	        }
+   316	        (CommandLocale::Fr, "section.add") => Some("Ajouter"),
+   317	        (CommandLocale::Fr, "section.commands") => Some("Commandes"),
+   318	        (CommandLocale::Fr, "label.goal") => Some("Objectif"),
+   319	        (CommandLocale::Fr, "label.plan") => Some("Planifier"),
+   320	        (CommandLocale::Fr, "label.feedback") => Some("Commentaires"),
+   321	        (CommandLocale::Fr, "label.compact") => Some("Compacte"),
+   322	        (CommandLocale::Fr, "label.permission") => Some("Autorisation"),
+   323	        (CommandLocale::Fr, "label.export") => Some("Exporter"),
+   324	        (CommandLocale::Fr, "description.goal") => {
+   325	            Some("Définir ou afficher l'objectif d'une tâche de longue durée")
+   326	        }
+   327	        (CommandLocale::Fr, "description.plan") => Some("Entrer ou quitter le mode Plan"),
+   328	        (CommandLocale::Fr, "description.feedback") => {
+   329	            Some("Enregistrer les commentaires sur cette session")
+   330	        }
+   331	        (CommandLocale::Fr, "description.compact") => {
+   332	            Some("Compacter l’historique des conversations anciennes")
+   333	        }
+   334	        (CommandLocale::Fr, "description.permission") => {
+   335	            Some("Changer le préréglage d'autorisation (mode sandbox + politique d'approbation)")
+   336	        }
+   337	        (CommandLocale::Fr, "description.export") => {
+   338	            Some("Téléchargez ce journal de session sous forme d'archive ZIP")
+   339	        }
+   340	        (CommandLocale::Fr, "token.goal") => Some("objectif"),
+   341	        (CommandLocale::Fr, "token.plan") => Some("planifier"),
+   342	        (CommandLocale::Fr, "token.feedback") => Some("commentaires"),
+   343	        (CommandLocale::Fr, "token.compact") => Some("compacte"),
+   344	        (CommandLocale::Fr, "token.permission") => Some("autorisation"),
+   345	        (CommandLocale::Fr, "token.export") => Some("exporter"),
+   346	        (CommandLocale::Fr, "search.placeholder") => Some("Rechercher…"),
+   347	        (CommandLocale::Fr, "search.aria") => Some("Options de filtrage"),
+   348	        (CommandLocale::Fr, "status.loading") => Some("Options de chargement…"),
+   349	        (CommandLocale::Fr, "status.applying") => Some("Application…"),
+   350	        (CommandLocale::Fr, "status.empty") => Some("Aucune option"),
+   351	        (CommandLocale::Fr, "overlay.aria") => Some("Options /{command}"),
+   352	        (CommandLocale::Fr, "listbox.aria") => Some("/{command} correspondances"),
+   353	        (CommandLocale::Fr, "notice.attachmentsUnsupported") => {
+   354	            Some("/{command} n'accepte pas les pièces jointes ; retirez-les d'abord")
+   355	        }
+   356	        (CommandLocale::De, "section.add") => Some("Hinzufügen"),
+   357	        (CommandLocale::De, "section.commands") => Some("Befehle"),
+   358	        (CommandLocale::De, "label.goal") => Some("Ziel"),
+   359	        (CommandLocale::De, "label.plan") => Some("Planen"),
+   360	        (CommandLocale::De, "label.feedback") => Some("Rückmeldung"),
+   361	        (CommandLocale::De, "label.compact") => Some("Kompakt"),
+   362	        (CommandLocale::De, "label.permission") => Some("Erlaubnis"),
+   363	        (CommandLocale::De, "label.export") => Some("Exportieren"),
+   364	        (CommandLocale::De, "description.goal") => Some(
+   365	            "Legen Sie das Ziel für eine Aufgabe mit langer Laufzeit fest oder zeigen Sie es an",
+   366	        ),
+   367	        (CommandLocale::De, "description.plan") => {
+   368	            Some("Aktivieren oder verlassen Sie den Planmodus")
+   369	        }
+   370	        (CommandLocale::De, "description.feedback") => {
+   371	            Some("Zeichnen Sie Feedback zu dieser Sitzung auf")
+   372	        }
+   373	        (CommandLocale::De, "description.compact") => Some("Kompakter älterer Gesprächsverlauf"),
+   374	        (CommandLocale::De, "description.permission") => Some(
+   375	            "Ändern Sie die Berechtigungsvoreinstellung (Sandbox-Modus + Genehmigungsrichtlinie).",
+   376	        ),
+   377	        (CommandLocale::De, "description.export") => {
+   378	            Some("Laden Sie dieses Sitzungsprotokoll als ZIP-Archiv herunter")
+   379	        }
+   380	        (CommandLocale::De, "token.goal") => Some("Ziel"),
+   381	        (CommandLocale::De, "token.plan") => Some("planen"),
+   382	        (CommandLocale::De, "token.feedback") => Some("Rückmeldung"),
+   383	        (CommandLocale::De, "token.compact") => Some("kompakt"),
+   384	        (CommandLocale::De, "token.permission") => Some("Erlaubnis"),
+   385	        (CommandLocale::De, "token.export") => Some("exportieren"),
+   386	        (CommandLocale::De, "search.placeholder") => Some("Suchen…"),
+   387	        (CommandLocale::De, "search.aria") => Some("Filteroptionen"),
+   388	        (CommandLocale::De, "status.loading") => Some("Ladeoptionen…"),
+   389	        (CommandLocale::De, "status.applying") => Some("Wird angewendet…"),
+   390	        (CommandLocale::De, "status.empty") => Some("Keine Optionen"),
+   391	        (CommandLocale::De, "overlay.aria") => Some("/{command}-Optionen"),
+   392	        (CommandLocale::De, "listbox.aria") => Some("/{command} stimmt überein"),
+   393	        (CommandLocale::De, "notice.attachmentsUnsupported") => {
+   394	            Some("/{command} akzeptiert keine Anhänge; Entfernen Sie sie zuerst")
+   395	        }
+   396	        (CommandLocale::Ru, "section.add") => Some("Добавить"),
+   397	        (CommandLocale::Ru, "section.commands") => Some("Команды"),
+   398	        (CommandLocale::Ru, "label.goal") => Some("Цель"),
+   399	        (CommandLocale::Ru, "label.plan") => Some("План"),
+   400	        (CommandLocale::Ru, "label.feedback") => Some("Обратная связь"),
+   401	        (CommandLocale::Ru, "label.compact") => Some("Компактный"),
+   402	        (CommandLocale::Ru, "label.permission") => Some("Разрешение"),
+   403	        (CommandLocale::Ru, "label.export") => Some("Экспорт"),
+   404	        (CommandLocale::Ru, "description.goal") => {
+   405	            Some("Установите или просмотрите цель для долгосрочной задачи")
+   406	        }
+   407	        (CommandLocale::Ru, "description.plan") => Some("Войти в режим плана или выйти из него"),
+   408	        (CommandLocale::Ru, "description.feedback") => Some("Запишите отзыв об этом сеансе"),
+   409	        (CommandLocale::Ru, "description.compact") => Some("Сжать старую историю разговоров"),
+   410	        (CommandLocale::Ru, "description.permission") => {
+   411	            Some("Переключение настроек разрешений (режим песочницы + политика утверждения)")
+   412	        }
+   413	        (CommandLocale::Ru, "description.export") => {
+   414	            Some("Загрузите этот журнал сеанса в виде ZIP-архива.")
+   415	        }
+   416	        (CommandLocale::Ru, "token.goal") => Some("цель"),
+   417	        (CommandLocale::Ru, "token.plan") => Some("план"),
+   418	        (CommandLocale::Ru, "token.feedback") => Some("обратная связь"),
+   419	        (CommandLocale::Ru, "token.compact") => Some("компактный"),
+   420	        (CommandLocale::Ru, "token.permission") => Some("разрешение"),
+   421	        (CommandLocale::Ru, "token.export") => Some("экспорт"),
+   422	        (CommandLocale::Ru, "search.placeholder") => Some("Искать…"),
+   423	        (CommandLocale::Ru, "search.aria") => Some("Параметры фильтра"),
+   424	        (CommandLocale::Ru, "status.loading") => Some("Загрузка параметров…"),
+   425	        (CommandLocale::Ru, "status.applying") => Some("Применение…"),
+   426	        (CommandLocale::Ru, "status.empty") => Some("Нет вариантов"),
+   427	        (CommandLocale::Ru, "overlay.aria") => Some("Опции /{command}"),
+   428	        (CommandLocale::Ru, "listbox.aria") => Some("/{command} совпадений"),
+   429	        (CommandLocale::Ru, "notice.attachmentsUnsupported") => {
+   430	            Some("/{command} не принимает вложения; сначала удали их")
+   431	        }
+   432	        (CommandLocale::Pt, "section.add") => Some("Adicionar"),
+   433	        (CommandLocale::Pt, "section.commands") => Some("Comandos"),
+   434	        (CommandLocale::Pt, "label.goal") => Some("Objetivo"),
+   435	        (CommandLocale::Pt, "label.plan") => Some("Plano"),
+   436	        (CommandLocale::Pt, "label.feedback") => Some("Comentários"),
+   437	        (CommandLocale::Pt, "label.compact") => Some("Compacto"),
+   438	        (CommandLocale::Pt, "label.permission") => Some("Permissão"),
+   439	        (CommandLocale::Pt, "label.export") => Some("Exportar"),
+   440	        (CommandLocale::Pt, "description.goal") => {
+   441	            Some("Defina ou visualize a meta para uma tarefa de longa duração")
+   442	        }
+   443	        (CommandLocale::Pt, "description.plan") => Some("Entrar ou sair do modo de plano"),
+   444	        (CommandLocale::Pt, "description.feedback") => Some("Registre feedback sobre esta sessão"),
+   445	        (CommandLocale::Pt, "description.compact") => {
+   446	            Some("Histórico compacto de conversas antigas")
+   447	        }
+   448	        (CommandLocale::Pt, "description.permission") => {
+   449	            Some("Alterar a predefinição de permissão (modo sandbox + política de aprovação)")
+   450	        }
+   451	        (CommandLocale::Pt, "description.export") => {
+   452	            Some("Baixe este log de sessão como um arquivo ZIP")
+   453	        }
+   454	        (CommandLocale::Pt, "token.goal") => Some("objetivo"),
+   455	        (CommandLocale::Pt, "token.plan") => Some("planejar"),
+   456	        (CommandLocale::Pt, "token.feedback") => Some("comentários"),
+   457	        (CommandLocale::Pt, "token.compact") => Some("compacto"),
+   458	        (CommandLocale::Pt, "token.permission") => Some("permissão"),
+   459	        (CommandLocale::Pt, "token.export") => Some("exportar"),
+   460	        (CommandLocale::Pt, "search.placeholder") => Some("Pesquisar…"),
+   461	        (CommandLocale::Pt, "search.aria") => Some("Opções de filtro"),
+   462	        (CommandLocale::Pt, "status.loading") => Some("Carregando opções…"),
+   463	        (CommandLocale::Pt, "status.applying") => Some("Aplicando…"),
+   464	        (CommandLocale::Pt, "status.empty") => Some("Sem opções"),
+   465	        (CommandLocale::Pt, "overlay.aria") => Some("/{command} opções"),
+   466	        (CommandLocale::Pt, "listbox.aria") => Some("/{command} correspondências"),
+   467	        (CommandLocale::Pt, "notice.attachmentsUnsupported") => {
+   468	            Some("/{command} não aceita anexos; remova-os primeiro")
+   469	        }
+   470	        _ => None,
+   471	    }
+   472	}
+   473	
+   474	/// One localized command face field lookup helper.
+   475	fn localized(locale: CommandLocale, prefix: &str, command: BuiltinCommand) -> &'static str {
+   476	    let key = format!("{prefix}.{}", command.as_str());
+   477	    command_text(locale, &key).expect("generated command dictionary is complete")
+   478	}
+   479	
+   480	/// Localized menu face of one built-in command.
+   481	#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+   482	pub struct BuiltinCommandFace {
+   483	    /// Menu row title.
+   484	    pub label: &'static str,
+   485	    /// Menu row description.
+   486	    pub description: &'static str,
+   487	    /// Menu-picked claim spelling.
+   488	    pub token: &'static str,
+   489	    /// Oracle glyph identity.
+   490	    pub icon: SlashCommandIcon,
+   491	}
+   492	
+   493	/// Resolve the localized built-in face.
+   494	pub fn builtin_face(command: BuiltinCommand, locale: CommandLocale) -> BuiltinCommandFace {
+   495	    BuiltinCommandFace {
+   496	        label: localized(locale, "label", command),
+   497	        description: localized(locale, "description", command),
+   498	        token: localized(locale, "token", command),
+   499	        icon: match command {
+   500	            BuiltinCommand::Goal => SlashCommandIcon::GoalOutline,
+   501	            BuiltinCommand::Plan => SlashCommandIcon::PlanOutline,
+   502	            BuiltinCommand::Feedback => SlashCommandIcon::PaperPlaneOutline,
+   503	            BuiltinCommand::Compact => SlashCommandIcon::CompactOutline,
+   504	            BuiltinCommand::Permission => SlashCommandIcon::PermissionFullAccess,
+   505	            BuiltinCommand::Export => SlashCommandIcon::DownloadOutline,
+   506	        },
+   507	    }
+   508	}
+   509	
+   510	/// The two empty-query section headings in oracle order.
+   511	pub fn section_labels(locale: CommandLocale) -> (&'static str, &'static str) {
+   512	    (
+   513	        command_text(locale, "section.add").expect("generated dictionary"),
+   514	        command_text(locale, "section.commands").expect("generated dictionary"),
+   515	    )
+   516	}
+   517	
+   518	/// Format the composer refusal for attachments, replacing the oracle `{command}` parameter.
+   519	pub fn attachments_unsupported(locale: CommandLocale, command: &str) -> String {
+   520	    command_text(locale, "notice.attachmentsUnsupported")
+   521	        .expect("generated dictionary")
+   522	        .replace("{command}", command)
+   523	}
+   524	
+   525	#[cfg(test)]
+   526	mod tests {
+   527	    use super::*;
+   528	
+   529	    #[test]
+   530	    fn shipped_dictionaries_cover_every_key_and_exact_primary_faces() {

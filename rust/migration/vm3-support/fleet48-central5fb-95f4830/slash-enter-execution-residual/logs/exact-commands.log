@@ -1,0 +1,33 @@
+# Exact validation commands (read-only; no product files edited, no builds)
+# Times UTC. Lane: slash-enter-execution-residual.
+
+2026-11-29T07:45:08Z manifest inspection:
+cat /Users/devin/dsh-fleet48-runtime/build-manifest.json
+
+2026-11-29T07:45:53Z exact-commit static extraction:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/slash-enter-execution-residual/collect_static.py
+# collector internally uses only:
+git -C /Users/devin/repos/deepseek-harness-gpui show 95f4830e7a686e3877023d3e25579d64674e42f2:<path>
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:<path>
+
+2026-11-29T07:46Z relevant-path continuity diff:
+git -C /Users/devin/repos/deepseek-harness-gpui diff 94dca89161d346718661593dcac0d0b06be36273 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/dsh-gpui/src/main.rs rust/crates/ui-prelude/src/composer_view.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs rust/crates/api/session-controller/src/units/u003/session.rs
+
+2026-11-29T07:47Z binary freshness:
+shasum -a 256 /Users/devin/dsh-fleet48-runtime/dsh /Users/devin/dsh-fleet48-runtime/dsh-gpui
+stat -f '%Sm %N' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet48-runtime/dsh /Users/devin/dsh-fleet48-runtime/dsh-gpui
+
+2026-11-29T07:47-07:49Z runtime serialization observation (never stole lock, never launched):
+ls -la /tmp/dsh48-runtime-lock
+cat /tmp/dsh48-runtime-lock/owner
+cat /tmp/dsh48-runtime-lock/pid
+ps -p 53200 -o pid=,comm=
+
+2026-11-29T07:48Z exact candidate/oracle excerpt generation:
+python3 <heredoc using git show exact commits; output candidate-main-excerpts.txt, candidate-crates-excerpts.txt, oracle-typescript-excerpts.txt>
+
+2026-11-29T07:49Z binary verification writer:
+python3 <heredoc writing logs/binary-verification.json and runtime-lock-observation.json>
+
+2026-11-29T07:50Z pass/fail matrix writer:
+python3 <heredoc writing pass-fail-matrix.json>

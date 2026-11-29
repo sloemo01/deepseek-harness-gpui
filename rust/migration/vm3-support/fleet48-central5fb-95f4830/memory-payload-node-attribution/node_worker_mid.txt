@@ -1,0 +1,601 @@
+   380	                if overlong {
+   381	                    tracing::error!(
+   382	                        budget = MAX_WORKER_FRAME_BYTES,
+   383	                        "cordis js worker frame exceeded the memory budget; retiring worker"
+   384	                    );
+   385	                    reader_pending.lock().await.clear();
+   386	                    return;
+   387	                }
+   388	                let frame = {
+   389	                    let trimmed = String::from_utf8_lossy(&line);
+   390	                    let trimmed = trimmed.trim();
+   391	                    if trimmed.is_empty() {
+   392	                        None
+   393	                    } else {
+   394	                        serde_json::from_str::<Value>(trimmed).ok()
+   395	                    }
+   396	                };
+   397	                line.clear();
+   398	                let Some(frame) = frame else {
+   399	                    continue;
+   400	                };
+   401	                if frame.get("hostInvoke").is_some() {
+   402	                    let hosts = reader_hosts.clone();
+   403	                    let stdin = reader_stdin.clone();
+   404	                    tokio::spawn(async move {
+   405	                        answer_host_invoke(frame, hosts, stdin).await;
+   406	                    });
+   407	                    continue;
+   408	                }
+   409	                if frame.get("serviceCall").is_some() {
+   410	                    let handler = approval_handler
+   411	                        .lock()
+   412	                        .expect("js approval handler poisoned")
+   413	                        .clone();
+   414	                    let llm_handler = llm_topology_handler
+   415	                        .lock()
+   416	                        .expect("js llm topology handler poisoned")
+   417	                        .clone();
+   418	                    let web_mirror = web_route_mirror
+   419	                        .lock()
+   420	                        .expect("js web route mirror poisoned")
+   421	                        .clone();
+   422	                    let host_handler = host_service_handler
+   423	                        .lock()
+   424	                        .expect("js host service handler poisoned")
+   425	                        .clone();
+   426	                    let stdin = reader_stdin.clone();
+   427	                    let pending_routes = pending_web_routes.clone();
+   428	                    let pending_disposals = pending_web_disposals.clone();
+   429	                    let upgrade_sockets = upgrade_sockets.clone();
+   430	                    tokio::spawn(async move {
+   431	                        answer_service_call(
+   432	                            frame,
+   433	                            handler,
+   434	                            llm_handler,
+   435	                            web_mirror,
+   436	                            pending_routes,
+   437	                            pending_disposals,
+   438	                            host_handler,
+   439	                            upgrade_sockets,
+   440	                            stdin,
+   441	                        )
+   442	                        .await;
+   443	                    });
+   444	                    continue;
+   445	                }
+   446	                if frame.get("notify").is_some() {
+   447	                    // Asynchronous worker-originated event emission
+   448	                    // (`ctx.emit` inside plugin code). The native
+   449	                    // event-plane projection is a separate interop
+   450	                    // lane; until then the frames are traced, never
+   451	                    // dropped silently.
+   452	                    tracing::debug!(frame = %frame, "cordis js worker event");
+   453	                    continue;
+   454	                }
+   455	                let Some(id) = frame.get("id").and_then(Value::as_u64) else {
+   456	                    continue;
+   457	                };
+   458	                if let Some(sender) = reader_pending.lock().await.remove(&id) {
+   459	                    let _ = sender.send(frame);
+   460	                }
+   461	            }
+   462	        });
+   463	
+   464	        Ok(WorkerProcess {
+   465	            child,
+   466	            stdin,
+   467	            pending,
+   468	            reader,
+   469	        })
+   470	    }
+   471	
+   472	    /// Multiplexed request/response against the worker. Transport failures
+   473	    /// (EOF, write errors) retire the worker; per-request timeouts leave the
+   474	    /// worker alive because a slow plugin or tool body is not a transport
+   475	    /// fault.
+   476	    async fn call_slot_with_timeout(
+   477	        &self,
+   478	        slot: &Arc<Mutex<WorkerSlot>>,
+   479	        method: &str,
+   480	        params: Value,
+   481	        timeout: Duration,
+   482	    ) -> Result<WorkerResponse, JsBridgeError> {
+   483	        let mut guard = slot.lock().await;
+   484	        if guard.worker.is_none() {
+   485	            guard.worker = Some(self.spawn_worker()?);
+   486	        }
+   487	        // Every request makes previously scheduled idle reapers stale. The
+   488	        // reaper for stateless control-plane requests is armed only after a
+   489	        // response arrives, so a long-running in-flight request can never be
+   490	        // killed by a timeout scheduled before it began.
+   491	        guard.generation += 1;
+   492	        let generation = guard.generation;
+   493	        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
+   494	        let request = json!({
+   495	            "id": id,
+   496	            "method": method,
+   497	            "params": params,
+   498	        });
+   499	        let mut line =
+   500	            serde_json::to_string(&request).map_err(|err| JsBridgeError::RuntimeTransport {
+   501	                message: format!("failed to serialize bridge request: {err}"),
+   502	            })?;
+   503	        line.push('\n');
+   504	
+   505	        let worker = guard.worker.as_mut().expect("worker just initialized");
+   506	        let (sender, receiver) = oneshot::channel();
+   507	        worker.pending.lock().await.insert(id, sender);
+   508	        let stdin = worker.stdin.clone();
+   509	        let pending = worker.pending.clone();
+   510	        // Release the worker lock before awaiting so concurrent requests
+   511	        // multiplex; the write itself stays serialized through the stdin mutex.
+   512	        drop(guard);
+   513	
+   514	        let write_result = {
+   515	            let mut stdin = stdin.lock().await;
+   516	            match stdin.write_all(line.as_bytes()).await {
+   517	                Ok(()) => stdin.flush().await,
+   518	                Err(err) => Err(err),
+   519	            }
+   520	        };
+   521	        if let Err(err) = write_result {
+   522	            pending.lock().await.remove(&id);
+   523	            let mut guard = slot.lock().await;
+   524	            if let Some(mut dead) = guard.worker.take() {
+   525	                // A dead worker takes every activation it held down with it.
+   526	                guard.activations.clear();
+   527	                dead.kill().await;
+   528	            }
+   529	            return Err(JsBridgeError::RuntimeTransport {
+   530	                message: format!("node worker write error during {method}: {err}"),
+   531	            });
+   532	        }
+   533	
+   534	        let frame = match time::timeout(timeout, receiver).await {
+   535	            Ok(Ok(frame)) => frame,
+   536	            Ok(Err(_)) => {
+   537	                // Reader task died — the worker exited underneath us.
+   538	                let mut guard = slot.lock().await;
+   539	                if let Some(mut dead) = guard.worker.take() {
+   540	                    guard.activations.clear();
+   541	                    dead.kill().await;
+   542	                }
+   543	                return Err(JsBridgeError::RuntimeTransport {
+   544	                    message: format!("node worker exited during {method}"),
+   545	                });
+   546	            }
+   547	            Err(_) => {
+   548	                pending.lock().await.remove(&id);
+   549	                return Err(JsBridgeError::RuntimeTransport {
+   550	                    message: format!("node worker timed out after {timeout:?} during {method}"),
+   551	                });
+   552	            }
+   553	        };
+   554	
+   555	        self.schedule_idle_reap(slot, generation);
+   556	        serde_json::from_value::<WorkerResponse>(frame).map_err(|err| {
+   557	            JsBridgeError::RuntimeTransport {
+   558	                message: format!("invalid response from node worker: {err}"),
+   559	            }
+   560	        })
+   561	    }
+   562	
+   563	    /// Route stateless metadata work away from the activation worker.
+   564	    ///
+   565	    /// Oracle inspection and `!!js` evaluation are pure across calls, but a
+   566	    /// Node module import is permanently cached by the process that performs
+   567	    /// it. Keeping those imports in a separate ephemeral worker prevents the
+   568	    /// inspection of inactive or soon-disposed rows from pinning their module
+   569	    /// graphs beside the plugins that genuinely remain live.
+   570	    async fn call_worker_with_timeout(
+   571	        &self,
+   572	        method: &str,
+   573	        params: Value,
+   574	        timeout: Duration,
+   575	    ) -> Result<WorkerResponse, JsBridgeError> {
+   576	        let slot = if matches!(method, "eval" | "inspect") {
+   577	            &self.metadata_slot
+   578	        } else {
+   579	            &self.slot
+   580	        };
+   581	        self.call_slot_with_timeout(slot, method, params, timeout)
+   582	            .await
+   583	    }
+   584	
+   585	    async fn call_worker(
+   586	        &self,
+   587	        method: &str,
+   588	        params: Value,
+   589	    ) -> Result<WorkerResponse, JsBridgeError> {
+   590	        self.call_worker_with_timeout(method, params, self.config.request_timeout)
+   591	            .await
+   592	    }
+   593	}
+   594	
+   595	#[derive(Debug, Deserialize)]
+   596	#[serde(rename_all = "camelCase")]
+   597	struct WorkerResponse {
+   598	    ok: bool,
+   599	    #[serde(default)]
+   600	    result: Value,
+   601	    #[serde(default)]
+   602	    error: Option<WorkerError>,
+   603	}
+   604	
+   605	#[derive(Debug, Deserialize)]
+   606	#[serde(rename_all = "camelCase")]
+   607	struct WorkerError {
+   608	    #[serde(default)]
+   609	    kind: String,
+   610	    message: String,
+   611	    #[serde(default)]
+   612	    stack: Option<String>,
+   613	    #[serde(default)]
+   614	    specifier: Option<String>,
+   615	}
+   616	
+   617	#[derive(Debug, Serialize)]
+   618	#[serde(rename_all = "camelCase")]
+   619	struct WireScope<'a> {
+   620	    env: &'a BTreeMap<String, String>,
+   621	    cwd: Option<String>,
+   622	    dsh_home: Option<String>,
+   623	    services: &'a BTreeMap<String, Value>,
+   624	    service_names: &'a [String],
+   625	}
+   626	
+   627	impl<'a> From<&'a EvalScope> for WireScope<'a> {
+   628	    fn from(scope: &'a EvalScope) -> Self {
+   629	        Self {
+   630	            env: &scope.env,
+   631	            cwd: scope.cwd.as_ref().map(|p| p.to_string_lossy().into_owned()),
+   632	            dsh_home: scope
+   633	                .dsh_home
+   634	                .as_ref()
+   635	                .map(|p| p.to_string_lossy().into_owned()),
+   636	            services: &scope.services,
+   637	            service_names: &scope.service_names,
+   638	        }
+   639	    }
+   640	}
+   641	
+   642	#[derive(Debug, Deserialize)]
+   643	#[serde(rename_all = "camelCase")]
+   644	struct EvalWireResult {
+   645	    value: Value,
+   646	    #[serde(default)]
+   647	    is_undefined: bool,
+   648	}
+   649	
+   650	#[derive(Debug, Deserialize)]
+   651	#[serde(rename_all = "camelCase")]
+   652	struct InspectWireResult {
+   653	    resolved_name: String,
+   654	    #[serde(default)]
+   655	    declared_inject: Vec<String>,
+   656	    has_default_export: bool,
+   657	}
+   658	
+   659	#[derive(Debug, Deserialize)]
+   660	#[serde(rename_all = "camelCase")]
+   661	struct ActivateWireResult {
+   662	    activation_id: String,
+   663	    resolved_name: String,
+   664	    #[serde(default)]
+   665	    declared_inject: Vec<String>,
+   666	    #[serde(default)]
+   667	    provided_services: BTreeMap<String, Value>,
+   668	    #[serde(default)]
+   669	    effect_count: usize,
+   670	    #[serde(default)]
+   671	    logs: Vec<WireLogRecord>,
+   672	    #[serde(default)]
+   673	    tool_captures: Vec<crate::js_bridge::JsToolCapture>,
+   674	    #[serde(default)]
+   675	    command_captures: Vec<crate::js_bridge::JsCommandCapture>,
+   676	    #[serde(default)]
+   677	    prompt_section_captures: Vec<crate::js_bridge::JsPromptSectionCapture>,
+   678	    #[serde(default)]
+   679	    web_route_captures: Vec<crate::js_bridge::JsWebRouteCapture>,
+   680	    #[serde(default)]
+   681	    web_index_tap_captures: Vec<JsWebIndexTapCapture>,
+   682	    #[serde(default)]
+   683	    llm_adapter_captures: Vec<crate::js_bridge::JsLlmAdapterCapture>,
+   684	    #[serde(default)]
+   685	    llm_directory_captures: Vec<crate::js_bridge::JsLlmDirectoryCapture>,
+   686	    #[serde(default)]
+   687	    web_upgrade_captures: Vec<crate::js_bridge::JsWebUpgradeCapture>,
+   688	}
+   689	
+   690	#[derive(Debug, Deserialize)]
+   691	#[serde(rename_all = "camelCase")]
+   692	struct DisposeWireResult {
+   693	    #[serde(default)]
+   694	    disposed_effects: usize,
+   695	    #[serde(default)]
+   696	    errors: Vec<String>,
+   697	    #[serde(default)]
+   698	    logs: Vec<WireLogRecord>,
+   699	}
+   700	
+   701	#[derive(Debug, Deserialize)]
+   702	#[serde(rename_all = "camelCase")]
+   703	struct WireLogRecord {
+   704	    level: String,
+   705	    message: String,
+   706	}
+   707	
+   708	fn convert_logs(logs: Vec<WireLogRecord>) -> Vec<JsLogRecord> {
+   709	    logs.into_iter()
+   710	        .map(|entry| JsLogRecord {
+   711	            level: match entry.level.as_str() {
+   712	                "debug" => JsLogLevel::Debug,
+   713	                "warn" => JsLogLevel::Warn,
+   714	                "error" => JsLogLevel::Error,
+   715	                _ => JsLogLevel::Info,
+   716	            },
+   717	            message: entry.message,
+   718	        })
+   719	        .collect()
+   720	}
+   721	
+   722	#[async_trait]
+   723	impl JsBridge for NodeJsBridge {
+   724	    fn backend_name(&self) -> &'static str {
+   725	        "node-subprocess-v1"
+   726	    }
+   727	
+   728	    fn set_llm_topology_handler(&self, handler: Option<Arc<dyn JsLlmTopologyHandler>>) {
+   729	        *self
+   730	            .llm_topology_handler
+   731	            .lock()
+   732	            .expect("js llm topology handler poisoned") = handler;
+   733	    }
+   734	
+   735	    fn set_web_route_mirror(&self, mirror: Arc<dyn JsWebRouteMirror>, bridge: Arc<dyn JsBridge>) {
+   736	        let pending_routes = {
+   737	            let mut pending = self
+   738	                .pending_web_routes
+   739	                .lock()
+   740	                .expect("pending web route topology poisoned");
+   741	            std::mem::take(&mut *pending)
+   742	        };
+   743	        let pending_disposals = {
+   744	            let mut pending = self
+   745	                .pending_web_disposals
+   746	                .lock()
+   747	                .expect("pending web route topology poisoned");
+   748	            std::mem::take(&mut *pending)
+   749	        };
+   750	        for capture in pending_routes {
+   751	            if pending_disposals
+   752	                .iter()
+   753	                .any(|id| id == &capture.callback_id)
+   754	            {
+   755	                continue;
+   756	            }
+   757	            if let Err(error) = mirror.mirror_route(&capture, bridge.clone()) {
+   758	                tracing::error!(%error, callback_id = %capture.callback_id, "failed to replay pending web route topology");
+   759	            }
+   760	        }
+   761	        for callback_id in pending_disposals {
+   762	            if let Err(error) = mirror.dispose_capture(&callback_id) {
+   763	                tracing::debug!(%error, %callback_id, "pending web route disposal had no live registration");
+   764	            }
+   765	        }
+   766	        *self
+   767	            .web_route_mirror
+   768	            .lock()
+   769	            .expect("js web route mirror poisoned") = Some((mirror, bridge));
+   770	    }
+   771	
+   772	    fn attach_web_upgrade_socket(
+   773	        &self,
+   774	        socket_id: &str,
+   775	        socket: Arc<dyn JsWebUpgradeSocketSink>,
+   776	    ) -> Result<(), String> {
+   777	        let mut sockets = self
+   778	            .upgrade_sockets
+   779	            .lock()
+   780	            .expect("js upgrade sockets poisoned");
+   781	        if sockets.contains_key(socket_id) {
+   782	            return Err(format!("duplicate web upgrade socket tunnel {socket_id}"));
+   783	        }
+   784	        sockets.insert(socket_id.to_owned(), socket);
+   785	        Ok(())
+   786	    }
+   787	
+   788	    fn detach_web_upgrade_socket(&self, socket_id: &str) {
+   789	        self.upgrade_sockets
+   790	            .lock()
+   791	            .expect("js upgrade sockets poisoned")
+   792	            .remove(socket_id);
+   793	    }
+   794	
+   795	    async fn push_web_upgrade_socket_event(
+   796	        &self,
+   797	        socket_id: &str,
+   798	        event: &str,
+   799	        data_base64: Option<String>,
+   800	    ) -> Result<(), JsBridgeError> {
+   801	        self.push_event(
+   802	            "webUpgradeSocket",
+   803	            json!({
+   804	                "socketId": socket_id,
+   805	                "event": event,
+   806	                "dataBase64": data_base64,
+   807	            }),
+   808	        )
+   809	        .await;
+   810	        Ok(())
+   811	    }
+   812	
+   813	    async fn eval_expression(
+   814	        &self,
+   815	        expr: &str,
+   816	        scope: &EvalScope,
+   817	    ) -> Result<EvalValue, JsBridgeError> {
+   818	        if let Some(value) = super::native_eval::evaluate_first_party_expression(expr, scope) {
+   819	            return Ok(value);
+   820	        }
+   821	        let response = self
+   822	            .call_worker(
+   823	                "eval",
+   824	                json!({
+   825	                    "expr": expr,
+   826	                    "scope": WireScope::from(scope),
+   827	                }),
+   828	            )
+   829	            .await?;
+   830	
+   831	        if !response.ok {
+   832	            let err = response.error.unwrap_or(WorkerError {
+   833	                kind: "eval".to_owned(),
+   834	                message: "unknown evaluation failure".to_owned(),
+   835	                stack: None,
+   836	                specifier: None,
+   837	            });
+   838	            return Err(JsBridgeError::ExpressionEval {
+   839	                expr: expr.to_owned(),
+   840	                message: err.message,
+   841	                stack: err.stack,
+   842	                location: None,
+   843	            });
+   844	        }
+   845	
+   846	        let parsed: EvalWireResult = serde_json::from_value(response.result).map_err(|err| {
+   847	            JsBridgeError::RuntimeTransport {
+   848	                message: format!("malformed eval response: {err}"),
+   849	            }
+   850	        })?;
+   851	
+   852	        Ok(if parsed.is_undefined {
+   853	            EvalValue::Undefined
+   854	        } else {
+   855	            EvalValue::Value(parsed.value)
+   856	        })
+   857	    }
+   858	
+   859	    async fn inspect_plugin(
+   860	        &self,
+   861	        specifier: &str,
+   862	        base_url: Option<&str>,
+   863	    ) -> Result<JsPluginMetadata, JsBridgeError> {
+   864	        let response = self
+   865	            .call_worker(
+   866	                "inspect",
+   867	                json!({
+   868	                    "specifier": specifier,
+   869	                    "baseUrl": base_url,
+   870	                }),
+   871	            )
+   872	            .await?;
+   873	
+   874	        if !response.ok {
+   875	            return Err(map_import_error(specifier, response.error));
+   876	        }
+   877	
+   878	        let parsed: InspectWireResult = serde_json::from_value(response.result).map_err(|err| {
+   879	            JsBridgeError::RuntimeTransport {
+   880	                message: format!("malformed inspect response: {err}"),
+   881	            }
+   882	        })?;
+   883	
+   884	        Ok(JsPluginMetadata {
+   885	            specifier: specifier.to_owned(),
+   886	            resolved_name: parsed.resolved_name,
+   887	            declared_inject: parsed.declared_inject,
+   888	            has_default_export: parsed.has_default_export,
+   889	        })
+   890	    }
+   891	
+   892	    async fn activate_plugin(
+   893	        &self,
+   894	        spec: &JsPluginSpec,
+   895	        scope: &EvalScope,
+   896	    ) -> Result<JsActivation, JsBridgeError> {
+   897	        let activation_id = format!("js-act-{}", self.next_id.fetch_add(1, Ordering::Relaxed));
+   898	        // The activation id is host-generated, so mark it before the RPC. An
+   899	        // idle reaper can then never retire a worker while its activation is
+   900	        // still being installed; failure paths remove the reservation below.
+   901	        self.slot.lock().await.activations.insert(
+   902	            activation_id.clone(),
+   903	            WorkerActivation {
+   904	                plugin_id: spec.id.clone(),
+   905	                specifier: spec.specifier.clone(),
+   906	            },
+   907	        );
+   908	        let response = self
+   909	            .call_worker(
+   910	                "activate",
+   911	                json!({
+   912	                    "activationId": activation_id,
+   913	                    "id": spec.id,
+   914	                    "specifier": spec.specifier,
+   915	                    "baseUrl": spec.base_url,
+   916	                    "config": spec.config,
+   917	                    "scope": WireScope::from(scope),
+   918	                }),
+   919	            )
+   920	            .await;
+   921	        let response = match response {
+   922	            Ok(response) => response,
+   923	            Err(error) => {
+   924	                self.slot.lock().await.activations.remove(&activation_id);
+   925	                return Err(error);
+   926	            }
+   927	        };
+   928	
+   929	        if !response.ok {
+   930	            self.slot.lock().await.activations.remove(&activation_id);
+   931	            let err = response.error.unwrap_or(WorkerError {
+   932	                kind: "apply".to_owned(),
+   933	                message: "unknown plugin activation failure".to_owned(),
+   934	                stack: None,
+   935	                specifier: Some(spec.specifier.clone()),
+   936	            });
+   937	            return match err.kind.as_str() {
+   938	                "module_not_found" => Err(JsBridgeError::ModuleNotFound {
+   939	                    specifier: err.specifier.unwrap_or_else(|| spec.specifier.clone()),
+   940	                    message: err.message,
+   941	                    location: None,
+   942	                }),
+   943	                "import" => Err(JsBridgeError::PluginImport {
+   944	                    specifier: err.specifier.unwrap_or_else(|| spec.specifier.clone()),
+   945	                    message: err.message,
+   946	                    stack: err.stack,
+   947	                }),
+   948	                _ => Err(JsBridgeError::PluginApply {
+   949	                    plugin_id: spec.id.clone(),
+   950	                    specifier: spec.specifier.clone(),
+   951	                    message: err.message,
+   952	                    stack: err.stack,
+   953	                }),
+   954	            };
+   955	        }
+   956	
+   957	        let parsed: ActivateWireResult = match serde_json::from_value(response.result) {
+   958	            Ok(parsed) => parsed,
+   959	            Err(err) => {
+   960	                self.slot.lock().await.activations.remove(&activation_id);
+   961	                return Err(JsBridgeError::RuntimeTransport {
+   962	                    message: format!("malformed activate response: {err}"),
+   963	                });
+   964	            }
+   965	        };
+   966	
+   967	        Ok(JsActivation {
+   968	            activation_id: parsed.activation_id,
+   969	            resolved_name: parsed.resolved_name,
+   970	            declared_inject: parsed.declared_inject,
+   971	            provided_services: parsed.provided_services,
+   972	            effect_count: parsed.effect_count,
+   973	            logs: convert_logs(parsed.logs),
+   974	            tool_captures: parsed.tool_captures,
+   975	            command_captures: parsed.command_captures,
+   976	            prompt_section_captures: parsed.prompt_section_captures,
+   977	            web_route_captures: parsed.web_route_captures,
+   978	            web_index_tap_captures: parsed.web_index_tap_captures,
+   979	            llm_adapter_captures: parsed.llm_adapter_captures,
+   980	            llm_directory_captures: parsed.llm_directory_captures,

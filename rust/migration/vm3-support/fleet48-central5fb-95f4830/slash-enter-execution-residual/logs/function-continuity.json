@@ -1,0 +1,50 @@
+{
+  "command_menu_overlay": {
+    "identical": true,
+    "new_lines": 233,
+    "new_sha256": "d1297f6902e3",
+    "old_sha256": "d1297f6902e3"
+  },
+  "ensure_command_catalog": {
+    "identical": true,
+    "new_lines": 39,
+    "new_sha256": "fe56b2034bb2",
+    "old_sha256": "fe56b2034bb2"
+  },
+  "execute_claimed_command": {
+    "identical": true,
+    "new_lines": 136,
+    "new_sha256": "e85ac99471bb",
+    "old_sha256": "e85ac99471bb"
+  },
+  "execute_command_line": {
+    "identical": true,
+    "new_lines": 22,
+    "new_sha256": "2e9def15c058",
+    "old_sha256": "2e9def15c058"
+  },
+  "handle_command_menu_key": {
+    "identical": true,
+    "new_lines": 67,
+    "new_sha256": "6be8c90be96e",
+    "old_sha256": "6be8c90be96e"
+  },
+  "pick_command_candidate": {
+    "identical": true,
+    "new_lines": 26,
+    "new_sha256": "68ca7d792621",
+    "old_sha256": "68ca7d792621"
+  },
+  "submit_composer_admission": {
+    "identical": true,
+    "new_lines": 139,
+    "new_sha256": "88d8519a0c11",
+    "old_sha256": "88d8519a0c11"
+  },
+  "sync_composer_claim": {
+    "identical": true,
+    "new_lines": 31,
+    "new_sha256": "866e366966ba",
+    "old_sha256": "866e366966ba"
+  }
+}

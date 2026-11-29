@@ -1,0 +1,22 @@
+SHA256 exact candidate files
+rust/crates/cordis/src/js_bridge/node_worker.rs d0b1a5201ed0271ab77defc9130cc921415f261e1489ac5eff65c1856beaafd8
+rust/crates/cordis/src/js_bridge/mod.rs d4ce7a5e3fe2c8ec38df07fa6cc57237219df9d3c8497a82a166b83d5d36ccbc
+rust/crates/core/tools/src/units/u022a/js_mirror.rs 3dfa04b14aeb0ab58e9c37af3afd3b99ad964f358c4b38ea02356b00369477a3
+rust/crates/core/tools/src/units/u022b/pipeline.rs 699b5c58de97af99864de96fc2de502c55375d97a99cd25fa57e4352de6d60ad
+rust/crates/boot/app-boot/src/units/u093a/inventory.rs 3995199f58352ec1706ff6dc382651c43fb7aef2a7bd86b5abaf859301082a5f
+rust/crates/boot/app-boot/src/units/u093a/mod.rs e3481d6f9e2189d7042cc5274222cdd49d68e7dbc4bc803d82ae1e502023a93d
+rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs 1fd502c523d80bed1108e505a33b746fee25888ecc9bc8081e109fe578c71ace
+rust/crates/client/ui-tool/src/units/u127a/render.rs 39a172afb328ac4a6c4dc530a688540928c8ef3d51e291182b12df097fb4fbca
+rust/crates/client/ui-tool/src/units/u127a/cards.rs f409840fb613068b5479e7662b700ef739ccce48e939b9179b97260c6c840ded
+rust/apps/web/src/backend.rs 0a92f41ed39492dab3ff0af9a26eb676fbf938556e19657cdc1df8e0d18500f9
+rust/crates/session/working-directory/src/units/u030c/service.rs a29bc43f761ea5c50e95bb020d39d680b82e88223b15e00aab60c97a83f888ff
+rust/crates/session/working-directory/src/units/u030c/facades.rs 1dfefd5b3c59abb6b0a6228719ea108ea4c8c6d29b656663b81e1d43c57e68fa
+
+diff stat fleet45-candidate..fleet48-candidate relevant files
+ rust/apps/web/src/backend.rs                       | 1637 ++++++++++++++++++--
+ .../boot/app-boot/src/units/u093a/inventory.rs     |    2 +
+ rust/crates/boot/app-boot/src/units/u093a/mod.rs   |   73 +-
+ rust/crates/cordis/src/js_bridge/mod.rs            |  420 ++++-
+ rust/crates/cordis/src/js_bridge/node_worker.rs    | 1496 +++++++++++++++++-
+ .../crates/core/tools/src/units/u022a/js_mirror.rs |   20 +-
+ 6 files changed, 3480 insertions(+), 168 deletions(-)

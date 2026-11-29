@@ -1,0 +1,5 @@
+8294dee292fa0578279caace3dfc3ca32d2c30cd87c34f406c63872b3214260d  /Users/devin/dsh-fleet48-runtime/dsh
+3badb930e7f08847752624f4c18cf145c6b66ebcb6b93257a557f3762c90c8f7  /Users/devin/dsh-fleet48-runtime/dsh-gpui
+/Users/devin/dsh-fleet48-runtime/dsh size=61717872 mtime=Nov 28 23:45:08 2026
+/Users/devin/dsh-fleet48-runtime/dsh-gpui size=59225152 mtime=Nov 28 23:45:08 2026
+hash_verified_at=2026-11-29T07:45:54Z

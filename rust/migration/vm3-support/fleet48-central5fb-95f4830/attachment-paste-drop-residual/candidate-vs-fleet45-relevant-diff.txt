@@ -1,0 +1,1167 @@
+### diff --stat and relevant hunks for rust/apps/dsh-gpui/src/main.rs
+ rust/apps/dsh-gpui/src/main.rs | 535 +++++++++++++++++++++++++++++------------
+ 1 file changed, 376 insertions(+), 159 deletions(-)
+
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+index 2029d100d..f64275145 100644
+--- a/rust/apps/dsh-gpui/src/main.rs
++++ b/rust/apps/dsh-gpui/src/main.rs
+@@ -276,16 +276,23 @@ use dsh_client_ui_sidebar_terminal::units::u168c::{
+     TerminalPhase, TerminalProcessState, TerminalStatus, fit_grid, rename_commit,
+     status_locale_key, terminal_copy, terminal_cursor_colors, terminal_row_styled_text,
+     terminal_row_window, terminal_status, terminal_visible_rows,
+ };
+ use dsh_client_ui_skill::units::u154c::locales::{SkillKey, message as skill_message};
+ use dsh_client_ui_skill::units::u154c::row::{
+     ResultBlock as SkillResultBlock, SkillCall, SkillRow, ToolError as SkillToolError,
+ };
++use dsh_client_ui_subagent::units::u156a::{
++    Activity as SubagentActivity, CatalogActions, CatalogRow as SubagentCatalogRow,
++    Catalogs as SubagentCatalogs, FormatStatus as SubagentFormatStatus,
++    ProjectionState as SubagentProjectionState, SessionOrigin as SubagentSessionOrigin,
++    SessionSummary as SubagentPanelSessionSummary, SubagentCatalogSnapshot, SubagentCopy,
++    SubagentMode, SubagentsSectionView, Summaries as SubagentSummaries,
++};
+ use dsh_client_ui_theme::units::u138a::{FontRole, ThemeRuntime, ThemeSettings, ThemeSnapshot};
+ use dsh_client_ui_theme::units::u138b::{
+     AppearanceRow as ThemeAppearanceRow, FontSettingsGroup,
+     shortcuts::{Gesture as FontSizeGesture, match_font_size_gesture},
+ };
+ use dsh_client_ui_trajectory::units::u132a::event_projection::AssistantBlock as TrajectoryAssistantBlock;
+ use dsh_client_ui_trajectory::units::u132a::facade::{
+     AssistantMessageNode, AssistantTiming, ConversationLocation as TrajectoryConversationLocation,
+@@ -359,18 +366,18 @@ use resilience::ResidencyLimits;
+ use serde_json::{Value, json};
+ use settings_integrations::{
+     ClipboardWriteReceiver, ClipboardWriteSender, NativeAgentPresetsRemote, NativeClipboardWriter,
+     NativeModelsHost, NativeRemoteConnectionRemote, NativeSettingsSchema,
+     NativeSettingsUpdateRemote, remote_connection_call_raw, remote_connection_method_missing,
+ };
+ use terminal::TerminalPresentation;
+ use workspace_files::{
+-    BINARY_PREVIEW_BYTES, FileOperationKind, WorkspaceBackend, available_open_apps,
+-    open_target_path,
++    BINARY_PREVIEW_BYTES, FileOperationKind, WorkspaceBackend, WorkspaceFileWatch,
++    available_open_apps, open_target_path,
+ };
+ 
+ const MAX_RESIDENT_TURN_TAILS: usize = 256;
+ 
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+ enum NativeSessionView {
+     Chat,
+     Trajectory,
+@@ -4275,16 +4282,164 @@ struct RightTabDrag {
+     key: String,
+     pane_id: String,
+     origin_x: f32,
+     origin_y: f32,
+     x: f32,
+     y: f32,
+ }
+ 
++fn native_subagent_mode(value: Option<&str>) -> SubagentMode {
++    match value {
++        Some("one-shot") => SubagentMode::OneShot,
++        Some("external") => SubagentMode::External,
++        Some("continuable") => SubagentMode::Continuable,
++        _ => SubagentMode::Unknown,
++    }
++}
++
++fn native_subagent_projection_state(state: api::ProjectionLoadState) -> SubagentProjectionState {
++    match state {
++        api::ProjectionLoadState::Idle => SubagentProjectionState::Idle,
++        api::ProjectionLoadState::Loading => SubagentProjectionState::Loading,
++        api::ProjectionLoadState::Ready => SubagentProjectionState::Ready,
++        api::ProjectionLoadState::MigrationRequired => SubagentProjectionState::MigrationRequired,
++        api::ProjectionLoadState::Error => SubagentProjectionState::Error,
++    }
++}
++
++fn native_subagent_catalogs_and_summaries(
++    list: &api::SessionListState,
++) -> (SubagentCatalogs, SubagentSummaries) {
++    let summaries: SubagentSummaries = list
++        .by_id
++        .iter()
++        .map(|(id, summary)| {
++            let projections = summary.projection_values.clone().unwrap_or_default();
++            let token_usage = projections
++                .get("tokenUsage")
++                .and_then(Value::as_object)
++                .map(|usage| dsh_client_ui_subagent::units::u156a::TokenUsage {
++                    uncached_input_tokens: usage
++                        .get("uncachedInputTokens")
++                        .and_then(Value::as_u64)
++                        .unwrap_or(0),
++                    output_tokens: usage
++                        .get("outputTokens")
++                        .and_then(Value::as_u64)
++                        .unwrap_or(0),
++                    cache_read_tokens: usage
++                        .get("cacheReadTokens")
++                        .and_then(Value::as_u64)
++                        .unwrap_or(0),
++                    cache_write_tokens: usage
++                        .get("cacheWriteTokens")
++                        .and_then(Value::as_u64)
++                        .unwrap_or(0),
++                });
++            let subagent_timing = projections
++                .get("subagentTiming")
++                .and_then(Value::as_object)
++                .map(
++                    |timing| dsh_client_ui_subagent::units::u156a::SubagentTiming {
++                        settled_ms: timing.get("settledMs").and_then(Value::as_i64).unwrap_or(0),
++                        active: timing.get("active").and_then(Value::as_object).and_then(
++                            |active| {
++                                Some(dsh_client_ui_subagent::units::u156a::ActiveTurnTiming {
++                                    since: active.get("since").and_then(Value::as_i64)?,
++                                    through: active.get("through").and_then(Value::as_i64)?,
++                                })
++                            },
++                        ),
++                        last_turn_completed: timing
++                            .get("lastTurnCompleted")
++                            .and_then(Value::as_bool),
++                    },
++                );
++            (
++                id.as_str().to_owned(),
++                SubagentPanelSessionSummary {
++                    id: id.as_str().to_owned(),
++                    title: summary.title.clone(),
++                    updated_at: summary.updated_at,
++                    running: summary.running,
++                    format_status: summary.format_status.map(|status| match status {
++                        api::SessionFormatStatus::Current => SubagentFormatStatus::Current,
++                        api::SessionFormatStatus::MigrationRequired => {
++                            SubagentFormatStatus::MigrationRequired
++                        }
++                    }),
++                    parent_id: summary.parent_id.as_ref().map(|id| id.as_str().to_owned()),
++                    origin: summary.origin.map(|_| SubagentSessionOrigin::Subagent),
++                    projection_values: dsh_client_ui_subagent::units::u156a::SummaryProjections {
++                        token_usage,
++                        subagent_timing,
++                    },
++                },
++            )
++        })
++        .collect();
++    let catalogs: SubagentCatalogs = list
++        .projections_by_session
++        .iter()
++        .map(|(parent, projection)| {
++            let entries = projection
++                .values
++                .get("subagentCatalog")
++                .and_then(Value::as_array)
++                .map(|rows| {
++                    rows.iter()
++                        .filter_map(|row| {
++                            let object = row.as_object()?;
++                            let id = object.get("id").and_then(Value::as_str)?.to_owned();
++                            let activity =
++                                if summaries.get(&id).is_some_and(|summary| summary.running) {
++                                    SubagentActivity::Running
++                                } else {
++                                    SubagentActivity::Inactive
++                                };
++                            Some(SubagentCatalogRow {
++                                id,
++                                created_at: object
++                                    .get("createdAt")
++                                    .and_then(Value::as_i64)
++                                    .unwrap_or(0),
++                                mode: native_subagent_mode(
++                                    object.get("mode").and_then(Value::as_str),
++                                ),
++                                label: object
++                                    .get("label")
++                                    .and_then(Value::as_str)
++                                    .map(str::to_owned),
++                                name: object
++                                    .get("name")
++                                    .and_then(Value::as_str)
++                                    .map(str::to_owned),
++                                activity,
++                            })
++                        })
++                        .collect()
++                })
++                .unwrap_or_default();
++            (
++                parent.as_str().to_owned(),
++                SubagentCatalogSnapshot {
++                    state: native_subagent_projection_state(projection.state),
++                    error: projection
++                        .error
++                        .as_ref()
++                        .map(|error| format!("{}: {}", error.code, error.message)),
++                    entries,
++                },
++            )
++        })
++        .collect();
++    (catalogs, summaries)
++}
++
+ struct HarnessShell {
+     sidebar_open: bool,
+     sidebar_state: SidebarState,
+     sidebar_panels: Vec<SidebarPanelMetadata>,
+     sidebar_panel_actions: Vec<SidebarPanelActionsOccupant>,
+     sidebar_more_focus: SidebarMoreFocus,
+     sidebar_dispatch: sidebar_shell::Dispatch,
+     settings_state: SettingsShellState,
+@@ -4526,24 +4681,27 @@ struct HarnessShell {
+     process_open_rows: RefCell<VecDeque<String>>,
+     skill_rows: BTreeMap<String, Entity<SkillRow>>,
+     sidebar_scroll: ScrollHandle,
+     _central_effects: CentralWorkflowEffects,
+     central_engine: CentralConversationEngine,
+     workflow_panels: HashMap<String, Entity<WorkflowRunPanel>>,
+     session_id: SessionId,
+     pending_navigations: Rc<RefCell<Vec<SubagentAddress>>>,
++    session_panel_subagents: Option<(String, Entity<SubagentsSectionView>)>,
+     files_open: bool,
+     files_navigator: Entity<FilesNavigatorView>,
+     document_preview: Entity<DocumentPreview>,
+     open_target: Entity<OpenTargetButton>,
+     session_open_path_cell: Rc<RefCell<Option<String>>>,
+     open_toast: Entity<OpenInAppToast>,
+     open_toast_source: Rc<OpenInAppToastSource>,
+     workspace: Option<Arc<WorkspaceBackend>>,
++    workspace_watch: Option<WorkspaceFileWatch>,
++    workspace_watch_generation: u64,
+     manual_workspace: Result<Arc<WorkspaceBackend>, String>,
+     file_workspace_key: Option<String>,
+     file_workspace_generation: u64,
+     workspace_error: Option<String>,
+     workspace_truncated: bool,
+     workspace_status: Option<String>,
+     base_entries: Vec<WorkspaceEntry>,
+     files_query: String,
+@@ -6063,24 +6221,27 @@ impl HarnessShell {
+             process_open_rows: RefCell::new(VecDeque::new()),
+             skill_rows: BTreeMap::new(),
+             sidebar_scroll: ScrollHandle::new(),
+             _central_effects: central_effects,
+             central_engine,
+             workflow_panels: HashMap::new(),
+             session_id: SessionId("local".to_owned()),
+             pending_navigations: Rc::new(RefCell::new(Vec::new())),
++            session_panel_subagents: None,
+             files_open: false,
+             files_navigator,
+             document_preview,
+             open_target,
+             session_open_path_cell,
+             open_toast,
+             open_toast_source,
+             manual_workspace,
++            workspace_watch: None,
++            workspace_watch_generation: 0,
+             file_workspace_key: Some(MANUAL_FILE_WORKSPACE_KEY.to_owned()),
+             file_workspace_generation: 0,
+             workspace,
+             workspace_error,
+             workspace_truncated: false,
+             workspace_status: None,
+             base_entries: Vec::new(),
+             files_query: String::new(),
+@@ -6168,17 +6329,17 @@ impl HarnessShell {
+             let _ = entity.update(cx, |this, cx| {
+                 this.settings_desktop_channel.finish_initial_read(state);
+                 cx.notify();
+             });
+         })
+         .detach();
+         this.refresh_workspace(cx);
+         this.load_open_apps(cx);
+-        this.start_workspace_polling(cx);
++        this.sync_workspace_watch(cx);
+         this.start_host_listener(host_rx, cx);
+         this.start_running_clock(cx);
+         this.start_account_stream(cx);
+         this.host_bridge
+             .spawn_events_stream(this.host_events.clone());
+         let initial_backend_state = this.runtime.read(cx).backend_state.clone();
+         this.apply_backend_state(initial_backend_state, cx);
+         this
+@@ -6401,23 +6562,62 @@ impl HarnessShell {
+             retained_nodes = retained_nodes.saturating_add(nodes);
+             retained_text = retained_text.saturating_add(text);
+         }
+         if retained_nodes.saturating_add(new_nodes) > 20_000
+             || retained_text.saturating_add(new_text) > 2 * 1024 * 1024
+         {
+             return;
+         }
+-        self.settings_values.insert(ns, value.clone());
++        self.settings_values.insert(ns.clone(), value.clone());
+         self.sync_stop_sequence_interval();
+         self.plugin_manager_surface.update(cx, |surface, cx| {
+             surface.accept_settings_namespace(&value, cx);
+         });
+         self.sync_welcome_settings_revision();
+         self.project_permission_picker(cx);
++        if ns == "locale" {
++            let preference = self
++                .setting("locale", "preference")
++                .and_then(Value::as_str)
++                .map(str::to_owned);
++            if let Some(preference) = preference
++                && let Some(locale) = Locale::ALL
++                    .iter()
++                    .copied()
++                    .find(|locale| locale.code() == preference)
++            {
++                cx.update_global::<Catalog, _>(|catalog, _| catalog.set_locale(locale));
++                self.adopt_locale_preference(cx);
++            }
++        }
++        if ns == "ui-theme" {
++            let theme_value = value.get("value").cloned().unwrap_or_else(|| json!({}));
++            if let Ok(section) = serde_json::from_value::<ThemeSettings>(theme_value) {
++                self.theme_runtime.adopt(section);
++                let snapshot = self.theme_runtime.snapshot();
++                self.theme_snapshot = snapshot.clone();
++                self.apply_theme_snapshot(&snapshot, cx);
++            }
++        }
++        if ns == "ui-conversation" {
++            let behavior = self
++                .setting("ui-conversation", "busyEnter")
++                .and_then(Value::as_str)
++                .and_then(|behavior| match behavior {
++                    "steer" => Some(InputSubmitMode::Steer),
++                    "queue" => Some(InputSubmitMode::Queue),
++                    _ => None,
++                });
++            if let Some(behavior) = behavior {
++                self.enter_behavior_row.update(cx, |row, cx| {
++                    row.sync(behavior, cx);
++                });
++            }
++        }
+         self.sync_chat_preference_rows(cx);
+     }
+ 
+     fn spawn_permission_read(&mut self, read: permission_domain::Read, cx: &mut Context<Self>) {
+         let bridge = self.host_bridge.clone();
+         cx.spawn(async move |entity, cx| {
+             let result = bridge
+                 .rpc_local_object("permissionPresets/catalog", json!({}))
+@@ -9581,16 +9781,17 @@ impl HarnessShell {
+     /// owner once real session navigation is bound.
+     #[allow(dead_code)]
+     pub fn take_pending_navigations(&self) -> Vec<SubagentAddress> {
+         std::mem::take(&mut *self.pending_navigations.borrow_mut())
+     }
+ 
+     fn toggle_files(&mut self, _: &ToggleFiles, _: &mut Window, cx: &mut Context<Self>) {
+         self.open_files_page();
++        self.sync_workspace_watch(cx);
+         cx.notify();
+     }
+ 
+     fn navigator_changed(&mut self, navigator: Entity<FilesNavigatorView>, cx: &mut Context<Self>) {
+         let (selected, query, expanded, excluded_paths, include_hidden, respect_gitignore) = {
+             let view = navigator.read(cx);
+             (
+                 view.controller.state().selected.clone(),
+@@ -9604,16 +9805,17 @@ impl HarnessShell {
+         let search_preferences_changed = excluded_paths != self.files_search_excluded_paths
+             || include_hidden != self.files_search_include_hidden
+             || respect_gitignore != self.files_search_respect_gitignore;
+         self.files_search_excluded_paths = excluded_paths;
+         self.files_search_include_hidden = include_hidden;
+         self.files_search_respect_gitignore = respect_gitignore;
+         if expanded != self.loaded_dirs {
+             self.loaded_dirs = expanded;
++            self.sync_workspace_watch(cx);
+             self.refresh_workspace(cx);
+         }
+         if query != self.files_query || search_preferences_changed {
+             self.files_query = query.clone();
+             if query.trim().is_empty() {
+                 self.search_generation = self.search_generation.wrapping_add(1);
+                 self.pending_search = None;
+                 let entries = self.base_entries.clone();
+@@ -9651,16 +9853,112 @@ impl HarnessShell {
+             view.controller.set_truncated(truncated);
+             for path in expand {
+                 view.controller.expand(&path);
+             }
+             cx.notify();
+         });
+     }
+ 
++    /// Own the workspace watch for the current backend and visible targets.
++    /// There is deliberately no polling fallback: the oracle reports
++    /// `watch-unsupported` while reads and manual reload stay available.
++    fn sync_workspace_watch(&mut self, cx: &mut Context<Self>) {
++        let Some(backend) = self.workspace.clone() else {
++            if self.workspace_watch.take().is_some() {
++                self.workspace_watch_generation = self.workspace_watch_generation.wrapping_add(1);
++            }
++            return;
++        };
++        let replace = self
++            .workspace_watch
++            .as_ref()
++            .is_none_or(|watch| !watch.same_backend(&backend));
++        if replace {
++            self.workspace_watch = None;
++            self.workspace_watch_generation = self.workspace_watch_generation.wrapping_add(1);
++            match WorkspaceFileWatch::start(backend.clone()) {
++                Ok((watch, events)) => {
++                    self.workspace_watch = Some(watch);
++                    let generation = self.workspace_watch_generation;
++                    cx.spawn(async move |this, cx| {
++                        let mut events = events;
++                        while events.recv().await.is_some() {
++                            let keep_watching = this
++                                .update(cx, |this, cx| {
++                                    if this.workspace_watch_generation != generation {
++                                        return false;
++                                    }
++                                    this.handle_workspace_watch_event(cx);
++                                    true
++                                })
++                                .unwrap_or(false);
++                            if !keep_watching {
++                                break;
++                            }
++                        }
++                    })
++                    .detach();
++                }
++                Err(error) => {
++                    self.workspace_error = Some(error);
++                    return;
++                }
++            }
++        }
++
++        let empty = BTreeSet::new();
++        let tree_enabled = self.files_open;
++        let expanded = if tree_enabled {
++            &self.loaded_dirs
++        } else {
++            &empty
++        };
++        let document = self.selected_file.clone();
++        let sync = self
++            .workspace_watch
++            .as_mut()
++            .map(|watch| watch.sync(tree_enabled, expanded, document.as_deref()));
++        match sync {
++            Some(Ok(true)) => {
++                self.workspace_status = Some(
++                    "Automatic workspace refresh is bounded to 256 watched targets; use Reload for omitted directories."
++                        .into(),
++                );
++            }
++            Some(Ok(false)) => {}
++            Some(Err(error)) => {
++                self.workspace_error = Some(format!("workspace watch unavailable: {error}"));
++            }
++            None => {}
++        }
++    }
++
++    fn handle_workspace_watch_event(&mut self, cx: &mut Context<Self>) {
++        let invalidation = self
++            .workspace_watch
++            .as_mut()
++            .map(|watch| watch.drain_invalidation());
++        let Some(invalidation) = invalidation else {
++            return;
++        };
++        if let Some(error) = invalidation.error {
++            self.workspace_error = Some(format!("workspace watch failed: {error}"));
++        }
++        // Target types can change across delete/recreate. Re-resolve before the
++        // next event batch, matching the oracle's stat-driven target semantics.
++        self.sync_workspace_watch(cx);
++        if invalidation.tree && self.files_open {
++            self.refresh_workspace(cx);
++        }
++        if invalidation.document {
++            self.poll_selected_document(cx);
++        }
++    }
++
+     fn refresh_workspace(&mut self, cx: &mut Context<Self>) {
+         let Some(backend) = self.workspace.clone() else {
+             return;
+         };
+         self.scan_generation = self.scan_generation.wrapping_add(1);
+         let generation = self.scan_generation;
+         if self.scan_in_flight {
+             self.scan_pending = true;
+@@ -9756,41 +10054,16 @@ impl HarnessShell {
+                     }
+                     _ => {}
+                 }
+             });
+         })
+         .detach();
+     }
+ 
+-    /// Poll the real filesystem backend at desktop UI cadence. This preserves
+-    /// live-refresh behavior on platforms where the local capability does not
+-    /// expose an invalidation stream through the migrated units yet.
+-    fn start_workspace_polling(&mut self, cx: &mut Context<Self>) {
+-        cx.spawn(async move |this, cx| {
+-            loop {
+-                cx.background_executor().timer(Duration::from_secs(2)).await;
+-                let alive = this
+-                    .update(cx, |this, cx| {
+-                        if this.files_open {
+-                            this.refresh_workspace(cx);
+-                        }
+-                        if this.preview_tab.auto_refresh {
+-                            this.poll_selected_document(cx);
+-                        }
+-                    })
+-                    .is_ok();
+-                if !alive {
+-                    break;
+-                }
+-            }
+-        })
+-        .detach();
+-    }
+-
+     fn spawn_workspace_search(&mut self, query: String, cx: &mut Context<Self>) {
+         let Some(backend) = self.workspace.clone() else {
+             return;
+         };
+         self.search_generation = self.search_generation.wrapping_add(1);
+         let generation = self.search_generation;
+         if self.search_in_flight {
+             self.pending_search = Some(query);
+@@ -10014,16 +10287,17 @@ impl HarnessShell {
+     }
+ 
+     /// Update the document owner for one workspace file without changing tab layout.
+     fn activate_document_path(&mut self, path: String, cx: &mut Context<Self>) {
+         if self.selected_file.as_deref() == Some(path.as_str()) {
+             return;
+         }
+         self.selected_file = Some(path.clone());
++        self.sync_workspace_watch(cx);
+         self.preview_zoom = ZoomPreference::default();
+         if let Some(workspace) = &self.workspace {
+             if let Ok(absolute) = workspace.absolute_child(&path) {
+                 *self.open_path_cell.borrow_mut() = Some(absolute.display().to_string());
+             }
+         }
+         let selection = path.clone();
+         self.files_navigator.update(cx, |view, _cx| {
+@@ -10323,16 +10597,17 @@ impl HarnessShell {
+         match backend.perform_operation(operation.kind, &path, &draft) {
+             Ok(message) => {
+                 self.workspace_status = Some(message);
+                 self.workspace_error = None;
+                 if operation.kind == FileOperationKind::Delete
+                     && self.selected_file.as_deref() == Some(path.as_str())
+                 {
+                     self.selected_file = None;
++                    self.sync_workspace_watch(cx);
+                     *self.open_path_cell.borrow_mut() = self
+                         .workspace
+                         .as_ref()
+                         .map(|workspace| workspace.root().display().to_string());
+                     self.update_document_snapshot(cx);
+                 }
+                 self.refresh_workspace(cx);
+             }
+@@ -10961,16 +11236,17 @@ impl HarnessShell {
+             None => {
+                 *self.open_path_cell.borrow_mut() = None;
+                 *self.session_open_path_cell.borrow_mut() = None;
+                 self.workspace = None;
+                 self.workspace_error = None;
+             }
+         }
+         self.update_open_target(cx);
++        self.sync_workspace_watch(cx);
+         if self.workspace.is_some() {
+             self.refresh_workspace(cx);
+         }
+         cx.notify();
+     }
+ 
+     fn publish_workspace_snapshot(&mut self, cx: &mut Context<Self>) {
+         self.workspace_dirty = true;
+@@ -16414,16 +16690,17 @@ impl HarnessShell {
+                         .rounded(px(radius::XL))
+                         .border(px(0.5))
+                         .border_color(p.alias_border_l3)
+                         .bg(p.alias_bg_layer_1)
+                         .cursor_pointer()
+                         .hover(|style| style.bg(p.alias_interactive_bg_hover))
+                         .on_click(cx.listener(|this, _, _, cx| {
+                             this.open_files_page();
++                            this.sync_workspace_watch(cx);
+                             cx.notify();
+                         }))
+                         .child(
+                             div()
+                                 .flex_none()
+                                 .w(px(26.0))
+                                 .h(px(26.0))
+                                 .items_center()
+@@ -16702,20 +16979,16 @@ impl HarnessShell {
+         }
+         if let Some(file_menu) = self.file_context_menu.clone() {
+             #[derive(Clone, Copy)]
+             enum FileMenuAction {
+                 OpenInSidebar,
+                 OpenInFloat,
+                 OpenExternal,
+                 Reveal,
+-                NewFile,
+-                NewFolder,
+-                Rename,
+-                Delete,
+                 CopyPath,
+             }
+ 
+             let locale = cx.global::<Catalog>().locale();
+             let reveal_label = open_in_app_message(locale, "menu.finder");
+             let mut items: Vec<(usize, String, FileMenuAction)> = if file_menu.directory {
+                 vec![
+                     (0, reveal_label, FileMenuAction::Reveal),
+@@ -16745,22 +17018,16 @@ impl HarnessShell {
+                     ),
+                     (
+                         4,
+                         open_in_app_message(locale, "menu.copyPath"),
+                         FileMenuAction::CopyPath,
+                     ),
+                 ]
+             };
+-            items.extend([
+-                (5, "New file".to_owned(), FileMenuAction::NewFile),
+-                (6, "New folder".to_owned(), FileMenuAction::NewFolder),
+-                (7, "Rename".to_owned(), FileMenuAction::Rename),
+-                (8, "Delete".to_owned(), FileMenuAction::Delete),
+-            ]);
+             let mut menu = div()
+                 .id("workspace-file-context-menu")
+                 .flex()
+                 .flex_col()
+                 .min_w(px(160.0))
+                 .p(px(4.0))
+                 .rounded(px(6.0))
+                 .border(px(0.5))
+@@ -16805,48 +17072,16 @@ impl HarnessShell {
+                                 }
+                                 FileMenuAction::Reveal => {
+                                     this.spawn_open_workspace_path(
+                                         &menu_path,
+                                         OpenTargetOperation::Reveal,
+                                         cx,
+                                     );
+                                 }
+-                                FileMenuAction::NewFile | FileMenuAction::NewFolder => {
+-                                    let base = if directory {
+-                                        menu_path.clone()
+-                                    } else {
+-                                        menu_path
+-                                            .rsplit_once('/')
+-                                            .map(|(parent, _)| parent.to_string())
+-                                            .unwrap_or_default()
+-                                    };
+-                                    let kind = if matches!(action, FileMenuAction::NewFile) {
+-                                        FileOperationKind::NewFile
+-                                    } else {
+-                                        FileOperationKind::NewFolder
+-                                    };
+-                                    this.begin_file_operation_at(kind, base, window, cx);
+-                                }
+-                                FileMenuAction::Rename => {
+-                                    this.begin_file_operation_at(
+-                                        FileOperationKind::Rename,
+-                                        menu_path.clone(),
+-                                        window,
+-                                        cx,
+-                                    );
+-                                }
+-                                FileMenuAction::Delete => {
+-                                    this.begin_file_operation_at(
+-                                        FileOperationKind::Delete,
+-                                        menu_path.clone(),
+-                                        window,
+-                                        cx,
+-                                    );
+-                                }
+                                 FileMenuAction::CopyPath => {
+                                     if let Some(backend) = &this.workspace
+                                         && let Ok(path) = backend.absolute_child(&menu_path)
+                                     {
+                                         cx.write_to_clipboard(ClipboardItem::new_string(
+                                             path.display().to_string(),
+                                         ));
+                                     }
+@@ -18441,104 +18676,31 @@ impl HarnessShell {
+                 } else {
+                     p.alias_label_tertiary
+                 })
+                 .text_size(px(11.0))
+                 .line_height(px(16.0))
+                 .cursor_pointer()
+                 .child(label)
+         };
+-        let selected = self.selected_file.is_some();
+         let toolbar = div()
+             .flex()
+             .flex_wrap()
+             .gap(px(4.0))
+             .px(px(8.0))
+             .pb(px(6.0))
+-            .child(
+-                action_button("workspace-new-file", "New file", true).on_click(cx.listener(
+-                    |this, _, window, cx| {
+-                        this.begin_file_operation(FileOperationKind::NewFile, window, cx)
+-                    },
+-                )),
+-            )
+-            .child(
+-                action_button("workspace-new-folder", "New folder", true).on_click(cx.listener(
+-                    |this, _, window, cx| {
+-                        this.begin_file_operation(FileOperationKind::NewFolder, window, cx)
+-                    },
+-                )),
+-            )
+-            .child(
+-                action_button("workspace-rename", "Rename", selected).on_click(cx.listener(
+-                    |this, _, window, cx| {
+-                        this.begin_file_operation(FileOperationKind::Rename, window, cx)
+-                    },
+-                )),
+-            )
+-            .child(
+-                action_button("workspace-delete", "Delete", selected).on_click(cx.listener(
+-                    |this, _, window, cx| {
+-                        this.begin_file_operation(FileOperationKind::Delete, window, cx)
+-                    },
+-                )),
+-            )
+             .child(
+                 action_button("workspace-refresh", "Refresh", true)
+                     .on_click(cx.listener(|this, _, _, cx| this.refresh_workspace(cx))),
+             )
+             .child(
+                 action_button("workspace-reveal", "Reveal", true).on_click(cx.listener(
+                     |this, _, _, cx| this.spawn_open_selected(OpenTargetOperation::Reveal, cx),
+                 )),
+             );
+-        let operation_editor = self.operation.as_ref().map(|operation| {
+-            let kind = match operation.kind {
+-                FileOperationKind::NewFile => "New file",
+-                FileOperationKind::NewFolder => "New folder",
+-                FileOperationKind::Rename => "Rename",
+-                FileOperationKind::Delete => "Delete (Enter confirms)",
+-            };
+-            div()
+-                .flex()
+-                .items_center()
+-                .gap(px(6.0))
+-                .mx(px(8.0))
+-                .mb(px(6.0))
+-                .px(px(7.0))
+-                .py(px(5.0))
+-                .rounded(px(radius::SM))
+-                .bg(p.specific_input_major)
+-                .track_focus(&self.operation_focus)
+-                .on_key_down(cx.listener(Self::file_operation_key))
+-                .on_mouse_down(
+-                    MouseButton::Left,
+-                    cx.listener(|this, _, window, _| {
+-                        window.focus(&this.operation_focus);
+-                    }),
+-                )
+-                .child(
+-                    div()
+-                        .text_size(px(11.0))
+-                        .text_color(p.alias_label_secondary)
+-                        .child(kind),
+-                )
+-                .child(
+-                    div()
+-                        .flex_1()
+-                        .min_w_0()
+-                        .text_size(px(12.0))
+-                        .text_color(p.alias_label_primary)
+-                        .child(if operation.draft.is_empty() {
+-                            SharedString::from("type name/path")
+-                        } else {
+-                            SharedString::from(operation.draft.clone())
+-                        }),
+-                )
+-        });
+         let status = self
+             .workspace_error
+             .as_ref()
+             .map(|message| (message.clone(), p.alias_state_warn_label))
+             .or_else(|| {
+                 self.workspace_status
+                     .as_ref()
+                     .map(|message| (message.clone(), p.alias_label_secondary))
+@@ -18572,22 +18734,16 @@ impl HarnessShell {
+         div()
+             .flex()
+             .flex_col()
+             .w(px(width))
+             .h_full()
+             .border_l_1()
+             .border_color(p.alias_border_l2)
+             .bg(p.alias_bg_layer_1)
+-            .drag_over::<ExternalPaths>(move |style, _, _, _| {
+-                style.bg(p.alias_state_business_tertiary)
+-            })
+-            .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
+-                this.import_external_paths(paths.paths(), cx)
+-            }))
+             .child(
+                 div()
+                     .flex()
+                     .items_center()
+                     .justify_between()
+                     .h(px(42.0))
+                     .px(px(10.0))
+                     .border_b_1()
+@@ -18606,37 +18762,37 @@ impl HarnessShell {
+                         div()
+                             .id("workspace-close")
+                             .cursor_pointer()
+                             .px(px(5.0))
+                             .text_color(p.alias_label_secondary)
+                             .child("×")
+                             .on_click(cx.listener(|this, _, _, cx| {
+                                 this.files_open = false;
++                                this.sync_workspace_watch(cx);
+                                 cx.notify();
+                             })),
+                     ),
+             )
+             .child(toolbar)
+-            .children(operation_editor)
+             .children(status)
+             .child(navigator)
+             .child(open_row)
+             .child(preview)
+             .child(
+                 div()
+                     .flex_none()
+                     .px(px(8.0))
+                     .py(px(4.0))
+                     .text_size(px(10.0))
+                     .text_color(p.alias_label_tertiary)
+                     .child(if self.workspace_truncated {
+                         "Listing/search truncated; narrow the query."
+                     } else {
+-                        "Drop files here to import them."
++                        ""
+                     }),
+             )
+     }
+ 
+     fn composer_attachment_slot(
+         &mut self,
+         window: &mut Window,
+         cx: &mut Context<Self>,
+@@ -20405,26 +20561,87 @@ impl HarnessShell {
+                 .clone()
+                 .unwrap_or_else(|| session_key.clone());
+             let entry = SessionPanelSectionEntry {
+                 id: ENVIRONMENT_SECTION_ID.to_owned(),
+                 label: panel_copy.section_environment.to_owned(),
+                 order: 0,
+             };
+             let row = native_session_project_row(&path, cx);
++            let mut sections = vec![
++                dsh_client_ui_session_panel::units::u126b::SessionPanelSectionView {
++                    entry,
++                    actions: None,
++                    body: Some(row),
++                },
++            ];
++            if let Some(list) = self
++                .runtime
++                .read(cx)
++                .sessions
++                .as_ref()
++                .map(|sessions| sessions.list_snapshot())
++            {
++                let (catalogs, summaries) = native_subagent_catalogs_and_summaries(&list);
++                let shell = cx.entity().downgrade();
++                let open_child: dsh_client_ui_subagent::units::u156a::AddressAction =
++                    Rc::new(move |address, _, app| {
++                        let child = api::SessionId::from(address.child_session_id.clone());
++                        if let Some(entity) = shell.upgrade() {
++                            let _ = entity.update(app, |this, cx| {
++                                this.open_session_or_archived_notice(child.as_str(), cx);
++                            });
++                        }
++                    });
++                let actions = CatalogActions {
++                    open_child: open_child.clone(),
++                    open_child_aside: open_child,
++                    prepare_level: Rc::new(|_, _, _| {}),
++                    on_opened: Rc::new(|_, _| {}),
++                };
++                let section = match self.session_panel_subagents.as_ref() {
++                    Some((mounted_session, section)) if *mounted_session == session_key => {
++                        section.clone()
++                    }
++                    _ => {
++                        let section = cx.new(|cx| {
++                            SubagentsSectionView::new(
++                                session_key.clone(),
++                                SubagentCopy::new(cx.global::<Catalog>().locale()),
++                                actions,
++                                None,
++                                cx,
++                            )
++                        });
++                        self.session_panel_subagents = Some((session_key.clone(), section.clone()));
++                        section
++                    }
++                };
++                section.update(cx, |section, cx| {
++                    section.set_data(catalogs, summaries, cx);
++                    section.set_reduced_motion(false, cx);
++                });
++                sections.push(
++                    dsh_client_ui_session_panel::units::u126b::SessionPanelSectionView {
++                        entry: SessionPanelSectionEntry {
++                            id: "subagents".to_owned(),
++                            label: SubagentCopy::new(cx.global::<Catalog>().locale())
++                                .t("section.title")
++                                .to_string(),
++                            order: 10,
++                        },
++                        actions: None,
++                        body: Some(section.into_any_element()),
++                    },
++                );
++            }
+             session_panel(
+                 dsh_client_ui_session_panel::units::u126b::SessionPanelRenderInput {
+                     presentation: panel_presentation,
+-                    sections: vec![
+-                        dsh_client_ui_session_panel::units::u126b::SessionPanelSectionView {
+-                            entry,
+-                            actions: None,
+-                            body: Some(row),
+-                        },
+-                    ],
++                    sections,
+                     aside_gutter: 360.0,
+                     aside_width: 360.0,
+                     end_reserve_max: 348.0,
+                     viewport_height: 800.0,
+                     composer_height: 120.0,
+                     reserve_requested: false,
+                     motion_phase: None,
+                     dragged_section: None,
+
+### diff --stat and relevant hunks for rust/crates/client/ui-attachment/src/units/u146a/view.rs
+ .../client/ui-attachment/src/units/u146a/view.rs   | 41 ++++++++++++++++------
+ 1 file changed, 30 insertions(+), 11 deletions(-)
+
+diff --git a/rust/crates/client/ui-attachment/src/units/u146a/view.rs b/rust/crates/client/ui-attachment/src/units/u146a/view.rs
+index 7b81202c4..8b04ab44b 100644
+--- a/rust/crates/client/ui-attachment/src/units/u146a/view.rs
++++ b/rust/crates/client/ui-attachment/src/units/u146a/view.rs
+@@ -359,77 +359,86 @@ impl AttachmentView {
+         } else {
+             &item.name
+         };
+         let failed = matches!(item.upload, Upload::Failed { .. });
+         let retry =
+             matches!(item.upload, Upload::Failed { retryable: true }) && item.refusal.is_none();
+         let refused = item.refusal.is_some() || (failed && !retry);
+         let open = !failed && item.original.is_some();
++        // History failures replace the image frame with the oracle's compact
++        // retry control; they do not keep the image sizing or paint a thumbnail.
++        let gallery_error = item.image && failed && !composer;
+         let group: SharedString = format!("attachment:{}", item.id).into();
+-        let fit = single.then(|| match (item.width, item.height) {
++        let fit = (single && !gallery_error).then(|| match (item.width, item.height) {
+             (Some(width), Some(height)) => single_fit(width, height),
+             _ => single_fit(240, 240),
+         });
+         let mut frame = div()
+             .id("attachment-frame")
+             .relative()
+             .flex()
+             .items_center()
+             .overflow_hidden()
+             .border(px(0.5))
+-            .border_color(if failed {
++            .border_color(if failed && (composer || !item.image) {
+                 p.alias_state_error_primary
+             } else if item.image {
+                 p.alias_border_l2_darkmode_thin
+             } else {
+                 p.alias_border_l2
+             })
+             .bg(if failed && !composer && item.image {
+                 p.alias_interactive_bg_hover_danger
+             } else if item.image {
+                 p.alias_interactive_bg_hover
+             } else {
+                 p.specific_input_major
+             })
+             .rounded(px(if thumbnail_variant {
+                 12.
++            } else if gallery_error && single {
++                8.
+             } else if item.image {
+                 16.
+             } else {
+                 12.
+             }))
+             .when(tile, |frame| {
+                 frame
+                     .size(px(64.))
+                     .min_w(px(64.))
+                     .min_h(px(64.))
++                    .when(gallery_error, |frame| frame.p(px(4.)))
+                     .justify_center()
+             })
+             .when(thumbnail_variant, |frame| {
+                 frame
+                     .size(px(48.))
+                     .min_w(px(48.))
+                     .min_h(px(48.))
+                     .p(px(2.))
+                     .justify_center()
+             })
+             .when(!item.image, |frame| {
+                 frame.w(px(240.)).h(px(64.)).px(px(12.)).gap(px(10.))
+             })
+-            .when(single, |frame| {
+-                let fit = fit.expect("single images always compute a fit");
++            .when(single && gallery_error, |frame| {
++                frame.max_w(px(240.)).px(px(12.)).py(px(10.))
++            })
++            .when(single && !gallery_error, |frame| {
++                let fit = fit.expect("loaded single images always compute a fit");
+                 frame
+                     .w(px(fit.width as f32))
+                     .h(px(fit.height as f32))
+                     .min_w(px(44.))
+                     .min_h(px(44.))
+                     .justify_center()
+             });
+-        if item.image {
++        if item.image && !gallery_error {
+             let anchored_crop = single
+                 && fit.is_some_and(|fit| {
+                     matches!(
+                         fit.object_position,
+                         ObjectPosition::CenterTop | ObjectPosition::LeftCenter
+                     )
+                 });
+             if anchored_crop {
+@@ -473,17 +482,16 @@ impl AttachmentView {
+                 }
+                 _ => None,
+             };
+             frame = frame.children(status.map(|key| {
+                 div()
+                     .text_size(px(12.))
+                     .line_height(px(18.))
+                     .text_color(p.alias_label_tertiary)
+-                    .p(px(4.))
+                     .child(message(self.locale, key))
+             }));
+             if matches!(item.upload, Upload::Loading(_))
+                 && thumbnail_variant
+                 && item.thumbnail.is_none()
+             {
+                 frame = frame.child(div().flex().items_center().justify_center().child(
+                     thumbnail_loading_spinner(
+@@ -589,18 +597,19 @@ impl AttachmentView {
+                                         .flex()
+                                         .items_center()
+                                         .justify_center()
+                                         .text_color(p.static_neutral_00)
+                                         .child(icon(glyph).size(13.)),
+                                 )
+                         }),
+                 )
+-                .child(
+-                    div()
++                .child({
++                    let body = div()
++                        .id("attachment-file-body")
+                         .flex_1()
+                         .min_w_0()
+                         .py(px(8.))
+                         .child(
+                             truncated(name.to_owned())
+                                 .text_size(px(14.))
+                                 .line_height(px(22.))
+                                 .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
+@@ -610,18 +619,28 @@ impl AttachmentView {
+                             truncated(meta)
+                                 .text_size(px(12.))
+                                 .line_height(px(15.))
+                                 .text_color(if state == FileCardState::Error {
+                                     p.alias_state_error_primary
+                                 } else {
+                                     p.alias_label_tertiary
+                                 }),
+-                        ),
+-                );
++                        );
++                    if retry {
++                        let retry_id = item.id.clone();
++                        interactive(body, self.label("file.retry", name), cx).on_click(cx.listener(
++                            move |_, _, _, cx| {
++                                cx.emit(AttachmentEvent::Retry(retry_id.clone()));
++                            },
++                        ))
++                    } else {
++                        body
++                    }
++                });
+         }
+         if let Upload::Loading(progress) = item.upload {
+             let horizontal = if item.image { 8. } else { 12. };
+             let bottom = if item.image { 6. } else { 5. };
+             // File cards are fixed at 240px and composer image tiles at 64px, so
+             // the track width is a constant of the variant (CSS `left`/`right`).
+             let track_width = if item.image {
+                 64. - 2. * 8.
+@@ -661,17 +680,17 @@ impl AttachmentView {
+                     .h(px(2.))
+                     .relative()
+                     .overflow_hidden()
+                     .rounded(px(1.))
+                     .bg(p.specific_file_upload_track)
+                     .child(bar),
+             );
+         }
+-        if retry || open {
++        if (retry && item.image) || open {
+             let label = if retry {
+                 self.label("file.retry", name)
+             } else {
+                 message(self.locale, "image.openOriginal").into()
+             };
+             let action_id = item.id.clone();
+             frame =
+                 interactive(frame, label, cx).on_click(cx.listener(move |this, _, window, cx| {

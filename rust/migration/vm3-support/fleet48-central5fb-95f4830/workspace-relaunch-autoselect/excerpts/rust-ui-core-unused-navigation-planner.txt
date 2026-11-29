@@ -1,0 +1,56 @@
+   250	                    && workspace.session_ids.iter().any(|member| member == *id)
+   251	                    && !archived.iter().any(|archived| archived == *id)
+   252	                    && (agent_preset.is_none()
+   253	                        || listed.is_none_or(|preset| Some(preset.as_str()) == agent_preset))
+   254	            })
+   255	            .cloned()
+   256	    }
+   257	
+   258	    /// Resolve a blank or create request exactly once for a Workspace/preset.
+   259	    /// Concurrent identity is represented by `connecting_presets`; the async
+   260	    /// integration layer joins the future it stores beside this policy state.
+   261	    pub fn create_request(
+   262	        &mut self,
+   263	        workspace: &WorkspaceView,
+   264	        list: &SessionListState,
+   265	        archived: &[SessionId],
+   266	        agent_preset: Option<String>,
+   267	    ) -> CreateSessionRequest {
+   268	        self.connecting_presets
+   269	            .insert(workspace.workspace_id.clone(), agent_preset.clone());
+   270	        CreateSessionRequest {
+   271	            workspace_id: workspace.workspace_id.clone(),
+   272	            session_id: Self::reusable_blank(workspace, list, archived, agent_preset.as_deref()),
+   273	            agent_preset,
+   274	        }
+   275	    }
+   276	
+   277	    pub async fn create_named(
+   278	        &self,
+   279	        request: CreateSessionRequest,
+   280	    ) -> Result<SessionId, WorkspaceNavigationError> {
+   281	        let named = request.session_id.clone();
+   282	        let created = self.sessions.create(request).await?;
+   283	        if let Some(named) = named.filter(|named| named != &created) {
+   284	            // A stale cached blank can hide a Host refusal; refresh projections
+   285	            // but do not fail navigation on this cleanup read.
+   286	            let _ = self.sessions.refresh_projections(&named).await;
+   287	        }
+   288	        Ok(created)
+   289	    }
+   290	
+   291	    /// Reopen a saved blank under its recorded preset, falling back to the Host
+   292	    /// default when that preset no longer activates.
+   293	    pub async fn restore_blank(
+   294	        &self,
+   295	        workspace_id: &str,
+   296	        session_id: &str,
+   297	        recorded_preset: Option<String>,
+   298	    ) -> Result<SessionId, WorkspaceNavigationError> {
+   299	        self.sessions.refresh_projections(session_id).await?;
+   300	        let request = CreateSessionRequest {
+   301	            workspace_id: workspace_id.into(),
+   302	            session_id: Some(session_id.into()),
+   303	            agent_preset: None,
+   304	        };
+   305	        let Some(recorded) = recorded_preset else {

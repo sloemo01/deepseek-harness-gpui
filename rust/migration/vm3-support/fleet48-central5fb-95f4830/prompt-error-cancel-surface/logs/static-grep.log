@@ -1,0 +1,16 @@
+$ git grep -n -E prompt_error\|PromptError\|promptError 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps
+exit=1
+stdout:
+
+stderr:
+
+
+$ production helper caller grep
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/mod.rs:23:    PromptErrorSurface, PromptErrorToast, PromptErrorToastMachine, PromptOperation,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/mod.rs:24:    prompt_error_text,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-core/src/states.rs:439:pub fn prompt_error_toast_text(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-core/src/states.rs:1015:            prompt_error_toast_text(&catalog, "session/writer-held", "held", None, None),
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-core/src/states.rs:1019:            prompt_error_toast_text(&catalog, "provider/failure", "boom", None, None),
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/migration/ts2rust/V7-composer-input-crates/evidence/2026-03-05-composer-chip-enter-prompt-error.md:109:neutral `PromptErrorSurface`/`PromptOperation` model and `prompt_error_text`.
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/migration/ts2rust/V7-composer-input-crates/evidence/2026-03-05-composer-chip-enter-prompt-error.md:165:- `prompt_error_text` is the reusable exact copy mapper. App/session wiring that
+

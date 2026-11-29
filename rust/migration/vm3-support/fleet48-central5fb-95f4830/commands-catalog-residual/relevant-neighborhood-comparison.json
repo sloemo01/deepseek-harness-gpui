@@ -1,0 +1,32 @@
+{
+  "generated_at": "2026-11-29T07:48:51.826954Z",
+  "items": {
+    "rust/apps/web/src/backend.rs": {
+      "needle": "register_unary(&mut dispatcher, \"commands\", \"list\"",
+      "fleet45_one_based_anchor": 5408,
+      "candidate_one_based_anchor": 5836,
+      "window_radius": "-8/+18 lines",
+      "neighborhood_identical": true,
+      "fleet45_window_sha256": "d1e35b96b84ade0d2f0ce54f187b77543aac6e88651ef58d506d51b36fdd87fb",
+      "candidate_window_sha256": "d1e35b96b84ade0d2f0ce54f187b77543aac6e88651ef58d506d51b36fdd87fb"
+    },
+    "rust/apps/dsh/src/desktop_remote.rs": {
+      "needle": "let dispatcher_unary_endpoints = dispatcher.unary_endpoints();",
+      "fleet45_one_based_anchor": 689,
+      "candidate_one_based_anchor": 710,
+      "window_radius": "-8/+18 lines",
+      "neighborhood_identical": true,
+      "fleet45_window_sha256": "81190be8556409baa87cad71b754757dfda8da638e35669fcfcbd4777a6c3f2e",
+      "candidate_window_sha256": "81190be8556409baa87cad71b754757dfda8da638e35669fcfcbd4777a6c3f2e"
+    },
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "needle": "\"commands/list\"",
+      "fleet45_one_based_anchor": 12142,
+      "candidate_one_based_anchor": 12418,
+      "window_radius": "-8/+18 lines",
+      "neighborhood_identical": true,
+      "fleet45_window_sha256": "40cd74876de9447adb022ef2baa6d1ddff86ebe4d2c421f8c9611cf35b27305c",
+      "candidate_window_sha256": "40cd74876de9447adb022ef2baa6d1ddff86ebe4d2c421f8c9611cf35b27305c"
+    }
+  }
+}

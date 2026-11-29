@@ -1,0 +1,101 @@
+  1315	                tool_call_count: facts.map(|facts| facts.tool_call_count),
+  1316	                subagent_count: facts.map(|facts| facts.subagent_count),
+  1317	            })
+  1318	        })
+  1319	        .collect()
+  1320	}
+  1321	
+  1322	#[derive(Clone, Debug, serde::Deserialize)]
+  1323	struct NativeCommandInputDescriptor {
+  1324	    hint: String,
+  1325	    #[serde(default)]
+  1326	    attachments: bool,
+  1327	}
+  1328	
+  1329	#[derive(Clone, Debug, serde::Deserialize)]
+  1330	struct NativeCommandDescriptor {
+  1331	    #[serde(default, rename = "definitionId")]
+  1332	    definition_id: Option<String>,
+  1333	    name: String,
+  1334	    description: String,
+  1335	    input: Option<NativeCommandInputDescriptor>,
+  1336	}
+  1337	
+  1338	/// First-party command identity aliases exactly as `commands/builtin.ts` publishes them.
+  1339	fn native_builtin_command_name(descriptor: &NativeCommandDescriptor) -> Option<&'static str> {
+  1340	    match descriptor.definition_id.as_deref() {
+  1341	        Some("@deepseek-ai/dsh-command-goal") => Some("goal"),
+  1342	        Some("@deepseek-ai/dsh-plan-mode") => Some("plan"),
+  1343	        Some("@deepseek-ai/dsh-command-feedback") => Some("feedback"),
+  1344	        Some("@deepseek-ai/dsh-command-compact") => Some("compact"),
+  1345	        Some("@deepseek-ai/dsh-permission-presets") => Some("permission"),
+  1346	        Some("@deepseek-ai/dsh-session-log-export") => Some("export"),
+  1347	        _ => None,
+  1348	    }
+  1349	}
+  1350	
+  1351	fn native_builtin_token(name: &str, localized: bool) -> Option<&'static str> {
+  1352	    match (name, localized) {
+  1353	        ("goal", false) => Some("goal"),
+  1354	        ("plan", false) => Some("plan"),
+  1355	        ("feedback", false) => Some("feedback"),
+  1356	        ("compact", false) => Some("compact"),
+  1357	        ("permission", false) => Some("permission"),
+  1358	        ("export", false) => Some("export"),
+  1359	        ("goal", true) => Some("目标"),
+  1360	        ("plan", true) => Some("计划"),
+  1361	        ("feedback", true) => Some("反馈"),
+  1362	        ("compact", true) => Some("压缩"),
+  1363	        ("permission", true) => Some("权限"),
+  1364	        ("export", true) => Some("导出"),
+  1365	        _ => None,
+  1366	    }
+  1367	}
+  1368	
+  1369	/// Port of `resolveCommand`: an exact scoped command name wins; English and
+  1370	/// Simplified Chinese first-party aliases then resolve through definitionId.
+  1371	fn resolve_native_command<'a>(
+  1372	    token: &str,
+  1373	    descriptors: &'a [NativeCommandDescriptor],
+  1374	) -> Option<&'a NativeCommandDescriptor> {
+  1375	    if let Some(exact) = descriptors
+  1376	        .iter()
+  1377	        .find(|descriptor| descriptor.name == token)
+  1378	    {
+  1379	        return Some(exact);
+  1380	    }
+  1381	    let builtin = [
+  1382	        "goal",
+  1383	        "plan",
+  1384	        "feedback",
+  1385	        "compact",
+  1386	        "permission",
+  1387	        "export",
+  1388	    ]
+  1389	    .into_iter()
+  1390	    .find(|name| {
+  1391	        native_builtin_token(name, false) == Some(token)
+  1392	            || native_builtin_token(name, true) == Some(token)
+  1393	    })?;
+  1394	    descriptors
+  1395	        .iter()
+  1396	        .find(|descriptor| native_builtin_command_name(descriptor) == Some(builtin))
+  1397	}
+  1398	
+  1399	fn native_command_token_spellings(descriptor: &NativeCommandDescriptor) -> Vec<String> {
+  1400	    let mut spellings = vec![descriptor.name.clone()];
+  1401	    if let Some(name) = native_builtin_command_name(descriptor) {
+  1402	        for localized in [false, true] {
+  1403	            if let Some(token) = native_builtin_token(name, localized) {
+  1404	                if !spellings.iter().any(|known| known == token) {
+  1405	                    spellings.push(token.to_owned());
+  1406	                }
+  1407	            }
+  1408	        }
+  1409	    }
+  1410	    spellings
+  1411	}
+  1412	
+  1413	/// Exact-bytes fallback for hosts whose raw upload route is unavailable.
+  1414	#[derive(Clone)]
+  1415	struct GpuiUploadRemoteFacade {

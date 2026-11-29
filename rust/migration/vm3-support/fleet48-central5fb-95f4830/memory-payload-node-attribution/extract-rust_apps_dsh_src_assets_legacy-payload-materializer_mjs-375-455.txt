@@ -1,0 +1,81 @@
+   375	  }
+   376	  const sourceSrc = path.join(pkg.dir, 'src');
+   377	  if (fs.existsSync(sourceSrc)) {
+   378	    fs.cpSync(sourceSrc, path.join(destination, 'src'), {
+   379	      recursive: true,
+   380	      dereference: false,
+   381	      filter: (source) => !source.includes(`${path.sep}node_modules${path.sep}`),
+   382	    });
+   383	  }
+   384	}
+   385	
+   386	try {
+   387	  fs.writeFileSync(path.join(tmpDir, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
+   388	  const npm = process.env.DSH_NPM_EXECUTABLE || 'npm';
+   389	  const installs = [...externalInstalls.entries()].map(([dep, version]) => `${dep}@${version}`);
+   390	  if (installs.length) {
+   391	    run(npm, ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', ...installs], { cwd: tmpDir });
+   392	  }
+   393	
+   394	  const installedPackages = [];
+   395	  const installedRoot = path.join(tmpDir, 'node_modules');
+   396	  const addInstalledPackage = (dir) => {
+   397	    const file = path.join(dir, 'package.json');
+   398	    if (!fs.existsSync(file)) return;
+   399	    try {
+   400	      const manifest = readJson(file);
+   401	      if (manifest?.name && !workspacePackages.has(manifest.name)) {
+   402	        installedPackages.push({ name: manifest.name, dir, version: manifest.version });
+   403	      }
+   404	    } catch {}
+   405	  };
+   406	  if (fs.existsSync(installedRoot)) {
+   407	    for (const entry of fs.readdirSync(installedRoot, { withFileTypes: true })) {
+   408	      if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
+   409	      const dir = path.join(installedRoot, entry.name);
+   410	      if (entry.name.startsWith('@')) {
+   411	        for (const scoped of fs.readdirSync(dir, { withFileTypes: true })) {
+   412	          if (scoped.isDirectory()) addInstalledPackage(path.join(dir, scoped.name));
+   413	        }
+   414	      } else {
+   415	        addInstalledPackage(dir);
+   416	      }
+   417	    }
+   418	  }
+   419	
+   420	  const compiledFiles = [];
+   421	  for (const file of [...scannedFiles].sort()) {
+   422	    const pkg = packageForFile(file);
+   423	    if (!pkg || !/\.tsx?$/.test(file)) continue;
+   424	    const relative = path.relative(path.join(pkg.dir, 'src'), file);
+   425	    if (relative.startsWith('..')) continue;
+   426	    const outputRelative = relative.replace(/\.tsx?$/, '.js');
+   427	    const output = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+   428	      fileName: file,
+   429	      compilerOptions: {
+   430	        target: ts.ScriptTarget.ES2024,
+   431	        module: ts.ModuleKind.ESNext,
+   432	        moduleResolution: ts.ModuleResolutionKind.Bundler,
+   433	        jsx: ts.JsxEmit.ReactJSX,
+   434	        esModuleInterop: true,
+   435	        verbatimModuleSyntax: false,
+   436	        allowImportingTsExtensions: true,
+   437	        rewriteRelativeImportExtensions: true,
+   438	        sourceMap: false,
+   439	      },
+   440	    }).outputText;
+   441	    for (const target of [
+   442	      path.join(tmpDir, 'node_modules', ...pkg.name.split('/'), 'lib', outputRelative),
+   443	      path.join(tmpDir, 'node_modules', ...pkg.name.split('/'), 'lib/types', outputRelative),
+   444	    ]) {
+   445	      fs.mkdirSync(path.dirname(target), { recursive: true });
+   446	      fs.writeFileSync(target, output);
+   447	      compiledFiles.push(path.relative(tmpDir, target));
+   448	    }
+   449	  }
+   450	
+   451	  const copyAliasedOutput = (pkg, target) => {
+   452	    if (typeof target !== 'string' || !target.startsWith('./lib/') || !/\.(mjs|js)$/.test(target)) return;
+   453	    const relative = target.slice('./lib/'.length).replace(/\.(mjs|js)$/, '.js');
+   454	    const candidates = [relative];
+   455	    if (relative.startsWith('types/')) candidates.push(`${relative.slice('types/'.length)}`);

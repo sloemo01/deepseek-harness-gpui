@@ -1,0 +1,142 @@
+rust/crates/client/ui-core/src/chat/format.rs
+     1	//! Pure display formatting shared by Chat rows, statistics, and navigation.
+     2	
+     3	use crate::locale::Locale;
+     4	use chrono::{Datelike, Local, TimeZone, Timelike};
+     5	
+     6	use crate::chat::locale::{common_t, t_with};
+     7	
+     8	/// Compact token count: 517 / 12.2K / 517K / 1.2M.
+     9	pub fn format_tokens(value: u64, locale: Locale) -> String {
+    10	    fn scaled(candidate: f64) -> String {
+    11	        if candidate >= 100.0 {
+    12	            format!("{}", candidate.round() as u64)
+    13	        } else {
+    14	            let rounded = (candidate * 10.0).round() / 10.0;
+    15	            if rounded.fract() == 0.0 {
+    16	                format!("{}", rounded as u64)
+    17	            } else {
+    18	                format!("{rounded:.1}")
+    19	            }
+    20	        }
+    21	    }
+    22	    if value < 1_000 {
+    23	        value.to_string()
+    24	    } else if value < 1_000_000 {
+    25	        common_t(locale, "number.thousand").replace("{value}", &scaled(value as f64 / 1_000.0))
+    26	    } else {
+    27	        common_t(locale, "number.million").replace("{value}", &scaled(value as f64 / 1_000_000.0))
+    28	    }
+    29	}
+    30	
+    31	/// Exact integer token count with locale-owned digit grouping.
+    32	pub fn format_exact_tokens(value: u64, locale: Locale) -> String {
+    33	    let digits = value.to_string();
+    34	    let mut groups = Vec::new();
+    35	    let bytes = digits.as_bytes();
+    36	    let mut end = bytes.len();
+    37	    while end > 0 {
+    38	        let start = end.saturating_sub(3);
+    39	        groups.push(&digits[start..end]);
+    40	        end = start;
+    41	    }
+    42	    groups.reverse();
+    43	    groups.join(&crate::chat::locale::t(locale, "number.groupSeparator"))
+    44	}
+    45	
+    46	/// Round a cache-read ratio to exact percentage units, with positive ties rounded up.
+    47	fn rounded_percent_units(cache_read_tokens: u64, denominator: u64, decimal_places: u8) -> u64 {
+    48	    let units_per_percent = if decimal_places == 0 { 1 } else { 10 };
+    49	    let scale = units_per_percent * 100;
+    50	    let doubled_scale = scale * 2;
+    51	    let denominator_quotient = denominator / doubled_scale;
+    52	    let denominator_remainder = denominator % doubled_scale;
+    53	    let mut lower = 0;
+    54	    let mut upper = scale;
+    55	    while lower < upper {
+    56	        let candidate = (lower + upper).div_ceil(2);
+    57	        let factor = candidate * 2 - 1;
+    58	        let threshold = factor * denominator_quotient
+    59	            + (factor * denominator_remainder).div_ceil(doubled_scale);
+    60	        if cache_read_tokens >= threshold {
+    61	            lower = candidate;
+    62	        } else {
+    63	            upper = candidate - 1;
+    64	        }
+    65	    }
+    66	    lower
+    67	}
+    68	
+    69	fn display_percent_units(units: u64, decimal_places: u8) -> String {
+    70	    if decimal_places == 0 {
+    71	        return units.to_string();
+    72	    }
+    73	    let whole = units / 10;
+    74	    let tenths = units % 10;
+    75	    if tenths == 0 {
+    76	        whole.to_string()
+    77	    } else {
+    78	        format!("{whole}.{tenths}")
+    79	    }
+    80	}
+    81	
+    82	/// Display-ready cache-hit share without rounding a partial hit to 100%.
+    83	pub fn format_cache_hit_percent(
+    84	    cache_read_tokens: u64,
+    85	    prompt_tokens: u64,
+    86	    decimal_places: u8,
+    87	) -> Option<String> {
+    88	    if prompt_tokens == 0 {
+    89	        return None;
+    90	    }
+    91	    let missed_input_tokens = prompt_tokens.saturating_sub(cache_read_tokens);
+    92	    if missed_input_tokens == 0 {
+    93	        return Some("100".into());
+    94	    }
+    95	    let rounded_units = rounded_percent_units(cache_read_tokens, prompt_tokens, decimal_places);
+    96	    let full_hit_units = if decimal_places == 0 { 100 } else { 1_000 };
+    97	    if rounded_units < full_hit_units {
+    98	        return Some(display_percent_units(rounded_units, decimal_places));
+    99	    }
+   100	
+   101	    let mut distinguishing_places = 1u32;
+   102	    let mut scaled_double_gap = missed_input_tokens.saturating_mul(200);
+   103	    let denominator_tens = prompt_tokens / 10;
+   104	    while scaled_double_gap <= denominator_tens {
+   105	        scaled_double_gap = scaled_double_gap.saturating_mul(10);
+   106	        distinguishing_places += 1;
+   107	    }
+   108	    let denominator_ones = prompt_tokens % 10;
+   109	    let mut rounded_loss = 5u64;
+   110	    for loss in 1..5u64 {
+   111	        let factor = loss * 2 + 1;
+   112	        let threshold = factor * denominator_tens + factor * denominator_ones / 10;
+   113	        if scaled_double_gap <= threshold {
+   114	            rounded_loss = loss;
+   115	            break;
+   116	        }
+   117	    }
+   118	    Some(format!(
+   119	        "99.{}{}",
+   120	        "9".repeat((distinguishing_places - 1) as usize),
+   121	        10 - rounded_loss
+   122	    ))
+   123	}
+   124	
+   125	/// Prepare complete or streaming reasoning for display.
+   126	pub fn reasoning_text(text: &str) -> &str {
+   127	    if !text.starts_with('<') {
+   128	        return text;
+   129	    }
+   130	    const OPENING: &str = "<signature>";
+   131	    if OPENING.starts_with(text) {
+   132	        return "";
+   133	    }
+   134	    if !text.starts_with(OPENING) {
+   135	        return text;
+   136	    }
+   137	    const CLOSING: &str = "</signature>";
+   138	    let Some(end) = text.find(CLOSING) else {
+   139	        return "";
+   140	    };
+

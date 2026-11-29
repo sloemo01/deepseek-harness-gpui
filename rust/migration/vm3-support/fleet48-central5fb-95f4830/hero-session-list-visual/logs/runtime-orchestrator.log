@@ -1,0 +1,5 @@
+orchestrator_wait_started_at=2026-11-29T07:51:26Z
+lock_unavailable_at=2026-11-29T07:51:26Z attempt=1
+lock_owner=lane=memory-base-light
+lock_owner=pid=53200
+lock_owner=acquired=2026-11-29T07:48:45Z

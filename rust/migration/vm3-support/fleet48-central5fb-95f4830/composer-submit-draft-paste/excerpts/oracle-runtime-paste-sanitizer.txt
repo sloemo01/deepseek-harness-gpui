@@ -1,0 +1,7 @@
+    41	/**
+    42	 * Detect-projection and legacy reference placeholders stripped from every
+    43	 * external text entering the document (paste, persisted-draft seed): a chip
+    44	 * is the only legitimate source of U+FFFC in the detect projection, so a
+    45	 * literal one in text would forge chip positions.
+    46	 */
+    47	const REFERENCE_PLACEHOLDER_RE = /[\uE100-\uE11D\uFFFC]/gu

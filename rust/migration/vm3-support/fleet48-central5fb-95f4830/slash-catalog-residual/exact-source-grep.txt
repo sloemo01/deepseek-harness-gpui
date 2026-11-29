@@ -1,0 +1,20 @@
+# exact candidate greps
+## main u144b/popup integration symbols
+## u144b users across rust
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-commands/src/units/mod.rs:1:pub mod u144b;
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-commands/src/units/u144b/decision.rs:421:    use crate::units::u144b::{CommandContribution, CommandDecoration};
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-commands/src/units/u144b/skill_menu.rs:179:    use crate::units::u144b::surface::{HostInput, shipped_host_catalog};
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-commands/src/units/u144b/surface.rs:628:    use crate::units::u144b::{CommandContribution, CommandDecoration, directory::resolve_command};
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:12:use dsh_client_ui_commands::units::u144b::{
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/migration/lanes.json:6782:          "target_scope": "rust/crates/client/ui-commands/src/units/u144b",
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/migration/lanes.json:7562:        "u144b",
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/migration/manifest-50.json:19741:        "u144b",
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/migration/manifest-50.json:19817:          "target_scope": "rust/crates/client/ui-commands/src/units/u144b"
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/migration/manifest.json:22687:      "id": "u144b",
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/migration/manifest.json:22757:          "target_scope": "rust/crates/client/ui-commands/src/units/u144b"
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/migration/shared-support-assignments.json:3708:      "rust/crates/client/ui-commands/src/units/u144b",
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/migration/shared-support-assignments.json:3723:        "target_scope": "rust/crates/client/ui-commands/src/units/u144b",
+## invalidation event names in main
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:3283:                            "event": "plugin-manager/changed",
+## model synthesis in main
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:13393:                    "model" => 12,

@@ -1,0 +1,51 @@
+   120	                  }}
+   121	                >
+   122	                  {crumb.label}
+   123	                </button>
+   124	              </Fragment>
+   125	            ))}
+   126	          </nav>
+   127	        )
+   128	      })}
+   129	      <div
+   130	        ref={viewportRef}
+   131	        className={css.viewport}
+   132	        role="listbox"
+   133	        aria-label={t('suggestions.aria')}
+   134	        aria-activedescendant={highlight !== null ? optionId(highlight.source, highlight.index) : undefined}
+   135	        onScroll={updateOverflowHint}
+   136	      >
+   137	        {state.groups.map(group => (group.status === 'ready' && group.items.length === 0)
+   138	          ? null
+   139	          : (
+   140	            <Fragment key={group.source}>
+   141	              {/* Source names key the dictionary open-endedly: the lookup chain
+   142	                  returns an unknown key verbatim, so an unregistered source
+   143	                  shows its raw name — hence the cast past the typed key union. */}
+   144	              {group.showGroupTitle === false || group.items.some(item => item.section !== undefined)
+   145	                ? null
+   146	                : <div className={css.groupTitle} role="presentation" data-source={group.source}>{t(group.source as MenuKey)}</div>}
+   147	              {group.status === 'pending' && group.items.length === 0
+   148	                ? (
+   149	                  <div role="status" aria-label={t('loading')} data-source={group.source}>
+   150	                    <div className={css.skeletonRow}><span className={css.skeletonBar} style={{ width: '32%' }} /></div>
+   151	                    <div className={css.skeletonRow}><span className={css.skeletonBar} style={{ width: '48%' }} /></div>
+   152	                  </div>
+   153	                )
+   154	                : group.items.map((item, index) => {
+   155	                  const active = highlight !== null && highlight.source === group.source && highlight.index === index
+   156	                  return (
+   157	                    <Fragment key={optionId(group.source, index)}>
+   158	                      {item.section !== undefined && item.section !== group.items[index - 1]?.section
+   159	                        ? <div className={css.sectionTitle} role="presentation">{item.section}</div>
+   160	                        : null}
+   161	                      <button
+   162	                        id={optionId(group.source, index)}
+   163	                        type="button"
+   164	                        role="option"
+   165	                        aria-selected={active}
+   166	                        className={clsx(css.item, active && css.active)}
+   167	                        // mousedown, not click: the textarea keeps focus (combobox
+   168	                        // pattern) — preventing default stops the focus steal, and the
+   169	                        // pick runs before any blur-driven teardown.
+   170	                        onMouseDown={(ev) => {

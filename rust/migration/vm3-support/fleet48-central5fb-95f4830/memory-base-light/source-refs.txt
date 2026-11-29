@@ -1,0 +1,15 @@
+Memory target exact-candidate refs:
+- rust/migration/validation/memory-rss-harness/src/lib.rs:17-18 — DEFAULT_TOTAL_RSS_BUDGET_MIB=150.0; DEFAULT_QUIESCENT_GROWTH_BUDGET_MIB=16.0
+- rust/migration/validation/README.md:32-35 — real dsh-gpui/dsh, whole process tree ps RSS, base/light-use enforcement
+Candidate Node/legacy-compatibility refs:
+- rust/apps/dsh/src/runtime_boot.rs:447-455 — DSH_NODE_EXECUTABLE or PATH `node` spawns legacy payload materializer
+- rust/apps/dsh/src/runtime_boot.rs:1018-1027 — Node compatibility bridge configured with experimental loader
+- rust/apps/dsh/src/runtime_boot.rs:1085-1123 — legacy payload materialized and overlaid before Node bridge construction
+- rust/apps/dsh/src/runtime_boot.rs:1237-1244 — only metadata worker is retired; retained JS activations remain logged
+- rust/apps/dsh/src/assets/legacy-payload-materializer.mjs:136-145 — PATH npm installs TypeScript when missing
+- rust/apps/dsh/src/assets/legacy-payload-materializer.mjs:388-392 — PATH npm installs external runtime dependencies
+TypeScript/React oracle refs:
+- /Users/devin/repos/deepseek-harness/apps/desktop/README.md:110 — Desktop carries independent Python, Node.js and pnpm distributions
+- /Users/devin/repos/deepseek-harness/apps/desktop/README.md:116 — private runtime/bin is not added to Host PATH
+- /Users/devin/repos/deepseek-harness/apps/desktop/README.md:125 — application must run without system Node.js or pnpm installation
+- /Users/devin/repos/deepseek-harness/apps/desktop/README.md:127 — Desktop exclusively owns desktop executable package state

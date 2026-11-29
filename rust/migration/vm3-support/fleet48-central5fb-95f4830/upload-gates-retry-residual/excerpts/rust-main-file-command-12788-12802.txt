@@ -1,0 +1,15 @@
+12788	        &mut self,
+12789	        command: NativeCommandDescriptor,
+12790	        hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+12791	        cx: &mut Context<Self>,
+12792	    ) {
+12793	        if command.name == "file" {
+12794	            self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+12795	            self.pick_composer_files(cx);
+12796	        } else if command.input.is_some() {
+12797	            let shown = if matches!(
+12798	                command.name.as_str(),
+12799	                "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+12800	            ) {
+12801	                cx.t("command", &format!("token.{}", command.name))
+12802	                    .to_string()

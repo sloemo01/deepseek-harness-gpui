@@ -1,0 +1,13 @@
+12188	        });
+12189	    }
+12190	
+12191	    fn refresh_composer_access(&mut self) {
+12192	        let access = self.remote_access_state.global("fileUploads/upload").get();
+12193	        self.composer_upload_denied = !access;
+12194	    }
+12195	
+12196	    fn ensure_composer_file_lifecycle(&mut self, cx: &mut Context<Self>) {
+12197	        let (client, session_id) = {
+12198	            let runtime = self.runtime.read(cx);
+12199	            match (&runtime.session_client, &runtime.active_session_id) {
+12200	                (Some(client), Some(session_id)) => {

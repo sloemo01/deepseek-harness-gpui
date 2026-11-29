@@ -1,0 +1,101 @@
+{
+  "generated_at": "2026-11-29T07:46:52.743042+00:00",
+  "oracle_repo": "/Users/devin/repos/deepseek-harness",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "files": {
+    "InputBar.tsx": {
+      "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+      "sha256": "15c941869aa1cf9cf0a98033174514f6de0d05b3c8835c0ad91975e7afd09e4a",
+      "lines": 606
+    },
+    "service.ts": {
+      "path": "packages/client/ui-conversation/src/client/service.ts",
+      "sha256": "b29e4bd4cfc078913595674680645fc1c41f30007dd81fa1d203437b92525123",
+      "lines": 653
+    },
+    "apply.ts": {
+      "path": "packages/client/ui-conversation/src/client/apply.ts",
+      "sha256": "c6f348c9f78d5d0e786b29c43b591617e7c69625358c679aa6a5ba4462ffe96d",
+      "lines": 594
+    },
+    "file-upload-index.ts": {
+      "path": "packages/client/file-upload/src/index.ts",
+      "sha256": "11b62acb7be56ac85969c1c35f1f7701a4c4460233ede739fd03fa68ea6d3920",
+      "lines": 342
+    },
+    "file-upload-http-route.ts": {
+      "path": "packages/client/file-upload/src/http-route.ts",
+      "sha256": "5388b212f564936918779e7ac67026c720eaf4c8d5d56841535aae6e34da316f",
+      "lines": 86
+    }
+  },
+  "needles": {
+    "InputBar.tsx": {
+      "useAccess('session/prompt')": [
+        63
+      ],
+      "useAccess('session/cancel')": [
+        64
+      ],
+      "useAccess('fileUploads/upload')": [
+        65
+      ],
+      "if (uploadDenied || locked || machineBusy || (subagent !== null && !continuable)": [
+        248
+      ],
+      "const canAcceptDrop": [
+        277
+      ]
+    },
+    "service.ts": {
+      "one or more files have not finished uploading": [
+        255,
+        497
+      ],
+      "this.fileUploadOperations.get(attachment.id)?.controller !== controller": [
+        395,
+        408,
+        414,
+        430
+      ],
+      "onRetire": [
+        17,
+        297,
+        600
+      ],
+      "Promise.allSettled": [
+        197
+      ]
+    },
+    "apply.ts": {
+      "const ordinary = subagent === null": [],
+      "uploadImages: ordinary": [],
+      "uploadImages": []
+    },
+    "file-upload-index.ts": {
+      "SessionKey": [],
+      "subagent/attachment-invalid": [
+        286
+      ],
+      "1024 * 1024": []
+    },
+    "file-upload-http-route.ts": {
+      "POST": [
+        24,
+        25
+      ],
+      "415": [
+        29
+      ],
+      "sessionId": [
+        32,
+        33,
+        34,
+        39
+      ],
+      "no-store": [
+        69
+      ]
+    }
+  }
+}

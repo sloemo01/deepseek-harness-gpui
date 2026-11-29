@@ -1,0 +1,27 @@
+# exact object excerpt: rust/crates/client/ui-model-selection/src/units/u142b/mod.rs + ui-prelude/icons.rs
+# candidate 95f4830e7a686e3877023d3e25579d64674e42f2
+
+## lines 1634-1645
+1634: }
+1635: 
+1636: /// Icon artwork keys used by this surface (`ui-primitives` product-icon keys).
+1637: pub mod model_select_icons {
+1638:     /// Trigger and `/model` command glyph (`IconDataOutlineRegular`).
+1639:     pub const DATA_OUTLINE: &str = "data-outline/regular";
+1640:     /// Collapsed trigger chevron (`IconChevronDownOutlineRegular`).
+1641:     pub const CHEVRON_DOWN_OUTLINE: &str = "chevron-down-outline/regular";
+1642:     /// Root-cell drill chevron (`IconChevronRightOutlineRegular`).
+1643:     pub const CHEVRON_RIGHT_OUTLINE: &str = "chevron-right-outline/regular";
+1644:     /// Selected row check (`IconCheckOutlineRegular`).
+1645:     pub const CHECK_OUTLINE: &str = "check-outline/regular";
+
+## lines 3758-3765
+3758: # ui-prelude/icons.rs
+3759: //! Product icon artwork (`ui-primitives/src/icons/artwork.ts`) as native SVG elements.
+3760: 
+3761: use gpui::{App, Hsla, IntoElement, RenderOnce, SharedString, Styled, Window, px, svg};
+3762: 
+3763: pub use crate::generated::icons::{FISH_LOGO_SVG, FISH_LOGO_VIEWBOX, ICON_ARTWORK};
+3764: use crate::theme::ActiveTheme;
+3765: 
+

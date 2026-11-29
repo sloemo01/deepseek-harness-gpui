@@ -1,0 +1,152 @@
+{
+  "candidate_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "baseline_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "file_comparisons": [
+    {
+      "path": "rust/apps/web/src/command_handlers.rs",
+      "fleet45_sha256": "4d25ba7bc26d9af7b05727adc392515af2ac8456e03ac1d7ae900df76378cc79",
+      "candidate_sha256": "4d25ba7bc26d9af7b05727adc392515af2ac8456e03ac1d7ae900df76378cc79",
+      "byte_identical": true,
+      "candidate_lines": 828
+    },
+    {
+      "path": "rust/crates/compaction/command-compact/src/units/u037a/mod.rs",
+      "fleet45_sha256": "a7d651bb4400e78fb6bbe8e9d756beab2d91be5484498a9d930e119e837be081",
+      "candidate_sha256": "a7d651bb4400e78fb6bbe8e9d756beab2d91be5484498a9d930e119e837be081",
+      "byte_identical": true,
+      "candidate_lines": 816
+    },
+    {
+      "path": "rust/crates/feedback/command-feedback/src/units/u004c/mod.rs",
+      "fleet45_sha256": "a30c6f5f1d39b185fcab8906b963ab3975aae3b732cf72527b33d6a7786e9327",
+      "candidate_sha256": "a30c6f5f1d39b185fcab8906b963ab3975aae3b732cf72527b33d6a7786e9327",
+      "byte_identical": true,
+      "candidate_lines": 108
+    },
+    {
+      "path": "rust/crates/api/session-controller/src/units/u003/session.rs",
+      "fleet45_sha256": "a9d696a36492a613500a46d8525491cab3e5e1fffda7c385d776c8eaea966914",
+      "candidate_sha256": "a9d696a36492a613500a46d8525491cab3e5e1fffda7c385d776c8eaea966914",
+      "byte_identical": true,
+      "candidate_lines": 1781
+    },
+    {
+      "path": "rust/crates/client/ui-commands/src/units/u144b/surface.rs",
+      "fleet45_sha256": "837696be726eabc404e9b2659fc94c6df85161e0ac1bfde4684bd9fcc012e984",
+      "candidate_sha256": "6dd29e9973eed676a0e8c4fb438ea05d9afe805ef6efae755745b7a08878951d",
+      "byte_identical": false,
+      "candidate_lines": 1307
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "fleet45_sha256": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f",
+      "candidate_sha256": "d3dd61462e35d85162fa2db4ebca49076944e0277cbe59c5c5d6fce56d81ccd1",
+      "byte_identical": false,
+      "candidate_lines": 23210
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop.rs",
+      "fleet45_sha256": "b11df95275f9c5c3a1934f458ba5c68f64c88436061351df56ef6fc618c84684",
+      "candidate_sha256": "46b03d99183c0787957fa67ef4000f5dad170eaef7881ba23eba8c02e8bd68c4",
+      "byte_identical": false,
+      "candidate_lines": 431
+    },
+    {
+      "path": "rust/apps/web/src/backend.rs",
+      "fleet45_sha256": "bea8ce734a03250f99bf9beefcdb594a44bef7ab15066b5989d279fdde7d5800",
+      "candidate_sha256": "0a92f41ed39492dab3ff0af9a26eb676fbf938556e19657cdc1df8e0d18500f9",
+      "byte_identical": false,
+      "candidate_lines": 10112
+    },
+    {
+      "path": "rust/crates/session-query/session-log-export/src/units/u030b/archive.rs",
+      "fleet45_sha256": "2112e2ae99ab12cf45fa13148391ca487c2b82dd488e2f1483472830cb90f10f",
+      "candidate_sha256": "2112e2ae99ab12cf45fa13148391ca487c2b82dd488e2f1483472830cb90f10f",
+      "byte_identical": true,
+      "candidate_lines": 324
+    },
+    {
+      "path": "rust/crates/session-query/session-log-export/src/units/u030b/routes.rs",
+      "fleet45_sha256": "5775d523476f6f9e6d2adbb46f94381ca7559d5b3b2a28eee5882e63a20bae66",
+      "candidate_sha256": "5775d523476f6f9e6d2adbb46f94381ca7559d5b3b2a28eee5882e63a20bae66",
+      "byte_identical": true,
+      "candidate_lines": 63
+    },
+    {
+      "path": "rust/crates/session-query/session-log-export/src/units/u030b/client.rs",
+      "fleet45_sha256": "3df43e114b40877e054839bb4d8325acc213546f2fcc6ee92657db0495eed5cf",
+      "candidate_sha256": "3df43e114b40877e054839bb4d8325acc213546f2fcc6ee92657db0495eed5cf",
+      "byte_identical": true,
+      "candidate_lines": 122
+    }
+  ],
+  "relevant_block_comparisons": [
+    {
+      "name": "admit_outcome",
+      "path": "rust/crates/client/ui-commands/src/units/u144b/surface.rs",
+      "fleet45_sha256": "bd46f6a092b2311e61fcb40d26cf17f23804304f485072a5ab9db9eb77ab5e9b",
+      "candidate_sha256": "bd46f6a092b2311e61fcb40d26cf17f23804304f485072a5ab9db9eb77ab5e9b",
+      "byte_identical": true,
+      "candidate_start_line": 607
+    },
+    {
+      "name": "execute_command_line",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "fleet45_sha256": "39aebbf358dc7bb96a8cb8aa21318dab93d93d36b41dc98fec7601fc9dcae5e1",
+      "candidate_sha256": "39aebbf358dc7bb96a8cb8aa21318dab93d93d36b41dc98fec7601fc9dcae5e1",
+      "byte_identical": true,
+      "candidate_start_line": 12696
+    },
+    {
+      "name": "pick_command_candidate",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "fleet45_sha256": "e7cb72f9d85bf8a7d1ade0e4384b26aca24b46c65a077daedc37da2377263d3c",
+      "candidate_sha256": "e7cb72f9d85bf8a7d1ade0e4384b26aca24b46c65a077daedc37da2377263d3c",
+      "byte_identical": true,
+      "candidate_start_line": 12787
+    },
+    {
+      "name": "execute_claimed_command",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "fleet45_sha256": "279e1f06dcf8f3a2be9a5187cca949988a2137098e355d0fa1fcadac6f62e0cf",
+      "candidate_sha256": "279e1f06dcf8f3a2be9a5187cca949988a2137098e355d0fa1fcadac6f62e0cf",
+      "byte_identical": true,
+      "candidate_start_line": 12559
+    },
+    {
+      "name": "session-download-log menu block",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "fleet45_sha256": "2115a50802d75c17f8c06a3e5bac47dd2f8f5b5a4227b382b39b95b640b11f79",
+      "candidate_sha256": "2115a50802d75c17f8c06a3e5bac47dd2f8f5b5a4227b382b39b95b640b11f79",
+      "byte_identical": true,
+      "candidate_start_line": 20494
+    }
+  ],
+  "command_handler_facts": {
+    "compact_registered_line": 769,
+    "invoke_impl_line": 596,
+    "export_arm_line": 602,
+    "feedback_arm_line": 714,
+    "fallback_line": 739,
+    "has_compact_arm": false,
+    "feedback_hardcoded_anonymous_line": 722,
+    "feedback_append_kind_line": 730,
+    "feedback_source_seq_line": 734
+  },
+  "gpui_facts": {
+    "execute_command_line_line": 12696,
+    "execute_command_line_discards_ok_false": true,
+    "claimed_execute_maps_none_line": 12648,
+    "bare_no_input_detached_call_line": 5055,
+    "menu_no_input_detached_call_line": 12810,
+    "download_fixed_json_line": 20499,
+    "download_write_line": 20501,
+    "has_command_executed_listener": false,
+    "has_session_export_route_use": false
+  },
+  "desktop_facts": {
+    "desktop_admission_line": 166,
+    "webserver_attach_line": 253,
+    "uses_host_authentication_desktop": false
+  }
+}

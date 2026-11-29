@@ -1,0 +1,57 @@
+# exact object excerpt: rust/apps/dsh-gpui/src/model_picker.rs
+# candidate 95f4830e7a686e3877023d3e25579d64674e42f2
+
+## lines 641-692
+641:         let trigger_icon = icon(trigger.icon).size(16.0);
+642:         let mut trigger_body = div()
+643:             .flex()
+644:             .h(px(28.0))
+645:             .max_w(px(360.0))
+646:             .min_w_0()
+647:             .items_center()
+648:             .gap(px(4.0))
+649:             .pl(px(8.0))
+650:             .pr(px(4.0))
+651:             .rounded(px(radius::SM))
+652:             .text_size(px(13.0))
+653:             .line_height(px(20.0))
+654:             .text_color(if trigger.disabled {
+655:                 p.alias_label_dimmed
+656:             } else {
+657:                 p.alias_label_secondary
+658:             })
+659:             .child(trigger_icon)
+660:             .child(
+661:                 div()
+662:                     .min_w_0()
+663:                     .overflow_hidden()
+664:                     .whitespace_nowrap()
+665:                     .child(trigger.model_label.clone()),
+666:             );
+667:         if let Some(effort) = &trigger.effort_label {
+668:             trigger_body = trigger_body.child(
+669:                 div()
+670:                     .min_w_0()
+671:                     .overflow_hidden()
+672:                     .whitespace_nowrap()
+673:                     .text_color(p.alias_label_caption)
+674:                     .child(effort.clone()),
+675:             );
+676:         }
+677:         trigger_body = trigger_body.child(if trigger.busy {
+678:             state_dot(
+679:                 StateDotState::Ongoing,
+680:                 Some(14.0),
+681:                 StateDotAppearance::Step,
+682:                 false,
+683:                 "model-trigger-busy",
+684:                 cx,
+685:             )
+686:         } else {
+687:             icon("chevron-down-outline")
+688:                 .size(14.0)
+689:                 .color(p.alias_label_caption)
+690:                 .into_any_element()
+691:         });
+692: 
+

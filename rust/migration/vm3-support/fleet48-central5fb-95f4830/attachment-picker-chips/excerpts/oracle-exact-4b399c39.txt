@@ -1,0 +1,611 @@
+### packages/client/ui-conversation/src/client/apply.ts
+   295	      return () => { stopShortcut.set([]); dispose() }
+   296	    }, 'ui-conversation: fixed stop reference')
+   297	  })
+   298	
+   299	  const inputHub = new InputHub(ctx, t)
+   300	  const composerBlocks = new ComposerBlockRegistry()
+   301	
+   302	  ctx.inject(['commandUi'], (scope) => {
+   303	    const commands = scope.get('commandUi') as FileCommandRegistry
+   304	    scope.effect(() => commands.register({
+   305	      name: 'file',
+   306	      label: () => t('input.file'),
+   307	      icon: IconPaperclipOutlineRegular,
+   308	      available: session => inputHub.canPickFiles(session.sessionId),
+   309	      ui: { kind: 'action', run: (session) => { inputHub.pickFiles(session.sessionId) } },
+   310	    }), 'ui-conversation: File action')
+   311	  })
+   312	
+   313	  // Conversation assembly and input share the Session binding lifecycle. The
+   314	  // source roster is installed before any consuming Slot entry.
+   315	  ctx.uiSession.provide({
+   500	          const { phase } = shell.snapshot
+   501	          if (phase === 'adjudicating' || phase === 'submitting' || phase === 'sending') {
+   502	            return t('attachment.dropBlocked')
+   503	          }
+   504	          const uploads: File[] = []
+   505	          const references: ReferenceInsert[] = []
+   506	          for (const file of files) {
+   507	            const directory = directories.has(file)
+   508	            if (bridge === undefined && directory) return t('attachment.directoryDesktopOnly')
+   509	            const path = bridge?.pathFor(file) ?? ''
+   510	            if (directory && path === '') return t('attachment.pathUnavailable')
+   511	            if (path === '' || (!directory && isImageMediaType(file.type))) {
+   512	              uploads.push(file)
+   513	              continue
+   514	            }
+   515	            // The dropped path stays absolute, so the sent text names the same file after the Session's directory moves.
+   516	            // A completed directory chip needs closed quotes; the directory grammar keeps them open for drill.
+   517	            const mention = formatFileMention({ path: directory ? `${path}/` : path, kind: 'file' }, false)
+   518	            if (mention === undefined) return t('attachment.pathUnsupported')
+   519	            const label = workspaceTitleOf(path) || file.name
+   520	            references.push({
+   521	              source: 'reference', ref: mention, label: directory ? `${label}/` : label,
+   522	              appearance: directory ? 'folder' : 'file', clipboardText: mention,
+   523	            })
+   524	          }
+   525	          try {
+   526	            // The Host stages uploads for ordinary Sessions only; a subagent continuation's images travel inline.
+   527	            const ordinary = sessions.binding(sessionId)?.session.getSnapshot().subagent === null
+   528	            const drafts = conversation.createDrafts(sessionId, uploads, ordinary)
+   529	            if (!shell.addFiles(references, drafts.map(draft => draft.id))) {
+   530	              conversation.releaseDraftAttachments(drafts)
+   531	              return t('attachment.dropBlocked')
+   532	            }
+   533	            return null
+   534	          } catch (error: unknown) {
+   535	            if (error instanceof UnsupportedImageMediaTypeError) return t('image.unsupportedType')
+### packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
+    55	}: InputBarProps) {
+    56	  const input = useInput(s => s)
+    57	  const notice = useNotices(s => s)
+    58	  const busyEnter = useBusyEnter(s => s)
+    59	  const stopKeys = useStopShortcut(keys => keys)
+    60	  // A page whose access snapshot excludes prompting, stopping, or uploading to this Session is offered
+    61	  // no Send, no Stop, or no file intake rather than a disabled control. `useAccess` is undefined only
+    62	  // without a Session, where the bar is an inert placeholder with no keyboard, stop, or file intake.
+    63	  const promptDenied = useAccess('session/prompt') === false
+    64	  const cancelDenied = useAccess('session/cancel') === false
+    65	  const uploadDenied = useAccess('fileUploads/upload') === false
+    66	  const stopAction = cancelDenied ? undefined : stop
+    67	  void useLexicon // hook seat stays bound by the inject compartment; text-ref decoration rides the shell's editor transforms
+    68	  const commandMenuOpen = useMenuLauncher(source => source === 'command')
+    69	  const [activity, setActivity] = useState(false)
+    70	  useEffect(() => { setActivity(false) }, [sessionId])
+    71	  const promptError = useSession(s => s.promptError) ?? null
+    72	  const running = useSession(s => s.running) ?? false
+    73	  const retryableFailure = useProjection('conversationContinuation') ?? undefined
+    74	  const pendingHumanInput = useProjection('inbox', inbox =>
+    75	    inbox?.['next-step'].some(message =>
+    76	      typeof message === 'object' && message !== null && 'source' in message
+    77	      && typeof message.source === 'object' && message.source !== null && 'kind' in message.source
+    78	      && message.source.kind === 'user') ?? false)
+    79	  const historyOpen = useSession(s => s.openState === 'open') ?? false
+    80	  const submissionPending = useSession(s => s.pendingSubmissions.length > 0) ?? false
+    81	  const subagent = useSession(s => s.subagent) ?? null
+    82	  const removed = useSession(s => s.removed) ?? false
+    83	  // Plan mode swaps the composer placeholder (the projection is the folded
+    84	  // host value; owner-prop placeholders — hero, session-unavailable — win).
+    85	  const planActive = useProjection('plan', plan => plan !== undefined && (plan.pending ? !plan.active : plan.active))
+    86	  // Absent (undefined: no frame yet) and cleared (null) both mean no goal.
+    87	  const hasGoal = useProjection('goal', goal => goal != null)
+    88	  // Session-maybe: the machine faces are absent together while no session is
+    89	  // current; the bar renders the same DOM inert instead of a parallel tree.
+    90	  const live = input !== undefined && keyboard !== undefined && inputActions !== undefined
+    91	  const draft = input?.draft ?? ''
+    92	  const editor = keyboard?.editor ?? null
+    93	  const attachments = useMemo(
+    94	    () => input === undefined || resolveDraftAttachments === undefined ? [] : resolveDraftAttachments(input.attachmentIds),
+    95	    [resolveDraftAttachments, input?.attachmentIds],
+    96	  )
+    97	  const empty = draft.trim() === '' && attachments.length === 0
+    98	  const uploads = useFileUploads(snapshot => snapshot)
+    99	  // Send waits for every picked file and every uploading image: uploading and
+   100	  // failed drafts both hold the gate (a failed upload is retried or removed,
+   101	  // never silently dropped). An image draft without an upload sends inline.
+   102	  const uploadsPending = attachments.some(attachment => attachment.kind === 'file'
+   103	    ? uploads[attachment.id]?.status !== 'ready'
+   104	    : uploads[attachment.id] !== undefined && uploads[attachment.id]?.status !== 'ready')
+   105	  // Transient error banner (machine notices, image-intake rejections, and
+   106	  // prompt failures): the seq keys the Toast so an identical repeated message
+   107	  // restarts the hold-then-fade cycle instead of reusing the faded one.
+   108	  const [toast, setToast] = useState<{ seq: number; text: string } | null>(null)
+   109	  const toastSeq = useRef(0)
+   110	  const showToast = useCallback((text: string) => {
+   240	
+   241	  // Intake pre-check: an addition that would break a projected image limit is
+   242	  // refused as a whole batch, announced immediately, and never enters the
+   243	  // rail. Only the image subset is limit-checked: generic files carry no
+   244	  // client-side size or count limit and upload as soon as they are picked.
+   245	  // The host enforces the same image limits at submit for callers that bypass
+   246	  // this composer.
+   247	  const intakeFiles = useCallback((files: readonly File[], directories?: ReadonlySet<File>): void => {
+   248	    if (uploadDenied || locked || machineBusy || (subagent !== null && !continuable)
+   249	      || addFiles === undefined || files.length === 0) return
+   250	    const rejected = ((): string | null => {
+   251	      // Child prompts support images, but not generic file receipts or the
+   252	      // Desktop path-reference fallback. Refuse mixed batches before intake.
+   253	      if (continuable && files.some(file => directories?.has(file) || !isImageMediaType(file.type))) {
+   254	        return t('image.unsupportedType')
+   255	      }
+   256	      if (imageLimits !== undefined) {
+   257	        const mediaTypes = imageLimits.mediaTypes as readonly string[]
+   258	        const images = files.filter(file => mediaTypes.includes(file.type))
+   259	        const imageAttachments = attachments.filter(attachment => attachment.kind === 'image')
+   260	        if (imageAttachments.length + images.length > imageLimits.maxImagesPerMessage) {
+   261	          return t('image.tooMany', { count: imageLimits.maxImagesPerMessage })
+   262	        }
+   263	        if (images.some(file => file.size > imageLimits.maxImageBytes)) {
+   264	          return t('image.fileTooLarge', { size: imageSizeText(imageLimits.maxImageBytes) })
+   265	        }
+   266	        const total = imageAttachments.reduce((sum, attachment) => sum + attachment.file.size, 0)
+   267	          + images.reduce((sum, file) => sum + file.size, 0)
+   268	        if (total > imageLimits.maxMessageImageBytes) {
+   269	          return t('image.totalTooLarge', { size: imageSizeText(imageLimits.maxMessageImageBytes) })
+   270	        }
+   271	      }
+   272	      return addFiles(files, directories)
+   273	    })()
+   274	    if (rejected !== null) showToast(rejected)
+   275	  }, [uploadDenied, locked, machineBusy, subagent, continuable, addFiles, attachments, imageLimits, showToast, t])
+   276	
+   277	  const canAcceptDrop = !uploadDenied && (subagent === null || continuable) && !locked && !machineBusy && addFiles !== undefined
+   278	
+   279	  const fileInputRef = useRef<HTMLInputElement | null>(null)
+   280	  const onPickFiles = (e: ChangeEvent<HTMLInputElement>): void => {
+   281	    const picked = e.target.files === null ? [] : [...e.target.files]
+   282	    // Reset so picking the same file again re-fires the change event.
+   283	    e.target.value = ''
+   284	    if (picked.length > 0) intakeFiles(picked)
+   285	  }
+   515	                disabled={locked || toggleCommandMenu === undefined}
+   516	                onMouseDown={keepFocus}
+   517	                onClick={onToggleCommandMenu}
+   518	              >
+   519	                <IconPlusOutlineMedium size={14} />
+   520	              </button>
+   521	            </Tooltip>
+   522	            <input
+   523	              ref={fileInputRef}
+   524	              type="file"
+   525	              multiple
+   526	              disabled={!canAcceptDrop || subagent !== null}
+   527	              hidden
+   528	              onChange={onPickFiles}
+   529	            />
+   530	            <div className={css.modes}>
+   531	              {sessionId === undefined ? null : renderSlot('conversation.input.permission', { locked })}
+   532	              {sessionId === undefined ? null : renderSlot('conversation.input.plan', { locked })}
+   533	            </div>
+   534	            {input === undefined || sessionId === undefined
+   535	              ? null
+### packages/client/ui-conversation/src/client/service.ts
+   235	   * @param signal - optional cancellation for the complete Host admission.
+   236	   * @param accept - called inside the Session's acceptance, before the echo renders, so the composer settles with it.
+   237	   * @returns the Host admission outcome; local attachment preparation failures reject.
+   238	   */
+   239	  async sendSession(
+   240	    session: SessionFace,
+   241	    text: string,
+   242	    attachmentIds: readonly DraftAttachmentId[],
+   243	    mode: InputSubmitMode,
+   244	    signal?: AbortSignal,
+   245	    accept?: () => void,
+   246	  ): Promise<SubmitOutcome> {
+   247	    const attachments = this.resolveDraftAttachments(attachmentIds)
+   248	    if (attachments.length !== attachmentIds.length) {
+   249	      throw new Error('conversation.sendSession: one or more draft attachments are no longer available')
+   250	    }
+   251	    const uploads = this.fileUploads.getSnapshot()
+   252	    const uploadFor = (attachment: ComposerAttachment): Extract<DraftFileUpload, { status: 'ready' }> => {
+   253	      const upload = uploads[attachment.id]
+   254	      if (upload === undefined || upload.status !== 'ready') {
+   255	        throw new Error('conversation.sendSession: one or more files have not finished uploading')
+   256	      }
+   257	      return upload
+   258	    }
+   259	    // A file draft's upload always stores a file; only image drafts store an image.
+   260	    const storedFileOf = (attachment: ComposerFileAttachment): FileAttachmentRef =>
+   261	      (uploadFor(attachment) as Extract<DraftFileUpload, { readonly file: FileAttachmentRef }>).file
+   262	    // An image draft without an upload, such as a subagent continuation's, sends its bytes inline.
+   263	    const imageReceipts = new Map(attachments.flatMap(attachment => attachment.kind === 'image'
+   264	      && uploads[attachment.id] !== undefined ? [[attachment.id, uploadFor(attachment).receiptId] as const] : []))
+   265	    const pendingAttachments = attachments.map(attachment => attachment.kind === 'image'
+   266	      ? {
+   267	        type: 'image' as const,
+   268	        value: {
+   269	          previewUrl: attachment.previewUrl,
+   270	          ...(attachment.file.name === '' ? {} : { name: attachment.file.name }),
+   271	          ...(attachment.width === undefined ? {} : { width: attachment.width }),
+   272	          ...(attachment.height === undefined ? {} : { height: attachment.height }),
+   273	        },
+   274	      }
+   275	      : { type: 'file' as const, value: storedFileOf(attachment) })
+   276	    const serializeAttachments = (): Promise<Parameters<SessionFace['prompt']>[0]> => Promise.all(
+   277	      attachments.map(async (attachment) => {
+   278	        if (attachment.kind === 'file') return { type: 'file' as const, receiptId: uploadFor(attachment).receiptId }
+   279	        const receiptId = imageReceipts.get(attachment.id)
+   280	        return receiptId === undefined
+   281	          ? { type: 'image' as const, ...await this.encodeImage(attachment.file) }
+   282	          : { type: 'file' as const, receiptId }
+   283	      }),
+   284	    )
+   285	    // The composer owns the attachments until the Host accepts the prompt.
+   286	    const ownership = { accepted: false, retiredUnobserved: false }
+   287	    const acceptance = Promise.withResolvers<undefined>()
+   288	    const submission = session.beginSubmission({
+   289	      mode,
+   290	      text,
+   291	      attachments: pendingAttachments,
+   292	      onAccept: () => {
+   293	        ownership.accepted = true
+   294	        accept?.()
+   295	        acceptance.resolve(undefined)
+   296	      },
+   297	      onRetire: (settlement) => {
+   298	        if (settlement.reason === 'observed') this.settleSubmittedAttachments(session.sessionId, attachments, settlement)
+   299	        else if (ownership.accepted) this.releaseDraftAttachments(attachments)
+   300	        else ownership.retiredUnobserved = true
+   301	      },
+   302	    })
+   303	    let content: Parameters<SessionFace['prompt']>[0]
+   304	    try {
+   305	      await nextPaint()
+   306	      const uploaded = await serializeAttachments()
+   307	      content = [...uploaded, ...(text === '' ? [] : [{ type: 'text' as const, text }])]
+   308	    } catch (error) {
+   309	      submission.abandon()
+   310	      throw error
+   311	    }
+   312	    // An Inbox row can show the acceptance before the receipt; a receipt that fails afterwards changes
+   313	    // nothing here because the Host already holds the message.
+   314	    const result = await Promise.race([session.prompt(content, mode, signal, submission.requestId), acceptance.promise])
+   315	    if (result !== undefined && !result.ok) return { kind: 'error' }
+   316	    ownership.accepted = true
+   317	    // An accepted prompt whose echo already retired unobserved, as when its queue entry was removed.
+   318	    if (ownership.retiredUnobserved) this.releaseDraftAttachments(attachments)
+   319	    return { kind: 'success' }
+   320	  }
+   375	      const attachment = this.draftAttachments.get(id)
+   376	      if (attachment === undefined) continue
+   377	      if (attachment.kind === 'image' && !uploadImages) this.dropUpload(id)
+   378	      else this.beginFileUpload(sessionId, attachment)
+   379	    }
+   380	  }
+   381	
+   382	  private beginFileUpload(sessionId: SessionId, attachment: ComposerAttachment): void {
+   383	    this.fileUploadOperations.get(attachment.id)?.controller.abort()
+   384	    const controller = new AbortController()
+   385	    this.fileUploads.update((draft) => {
+   386	      draft[attachment.id] = { status: 'uploading', loaded: 0 }
+   387	    })
+   388	    let settle!: () => void
+   389	    const done = new Promise<void>((resolve) => { settle = resolve })
+   390	    this.fileUploadOperations.set(attachment.id, { controller, done })
+   391	    this.pendingFileUploads.add(done)
+   392	    void done.then(() => { this.pendingFileUploads.delete(done) })
+   393	    const name = attachment.file.name === '' ? undefined : attachment.file.name
+   394	    const onProgress = (progress: { readonly loaded: number; readonly total?: number }): void => {
+   395	      if (this.fileUploadOperations.get(attachment.id)?.controller !== controller) return
+   396	      this.fileUploads.update((draft) => {
+   397	        if (!(attachment.id in draft)) return
+   398	        draft[attachment.id] = {
+   399	          status: 'uploading',
+   400	          loaded: progress.loaded,
+   401	          ...(progress.total === undefined ? {} : { total: progress.total }),
+   402	        }
+   403	      })
+   404	    }
+   405	    const run = async (): Promise<void> => {
+   406	      try {
+   407	        if (controller.signal.aborted
+   408	          || this.fileUploadOperations.get(attachment.id)?.controller !== controller) return
+   409	        const result = attachment.kind === 'image'
+   410	          ? await this.ctx.fileUpload.uploadImage(
+   411	            sessionId, attachment.file, imageMediaType(attachment.file.type), name, controller.signal, onProgress,
+   412	          )
+   413	          : await this.ctx.fileUpload.upload(sessionId, attachment.file, name, controller.signal, onProgress)
+   414	        if (this.fileUploadOperations.get(attachment.id)?.controller !== controller) return
+   415	        this.fileUploads.update((draft) => {
+   416	          if (!(attachment.id in draft)) return
+   417	          if (result.ok) {
+   418	            draft[attachment.id] = 'file' in result.value
+   419	              ? { status: 'ready', receiptId: result.value.receiptId, file: result.value.file }
+   420	              : { status: 'ready', receiptId: result.value.receiptId }
+   585	    const sessions = this.ctx.get('sessions')
+   586	    if (sessions === undefined) throw new Error('conversation: sessions service unavailable')
+   587	    return sessions
+   588	  }
+   589	
+   590	  /**
+   591	   * Settle one submission's draft attachments when its echo is observed: each
+   592	   * file is released, and each image leaves the registry, handing its preview
+   593	   * URL to the durable image cache (seeded under the admitted reference so the
+   594	   * transcript node renders immediately while the cache reads canonical
+   595	   * bytes) or revoking it when the cache already holds that reference.
+   596	   */
+   597	  private settleSubmittedAttachments(
+   598	    sessionId: SessionId,
+   599	    attachments: readonly ComposerAttachment[],
+   600	    retirement: Extract<PendingSubmissionRetirement, { readonly reason: 'observed' }>,
+   601	  ): void {
+   602	    const uiConversation = this.ctx.get('uiConversation')
+   603	    let observedIndex = 0
+   604	    for (const attachment of attachments) {
+   605	      const live = this.draftAttachments.get(attachment.id)
+   606	      const ref = retirement.attachments[observedIndex++]
+   607	      if (live === undefined) continue
+   608	      if (attachment.kind === 'file') {
+   609	        this.releaseDraftAttachment(attachment.id)
+   610	        continue
+   611	      }
+   612	      this.draftAttachments.delete(attachment.id)
+   613	      this.forgetUpload(attachment.id)
+   614	      if (ref !== undefined && 'mediaType' in ref
+   615	        && uiConversation?.seedImageUrl(sessionId, ref, attachment.previewUrl) === true) continue
+   616	      revokePreview(attachment.previewUrl)
+   617	    }
+   618	  }
+   619	
+   620	  /** Canonical base64 wire form of one browser image file. */
+### packages/client/ui-attachment/src/client/ComposerAttachments.tsx
+    60	        />
+    61	      )}
+    62	      {railItems.length > 0 && (
+    63	        <div className={css.rail}>
+    64	          <AttachmentRail
+    65	            items={railItems}
+    66	            labels={attachmentRailLabels(t)}
+    67	            renderItem={(item) => {
+    68	              const attachment = item.attachment
+    69	              if (attachment.kind === 'file') {
+    70	                const upload = uploads[attachment.id]
+    71	                return (
+    72	                  <FileCard
+    73	                    name={attachment.file.name || t('file.label')}
+    74	                    bytes={attachment.file.size}
+    75	                    state={upload === undefined || upload.status === 'uploading'
+    76	                      ? 'uploading'
+    77	                      : upload.status === 'ready' ? 'ready' : 'error'}
+    78	                    {...upload?.status === 'uploading' && upload.total !== undefined && upload.total > 0
+    79	                      ? { progress: upload.loaded / upload.total }
+    80	                      : {}}
+    81	                    labels={fileCardLabels(t, attachment.file.name)}
+    82	                    onRemove={() => { onRemoveAttachment(attachment.id) }}
+    83	                    onRetry={() => { onRetryFile(attachment.id) }}
+    84	                  />
+    85	                )
+    86	              }
+    87	              // An uploading image shows its progress; a failed upload turns the thumbnail into its retry
+    88	              // control, except one the Host refused, which explains why and leaves removal as the way out.
+    89	              // The refusal is the only explanation of its warning, so a tap or click also pins it.
+    90	              const upload = uploads[attachment.id]
+    91	              const name = attachment.file.name || t('image.pending')
+    92	              const refusal = upload?.status === 'error' && upload.reason !== undefined
+    93	                ? uploadFailureText(upload.reason)
+    94	                : undefined
+    95	              return (
+    96	                <div className={css.imageItem}>
+    97	                  {refusal !== undefined
+    98	                    ? (
+    99	                      <Tooltip label={refusal} side="top" delayMs={300} portal openOnClick>
+   100	                        <button
+   101	                          type="button"
+   102	                          className={`${css.thumbnail} ${css.thumbnailFailed} ${css.thumbnailRefused}`}
+   103	                          aria-label={refusal}
+   104	                        >
+   105	                          <img src={attachment.previewUrl} alt="" />
+   106	                          <span className={css.failureGlyph} aria-hidden><IconWarningOutlineRegular size={16} /></span>
+   107	                        </button>
+   108	                      </Tooltip>
+   109	                    )
+   110	                    : upload?.status === 'error'
+   111	                      ? (
+   112	                        <Tooltip label={t('file.uploadFailed')} side="top" delayMs={300} portal>
+   113	                          <button
+   114	                            type="button"
+   115	                            className={`${css.thumbnail} ${css.thumbnailFailed}`}
+   116	                            aria-label={t('file.retry', { name })}
+   117	                            onClick={() => { onRetryFile(attachment.id) }}
+   118	                          >
+   119	                            <img src={attachment.previewUrl} alt="" />
+   120	                            <span className={css.failureGlyph} aria-hidden><IconRefreshOutlineRegular size={16} /></span>
+   121	                          </button>
+   122	                        </Tooltip>
+   123	                      )
+   124	                      : (
+   125	                        <button
+   126	                          type="button"
+   127	                          className={css.thumbnail}
+   128	                          title={t('image.openOriginal')}
+   129	                          aria-busy={upload?.status === 'uploading'}
+   130	                          onClick={() => { setPreview(attachment) }}
+   131	                        >
+   132	                          <img src={attachment.previewUrl} alt={name} />
+   133	                        </button>
+   134	                      )}
+   135	                  {upload?.status === 'uploading' && (
+   136	                    <span className={css.progressTrack} aria-hidden>
+   137	                      <span
+   138	                        className={css.progressBar}
+   139	                        style={upload.total === undefined || upload.total <= 0
+   140	                          ? undefined
+   141	                          : { width: `${String(Math.min(1, upload.loaded / upload.total) * 100)}%` }}
+   142	                      />
+   143	                    </span>
+   144	                  )}
+   145	                  <button
+   146	                    type="button"
+   147	                    className={css.remove}
+   148	                    aria-label={t('image.remove', { name })}
+   149	                    onClick={() => { onRemoveAttachment(attachment.id) }}
+   150	                  >
+### packages/client/ui-primitives/src/ImageLightbox.tsx
+     1	import type { HTMLAttributes } from 'react'
+     2	import { useEffect, useRef } from 'react'
+     3	import { createPortal } from 'react-dom'
+     4	import { IconCloseOutlineRegular } from './icons/index.tsx'
+     5	import { menuPopupSelector } from './useModalLayer.ts'
+     6	import css from './ImageLightbox.module.css'
+     7	
+     8	/** Lightbox strings the owner resolves from its own locale namespace. */
+     9	export interface ImageLightboxLabels {
+    10	  /** Accessible name of the preview dialog. */
+    11	  dialog: string
+    12	  /** Accessible label of the close control. */
+    13	  close: string
+    14	}
+    15	
+    16	/**
+    17	 * Document-level original-image preview opened by clicking a thumbnail.
+    18	 * Closes on Escape, backdrop press, or the close control, and restores focus
+    19	 * to the opener on unmount. Rendered through a body portal: an opener inside
+    20	 * a transformed or filtered ancestor would otherwise trap the fixed backdrop
+    21	 * in that ancestor's box instead of covering the viewport.
+    22	 *
+    23	 * @param props.src - the original image URL.
+    24	 * @param props.alt - the image's alt text.
+    25	 * @param props.labels - dialog and close-control strings.
+    26	 * @param props.contextMenuProps - optional original-image gesture bindings.
+    27	 * @param props.onClose - dismiss callback owned by the opener.
+    28	 * @returns the modal preview dialog.
+    29	 */
+    30	export function ImageLightbox({ src, alt, labels, onClose, contextMenuProps }: {
+    31	  src: string
+    32	  alt: string
+    33	  labels: ImageLightboxLabels
+    34	  onClose: () => void
+    35	  contextMenuProps?: Pick<HTMLAttributes<HTMLElement>, 'onContextMenu' | 'onKeyDown' | 'tabIndex'> | undefined
+    36	}) {
+    37	  const closeRef = useRef<HTMLButtonElement | null>(null)
+    38	  const restoreRef = useRef<HTMLElement | null>(null)
+    39	
+    40	  useEffect(() => {
+    41	    restoreRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    42	    closeRef.current?.focus()
+    43	    const onKeyDown = (event: globalThis.KeyboardEvent): void => {
+    44	      // A portaled image menu owns Escape and Tab until it returns focus.
+    45	      if (event.defaultPrevented || document.activeElement?.closest(menuPopupSelector)) return
+    46	      if (event.key === 'Escape') { event.stopPropagation(); onClose() }
+    47	      if (event.key === 'Tab') { event.preventDefault(); closeRef.current?.focus() }
+    48	    }
+    49	    window.addEventListener('keydown', onKeyDown, true)
+    50	    return () => {
+    51	      window.removeEventListener('keydown', onKeyDown, true)
+    52	      restoreRef.current?.focus()
+    53	    }
+    54	  }, [onClose])
+    55	
+    56	  return createPortal(
+    57	    <div
+    58	      className={css.backdrop}
+    59	      role="dialog"
+    60	      aria-modal="true"
+    61	      aria-label={labels.dialog}
+    62	    >
+    63	      <div className={css.stage}>
+    64	        <div className={css.mask} aria-hidden="true" onMouseDown={onClose} />
+    65	        <img className={css.image} src={src} alt={alt} {...contextMenuProps} />
+    66	        <button ref={closeRef} type="button" className={css.close} aria-label={labels.close} onClick={onClose}>
+    67	          <IconCloseOutlineRegular size={16} />
+    68	        </button>
+    69	      </div>
+    70	    </div>,
+    71	    document.body,
+    72	  )
+    73	}
+### packages/client/ui-session/src/client/index.ts
+   148	  interface SessionStandardProps {
+   149	    /** Current Session lifecycle and control state. */
+   150	    useSession: SessionSnapshotSelector
+   151	    /** Current Session identity. */
+   152	    sessionId: SessionId
+   153	    /** Host-computed projection values addressed by projection key. */
+   154	    useProjection: UseProjection
+   155	    /** Whether the current Peer may call `action` on this Session resource. */
+   156	    useAccess: (action: RemoteEndpoint) => boolean
+   157	  }
+   158	
+   159	  interface SessionMaybeStandardProps {
+   160	    /** Current Session state, absent while no Session is selected. */
+   625	    },
+   626	    keyedHooks: {
+   627	      sessionRetainInfo: key => ctx.sessions.retainInfo(key as SessionId),
+   628	      sessionAccess: (sessionId, action) => action === undefined
+   629	        ? undefined
+   630	        : ctx.remoteAccess.source('session', sessionId, action),
+   631	    },
+   632	  } satisfies RootStandardSourceContribution)
+   633	  ctx.slots.installScope('session', service.adapter)
+   634	  service.provide({
+   635	    keyedHooks: ['access'],
+   636	    resolve: binding => ({
+   637	      keyedHooks: { access: action => ctx.remoteAccess.source('session', binding.sessionId, action) },
+   638	    }),
+   639	  })
+   640	}
+### packages/client/ui-conversation/src/client/input/editor/view-binding.ts
+   100	}
+   101	
+   102	/**
+   103	 * Bind this view's file dialog through the existing keyboard face.
+   104	 * @param keyboard - the Session-owned composer operations.
+   105	 * @param gate - live intake availability retained by InputBar.
+   106	 * @param fileInputRef - the view's native file input.
+   107	 * @returns the picker unbind disposer.
+   108	 */
+   109	export function installDraftFilePicker(
+   110	  keyboard: ComposerKeyboard,
+   111	  gate: MutableRefObject<Pick<DraftViewGate, 'canAcceptDrop'>>,
+   112	  fileInputRef: RefObject<HTMLInputElement>,
+   113	): () => void {
+   114	  return keyboard.bindFilePicker({
+   115	    available: () => gate.current.canAcceptDrop && fileInputRef.current !== null && !fileInputRef.current.disabled,
+   116	    open: () => { fileInputRef.current?.click() },
+   117	  })
+   118	}
+   119	
+   120	/**
+   121	 * Bind editor gestures to the view's live guards and Session operations.
+   122	 * @param editor - the borrowed Session-owned editor.
+   123	 * @param keyboard - the existing composer keyboard operations.
+   124	 * @param gate - live view values read by the installed handlers.
+   125	 * @returns the keymap disposer.
+### packages/client/ui-commands/src/client/service.ts
+   230	    for (const c of list) {
+   231	      seen.add(c.name)
+   232	      rows.push({
+   233	        name: c.name,
+   234	        ...(builtinRowFace(c, this.t) ?? { description: c.description }),
+   235	        ...(c.input !== undefined ? { hint: c.input.hint } : {}),
+   236	      })
+   237	    }
+   238	    for (const contribution of this.live.contributions.values()) {
+   239	      if (!contribution.available(session)) continue
+   240	      if (seen.has(contribution.name)) {
+   241	        throw new Error(`ui-commands: contribution /${contribution.name} collides with a host command`)
+   242	      }
+   243	      rows.push({
+   244	        name: contribution.name,
+   245	        ...(contribution.label === undefined ? {} : { label: contribution.label() }),
+   246	        ...(contribution.description === undefined ? {} : { description: contribution.description() }),
+   247	        ...(contribution.icon === undefined ? {} : { icon: contribution.icon }),
+   248	      })
+   249	    }
+   250	    const visible = rows.filter(c => req.position === 'leading' || c.hint === undefined)
+   251	    return req.query === '' ? sectionRows(visible, this.t) : new TextSearchIndex(visible, row => ({ fuzzy: [row.name, row.label] })).search(req.query)
+   252	  }
+   253	
+   254	  /** Decision table, menu column: contribution/decorated-host → popup or action; host input → claim; host bare → detached execute. */
+   255	  private dispatch(pick: InputTriggerPick): PickOutcome {
+   256	    const name = pick.candidate.name
+   257	    const contribution = this.live.contributions.get(name)
+   258	    if (contribution !== undefined && contribution.available(pick.session)) {
+   259	      this.invoke(name, contribution.ui, pick.session, { via: 'menu', span: pick.span })
+   260	      return 'handled'
+   261	    }
+   262	    const desc = this.directory.resolve(pick.session.sessionId, name)
+   263	    if (desc === undefined) return undefined // snapshot swapped between menu and pick → miss
+   264	    // A decoration replaces the HOST row's bare invocation with its popup or
+   265	    // action; it decorates only a resolvable host command (checked above),

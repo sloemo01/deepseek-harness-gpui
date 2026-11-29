@@ -1,0 +1,16 @@
+  350	            )
+  351	            .into());
+  352	        };
+  353	        let attachments = self.attachments.clone();
+  354	        let name = request.name;
+  355	        let signal = request.signal;
+  356	        let limit = limits.max_image_bytes.min(limits.max_message_image_bytes);
+  357	        let staged = self
+  358	            .store(&agent, async move {
+  359	                let data = read_at_most(request.data, limit, signal.clone()).await?;
+  360	                if let Some(signal) = &signal {
+  361	                    signal.throw_if_aborted()?;
+  362	                }
+  363	                let refs = attachments
+  364	                    .save_images(vec![SaveImageAttachment {
+  365	                        data: data.clone(),

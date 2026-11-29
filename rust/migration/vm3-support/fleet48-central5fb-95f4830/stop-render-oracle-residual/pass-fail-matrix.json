@@ -1,0 +1,58 @@
+[
+  {
+    "check": "Exact square stop SVG rect x3/y3/w10/h10/rx3 in both stop seats",
+    "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:558-560,577-579",
+    "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1203,1217; rust/crates/ui-prelude/src/generated/icons.rs:337-341,785-789",
+    "result": "FAIL",
+    "fleet45_overlap": "residual; input_bar.rs and icons.rs blobs byte-identical to fleet45 central028 candidate"
+  },
+  {
+    "check": "primaryStops derivation",
+    "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:376",
+    "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:179",
+    "result": "PASS",
+    "fleet45_overlap": "still passing"
+  },
+  {
+    "check": "interruptible independent-stop derivation",
+    "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:383",
+    "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:196-197",
+    "result": "PASS",
+    "fleet45_overlap": "still passing"
+  },
+  {
+    "check": "Stop/Send hidden when session access excludes cancel/prompt",
+    "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:63-65,548,564; packages/client/ui-conversation/README.md:103; packages/client/ui-conversation/tests/input-bar.client.spec.tsx:1419-1445",
+    "candidate_ref": "rust/apps/dsh-gpui/src/main.rs:12191-12194,19198-19200; rust/crates/api/remote-access/src/units/u009a/mod.rs:556-561; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:241-245,1194",
+    "result": "FAIL",
+    "fleet45_overlap": "residual; main.rs changed elsewhere but relevant access wiring/hardcoded facts are unchanged"
+  },
+  {
+    "check": "primaryDisabled stop availability",
+    "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:66,381-382; packages/client/ui-conversation/src/client/apply.ts:469-480,559",
+    "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:191-195,1198",
+    "result": "PASS-WITH-CAVEAT",
+    "fleet45_overlap": "same caveat as fleet45: expression is observably equivalent in Session-backed states; hardwired access facts are the defect"
+  },
+  {
+    "check": "Stop tooltip renders stopKeys keycaps and joined tooltip name",
+    "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:59,549,565; packages/client/ui-conversation/src/client/apply.ts:286-295; packages/client/ui-primitives/src/Tooltip.tsx:217-224; packages/client/ui-conversation/tests/input-bar.client.spec.tsx:1161-1178",
+    "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:576-591,744-794",
+    "result": "FAIL",
+    "fleet45_overlap": "residual; input_bar.rs blob byte-identical"
+  },
+  {
+    "check": "Native button aria/keyboard semantics: focusable, Enter/Space activation, aria-label/aria-busy",
+    "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:550-556,566-574; packages/client/ui-conversation/tests/input-bar.client.spec.tsx:822-828,1163-1174",
+    "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:744-794,1194-1264",
+    "result": "FAIL",
+    "fleet45_overlap": "residual; input_bar.rs blob byte-identical"
+  },
+  {
+    "check": "Mouse-down editor-focus preservation and click-to-Stop event",
+    "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:328,555,572-574",
+    "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:725-732,1204-1212,1255-1263",
+    "result": "PASS",
+    "fleet45_overlap": "still passing"
+  }
+]

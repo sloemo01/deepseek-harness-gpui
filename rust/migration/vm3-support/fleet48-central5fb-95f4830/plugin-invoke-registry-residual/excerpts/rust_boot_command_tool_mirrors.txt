@@ -1,0 +1,56 @@
+--- candidate rust/crates/boot/app-boot/src/units/u093a/factories.rs lines 1198-1252
+ 1198	            service: SystemPrompt::new(),
+ 1199	            config,
+ 1200	        }))
+ 1201	    }
+ 1202	}
+ 1203	
+ 1204	struct ToolsPlugin {
+ 1205	    registry: Arc<ToolRegistry>,
+ 1206	}
+ 1207	
+ 1208	#[async_trait]
+ 1209	impl Plugin for ToolsPlugin {
+ 1210	    fn name(&self) -> &'static str {
+ 1211	        "tools"
+ 1212	    }
+ 1213	
+ 1214	    async fn apply(&self, ctx: &Context) -> Result<()> {
+ 1215	        ctx.provide("tools", self.registry.clone())?;
+ 1216	        // Captured legacy-JS tool registrations commit into this exact native
+ 1217	        // registry, just as the oracle's `ctx.tools.register` commits inside
+ 1218	        // plugin apply. The mirror owns no per-invocation state after settlement.
+ 1219	        let mirror: Arc<dyn dsh_cordis::js_bridge::JsToolMirror> =
+ 1220	            dsh_core_tools::units::u022a::js_mirror::ToolRegistryMirror::new(
+ 1221	                (*self.registry).clone(),
+ 1222	            );
+ 1223	        ctx.provide(
+ 1224	            dsh_cordis::js_bridge::JS_TOOL_MIRROR_SERVICE_KEY,
+ 1225	            Arc::new(dsh_cordis::js_bridge::JsToolMirrorService(mirror)),
+ 1226	        )?;
+ 1227	        Ok(())
+ 1228	    }
+ 1229	}
+ 1230	
+ 1231	struct CommandsPlugin {
+ 1232	    runtime: Arc<CommandRuntime>,
+ 1233	}
+ 1234	
+ 1235	#[async_trait]
+ 1236	impl Plugin for CommandsPlugin {
+ 1237	    fn name(&self) -> &'static str {
+ 1238	        "commands"
+ 1239	    }
+ 1240	
+ 1241	    async fn apply(&self, ctx: &Context) -> Result<()> {
+ 1242	        ctx.provide("commands", self.runtime.clone())?;
+ 1243	        let mirror: Arc<dyn dsh_cordis::js_bridge::JsCommandMirror> =
+ 1244	            CommandRuntimeMirror::new(self.runtime.clone());
+ 1245	        ctx.provide(
+ 1246	            dsh_cordis::js_bridge::JS_COMMAND_MIRROR_SERVICE_KEY,
+ 1247	            Arc::new(dsh_cordis::js_bridge::JsCommandMirrorService(mirror)),
+ 1248	        )?;
+ 1249	        Ok(())
+ 1250	    }
+ 1251	}
+ 1252	

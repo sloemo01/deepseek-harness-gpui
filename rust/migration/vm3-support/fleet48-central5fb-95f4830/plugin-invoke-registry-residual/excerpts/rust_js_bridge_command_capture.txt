@@ -1,0 +1,163 @@
+--- candidate rust/crates/cordis/src/js_bridge/mod.rs lines 68-95
+   68	    -> Result<(), String>;
+   69	}
+   70	
+   71	/// Native mirror sink for captured JS human-command registrations.
+   72	///
+   73	/// Implemented by the canonical commands runtime owner; the cordis crate keeps
+   74	/// the object-safe seam dependency-free exactly like [`JsToolMirror`].
+   75	pub trait JsCommandMirror: Send + Sync {
+   76	    /// Mirror one captured registration into the native command registry. The
+   77	    /// implementation retains registration ownership for the native runtime
+   78	    /// lifetime and dispatches executions back through `bridge`.
+   79	    fn mirror_command(
+   80	        &self,
+   81	        capture: &JsCommandCapture,
+   82	        bridge: Arc<dyn JsBridge>,
+   83	    ) -> Result<(), String>;
+   84	}
+   85	
+   86	/// Sized service wrapper publishing one [`JsCommandMirror`] on a native
+   87	/// [`crate::Context`] (trait objects cannot be provided directly).
+   88	pub struct JsCommandMirrorService(pub Arc<dyn JsCommandMirror>);
+   89	
+   90	/// Canonical Cordis service key under which the native commands composition
+   91	/// mounts its [`JsCommandMirror`].
+   92	pub const JS_COMMAND_MIRROR_SERVICE_KEY: &str = "cordis.jsCommandMirror";
+   93	
+   94	/// One approval question projected back out of the isolated JavaScript worker.
+   95	///
+--- candidate rust/crates/cordis/src/js_bridge/mod.rs lines 432-475
+  432	}
+  433	
+  434	/// One human-command registration captured from a JS plugin's
+  435	/// `ctx.commands.register` call.
+  436	///
+  437	/// The handler closure stays live inside the bridge backend under
+  438	/// `callback_id`; the metadata crossing here is the exact immutable discovery
+  439	/// projection the oracle registry validates before committing the registration.
+  440	#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+  441	#[serde(rename_all = "camelCase")]
+  442	pub struct JsCommandCapture {
+  443	    pub callback_id: String,
+  444	    #[serde(default)]
+  445	    pub definition_id: Option<String>,
+  446	    pub name: String,
+  447	    pub description: String,
+  448	    #[serde(default)]
+  449	    pub input: Option<Value>,
+  450	    #[serde(default)]
+  451	    pub record_input: Option<bool>,
+  452	}
+  453	
+  454	/// Serializable invocation facts passed to one captured command handler.
+  455	///
+  456	/// The oracle invocation carries the exact live Agent, its admitted attachment
+  457	/// blocks, and an AbortSignal. Live session authority remains native; the
+  458	/// worker receives the identity/header projection plugins read, while the
+  459	/// signal crosses as the invocation correlation id used by `abort_invocation`.
+  460	#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+  461	#[serde(rename_all = "camelCase")]
+  462	pub struct JsCommandInvocationFacts {
+  463	    pub command_id: String,
+  464	    pub raw_input: String,
+  465	    #[serde(default)]
+  466	    pub attachments: Value,
+  467	    #[serde(default)]
+  468	    pub agent: Value,
+  469	}
+  470	
+  471	/// One system-prompt section captured from a JS plugin's
+  472	/// `ctx.systemPrompt.section` call. The `text` callback stays inside the
+  473	/// bridge backend under `callback_id` when the section text is dynamic.
+  474	#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+  475	#[serde(rename_all = "camelCase")]
+--- candidate rust/crates/cordis/src/js_bridge/mod.rs lines 795-820
+  795	    pub declared_inject: Vec<String>,
+  796	    pub provided_services: BTreeMap<String, Value>,
+  797	    pub effect_count: usize,
+  798	    pub logs: Vec<JsLogRecord>,
+  799	    #[serde(default)]
+  800	    pub tool_captures: Vec<JsToolCapture>,
+  801	    #[serde(default)]
+  802	    pub command_captures: Vec<JsCommandCapture>,
+  803	    #[serde(default)]
+  804	    pub prompt_section_captures: Vec<JsPromptSectionCapture>,
+  805	    #[serde(default)]
+  806	    pub web_route_captures: Vec<JsWebRouteCapture>,
+  807	    #[serde(default)]
+  808	    pub web_index_tap_captures: Vec<JsWebIndexTapCapture>,
+  809	    #[serde(default)]
+  810	    pub llm_adapter_captures: Vec<JsLlmAdapterCapture>,
+  811	    #[serde(default)]
+  812	    pub llm_directory_captures: Vec<JsLlmDirectoryCapture>,
+  813	    #[serde(default)]
+  814	    pub web_upgrade_captures: Vec<JsWebUpgradeCapture>,
+  815	}
+  816	
+  817	/// Outcome of disposing one JS plugin activation.
+  818	#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+  819	pub struct JsDisposeReport {
+  820	    pub disposed_effects: usize,
+--- candidate rust/crates/cordis/src/js_bridge/mod.rs lines 887-907
+  887	    /// Invoke one captured command handler inside the bridge backend.
+  888	    ///
+  889	    /// The native commands runtime owns parsing, attachment admission, and
+  890	    /// lifecycle logging. This operation is only the oracle handler callback;
+  891	    /// its return value is the oracle `CommandResult` JSON object.
+  892	    async fn invoke_command(
+  893	        &self,
+  894	        callback_id: &str,
+  895	        invocation_id: &str,
+  896	        facts: JsCommandInvocationFacts,
+  897	    ) -> Result<Value, JsBridgeError> {
+  898	        let _ = (callback_id, invocation_id, facts);
+  899	        Err(JsBridgeError::BridgeUnavailable {
+  900	            operation: "invoke_command",
+  901	            reason: format!(
+  902	                "{} backend does not capture command callbacks",
+  903	                self.backend_name()
+  904	            ),
+  905	        })
+  906	    }
+  907	
+--- candidate rust/crates/cordis/src/js_bridge/mod.rs lines 1430-1468
+ 1430	                mirror
+ 1431	                    .0
+ 1432	                    .mirror_tool(capture, facade.bridge().clone())
+ 1433	                    .map_err(anyhow::Error::msg)?;
+ 1434	            }
+ 1435	        }
+ 1436	        if !activation.command_captures.is_empty()
+ 1437	            && let Some(mirror) =
+ 1438	                ctx.get_str::<JsCommandMirrorService>(JS_COMMAND_MIRROR_SERVICE_KEY)
+ 1439	        {
+ 1440	            for capture in &activation.command_captures {
+ 1441	                mirror
+ 1442	                    .0
+ 1443	                    .mirror_command(capture, facade.bridge().clone())
+ 1444	                    .map_err(anyhow::Error::msg)?;
+ 1445	            }
+ 1446	        }
+ 1447	        if let Some(mirror) =
+ 1448	            ctx.get_str::<JsWebRouteMirrorService>(JS_WEB_ROUTE_MIRROR_SERVICE_KEY)
+ 1449	        {
+ 1450	            // Dynamic oracle registrations do not all occur inside activation:
+ 1451	            // deferred inject callbacks and later service-binding events can
+ 1452	            // register routes after the activation frame serializes. Arm the
+ 1453	            // bridge-side topology sink before any post-activation worker frame
+ 1454	            // can arrive; initial captures below remain atomic with activation.
+ 1455	            facade
+ 1456	                .bridge()
+ 1457	                .set_web_route_mirror(mirror.0.clone(), facade.bridge().clone());
+ 1458	            for capture in &activation.web_route_captures {
+ 1459	                mirror
+ 1460	                    .0
+ 1461	                    .mirror_route(capture, facade.bridge().clone())
+ 1462	                    .map_err(anyhow::Error::msg)?;
+ 1463	            }
+ 1464	            for capture in &activation.web_index_tap_captures {
+ 1465	                mirror
+ 1466	                    .0
+ 1467	                    .mirror_index_tap(capture, facade.bridge().clone())
+ 1468	                    .map_err(anyhow::Error::msg)?;

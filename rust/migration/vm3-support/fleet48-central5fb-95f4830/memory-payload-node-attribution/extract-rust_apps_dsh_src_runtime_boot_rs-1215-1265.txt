@@ -1,0 +1,51 @@
+  1215	    ensure!(
+  1216	        unadmitted_legacy.is_empty(),
+  1217	        "first-party production rows resolved through Node without an explicit compatibility admission: {}",
+  1218	        unadmitted_legacy.join(", ")
+  1219	    );
+  1220	    if let (Some(approval), Some(agents)) = (
+  1221	        booted.runtime.get::<ApprovalService>("approval"),
+  1222	        booted.runtime.get::<LiveAgentRegistry>("agents"),
+  1223	    ) {
+  1224	        node_bridge.set_approval_handler(Some(Arc::new(JsApprovalBridgeHandler::new(
+  1225	            approval,
+  1226	            (*agents).clone(),
+  1227	        ))));
+  1228	    }
+  1229	    if let (Some(agents), Some(subagents)) = (
+  1230	        booted.runtime.get::<LiveAgentRegistry>("agents"),
+  1231	        booted
+  1232	            .runtime
+  1233	            .get::<NativeSubagentService>("subagents.runtime"),
+  1234	    ) {
+  1235	        install_agent_plane_bridge(&node_bridge, (*agents).clone(), subagents);
+  1236	    }
+  1237	    // Inspection and `!!js` evaluation are stateless. Retire their worker
+  1238	    // immediately after the composition pass so inactive-row module graphs do
+  1239	    // not remain resident beside genuinely live activations.
+  1240	    node_bridge.retire_metadata_worker().await;
+  1241	    let retained_js = node_bridge.retained_activations().await;
+  1242	    tracing::info!(
+  1243	        retained_js_activations = retained_js.len(),
+  1244	        "profile boot: compatibility worker residency settled"
+  1245	    );
+  1246	    if std::env::var_os("DSH_REPORT_JS_RESIDENCY").is_some() {
+  1247	        for activation in &retained_js {
+  1248	            tracing::info!(
+  1249	                plugin_id = %activation.plugin_id,
+  1250	                specifier = %activation.specifier,
+  1251	                activation_id = %activation.activation_id,
+  1252	                "compatibility worker retained activation"
+  1253	            );
+  1254	        }
+  1255	    }
+  1256	    warnings.extend(
+  1257	        booted
+  1258	            .warnings
+  1259	            .iter()
+  1260	            .map(|warning| format!("{}: {}", warning.id, warning.message)),
+  1261	    );
+  1262	    let boot_diff = app_boot::boot_diff(&inventory, &booted.activations);
+  1263	    Ok(RuntimeBoot {
+  1264	        booted,
+  1265	        warnings,

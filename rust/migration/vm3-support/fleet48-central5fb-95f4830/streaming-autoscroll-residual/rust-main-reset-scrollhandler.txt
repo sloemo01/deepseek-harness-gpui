@@ -1,0 +1,43 @@
+ 19956	                    0,
+ 19957	                    Row::Notice {
+ 19958	                        seq: 0,
+ 19959	                        text: chat_t(chat_locale, "chat.loadingHistory"),
+ 19960	                    },
+ 19961	                );
+ 19962	            }
+ 19963	            if session_running || running_turn_start_ms.is_some() {
+ 19964	                transcript_rows.push(Row::RunningStatus {
+ 19965	                    start_time_ms: running_turn_start_ms,
+ 19966	                    now_ms: chrono::Utc::now().timestamp_millis(),
+ 19967	                    holding: !session_running && running_turn_start_ms.is_some(),
+ 19968	                });
+ 19969	            }
+ 19970	            retain_rows_tail_within(
+ 19971	                &mut transcript_rows,
+ 19972	                self.transcript_limits.max_items,
+ 19973	                self.transcript_limits.max_bytes,
+ 19974	            );
+ 19975	            let transcript_session_key_for_skills = compaction_session
+ 19976	                .as_ref()
+ 19977	                .map(|session| session.as_str().to_owned())
+ 19978	                .unwrap_or_else(|| "offline".to_owned());
+ 19979	            let mut active_skill_keys = BTreeSet::new();
+ 19980	            let mut skill_row_entities = Vec::with_capacity(transcript_rows.len());
+ 19981	            for row in &transcript_rows {
+ 19982	                let mut item = None;
+ 19983	                if let Row::Tool {
+ 19984	                    call_id,
+ 19985	                    name,
+ 19986	                    depth,
+ 19987	                    ..
+ 19988	                } = row
+ 19989	                {
+ 19990	                    if name == "skill" {
+ 19991	                        if let Some(call) = skill_call_from_tool_row(row) {
+ 19992	                            let key = format!("{transcript_session_key_for_skills}:{call_id}");
+ 19993	                            active_skill_keys.insert(key.clone());
+ 19994	                            let entity = if let Some(existing) = self.skill_rows.get(&key).cloned()
+ 19995	                            {
+ 19996	                                let _ = existing.update(cx, |skill_row, cx| {
+ 19997	                                    skill_row.update(&call, None, cx);
+ 19998	                                });

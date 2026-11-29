@@ -1,0 +1,7 @@
+utc=2026-11-29T07:47:14Z
+8294dee292fa0578279caace3dfc3ca32d2c30cd87c34f406c63872b3214260d  /Users/devin/dsh-fleet48-runtime/dsh
+3badb930e7f08847752624f4c18cf145c6b66ebcb6b93257a557f3762c90c8f7  /Users/devin/dsh-fleet48-runtime/dsh-gpui
+/Users/devin/dsh-fleet48-runtime/dsh size=61717872 mtime=2026-11-28T23:45:08-0800 birth=2026-11-28T23:45:08-0800
+/Users/devin/dsh-fleet48-runtime/dsh-gpui size=59225152 mtime=2026-11-28T23:45:08-0800 birth=2026-11-28T23:45:08-0800
+runtime_repo_head=95f4830e7a686e3877023d3e25579d64674e42f2
+runtime_repo_status_short=

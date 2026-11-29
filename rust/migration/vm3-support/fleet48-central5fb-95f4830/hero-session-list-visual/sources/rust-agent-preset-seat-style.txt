@@ -1,0 +1,16 @@
+# exact candidate 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-agent-preset/src/units/u154a/style.rs lines 33-47
+   33	/// `AgentPresetSeat.module.css`.
+   34	pub mod seat {
+   35	    pub const ANCHOR_MIN: f32 = 54.0;
+   36	    pub const MAX_WIDTH: f32 = 240.0;
+   37	    pub const MIN_HEIGHT: f32 = 28.0;
+   38	    pub const PAD_X: f32 = 8.0;
+   39	    pub const GAP: f32 = 4.0;
+   40	    pub const FONT: f32 = 13.0;
+   41	    pub const LINE: f32 = 20.0;
+   42	    pub const ICON: f32 = 16.0;
+   43	    pub const CHEVRON: f32 = 14.0;
+   44	    pub const ITEM_MAX: f32 = 280.0;
+   45	    pub const ITEM_DESC_FONT: f32 = 12.0;
+   46	    pub const ITEM_DESC_LINE: f32 = 16.0;
+   47	}

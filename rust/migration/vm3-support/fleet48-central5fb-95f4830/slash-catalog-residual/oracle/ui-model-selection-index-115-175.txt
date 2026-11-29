@@ -1,0 +1,61 @@
+   115	export function apply(ctx: ClientContext): void {
+   116	  ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'ui-model-selection: dictionaries')
+   117	
+   118	  // Non-slot faces (the command description, the popup option builder) read
+   119	  // through the bound translate; the seat component reads the standard seat.
+   120	  const t = ctx.locale.bind(NS)
+   121	
+   122	  ctx.plugin(ModelDirectoryResolver)
+   123	
+   124	  // Entry 1: the /model popupSelect over the shared directory.
+   125	  ctx.inject(['commandUi', 'modelDirectories'], (scope: ClientContext) => {
+   126	    const command = scope.get('commandUi') as CommandUiContract
+   127	    const models = scope.modelDirectories
+   128	    const sessions = scope.sessions
+   129	    scope.effect(() => command.register({
+   130	      name: 'model',
+   131	      label: () => t('command.label'),
+   132	      description: () => t('command.description'),
+   133	      icon: IconDataOutlineRegular,
+   134	      available: session => sessions.subagentAddress(session.sessionId) === undefined,
+   135	      ui: {
+   136	        kind: 'popupSelect',
+   137	        searchLabels: () => ({
+   138	          placeholder: t('search.placeholder'),
+   139	          empty: t('empty.models'),
+   140	          noResults: t('search.empty'),
+   141	        }),
+   142	        options: async (session) => {
+   143	          if (sessions.subagentAddress(session.sessionId) !== undefined) {
+   144	            throw new Error('model selection is unavailable for addressed subagent sessions')
+   145	          }
+   146	          return optionsOf(await models.directoryFor(session.sessionId).load(), t)
+   147	        },
+   148	        onSelect: async (option, session) => {
+   149	          if (sessions.subagentAddress(session.sessionId) !== undefined) {
+   150	            throw new Error('model selection is unavailable for addressed subagent sessions')
+   151	          }
+   152	          const directory = models.directoryFor(session.sessionId)
+   153	          const selection = selectionOf(directory.store.getSnapshot(), option.id)
+   154	          if (selection === undefined) {
+   155	            throw new Error('this provider\'s catalog failed to load — pick a model from a loaded group')
+   156	          }
+   157	          const result = await directory.select(selection)
+   158	          if (!result.ok) {
+   159	            if (result.error.code === 'session/writer-held') throw new Error(t('error.sessionInUse'))
+   160	            throw result.error
+   161	          }
+   162	        },
+   163	      },
+   164	    }), 'ui-model-selection: /model contribution')
+   165	  })
+   166	
+   167	  // Entry 2: the composer's named model seat over the SAME directory.
+   168	  ctx.inject(['slots', 'modelDirectories'], (scope: ClientContext) => {
+   169	    const models = scope.modelDirectories
+   170	    const sessions = scope.sessions
+   171	    scope.slots.inject('conversation.input.model', () => scope.slots.register({
+   172	      name: 'conversation.input.model',
+   173	      locale: NS,
+   174	      children: {
+   175	        'conversation.input.model.label': { kind: 'single', scope: 'session', inline: true },

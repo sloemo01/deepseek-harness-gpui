@@ -1,0 +1,46 @@
+   250	    ...Object.keys(pkg.manifest.dependencies ?? {}),
+   251	    ...Object.keys(pkg.manifest.peerDependencies ?? {}),
+   252	    ...Object.keys(pkg.manifest.optionalDependencies ?? {}),
+   253	  ];
+   254	}
+   255	
+   256	// Mirror the oracle installation dependency closure in source checkouts. Peer
+   257	// dependencies are part of that closure because service packages are often
+   258	// peers of implementations while remaining direct imports of out-of-tree
+   259	// plugins. Binary-only workspace packages may have no TypeScript entrypoint;
+   260	// they are still copied into the payload, but there is no module graph to scan.
+   261	function scanInstallationDependencyClosure() {
+   262	  const installationName = config.installationPackage || '@deepseek-ai/dsh';
+   263	  const installation = workspacePackages.get(installationName);
+   264	  if (!installation) return;
+   265	  const queued = [installation];
+   266	  const visited = new Set([installation.name]);
+   267	  while (queued.length) {
+   268	    const pkg = queued.shift();
+   269	    for (const dependency of packageDependencyNames(pkg)) {
+   270	      const dependencyPackage = workspacePackages.get(dependency);
+   271	      if (!dependencyPackage) {
+   272	        noteExternal(dependency, pkg);
+   273	        continue;
+   274	      }
+   275	      if (visited.has(dependency)) continue;
+   276	      visited.add(dependency);
+   277	      neededPackages.set(dependency, dependencyPackage);
+   278	      queued.push(dependencyPackage);
+   279	      const resolved = resolvePackageSource(dependency);
+   280	      if (resolved) scanFile(resolved.file);
+   281	    }
+   282	  }
+   283	}
+   284	
+   285	scanInstallationDependencyClosure();
+   286	
+   287	function lockedVersion(importerRel, dependency) {
+   288	  const lockPath = path.join(sourceRoot, 'pnpm-lock.yaml');
+   289	  if (!fs.existsSync(lockPath)) return undefined;
+   290	  const lock = fs.readFileSync(lockPath, 'utf8');
+   291	  const importerMarker = `\n  ${importerRel}:\n`;
+   292	  const importerIndex = lock.indexOf(importerMarker);
+   293	  if (importerIndex < 0) return undefined;
+   294	  const rest = lock.slice(importerIndex + importerMarker.length);
+   295	  const nextImporter = rest.search(/\n  [^\s]/);

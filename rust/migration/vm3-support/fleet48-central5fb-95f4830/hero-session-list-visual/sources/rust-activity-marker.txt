@@ -1,0 +1,63 @@
+# exact candidate 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-workspace/src/units/u165c/view.rs lines 2998-3059
+ 2998	fn activity_of(node: &SessionNode) -> SessionActivityKind {
+ 2999	    if node.pending_interaction.is_some() {
+ 3000	        SessionActivityKind::Waiting
+ 3001	    } else if node.running || node.running_subagent_count > 0 {
+ 3002	        SessionActivityKind::Running
+ 3003	    } else if node.completed {
+ 3004	        if node.failed {
+ 3005	            SessionActivityKind::Failed
+ 3006	        } else {
+ 3007	            SessionActivityKind::Unread
+ 3008	        }
+ 3009	    } else {
+ 3010	        SessionActivityKind::Idle
+ 3011	    }
+ 3012	}
+ 3013	
+ 3014	#[derive(Clone, Copy, Debug, PartialEq)]
+ 3015	enum SessionActivityKind {
+ 3016	    Idle,
+ 3017	    Running,
+ 3018	    Waiting,
+ 3019	    Unread,
+ 3020	    Failed,
+ 3021	}
+ 3022	
+ 3023	fn activity_marker(activity: SessionActivityKind, cx: &App) -> Option<AnyElement> {
+ 3024	    let p = cx.theme().palette;
+ 3025	    let color = match activity {
+ 3026	        SessionActivityKind::Idle => return None,
+ 3027	        SessionActivityKind::Running => {
+ 3028	            use dsh_ui_prelude::gpui::{Animation, Transformation, radians, svg};
+ 3029	            use dsh_ui_prelude::icons::{IconWeight, icon_asset_path};
+ 3030	            use std::f32::consts::TAU;
+ 3031	            return Some(
+ 3032	                svg()
+ 3033	                    .path(icon_asset_path("loading-outline", IconWeight::Regular))
+ 3034	                    .size(px(10.0))
+ 3035	                    .text_color(p.alias_label_tertiary)
+ 3036	                    .with_animation(
+ 3037	                        "session-running",
+ 3038	                        Animation::new(Duration::from_millis(1500)).repeat(),
+ 3039	                        |glyph, progress| {
+ 3040	                            glyph.with_transformation(Transformation::rotate(radians(
+ 3041	                                progress * TAU,
+ 3042	                            )))
+ 3043	                        },
+ 3044	                    )
+ 3045	                    .into_any_element(),
+ 3046	            );
+ 3047	        }
+ 3048	        SessionActivityKind::Waiting => p.alias_state_warn_primary,
+ 3049	        SessionActivityKind::Unread => p.alias_state_success_primary,
+ 3050	        SessionActivityKind::Failed => p.alias_state_error_primary,
+ 3051	    };
+ 3052	    Some(
+ 3053	        div()
+ 3054	            .size(px(6.0))
+ 3055	            .rounded_full()
+ 3056	            .bg(color)
+ 3057	            .into_any_element(),
+ 3058	    )
+ 3059	}

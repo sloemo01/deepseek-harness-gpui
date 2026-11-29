@@ -1,0 +1,30 @@
+{
+  "candidate_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "fleet45_baseline_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "files": [
+    {
+      "file": "rust/apps/dsh/src/runtime_boot.rs",
+      "fleet45_sha256": "afdb5154c11019752c7fbc1064aee09c1d18e976b44cbe43937fc1ac3714c577",
+      "candidate_sha256": "797fd975a238bb90786fb2d19b8b4f76120fcddb8cbb0ca1fbf991476cf70fdf",
+      "textually_identical": false
+    },
+    {
+      "file": "rust/apps/dsh/src/assets/legacy-payload-materializer.mjs",
+      "fleet45_sha256": "aeae031ee37787a840a80cd7827c039ae73fa24fc3e04baca6162b197cdad5f7",
+      "candidate_sha256": "aeae031ee37787a840a80cd7827c039ae73fa24fc3e04baca6162b197cdad5f7",
+      "textually_identical": true
+    },
+    {
+      "file": "rust/migration/validation/memory-rss-harness/src/lib.rs",
+      "fleet45_sha256": "f6d490d24cd77bedaf8675fae6f25903d6225a68c33d7dd6e33518c4522c92fb",
+      "candidate_sha256": "f6d490d24cd77bedaf8675fae6f25903d6225a68c33d7dd6e33518c4522c92fb",
+      "textually_identical": true
+    },
+    {
+      "file": "rust/migration/validation/README.md",
+      "fleet45_sha256": "dce873e2f5bbba764cf741bd1f07605fa8577094879050a43b90e13d8ee303ca",
+      "candidate_sha256": "dce873e2f5bbba764cf741bd1f07605fa8577094879050a43b90e13d8ee303ca",
+      "textually_identical": true
+    }
+  ]
+}

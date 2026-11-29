@@ -1,0 +1,29 @@
+# Exact validation commands/operators (all read-only except artifact writes)
+# Timestamps are UTC; generated_at in result.json.
+cd /Users/devin/repos/deepseek-harness-gpui
+git rev-parse --verify 95f4830e7a686e3877023d3e25579d64674e42f2^{commit}
+git show -s --format='%H%n%ci%n%D' 95f4830e7a686e3877023d3e25579d64674e42f2
+git grep -n -E 'prompt_error|PromptError|promptError' 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps
+git grep -n -E 'PromptErrorToastMachine|prompt_error_text|PromptErrorSurface|prompt_error_toast_text' 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust
+git show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/api/session-controller/src/units/u003/session.rs
+git show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs
+git show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/api/session-controller/src/units/u003/wire.rs
+git show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs
+git show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-core/src/states.rs
+git diff -U2 94dca89161d346718661593dcac0d0b06be36273 95f4830e7a686e3877023d3e25579d64674e42f2 -- <focused files>
+git diff --stat a70f8725f89a66a9ba425bb05e98adaf4003fe28 95f4830e7a686e3877023d3e25579d64674e42f2 -- <focused files>
+git rev-parse a70f8725f89a66a9ba425bb05e98adaf4003fe28:<focused-file>
+git rev-parse 95f4830e7a686e3877023d3e25579d64674e42f2:<focused-file>
+cd /Users/devin/repos/deepseek-harness
+git rev-parse HEAD
+nl -ba packages/api/session-controller/src/client/sessions/session.ts | sed -n '371,388p'
+nl -ba packages/client/ui-conversation/src/client/skeleton/InputBar.tsx | sed -n '60,80p;123,141p;437,447p'
+nl -ba packages/client/ui-conversation/src/client/apply.ts | sed -n '262,265p'
+nl -ba packages/client/ui-primitives/src/Toast.tsx | sed -n '7,20p;46,60p;75,100p'
+nl -ba packages/api/session-controller/tests/session.client.spec.ts | sed -n '918,927p;1151,1156p;1312,1319p'
+nl -ba packages/client/ui-conversation/tests/input-bar.client.spec.tsx | sed -n '2123,2134p'
+cat /Users/devin/dsh-fleet48-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet48-runtime/dsh /Users/devin/dsh-fleet48-runtime/dsh-gpui
+stat -f '%N %m %z %Sm' /Users/devin/dsh-fleet48-runtime/dsh /Users/devin/dsh-fleet48-runtime/dsh-gpui
+cat /tmp/dsh48-runtime-lock/owner; ps -p <owner-pid> -o pid=,ppid=,etime=,command=

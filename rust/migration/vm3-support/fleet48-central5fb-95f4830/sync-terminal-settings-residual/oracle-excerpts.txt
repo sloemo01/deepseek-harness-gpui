@@ -1,0 +1,564 @@
+===== oracle transport.ts 190-260 =====
+   190	  private readonly buffered: BufferedRecords
+   191	
+   192	  /**
+   193	   * Release the start of the published window into memory; later pages before the window return it without a
+   194	   * request.
+   195	   * @param entries - durable entries at the window's start, oldest first, that the window no longer shows.
+   196	   * @param firstSeq - seq of the first entry the window still shows.
+   197	   * @param hostHasMore - whether the Host has history before `entries`; ignored while older entries are buffered.
+   198	   */
+   199	  bufferOlder(entries: readonly SessionLiveEventEntry[], firstSeq: number, hostHasMore: boolean): void {
+   200	    if (this.buffered.records.length === 0) this.buffered.hostHasMore = hostHasMore
+   201	    this.buffered.records = [...this.buffered.records, ...historyRecords(entries)]
+   202	    this.releaseBefore(firstSeq)
+   203	  }
+   204	
+   205	  /** @inheritdoc */
+   206	  protected override async * follow(
+   207	    request: ClientSessionPageRequest,
+   208	    signal: AbortSignal,
+   209	  ): AsyncIterable<RemoteJournalFrame<
+   210	    SessionHistoryRecord, number, SessionJournalPage, SessionAssistantStreamFrame
+   211	  >> {
+   212	    let assistantRevision: number | undefined
+   213	    for await (const frame of this.remote.session.follow({
+   214	      address: this.address,
+   215	      activate: true,
+   216	      assistantStream: true,
+   217	      ...this.repairRequest(request),
+   218	    }, signal)) {
+   219	      if (frame.type === 'snapshot') {
+   220	        for (const record of frame.records) assertSessionWireEvent(record.event)
+   221	        if (frame.assistantStream === undefined) {
+   222	          throw new RemoteError(
+   223	            'gateway/internal',
+   224	            'session assistant stream omitted its opted-in opening baseline',
+   225	            {},
+   226	          )
+   227	        }
+   228	        assistantRevision = frame.assistantStream.revision
+   229	        yield {
+   230	          type: 'opened',
+   231	          cursor: frame.cursor,
+   232	          page: {
+   233	            records: frame.records,
+   234	            hasMore: frame.hasMore,
+   235	            projections: frame.projections,
+   236	            assistantStream: frame.assistantStream,
+   237	          },
+   238	        }
+   239	        continue
+   240	      }
+   241	      if (frame.type === 'assistant-stream') {
+   242	        const expected = (assistantRevision ?? 0) + 1
+   243	        if (frame.frame.revision !== expected) {
+   244	          throw new RemoteStreamCarrierError(
+   245	            `session assistant stream skipped revision ${String(expected)}`,
+   246	          )
+   247	        }
+   248	        assistantRevision = frame.frame.revision
+   249	        yield { type: 'notification', notification: frame.frame }
+   250	        continue
+   251	      }
+   252	      assertSessionWireEvent(frame.event)
+   253	      yield { type: 'entry', entry: frame }
+   254	    }
+   255	  }
+   256	
+   257	  /** @inheritdoc */
+   258	  protected override async readPage(
+   259	    request: ClientSessionPageRequest,
+   260	    throughSeq: number,
+===== oracle journal-stream.ts 220-330 =====
+   220	  }
+   221	
+   222	  /** Replace the active physical generation while retaining the published window. */
+   223	  restart(): void {
+   224	    this.stream.restart()
+   225	  }
+   226	
+   227	  /**
+   228	   * Permanently stop follow, page requests, and the background consumer.
+   229	   * @returns when no stream work or publication callback can still run.
+   230	   */
+   231	  dispose(): Promise<void> {
+   232	    if (this.closing !== undefined) return this.closing
+   233	    this.disposed = true
+   234	    const done = this.done
+   235	    const closing = (async () => {
+   236	      await this.stream.dispose()
+   237	      await done
+   238	    })()
+   239	    this.closing = closing
+   240	    return closing
+   241	  }
+   242	
+   243	  private async consume(
+   244	    iterator: AsyncIterator<JournalStreamItem<Page, Entry, Cursor, Notification>>,
+   245	  ): Promise<void> {
+   246	    try {
+   247	      while (true) {
+   248	        const next = await this.takeNext(iterator)
+   249	        if (next.done) return
+   250	        const item = next.value
+   251	        if (item.generation !== this.generation) {
+   252	          this.replaceGeneration(item, true)
+   253	          continue
+   254	        }
+   255	        if (item.value.type === 'opened') {
+   256	          throw protocolViolation(`${this.options.name} emitted more than one opening cursor`)
+   257	        }
+   258	        if (item.value.type === 'notification') {
+   259	          this.publishNotification(item.value.notification)
+   260	          continue
+   261	        }
+   262	        await this.acceptEntry(item.value.entry, item, iterator)
+   263	      }
+   264	    } catch (error) {
+   265	      if (!this.disposed) this.options.failed(error)
+   266	    }
+   267	  }
+   268	
+   269	  private replaceGeneration(
+   270	    initial: JournalStreamItem<Page, Entry, Cursor, Notification>,
+   271	    resumed: boolean,
+   272	  ): void {
+   273	    const opening = this.opening(initial, resumed)
+   274	    this.replaceFromOpening(opening.page, opening.cursor)
+   275	  }
+   276	
+   277	  private opening(
+   278	    item: RemoteStreamItem<RemoteJournalFrame<Entry, Cursor, Page, Notification>>,
+   279	    resumed: boolean,
+   280	  ): { readonly cursor: Cursor; readonly page: Page } {
+   281	    if (item.value.type !== 'opened') {
+   282	      throw protocolViolation(`${resumed ? 'resumed ' : ''}${this.options.name} emitted an entry before its opening cursor`)
+   283	    }
+   284	    const cursor = item.value.cursor
+   285	    if (resumed && this.lastCursor !== undefined
+   286	      && this.options.compare(cursor, this.lastCursor) < 0) {
+   287	      throw protocolViolation(
+   288	        `${this.options.name} resumed at a cursor behind the last applied entry`,
+   289	      )
+   290	    }
+   291	    this.generation = item.generation
+   292	    item.accept()
+   293	    return { cursor, page: item.value.page }
+   294	  }
+   295	
+   296	  /** Publish a generation's opening page without issuing a second Remote call. */
+   297	  private replaceFromOpening(page: Page, cursor: Cursor): void {
+   298	    this.assertPageThrough(page, cursor)
+   299	    const entries = [...this.options.entries(page)]
+   300	    this.assertPage(entries)
+   301	    const first = entries[0]
+   302	    this.firstCursor = first === undefined ? undefined : this.options.first(first)
+   303	    this.lastCursor = cursor
+   304	    this.setResumeCursor(cursor)
+   305	    this.options.publish({
+   306	      type: 'replace',
+   307	      page,
+   308	      entries,
+   309	      hasMore: this.options.hasMore(page),
+   310	    })
+   311	  }
+   312	
+   313	  private async acceptEntry(
+   314	    entry: Entry,
+   315	    item: JournalStreamItem<Page, Entry, Cursor, Notification>,
+   316	    iterator: AsyncIterator<JournalStreamItem<Page, Entry, Cursor, Notification>>,
+   317	  ): Promise<void> {
+   318	    const { first, last: cursor } = this.entryRange(entry)
+   319	    const last = this.lastCursor as Cursor
+   320	    if (this.options.compare(cursor, last) <= 0) return
+   321	    if (this.options.compare(first, last) <= 0) {
+   322	      throw protocolViolation(`${this.options.name} emitted a partially overlapping entry`)
+   323	    }
+   324	    if (!this.options.follows(last, first)) {
+   325	      const request = this.repairPageRequest()
+   326	      const superseded = await this.replaceThrough(
+   327	        request,
+   328	        cursor,
+   329	        item.generation,
+   330	        item.signal,
+===== oracle remote-stream.ts 1-170 =====
+     1	/** Reconnecting lifecycle for one single-consumer Remote stream. */
+     2	
+     3	import { RemoteError, remoteErrorOf } from '@deepseek-ai/dsh-typert-protocol'
+     4	import type { ConnectionHandle } from '@deepseek-ai/dsh-client-connection/client'
+     5	import { isRemoteStreamCarrierFailure, type RemoteStreamCarrierFailure } from './stream-client.ts'
+     6	
+     7	/** One item annotated with the physical Remote-stream generation that delivered it. */
+     8	export interface RemoteStreamItem<Item> {
+     9	  /** Monotone physical generation number within this logical stream. */
+    10	  readonly generation: number
+    11	  /** Decoded item yielded by the generated Remote method. */
+    12	  readonly value: Item
+    13	  /** Cancellation lifetime of the generation that delivered this item. */
+    14	  readonly signal: AbortSignal
+    15	  /** Mark this generation's opening baseline or cursor as accepted. */
+    16	  accept(): void
+    17	}
+    18	
+    19	/** Domain-owned operations used by {@link RemoteStream}. */
+    20	export interface RemoteStreamOptions<Item> {
+    21	  /** Diagnostic owner name used for cancellation failures. */
+    22	  readonly name: string
+    23	  /** Open one physical generation of the logical stream. */
+    24	  readonly open: (signal: AbortSignal) => AsyncIterable<Item>
+    25	  /**
+    26	   * Classify a normal generation end after or before its opening item was accepted; a returned error whose `code` is
+    27	   * `gateway/carrier-lost` reconnects, and any other error is terminal.
+    28	   */
+    29	  readonly ended: (accepted: boolean) => Error
+    30	  /** Observe a retryable carrier loss before the supervisor waits or reopens. */
+    31	  readonly carrierFailed?: (error: RemoteStreamCarrierFailure) => void
+    32	}
+    33	
+    34	/**
+    35	 * Reopens one logical Remote stream across carrier generations.
+    36	 *
+    37	 * Connection owns physical retry timing; Gateway performs each requested
+    38	 * replacement. The domain consumer owns its opening item and every later
+    39	 * item, and calls {@link RemoteStreamItem.accept} only after validating the
+    40	 * opening baseline or cursor.
+    41	 */
+    42	export class RemoteStream<Item> implements AsyncIterable<RemoteStreamItem<Item>> {
+    43	  private readonly lifetime = new AbortController()
+    44	  private generationAbort: AbortController | undefined
+    45	  private iterator: AsyncGenerator<RemoteStreamItem<Item>> | undefined
+    46	  private closing: Promise<void> | undefined
+    47	  private revision = 0
+    48	  private taken = false
+    49	
+    50	  /**
+    51	   * @param connection - observable Host generation source used to pace retries.
+    52	   * @param options - domain stream opener, end classification, and diagnostics.
+    53	   */
+    54	  constructor(
+    55	    private readonly connection: Pick<ConnectionHandle, 'generation'>,
+    56	    private readonly options: RemoteStreamOptions<Item>,
+    57	  ) {}
+    58	
+    59	  /** Cancellation lifetime shared by the stream and sibling page requests. */
+    60	  get signal(): AbortSignal {
+    61	    return this.lifetime.signal
+    62	  }
+    63	
+    64	  /** Interrupt the current generation and immediately request a replacement. */
+    65	  restart(): void {
+    66	    if (this.lifetime.signal.aborted) return
+    67	    this.revision++
+    68	    this.generationAbort?.abort(new Error(`${this.options.name} generation restarted`))
+    69	  }
+    70	
+    71	  /**
+    72	   * Permanently stop this stream and wait for its iterator to close.
+    73	   * @returns when the active generation and consumer iterator are quiescent.
+    74	   */
+    75	  dispose(): Promise<void> {
+    76	    if (this.closing !== undefined) return this.closing
+    77	    if (!this.lifetime.signal.aborted) {
+    78	      const reason = new Error(`${this.options.name} disposed`)
+    79	      this.lifetime.abort(reason)
+    80	      this.generationAbort?.abort(reason)
+    81	    }
+    82	    const iterator = this.iterator
+    83	    if (iterator === undefined) return Promise.resolve()
+    84	    const closing = closeRemoteStreamIterator(iterator)
+    85	    this.closing = closing
+    86	    return closing
+    87	  }
+    88	
+    89	  /** @inheritdoc */
+    90	  [Symbol.asyncIterator](): AsyncIterator<RemoteStreamItem<Item>> {
+    91	    if (this.taken) throw new Error(`${this.options.name} already has a consumer`)
+    92	    this.taken = true
+    93	    const iterator = this.read()
+    94	    this.iterator = iterator
+    95	    return iterator
+    96	  }
+    97	
+    98	  private async * read(): AsyncGenerator<RemoteStreamItem<Item>> {
+    99	    let attempt = 0
+   100	    let generation = 0
+   101	    let observedRevision = this.revision
+   102	    try {
+   103	      while (!isAborted(this.lifetime.signal)) {
+   104	        if (observedRevision !== this.revision) {
+   105	          observedRevision = this.revision
+   106	          attempt = 0
+   107	        }
+   108	        const revision = this.revision
+   109	        const generationAbort = new AbortController()
+   110	        this.generationAbort = generationAbort
+   111	        const signal = AbortSignal.any([this.lifetime.signal, generationAbort.signal])
+   112	        const generationId = ++generation
+   113	        let accepted = false
+   114	        try {
+   115	          for await (const value of this.options.open(signal)) {
+   116	            if (isAborted(this.lifetime.signal)) return
+   117	            if (revision !== this.revision) break
+   118	            yield {
+   119	              generation: generationId,
+   120	              value,
+   121	              signal,
+   122	              accept: () => {
+   123	                if (this.generationAbort !== generationAbort || revision !== this.revision) return
+   124	                accepted = true
+   125	                attempt = 0
+   126	              },
+   127	            }
+   128	          }
+   129	          if (isAborted(this.lifetime.signal)) return
+   130	          if (revision !== this.revision) continue
+   131	          throw this.options.ended(accepted)
+   132	        } catch (error) {
+   133	          if (isAborted(this.lifetime.signal)) return
+   134	          if (revision !== this.revision) continue
+   135	          if (!isRemoteStreamCarrierFailure(error)) throw terminalStreamFailure(error)
+   136	          this.options.carrierFailed?.(error)
+   137	          if (revision !== this.revision) continue
+   138	          attempt++
+   139	          try {
+   140	            await waitForRemoteStreamRetry(this.connection, error, attempt, signal)
+   141	          } catch (retryError) {
+   142	            if (isAborted(this.lifetime.signal)) return
+   143	            if (revision !== this.revision) continue
+   144	            throw terminalStreamFailure(retryError)
+   145	          }
+   146	        } finally {
+   147	          this.generationAbort = undefined
+   148	          if (!generationAbort.signal.aborted) {
+   149	            generationAbort.abort(new Error(`${this.options.name} generation ended`))
+   150	          }
+   151	        }
+   152	      }
+   153	    } finally {
+   154	      if (!this.lifetime.signal.aborted) {
+   155	        this.lifetime.abort(new Error(`${this.options.name} consumer closed`))
+   156	      }
+   157	      this.generationAbort?.abort(this.lifetime.signal.reason)
+   158	      this.generationAbort = undefined
+   159	    }
+   160	  }
+   161	}
+   162	
+   163	async function waitForRemoteStreamRetry(
+   164	  connection: Pick<ConnectionHandle, 'generation'>,
+   165	  error: RemoteStreamCarrierFailure,
+   166	  attempt: number,
+   167	  signal: AbortSignal,
+   168	): Promise<void> {
+   169	  signal.throwIfAborted()
+   170	  if (connection.generation.getSnapshot() !== undefined) {
+===== oracle remote-events.ts 140-230 =====
+   140	      for await (const value of source) {
+   141	        if (clientId === undefined) {
+   142	          const opening = parseRemoteEventReady(value)
+   143	          clientId = opening.clientId
+   144	          ready(opening.host)
+   145	          continue
+   146	        }
+   147	        const frame = parseRemoteEventFrame(value)
+   148	        if (frame.type === 'cancel') {
+   149	          active.get(frame.eventId)?.abort(new Error('client api: Remote event was cancelled by the Host'))
+   150	          continue
+   151	        }
+   152	        if (frame.type === 'emit') {
+   153	          this.deliver(frame)
+   154	          continue
+   155	        }
+   156	        const controller = new AbortController()
+   157	        active.set(frame.eventId, controller)
+   158	        const deliverySignal = AbortSignal.any([generationSignal, controller.signal])
+   159	        const task = this.answer(frame, clientId, deliverySignal)
+   160	          .catch((error: unknown) => {
+   161	            if (!deliverySignal.aborted) failed.abort(error)
+   162	          })
+   163	          .finally(() => {
+   164	            active.delete(frame.eventId)
+   165	            tasks.delete(task)
+   166	          })
+   167	        tasks.add(task)
+   168	      }
+   169	    } catch (error) {
+   170	      streamFailed = true
+   171	      streamError = error
+   172	    } finally {
+   173	      for (const controller of active.values()) {
+   174	        controller.abort(new Error('client api: Remote event generation ended'))
+   175	      }
+   176	      await Promise.allSettled(tasks)
+   177	    }
+   178	    if (failed.signal.aborted) {
+   179	      throw toError(failed.signal.reason, 'client api: Remote event result delivery failed')
+   180	    }
+   181	    if (signal.aborted) return
+   182	    if (streamFailed) throw streamError
+   183	    throw new Error('client api: forwarded Remote event stream ended unexpectedly')
+   184	  }
+   185	
+   186	  private async answer(
+   187	    frame: RemoteEventInvocationFrame,
+   188	    clientId: RemoteEventClientId,
+   189	    signal: AbortSignal,
+   190	  ): Promise<void> {
+   191	    const adapter = this.ownerCtx.typert.contexts.getClient('agent')
+   192	    let resolved: Context | TypertOwnedValue<Context> | undefined
+   193	    try {
+   194	      resolved = adapter?.resolve(frame.agentId)
+   195	    } catch (error) {
+   196	      this.reportError(frame.event, error)
+   197	    }
+   198	    const owned = isTypertOwnedValue(resolved) ? resolved : undefined
+   199	    try {
+   200	      const target = isTypertOwnedValue(resolved) ? resolved.value : resolved
+   201	      let outcome: RemoteEventReplyOutcome = { kind: 'next' }
+   202	      if (target !== undefined) {
+   203	        try {
+   204	          outcome = await this.dispatchWaterfall(target, frame, signal)
+   205	        } catch (error) {
+   206	          if (signal.aborted) return
+   207	          outcome = { kind: 'rejected', error: projectRemoteEventRejection(error) }
+   208	        }
+   209	      }
+   210	      if (signal.aborted) return
+   211	      const result: RemoteEventResult = {
+   212	        clientId,
+   213	        eventId: frame.eventId,
+   214	        outcome: outcome.kind === 'result' && outcome.value === undefined
+   215	          ? { kind: 'result' }
+   216	          : outcome,
+   217	      }
+   218	      const response = await this.connection.rpc.call(
+   219	        '/api',
+   220	        REMOTE_EVENT_RESULT_ENDPOINT,
+   221	        { args: result },
+   222	        signal,
+   223	      )
+   224	      if (!response.ok) throw new Error(response.error.message)
+   225	    } finally {
+   226	      owned?.[Symbol.dispose]()
+   227	    }
+   228	  }
+   229	
+   230	  private async dispatchWaterfall(
+===== oracle gateway index.ts 465-495 =====
+   465	    return cancellableStream(source, prepared.endpoint, prepared.invocation)
+   466	  }
+   467	
+   468	  private async dispatchRpc(
+   469	    endpoint: string,
+   470	    payload: unknown,
+   471	    signal: AbortSignal,
+   472	    peer: PeerScope,
+   473	  ): Promise<ConnectionRpcResult> {
+   474	    if (endpoint === REMOTE_EVENT_RESULT_ENDPOINT) {
+   475	      try {
+   476	        assertPeerLive(peer, endpoint)
+   477	        requireInteractions(peer, endpoint)
+   478	        // oxlint-disable-next-line typescript/no-unnecessary-condition -- other packages merge non-owner kinds into PrincipalMap.
+   479	        if (peer.principal.kind !== 'owner') {
+   480	          throw new TypertGatewayError('gateway/invocation-unavailable', endpoint, 'only owner Peers answer forwarded Remote events')
+   481	        }
+   482	        const result = parseRemoteEventResultPayload(payload)
+   483	        const client = this.remoteEventClients.get(result.clientId)
+   484	        if (client === undefined) {
+   485	          throw new Error('typert gateway: Remote event result identifies no active event stream')
+   486	        }
+   487	        if (client.peer !== peer) {
+   488	          throw new TypertGatewayError(
+   489	            'gateway/interactions-forbidden', endpoint,
+   490	            'Remote event result belongs to another Peer',
+   491	          )
+   492	        }
+   493	        this.receiveRemoteEventResult(client, result)
+   494	        return { ok: true, value: undefined }
+   495	      } catch (error) {
+===== oracle terminal.ts 85-125 =====
+    85	  /**
+    86	   * Attach with exclusive input control; older attachments keep receiving output.
+    87	   * @param input - Gateway-decoded commands; returning its iterator must interrupt pending reads.
+    88	   * @param limits - input byte and PTY dimension limits validated at the Remote boundary.
+    89	   * @param signal - attachment cancellation; never terminates the process.
+    90	   * @param inputWindow - carrier frame capacity; absent for a carrier without an encoded-frame inbox limit.
+    91	   * @returns a screen baseline, output, per-attachment state and ordered command acknowledgements.
+    92	   */
+    93	  async *attach(input: AsyncIterable<TerminalInput>, limits: Pick<TerminalEnvironment, 'maxInputBytes' | 'maxCols' | 'maxRows'>, signal: AbortSignal, inputWindow?: RemoteUplinkWindow): AsyncIterable<TerminalFrame> {
+    94	    signal.throwIfAborted()
+    95	    const follower = new TerminalFollower(this.maxBufferedBytes)
+    96	    const baseline = await this.enqueue(() => {
+    97	      signal.throwIfAborted()
+    98	      this.controller = follower
+    99	      this.broadcastState()
+   100	      const snapshot: TerminalFrame = { type: 'snapshot', sequence: this.sequence, screen: this.serializer.serialize(), info: this.info, writable: this.writable(follower), ...inputWindow === undefined ? {} : { inputWindow } }
+   101	      this.followers.add(follower)
+   102	      return snapshot
+   103	    })
+   104	    const uplink = input[Symbol.asyncIterator]()
+   105	    const commands = this.consumeInput(uplink, follower, limits, signal).catch((error: unknown) => {
+   106	      follower.fail(error instanceof Error ? error : new Error(String(error)))
+   107	    })
+   108	    try {
+   109	      yield baseline
+   110	      yield* follower.read(signal)
+   111	    } finally {
+   112	      this.followers.delete(follower)
+   113	      follower.close()
+   114	      if (this.controller === follower) {
+   115	        this.controller = undefined
+   116	        this.broadcastState()
+   117	      }
+   118	      // Gateway's uplink return wakes pending reads before attachment cleanup joins the input pump.
+   119	      await uplink.return?.()
+   120	      await commands
+   121	    }
+   122	  }
+   123	
+   124	  private async consumeInput(input: AsyncIterator<TerminalInput>, follower: TerminalFollower, limits: Pick<TerminalEnvironment, 'maxInputBytes' | 'maxCols' | 'maxRows'>, signal: AbortSignal): Promise<void> {
+   125	    let sequence = 0
+===== oracle client model.ts 304-345 =====
+   304	  /**
+   305	   * Explicitly terminate this view's process independently of its DOM lifetime.
+   306	   * @returns after Host process cleanup succeeds; failures remain retryable by the owner.
+   307	   */
+   308	  close(): Promise<void> {
+   309	    if (this.closing !== undefined) return this.closing
+   310	    this.patch({ phase: 'closing', writable: false, error: undefined, issue: undefined })
+   311	    this.detach()
+   312	    this.closing = (async () => {
+   313	      // Even a refused or lost creation response may leave an allocation to close.
+   314	      await this.creation
+   315	      valueOf(await this.remote.close(this.sessionId, this.id))
+   316	      this.inventory.remove(this.id)
+   317	      this.detach()
+   318	      this.patch({ phase: 'closed', writable: false })
+   319	    })().catch((error: unknown) => { this.closing = undefined; this.fail(error); throw error })
+   320	    return this.closing
+   321	  }
+   322	
+   323	  /**
+   324	   * Stop Client work on plugin unload without closing Host terminals.
+   325	   * @returns after active and previously detached stream iterators have closed.
+   326	   */
+   327	  async dispose(): Promise<void> {
+   328	    this.mounted = false
+   329	    this.lifetime.abort()
+   330	    this.detach()
+   331	    await Promise.all(this.detaching)
+   332	  }
+   333	
+   334	  private detach(): void {
+   335	    const previous = this.stream
+   336	    this.stream = undefined
+   337	    this.attachment = undefined
+   338	    this.pendingRender?.resolve()
+   339	    this.pendingRender = undefined
+   340	    if (previous !== undefined) {
+   341	      const cleanup = previous.dispose().finally(() => { this.detaching.delete(cleanup) })
+   342	      this.detaching.add(cleanup)
+   343	    }
+   344	  }
+   345	

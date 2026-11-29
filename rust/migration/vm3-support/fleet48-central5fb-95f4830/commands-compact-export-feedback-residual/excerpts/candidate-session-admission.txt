@@ -1,0 +1,26 @@
+   640	            .rename(SessionRenameRequest {
+   641	                session_id: self.session_id.clone(),
+   642	                title: title.into(),
+   643	            })
+   644	            .await?;
+   645	        self.projections
+   646	            .apply("title", Value::String(value.title.clone()), value.seq);
+   647	        Ok(value)
+   648	    }
+   649	
+   650	    /// Execute one slash-command line against this session's agent.
+   651	    pub async fn command(&self, line: impl Into<String>) -> RemoteResult<bool> {
+   652	        self.remote
+   653	            .commands
+   654	            .execute(self.session_id.clone(), line.into(), Vec::new())
+   655	            .await
+   656	            .map(|value| value.is_some())
+   657	    }
+   658	
+   659	    /// First open: pull the tail page and follow the live journal.
+   660	    pub async fn open(self: &Arc<Self>) -> RemoteResult<()> {
+   661	        if self.lock().open_state == OpenState::Open {
+   662	            return Ok(());
+   663	        }
+   664	        let _permit = self.open_lock.lock().await;
+   665	        if self.lock().open_state == OpenState::Open {

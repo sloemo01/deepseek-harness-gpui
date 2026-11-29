@@ -1,0 +1,13 @@
+# Exact commands/operations used by lane choose-workspace-picker (times UTC in surrounding JSON artifacts)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/choose-workspace-picker
+cat /Users/devin/dsh-fleet48-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet48-runtime/dsh /Users/devin/dsh-fleet48-runtime/dsh-gpui
+stat -f '%N %m %Sm %z' /Users/devin/dsh-fleet48-runtime/dsh /Users/devin/dsh-fleet48-runtime/dsh-gpui
+cd /Users/devin/repos/deepseek-harness-gpui && git cat-file -t 95f4830e7a686e3877023d3e25579d64674e42f2
+cd /Users/devin/repos/deepseek-harness-gpui && git rev-parse 94dca89161d346718661593dcac0d0b06be36273:<relevant-path> / 95f4830e7a686e3877023d3e25579d64674e42f2:<relevant-path>
+cd /Users/devin/repos/deepseek-harness-gpui && git show 95f4830e7a686e3877023d3e25579d64674e42f2:<relevant-path> > /tmp/fleet48-picker-src/<relevant-path>
+cd /Users/devin/repos/deepseek-harness && git rev-parse HEAD
+python3 compare-search.py > search-oracle-rust-comparison.json
+python3 runtime_validate.py > runtime-driver.stdout.log 2> runtime-driver.stderr.log   # waits for /tmp/dsh48-runtime-lock before any product launch
+# Supporting local Python one-liners wrote binary-verification.json, exact-source-comparison.json, static-matrix.json,
+# pass-fail-matrix.json, runtime-lock-log.json, result.json, and excerpts/. No product source was edited.

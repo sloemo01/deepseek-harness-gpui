@@ -1,0 +1,6 @@
+candidate exact source authority: git show 95f4830e7a686e3877023d3e25579d64674e42f2:<path>
+mutable gpui checkout HEAD observed but not used as authority: 57a22bc1c9747bb065bf72aa8a7435697f503641
+oracle checkout HEAD used: 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+fleet45 baseline candidate for overlap: 94dca89161d346718661593dcac0d0b06be36273
+generated_at: 
+2026-11-29T07:49:49Z

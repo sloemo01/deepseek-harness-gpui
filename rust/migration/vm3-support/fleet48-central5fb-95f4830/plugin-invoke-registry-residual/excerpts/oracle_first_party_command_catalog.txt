@@ -1,0 +1,60 @@
+--- oracle packages/compaction/command-compact/src/index.ts lines 98-108
+   98	  ctx.effect(function* () {
+   99	    // Yield drain before registration: composite teardown is LIFO, so no new
+  100	    // invocation can enter while already-started handler promises quiesce.
+  101	    yield async () => { await Promise.allSettled(active) }
+  102	    yield ctx.commands.register({
+  103	      definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-compact'),
+  104	      name: 'compact',
+  105	      description: 'Compact older conversation history',
+  106	      handler,
+  107	    })
+  108	  }, 'command-compact lifecycle')
+--- oracle packages/session-query/session-log-export/src/index.ts lines 80-88
+   80	export function apply(ctx: Context, config: Config = {}): void {
+   81	  ctx.effect(() => ctx.commands.register({
+   82	    definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-session-log-export'),
+   83	    name: 'export',
+   84	    description: 'Download this Session log as a ZIP archive',
+   85	    handler: invocation => Promise.resolve(invocation.rawInput.trim() === ''
+   86	      ? REQUESTED
+   87	      : { kind: 'error', text: 'The Web /export command does not accept a path.' }),
+   88	  }), 'session-log-download: command')
+--- oracle packages/feedback/command-feedback/src/index.ts lines 118-127
+  118	export function apply(ctx: Context): void {
+  119	  ctx.plugin(SessionFeedbackService)
+  120	  ctx.commands.register({
+  121	    definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-feedback'),
+  122	    name: 'feedback',
+  123	    description: 'Record feedback about this session',
+  124	    input: { hint: '<text>' },
+  125	    recordInput: false,
+  126	    handler: executeFeedbackCommand,
+  127	  })
+--- oracle packages/goal/command-goal/src/index.ts lines 191-199
+  191	/** Register the Codex-shaped `/goal` command for every composed command adapter. */
+  192	export function apply(ctx: Context): void {
+  193	  ctx.commands.register({
+  194	    definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-goal'),
+  195	    name: 'goal',
+  196	    description: 'Set or view the goal for a long-running task',
+  197	    input: { hint: '[<objective>|clear|edit <objective>|pause|resume]', attachments: true },
+  198	    handler: invocation => executeGoalCommand(ctx, invocation),
+  199	  })
+--- oracle packages/interaction/permission-presets/src/index.ts lines 262-268
+  262	    ctx.inject(['commands'], (commandCtx) => {
+  263	      commandCtx.commands.register({
+  264	        definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-permission-presets'),
+  265	        name: 'permission',
+  266	        description: 'Switch the permission preset (sandbox mode + approval policy)',
+  267	        input: { hint: '<preset>' },
+  268	        // No settlement text labels its value with this command's own name: a
+--- oracle packages/plan/plan-mode/src/index.ts lines 248-255
+  248	    // The command child activates only when a command registry is composed.
+  249	    ctx.inject(['commands'], (commandCtx) => {
+  250	      commandCtx.commands.register({
+  251	        definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-plan-mode'),
+  252	        name: 'plan',
+  253	        description: 'Enter or leave plan mode',
+  254	        input: { hint: '[off|message]', attachments: true },
+  255	        handler: ({ agent, rawInput, attachments }) => {

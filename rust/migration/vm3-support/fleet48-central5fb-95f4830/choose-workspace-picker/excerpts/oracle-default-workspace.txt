@@ -1,0 +1,30 @@
+     1	/**
+     2	 * Fixed first-use Workspace naming, shared by the Host that creates the
+     3	 * directory and by browser consumers that label the resulting row. A pure fold
+     4	 * with no imports, so client bundles inline it instead of requesting a
+     5	 * module-table row this package does not publish.
+     6	 * @module @deepseek-ai/dsh-api-workspace-controller/default-workspace
+     7	 */
+     8	
+     9	/**
+    10	 * Leaf directory name of the first-use Workspace under
+    11	 * `<Documents>/deepseek-harness`. Language-neutral, so one installation keeps
+    12	 * one on-disk path across language switches. The registry derives the initial
+    13	 * title from this same segment, which is the title
+    14	 * {@link workspaceDisplayTitle} recognizes as automatic.
+    15	 */
+    16	export const DEFAULT_WORKSPACE_DIRECTORY = 'default-workspace'
+    17	
+    18	/**
+    19	 * The text one Workspace is labeled with. A Workspace still carrying the
+    20	 * automatic first-use title reads as the caller's localized default name; every
+    21	 * other title reads verbatim in every language. A title the user typed as
+    22	 * exactly {@link DEFAULT_WORKSPACE_DIRECTORY} is labeled as the default too;
+    23	 * nothing else depends on the distinction.
+    24	 * @param title - stored Workspace title.
+    25	 * @param localizedDefault - the default Workspace name in the active language.
+    26	 * @returns the title to display.
+    27	 */
+    28	export function workspaceDisplayTitle(title: string, localizedDefault: string): string {
+    29	  return title === DEFAULT_WORKSPACE_DIRECTORY ? localizedDefault : title
+    30	}

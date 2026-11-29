@@ -1,0 +1,192 @@
+Exact candidate production composition
+
+--- rust/apps/dsh/src/desktop.rs boot path ---
+  149:     let mut signals = signals;
+  150:     let options = boot_options(runtime_dir, project_dir)?;
+  151:     let backend_state_root = options
+  152:         .profile_directory
+  153:         .as_ref()
+  154:         .map(|directory| directory.join("desktop-backend"))
+  155:         .unwrap_or_else(|| options.home.join("desktop-backend"));
+  156:     let boot = tokio::spawn(boot_profile(options));
+  157:     let mut runtime = match wait_for_boot(boot, &mut reader, &events, &mut signals).await? {
+  158:         Ok(runtime) => runtime,
+  159:         Err(code) => return Ok(code),
+  160:     };
+  161:     for warning in &runtime.warnings {
+  162:         tracing::warn!("{warning}");
+  163:     }
+  164:     runtime.log_composition_diff();
+  165: 
+  166:     let admission = DesktopAdmission::new(secret, DESKTOP_PEER.into());
+  167:     let mut router = RpcRouter::new(Arc::new(admission));
+  168:     let llm_runtime = runtime.booted.runtime.get::<LlmRuntime>("llm");
+  169:     let default_model = runtime
+  170:         .booted
+  171:         .runtime
+  172:         .get::<AgentDefaultModelConfig>("agentDefaultModel");
+  173:     let agent_presets =
+  174:         runtime
+  175:             .booted
+  176:             .runtime
+  177:             .get::<dsh_preset_agent_preset_registry::units::u103b::Registry>("agentPresets");
+  178:     let permission_presets = runtime.permission_presets.clone();
+  179:     let plugin_manager = runtime
+  180:         .booted
+  181:         .runtime
+  182:         .get::<dsh_boot_plugin_manager::units::u094b::manager::PluginManager>(
+  183:         dsh_boot_plugin_manager::units::u094b::manager::PLUGIN_MANAGER_SERVICE_KEY,
+  184:     );
+  185:     let gateway = match install_desktop_remote(
+  186:         &mut router,
+  187:         &backend_state_root,
+  188:         llm_runtime,
+  189:         default_model,
+  190:         agent_presets,
+  191:         permission_presets,
+  192:         plugin_manager,
+  193:     )
+
+--- rust/apps/dsh/src/desktop_remote.rs BrowserBackend open/dispatcher ---
+  678: /// Compose the native browser/desktop command plane and register its unary
+  679: /// Remote endpoints on the desktop Host router. The returned gateway is also
+  680: /// installed as the `/api/remote.mux` stream owner.
+  681: pub async fn install_desktop_remote(
+  682:     router: &mut RpcRouter,
+  683:     state_root: &Path,
+  684:     llm_runtime: Option<Arc<LlmRuntime>>,
+  685:     default_model: Option<Arc<AgentDefaultModelConfig>>,
+  686:     agent_presets: Option<Arc<AgentPresetRegistry>>,
+  687:     permission_presets: Option<PermissionPresetComposition>,
+  688:     plugin_manager: Option<Arc<PluginManager>>,
+  689: ) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+  690:     let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+  691:         state_root,
+  692:         dsh_app_web::backend::BrowserBackendOptions {
+  693:             compose_plugin_manager: false,
+  694:             ..dsh_app_web::backend::BrowserBackendOptions::default()
+  695:         },
+  696:     )
+  697:     .await
+  698:     .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+  699:     if let Some(manager) = plugin_manager {
+  700:         backend.install_plugin_manager(manager);
+  701:     }
+  702:     let events = RemoteEventBroker::new(None);
+  703:     backend.install_settings_event_broker(events.clone());
+  704:     backend.install_session_event_broker(events.clone());
+  705:     let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+  706:         backend.clone(),
+  707:         llm_runtime,
+  708:         default_model,
+  709:     );
+  710:     let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
+
+--- rust/apps/web/src/backend.rs BrowserJobsRegistryFacade (API/UI forwarding only) ---
+ 2947: impl BrowserJobsRegistryFacade {
+ 2948:     fn new(jobs: Arc<JobsService>) -> Self {
+ 2949:         let (events, _) = broadcast::channel(256);
+ 2950:         let sender = events.clone();
+ 2951:         let subscription = jobs.registry().subscribe(
+ 2952:             None,
+ 2953:             dsh_jobs_jobs_local::units::u039c::JobEventFilter::OwnersAll,
+ 2954:             Arc::new(move |event| {
+ 2955:                 let event = match event {
+ 2956:                     dsh_jobs_jobs_local::units::u039c::JobEvent::Output { id, .. } => {
+ 2957:                         api_jobs::JobRegistryEvent::Output {
+ 2958:                             id: id.as_str().to_owned(),
+ 2959:                         }
+ 2960:                     }
+ 2961:                     dsh_jobs_jobs_local::units::u039c::JobEvent::Removed { job } => {
+ 2962:                         api_jobs::JobRegistryEvent::Removed {
+ 2963:                             job: api_job_view(job),
+ 2964:                         }
+ 2965:                     }
+ 2966:                     dsh_jobs_jobs_local::units::u039c::JobEvent::Registered { job }
+ 2967:                     | dsh_jobs_jobs_local::units::u039c::JobEvent::Progress { job }
+ 2968:                     | dsh_jobs_jobs_local::units::u039c::JobEvent::Stopping { job }
+ 2969:                     | dsh_jobs_jobs_local::units::u039c::JobEvent::Settled { job, .. } => {
+ 2970:                         api_jobs::JobRegistryEvent::Changed {
+ 2971:                             job: api_job_view(job),
+ 2972:                         }
+ 2973:                     }
+ 2974:                 };
+ 2975:                 let _ = sender.send(event);
+ 2976:             }),
+ 2977:         );
+ 2978:         Self {
+ 2979:             inner: Arc::new(BrowserJobsRegistryFacadeInner {
+ 2980:                 jobs,
+ 2981:                 events,
+ 2982:                 subscription,
+ 2983:             }),
+ 2984:         }
+ 2985:     }
+
+--- rust/apps/web/src/backend.rs direct production composition ---
+ 3213:         let tool_registry = Arc::new(ToolRegistry::new());
+ 3214:         let jobs_service = Arc::new(
+ 3215:             JobsService::new(Default::default(), Some(Arc::new(runtime.agents())), None)
+ 3216:                 .map_err(|error| error.message)?,
+ 3217:         );
+ 3218:         jobs_service.bind_agents();
+ 3219:         let jobs_controller = jobs_service.registry().attach_controller(None, "tool-jobs");
+ 3220:         let bash_registration =
+ 3221:             register_native_bash_tool(&tool_registry, &cwd, Some(jobs_service.clone()))?;
+ 3222:         let (job_tool_registrations, _jobs_tool_controller) = register_tool_jobs_tools(
+ 3223:             &tool_registry,
+ 3224:             jobs_service.clone(),
+ 3225:             dsh_jobs_tool_jobs::units::u037b::Config::default().resolve(),
+ 3226:         )?;
+ 3227:         let file_registrations = register_native_file_tools(&tool_registry, &cwd)?;
+ 3228:         let legacy_runtime = match &options.legacy_tools {
+ 3229:             Some(tooling) => {
+ 3230:                 Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
+ 3287:         let backend = Arc::new(Self {
+ 3288:             workspace,
+ 3289:             persistence,
+ 3290:             runtime,
+ 3291:             catalog,
+ 3292:             session_cwds,
+ 3293:             terminals,
+ 3294:             workspace_events,
+ 3295:             session_events,
+ 3296:             control_events,
+ 3297:             workspace_mutations: Mutex::new(()),
+ 3298:             directory_picker,
+ 3299:             documents_directory: options.documents_directory,
+ 3300:             documents_lookup_timeout: options.documents_lookup_timeout,
+ 3301:             workspace_file_max_entries: options.workspace_file_max_entries,
+ 3302:             projections,
+ 3303:             projection_tokens: SyncMutex::new(HashMap::new()),
+ 3304:             projection_session_ids,
+ 3305:             next_projection_token: AtomicU64::new(1),
+ 3306:             session_create_lock: AsyncMutex::new(()),
+ 3307:             command_serving: SyncMutex::new(None),
+ 3308:             plugin_manager: SyncMutex::new(plugin_manager),
+ 3309:             agent_host,
+ 3310:             command_runtime,
+ 3311:             _command_registrations: command_registrations,
+ 3312:             host_event_broker: Arc::new(SyncMutex::new(None)),
+ 3313:             default_model,
+ 3314:             session_event_objects: SyncMutex::new(HashMap::new()),
+ 3315:             account,
+ 3316:             settings,
+ 3317:             shortcuts,
+ 3318:             credentials,
+ 3319:             home,
+ 3320:             cwd,
+ 3321:             _builtin_tool_registrations: {
+ 3322:                 let mut registrations = vec![bash_registration];
+ 3323:                 registrations.extend(job_tool_registrations);
+ 3324:                 registrations.extend(file_registrations);
+ 3325:                 registrations
+ 3326:             },
+ 3327:             _jobs_service: jobs_service,
+ 3328:             _jobs_controller: jobs_controller,
+ 3329:             file_uploads: shared.uploads.clone(),
+ 3330:             upload_agents: shared.upload_agents.clone(),
+ 3331:             session_agents: composition.agents.clone(),
+ 3332:             _legacy_runtime: legacy_runtime,
+ 3333:             _title_plane: title_plane,
+ 3334:         });

@@ -1,0 +1,3 @@
+2026-11-29T07:48:45Z lock acquired pid=53200
+{"startup_peak_total_mib": 941.3, "quiescent_first_total_mib": 320.5, "quiescent_last_total_mib": 320.5, "light_use_peak_total_mib": 320.8, "light_use_final_total_mib": 287.5, "peak_total_mib": 941.3, "cleanup_remaining_count": 0}
+2026-11-29T07:51:29Z lock released rc=0

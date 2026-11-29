@@ -1,0 +1,3419 @@
+{
+ "schema": "fleet48-memory-base-light-v1",
+ "samples": [
+  {
+   "utc": "2026-11-29T07:48:45Z",
+   "elapsed_ms": 20,
+   "shell_mib": 4.2,
+   "descendants_mib": 0.0,
+   "total_mib": 4.2,
+   "process_count": 1,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 4.2,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:48:46Z",
+   "elapsed_ms": 1047,
+   "shell_mib": 82.6,
+   "descendants_mib": 138.4,
+   "total_mib": 221.0,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 82.6,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 15.0,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 88299,
+     "ppid": 88284,
+     "rss_mib": 123.4,
+     "comm": "node",
+     "command": "node /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.config.json"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:48:47Z",
+   "elapsed_ms": 2069,
+   "shell_mib": 82.6,
+   "descendants_mib": 308.6,
+   "total_mib": 391.2,
+   "process_count": 4,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 82.6,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 15.0,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 88299,
+     "ppid": 88284,
+     "rss_mib": 203.6,
+     "comm": "node",
+     "command": "node /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.config.json"
+    },
+    {
+     "pid": 88953,
+     "ppid": 88299,
+     "rss_mib": 90.0,
+     "comm": "npm",
+     "command": "npm install zod@4.6.6 @js-temporal/polyfill@0.5.1 rrule@2.8.1 mime-types@3.0.2 @vscode/ripgrep@1.18.0 compression@1.8.2 ipaddr.js@2.5.0 negotiator@1.1.0 node-addon-require-builtin@0.1.10 yaml@2.9.0 semver@7.8.5 resolve.e"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:48:48Z",
+   "elapsed_ms": 3092,
+   "shell_mib": 82.6,
+   "descendants_mib": 357.3,
+   "total_mib": 439.9,
+   "process_count": 4,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 82.6,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 15.0,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 88299,
+     "ppid": 88284,
+     "rss_mib": 203.6,
+     "comm": "node",
+     "command": "node /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.config.json"
+    },
+    {
+     "pid": 88953,
+     "ppid": 88299,
+     "rss_mib": 138.7,
+     "comm": "npm",
+     "command": "npm install zod@4.6.6 @js-temporal/polyfill@0.5.1 rrule@2.8.1 mime-types@3.0.2 @vscode/ripgrep@1.18.0 compression@1.8.2 ipaddr.js@2.5.0 negotiator@1.1.0 node-addon-require-builtin@0.1.10 yaml@2.9.0 semver@7.8.5 resolve.e"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:48:49Z",
+   "elapsed_ms": 4121,
+   "shell_mib": 82.6,
+   "descendants_mib": 404.9,
+   "total_mib": 487.5,
+   "process_count": 4,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 82.6,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 15.0,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 88299,
+     "ppid": 88284,
+     "rss_mib": 203.6,
+     "comm": "node",
+     "command": "node /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.config.json"
+    },
+    {
+     "pid": 88953,
+     "ppid": 88299,
+     "rss_mib": 186.3,
+     "comm": "npm",
+     "command": "npm install zod@4.6.6 @js-temporal/polyfill@0.5.1 rrule@2.8.1 mime-types@3.0.2 @vscode/ripgrep@1.18.0 compression@1.8.2 ipaddr.js@2.5.0 negotiator@1.1.0 node-addon-require-builtin@0.1.10 yaml@2.9.0 semver@7.8.5 resolve.e"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:48:50Z",
+   "elapsed_ms": 5145,
+   "shell_mib": 82.6,
+   "descendants_mib": 442.5,
+   "total_mib": 525.1,
+   "process_count": 4,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 82.6,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 15.0,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 88299,
+     "ppid": 88284,
+     "rss_mib": 203.6,
+     "comm": "node",
+     "command": "node /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.config.json"
+    },
+    {
+     "pid": 88953,
+     "ppid": 88299,
+     "rss_mib": 223.9,
+     "comm": "npm",
+     "command": "npm install zod@4.6.6 @js-temporal/polyfill@0.5.1 rrule@2.8.1 mime-types@3.0.2 @vscode/ripgrep@1.18.0 compression@1.8.2 ipaddr.js@2.5.0 negotiator@1.1.0 node-addon-require-builtin@0.1.10 yaml@2.9.0 semver@7.8.5 resolve.e"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:48:51Z",
+   "elapsed_ms": 6178,
+   "shell_mib": 82.6,
+   "descendants_mib": 589.2,
+   "total_mib": 671.8,
+   "process_count": 4,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 82.6,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 15.0,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 88299,
+     "ppid": 88284,
+     "rss_mib": 203.6,
+     "comm": "node",
+     "command": "node /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.config.json"
+    },
+    {
+     "pid": 88953,
+     "ppid": 88299,
+     "rss_mib": 370.6,
+     "comm": "npm",
+     "command": "npm install zod@4.6.6 @js-temporal/polyfill@0.5.1 rrule@2.8.1 mime-types@3.0.2 @vscode/ripgrep@1.18.0 compression@1.8.2 ipaddr.js@2.5.0 negotiator@1.1.0 node-addon-require-builtin@0.1.10 yaml@2.9.0 semver@7.8.5 resolve.e"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:48:52Z",
+   "elapsed_ms": 7204,
+   "shell_mib": 82.6,
+   "descendants_mib": 767.4,
+   "total_mib": 850.0,
+   "process_count": 4,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 82.6,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 15.0,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 88299,
+     "ppid": 88284,
+     "rss_mib": 203.7,
+     "comm": "node",
+     "command": "node /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.config.json"
+    },
+    {
+     "pid": 88953,
+     "ppid": 88299,
+     "rss_mib": 548.7,
+     "comm": "npm",
+     "command": "npm install zod@4.6.6 @js-temporal/polyfill@0.5.1 rrule@2.8.1 mime-types@3.0.2 @vscode/ripgrep@1.18.0 compression@1.8.2 ipaddr.js@2.5.0 negotiator@1.1.0 node-addon-require-builtin@0.1.10 yaml@2.9.0 semver@7.8.5 resolve.e"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:48:53Z",
+   "elapsed_ms": 8235,
+   "shell_mib": 82.5,
+   "descendants_mib": 809.5,
+   "total_mib": 892.1,
+   "process_count": 4,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 82.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 15.0,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 88299,
+     "ppid": 88284,
+     "rss_mib": 203.7,
+     "comm": "node",
+     "command": "node /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.config.json"
+    },
+    {
+     "pid": 88953,
+     "ppid": 88299,
+     "rss_mib": 590.9,
+     "comm": "npm",
+     "command": "npm install zod@4.6.6 @js-temporal/polyfill@0.5.1 rrule@2.8.1 mime-types@3.0.2 @vscode/ripgrep@1.18.0 compression@1.8.2 ipaddr.js@2.5.0 negotiator@1.1.0 node-addon-require-builtin@0.1.10 yaml@2.9.0 semver@7.8.5 resolve.e"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:48:54Z",
+   "elapsed_ms": 9265,
+   "shell_mib": 82.5,
+   "descendants_mib": 830.3,
+   "total_mib": 912.9,
+   "process_count": 4,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 82.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 15.0,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 88299,
+     "ppid": 88284,
+     "rss_mib": 203.7,
+     "comm": "node",
+     "command": "node /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.config.json"
+    },
+    {
+     "pid": 88953,
+     "ppid": 88299,
+     "rss_mib": 611.7,
+     "comm": "npm",
+     "command": "npm install zod@4.6.6 @js-temporal/polyfill@0.5.1 rrule@2.8.1 mime-types@3.0.2 @vscode/ripgrep@1.18.0 compression@1.8.2 ipaddr.js@2.5.0 negotiator@1.1.0 node-addon-require-builtin@0.1.10 yaml@2.9.0 semver@7.8.5 resolve.e"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:48:55Z",
+   "elapsed_ms": 10289,
+   "shell_mib": 82.6,
+   "descendants_mib": 858.7,
+   "total_mib": 941.3,
+   "process_count": 4,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 82.6,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 15.0,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 88299,
+     "ppid": 88284,
+     "rss_mib": 203.7,
+     "comm": "node",
+     "command": "node /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.config.json"
+    },
+    {
+     "pid": 88953,
+     "ppid": 88299,
+     "rss_mib": 640.0,
+     "comm": "npm",
+     "command": "npm install zod@4.6.6 @js-temporal/polyfill@0.5.1 rrule@2.8.1 mime-types@3.0.2 @vscode/ripgrep@1.18.0 compression@1.8.2 ipaddr.js@2.5.0 negotiator@1.1.0 node-addon-require-builtin@0.1.10 yaml@2.9.0 semver@7.8.5 resolve.e"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:48:56Z",
+   "elapsed_ms": 11313,
+   "shell_mib": 82.6,
+   "descendants_mib": 797.8,
+   "total_mib": 880.4,
+   "process_count": 4,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 82.6,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 15.0,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 88299,
+     "ppid": 88284,
+     "rss_mib": 203.7,
+     "comm": "node",
+     "command": "node /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.config.json"
+    },
+    {
+     "pid": 88953,
+     "ppid": 88299,
+     "rss_mib": 579.1,
+     "comm": "npm",
+     "command": "npm install zod@4.6.6 @js-temporal/polyfill@0.5.1 rrule@2.8.1 mime-types@3.0.2 @vscode/ripgrep@1.18.0 compression@1.8.2 ipaddr.js@2.5.0 negotiator@1.1.0 node-addon-require-builtin@0.1.10 yaml@2.9.0 semver@7.8.5 resolve.e"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:48:57Z",
+   "elapsed_ms": 12336,
+   "shell_mib": 82.6,
+   "descendants_mib": 345.7,
+   "total_mib": 428.3,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 82.6,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 15.0,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 88299,
+     "ppid": 88284,
+     "rss_mib": 330.7,
+     "comm": "node",
+     "command": "node /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.config.json"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:48:58Z",
+   "elapsed_ms": 13361,
+   "shell_mib": 82.6,
+   "descendants_mib": 471.3,
+   "total_mib": 553.9,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 82.6,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 15.0,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 88299,
+     "ppid": 88284,
+     "rss_mib": 456.3,
+     "comm": "node",
+     "command": "node /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.config.json"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:48:59Z",
+   "elapsed_ms": 14391,
+   "shell_mib": 82.6,
+   "descendants_mib": 473.5,
+   "total_mib": 556.1,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 82.6,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 15.0,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 88299,
+     "ppid": 88284,
+     "rss_mib": 458.5,
+     "comm": "node",
+     "command": "node /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.config.json"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:01Z",
+   "elapsed_ms": 15415,
+   "shell_mib": 82.6,
+   "descendants_mib": 493.1,
+   "total_mib": 575.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 82.6,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 15.0,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 88299,
+     "ppid": 88284,
+     "rss_mib": 478.1,
+     "comm": "node",
+     "command": "node /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.config.json"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:02Z",
+   "elapsed_ms": 16442,
+   "shell_mib": 82.6,
+   "descendants_mib": 493.4,
+   "total_mib": 575.9,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 82.6,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 15.0,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 88299,
+     "ppid": 88284,
+     "rss_mib": 478.4,
+     "comm": "node",
+     "command": "node /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh48-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.config.json"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:03Z",
+   "elapsed_ms": 17482,
+   "shell_mib": 82.6,
+   "descendants_mib": 294.6,
+   "total_mib": 377.2,
+   "process_count": 4,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 82.6,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 41.2,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94822,
+     "ppid": 88284,
+     "rss_mib": 131.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 121.8,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:04Z",
+   "elapsed_ms": 18513,
+   "shell_mib": 89.0,
+   "descendants_mib": 221.4,
+   "total_mib": 310.3,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 89.0,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 55.8,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:05Z",
+   "elapsed_ms": 19544,
+   "shell_mib": 91.9,
+   "descendants_mib": 227.9,
+   "total_mib": 319.8,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 91.9,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.3,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:06Z",
+   "elapsed_ms": 20581,
+   "shell_mib": 92.2,
+   "descendants_mib": 228.0,
+   "total_mib": 320.2,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.2,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:07Z",
+   "elapsed_ms": 21620,
+   "shell_mib": 92.2,
+   "descendants_mib": 228.0,
+   "total_mib": 320.2,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.2,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:08Z",
+   "elapsed_ms": 22651,
+   "shell_mib": 92.3,
+   "descendants_mib": 228.0,
+   "total_mib": 320.2,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.3,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:09Z",
+   "elapsed_ms": 23690,
+   "shell_mib": 92.3,
+   "descendants_mib": 228.0,
+   "total_mib": 320.2,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.3,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:10Z",
+   "elapsed_ms": 24722,
+   "shell_mib": 92.3,
+   "descendants_mib": 228.0,
+   "total_mib": 320.2,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.3,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:11Z",
+   "elapsed_ms": 25757,
+   "shell_mib": 92.3,
+   "descendants_mib": 228.0,
+   "total_mib": 320.3,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.3,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:12Z",
+   "elapsed_ms": 26790,
+   "shell_mib": 92.3,
+   "descendants_mib": 228.0,
+   "total_mib": 320.3,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.3,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:13Z",
+   "elapsed_ms": 27821,
+   "shell_mib": 92.3,
+   "descendants_mib": 228.0,
+   "total_mib": 320.3,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.3,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:14Z",
+   "elapsed_ms": 28856,
+   "shell_mib": 92.3,
+   "descendants_mib": 228.0,
+   "total_mib": 320.3,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.3,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:15Z",
+   "elapsed_ms": 29889,
+   "shell_mib": 92.4,
+   "descendants_mib": 228.0,
+   "total_mib": 320.3,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.4,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:16Z",
+   "elapsed_ms": 30917,
+   "shell_mib": 92.4,
+   "descendants_mib": 228.0,
+   "total_mib": 320.3,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.4,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:17Z",
+   "elapsed_ms": 31952,
+   "shell_mib": 92.4,
+   "descendants_mib": 228.0,
+   "total_mib": 320.3,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.4,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:18Z",
+   "elapsed_ms": 32980,
+   "shell_mib": 92.4,
+   "descendants_mib": 228.0,
+   "total_mib": 320.4,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.4,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:19Z",
+   "elapsed_ms": 34012,
+   "shell_mib": 92.4,
+   "descendants_mib": 228.0,
+   "total_mib": 320.4,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.4,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:20Z",
+   "elapsed_ms": 35043,
+   "shell_mib": 92.4,
+   "descendants_mib": 228.0,
+   "total_mib": 320.4,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.4,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:21Z",
+   "elapsed_ms": 36097,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.4,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:22Z",
+   "elapsed_ms": 37136,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.4,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:23Z",
+   "elapsed_ms": 38171,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.4,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:24Z",
+   "elapsed_ms": 39202,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.4,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:25Z",
+   "elapsed_ms": 40241,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.4,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:26Z",
+   "elapsed_ms": 41268,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.4,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:27Z",
+   "elapsed_ms": 42294,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.4,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:28Z",
+   "elapsed_ms": 43321,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:29Z",
+   "elapsed_ms": 44380,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "startup"
+  },
+  {
+   "utc": "2026-11-29T07:49:36Z",
+   "elapsed_ms": 50408,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "utc": "2026-11-29T07:49:38Z",
+   "elapsed_ms": 52438,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "utc": "2026-11-29T07:49:40Z",
+   "elapsed_ms": 54478,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "utc": "2026-11-29T07:49:42Z",
+   "elapsed_ms": 56509,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "utc": "2026-11-29T07:49:44Z",
+   "elapsed_ms": 58539,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "utc": "2026-11-29T07:49:46Z",
+   "elapsed_ms": 60571,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "utc": "2026-11-29T07:49:48Z",
+   "elapsed_ms": 62602,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "utc": "2026-11-29T07:49:50Z",
+   "elapsed_ms": 64630,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "utc": "2026-11-29T07:49:52Z",
+   "elapsed_ms": 66660,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "utc": "2026-11-29T07:49:54Z",
+   "elapsed_ms": 68694,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "utc": "2026-11-29T07:49:56Z",
+   "elapsed_ms": 70726,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "utc": "2026-11-29T07:49:58Z",
+   "elapsed_ms": 72754,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "utc": "2026-11-29T07:50:00Z",
+   "elapsed_ms": 74786,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "utc": "2026-11-29T07:50:02Z",
+   "elapsed_ms": 76855,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "utc": "2026-11-29T07:50:04Z",
+   "elapsed_ms": 78888,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "utc": "2026-11-29T07:50:06Z",
+   "elapsed_ms": 80919,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "utc": "2026-11-29T07:50:08Z",
+   "elapsed_ms": 82953,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "utc": "2026-11-29T07:50:10Z",
+   "elapsed_ms": 84983,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "utc": "2026-11-29T07:50:12Z",
+   "elapsed_ms": 87009,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "utc": "2026-11-29T07:50:14Z",
+   "elapsed_ms": 89042,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "utc": "2026-11-29T07:50:16Z",
+   "elapsed_ms": 91074,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "utc": "2026-11-29T07:50:18Z",
+   "elapsed_ms": 93106,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "utc": "2026-11-29T07:50:20Z",
+   "elapsed_ms": 95132,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "utc": "2026-11-29T07:50:22Z",
+   "elapsed_ms": 97159,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "utc": "2026-11-29T07:50:24Z",
+   "elapsed_ms": 99189,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "utc": "2026-11-29T07:50:26Z",
+   "elapsed_ms": 101217,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "utc": "2026-11-29T07:50:28Z",
+   "elapsed_ms": 103254,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "utc": "2026-11-29T07:50:30Z",
+   "elapsed_ms": 105288,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "utc": "2026-11-29T07:50:32Z",
+   "elapsed_ms": 107320,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  },
+  {
+   "utc": "2026-11-29T07:50:34Z",
+   "elapsed_ms": 109352,
+   "shell_mib": 92.5,
+   "descendants_mib": 228.0,
+   "total_mib": 320.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.5,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "quiescent"
+  }
+ ],
+ "light_use_samples": [
+  {
+   "utc": "2026-11-29T07:50:36Z",
+   "elapsed_ms": 111381,
+   "shell_mib": 92.7,
+   "descendants_mib": 228.0,
+   "total_mib": 320.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.7,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "utc": "2026-11-29T07:50:38Z",
+   "elapsed_ms": 112921,
+   "shell_mib": 92.7,
+   "descendants_mib": 228.0,
+   "total_mib": 320.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.7,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "utc": "2026-11-29T07:50:40Z",
+   "elapsed_ms": 114454,
+   "shell_mib": 92.9,
+   "descendants_mib": 228.0,
+   "total_mib": 320.8,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.9,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "utc": "2026-11-29T07:50:41Z",
+   "elapsed_ms": 115987,
+   "shell_mib": 92.9,
+   "descendants_mib": 228.0,
+   "total_mib": 320.8,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.9,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "utc": "2026-11-29T07:50:43Z",
+   "elapsed_ms": 117518,
+   "shell_mib": 92.9,
+   "descendants_mib": 228.0,
+   "total_mib": 320.8,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.9,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "utc": "2026-11-29T07:50:44Z",
+   "elapsed_ms": 119064,
+   "shell_mib": 92.9,
+   "descendants_mib": 228.0,
+   "total_mib": 320.8,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.9,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "utc": "2026-11-29T07:50:46Z",
+   "elapsed_ms": 120597,
+   "shell_mib": 92.9,
+   "descendants_mib": 228.0,
+   "total_mib": 320.8,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.9,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 165.6,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "utc": "2026-11-29T07:50:47Z",
+   "elapsed_ms": 122124,
+   "shell_mib": 92.9,
+   "descendants_mib": 213.8,
+   "total_mib": 306.7,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.9,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 151.4,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "utc": "2026-11-29T07:50:49Z",
+   "elapsed_ms": 123660,
+   "shell_mib": 92.9,
+   "descendants_mib": 194.6,
+   "total_mib": 287.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.9,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 132.2,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "utc": "2026-11-29T07:50:50Z",
+   "elapsed_ms": 125192,
+   "shell_mib": 92.9,
+   "descendants_mib": 194.6,
+   "total_mib": 287.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.9,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 132.2,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "utc": "2026-11-29T07:50:52Z",
+   "elapsed_ms": 126721,
+   "shell_mib": 92.9,
+   "descendants_mib": 194.6,
+   "total_mib": 287.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.9,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 132.2,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "utc": "2026-11-29T07:50:53Z",
+   "elapsed_ms": 128248,
+   "shell_mib": 92.9,
+   "descendants_mib": 194.6,
+   "total_mib": 287.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.9,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 132.2,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "utc": "2026-11-29T07:50:55Z",
+   "elapsed_ms": 129781,
+   "shell_mib": 92.9,
+   "descendants_mib": 194.6,
+   "total_mib": 287.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.9,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 132.2,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "utc": "2026-11-29T07:50:56Z",
+   "elapsed_ms": 131309,
+   "shell_mib": 92.9,
+   "descendants_mib": 194.6,
+   "total_mib": 287.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.9,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 132.2,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "utc": "2026-11-29T07:50:58Z",
+   "elapsed_ms": 132838,
+   "shell_mib": 92.9,
+   "descendants_mib": 194.6,
+   "total_mib": 287.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.9,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 132.2,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "utc": "2026-11-29T07:50:59Z",
+   "elapsed_ms": 134368,
+   "shell_mib": 92.9,
+   "descendants_mib": 194.6,
+   "total_mib": 287.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.9,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 132.2,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "utc": "2026-11-29T07:51:01Z",
+   "elapsed_ms": 135898,
+   "shell_mib": 92.9,
+   "descendants_mib": 194.6,
+   "total_mib": 287.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.9,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 132.2,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "utc": "2026-11-29T07:51:03Z",
+   "elapsed_ms": 137425,
+   "shell_mib": 92.9,
+   "descendants_mib": 194.6,
+   "total_mib": 287.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.9,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 132.2,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "utc": "2026-11-29T07:51:04Z",
+   "elapsed_ms": 138955,
+   "shell_mib": 92.9,
+   "descendants_mib": 194.6,
+   "total_mib": 287.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.9,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 132.2,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "utc": "2026-11-29T07:51:06Z",
+   "elapsed_ms": 140489,
+   "shell_mib": 92.9,
+   "descendants_mib": 194.6,
+   "total_mib": 287.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.9,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 132.2,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "utc": "2026-11-29T07:51:07Z",
+   "elapsed_ms": 142019,
+   "shell_mib": 92.9,
+   "descendants_mib": 194.6,
+   "total_mib": 287.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.9,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 132.2,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "utc": "2026-11-29T07:51:09Z",
+   "elapsed_ms": 143548,
+   "shell_mib": 92.9,
+   "descendants_mib": 194.6,
+   "total_mib": 287.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.9,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 132.2,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "utc": "2026-11-29T07:51:10Z",
+   "elapsed_ms": 145077,
+   "shell_mib": 92.9,
+   "descendants_mib": 194.6,
+   "total_mib": 287.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.9,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 132.2,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "utc": "2026-11-29T07:51:12Z",
+   "elapsed_ms": 146607,
+   "shell_mib": 92.9,
+   "descendants_mib": 194.6,
+   "total_mib": 287.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.9,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 132.2,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "utc": "2026-11-29T07:51:13Z",
+   "elapsed_ms": 148138,
+   "shell_mib": 92.9,
+   "descendants_mib": 194.6,
+   "total_mib": 287.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.9,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 132.2,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "utc": "2026-11-29T07:51:15Z",
+   "elapsed_ms": 149666,
+   "shell_mib": 92.9,
+   "descendants_mib": 194.6,
+   "total_mib": 287.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.9,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 132.2,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "utc": "2026-11-29T07:51:16Z",
+   "elapsed_ms": 151205,
+   "shell_mib": 92.9,
+   "descendants_mib": 194.6,
+   "total_mib": 287.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.9,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 132.2,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "utc": "2026-11-29T07:51:18Z",
+   "elapsed_ms": 152739,
+   "shell_mib": 92.9,
+   "descendants_mib": 194.6,
+   "total_mib": 287.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.9,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 132.2,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "utc": "2026-11-29T07:51:19Z",
+   "elapsed_ms": 154271,
+   "shell_mib": 92.9,
+   "descendants_mib": 194.6,
+   "total_mib": 287.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.9,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 132.2,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  },
+  {
+   "utc": "2026-11-29T07:51:21Z",
+   "elapsed_ms": 155803,
+   "shell_mib": 92.9,
+   "descendants_mib": 194.6,
+   "total_mib": 287.5,
+   "process_count": 3,
+   "processes": [
+    {
+     "pid": 88244,
+     "ppid": 88231,
+     "rss_mib": 92.9,
+     "comm": "dsh-gpui",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh-gpui"
+    },
+    {
+     "pid": 88284,
+     "ppid": 88244,
+     "rss_mib": 62.4,
+     "comm": "dsh",
+     "command": "/Users/devin/dsh-fleet48-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh48-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+     "pid": 94860,
+     "ppid": 88284,
+     "rss_mib": 132.2,
+     "comm": "node",
+     "command": "node --experimental-loader /tmp/dsh48-memlight-profile/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:even"
+    }
+   ],
+   "phase": "light_use"
+  }
+ ],
+ "checks": [],
+ "backend_ready": true,
+ "budget_mib": 150.0,
+ "shell_pid": 88244,
+ "launch_time_utc": "2026-11-29T07:48:45Z",
+ "backend_ready_at_utc": "2026-11-29T07:49:04Z",
+ "backend_ready_elapsed_ms": 18513,
+ "backend_ready_checked_at_utc": "2026-11-29T07:49:30Z",
+ "teardown_started_at_utc": "2026-11-29T07:51:22Z",
+ "teardown_finished_at_utc": "2026-11-29T07:51:24Z",
+ "cleanup_remaining": [],
+ "log_tail": "dsh-gpui: backend Starting\ndsh-gpui: backend Ready\n",
+ "summary": {
+  "startup_peak_total_mib": 941.3,
+  "quiescent_first_total_mib": 320.5,
+  "quiescent_last_total_mib": 320.5,
+  "light_use_peak_total_mib": 320.8,
+  "light_use_final_total_mib": 287.5,
+  "peak_total_mib": 941.3,
+  "cleanup_remaining_count": 0
+ }
+}

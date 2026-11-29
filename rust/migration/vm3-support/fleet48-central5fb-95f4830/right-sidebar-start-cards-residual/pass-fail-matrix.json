@@ -1,0 +1,13 @@
+{
+  "lane": "right-sidebar-start-cards-residual",
+  "candidate_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "rows": [
+    {"id": "D1-browser-card-missing", "oracle": "guide order files(10), terminal(20), Browser(30), More; oracle refs tab-registry.ts:409-412, browser definition.tsx:22-25", "candidate_static": "FAIL - no browser guide card; order is files, terminal, more", "status": "fail", "classification": "residual"},
+    {"id": "D2-shortcut-chip-hardcoded-web-binding", "oracle": "chip reads live shortcut catalog; desktop:macos default primary+KeyP = Cmd+P (ui-sidebar-files index.ts:131-140)", "candidate_static": "FAIL - hardcoded vec![\"\\u2325\",\"\\u2318\",\"P\"] (main.rs:16673-16677) vs actual binding secondary-shift-f (main.rs:21355,21376)", "status": "fail", "classification": "residual"},
+    {"id": "D3-unsafe-overflow-centering", "oracle": "GuideBody.module.css justify-content: safe center", "candidate_static": "FAIL - plain .justify_center() on scrollable guide column (main.rs:16463-16467), no safe centering", "status": "fail", "classification": "residual"},
+    {"id": "D4-existing-files-page-leaves-guide-open", "oracle": "GuideBody.tsx:139-145 always openTab then close()", "candidate_static": "FAIL - open_dock_page early return at main.rs:14185-14192 bypasses guide close; byte-identical to fleet45 candidate", "status": "fail", "classification": "residual"},
+    {"id": "card-geometry-numerics", "oracle": "width 380, max-width 100%, min-height 56, padding 14/20, gap 14, 0.5 border, radius xl, 26px icon box", "candidate_static": "PASS - identical chains in all three cards", "status": "pass"},
+    {"id": "hero-column-geometry", "oracle": "56px hero, 16px hero margin, 14px gap, padding 24/14, trailing 10% lift", "candidate_static": "PASS - matches at main.rs:16459-16480 and trailing relative(0.10) child", "status": "pass"},
+    {"id": "files-terminal-copy", "oracle": "Workspace files / Browse files in this session's workspace; New terminal / Run commands in the Session workspace", "candidate_static": "PASS - copy drawn from same locale keys", "status": "pass"}
+  ]
+}

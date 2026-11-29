@@ -1,0 +1,6 @@
+M	rust/apps/dsh-gpui/Cargo.toml
+M	rust/apps/dsh-gpui/src/main.rs
+M	rust/apps/dsh-gpui/src/workspace_files.rs
+A	rust/crates/client/ui-chat/src/browser_detail.rs
+M	rust/crates/client/ui-chat/src/leptos.rs
+M	rust/crates/client/ui-chat/src/lib.rs

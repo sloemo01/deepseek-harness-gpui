@@ -1,0 +1,50 @@
+{
+  "open_dock_page": {
+    "old_span": [
+      13902,
+      13934
+    ],
+    "new_span": [
+      14178,
+      14210
+    ],
+    "identical": true,
+    "old_sha256": "54418484e743b7d9fa68307e720c3b68fc1e2bee4b75a6df5bd4340a6ed4a009",
+    "new_sha256": "54418484e743b7d9fa68307e720c3b68fc1e2bee4b75a6df5bd4340a6ed4a009"
+  },
+  "facts_old": {
+    "files_card_present": true,
+    "terminal_card_present": true,
+    "more_card_present": true,
+    "browser_guide_card_present": false,
+    "card_order": [
+      "guide-entry-files-workspace",
+      "terminal-guide-entry",
+      "guide-entry-more-tools"
+    ],
+    "files_keys_hardcoded_macos": true,
+    "files_keys_hardcoded_other": true,
+    "secondary_shift_f_binding": true,
+    "guide_scroll_present": true,
+    "guide_plain_justify_center": true,
+    "safe_center_present": false
+  },
+  "facts_new": {
+    "files_card_present": true,
+    "terminal_card_present": true,
+    "more_card_present": true,
+    "browser_guide_card_present": false,
+    "card_order": [
+      "guide-entry-files-workspace",
+      "terminal-guide-entry",
+      "guide-entry-more-tools"
+    ],
+    "files_keys_hardcoded_macos": true,
+    "files_keys_hardcoded_other": true,
+    "secondary_shift_f_binding": true,
+    "guide_scroll_present": true,
+    "guide_plain_justify_center": true,
+    "safe_center_present": false
+  },
+  "facts_equal": true
+}

@@ -1,0 +1,132 @@
+# exact candidate mechanical greps
+## path-reference classification use
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:33:pub fn install_host_path_bridge(bridge: Arc<dyn HostPathBridge>) {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:553:pub fn format_completed_file_mention(path: &str) -> Option<String> {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:565:pub fn classify_file_intake(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:592:        let Some(mention) = format_completed_file_mention(&mention_path) else {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:618:    pub fn reference_insert(&self) -> crate::units::u117a::draft_editor::ReferenceInsert {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:684:        assert_eq!(format_completed_file_mention("/a/b"), Some("@/a/b".into()));
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:686:            format_completed_file_mention("/a b"),
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:689:        assert_eq!(format_completed_file_mention("/a\"b"), None);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:700:        let plan = classify_file_intake(&files, &dirs, Some(&Paths)).unwrap();
+## picker/add/upload access
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:1929:            let bytes = std::fs::read(&path).ok()?;
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:4577:    composer_upload_rx: mpsc::Receiver<()>,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:4987:        let (composer_upload_tx, composer_upload_rx) = mpsc::channel();
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:5616:                        let _ = tx.send(outcome);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:5656:                        let _ = tx.send(outcome);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:5947:                    let _ = tx.send(matches!(outcome, OpenInAppOutcome::Revealed));
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:6117:            composer_upload_rx,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:9456:                let _ = tx.send(result);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:10407:                let _ = tx.send(available_open_apps().await);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:10448:                let _ = tx.send(outcome);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:10469:                let _ = tx.send(outcome);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:11688:            let _ = tx.send((query, result));
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:12191:    fn refresh_composer_access(&mut self) {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:12192:        let access = self.remote_access_state.global("fileUploads/upload").get();
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:12224:                let _ = tx.send(());
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:12235:    fn pump_composer_uploads(&mut self) {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:12237:        while self.composer_upload_rx.try_recv().is_ok() {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:12278:    fn add_composer_draft_files(&mut self, files: Vec<DraftFile>, cx: &mut Context<Self>) {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:12324:        let created = controller.create_drafts(&session_id, &files, true);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:12333:    fn pick_composer_files(&mut self, cx: &mut Context<Self>) {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:12335:        if self.composer_upload_denied || self.composer_controller.is_none() {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:12338:        let reply = cx.prompt_for_paths(PathPromptOptions {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:12351:                    let bytes = std::fs::read(&path).ok()?;
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:13647:        self.pump_composer_uploads();
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:13681:            let _ = accept_tx.send(());
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:13709:                    let _ = completion_tx.send(submit_composer_prompt(&submission).await);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:13721:                let _ = done_tx.send(outcome);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:13788:            let _ = done_tx.send(session.cancel().await);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:18948:        self.pump_composer_uploads();
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:21537:                                            session_startup_tx.send_modify(|revision| {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:21645:                                    let _ = tx.send(result);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:21673:                                        session_list_tx.send_modify(|revision| {
+## upload service currency
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119a/service.rs:192:    fn same_token(&self, other: &Self) -> bool {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119a/service.rs:343:                .is_some_and(|current| current.same_token(cancellation))
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119a/service.rs:726:                DraftFileUpload::Uploading {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119a/service.rs:800:async fn perform_upload(inner: Arc<ControllerInner>, task: UploadTask) {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119a/service.rs:808:        .is_some_and(|current| current.same_token(&task.cancellation));
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119a/service.rs:828:    let progress_uploads = inner.file_uploads.clone();
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119a/service.rs:831:        progress_uploads.update(|uploads| {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119a/service.rs:835:                    DraftFileUpload::Uploading { loaded, total },
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119a/service.rs:877:    let still_current = inner
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119a/service.rs:882:        .is_some_and(|current| current.same_token(&task.cancellation));
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119a/service.rs:883:    if still_current && !task.cancellation.aborted() {
+## submission ownership
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:1322:#[derive(Clone, Debug, serde::Deserialize)]
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:1329:#[derive(Clone, Debug, serde::Deserialize)]
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:1598:#[derive(Clone, Debug, serde::Deserialize)]
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:1606:#[derive(Clone, Debug, serde::Deserialize)]
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:1611:#[derive(Clone, Debug, serde::Deserialize)]
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:1617:#[derive(Clone, Debug, serde::Deserialize)]
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:1669:#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:1885:    fn begin_text_submission(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:1902:            on_retire: None,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:1968:fn composer_prompt_parts(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:4000:/// mirroring the oracle `onboarding-state.ts` serialized write pipeline.
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:8411:    /// oracle's serialized `updates` chain. Every write carries the complete
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:8515:    /// Either way the serialized chain advances to the next queued write.
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:12613:            let serialized = if attachment_ids.is_empty() {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:12617:                    .serialize_draft_attachments(&attachment_ids)
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:12630:                    "conversation.serializeDraftAttachments: attachment store is unavailable"
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:12634:            let outcome = match serialized {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:13649:            composer_prompt_parts(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:13763:                        this.remove_composer_attachment(id, cx);
+## file row
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:12793:        if command.name == "file" {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:13325:            && !commands.iter().any(|command| command.name == "file")
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:13331:                    name: "file".to_owned(),
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:13349:                    cx.t("command", &format!("label.{}", command.name))
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:13363:                            cx.t("command", "section.add").to_string()
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:13387:                    "file" => 0,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:13456:                "goal" => Some("goal-outline"),
+## native attachment view
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/units/u146a/view.rs:145:    preview_focus: FocusHandle,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/units/u146a/view.rs:166:            preview_focus: cx.focus_handle(),
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/units/u146a/view.rs:313:    fn open(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/units/u146a/view.rs:321:            window.focus(&self.preview_focus);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/units/u146a/view.rs:630:                        interactive(body, self.label("file.retry", name), cx).on_click(cx.listener(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/units/u146a/view.rs:632:                                cx.emit(AttachmentEvent::Retry(retry_id.clone()));
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/units/u146a/view.rs:696:                interactive(frame, label, cx).on_click(cx.listener(move |this, _, window, cx| {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/units/u146a/view.rs:698:                        cx.emit(AttachmentEvent::Retry(action_id.clone()));
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/units/u146a/view.rs:704:            frame = interactive(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/units/u146a/view.rs:712:            .cursor_default();
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/units/u146a/view.rs:733:                interactive(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/units/u146a/view.rs:735:                        .id("remove-attachment")
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/units/u146a/view.rs:761:                    cx.emit(AttachmentEvent::Remove(remove_id.clone()))
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/units/u146a/view.rs:864:            if let AttachmentEvent::Retry(id) = event {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1219:struct Tooltip(SharedString);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1221:impl Render for Tooltip {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1235:fn interactive(button: Stateful<Div>, label: SharedString, cx: &App) -> Stateful<Div> {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1242:        .tooltip(move |_, cx| cx.new(|_| Tooltip(label.clone())).into())
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1321:                interactive(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1345:                interactive(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1399:                .track_focus(&self.preview_focus)
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1404:                    if key.keystroke.key == "escape" {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1437:                    interactive(
+## input bar gates
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:65:    pub continuable_subagent: bool,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:77:    pub upload_denied: bool,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:128:    pub can_accept_drop: bool,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:171:    let steering_available = !facts.subagent || facts.continuable_subagent;
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:197:        facts.running && (facts.continuable_subagent || (sending && !facts.subagent));
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:246:        can_accept_drop: !facts.upload_denied
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:248:            && (!facts.subagent || facts.continuable_subagent)
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:335:pub fn intake_rejection(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:532:    ExternalFiles(Vec<PathBuf>),
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:533:    PasteFiles(Vec<DraftFile>),
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:659:                ComposerInputEvent::PasteImages(images) => {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:660:                    cx.emit(InputBarEvent::PasteFiles(paste_image_files(images)));
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1032:            .when(decision.can_accept_drop, |card| {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1034:                    cx.emit(InputBarEvent::ExternalFiles(paths.paths().to_vec()));
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1433:        f.continuable_subagent = false;
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1445:            f.continuable_subagent = subagent;
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1478:        f.continuable_subagent = false;
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1485:        f.continuable_subagent = true;
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1488:        f.continuable_subagent = false;
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1536:        assert!(!derive_input_bar(&f).can_accept_drop);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1538:        assert!(derive_input_bar(&f).can_accept_drop);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1669:        assert!(intake_rejection("en", &files, 1, 0, false, Some(limits)).is_some());
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1670:        assert!(intake_rejection("en", &files, 0, 140, false, Some(limits)).is_some());

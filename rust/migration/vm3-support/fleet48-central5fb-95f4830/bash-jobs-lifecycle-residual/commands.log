@@ -1,0 +1,25 @@
+$ python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/bash-jobs-lifecycle-residual/generate-evidence.py
+$ git -C /Users/devin/repos/deepseek-harness-gpui show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/web/src/backend.rs
+$ git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/backend.rs
+$ git -C /Users/devin/repos/deepseek-harness-gpui show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs
+$ git -C /Users/devin/repos/deepseek-harness-gpui show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs
+$ git -C /Users/devin/repos/deepseek-harness-gpui show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/jobs/jobs-local/src/units/u039c/registry.rs
+$ git -C /Users/devin/repos/deepseek-harness-gpui show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh/src/desktop.rs
+$ git -C /Users/devin/repos/deepseek-harness-gpui show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh/src/desktop_remote.rs
+$ read /Users/devin/repos/deepseek-harness/packages/shell/tool-bash/src/index.ts  # oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+$ read /Users/devin/repos/deepseek-harness/packages/shell/tool-bash/src/render.ts  # oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+$ read /Users/devin/repos/deepseek-harness/packages/shell/bash-local/src/index.ts  # oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+$ read /Users/devin/repos/deepseek-harness/packages/shell/shell-env/src/index.ts  # oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+$ read /Users/devin/repos/deepseek-harness/packages/jobs/tool-jobs/src/index.ts  # oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+$ read /Users/devin/repos/deepseek-harness/packages/jobs/jobs-local/src/index.ts  # oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+$ read /Users/devin/repos/deepseek-harness/packages/subprocess/subprocess/src/types.ts  # oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+$ read /Users/devin/repos/deepseek-harness/packages/subprocess/subprocess-local/src/spawn.ts  # oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+$ read /Users/devin/repos/deepseek-harness/packages/shell/tool-bash/src/background.ts  # oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+$ git -C /Users/devin/repos/deepseek-harness-gpui show <old/new>:rust/apps/web/src/backend.rs | sha256sum
+$ git -C /Users/devin/repos/deepseek-harness-gpui show <old/new>:rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs | sha256sum
+$ git -C /Users/devin/repos/deepseek-harness-gpui show <old/new>:rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs | sha256sum
+$ git -C /Users/devin/repos/deepseek-harness-gpui show <old/new>:rust/crates/jobs/jobs-local/src/units/u039c/registry.rs | sha256sum
+$ git -C /Users/devin/repos/deepseek-harness-gpui show <old/new>:rust/apps/dsh/src/desktop_remote.rs | sha256sum
+$ git -C /Users/devin/repos/deepseek-harness-gpui show <old/new>:rust/apps/dsh/src/desktop.rs | sha256sum
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'deliver_settlement|handle_event|plan_delivery|SystemPrompt|subscribe\(' 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/web/src/backend.rs rust/apps/dsh/src/desktop_remote.rs rust/apps/dsh/src/desktop.rs | sed -n '1,180p'
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'process_group|pre_exec|CommandExt|setsid|start_kill|kill\(\)\.await|SIGTERM|SIGKILL' 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/web/src/backend.rs | sed -n '1,140p'

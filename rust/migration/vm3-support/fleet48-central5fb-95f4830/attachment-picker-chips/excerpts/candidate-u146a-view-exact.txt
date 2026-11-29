@@ -1,0 +1,239 @@
+   300	                let eased = 1. - (1. - progress).powi(3);
+   301	                let _ = entity.update(cx, |this, cx| {
+   302	                    if this.page_sequence == sequence {
+   303	                        this.rail_scroll
+   304	                            .set_offset(point(px(start + (target_x - start) * eased), y));
+   305	                        cx.notify();
+   306	                    }
+   307	                });
+   308	            }
+   309	        }));
+   310	        cx.notify();
+   311	    }
+   312	
+   313	    fn open(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
+   314	        if self
+   315	            .items
+   316	            .iter()
+   317	            .any(|item| item.id == id && item.original.is_some())
+   318	        {
+   319	            self.return_focus = window.focused(cx);
+   320	            self.surface.open_preview(id);
+   321	            window.focus(&self.preview_focus);
+   322	            cx.notify();
+   323	        }
+   324	    }
+   325	
+   326	    fn restore_focus(&mut self, window: &mut Window) {
+   327	        if let Some(focus) = self.return_focus.take() {
+   328	            window.focus(&focus);
+   329	        }
+   330	    }
+   331	
+   332	    fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+   333	        self.surface.close_preview();
+   334	        self.restore_focus(window);
+   335	        cx.notify();
+   336	    }
+   337	
+   338	    fn label(&self, key: &str, name: &str) -> SharedString {
+   339	        message(self.locale, key).replace("{name}", name).into()
+   340	    }
+   341	
+   342	    fn item(&self, item: &Attachment, cx: &Context<Self>) -> Stateful<Div> {
+   343	        let p = cx.theme().palette;
+   344	        let composer = self.presentation == Presentation::Composer;
+   345	        let thumbnail_variant = matches!(self.presentation, Presentation::ThumbnailGallery { .. });
+   346	        let tile = item.image
+   347	            && (composer || matches!(self.presentation, Presentation::Gallery { tiles: true, .. }));
+   348	        let single = item.image && !composer && !tile && !thumbnail_variant;
+   349	        let id: SharedString = item.id.clone().into();
+   350	        let name = if item.name.is_empty() {
+   660	                None => {
+   661	                    let id: ElementId =
+   662	                        ElementId::Name(format!("upload-progress-{}", item.id).into());
+   663	                    // FileCard has no reduced-motion rule for its progress bar;
+   664	                    // the composer image rule stills the animation (`animation: none`).
+   665	                    let animate = !item.image || !self.reduced_motion;
+   666	                    indeterminate_progress_bar(
+   667	                        id,
+   668	                        progress_bar_spec(track_width),
+   669	                        animate,
+   670	                        bar_color.into(),
+   671	                    )
+   672	                }
+   673	            };
+   674	            frame = frame.child(
+   675	                div()
+   676	                    .absolute()
+   677	                    .left(px(horizontal))
+   678	                    .right(px(horizontal))
+   679	                    .bottom(px(bottom))
+   680	                    .h(px(2.))
+   681	                    .relative()
+   682	                    .overflow_hidden()
+   683	                    .rounded(px(1.))
+   684	                    .bg(p.specific_file_upload_track)
+   685	                    .child(bar),
+   686	            );
+   687	        }
+   688	        if (retry && item.image) || open {
+   689	            let label = if retry {
+   690	                self.label("file.retry", name)
+   691	            } else {
+   692	                message(self.locale, "image.openOriginal").into()
+   693	            };
+   694	            let action_id = item.id.clone();
+   695	            frame =
+   696	                interactive(frame, label, cx).on_click(cx.listener(move |this, _, window, cx| {
+   697	                    if retry {
+   698	                        cx.emit(AttachmentEvent::Retry(action_id.clone()));
+   699	                    } else {
+   700	                        this.open(action_id.clone(), window, cx);
+   701	                    }
+   702	                }));
+   703	        } else if refused && composer {
+   704	            frame = interactive(
+   705	                frame,
+   706	                item.refusal
+   707	                    .clone()
+   708	                    .unwrap_or_else(|| message(self.locale, "file.uploadFailed").to_owned())
+   709	                    .into(),
+   710	                cx,
+  1195	            .absolute()
+  1196	            .top(px(0.))
+  1197	            .h_full()
+  1198	            .w(px(spec.bar_width))
+  1199	            .rounded(px(1.))
+  1200	            .bg(color)
+  1201	    };
+  1202	    if !animate {
+  1203	        return bar().left(px(0.)).into_any_element();
+  1204	    }
+  1205	    let start = spec.travel_start;
+  1206	    let end = spec.travel_end;
+  1207	    bar()
+  1208	        .left(px(start))
+  1209	        .with_animation(
+  1210	            id.into(),
+  1211	            Animation::new(Duration::from_millis(2400))
+  1212	                .repeat()
+  1213	                .with_easing(gpui::bounce(gpui::ease_in_out)),
+  1214	            move |element, delta| element.left(px(start + (end - start) * delta)),
+  1215	        )
+  1216	        .into_any_element()
+  1217	}
+  1218	
+  1219	struct Tooltip(SharedString);
+  1220	
+  1221	impl Render for Tooltip {
+  1222	    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+  1223	        let p = cx.theme().palette;
+  1224	        div()
+  1225	            .rounded(px(8.))
+  1226	            .px(px(8.))
+  1227	            .py(px(4.))
+  1228	            .text_size(px(12.))
+  1229	            .bg(p.alias_tooltip_bg)
+  1230	            .text_color(p.alias_tooltip_label)
+  1231	            .child(self.0.clone())
+  1232	    }
+  1233	}
+  1234	
+  1235	fn interactive(button: Stateful<Div>, label: SharedString, cx: &App) -> Stateful<Div> {
+  1355	                        .rounded_full()
+  1356	                        .bg(p.specific_input_major)
+  1357	                        .text_color(p.alias_label_secondary)
+  1358	                        .shadow(cx.theme().elevation_panel(p.alias_border_l2_darkmode_thin))
+  1359	                        .hover(|arrow| arrow.bg(p.alias_interactive_bg_hover_solid))
+  1360	                        .child(icon("chevron-right-outline").size(16.)),
+  1361	                    labels.scroll_right.clone().into(),
+  1362	                    cx,
+  1363	                )
+  1364	                .on_click(cx.listener(|this, _, _, cx| this.page_rail(1., cx))),
+  1365	            );
+  1366	        }
+  1367	        let mut root = div()
+  1368	            .relative()
+  1369	            .min_w_0()
+  1370	            .when(composer, |root| root.px(px(10.)).pt(px(2.)).mb(px(-6.)))
+  1371	            .child(rail);
+  1372	        if self.surface.overlay() {
+  1373	            root = root.child(
+  1374	                deferred(
+  1375	                    anchored().position(point(px(0.), px(0.))).child(
+  1376	                        self.overlay(viewport.width.into(), cx)
+  1377	                            .relative()
+  1378	                            .w(viewport.width)
+  1379	                            .h(viewport.height),
+  1380	                    ),
+  1381	                )
+  1382	                .with_priority(2),
+  1383	            );
+  1384	        }
+  1385	        if let Some(source) = self
+  1386	            .surface
+  1387	            .preview()
+  1388	            .and_then(|id| self.items.iter().find(|item| item.id == id))
+  1389	            .and_then(|item| item.original.clone())
+  1390	        {
+  1391	            let preview = div()
+  1392	                .id("attachment-preview")
+  1393	                .relative()
+  1394	                .w(viewport.width)
+  1395	                .h(viewport.height)
+  1396	                .flex()
+  1397	                .items_center()
+  1398	                .justify_center()
+  1399	                .track_focus(&self.preview_focus)
+  1400	                .bg(p.alias_bg_mask_1)
+  1401	                .block_mouse_except_scroll()
+  1402	                .on_click(cx.listener(|this, _, window, cx| this.close(window, cx)))
+  1403	                .on_key_down(cx.listener(|this, key: &KeyDownEvent, window, cx| {
+  1404	                    if key.keystroke.key == "escape" {
+  1405	                        this.close(window, cx);
+  1406	                        cx.stop_propagation();
+  1407	                    }
+  1408	                }))
+  1409	                .child(
+  1410	                    div()
+  1411	                        .id("original-image")
+  1412	                        // The stage insets the preview by 40px a side; the image
+  1413	                        // letterboxes inside with `object-fit: contain`, capped at
+  1414	                        // the oracle's 1600px max width.
+  1415	                        .flex()
+  1416	                        .items_center()
+  1417	                        .justify_center()
+  1418	                        .p(px(40.))
+  1419	                        .size_full()
+  1420	                        .on_click(|_, _, cx| cx.stop_propagation())
+  1421	                        .child(
+  1422	                            img(source)
+  1423	                                // `max-width: min(100%, 1600px)` / `max-height: 100%`
+  1424	                                // inside the stage's 40px padding.
+  1425	                                .max_w(px((f32::from(viewport.width) - 80.).max(0.).min(1600.)))
+  1426	                                .max_h(px((f32::from(viewport.height) - 80.).max(0.)))
+  1427	                                .object_fit(ObjectFit::Contain)
+  1428	                                .rounded(px(12.))
+  1429	                                .bg(p.specific_input_major)
+  1430	                                .shadow(
+  1431	                                    cx.theme()
+  1432	                                        .elevation_prominent(p.alias_border_l2_darkmode_thin),
+  1433	                                ),
+  1434	                        ),
+  1435	                )
+  1436	                .child(
+  1437	                    interactive(
+  1438	                        div()
+  1439	                            .id("close-attachment-preview")
+  1440	                            .absolute()
+  1441	                            .top(px(20.))
+  1442	                            .right(px(20.))
+  1443	                            .size(px(36.))
+  1444	                            .rounded_full()
+  1445	                            .flex()
+  1446	                            .items_center()
+  1447	                            .justify_center()
+  1448	                            .border(px(0.5))
+  1449	                            .border_color(p.alias_border_l2_darkmode_thin)
+  1450	                            .bg(p.specific_input_major)

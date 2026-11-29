@@ -1,0 +1,13 @@
+# fleet48 thinking-rows-residual exact commands (representative; scripts contain full implementations)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/thinking-rows-residual
+cat /Users/devin/dsh-fleet48-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet48-runtime/dsh /Users/devin/dsh-fleet48-runtime/dsh-gpui
+stat -f '%N %m %Sm %z' /Users/devin/dsh-fleet48-runtime/dsh /Users/devin/dsh-fleet48-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 94dca89161d346718661593dcac0d0b06be36273 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/crates/client/ui-chat rust/crates/client/ui-primitives rust/crates/client/ui-conversation rust/apps/dsh-gpui
+git show 95f4830e7a686e3877023d3e25579d64674e42f2:<path> (through static_revalidate.py and candidate-key-sections generation)
+python3 mechanical_compare.py
+python3 static_revalidate.py
+python3 run-runtime.py  # env NVIDIA_NIM_API_KEY supplied as a secret reference by the executor; value never written
+mkdir lock probe/owner checks for /tmp/dsh48-runtime-lock (see runtime-actions.jsonl)

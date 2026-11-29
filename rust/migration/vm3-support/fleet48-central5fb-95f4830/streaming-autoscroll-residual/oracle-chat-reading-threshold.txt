@@ -1,0 +1,20 @@
+     1	/** Follow-tail ownership, saved-position restoration, and sampled reader movement. */
+     2	import { useLayoutEffect, useState } from 'react'
+     3	import type { ChatScrollPosition, ChatViewSlotProps } from '../contract/slots.ts'
+     4	import type { ChatViewport, ViewportLanding, ViewportScroll } from './use-chat-viewport.ts'
+     5	import { useScrollFollow, type ScrollFollow } from './use-scroll-follow.ts'
+     6	
+     7	const FOLLOW_THRESHOLD = 24
+     8	const SCROLL_SAMPLE_INTERVAL_MS = 500
+     9	
+    10	/** Reading facts that affect Chat chrome and initial rail placement. */
+    11	export interface ChatReadingState {
+    12	  readonly initialized: boolean
+    13	  readonly followingTail: boolean
+    14	  readonly activeTurn: number | null
+    15	}
+    16	
+    17	/** Settled reader position delivered to history-navigation policy. */
+    18	export interface ReadingSample {
+    19	  readonly position: ChatScrollPosition | null
+    20	  readonly movedByReader: boolean

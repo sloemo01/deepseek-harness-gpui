@@ -1,0 +1,7 @@
+ rust/apps/dsh-gpui/Cargo.toml                    |    3 +
+ rust/apps/dsh-gpui/src/main.rs                   |  535 ++++--
+ rust/apps/dsh-gpui/src/workspace_files.rs        |  336 +++-
+ rust/crates/client/ui-chat/src/browser_detail.rs | 1928 ++++++++++++++++++++++
+ rust/crates/client/ui-chat/src/leptos.rs         |   56 +
+ rust/crates/client/ui-chat/src/lib.rs            |    1 +
+ 6 files changed, 2698 insertions(+), 161 deletions(-)

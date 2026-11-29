@@ -1,0 +1,11 @@
+# exact commands — lane right-sidebar-start-cards-residual, fleet48 candidate 95f4830e7a686e3877023d3e25579d64674e42f2
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/right-sidebar-start-cards-residual
+cat /Users/devin/dsh-fleet48-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet48-runtime/dsh /Users/devin/dsh-fleet48-runtime/dsh-gpui
+stat -f '%N %z %Sm' /Users/devin/dsh-fleet48-runtime/dsh /Users/devin/dsh-fleet48-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs > /tmp/dsh48-cand-main.rs
+# mechanical comparison (python heredoc, recorded in static-analysis.json / mechanical-comparison.json)
+# oracle inspection: sed -n on packages/client/ui-sidebar-*/src/client/* at oracle commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+ps -p 36938   # verified prior lock owner dead before removing stale lock
+rm /tmp/dsh48-runtime-lock/owner && rmdir /tmp/dsh48-runtime-lock   # stale-lock removal, 2026-11-29T07:47:33Z
+python3 runtime_validate.py   # lock-serialized runtime validation (adapted fleet45 script; lock /tmp/dsh48-runtime-lock)

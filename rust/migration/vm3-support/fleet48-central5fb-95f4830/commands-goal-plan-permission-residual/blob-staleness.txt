@@ -1,0 +1,15 @@
+rust/apps/web/src/command_handlers.rs
+ old=43e9d77a1babc7afae979f7b36203623839d4a43
+ new=43e9d77a1babc7afae979f7b36203623839d4a43
+rust/crates/goal/command-goal/src/units/u035b/mod.rs
+ old=aec2b593841dfd0ee124daaf5309e52b9c663517
+ new=aec2b593841dfd0ee124daaf5309e52b9c663517
+rust/crates/interaction/permission-presets/src/units/u006b/service.rs
+ old=9cad9861e802da14ed3edf50ce1379459b202cb2
+ new=9cad9861e802da14ed3edf50ce1379459b202cb2
+rust/crates/goal/goal-round-driver/src/units/u029b/driver.rs
+ old=a568496b5e0d96a7b99de217c2044d13edffd411
+ new=a568496b5e0d96a7b99de217c2044d13edffd411
+rust/apps/dsh/src/desktop_remote.rs
+ old=07d6d1b930966e39a6d6cddec5f41d3403eb9b1c
+ new=c291523f3ba7410249abb8bd55e4f4f8b8626e56

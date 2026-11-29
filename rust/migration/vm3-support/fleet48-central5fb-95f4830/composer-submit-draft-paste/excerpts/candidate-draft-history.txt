@@ -1,0 +1,28 @@
+   267	    fn replace(&mut self, range: Range<usize>, text: &str) -> bool {
+   268	        let before = self.current.clone();
+   269	        let changed = self.replace_without_history(range, text);
+   270	        if changed {
+   271	            self.record(before);
+   272	        }
+   273	        changed
+   274	    }
+   275	
+   276	    fn replace_without_history(&mut self, range: Range<usize>, text: &str) -> bool {
+   277	        let head = range.start + text.len();
+   278	        let changed = self.text()[range.clone()] != *text;
+   279	        if changed {
+   280	            self.current.text.replace_range(range, text);
+   281	        }
+   282	        self.current.anchor = head;
+   283	        self.current.head = head;
+   284	        changed
+   285	    }
+   286	
+   287	    fn record(&mut self, snapshot: Snapshot) {
+   288	        const HISTORY_LIMIT: usize = 100;
+   289	        if self.undo.len() == HISTORY_LIMIT {
+   290	            self.undo.pop_front();
+   291	        }
+   292	        self.undo.push_back(snapshot);
+   293	        self.redo.clear();
+   294	    }

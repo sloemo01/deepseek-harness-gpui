@@ -1,0 +1,23 @@
+diff --stat 94dca89..95f4830 relevant paths
+ rust/apps/dsh-gpui/src/main.rs                     | 535 +++++++++++++++------
+ rust/crates/client/ui-agent-preset/Cargo.toml      |   9 +
+ .../ui-agent-preset/examples/browser_harness.rs    |  71 +++
+ rust/crates/client/ui-agent-preset/src/browser.rs  | 409 ++++++++++++++++
+ .../client/ui-agent-preset/src/browser_model.rs    | 277 +++++++++++
+ rust/crates/client/ui-agent-preset/src/lib.rs      |   6 +
+ .../ui-agent-preset/src/units/u154a/style.rs       |  26 +
+ .../ui-agent-preset/src/units/u154a/views.rs       | 189 +++++++-
+ 8 files changed, 1345 insertions(+), 177 deletions(-)
+
+name-status
+M	rust/apps/dsh-gpui/src/main.rs
+M	rust/crates/client/ui-agent-preset/Cargo.toml
+A	rust/crates/client/ui-agent-preset/examples/browser_harness.rs
+A	rust/crates/client/ui-agent-preset/src/browser.rs
+A	rust/crates/client/ui-agent-preset/src/browser_model.rs
+M	rust/crates/client/ui-agent-preset/src/lib.rs
+M	rust/crates/client/ui-agent-preset/src/units/u154a/style.rs
+M	rust/crates/client/ui-agent-preset/src/units/u154a/views.rs
+
+ui-workspace diff-quiet status=0
+0

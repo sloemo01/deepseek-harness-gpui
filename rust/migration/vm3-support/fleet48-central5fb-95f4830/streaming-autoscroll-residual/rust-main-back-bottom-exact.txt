@@ -1,0 +1,46 @@
+  20380	                .flex_col()
+  20381	                .flex_1()
+  20382	                .min_h_0()
+  20383	                .child(
+  20384	                    div()
+  20385	                        .relative()
+  20386	                        .flex_1()
+  20387	                        .min_h_0()
+  20388	                        .child(list_scroll_area(
+  20389	                            &self.transcript_list,
+  20390	                            Elevation::L1,
+  20391	                            transcript_list,
+  20392	                            cx,
+  20393	                        ))
+  20394	                        .when(self.transcript_scrolled_up, |container| {
+  20395	                            container.child(
+  20396	                                div()
+  20397	                                    .id("conversation-scroll-to-bottom")
+  20398	                                    .absolute()
+  20399	                                    .right(px(24.0))
+  20400	                                    .bottom(px(16.0))
+  20401	                                    .flex()
+  20402	                                    .items_center()
+  20403	                                    .justify_center()
+  20404	                                    .size(px(34.0))
+  20405	                                    .rounded(px(17.0))
+  20406	                                    .bg(p.alias_button_floating_fill)
+  20407	                                    .shadow_lg()
+  20408	                                    .cursor_pointer()
+  20409	                                    .hover(move |style| style.bg(p.alias_button_floating_hover))
+  20410	                                    .on_click(cx.listener(move |this, _, _, cx| {
+  20411	                                        if row_count > 0 {
+  20412	                                            this.transcript_list
+  20413	                                                .scroll_to_reveal_item(row_count - 1);
+  20414	                                        }
+  20415	                                        this.transcript_scrolled_up = false;
+  20416	                                        cx.stop_propagation();
+  20417	                                        cx.notify();
+  20418	                                    }))
+  20419	                                    .child(
+  20420	                                        icon("chevron-down-outline")
+  20421	                                            .size(16.0)
+  20422	                                            .color(p.alias_label_primary),
+  20423	                                    ),
+  20424	                            )
+  20425	                        }),

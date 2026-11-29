@@ -1,0 +1,64 @@
+{
+  "generated_at": "2026-11-29T07:49:00Z",
+  "purpose": "fleet46/fleet47 partial stop-render evidence staleness check; fleet48 conclusions were independently regenerated from exact candidate source, not copied",
+  "artifacts": {
+    "fleet46": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/stop-render-oracle-residual/result.json",
+    "fleet47": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/stop-render-oracle-residual/result.json"
+  },
+  "commits": {
+    "fleet45": "94dca89161d346718661593dcac0d0b06be36273",
+    "fleet46": "31fa71b4669701467269b310d760e99e69779a77",
+    "fleet47": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+    "fleet48": "95f4830e7a686e3877023d3e25579d64674e42f2"
+  },
+  "blob_hashes": {
+    "fleet45": {
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": "455b2fb239dcbb5c3ce0eb93ef9e082bc2fcfc2a",
+      "rust/crates/ui-prelude/src/generated/icons.rs": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d",
+      "rust/apps/dsh-gpui/src/main.rs": "2029d100da008ff61b9ecdc3b2544d224c0dc71d",
+      "rust/crates/api/remote-access/src/units/u009a/mod.rs": "bdcdd1977cae44c8a5eb8a2457c10cfefd4d27ea"
+    },
+    "fleet46": {
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": "455b2fb239dcbb5c3ce0eb93ef9e082bc2fcfc2a",
+      "rust/crates/ui-prelude/src/generated/icons.rs": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d",
+      "rust/apps/dsh-gpui/src/main.rs": "5cf44c02781293ce9678f702e44bf36e023bc0a7",
+      "rust/crates/api/remote-access/src/units/u009a/mod.rs": "bdcdd1977cae44c8a5eb8a2457c10cfefd4d27ea"
+    },
+    "fleet47": {
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": "455b2fb239dcbb5c3ce0eb93ef9e082bc2fcfc2a",
+      "rust/crates/ui-prelude/src/generated/icons.rs": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d",
+      "rust/apps/dsh-gpui/src/main.rs": "f64275145af0772fd9348afdebafc77001b2c40b",
+      "rust/crates/api/remote-access/src/units/u009a/mod.rs": "bdcdd1977cae44c8a5eb8a2457c10cfefd4d27ea"
+    },
+    "fleet48": {
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": "455b2fb239dcbb5c3ce0eb93ef9e082bc2fcfc2a",
+      "rust/crates/ui-prelude/src/generated/icons.rs": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d",
+      "rust/apps/dsh-gpui/src/main.rs": "f64275145af0772fd9348afdebafc77001b2c40b",
+      "rust/crates/api/remote-access/src/units/u009a/mod.rs": "bdcdd1977cae44c8a5eb8a2457c10cfefd4d27ea"
+    }
+  },
+  "blob_matches_fleet48": {
+    "fleet45": {
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": true,
+      "rust/crates/ui-prelude/src/generated/icons.rs": true,
+      "rust/apps/dsh-gpui/src/main.rs": false,
+      "rust/crates/api/remote-access/src/units/u009a/mod.rs": true
+    },
+    "fleet46": {
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": true,
+      "rust/crates/ui-prelude/src/generated/icons.rs": true,
+      "rust/apps/dsh-gpui/src/main.rs": false,
+      "rust/crates/api/remote-access/src/units/u009a/mod.rs": true
+    },
+    "fleet47": {
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": true,
+      "rust/crates/ui-prelude/src/generated/icons.rs": true,
+      "rust/apps/dsh-gpui/src/main.rs": true,
+      "rust/crates/api/remote-access/src/units/u009a/mod.rs": true
+    }
+  },
+  "classification": {
+    "fleet46": "stale partial corroboration only: not exact fleet48 candidate; input_bar/icons/remote_access blobs match fleet48 but main.rs differs, so its result cannot establish owner/access wiring at fleet48",
+    "fleet47": "stale partial corroboration only: not exact fleet48 candidate although all four relevant blobs happen to match fleet48; fleet48 static validation was rerun at exact commit because central 5fbcc5e8 landed afterward"
+  }
+}

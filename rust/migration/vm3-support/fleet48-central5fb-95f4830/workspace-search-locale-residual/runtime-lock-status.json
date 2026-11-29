@@ -1,0 +1,29 @@
+{
+  "generated_at": "2026-11-29T07:50:47Z",
+  "lock": "/tmp/dsh48-runtime-lock",
+  "observations": [
+    {
+      "attempted_at": "2026-11-29T07:46:53Z",
+      "atomic_mkdir": "busy",
+      "owner": "lane=bash-foreground-env-cwd pid=36938 acquired=2026-11-29T07:45:44Z"
+    },
+    {
+      "attempted_at": "2026-11-29T07:49:03Z",
+      "atomic_mkdir": "busy",
+      "owner": "lane=memory-base-light pid=53200 acquired=2026-11-29T07:48:45Z"
+    },
+    {
+      "attempted_at": "2026-11-29T07:50:07Z",
+      "atomic_mkdir": "busy",
+      "owner": "lane=memory-base-light pid=53200 acquired=2026-11-29T07:48:45Z"
+    }
+  ],
+  "acquired": false,
+  "launched_processes": [],
+  "launch_time": "",
+  "screenshot_time": "",
+  "decision": "runtime blocked by serialization lock contention; no lock stolen; no dsh/dsh-gpui/app process launched",
+  "binary_manifest": "/Users/devin/dsh-fleet48-runtime/build-manifest.json",
+  "binary_built_at": "2026-11-29T07:45:08.856644+00:00",
+  "binary_hashes_verified_at": "2026-11-29T07:46:53Z"
+}

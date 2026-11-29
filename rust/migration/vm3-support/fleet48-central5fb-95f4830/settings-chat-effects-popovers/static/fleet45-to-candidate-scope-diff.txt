@@ -1,0 +1,8 @@
+$ git diff --stat 94dca89161d346718661593dcac0d0b06be36273 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/dsh-gpui rust/crates/client/ui-chat rust/crates/client/ui-primitives rust/crates/client/ui-permission-presets rust/crates/client/ui-conversation
+ rust/apps/dsh-gpui/Cargo.toml                    |    3 +
+ rust/apps/dsh-gpui/src/main.rs                   |  535 ++++--
+ rust/apps/dsh-gpui/src/workspace_files.rs        |  336 +++-
+ rust/crates/client/ui-chat/src/browser_detail.rs | 1928 ++++++++++++++++++++++
+ rust/crates/client/ui-chat/src/leptos.rs         |   56 +
+ rust/crates/client/ui-chat/src/lib.rs            |    1 +
+ 6 files changed, 2698 insertions(+), 161 deletions(-)

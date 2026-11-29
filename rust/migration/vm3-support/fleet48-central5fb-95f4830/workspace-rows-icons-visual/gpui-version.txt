@@ -1,0 +1,4 @@
+exact candidate rust/Cargo.lock:
+version = "0.2.2"
+exact candidate rust/Cargo.toml:
+454:gpui = "0.2.2"

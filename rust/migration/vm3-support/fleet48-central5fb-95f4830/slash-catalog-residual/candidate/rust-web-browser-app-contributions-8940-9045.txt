@@ -1,0 +1,106 @@
+  8940	        section: None,
+  8941	        kind,
+  8942	        action,
+  8943	    }
+  8944	}
+  8945	
+  8946	/// Oracle `candidates()` + `sectionRows()`: the file and model client
+  8947	/// contributions plus the host command catalog, followed by the independent
+  8948	/// skill source. An empty query arranges command rows in their Add/Commands
+  8949	/// sections; typed queries use the shared fuzzy filter over names and labels.
+  8950	fn slash_menu_items(
+  8951	    query: &str,
+  8952	    locale: &str,
+  8953	    catalog: Option<&[SlashCommandDescriptor]>,
+  8954	    skills: Option<&[SkillDescriptor]>,
+  8955	) -> Vec<ComposerMenuItem> {
+  8956	    let query = query.to_lowercase();
+  8957	    let static_fallback = [
+  8958	        "goal",
+  8959	        "plan",
+  8960	        "feedback",
+  8961	        "compact",
+  8962	        "permission",
+  8963	        "export",
+  8964	    ]
+  8965	    .into_iter()
+  8966	    .map(|name| SlashCommandDescriptor {
+  8967	        name: name.to_owned(),
+  8968	        description: copy_value(locale, &format!("command:description.{name}")),
+  8969	        has_input: matches!(name, "goal" | "plan" | "feedback"),
+  8970	        hint: None,
+  8971	    })
+  8972	    .collect::<Vec<_>>();
+  8973	    let descriptors = match catalog {
+  8974	        Some(rows) if !rows.is_empty() => rows,
+  8975	        _ => static_fallback.as_slice(),
+  8976	    };
+  8977	    let file_label = copy_value(locale, "conversation:input.file");
+  8978	    let mut rows = Vec::new();
+  8979	    if query.is_empty() || slash_query_matches(&query, "file", &file_label) {
+  8980	        rows.push(ComposerMenuItem {
+  8981	            name: "file".to_owned(),
+  8982	            label: file_label,
+  8983	            description: String::new(),
+  8984	            insert: String::new(),
+  8985	            section: None,
+  8986	            kind: "file",
+  8987	            action: "pick-file",
+  8988	        });
+  8989	    }
+  8990	    for descriptor in descriptors {
+  8991	        let row = slash_catalog_row(descriptor, locale);
+  8992	        if !query.is_empty() && !slash_query_matches(&query, &row.name, &row.label) {
+  8993	            continue;
+  8994	        }
+  8995	        rows.push(row);
+  8996	    }
+  8997	    // `/model` is a client contribution in the oracle, never a host catalog row.
+  8998	    let model_label = copy_value(locale, "model:command.label");
+  8999	    if query.is_empty() || slash_query_matches(&query, "model", &model_label) {
+  9000	        rows.push(ComposerMenuItem {
+  9001	            name: "model".to_owned(),
+  9002	            label: model_label,
+  9003	            description: copy_value(locale, "model:command.description"),
+  9004	            insert: String::new(),
+  9005	            section: None,
+  9006	            kind: "model",
+  9007	            action: "open-model",
+  9008	        });
+  9009	    }
+  9010	    if query.is_empty() {
+  9011	        rows = slash_sectioned_rows(rows, locale);
+  9012	    }
+  9013	    let mut first_skill = true;
+  9014	    for skill in skills.unwrap_or(&[]) {
+  9015	        if !query.is_empty() && fuzzy_match_score(&query, &skill.name.to_lowercase()).is_none() {
+  9016	            continue;
+  9017	        }
+  9018	        let mut description = skill.description.clone();
+  9019	        if !skill.model_invocable {
+  9020	            description = format!(
+  9021	                "{} · {}",
+  9022	                copy_value(locale, "skill:menu.userOnly"),
+  9023	                description
+  9024	            );
+  9025	        }
+  9026	        rows.push(ComposerMenuItem {
+  9027	            name: skill.name.clone(),
+  9028	            label: skill.name.clone(),
+  9029	            description,
+  9030	            insert: format!("/{} ", skill.name),
+  9031	            section: if first_skill {
+  9032	                Some(copy_value(locale, "slash.menu:skill"))
+  9033	            } else {
+  9034	                None
+  9035	            },
+  9036	            kind: "none",
+  9037	            action: "insert",
+  9038	        });
+  9039	        first_skill = false;
+  9040	    }
+  9041	    rows.truncate(MAX_COMPOSER_MENU_ITEMS);
+  9042	    rows
+  9043	}
+  9044	
+  9045	/// Empty-query arrangement: rows in oracle section order, each section head

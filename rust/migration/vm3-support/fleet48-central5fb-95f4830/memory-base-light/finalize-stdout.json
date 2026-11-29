@@ -1,0 +1,5 @@
+{
+ "status": "fail",
+ "defect_count": 2,
+ "summary": "FAIL: exact-candidate serialized fresh boot startup peak 941.3 MiB; quiescent base 320.5 MiB and light-use peak 320.8 MiB versus the 150 MiB budget. fleet45 MEM-BASE-1 classification=residual; MEM-BASE-2 classification=residual. Quiescent growth 0.0 MiB; cleanup remaining 0."
+}

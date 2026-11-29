@@ -1,0 +1,626 @@
+## main.rs interval validation
+1829: /// Validated Host `shortcuts.stopSequenceMs`, with the schema default while the
+1830: /// synced namespace is absent. This mirrors the browser service's volatile read.
+1831: fn stop_sequence_interval_ms(value: Option<&Value>) -> u64 {
+1832:     value
+1833:         .and_then(Value::as_u64)
+1834:         .filter(|value| (1..=2_147_483_646).contains(value))
+1835:         .unwrap_or(500)
+1836: }
+
+## main.rs stop interval atomic initialization
+5969:         };
+5970:         let mut terminal_sidebar = SidebarRightController::new("gpui-local");
+5971:         terminal_sidebar.hide();
+5972:         let stop_sequence_ms = Arc::new(AtomicU64::new(500));
+5973:         let stop_sequence_interval = Arc::clone(&stop_sequence_ms);
+5974:         let mut this = Self {
+
+## main.rs StopSequence constructor
+6130:             composer_claim: None,
+6131:             composer_stats_open: ComposerStatsOpen::default(),
+6132:             composer_stats_mode: PerformanceUsageMode::default(),
+6133:             composer_stats_dispatch,
+6134:             stop_sequence: stop_sequence::StopSequence::new(
+6135:                 Arc::new(move || stop_sequence_interval.load(Ordering::Acquire)),
+6136:                 Arc::new(|| {}),
+6137:             ),
+6138:             stop_sequence_ms,
+6139:             command_catalog: BTreeMap::new(),
+
+## main.rs shortcut_region
+9289:     fn shortcut_region(&self, window: &Window, cx: &App) -> ShortcutRegion {
+9290:         if self.terminal_focus.contains_focused(window, cx) {
+9291:             return ShortcutRegion::Terminal;
+9292:         }
+9293:         let composer_focus = self.composer.read(cx).editor().read(cx).focus_handle(cx);
+9294:         if composer_focus.contains_focused(window, cx)
+9295:             || self.operation_focus.contains_focused(window, cx)
+9296:         {
+9297:             return ShortcutRegion::Editable;
+9298:         }
+9299:         ShortcutRegion::Page
+9300:     }
+
+## main.rs shortcut_key_down
+9316:     fn shortcut_key_down(
+9317:         &mut self,
+9318:         event: &KeyDownEvent,
+9319:         window: &mut Window,
+9320:         cx: &mut Context<Self>,
+9321:     ) {
+9322:         let identity = gpui_key_identity(&event.keystroke);
+9323:         if self.shortcut_recording_active
+9324:             || identity.code.is_empty()
+9325:             || identity.composition
+9326:             || identity.alt_graph
+9327:         {
+9328:             return;
+9329:         }
+9330:         // Oracle stop-shortcut input is fixed window input, not a bubble-phase
+9331:         // fallback after editable children. Route Escape during capture so an
+9332:         // input/search/edit surface cannot consume the first press before the
+9333:         // double-press sequence sees it.
+9334:         if identity.code == "Escape" {
+9335:             self.escape_key_down(event, window, cx);
+9336:             return;
+9337:         }
+9338:         if matches!(
+9339:             identity.code.as_str(),
+9340:             "ControlLeft"
+9341:                 | "ControlRight"
+9342:                 | "AltLeft"
+9343:                 | "AltRight"
+9344:                 | "ShiftLeft"
+9345:                 | "ShiftRight"
+9346:                 | "MetaLeft"
+9347:                 | "MetaRight"
+9348:         ) {
+9349:             return;
+9350:         }
+9351:         if !event.is_held {
+9352:             self.shortcut_held.insert(identity.code.clone());
+9353:         }
+9354:         let second_code = self
+9355:             .shortcut_held
+9356:             .iter()
+9357:             .find(|code| code.as_str() != identity.code)
+9358:             .cloned();
+9359:         let modifiers = event.keystroke.modifiers;
+9360:         let gesture = gesture_from_native_input(
+9361:             identity.code,
+9362:             second_code,
+9363:             modifiers.control,
+9364:             modifiers.alt,
+9365:             modifiers.shift,
+9366:             modifiers.platform,
+9367:             event.is_held,
+9368:         );
+9369:         let context = self.shortcut_context(ShortcutSource::Keyboard, window, cx);
+9370:         let mut consumed = false;
+9371:         let dispatch = self
+9372:             .shortcut_system
+9373:             .registry
+9374:             .dispatch(&gesture, &context, || consumed = true);
+9375:         if consumed || !matches!(dispatch, ShortcutDispatch::Pass) {
+9376:             cx.stop_propagation();
+9377:         }
+9378:     }
+
+## main.rs escape_key_down and shell-surface guard
+9511:     fn escape_close_surface_open(&self, window: &Window) -> bool {
+9512:         self.terminal_shell_menu_open
+9513:             || self.settings_state.open
+9514:             || self.sidebar_state.more_open
+9515:             || (SidebarPresentation::for_viewport(f32::from(window.viewport_size().width))
+9516:                 == SidebarPresentation::Drawer
+9517:                 && self.sidebar_open)
+9518:     }
+9519: 
+9520:     fn escape_key_down(
+9521:         &mut self,
+9522:         event: &KeyDownEvent,
+9523:         window: &mut Window,
+9524:         cx: &mut Context<Self>,
+9525:     ) {
+9526:         let identity = gpui_key_identity(&event.keystroke);
+9527:         if identity.code != "Escape" {
+9528:             return;
+9529:         }
+9530:         stop_trace(format!(
+9531:             "escape key target resolution start held={} composing={}",
+9532:             event.is_held, identity.composition
+9533:         ));
+9534:         let modifiers = event.keystroke.modifiers;
+9535:         let plain = !event.is_held
+9536:             && !identity.composition
+9537:             && !modifiers.control
+9538:             && !modifiers.alt
+9539:             && !modifiers.shift
+9540:             && !modifiers.platform;
+9541:         // Browser menu/dialog handlers run before fixed window input and mark
+9542:         // Escape default-prevented. Preserve that ownership explicitly so an
+9543:         // open shell surface is closed rather than arming turn cancellation.
+9544:         if plain && self.escape_close_surface_open(window) {
+9545:             self.stop_sequence.reset();
+9546:             self.close_drawer_surface(window, cx);
+9547:             cx.stop_propagation();
+9548:             return;
+9549:         }
+9550:         let region = self.shortcut_region(window, cx);
+9551:         if region == ShortcutRegion::Terminal {
+9552:             stop_trace("escape filtered region=Terminal; sequence reset without consumption");
+9553:             self.stop_sequence.reset();
+9554:             return;
+9555:         }
+9556:         let filtered = event.is_held
+9557:             || identity.composition
+9558:             || modifiers.control
+9559:             || modifiers.alt
+9560:             || modifiers.shift
+9561:             || modifiers.platform
+9562:             || self.shortcut_modal(cx).is_some();
+9563:         if filtered {
+9564:             stop_trace(format!(
+9565:                 "escape filtered held={} composing={} ctrl={} alt={} shift={} platform={} modal={} region={:?}",
+9566:                 event.is_held,
+9567:                 identity.composition,
+9568:                 modifiers.control,
+9569:                 modifiers.alt,
+9570:                 modifiers.shift,
+9571:                 modifiers.platform,
+9572:                 self.shortcut_modal(cx).is_some(),
+9573:                 region
+9574:             ));
+9575:             self.stop_sequence.reset();
+9576:             self.close_drawer_surface(window, cx);
+9577:             cx.stop_propagation();
+9578:             return;
+9579:         }
+9580:         if self.composer_stats_open != ComposerStatsOpen::default()
+9581:             || !self.usage_open_turns.is_empty()
+9582:         {
+9583:             self.close_stats_popover_on_escape(event, cx);
+9584:             cx.stop_propagation();
+9585:             return;
+9586:         }
+9587:         let target = {
+9588:             let runtime = self.runtime.read(cx);
+9589:             runtime.session.as_ref().and_then(|session| {
+9590:                 let snapshot = session.snapshot();
+9591:                 let pending_interaction = session
+9592:                     .projections
+9593:                     .get("inbox")
+9594:                     .map(|inbox| decode_inbox_projection(&inbox))
+9595:                     .is_some_and(|inbox| {
+9596:                         inbox.next_step.iter().any(HubQueuedMessage::is_user_source)
+9597:                     });
+9598:                 if !snapshot.running
+9599:                     || snapshot.removed
+9600:                     || pending_interaction
+9601:                     || snapshot
+9602:                         .subagent
+9603:                         .as_ref()
+9604:                         .is_some_and(|address| address.mode != api::SubagentMode::Continuable)
+9605:                 {
+9606:                     return None;
+9607:                 }
+9608:                 Some((
+9609:                     snapshot.session_id.to_string(),
+9610:                     runtime.running_turn_id?,
+9611:                     runtime.session_generation,
+9612:                 ))
+9613:             })
+9614:         };
+9615:         let Some((session_id, turn, generation)) = target else {
+9616:             let runtime = self.runtime.read(cx);
+9617:             let state = runtime.session.as_ref().map(|session| {
+9618:                 let snapshot = session.snapshot();
+9619:                 (
+9620:                     snapshot.running,
+9621:                     snapshot.removed,
+9622:                     snapshot.subagent.as_ref().map(|address| address.mode),
+9623:                     runtime.running_turn_id,
+9624:                     runtime.session_generation,
+9625:                 )
+9626:             });
+9627:             stop_trace(format!("escape target unavailable state={state:?}"));
+9628:             self.stop_sequence.reset();
+9629:             self.close_drawer_surface(window, cx);
+9630:             cx.stop_propagation();
+9631:             return;
+9632:         };
+9633:         let events = self.host_events.clone();
+9634:         let cancel = Arc::new(move || {
+9635:             let delivered = events
+9636:                 .send(HostEvent {
+9637:                     method: "session/cancel-request",
+9638:                     result: Ok(json!({ "generation": generation })),
+9639:                 })
+9640:                 .is_ok();
+9641:             stop_trace(format!(
+9642:                 "double escape matched; host cancel enqueue generation={generation} delivered={delivered}"
+9643:             ));
+9644:         }) as Arc<dyn Fn() + Send + Sync>;
+9645:         let composer_focused = self
+9646:             .composer
+9647:             .read(cx)
+9648:             .editor()
+9649:             .read(cx)
+9650:             .focus_handle(cx)
+9651:             .contains_focused(window, cx);
+9652:         let region = if composer_focused { 1 } else { 2 };
+9653:         let cancelled = self.stop_sequence.press(stop_sequence::StopTarget {
+9654:             session_id: session_id.clone(),
+9655:             turn,
+9656:             generation,
+9657:             region,
+9658:             cancel,
+9659:         });
+9660:         stop_trace(format!(
+9661:             "stop press session={session_id} turn={turn} generation={generation} region={region} cancelled={cancelled}"
+9662:         ));
+9663:         cx.stop_propagation();
+9664:     }
+
+## main.rs cancel_active_session
+13773:     fn cancel_active_session(&mut self, generation: u64, cx: &mut Context<Self>) {
+13774:         let Some(session) = self.runtime.read(cx).session.clone() else {
+13775:             stop_trace("cancel dropped: no installed session");
+13776:             return;
+13777:         };
+13778:         if !self.runtime.read(cx).owns_session_generation(generation) {
+13779:             stop_trace(format!(
+13780:                 "cancel dropped: stale generation={generation} current={}",
+13781:                 self.runtime.read(cx).session_generation
+13782:             ));
+13783:             return;
+13784:         }
+13785:         stop_trace(format!("invoking session.cancel generation={generation}"));
+13786:         let (done_tx, done_rx) = tokio::sync::oneshot::channel();
+13787:         self.runtime_handle.spawn(async move {
+13788:             let _ = done_tx.send(session.cancel().await);
+13789:         });
+13790:         let runtime_entity = self.runtime.clone();
+13791:         cx.spawn(async move |_, cx| {
+13792:             let outcome = done_rx.await;
+13793:             let _ = runtime_entity.update(cx, |runtime, cx| {
+13794:                 if !runtime.owns_session_generation(generation) {
+13795:                     return;
+13796:                 }
+13797:                 let failure = match outcome {
+13798:                     Ok(Ok(value)) if value.accepted => None,
+13799:                     Ok(Ok(_)) => Some("Host did not accept turn cancellation".to_owned()),
+13800:                     Ok(Err(error)) => Some(error.to_string()),
+13801:                     Err(_) => Some("Host cancellation ended without a result".to_owned()),
+13802:                 };
+13803:                 if let Some(failure) = failure {
+13804:                     stop_trace(format!("session.cancel failed: {failure}"));
+13805:                     runtime.error = Some(failure);
+13806:                     cx.notify();
+13807:                 } else {
+13808:                     stop_trace("session.cancel accepted");
+13809:                 }
+13810:             });
+13811:         })
+13812:         .detach();
+
+## main.rs InputBarFacts toast None
+19198:             prompt_denied: false,
+19199:             cancel_denied: false,
+19200:             upload_denied: self.composer_upload_denied,
+19201:             file_intake_available: session_present && self.composer_controller.is_some(),
+19202:             uploads_pending,
+19203:             uploads_held_text: uploads_held_text.into(),
+19204:             notice: None,
+19205:             toast: None,
+19206:             owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+19207:             session_present,
+19208:             column_width: column,
+
+## main.rs root capture/mouse registration
+20796:             .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+20797:                 if InputModality::set(cx, InputModality::Keyboard) {
+20798:                     cx.notify();
+20799:                 }
+20800:                 if !this.settings_writable {
+20801:                     return;
+20802:                 }
+20803:                 let modifiers = event.keystroke.modifiers;
+20804:                 if modifiers.function {
+20805:                     return;
+20806:                 }
+20807:                 let code = match event.keystroke.key.as_str() {
+20808:                     "=" => "Equal",
+20809:                     "-" => "Minus",
+20810:                     _ => return,
+20811:                 };
+20812:                 let gesture = FontSizeGesture {
+20813:                     code,
+20814:                     control: modifiers.control,
+20815:                     alt: modifiers.alt,
+20816:                     shift: modifiers.shift,
+20817:                     meta: modifiers.platform,
+20818:                     repeat: event.is_held,
+20819:                     region_terminal: this.terminal_focus.is_focused(window),
+20820:                     ..FontSizeGesture::default()
+20821:                 };
+20822:                 let Some(delta) = match_font_size_gesture(&gesture, cfg!(target_os = "macos"))
+20823:                 else {
+20824:                     return;
+20825:                 };
+20826:                 this.theme_runtime.adjust_font_sizes(delta);
+20827:                 this.theme_rows_changed(cx);
+20828:                 cx.stop_propagation();
+20829:             }))
+20830:             .capture_key_down(cx.listener(Self::shortcut_key_down))
+20831:             .capture_key_up(cx.listener(Self::shortcut_key_up))
+20832:             .capture_any_mouse_down(cx.listener(|this, _, _, cx| {
+20833:                 this.composer_stats_open.begin_pointer_sequence();
+20834:                 this.usage_toggle_suppressions.clear();
+20835:                 if InputModality::set(cx, InputModality::Pointer) {
+20836:                     cx.notify();
+20837:                 }
+20838:             }))
+20839:             .on_mouse_down(
+20840:                 MouseButton::Left,
+20841:                 cx.listener(|this, _, _, cx| {
+20842:                     if InputModality::set(cx, InputModality::Pointer) {
+20843:                         cx.notify();
+20844:                     }
+20845:                     if this.language_menu_open {
+20846:                         this.language_menu_open = false;
+20847:                         cx.notify();
+20848:                     }
+20849:                 }),
+20850:             )
+
+## stop_sequence.rs complete implementation
+1: //! Main-shell double-Escape stop sequencing, mechanically ported from `stop-sequence.ts`.
+2: 
+3: use std::sync::{Arc, Mutex, Weak};
+4: use std::thread;
+5: use std::time::{Duration, Instant};
+6: 
+7: /// Freshly resolved cancellation target. `generation` and `region` are opaque
+8: /// native identity handles (for example `Arc::as_ptr` as usize); replacement
+9: /// invalidates an earlier press exactly like object identity in the browser.
+10: #[derive(Clone)]
+11: pub struct StopTarget {
+12:     pub session_id: String,
+13:     pub turn: u64,
+14:     pub generation: u64,
+15:     pub region: usize,
+16:     pub cancel: Arc<dyn Fn() + Send + Sync>,
+17: }
+18: 
+19: struct Pending {
+20:     target_identity: (String, u64, u64, usize),
+21:     deadline: Instant,
+22: }
+23: 
+24: struct State {
+25:     first: Option<Pending>,
+26:     timer_generation: u64,
+27: }
+28: 
+29: /// One short-lived first Escape press, cleared before accepted cancellation runs.
+30: pub struct StopSequence {
+31:     interval_ms: Arc<dyn Fn() -> u64 + Send + Sync>,
+32:     release: Arc<dyn Fn() + Send + Sync>,
+33:     state: Arc<Mutex<State>>,
+34: }
+35: 
+36: impl StopSequence {
+37:     pub fn new(
+38:         interval_ms: Arc<dyn Fn() -> u64 + Send + Sync>,
+39:         release: Arc<dyn Fn() + Send + Sync>,
+40:     ) -> Self {
+41:         Self {
+42:             interval_ms,
+43:             release,
+44:             state: Arc::new(Mutex::new(State {
+45:                 first: None,
+46:                 timer_generation: 0,
+47:             })),
+48:         }
+49:     }
+50: 
+51:     /// Clear the first press and invalidate its expiry timer.
+52:     pub fn reset(&self) {
+53:         {
+54:             let mut state = self.state.lock().expect("stop sequence poisoned");
+55:             state.first = None;
+56:             state.timer_generation += 1;
+57:         }
+58:         (self.release)();
+59:     }
+60: 
+61:     fn reset_if_current(
+62:         weak: Weak<Mutex<State>>,
+63:         generation: u64,
+64:         release: Arc<dyn Fn() + Send + Sync>,
+65:     ) {
+66:         let Some(state) = weak.upgrade() else { return };
+67:         let expired = {
+68:             let mut state = state.lock().expect("stop sequence poisoned");
+69:             if state.timer_generation == generation && state.first.is_some() {
+70:                 state.first = None;
+71:                 state.timer_generation += 1;
+72:                 true
+73:             } else {
+74:                 false
+75:             }
+76:         };
+77:         if expired {
+78:             release();
+79:         }
+80:     }
+81: 
+82:     /// Accept one eligible, non-repeated Escape against freshly resolved state.
+83:     pub fn press(&self, target: StopTarget) -> bool {
+84:         let interval_ms = (self.interval_ms)();
+85:         let now = Instant::now();
+86:         let first = {
+87:             let mut state = self.state.lock().expect("stop sequence poisoned");
+88:             let first = state.first.take();
+89:             state.timer_generation += 1;
+90:             first
+91:         };
+92:         // The oracle clears the pending press before either cancellation or
+93:         // installation of the next first press, releasing watches in both paths.
+94:         (self.release)();
+95: 
+96:         if let Some(first) = first {
+97:             let same = first.target_identity.0 == target.session_id
+98:                 && first.target_identity.1 == target.turn
+99:                 && first.target_identity.2 == target.generation
+100:                 && first.target_identity.3 == target.region;
+101:             if same && now <= first.deadline {
+102:                 (target.cancel)();
+103:                 return true;
+104:             }
+105:         }
+106: 
+107:         let generation = {
+108:             let mut state = self.state.lock().expect("stop sequence poisoned");
+109:             let generation = state.timer_generation;
+110:             state.first = Some(Pending {
+111:                 target_identity: (
+112:                     target.session_id,
+113:                     target.turn,
+114:                     target.generation,
+115:                     target.region,
+116:                 ),
+117:                 deadline: now + Duration::from_millis(interval_ms),
+118:             });
+119:             generation
+120:         };
+121:         let weak = Arc::downgrade(&self.state);
+122:         let release = Arc::clone(&self.release);
+123:         thread::spawn(move || {
+124:             thread::sleep(Duration::from_millis(interval_ms.saturating_add(1)));
+125:             Self::reset_if_current(weak, generation, release);
+126:         });
+127:         false
+128:     }
+129: }
+
+## shortcuts.rs create_registry
+238: /// Register settings.open plus fixed menu reservations used for conflict metadata.
+239: pub fn create_registry(
+240:     locale: Locale,
+241:     events: mpsc::Sender<HostEvent>,
+242: ) -> (Arc<service::ShortcutRegistry>, Arc<RwLock<Catalog>>) {
+243:     let copy = Arc::new(RwLock::new(Catalog::new(locale)));
+244:     let registry = Arc::new(service::ShortcutRegistry::new(
+245:         ShortcutRuntime::Desktop,
+246:         ShortcutPlatform::current(),
+247:         Some(service::initial_shortcut_config()),
+248:     ));
+249:     for fixed in ui::fixed_commands(locale) {
+250:         let label_catalog = Arc::clone(&copy);
+251:         let label_key = fixed.label_key;
+252:         let command = ShortcutFixedCommand {
+253:             id: ShortcutCommandId::from(fixed.id),
+254:             label: Arc::new(move || message(&label_catalog, label_key)),
+255:             keys: fixed.keys.iter().map(|key| (*key).to_owned()).collect(),
+256:             bindings: fixed.bindings.iter().map(fixed_binding).collect(),
+257:             group: match fixed.group {
+258:                 ui::Group::Application => ShortcutFixedGroup::Application,
+259:                 ui::Group::Input => ShortcutFixedGroup::Input,
+260:                 ui::Group::Menus => ShortcutFixedGroup::Menus,
+261:                 ui::Group::Approval => ShortcutFixedGroup::Approval,
+262:             },
+263:         };
+264:         let _ = registry
+265:             .register_fixed(command)
+266:             .unwrap_or_else(|error| panic!("register fixed shortcut: {error}"));
+
+## u121a apply.rs dead fixed_stop_shortcut helper
+394: /// The fixed stop reference published after shortcut registration.
+395: pub fn fixed_stop_shortcut() -> FixedShortcutSpec {
+396:     FixedShortcutSpec {
+397:         id: "response.stop",
+398:         label_key: "input.stop",
+399:         keys: vec!["Esc".into(), "Esc".into()],
+400:         bindings: vec![PhysicalKeyBinding {
+401:             code: "Escape",
+402:             modifiers: vec![],
+403:         }],
+404:         group: "input",
+405:     }
+406: }
+
+## u142c fixed_commands
+27: /// Describe shared menu actions for display and conflict checking.
+28: pub fn fixed_commands(locale: Locale) -> Vec<FixedCommand> {
+29:     [
+30:         (
+31:             "move",
+32:             vec!["↑", "↓"],
+33:             vec![binding("ArrowUp"), binding("ArrowDown")],
+34:         ),
+35:         ("select", vec!["Enter"], vec![binding("Enter")]),
+36:         ("dismiss", vec!["Esc"], vec![binding("Escape")]),
+37:     ]
+38:     .into_iter()
+39:     .map(|(key, keys, bindings)| FixedCommand {
+40:         id: match key {
+41:             "move" => "fixed.move",
+42:             "select" => "fixed.select",
+43:             _ => "fixed.dismiss",
+44:         },
+45:         label_key: key,
+46:         label: message(locale, key),
+47:         keys,
+48:         bindings,
+49:         group: Group::Menus,
+50:     })
+51:     .collect()
+52: }
+
+## u119c input_bar child Escape handling
+843:             .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+844:                 if !this.props.facts.command_menu_open {
+845:                     return;
+846:                 }
+847:                 let key = event.keystroke.key.as_str();
+848:                 if matches!(key, "up" | "down" | "enter" | "tab" | "escape") {
+849:                     cx.stop_propagation();
+850:                     cx.emit(InputBarEvent::CommandMenuKey(key.to_owned()));
+851:                 }
+852:             }));
+
+## u003 session.rs cancellation prompt_error
+615:                 .await
+616:                 .map(|_| AcceptedValue { accepted: true })
+617:         } else {
+618:             self.remote
+619:                 .session
+620:                 .cancel(SessionCancelRequest {
+621:                     session_id: self.session_id.clone(),
+622:                 })
+623:                 .await
+624:         };
+625:         if let Err(error) = &result {
+626:             self.lock().prompt_error = Some(PromptError {
+627:                 op: PromptOperation::Stop,
+628:                 error: error.clone(),
+629:             });
+630:             self.mark_dirty();
+631:         }
+632:         result
+633:     }
+
+## u121b HubQueuedMessage::is_user_source
+143: pub struct HubQueuedMessage {
+144:     pub id: String,
+145:     pub source: Value,
+146: }
+147: 
+148: impl HubQueuedMessage {
+149:     pub fn is_user_source(&self) -> bool {
+150:         self.source.get("kind").and_then(Value::as_str) == Some("user")
+151:     }
+152: }

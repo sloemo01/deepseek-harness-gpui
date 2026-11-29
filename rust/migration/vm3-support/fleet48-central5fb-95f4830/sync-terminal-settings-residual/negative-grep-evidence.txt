@@ -1,0 +1,34 @@
+# negative/current grep evidence at 95f4830e7a686e3877023d3e25579d64674e42f2
+## rust/apps/dsh-gpui/src waterfall/result/downlink matches
+NO MATCHES
+## llm/models-updated matches in GPUI
+NO MATCHES
+## revision in assistant_stream.rs
+NO MATCHES
+## translate_follow callers in rust
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/api/session-controller/src/units/u002/transport.rs:215:    pub fn translate_follow(
+## buffer_older implementation
+   886	    async fn prepend(&self, options: SessionPrependOptions) -> RemoteResult<()> {
+   887	        self.read_page(options).await
+   888	    }
+   889	
+   890	    fn buffer_older(&self, _entries: Vec<SessionEventLikeEntry>, _first_seq: i64, _has_more: bool) {
+   891	        // The generic object layer can always reread pages through `prepend` in
+   892	        // this first native integration. Keeping no shadow buffer preserves the
+   893	        // wire source of truth rather than risking stale duplicated entries.
+   894	    }
+   895	
+   896	    fn restart(&self) {
+## model select request
+  6847	        cx.spawn(async move |entity, cx| {
+  6848	            let result = bridge
+  6849	                .rpc_local_object(
+  6850	                    "session/selectModel",
+  6851	                    json!({
+  6852	                        "sessionId": session_id.as_str(),
+  6853	                        "provider": selection.provider,
+  6854	                        "model": selection.model,
+  6855	                        "reasoningEffort": selection.reasoning_effort,
+  6856	                    }),
+  6857	                )
+  6858	                .await

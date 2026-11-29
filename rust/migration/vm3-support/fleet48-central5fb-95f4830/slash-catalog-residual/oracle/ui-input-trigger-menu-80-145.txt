@@ -1,0 +1,66 @@
+    80	
+    81	/**
+    82	 * Pure menu reducer. `hit` opens a new generation over the seeded roster
+    83	 * (null hit closes); `source-settled` outside the current generation, the
+    84	 * open menu, or the roster is dropped; a settlement or failure leaving every
+    85	 * group ready-and-empty (or no groups) auto-closes; `source-failed` silently
+    86	 * removes the group (the shell logs); `move` cycles the highlight across
+    87	 * ready items; `hover` parks it on one ready item (pointer and keyboard
+    88	 * share the single highlight — last input wins).
+    89	 *
+    90	 * @param state - Current menu state.
+    91	 * @param ev - Menu event.
+    92	 * @returns Next state; the same reference when stale or a no-op.
+    93	 */
+    94	export const menuReduce: MenuReduce = (state, ev) => {
+    95	  switch (ev.type) {
+    96	    case 'hit': {
+    97	      if (ev.hit === null) return closed(state)
+    98	      return {
+    99	        open: true,
+   100	        hit: ev.hit,
+   101	        generation: state.generation + 1,
+   102	        // Items and highlight survive the refinement (stale-while-revalidate):
+   103	        // the previous query's candidates stay rendered with the highlight
+   104	        // parked where it was while the new fetch runs, and the settled
+   105	        // generation replaces the items and revalidates the highlight
+   106	        // wholesale. Pending status still fences picks off the stale rows.
+   107	        groups: state.groups.map(g => ({ ...g, status: 'pending' })),
+   108	        highlight: state.highlight,
+   109	      }
+   110	    }
+   111	    case 'source-settled': {
+   112	      if (!state.open || ev.generation !== state.generation) return state
+   113	      const idx = state.groups.findIndex(g => g.source === ev.source)
+   114	      if (idx < 0) return state
+   115	      const items: readonly InputTriggerCandidate[] = ev.items ?? []
+   116	      const groups = state.groups.map((g, i) =>
+   117	        i === idx ? { ...g, status: 'ready' as const, items } : g)
+   118	      if (allReadyEmpty(groups)) return closed(state)
+   119	      const highlight = validHighlight(state.highlight, groups) ?? firstHighlight(groups)
+   120	      return { ...state, groups, highlight }
+   121	    }
+   122	    case 'source-failed': {
+   123	      if (!state.open || ev.generation !== state.generation) return state
+   124	      if (!state.groups.some(g => g.source === ev.source)) return state
+   125	      const groups = state.groups.filter(g => g.source !== ev.source)
+   126	      if (groups.length === 0 || allReadyEmpty(groups)) return closed(state)
+   127	      const highlight = validHighlight(state.highlight, groups) ?? firstHighlight(groups)
+   128	      return { ...state, groups, highlight }
+   129	    }
+   130	    case 'move': {
+   131	      if (!state.open) return state
+   132	      const pos = positions(state.groups)
+   133	      if (pos.length === 0) return state
+   134	      const hl = state.highlight
+   135	      const at = hl ? pos.findIndex(p => p.source === hl.source && p.index === hl.index) : -1
+   136	      const next = pos[at < 0
+   137	        ? (ev.dir === 1 ? 0 : pos.length - 1)
+   138	        : (at + ev.dir + pos.length) % pos.length]
+   139	      if (next === undefined) return state
+   140	      if (hl && next.source === hl.source && next.index === hl.index) return state
+   141	      return { ...state, highlight: next }
+   142	    }
+   143	    case 'hover': {
+   144	      if (!state.open) return state
+   145	      const target = validHighlight({ source: ev.source, index: ev.index }, state.groups)

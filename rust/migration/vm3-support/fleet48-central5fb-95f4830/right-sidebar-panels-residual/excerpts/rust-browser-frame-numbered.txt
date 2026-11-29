@@ -1,0 +1,177 @@
+# exact candidate 95f4830e7a686e3877023d3e25579d64674e42f2: rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs
+# extraction source: git show <commit>:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs
+
+--- rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:1-80 — carrier contract and in-memory frame ---
+     1	//! Carrier-neutral browser frame state and an in-memory navigation provider.
+     2	//!
+     3	//! The native web-rendering carrier attaches behind `MemoryBrowserFrame`'s
+     4	//! request stream: every controlled load is generation-tagged, and load events
+     5	//! are accepted only for the generation rendered by the carrier. This keeps the
+     6	//! sidebar browser's externally visible navigation, persistence, sandbox and
+     7	//! failure semantics independent of any WebView or browser toolkit.
+     8	
+     9	use super::model::{
+    10	    BrowserLoadRequest, BrowserNavigationStatus, BrowserTabState, BrowserTarget,
+    11	    current_browser_target,
+    12	};
+    13	use super::navigation::BrowserNavigation;
+    14	
+    15	/// A loading failure, optionally carrying the underlying browser's diagnostic.
+    16	#[derive(Clone, Debug, Default, PartialEq, Eq)]
+    17	pub struct BrowserLoadError {
+    18	    pub code: Option<i32>,
+    19	    pub description: Option<String>,
+    20	}
+    21	
+    22	/// State consumed by common browser chrome, without carrier identifiers.
+    23	#[derive(Clone, Debug, PartialEq, Eq)]
+    24	pub struct BrowserFrameState {
+    25	    pub target: Option<BrowserTarget>,
+    26	    pub address: BrowserAddressState,
+    27	    pub loading: bool,
+    28	    pub can_go_back: bool,
+    29	    pub can_go_forward: bool,
+    30	    pub error: Option<BrowserLoadError>,
+    31	    pub sandbox_enabled: Option<bool>,
+    32	}
+    33	
+    34	#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+    35	pub enum BrowserAddressState {
+    36	    #[default]
+    37	    Empty,
+    38	    Requested,
+    39	    Observed,
+    40	    Unknown,
+    41	}
+    42	
+    43	/// Create idle navigation state without a page target.
+    44	pub fn empty_browser_frame() -> BrowserFrameState {
+    45	    BrowserFrameState {
+    46	        target: None,
+    47	        address: BrowserAddressState::Empty,
+    48	        loading: false,
+    49	        can_go_back: false,
+    50	        can_go_forward: false,
+    51	        error: None,
+    52	        sandbox_enabled: None,
+    53	    }
+    54	}
+    55	
+    56	/// One generation-tagged request the carrier must render.
+    57	#[derive(Clone, Debug, PartialEq, Eq)]
+    58	pub struct BrowserRenderRequest {
+    59	    pub target: BrowserTarget,
+    60	    pub revision: u64,
+    61	    pub sandboxed: bool,
+    62	}
+    63	
+    64	/// In-memory implementation of the iframe provider semantics.
+    65	///
+    66	/// It deliberately does not render web content. Native carrier integrations
+    67	/// consume `pending_requests` and report `handle_loaded` / `handle_load_failed`
+    68	/// with the generation they actually committed. All history, retry, sandbox
+    69	/// and unknown-address behavior is implemented here and testable without a DOM.
+    70	#[derive(Clone, Debug)]
+    71	pub struct MemoryBrowserFrame {
+    72	    navigation: BrowserNavigation,
+    73	    sandboxed: bool,
+    74	    error: Option<BrowserLoadError>,
+    75	    disposed: bool,
+    76	    started: bool,
+    77	    pending_requests: Vec<BrowserRenderRequest>,
+    78	}
+    79	
+    80	impl MemoryBrowserFrame {
+
+--- rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:92-123 — state and pending_requests access ---
+    92	    pub fn state(&self) -> BrowserFrameState {
+    93	        let state = self.navigation.snapshot();
+    94	        let target = if self.started {
+    95	            current_browser_target(Some(state)).cloned()
+    96	        } else {
+    97	            None
+    98	        };
+    99	        BrowserFrameState {
+   100	            address: if target.is_none() {
+   101	                BrowserAddressState::Empty
+   102	            } else if matches!(state.navigation, BrowserNavigationStatus::Unknown { .. }) {
+   103	                BrowserAddressState::Unknown
+   104	            } else {
+   105	                BrowserAddressState::Requested
+   106	            },
+   107	            loading: matches!(state.navigation, BrowserNavigationStatus::Loading { .. })
+   108	                && self.error.is_none(),
+   109	            can_go_back: self.navigation.can_go_back(),
+   110	            can_go_forward: self.navigation.can_go_forward(),
+   111	            error: self.error.clone(),
+   112	            sandbox_enabled: Some(self.sandboxed),
+   113	            target,
+   114	        }
+   115	    }
+   116	
+   117	    pub fn navigation_state(&self) -> BrowserTabState {
+   118	        self.navigation.snapshot().clone()
+   119	    }
+   120	
+   121	    pub fn pending_requests(&self) -> &[BrowserRenderRequest] {
+   122	        &self.pending_requests
+   123	    }
+
+--- rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:166-222 — sandbox/load-completion methods and request append ---
+   166	    pub fn set_sandbox(&mut self, enabled: bool) {
+   167	        if self.disposed || enabled == self.sandboxed {
+   168	            return;
+   169	        }
+   170	        self.sandboxed = enabled;
+   171	        if self.state().target.is_some() {
+   172	            self.reload();
+   173	        }
+   174	    }
+   175	
+   176	    /// Record a controlled load or a later navigation to an unreadable address.
+   177	    pub fn handle_loaded(&mut self, revision: u64) {
+   178	        if self.disposed {
+   179	            return;
+   180	        }
+   181	        self.navigation.frame_loaded(revision);
+   182	    }
+   183	
+   184	    /// Publish a failure only for the current document generation.
+   185	    pub fn handle_load_failed(
+   186	        &mut self,
+   187	        revision: u64,
+   188	        code: Option<i32>,
+   189	        description: Option<String>,
+   190	    ) {
+   191	        if self.disposed
+   192	            || self
+   193	                .navigation
+   194	                .snapshot()
+   195	                .request
+   196	                .as_ref()
+   197	                .map(|request| request.revision)
+   198	                != Some(revision)
+   199	        {
+   200	            return;
+   201	        }
+   202	        self.error = Some(BrowserLoadError { code, description });
+   203	    }
+   204	
+   205	    pub fn dispose(&mut self) {
+   206	        self.disposed = true;
+   207	        self.pending_requests.clear();
+   208	    }
+   209	
+   210	    pub fn disposed(&self) -> bool {
+   211	        self.disposed
+   212	    }
+   213	
+   214	    fn load(&mut self, request: BrowserLoadRequest) {
+   215	        self.error = None;
+   216	        self.started = true;
+   217	        self.pending_requests.push(BrowserRenderRequest {
+   218	            target: request.target,
+   219	            revision: request.revision,
+   220	            sandboxed: self.sandboxed,
+   221	        });
+   222	    }

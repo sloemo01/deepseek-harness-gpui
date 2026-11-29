@@ -1,0 +1,22 @@
+{
+  "byte_identical": true,
+  "candidate_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "generated_at": "2026-11-29T07:49:18.235603Z",
+  "note": "hashes computed by streaming/git show and oracle file read; binary asset bytes not copied into artifact",
+  "oracle": {
+    "acTL": true,
+    "fcTL": true,
+    "fdAT": true,
+    "path": "packages/client/ui-chat/src/client/assets/running-whale@2x.png",
+    "sha256": "0fd990d118113d19af7af4480f2b55d610b103451a08be6f7bf5a146823f8bd3",
+    "size_bytes": 21631
+  },
+  "rust_candidate": {
+    "acTL": true,
+    "fcTL": true,
+    "fdAT": true,
+    "path": "rust/crates/ui-prelude/assets/ui-chat/running-whale@2x.png",
+    "sha256": "0fd990d118113d19af7af4480f2b55d610b103451a08be6f7bf5a146823f8bd3",
+    "size_bytes": 21631
+  }
+}

@@ -1,0 +1,18 @@
+# diffstat fleet45 baseline to exact candidate
+ rust/apps/dsh-gpui/src/main.rs                     |  535 ++++++---
+ rust/crates/client/ui-attachment/Cargo.toml        |   33 +-
+ rust/crates/client/ui-attachment/src/browser.rs    | 1181 ++++++++++++++++++++
+ .../client/ui-attachment/src/browser_model.rs      |  647 +++++++++++
+ rust/crates/client/ui-attachment/src/lib.rs        |    6 +
+ .../ui-attachment/src/units/u146a/artwork.rs       |    4 +-
+ .../client/ui-attachment/src/units/u146a/view.rs   |   41 +-
+ 7 files changed, 2274 insertions(+), 173 deletions(-)
+
+# name-status
+M	rust/apps/dsh-gpui/src/main.rs
+M	rust/crates/client/ui-attachment/Cargo.toml
+A	rust/crates/client/ui-attachment/src/browser.rs
+A	rust/crates/client/ui-attachment/src/browser_model.rs
+M	rust/crates/client/ui-attachment/src/lib.rs
+M	rust/crates/client/ui-attachment/src/units/u146a/artwork.rs
+M	rust/crates/client/ui-attachment/src/units/u146a/view.rs

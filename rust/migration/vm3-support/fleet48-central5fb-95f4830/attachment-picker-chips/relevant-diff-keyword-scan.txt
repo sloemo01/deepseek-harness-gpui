@@ -1,0 +1,101 @@
+5:@@ -279,10 +279,17 @@ use dsh_client_ui_sidebar_terminal::units::u168c::{
+23:@@ -362,12 +369,12 @@ use settings_integrations::{
+38:@@ -4278,10 +4285,158 @@ struct RightTabDrag {
+48:+        Some("continuable") => SubagentMode::Continuable,
+197:@@ -4529,18 +4684,21 @@ struct HarnessShell {
+219:@@ -6066,18 +6224,21 @@ impl HarnessShell {
+241:@@ -6171,11 +6332,11 @@ impl HarnessShell {
+254:@@ -6404,17 +6565,56 @@ impl HarnessShell {
+312:@@ -9584,10 +9784,11 @@ impl HarnessShell {
+324:@@ -9607,10 +9808,11 @@ impl HarnessShell {
+336:@@ -9654,10 +9856,106 @@ impl HarnessShell {
+443:@@ -9759,35 +10057,10 @@ impl HarnessShell {
+479:@@ -10017,10 +10290,11 @@ impl HarnessShell {
+491:@@ -10326,10 +10600,11 @@ impl HarnessShell {
+503:@@ -10964,10 +11239,11 @@ impl HarnessShell {
+515:@@ -16417,10 +16693,11 @@ impl HarnessShell {
+527:@@ -16705,14 +16982,10 @@ impl HarnessShell {
+542:@@ -16748,16 +17021,10 @@ impl HarnessShell {
+559:@@ -16808,42 +17075,10 @@ impl HarnessShell {
+602:@@ -18444,98 +18679,25 @@ impl HarnessShell {
+669:-                .track_focus(&self.operation_focus)
+674:-                        window.focus(&this.operation_focus);
+701:@@ -18575,16 +18737,10 @@ impl HarnessShell {
+718:@@ -18609,16 +18765,16 @@ impl HarnessShell {
+736:@@ -18629,11 +18785,11 @@ impl HarnessShell {
+749:@@ -20408,20 +20564,81 @@ impl HarnessShell {
+842:@@ -3,8 +3,39 @@ name = "dsh-client-ui-attachment"
+888:@@ -0,0 +1,1181 @@
+893:+//! image chips with determinate/indeterminate upload progress, retry/refusal
+896:+//! upload service and attachment collection.
+951:+.dsh-att-remove:focus-visible{opacity:1}
+955:+.dsh-att-file-card:focus-within .dsh-att-file-name{padding-right:18px}
+958:+.dsh-att-progress-track{position:absolute;right:12px;bottom:5px;left:12px;overflow:hidden;height:2px;border-radius:1px;background:var(--dsw-specific-file-upload-track)}
+996:+.dsh-att-message-frame:focus-visible,.dsh-att-message-error:focus-visible,.dsh-att-file-card:focus-visible,.dsh-att-thumbnail:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}
+997:+.dsh-att-lightbox-backdrop{position:fixed;inset:0;z-index:1000}
+998:+.dsh-att-lightbox-stage{position:absolute;inset:var(--dsh-frame-chrome-top,0px) 0 0;display:flex;align-items:center;justify-content:center;padding:40px}
+999:+.dsh-att-lightbox-mask{position:absolute;inset:0;background:var(--dsw-alias-bg-mask-1);backdrop-filter:var(--dsw-mask-blur)}
+1000:+.dsh-att-lightbox-image{position:relative;max-width:min(100%,1600px);max-height:100%;object-fit:contain;border-radius:var(--dsw-radius-lg);background:var(--dsw-specific-input-major);border:0;box-shadow:var(--dsw-elevation-prominent)}
+1001:+.dsh-att-lightbox-close{position:absolute;top:20px;right:20px;z-index:1;display:grid;place-items:center;width:36px;height:36px;border:.5px solid var(--dsw-alias-border-l2-darkmode-thin);border-radius:999px;corner-shape:round;background:var(--dsw-specific-input-major);color:var(--dsw-alias-label-primary);cursor:pointer}
+1002:+.dsh-att-lightbox-close:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:3px}
+1361:+        let _ = element.focus();
+1365:+            let _ = active.focus();
+1380:+                    let _ = close.focus();
+1401:+            <div class="dsh-att-lightbox-backdrop" role="dialog" aria-modal="true" aria-label=dialog_label.clone()>
+1402:+                <div class="dsh-att-lightbox-stage">
+1403:+                    <div class="dsh-att-lightbox-mask" aria-hidden="true" on:mousedown=move |_| on_close.run(())></div>
+1404:+                    <img class="dsh-att-lightbox-image" src=src.clone() alt=alt.clone()/>
+1405:+                    <button node_ref=close_ref type="button" class="dsh-att-lightbox-close" aria-label=close_label.clone() on:click=move |_| on_close.run(())>{product_icon("close-outline", 16)}</button>
+1630:+    let uploading = row.state == BrowserCardState::Uploading;
+1655:+                                    <div class="dsh-att-file-card" title=name.clone() data-state=if uploading { "uploading" } else if failed { "error" } else { "ready" }>
+1656:+                                        <span class="dsh-att-file-icon" aria-hidden="true">{if uploading { view! { <span class="dsh-att-spinner"></span> }.into_any() } else { file_type_icon(&name).into_any() }}</span>
+1659:+                                        {uploading.then(|| progress_track(row.progress))}
+1674:+            let focus_id = row.id.clone();
+1678:+            let focus_label = refusal.clone();
+1694:+                } on:focus=move |event| {
+1696:+                        schedule_chip_tooltip(chip_tooltip, chip_tooltip_timer, focus_id.clone(), focus_label.clone(), anchor, 500, true);
+1726:+            let retry_tip = copy_row.file_upload_failed.clone();
+1729:+            let focus_id = row.id.clone();
+1732:+            let focus_label = retry_tip.clone();
+1744:+                } on:focus=move |event| {
+1746:+                        schedule_chip_tooltip(chip_tooltip, chip_tooltip_timer, focus_id.clone(), focus_label.clone(), anchor, 500, false);
+1770:+                                        {uploading.then(|| progress_track(row.progress))}
+1954:+                    <span node_ref=tooltip_ref id=open_on_click.then_some("dsh-attachment-chip-tooltip") class="dsh-att-tooltip-bubble" role="tooltip" data-side=move || match tooltip_layout.get().map(|placement| placement.side) {
+2075:@@ -0,0 +1,647 @@
+2079:+//! The wasm renderer consumes them without knowing about sessions, uploads, or
+2124:+    /// `None` means the upload service has not published a row yet; the oracle
+2125:+    /// treats that draft as uploading.
+2126:+    pub upload: Option<BrowserUpload>,
+2149:+    pub file_uploading: String,
+2150:+    pub file_upload_failed: String,
+2222:+/// upload counters cannot become negative in practice, and clamping here keeps
+2285:+    let upload = attachment.upload.clone().unwrap_or_default();
+2286:+    let (state, progress, refusal) = match upload {
+2305:+        BrowserCardState::Uploading => copy.file_uploading.clone(),
+2307:+        BrowserCardState::Error => copy.file_upload_failed.clone(),
+2588:+            file_uploading: "Uploading…".into(),
+2589:+            file_upload_failed: "Upload failed, click to retry".into(),
+2590:+            file_retry: "Retry upload {name}".into(),
+2605:+    fn composer_projection_matches_upload_states_and_fallbacks() {
+2612:+            upload: Some(BrowserUpload::Ready),
+2618:+        let uploading = BrowserComposerAttachment {
+2619:+            upload: Some(BrowserUpload::Uploading {
+2625:+        let row = project_composer_attachment(&uploading, &copy());
+2637:+            upload: Some(BrowserUpload::Error { refusal: None }),
+2641:+        assert_eq!(row.retry_label, "Retry upload Pending image");
+2646:+            upload: Some(BrowserUpload::Error {
+2727:@@ -2,6 +2,12 @@
+2744:@@ -1,7 +1,7 @@
+2750: /// Tilted photo-and-note cards (DeepSeek Chat upload illustration).
+2758:@@ -362,23 +362,26 @@ impl AttachmentView {
+2759:         let failed = matches!(item.upload, Upload::Failed { .. });
+2761:             matches!(item.upload, Upload::Failed { retryable: true }) && item.refusal.is_none();
+2787:@@ -390,20 +393,23 @@ impl AttachmentView {
+2811:@@ -413,20 +419,23 @@ impl AttachmentView {
+2838:@@ -476,11 +485,10 @@ impl AttachmentView {
+2847:             if matches!(item.upload, Upload::Loading(_))
+2850:@@ -592,12 +600,13 @@ impl AttachmentView {
+2866:@@ -613,12 +622,22 @@ impl AttachmentView {
+2887:         if let Upload::Loading(progress) = item.upload {
+2891:@@ -664,11 +683,11 @@ impl AttachmentView {
+2893:                     .bg(p.specific_file_upload_track)

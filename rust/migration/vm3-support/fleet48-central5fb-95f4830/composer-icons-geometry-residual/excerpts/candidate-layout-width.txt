@@ -1,0 +1,25 @@
+# exact object excerpt: u119c/layout.rs + u117c/width.rs
+# candidate 95f4830e7a686e3877023d3e25579d64674e42f2
+
+## lines 74-84
+74:     let side_clearance = dsh_ui_prelude::metrics::composer::SIDE_CLEARANCE;
+75:     // `ConversationWidthControls.resolveContentWidth`: adaptive width is
+76:     // clamp(680px, column * 0.64, 880px); an explicit preference has a 640px
+77:     // floor and a column - 176px ceiling. Neither is additionally clamped by
+78:     // the composer side clearance.
+79:     let content_width = crate::units::u117c::resolve_content_width(column_width, user_width);
+80:     ConversationWidthAxis {
+81:         content_width,
+82:         composer_card_max_width: content_width + 32.0,
+83:         side_clearance,
+84:         dock_inset: conversation_root_css::COMPOSER_DOCK_INSET,
+
+## lines 258-264
+258: 
+259: /// Resolve the width displayed for one measured Conversation column.
+260: pub fn resolve_content_width(column_width: f32, preference: Option<f32>) -> f32 {
+261:     let max = CONTENT_MIN.max(column_width - CONTENT_EDGE_BUDGET);
+262:     if let Some(preference) = preference {
+263:         return preference.max(CONTENT_MIN).min(max);
+264:     }
+

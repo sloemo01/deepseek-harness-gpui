@@ -1,0 +1,64 @@
+=== oracle commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 ===
+--- packages/client/ui-sidebar-right/src/client/tab-registry.ts:409-412 ---
+    this.guideEntries = this.cached
+      .flatMap(definition => (definition.guide ?? []).map(entry => ({ ...entry, kind: definition.kind, providerId: definition.id })))
+      .sort((left, right) => left.order - right.order)
+    notifySubscribers(this.listeners, '[ui-sidebar-right] tab registry')
+--- packages/client/ui-sidebar-files/src/client/definition.tsx:31-38 (order 10) ---
+    guide: [{
+      id: 'workspace',
+      commandId: 'workspace.files' as ShortcutCommandId,
+      order: 10,
+      title: () => t('guide.title'),
+      description: () => t('guide.description'),
+      icon: GuideArtworkFiles,
+    }],
+--- packages/client/ui-sidebar-terminal/src/client/index.ts:72-75 (order 20) ---
+  ctx.effect(() => ctx.sidebarRightTabs.register({
+    id, kind: 'terminal', multiple: true, priority: 'builtin', title: () => t('title'),
+    guide: [{ id: 'new', order: 20, title: () => t('new'), description: () => t('description'), icon: PluginArtworkTerminal }],
+  }), 'ui-sidebar-terminal.type')
+--- packages/client/ui-sidebar-browser/src/client/definition.tsx:22-25 (order 30) ---
+    guide: [{
+      id: 'new', commandId: 'browser.new' as ShortcutCommandId, order: 30, title: () => t('guide.title'),
+      description: () => t('guide.description'), icon: GuideArtworkBrowser,
+    }],
+--- packages/client/ui-sidebar-files/src/client/index.ts:131-140 (shortcut catalog defaults) ---
+    ctx.effect(() => ctx.shortcuts.register({
+      id: 'workspace.files' as ShortcutCommandId, label: () => t('guide.title'), aliases: ['workspace files', 'files'],
+      defaults: {
+        'desktop:macos': { code: 'KeyP', modifiers: ['primary'] },
+        'desktop:windows': { code: 'KeyP', modifiers: ['primary'] },
+        'desktop:linux': { code: 'KeyP', modifiers: ['primary'] },
+        'web:macos': { code: 'KeyP', modifiers: ['primary', 'alt'] },
+        'web:windows': { code: 'KeyP', modifiers: ['primary', 'alt'] },
+      },
+      // Each tab plugin owns its command's availability, localized refusal, and tab kind.
+--- packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:139-145 ---
+  const open = (kind: string): void => {
+    tab.actions.openTab(kind, { replaceTab: true })
+    tab.actions.close()
+  }
+  const visibleEntries = entries.filter(entry => entry.kind === FIXED_GUIDE_KIND || !unpinned.includes(guideEntryId(entry)))
+  const options = {
+    hookContext: useTabInfo,
+--- packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:11-25 ---
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 14px;
+  align-items: center;
+  justify-content: safe center;
+  box-sizing: border-box;
+  padding: 14px 24px;
+  overflow-y: auto;
+}
+
+/* The lift, as a share of the pane's height (a column flex basis resolves
+   against it): the centred column rises 5% of the pane, and a short pane
+   gives it up before the column overflows. */
+.guide::after {
+--- packages/client/ui-sidebar-browser/src/client/locales.ts:36-38 ---
+  'type.label': 'Browser',
+  'guide.title': 'Browser',
+  'guide.description': 'Browse web pages',

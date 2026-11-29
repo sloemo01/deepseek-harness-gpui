@@ -1,0 +1,180 @@
+     1	//! Explicit composition and compatibility inventory for shipped profiles.
+     2	//!
+     3	//! The inventory is deliberately data-only and static: lookup adds no heap
+     4	//! allocation, network access, package inspection, or background work to boot.
+     5	//! Rows enter this list only as an intentional compatibility admission. A
+     6	//! first-party row absent from both the native factory registry and this list
+     7	//! fails closed instead of silently reaching Node.
+     8	
+     9	use crate::units::u093a::Composition;
+    10	use dsh_vendor_loader::units::u101b::Registry;
+    11	
+    12	/// One exact module name admitted to the legacy JavaScript boundary.
+    13	#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    14	pub struct LegacyAdmission {
+    15	    pub name: &'static str,
+    16	    pub reason: &'static str,
+    17	}
+    18	
+    19	/// Exact legacy admissions covering rows present in shipped composition data.
+    20	/// Linear lookup over this small static table is allocation-free and bounded.
+    21	pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
+    22	    LegacyAdmission {
+    23	        name: "@deepseek-ai/cordis-plugin-timer",
+    24	        reason: "third-party Cordis timer package; retained at the compatibility boundary until a native timer service exists",
+    25	    },
+    26	    LegacyAdmission {
+    27	        name: "@deepseek-ai/dsh-acp",
+    28	        reason: "first-party product compatibility admission pending native factory implementation",
+    29	    },
+    30	    LegacyAdmission {
+    31	        name: "@deepseek-ai/dsh-action-cards",
+    32	        reason: "first-party product compatibility admission pending native factory implementation",
+    33	    },
+    34	    LegacyAdmission {
+    35	        name: "@deepseek-ai/dsh-agent-instructions",
+    36	        reason: "first-party product compatibility admission pending native factory implementation",
+    37	    },
+    38	    LegacyAdmission {
+    39	        name: "@deepseek-ai/dsh-agent-team",
+    40	        reason: "first-party product compatibility admission pending native factory implementation",
+    41	    },
+    42	    LegacyAdmission {
+    43	        name: "@deepseek-ai/dsh-api-job-controller",
+    44	        reason: "first-party product compatibility admission pending native factory implementation",
+    45	    },
+    46	    LegacyAdmission {
+    47	        name: "@deepseek-ai/dsh-api-session-controller",
+    48	        reason: "first-party product compatibility admission pending native factory implementation",
+    49	    },
+    50	    LegacyAdmission {
+    51	        name: "@deepseek-ai/dsh-api-settings-controller",
+    52	        reason: "first-party product compatibility admission pending native factory implementation",
+    53	    },
+    54	    LegacyAdmission {
+    55	        name: "@deepseek-ai/dsh-api-terminal-controller",
+    56	        reason: "first-party product compatibility admission pending native factory implementation",
+    57	    },
+    58	    LegacyAdmission {
+    59	        name: "@deepseek-ai/dsh-api-workspace-controller",
+    60	        reason: "first-party product compatibility admission pending native factory implementation",
+    61	    },
+    62	    LegacyAdmission {
+    63	        name: "@deepseek-ai/dsh-api-workspace-files",
+    64	        reason: "first-party product compatibility admission pending native factory implementation",
+    65	    },
+    66	    LegacyAdmission {
+    67	        name: "@deepseek-ai/dsh-attachment-local",
+    68	        reason: "first-party product compatibility admission pending native factory implementation",
+    69	    },
+    70	    LegacyAdmission {
+    71	        name: "@deepseek-ai/dsh-cli-account",
+    72	        reason: "first-party product compatibility admission pending native factory implementation",
+    73	    },
+    74	    LegacyAdmission {
+    75	        name: "@deepseek-ai/dsh-client-file-upload",
+    76	        reason: "first-party product compatibility admission pending native factory implementation",
+    77	    },
+    78	    LegacyAdmission {
+    79	        name: "@deepseek-ai/dsh-client-hmr",
+    80	        reason: "first-party product compatibility admission pending native factory implementation",
+    81	    },
+    82	    LegacyAdmission {
+    83	        name: "@deepseek-ai/dsh-client-locale",
+    84	        reason: "first-party product compatibility admission pending native factory implementation",
+    85	    },
+    86	    LegacyAdmission {
+    87	        name: "@deepseek-ai/dsh-client-product-analytics",
+    88	        reason: "first-party product compatibility admission pending native factory implementation",
+    89	    },
+    90	    LegacyAdmission {
+    91	        name: "@deepseek-ai/dsh-client-remote-connection",
+    92	        reason: "first-party product compatibility admission pending native factory implementation",
+    93	    },
+    94	    LegacyAdmission {
+    95	        name: "@deepseek-ai/dsh-client-resources",
+    96	        reason: "first-party product compatibility admission pending native factory implementation",
+    97	    },
+    98	    LegacyAdmission {
+    99	        name: "@deepseek-ai/dsh-client-shortcuts",
+   100	        reason: "first-party product compatibility admission pending native factory implementation",
+   101	    },
+   102	    LegacyAdmission {
+   103	        name: "@deepseek-ai/dsh-client-ui-account-notifications",
+   104	        reason: "web client module compatibility admission pending native frontend composition",
+   105	    },
+   106	    LegacyAdmission {
+   107	        name: "@deepseek-ai/dsh-client-ui-chat",
+   108	        reason: "web client module compatibility admission pending native frontend composition",
+   109	    },
+   110	    LegacyAdmission {
+   111	        name: "@deepseek-ai/dsh-client-ui-connector-account",
+   112	        reason: "web client module compatibility admission pending native frontend composition",
+   113	    },
+   114	    LegacyAdmission {
+   115	        name: "@deepseek-ai/dsh-client-ui-context-menu",
+   116	        reason: "web client module compatibility admission pending native frontend composition",
+   117	    },
+   118	    LegacyAdmission {
+   119	        name: "@deepseek-ai/dsh-client-ui-conversation",
+   120	        reason: "web client module compatibility admission pending native frontend composition",
+   121	    },
+   122	    LegacyAdmission {
+   123	        name: "@deepseek-ai/dsh-client-ui-cordis",
+   124	        reason: "web client module compatibility admission pending native frontend composition",
+   125	    },
+   126	    LegacyAdmission {
+   127	        name: "@deepseek-ai/dsh-client-ui-deliverables",
+   128	        reason: "web client module compatibility admission pending native frontend composition",
+   129	    },
+   130	    LegacyAdmission {
+   131	        name: "@deepseek-ai/dsh-client-ui-plugin-manager",
+   132	        reason: "web client module compatibility admission pending native frontend composition",
+   133	    },
+   134	    LegacyAdmission {
+   135	        name: "@deepseek-ai/dsh-client-ui-session-status",
+   136	        reason: "web client module compatibility admission pending native frontend composition",
+   137	    },
+   138	    LegacyAdmission {
+   139	        name: "@deepseek-ai/dsh-client-ui-settings",
+   140	        reason: "web client module compatibility admission pending native frontend composition",
+   141	    },
+   142	    LegacyAdmission {
+   143	        name: "@deepseek-ai/dsh-client-ui-settings-account",
+   144	        reason: "web client module compatibility admission pending native frontend composition",
+   145	    },
+   146	    LegacyAdmission {
+   147	        name: "@deepseek-ai/dsh-client-ui-settings-general",
+   148	        reason: "web client module compatibility admission pending native frontend composition",
+   149	    },
+   150	    LegacyAdmission {
+   151	        name: "@deepseek-ai/dsh-client-ui-settings-models",
+   152	        reason: "web client module compatibility admission pending native frontend composition",
+   153	    },
+   154	    LegacyAdmission {
+   155	        name: "@deepseek-ai/dsh-client-ui-sidebar-documentpreview",
+   156	        reason: "web client module compatibility admission pending native frontend composition",
+   157	    },
+   158	    LegacyAdmission {
+   159	        name: "@deepseek-ai/dsh-client-ui-theme",
+   160	        reason: "web client module compatibility admission pending native frontend composition",
+   161	    },
+   162	    LegacyAdmission {
+   163	        name: "@deepseek-ai/dsh-client-ui-trajectory",
+   164	        reason: "web client module compatibility admission pending native frontend composition",
+   165	    },
+   166	    LegacyAdmission {
+   167	        name: "@deepseek-ai/dsh-client-ui-workspace",
+   168	        reason: "web client module compatibility admission pending native frontend composition",
+   169	    },
+   170	    LegacyAdmission {
+   171	        name: "@deepseek-ai/dsh-command-compact",
+   172	        reason: "first-party product compatibility admission pending native factory implementation",
+   173	    },
+   174	    LegacyAdmission {
+   175	        name: "@deepseek-ai/dsh-command-feedback",
+   176	        reason: "first-party product compatibility admission pending native factory implementation",
+   177	    },
+   178	    LegacyAdmission {
+   179	        name: "@deepseek-ai/dsh-command-goal",
+   180	        reason: "first-party product compatibility admission pending native factory implementation",

@@ -1,0 +1,33 @@
+{
+  "conclusion": "Runtime GUI validation blocked by serialized lock contention. The lock was continuously owned by other live lanes; this lane never created or removed it, never stole ownership, and never launched dsh/dsh-gpui.",
+  "generated_at": "2026-11-29T07:51:40.306829Z",
+  "launch_attempted": false,
+  "launch_time": "",
+  "lock": "/tmp/dsh48-runtime-lock",
+  "observations": [
+    {
+      "entries": [
+        "owner",
+        "pid"
+      ],
+      "exists": true,
+      "launch_attempted": false,
+      "lock": "/tmp/dsh48-runtime-lock",
+      "mkdir_acquire_attempted": false,
+      "note": "No runtime process launched unless this lane can create the lock; existing directory is observed only.",
+      "observed_at": "2026-11-29T07:49:16.845288Z",
+      "owner": "lane=memory-base-light\npid=53200\nacquired=2026-11-29T07:48:45Z\n",
+      "owner_pid_alive": true,
+      "owner_ps": "53200 bash",
+      "pid": "53200\n"
+    },
+    {
+      "note": "final observation before report; owner changed without the lock becoming available to this lane",
+      "observed_at": "2026-11-29T07:51:34Z",
+      "owner": "lane=workspace-relaunch-autoselect\npid=89762\nacquired=2026-11-29T07:51:29.914350Z\n",
+      "owner_pid_alive": true,
+      "pid": "89762"
+    }
+  ],
+  "screenshot_time": ""
+}

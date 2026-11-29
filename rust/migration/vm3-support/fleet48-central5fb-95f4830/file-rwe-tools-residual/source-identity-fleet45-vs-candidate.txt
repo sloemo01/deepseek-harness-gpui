@@ -1,0 +1,41 @@
+sha256(content) comparison; production file-tool crates are byte-identical even though backend.rs and desktop_remote.rs changed for unrelated host surfaces
+rust/apps/web/src/backend.rs
+  fleet45=bea8ce734a03250f99bf9beefcdb594a44bef7ab15066b5989d279fdde7d5800
+  candidate=0a92f41ed39492dab3ff0af9a26eb676fbf938556e19657cdc1df8e0d18500f9
+  identity=CHANGED
+rust/crates/fs/tool-fs/src/units/u107a/mod.rs
+  fleet45=b51c8085d7ade96d0cace023805fb769f3703a852ce8742567014bd8d97c9104
+  candidate=b51c8085d7ade96d0cace023805fb769f3703a852ce8742567014bd8d97c9104
+  identity=IDENTICAL
+rust/crates/fs/tool-fs/src/units/u107a/window.rs
+  fleet45=ba773c056ecbc0d0a5f2c086ac6d9a4841ce5e61f8dd95a39cdedd607144fb41
+  candidate=ba773c056ecbc0d0a5f2c086ac6d9a4841ce5e61f8dd95a39cdedd607144fb41
+  identity=IDENTICAL
+rust/crates/fs/tool-fs/src/units/u107a/text.rs
+  fleet45=4dabfd59342cc832c6aab844ccf0eae64b63303d07da9d6b3cb7abaebac1631a
+  candidate=4dabfd59342cc832c6aab844ccf0eae64b63303d07da9d6b3cb7abaebac1631a
+  identity=IDENTICAL
+rust/crates/fs/tool-fs/src/units/u107a/executor.rs
+  fleet45=27f571e243507c2f9c134bb0188070e8831a68e36d04362142b5ac2bd60561e8
+  candidate=27f571e243507c2f9c134bb0188070e8831a68e36d04362142b5ac2bd60561e8
+  identity=IDENTICAL
+rust/crates/fs/tool-fs/src/units/u107a/diff.rs
+  fleet45=2033bd3a8476859772dc4830c17b8e99915522486aa3a9c3bb6b6a405bfce4f6
+  candidate=2033bd3a8476859772dc4830c17b8e99915522486aa3a9c3bb6b6a405bfce4f6
+  identity=IDENTICAL
+rust/crates/fs/fs-local/src/local.rs
+  fleet45=de38ef07b5040216e3e7982eeea92abedcff631215d1c937c979b866c1541940
+  candidate=de38ef07b5040216e3e7982eeea92abedcff631215d1c937c979b866c1541940
+  identity=IDENTICAL
+rust/crates/client/ui-tool/src/units/u127a/cards.rs
+  fleet45=f409840fb613068b5479e7662b700ef739ccce48e939b9179b97260c6c840ded
+  candidate=f409840fb613068b5479e7662b700ef739ccce48e939b9179b97260c6c840ded
+  identity=IDENTICAL
+rust/apps/dsh/src/desktop_remote.rs
+  fleet45=80e2c301635e7c8ed27c52bfc40d0b4924fc0af8b9486bf33221ecb3e4aa57d7
+  candidate=071f7cca4dbcf7f777462719ac20225f784c242728fa241b6fd92ad0f625f049
+  identity=CHANGED
+rust/crates/api/session-controller/src/units/u002/composer.rs
+  fleet45=9bd209733edb9dfd7440701f615a2f73d669f5b9c69c537a216b927f44558ade
+  candidate=b209d1105f802d32c6a9b40fb45154b3cd0f36a1b079147cb6e8e3ea39a8dc76
+  identity=CHANGED

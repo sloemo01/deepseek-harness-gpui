@@ -1,0 +1,6 @@
+checked_at=2026-11-29T07:49:39.025726Z
+locked
+lane=memory-base-light
+pid=53200
+acquired=2026-11-29T07:48:45Z
+53200 SN   bash /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/memory-base-light/acquire-and-run.sh

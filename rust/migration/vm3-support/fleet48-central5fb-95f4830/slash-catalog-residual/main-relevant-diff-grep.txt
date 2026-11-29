@@ -1,0 +1,44 @@
+@@ -281,6 +281,13 @@ use dsh_client_ui_skill::units::u154c::locales::{SkillKey, message as skill_mess
+@@ -364,8 +371,8 @@ use settings_integrations::{
+@@ -4280,6 +4287,154 @@ struct RightTabDrag {
+@@ -4531,6 +4686,7 @@ struct HarnessShell {
+@@ -4539,6 +4695,8 @@ struct HarnessShell {
+@@ -6068,6 +6226,7 @@ impl HarnessShell {
+@@ -6076,6 +6235,8 @@ impl HarnessShell {
+@@ -6173,7 +6334,7 @@ impl HarnessShell {
+@@ -6406,13 +6567,52 @@ impl HarnessShell {
+@@ -9586,6 +9786,7 @@ impl HarnessShell {
+@@ -9609,6 +9810,7 @@ impl HarnessShell {
+@@ -9656,6 +9858,102 @@ impl HarnessShell {
++        let tree_enabled = self.files_open;
++        let document = self.selected_file.clone();
++        if invalidation.tree && self.files_open {
+@@ -9761,31 +10059,6 @@ impl HarnessShell {
+-    /// Poll the real filesystem backend at desktop UI cadence. This preserves
+-                        if this.files_open {
+@@ -10019,6 +10292,7 @@ impl HarnessShell {
+@@ -10328,6 +10602,7 @@ impl HarnessShell {
+@@ -10966,6 +11241,7 @@ impl HarnessShell {
+@@ -16419,6 +16695,7 @@ impl HarnessShell {
+@@ -16707,10 +16984,6 @@ impl HarnessShell {
+@@ -16750,12 +17023,6 @@ impl HarnessShell {
+-                (5, "New file".to_owned(), FileMenuAction::NewFile),
+@@ -16810,38 +17077,6 @@ impl HarnessShell {
+-                                    this.begin_file_operation_at(kind, base, window, cx);
+-                                    this.begin_file_operation_at(
+-                                    this.begin_file_operation_at(
+@@ -18446,41 +18681,12 @@ impl HarnessShell {
+-        let selected = self.selected_file.is_some();
+-                action_button("workspace-new-file", "New file", true).on_click(cx.listener(
+-                        this.begin_file_operation(FileOperationKind::NewFile, window, cx)
+-                        this.begin_file_operation(FileOperationKind::NewFolder, window, cx)
+-                        this.begin_file_operation(FileOperationKind::Rename, window, cx)
+-                        this.begin_file_operation(FileOperationKind::Delete, window, cx)
+@@ -18490,50 +18696,6 @@ impl HarnessShell {
+-                FileOperationKind::NewFile => "New file",
+-                .on_key_down(cx.listener(Self::file_operation_key))
+@@ -18577,12 +18739,6 @@ impl HarnessShell {
+@@ -18611,12 +18767,12 @@ impl HarnessShell {
+@@ -18631,7 +18787,7 @@ impl HarnessShell {
+-                        "Drop files here to import them."
+@@ -20410,16 +20566,77 @@ impl HarnessShell {

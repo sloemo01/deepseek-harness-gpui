@@ -1,0 +1,162 @@
+ 13609	    fn submit_composer(&mut self, accelerated: bool, cx: &mut Context<Self>) {
+ 13610	        let draft_text = self.composer_draft_text(cx);
+ 13611	        let (running, subagent) = match self.runtime.read(cx).session.as_ref() {
+ 13612	            Some(session) => {
+ 13613	                let snapshot = session.snapshot();
+ 13614	                (snapshot.running, snapshot.subagent)
+ 13615	            }
+ 13616	            None => (false, None),
+ 13617	        };
+ 13618	        let steering_available = composer_steering_available(subagent.as_ref());
+ 13619	        if accelerated && draft_text.trim().is_empty() {
+ 13620	            self.steer_composer_queue(cx);
+ 13621	            return;
+ 13622	        }
+ 13623	        let preferred = busy_enter_preference(self.setting("ui-conversation", "busyEnter"));
+ 13624	        let gesture = if accelerated {
+ 13625	            ComposerSubmitGesture::Accelerated
+ 13626	        } else {
+ 13627	            ComposerSubmitGesture::Enter
+ 13628	        };
+ 13629	        let input_mode = resolve_submit_mode(preferred, running, gesture, steering_available);
+ 13630	        self.submit_composer_admission(draft_text, input_mode, cx);
+ 13631	    }
+ 13632	
+ 13633	    fn submit_composer_admission(
+ 13634	        &mut self,
+ 13635	        draft_text: String,
+ 13636	        input_mode: InputSubmitMode,
+ 13637	        cx: &mut Context<Self>,
+ 13638	    ) {
+ 13639	        if self.composer_submitting {
+ 13640	            return;
+ 13641	        }
+ 13642	        let submitted_attachment_ids = self.composer_attachment_ids.clone();
+ 13643	        if composer_submission_body(&draft_text).is_none() && submitted_attachment_ids.is_empty() {
+ 13644	            return;
+ 13645	        }
+ 13646	        let body = composer_submission_body(&draft_text).unwrap_or_default();
+ 13647	        self.pump_composer_uploads();
+ 13648	        let prepared = if let Some(controller) = &self.composer_controller {
+ 13649	            composer_prompt_parts(
+ 13650	                controller,
+ 13651	                &submitted_attachment_ids,
+ 13652	                &self.composer_uploads,
+ 13653	                &body,
+ 13654	            )
+ 13655	        } else if submitted_attachment_ids.is_empty() {
+ 13656	            Ok((
+ 13657	                if body.is_empty() {
+ 13658	                    Vec::new()
+ 13659	                } else {
+ 13660	                    vec![api::PromptContentPart::Text { text: body.clone() }]
+ 13661	                },
+ 13662	                Vec::new(),
+ 13663	            ))
+ 13664	        } else {
+ 13665	            Err("conversation.sendSession: attachment store is unavailable".to_owned())
+ 13666	        };
+ 13667	        let (content, echo_attachments) = match prepared {
+ 13668	            Ok(prepared) if !prepared.0.is_empty() => prepared,
+ 13669	            Ok(_) => return,
+ 13670	            Err(error) => {
+ 13671	                self.runtime.update(cx, |runtime, cx| {
+ 13672	                    runtime.error = Some(error);
+ 13673	                    cx.notify();
+ 13674	                });
+ 13675	                return;
+ 13676	            }
+ 13677	        };
+ 13678	        let prompt_mode = composer_prompt_mode(input_mode);
+ 13679	        let (accept_tx, mut accept_rx) = tokio::sync::mpsc::unbounded_channel();
+ 13680	        let on_accept: api::session::AcceptCallback = Arc::new(move || {
+ 13681	            let _ = accept_tx.send(());
+ 13682	        });
+ 13683	        let submission = self.runtime.update(cx, |runtime, _| {
+ 13684	            runtime.begin_text_submission(
+ 13685	                body,
+ 13686	                content,
+ 13687	                echo_attachments,
+ 13688	                prompt_mode,
+ 13689	                Some(on_accept),
+ 13690	            )
+ 13691	        });
+ 13692	        let Some(submission) = submission else {
+ 13693	            cx.notify();
+ 13694	            return;
+ 13695	        };
+ 13696	        self.composer_submitting = true;
+ 13697	        self.composer_submit_gate.set(false);
+ 13698	        cx.notify();
+ 13699	        let runtime_entity = self.runtime.clone();
+ 13700	        let composer = self.composer.clone();
+ 13701	        let runtime_handle = self.runtime_handle.clone();
+ 13702	        cx.spawn(async move |this, cx| {
+ 13703	            let generation = submission.generation;
+ 13704	            let (done_tx, done_rx) = tokio::sync::oneshot::channel();
+ 13705	            runtime_handle.spawn(async move {
+ 13706	                let (completion_tx, completion_rx) =
+ 13707	                    tokio::sync::oneshot::channel::<api::RemoteResult<api::SessionPromptValue>>();
+ 13708	                tokio::spawn(async move {
+ 13709	                    let _ = completion_tx.send(submit_composer_prompt(&submission).await);
+ 13710	                });
+ 13711	                let outcome = tokio::select! {
+ 13712	                    completed = completion_rx => match completed {
+ 13713	                        Ok(result) => ComposerAdmission::Completed(result),
+ 13714	                        Err(_) => ComposerAdmission::TransportDropped,
+ 13715	                    },
+ 13716	                    accepted = accept_rx.recv() => match accepted {
+ 13717	                        Some(()) => ComposerAdmission::Accepted,
+ 13718	                        None => ComposerAdmission::AcceptChannelClosed,
+ 13719	                    },
+ 13720	                };
+ 13721	                let _ = done_tx.send(outcome);
+ 13722	            });
+ 13723	            let outcome = done_rx.await.unwrap_or(ComposerAdmission::TransportDropped);
+ 13724	            let mut admitted = matches!(&outcome, ComposerAdmission::Accepted);
+ 13725	            let mut failure = None;
+ 13726	            match &outcome {
+ 13727	                ComposerAdmission::Completed(result) => match result {
+ 13728	                    Ok(value) => admitted = value.accepted,
+ 13729	                    Err(error) => failure = Some(error.to_string()),
+ 13730	                },
+ 13731	                ComposerAdmission::AcceptChannelClosed => {
+ 13732	                    failure = Some("Host prompt admission closed before acceptance".to_owned());
+ 13733	                }
+ 13734	                ComposerAdmission::TransportDropped => {
+ 13735	                    failure = Some("Host prompt admission ended without a result".to_owned());
+ 13736	                }
+ 13737	                ComposerAdmission::Accepted => {}
+ 13738	            }
+ 13739	            if !admitted && failure.is_none() {
+ 13740	                failure = Some("Host prompt admission was not accepted".to_owned());
+ 13741	            }
+ 13742	            if let Some(message) = failure {
+ 13743	                let _ = runtime_entity.update(cx, |runtime, cx| {
+ 13744	                    if runtime.owns_session_generation(generation) {
+ 13745	                        runtime.error = Some(message);
+ 13746	                        cx.notify();
+ 13747	                    }
+ 13748	                });
+ 13749	            }
+ 13750	            let _ = this.update(cx, |this, cx| {
+ 13751	                this.composer_submitting = false;
+ 13752	                this.composer_submit_gate.set(true);
+ 13753	                if admitted && this.composer_draft_text(cx) == draft_text {
+ 13754	                    this.composer_placeholder_mode = ComposerPlaceholderMode::Session;
+ 13755	                    composer.update(cx, |bar, cx| {
+ 13756	                        bar.editor().update(cx, |input, cx| {
+ 13757	                            input.set_draft(Draft::new(""), cx);
+ 13758	                        });
+ 13759	                    });
+ 13760	                }
+ 13761	                if admitted {
+ 13762	                    for id in &submitted_attachment_ids {
+ 13763	                        this.remove_composer_attachment(id, cx);
+ 13764	                    }
+ 13765	                    this.composer_claim = None;
+ 13766	                }
+ 13767	                cx.notify();
+ 13768	            });
+ 13769	        })
+ 13770	        .detach();

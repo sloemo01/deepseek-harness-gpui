@@ -1,0 +1,120 @@
+{
+  "checks": [
+    {
+      "exact_text_equal_to_fleet48": {
+        "fleet45": true,
+        "fleet47": true,
+        "fleet48": true
+      },
+      "presence": {
+        "fleet45": true,
+        "fleet47": true,
+        "fleet48": true
+      },
+      "sha256": {
+        "fleet45": "8da6746c27e0b6259e8ce04f4d6855cbf9d210725661bd59d9bb73c6e9d57100",
+        "fleet47": "8da6746c27e0b6259e8ce04f4d6855cbf9d210725661bd59d9bb73c6e9d57100",
+        "fleet48": "8da6746c27e0b6259e8ce04f4d6855cbf9d210725661bd59d9bb73c6e9d57100"
+      },
+      "snippet": "reset"
+    },
+    {
+      "exact_text_equal_to_fleet48": {
+        "fleet45": true,
+        "fleet47": true,
+        "fleet48": true
+      },
+      "presence": {
+        "fleet45": true,
+        "fleet47": true,
+        "fleet48": true
+      },
+      "sha256": {
+        "fleet45": "ba36be4256e4fd8d851577c6bd2904d0662b5dc863d41b580a2623533fbfe270",
+        "fleet47": "ba36be4256e4fd8d851577c6bd2904d0662b5dc863d41b580a2623533fbfe270",
+        "fleet48": "ba36be4256e4fd8d851577c6bd2904d0662b5dc863d41b580a2623533fbfe270"
+      },
+      "snippet": "scroll_handler"
+    },
+    {
+      "exact_text_equal_to_fleet48": {
+        "fleet45": true,
+        "fleet47": true,
+        "fleet48": true
+      },
+      "presence": {
+        "fleet45": true,
+        "fleet47": true,
+        "fleet48": true
+      },
+      "sha256": {
+        "fleet45": "5ec42a1cd5b37f291818678e4804d0c37c40b55b8717b20fd1eb4f1e6bfd9ccc",
+        "fleet47": "5ec42a1cd5b37f291818678e4804d0c37c40b55b8717b20fd1eb4f1e6bfd9ccc",
+        "fleet48": "5ec42a1cd5b37f291818678e4804d0c37c40b55b8717b20fd1eb4f1e6bfd9ccc"
+      },
+      "snippet": "back_bottom_visibility"
+    },
+    {
+      "exact_text_equal_to_fleet48": {
+        "fleet45": true,
+        "fleet47": true,
+        "fleet48": true
+      },
+      "presence": {
+        "fleet45": true,
+        "fleet47": true,
+        "fleet48": true
+      },
+      "sha256": {
+        "fleet45": "be4da31547d8851ad5e40a7dde56adfc3d80dd6fc49b8dbf0c19158e6c3e4899",
+        "fleet47": "be4da31547d8851ad5e40a7dde56adfc3d80dd6fc49b8dbf0c19158e6c3e4899",
+        "fleet48": "be4da31547d8851ad5e40a7dde56adfc3d80dd6fc49b8dbf0c19158e6c3e4899"
+      },
+      "snippet": "back_bottom_click"
+    }
+  ],
+  "commits": {
+    "fleet45": "94dca89161d346718661593dcac0d0b06be36273",
+    "fleet47": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+    "fleet48": "95f4830e7a686e3877023d3e25579d64674e42f2"
+  },
+  "path": "rust/apps/dsh-gpui/src/main.rs",
+  "regions": [
+    {
+      "identical_to_fleet48": {
+        "fleet45": true,
+        "fleet47": true,
+        "fleet48": true
+      },
+      "line_start": {
+        "fleet45": 19961,
+        "fleet47": 20117,
+        "fleet48": 20117
+      },
+      "region": "reset_and_handler",
+      "sha256": {
+        "fleet45": "bbd633690833d58df02d323cc6e0ba6fbd7b99001edc713357daef8792e4aae7",
+        "fleet47": "bbd633690833d58df02d323cc6e0ba6fbd7b99001edc713357daef8792e4aae7",
+        "fleet48": "bbd633690833d58df02d323cc6e0ba6fbd7b99001edc713357daef8792e4aae7"
+      }
+    },
+    {
+      "identical_to_fleet48": {
+        "fleet45": false,
+        "fleet47": false,
+        "fleet48": false
+      },
+      "line_start": {
+        "fleet45": null,
+        "fleet47": null,
+        "fleet48": null
+      },
+      "region": "back_bottom_control",
+      "sha256": {
+        "fleet45": null,
+        "fleet47": null,
+        "fleet48": null
+      }
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+  15690	        let terminal_cell_width = 7.8 * terminal_scale;
+  15691	        let terminal_line_height = 18.0 * terminal_scale;
+  15692	        let terminal_family = Self::configured_family(
+  15693	            self.theme_snapshot.font_families.get(FontRole::Terminal),
+  15694	            "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+  15695	        );
+  15696	        let active = active_tab_key
+  15697	            .as_deref()
+  15698	            .and_then(|key| self.terminal_for_key(key))
+  15699	            .map(|(key, view)| {
+  15700	                let session = self.terminal_sidebar.session_id.clone();
+  15701	                let host_state = view.state.get_snapshot();
+  15702	                let cache_key = (session.clone(), key.clone());
+  15703	                let scroll = self
+  15704	                    .terminal_scrolls
+  15705	                    .entry((session, key.clone()))
+  15706	                    .or_insert_with(ScrollHandle::new)
+  15707	                    .clone();
+  15708	                let scroll_top = -f32::from(scroll.offset().y);
+  15709	                let scroll_bottom = f32::from(scroll.max_offset().height);
+  15710	                let presentation = self.terminal_presentations.entry(cache_key).or_default();
+  15711	                presentation.mount(&view);
+  15712	                presentation.observe_scroll(scroll_top, scroll_bottom);
+  15713	                presentation.apply_render(view.as_ref(), &host_state);
+  15714	                let projected = presentation.view_state(&host_state);
+  15715	                if projected.writable
+  15716	                    && let Some((cols, rows)) = fit_grid(
+  15717	                        width - 16.0,
+  15718	                        body_height,
+  15719	                        terminal_cell_width,
+  15720	                        terminal_line_height,
+  15721	                        projected.max_cols,
+  15722	                        projected.max_rows,
+  15723	                    )
+  15724	                    && (projected.cols != cols || projected.rows != rows)
+  15725	                    && presentation.resize_pending() != Some((cols as usize, rows as usize))
+  15726	                {
+  15727	                    presentation.resize_host(cols as usize, rows as usize);
+  15728	                    view.resize(cols as usize, rows as usize);
+  15729	                }
+  15730	                let projected = presentation.view_state(&host_state);
+  15731	                let cursor = (
+  15732	                    projected.styled_screen.cursor_row,
+  15733	                    projected.styled_screen.cursor_col,
+  15734	                    projected.styled_screen.cursor_hidden,
+  15735	                );
+  15736	                let follow = presentation.follows_scroll_bottom();
+  15737	                (key, view, projected, cursor, scroll, follow)
+  15738	            });
+  15739	        if let Some((_, _, _, _, scroll, true)) = active.as_ref() {
+  15740	            scroll.scroll_to_bottom();
+  15741	        }
+  15742	
+  15743	        let mut strip = div()
+  15744	            .flex()
+  15745	            .flex_none()
+  15746	            .items_center()
+  15747	            .h(px(38.0))
+  15748	            .pt(px(10.0))
+  15749	            .pl(px(10.0))
+  15750	            .pr(px(6.0))
+  15751	            .gap(px(4.0))
+  15752	            .overflow_hidden();
+  15753	        let strip_scroll = self
+  15754	            .right_strip_scrolls
+  15755	            .entry(pane_id.to_owned())

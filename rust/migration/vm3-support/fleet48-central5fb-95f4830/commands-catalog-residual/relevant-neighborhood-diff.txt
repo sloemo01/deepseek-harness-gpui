@@ -1,0 +1,177 @@
+===== rust/apps/web/src/backend.rs around 'register_unary(&mut dispatcher, "commands", "list"': fleet45 line 5408, candidate line 5836, identical=True =====
+--- fleet45
++++ candidate
+@@ -1,27 +1,27 @@
+-5408:                 let request = decode(&args, 0, "session/search request")?;
+-5409:                 backend.session_search(request).await
+-5410:             })
+-5411:         })
+-5412:     });
+-5413:     // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` —
+-5414:     // name-sorted effective descriptors of the receiving agent's scope after
+-5415:     // scoped shadowing, read live from the one backend-owned registry.
+-5416:     register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+-5417:         let backend = backend.clone();
+-5418:         Arc::new(move |args, _invocation| {
+-5419:             let backend = backend.clone();
+-5420:             Box::pin(async move {
+-5421:                 let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+-5422:                 let scope = ScopeKey::new(agent_id);
+-5423:                 encode(backend.command_runtime().list(Some(&scope)))
+-5424:             })
+-5425:         })
+-5426:     });
+-5427:     register_unary(&mut dispatcher, "session", "create", vec!["request"], {
+-5428:         let backend = backend.clone();
+-5429:         Arc::new(move |args, _invocation| {
+-5430:             let backend = backend.clone();
+-5431:             Box::pin(async move {
+-5432:                 let request = decode(&args, 0, "session/create request")?;
+-5433:                 backend.session_create(request).await
+-5434:             })
++5836:                 let request = decode(&args, 0, "session/search request")?;
++5837:                 backend.session_search(request).await
++5838:             })
++5839:         })
++5840:     });
++5841:     // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` —
++5842:     // name-sorted effective descriptors of the receiving agent's scope after
++5843:     // scoped shadowing, read live from the one backend-owned registry.
++5844:     register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
++5845:         let backend = backend.clone();
++5846:         Arc::new(move |args, _invocation| {
++5847:             let backend = backend.clone();
++5848:             Box::pin(async move {
++5849:                 let agent_id: String = decode(&args, 0, "commands/list agentId")?;
++5850:                 let scope = ScopeKey::new(agent_id);
++5851:                 encode(backend.command_runtime().list(Some(&scope)))
++5852:             })
++5853:         })
++5854:     });
++5855:     register_unary(&mut dispatcher, "session", "create", vec!["request"], {
++5856:         let backend = backend.clone();
++5857:         Arc::new(move |args, _invocation| {
++5858:             let backend = backend.clone();
++5859:             Box::pin(async move {
++5860:                 let request = decode(&args, 0, "session/create request")?;
++5861:                 backend.session_create(request).await
++5862:             })
+
+===== rust/apps/dsh/src/desktop_remote.rs around 'let dispatcher_unary_endpoints = dispatcher.unary_endpoints();': fleet45 line 689, candidate line 710, identical=True =====
+--- fleet45
++++ candidate
+@@ -1,27 +1,27 @@
+-689:     let events = RemoteEventBroker::new(None);
+-690:     backend.install_settings_event_broker(events.clone());
+-691:     backend.install_session_event_broker(events.clone());
+-692:     let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+-693:         backend.clone(),
+-694:         llm_runtime,
+-695:         default_model,
+-696:     );
+-697:     let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
+-698:     let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
+-699: 
+-700:     if let Some(registry) = agent_presets {
+-701:         register(
+-702:             router,
+-703:             "agentPresets/list",
+-704:             Arc::new(AgentPresetListEndpoint { registry }),
+-705:         )?;
+-706:     }
+-707:     if let Some(composition) = permission_presets {
+-708:         register(
+-709:             router,
+-710:             "permissionPresets/catalog",
+-711:             Arc::new(PermissionCatalogEndpoint {
+-712:                 service: permission_service(composition, backend)?,
+-713:             }),
+-714:         )?;
+-715:     }
++710:     let events = RemoteEventBroker::new(None);
++711:     backend.install_settings_event_broker(events.clone());
++712:     backend.install_session_event_broker(events.clone());
++713:     let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
++714:         backend.clone(),
++715:         llm_runtime,
++716:         default_model,
++717:     );
++718:     let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
++719:     let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
++720: 
++721:     if let Some(registry) = agent_presets {
++722:         register(
++723:             router,
++724:             "agentPresets/list",
++725:             Arc::new(AgentPresetListEndpoint { registry }),
++726:         )?;
++727:     }
++728:     if let Some(composition) = permission_presets {
++729:         register(
++730:             router,
++731:             "permissionPresets/catalog",
++732:             Arc::new(PermissionCatalogEndpoint {
++733:                 service: permission_service(composition, backend)?,
++734:             }),
++735:         )?;
++736:     }
+
+===== rust/apps/dsh-gpui/src/main.rs around '"commands/list"': fleet45 line 12142, candidate line 12418, identical=True =====
+--- fleet45
++++ candidate
+@@ -1,27 +1,27 @@
+-12142:         let key = session_id.as_str().to_owned();
+-12143:         if self.command_catalog.contains_key(&key) || self.command_catalog_loading.contains(&key) {
+-12144:             return;
+-12145:         }
+-12146:         self.command_catalog_loading.insert(key.clone());
+-12147:         cx.spawn(async move |this, cx| {
+-12148:             let result = client
+-12149:                 .unary_args::<Vec<NativeCommandDescriptor>>(
+-12150:                     "commands/list",
+-12151:                     json!({ "agentId": session_id }),
+-12152:                 )
+-12153:                 .await;
+-12154:             let _ = this.update(cx, |this, cx| {
+-12155:                 this.command_catalog_loading.remove(&key);
+-12156:                 match result {
+-12157:                     Ok(commands) => {
+-12158:                         this.command_catalog.insert(key, commands);
+-12159:                     }
+-12160:                     Err(error) => {
+-12161:                         this.command_catalog.insert(key, Vec::new());
+-12162:                         this.runtime.update(cx, |runtime, cx| {
+-12163:                             runtime.error = Some(error.to_string());
+-12164:                             cx.notify();
+-12165:                         });
+-12166:                     }
+-12167:                 }
+-12168:                 cx.notify();
++12418:         let key = session_id.as_str().to_owned();
++12419:         if self.command_catalog.contains_key(&key) || self.command_catalog_loading.contains(&key) {
++12420:             return;
++12421:         }
++12422:         self.command_catalog_loading.insert(key.clone());
++12423:         cx.spawn(async move |this, cx| {
++12424:             let result = client
++12425:                 .unary_args::<Vec<NativeCommandDescriptor>>(
++12426:                     "commands/list",
++12427:                     json!({ "agentId": session_id }),
++12428:                 )
++12429:                 .await;
++12430:             let _ = this.update(cx, |this, cx| {
++12431:                 this.command_catalog_loading.remove(&key);
++12432:                 match result {
++12433:                     Ok(commands) => {
++12434:                         this.command_catalog.insert(key, commands);
++12435:                     }
++12436:                     Err(error) => {
++12437:                         this.command_catalog.insert(key, Vec::new());
++12438:                         this.runtime.update(cx, |runtime, cx| {
++12439:                             runtime.error = Some(error.to_string());
++12440:                             cx.notify();
++12441:                         });
++12442:                     }
++12443:                 }
++12444:                 cx.notify();
+

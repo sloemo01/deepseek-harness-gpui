@@ -1,0 +1,101 @@
+{
+  "generated_at": "2026-11-29T07:50:45.151644+00:00",
+  "candidate_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "fleet45_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "blob_comparison": {
+    "rust/apps/web/src/backend.rs": {
+      "fleet45_blob": "446fd87ab2ab39a06a3d108bdeabfb78cf9fe3cd",
+      "candidate_blob": "770cb0bc01d43d1ec7557dc8c9f1ca97da676682",
+      "same_as_fleet45": false
+    },
+    "rust/apps/dsh-gpui/src/remote.rs": {
+      "fleet45_blob": "5a11fb941f034f9fa87e35208d4d713f7d5a5153",
+      "candidate_blob": "5a11fb941f034f9fa87e35208d4d713f7d5a5153",
+      "same_as_fleet45": true
+    },
+    "rust/crates/api/session-controller/src/units/u003/manager.rs": {
+      "fleet45_blob": "6af03d530d48981d6ece57955ade0fb78735581e",
+      "candidate_blob": "6af03d530d48981d6ece57955ade0fb78735581e",
+      "same_as_fleet45": true
+    },
+    "rust/crates/api/session-controller/src/units/u003/projections.rs": {
+      "fleet45_blob": "967b396876b11776f4b28af6c727dae551068299",
+      "candidate_blob": "967b396876b11776f4b28af6c727dae551068299",
+      "same_as_fleet45": true
+    },
+    "rust/crates/session/session-projection/src/integration.rs": {
+      "fleet45_blob": "248b01b00adee168acc91c29b19262647ad2f63d",
+      "candidate_blob": "07fcb3392834925a7d8b8c6590dc8269db55e955",
+      "same_as_fleet45": false
+    },
+    "rust/crates/session/session-projection/src/units/u038a/mod.rs": {
+      "fleet45_blob": "fdb14ef9112ef6064c42b0c7f4c06d9026f41c18",
+      "candidate_blob": "fdb14ef9112ef6064c42b0c7f4c06d9026f41c18",
+      "same_as_fleet45": true
+    },
+    "rust/crates/core/session/src/units/u023a/mod.rs": {
+      "fleet45_blob": "a9f20185e0aa80011dd367f27ec63adca8614cd8",
+      "candidate_blob": "a9f20185e0aa80011dd367f27ec63adca8614cd8",
+      "same_as_fleet45": true
+    },
+    "rust/crates/client/ui-workspace/src/units/u163a/title_projection.rs": {
+      "fleet45_blob": "6862ac95fa6d79b16eb569764aad935185e60f12",
+      "candidate_blob": "6862ac95fa6d79b16eb569764aad935185e60f12",
+      "same_as_fleet45": true
+    },
+    "rust/crates/client/ui-workspace/src/units/u163a/controller.rs": {
+      "fleet45_blob": "505941d98a29d6ace35b58c49e4cf95e6651399a",
+      "candidate_blob": "505941d98a29d6ace35b58c49e4cf95e6651399a",
+      "same_as_fleet45": true
+    },
+    "rust/crates/api/session-controller/src/units/u002/commands.rs": {
+      "fleet45_blob": "aff7fea80337892916823c65cc80e6581698d761",
+      "candidate_blob": "aff7fea80337892916823c65cc80e6581698d761",
+      "same_as_fleet45": true
+    },
+    "rust/crates/session/session-title/src/units/u037c/mod.rs": {
+      "fleet45_blob": "e11f9b2bfdd14150c9cb2d774ca7cc8ec5b2c71e",
+      "candidate_blob": "bbb04a4b760882311a7f44b279f713030d49a702",
+      "same_as_fleet45": false
+    },
+    "rust/apps/web/src/title_plane.rs": {
+      "fleet45_blob": "absent",
+      "candidate_blob": "41fe6ce0828410fb346af0ea736fac384e9b20f3",
+      "same_as_fleet45": false
+    }
+  },
+  "facts": {
+    "smc001_follow_duplicates": {
+      "observer_notify": "rust/crates/core/session/src/units/u023a/mod.rs:677-763 validates/commits then synchronously invokes every observer at 759-762",
+      "observer_install": "rust/apps/web/src/backend.rs:3600-3620 installs a Session observer before appends and guards only duplicate observer installation by object id",
+      "manual_rebroadcast": "rust/apps/web/src/backend.rs:3757-3761 manually sends the same input events after append_many",
+      "cursor_gap": "rust/apps/web/src/backend.rs:5132-5135 captures cursor once; 5213-5216 only tests event.seq <= cursor and never advances a nextExpectedSeq or detects skipped sequence numbers"
+    },
+    "smc002_projection_token_alias": {
+      "live_tokens": "rust/crates/session/session-projection/src/integration.rs:175-195 initializes next_token at 1 and 266-283 allocates live attachment tokens from it",
+      "backend_tokens": "rust/apps/web/src/backend.rs:3302-3305 initializes an independent next_projection_token at 1; 3487-3502 allocates cold/backend facade tokens from it",
+      "registry_key": "rust/crates/session/session-projection/src/units/u038a/mod.rs:1278-1304 converts only token().to_string() into the registry session key",
+      "publication_reverse_map": "rust/apps/web/src/backend.rs:3150-3166 resolves projection-change tokens only through the backend-created reverse map"
+    },
+    "smc003_native_follow_supervision": {
+      "single_task": "rust/apps/dsh-gpui/src/remote.rs:866-884 spawns one follow task in open(); 853-855 returns carrier disconnected; no outer reconnect loop",
+      "failure_listener": "remote.rs:676,687-695 stores failed, but exact git grep shows no invocation after construction; restart() at 896-925 is manual and only poisoned-generation part is fixed"
+    },
+    "smc004_control_deadlock": {
+      "mutex": "rust/crates/api/session-controller/src/units/u003/manager.rs:136-147 uses std::sync::Mutex",
+      "listener_reentry": "manager.rs:398-437 projection-store any-listener synchronously calls manager.lock()",
+      "clear_reentry": "manager.rs:898-926 holds the manager lock while store.clear(); projections.rs:235-258 synchronously invokes listeners"
+    },
+    "smc007_title_projections": {
+      "central_title_registration": "rust/crates/session/session-projection/src/integration.rs:61-86 defines title; 238-255 includes it in register_ready_units",
+      "title_plane": "rust/apps/web/src/title_plane.rs:105-154 defines title/titleInput; 498-508 registers both; backend.rs:3234-3245 installs the plane in production",
+      "duplicate_note": "title is registered twice with the same key/stateVersion/summary; canonical shared-key registration accepts this, so startup is not blocked, but the first registration remains the shared fold"
+    },
+    "smc008_rename_bypass": {
+      "dispatcher": "rust/apps/web/src/backend.rs:5857-5865 binds session/rename directly to BrowserBackend::session_rename",
+      "raw_append": "backend.rs:4817-4834 only trim-checks, writes the unmodified request title, and returns it",
+      "unused_owner": "rust/apps/web/src/title_plane.rs:572-594 implements normalized service rename facade, and u002/commands.rs:416-435 is oracle-shaped, but the endpoint does not call it"
+    }
+  }
+}

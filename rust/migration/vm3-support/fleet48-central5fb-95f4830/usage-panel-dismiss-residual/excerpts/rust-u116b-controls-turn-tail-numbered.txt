@@ -1,0 +1,179 @@
+rust/crates/client/ui-chat/src/units/u116b/controls.rs
+     1	//! Small native control adapters shared by this unit's rows.
+     2	
+     3	use dsh_ui_prelude::gpui::prelude::*;
+     4	use std::rc::Rc;
+     5	
+     6	use dsh_ui_prelude::gpui::{
+     7	    AnyElement, App, ClickEvent, Div, ElementId, IntoElement, MouseDownEvent, Render, SharedString,
+     8	    Stateful, Window, div, px,
+     9	};
+    10	use dsh_ui_prelude::{ActiveTheme, FluentBuilder, FocusRing};
+    11	
+    12	/// Callback used by row-local disclosure and action controls.
+    13	pub type RowCallback = Rc<dyn Fn(&mut Window, &mut App)>;
+    14	
+    15	/// Callback used by controls that need to inspect the activating click. Mouse
+    16	/// clicks carry their original pointer-down position; keyboard activation does
+    17	/// not, matching the browser event distinction used by the oracle popovers.
+    18	pub type ClickRowCallback = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+    19	
+    20	/// Window position of the pointer-down half of a mouse click. Keyboard clicks
+    21	/// intentionally have no position, just like activation events in the oracle.
+    22	pub fn click_mouse_down_position(event: &ClickEvent) -> Option<(f32, f32)> {
+    23	    match event {
+    24	        ClickEvent::Mouse(mouse) => Some((
+    25	            f32::from(mouse.down.position.x),
+    26	            f32::from(mouse.down.position.y),
+    27	        )),
+    28	        ClickEvent::Keyboard(_) => None,
+    29	    }
+    30	}
+    31	
+    32	/// Window position carried by a pointer-down event as plain floats so popover
+    33	/// reducers stay independent of GPUI geometry types.
+    34	pub fn mouse_down_position(event: &MouseDownEvent) -> (f32, f32) {
+    35	    (f32::from(event.position.x), f32::from(event.position.y))
+    36	}
+    37	
+    38	/// Keyboard- and pointer-operable row control. Enter and Space activate once;
+    39	/// held key repeats do not, matching the browser button activation shape.
+    40	pub fn action_control_with_click(
+    41	    id: impl Into<ElementId>,
+    42	    element: Div,
+    43	    action: ClickRowCallback,
+    44	    cx: &App,
+    45	) -> Stateful<Div> {
+    46	    let click = action.clone();
+    47	    element
+    48	        .id(id)
+    49	        .focusable()
+    50	        .tab_index(0)
+    51	        .focus_ring(cx)
+    52	        .cursor_pointer()
+    53	        .on_click(move |event, window, cx| click(event, window, cx))
+    54	        .on_key_down(move |event, window, cx| {
+    55	            if !event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space") {
+    56	                cx.stop_propagation();
+    57	                action(&ClickEvent::default(), window, cx);
+    58	            }
+    59	        })
+    60	}
+    61	
+    62	/// Keyboard- and pointer-operable row control for actions that do not inspect
+    63	/// the activating click.
+    64	pub fn action_control(
+    65	    id: impl Into<ElementId>,
+    66	    element: Div,
+    67	    action: RowCallback,
+    68	    cx: &App,
+    69	) -> Stateful<Div> {
+    70	    action_control_with_click(
+    71	        id,
+    72	        element,
+    73	        Rc::new(move |_, window, cx| action(window, cx)),
+    74	        cx,
+    75	    )
+    76	}
+    77	
+    78	/// Non-interactive container used when a source row is explicitly not expandable.
+    79	pub fn static_control(element: Div) -> Div {
+    80	    element
+    81	}
+    82	
+    83	/// Compact product tooltip matching the shared primitive surface.
+    84	pub struct TextTooltip(pub SharedString);
+    85	
+    86	impl Render for TextTooltip {
+    87	    fn render(
+    88	        &mut self,
+    89	        _: &mut Window,
+    90	        cx: &mut dsh_ui_prelude::gpui::Context<Self>,
+    91	    ) -> impl IntoElement {
+    92	        let palette = cx.theme().palette;
+    93	        div()
+    94	            .rounded(px(8.0))
+    95	            .max_w(px(360.0))
+    96	            .px(px(8.0))
+    97	            .py(px(4.0))
+    98	            .text_size(px(12.0))
+    99	            .bg(palette.alias_tooltip_bg)
+   100	            .text_color(palette.alias_tooltip_label)
+   101	            .child(self.0.clone())
+   102	    }
+   103	}
+   104	
+   105	/// Attach a plain text tooltip whose copy is resolved when GPUI requests it.
+   106	pub fn with_tooltip(element: Stateful<Div>, label: impl Into<SharedString>) -> Stateful<Div> {
+   107	    let label = label.into();
+   108	    element.tooltip(move |_, cx| cx.new(|_| TextTooltip(label.clone())).into())
+   109	}
+   110	
+   111	/// Render optional inline content without forcing callers to know GPUI's builder type.
+   112	pub fn optional_children(element: Div, children: Vec<AnyElement>) -> Div {
+   113	    element.when(!children.is_empty(), |element| element.children(children))
+   114	}
+
+rust/crates/client/ui-chat/src/units/u116b/turn_tail.rs usage pill gate
+   130	/// Compose the tail slot, finalized-assistant actions, optional plugin actions,
+   131	/// usage pill, and end clock in the source order. `tail` is the rendered
+   132	/// `conversation.chat.turnTail` chain and `extra_actions` the rendered
+   133	/// `conversation.chat.assistant-actions` chain; both are absent for
+   134	/// interruption-frozen partials without a durable message id.
+   135	pub fn render_turn_tail_node(
+   136	    key: &str,
+   137	    data: &TurnTailChatData,
+   138	    model: &TurnTailViewModel,
+   139	    tail: Option<AnyElement>,
+   140	    mut extra_actions: Vec<AnyElement>,
+   141	    feedback_entry: Option<&ChatFeedbackEntry>,
+   142	    copy_action: RowCallback,
+   143	    branch_action: RowCallback,
+   144	    usage_dispatch: TurnUsageDispatch,
+   145	    locale: Locale,
+   146	    cx: &App,
+   147	) -> AnyElement {
+   148	    let mut root = div()
+   149	        .group("turn-tail")
+   150	        .flex()
+   151	        .flex_col()
+   152	        .gap(px(16.0))
+   153	        .min_w_0();
+   154	    if let Some(tail) = tail {
+   155	        root = root.child(tail);
+   156	    }
+   157	    let Some(closing) = &data.closing else {
+   158	        return root.into_any_element();
+   159	    };
+   160	
+   161	    let usage_action = if model.detailed_usage {
+   162	        data.token_usage.as_ref().map(|usage| {
+   163	            render_turn_usage_panel(
+   164	                &format!("{key}-{}", data.turn),
+   165	                usage,
+   166	                model.usage_open,
+   167	                usage_dispatch,
+   168	                locale,
+   169	                cx,
+   170	            )
+   171	        })
+   172	    } else {
+   173	        None
+   174	    };
+   175	    let mut actions = MessageIconActionsModel::new(
+   176	        closing_copy_text(closing),
+   177	        Some(closing.time as i64),
+   178	        model.now_ms,
+   179	        MessageClockSide::End,
+   180	    );
+   181	    actions.copied = model.copied;
+   182	    actions.branch = if model.fork_allowed {
+   183	        if data.branch_unavailable || model.has_later_chat_node {
+   184	            BranchAction::Unavailable
+   185	        } else {
+   186	            BranchAction::Available
+   187	        }
+   188	    } else {
+   189	        BranchAction::Hidden
+   190	    };
+

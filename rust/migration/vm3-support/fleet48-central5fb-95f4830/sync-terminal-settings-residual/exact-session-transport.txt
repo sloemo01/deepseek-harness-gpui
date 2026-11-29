@@ -1,0 +1,424 @@
+===== rust u003/session.rs relevant exact lines =====
+  1085	            let state = self.lock();
+  1086	            if state.open_state != OpenState::Open
+  1087	                || state.older_request.is_some()
+  1088	                || state.pending_history.is_some()
+  1089	            {
+  1090	                return;
+  1091	            }
+  1092	            state.events.clone()
+  1093	        };
+  1094	        let Some(stream) = stream else { return };
+  1095	        stream.buffer_older(older, first_event.seq, snapshot.has_more);
+  1096	        {
+  1097	            let mut state = self.lock();
+  1098	            state.base_seq = first_event.seq;
+  1099	            state.has_more = true;
+  1100	            state.history_was_partial = true;
+  1101	        }
+  1102	        self.event_source
+  1103	            .replace(snapshot.entries[start..].to_vec(), true);
+  1104	        self.mark_dirty();
+  1105	    }
+  1106	
+  1107	    /// Close the event connection and drop the window while retaining pending echoes.
+  1108	    pub async fn disconnect(self: &Arc<Self>) {
+  1109	        let stream = {
+  1110	            let mut state = self.lock();
+  1190	                    }
+  1191	                };
+  1192	                if !buffered {
+  1193	                    self.prepend_window(entries, has_more);
+  1194	                }
+  1195	            }
+  1196	            super::remote::SessionJournalChange::Append { entry } => {
+  1197	                let result = self.lock().assistant_stream.accept_durable(entry);
+  1198	                if let Some(result) = result {
+  1199	                    self.publish_assistant_entry(result);
+  1200	                }
+  1201	            }
+  1202	            super::remote::SessionJournalChange::AssistantStream { frame } => {
+  1203	                let result = self.lock().assistant_stream.accept_frame(frame);
+  1204	                if let Some(result) = result {
+  1205	                    self.publish_assistant_entry(result);
+  1206	                }
+  1207	            }
+  1208	        }
+  1209	    }
+  1210	
+  1211	    /// Replace the complete contiguous window and apply page-owned projection metadata.
+  1212	    fn install_window(
+  1213	        self: &Arc<Self>,
+  1214	        entries: Vec<SessionEventLikeEntry>,
+  1215	        has_more: bool,
+  1290	            }
+  1291	        }
+  1292	        self.mark_dirty();
+  1293	    }
+  1294	
+  1295	    fn publish_assistant_entry(self: &Arc<Self>, result: ClientAssistantStreamResult) {
+  1296	        match result {
+  1297	            ClientAssistantStreamResult::Rebaseline => {
+  1298	                let stream = self.lock().events.clone();
+  1299	                if let Some(stream) = stream {
+  1300	                    stream.restart();
+  1301	                }
+  1302	            }
+  1303	            ClientAssistantStreamResult::Settlement { attempt_id, entry } => {
+  1304	                self.event_source
+  1305	                    .settle_assistant(&attempt_id, Some(entry.clone()));
+  1306	                self.observe_submission_event(&entry);
+  1307	                self.mark_dirty();
+  1308	            }
+  1309	            ClientAssistantStreamResult::Abandonment { attempt_id } => {
+  1310	                self.event_source.settle_assistant(&attempt_id, None);
+  1311	                self.mark_dirty();
+  1312	            }
+  1313	            ClientAssistantStreamResult::Publish {
+  1314	                entry,
+  1315	                retire_attempt_id,
+  1316	            } => {
+  1317	                let changed = self.append_live(entry);
+  1318	                let had_retirement = retire_attempt_id.is_some();
+  1319	                if let Some(attempt_id) = retire_attempt_id {
+  1320	                    self.event_source.settle_assistant(&attempt_id, None);
+  1321	                }
+  1322	                if changed || had_retirement {
+  1323	                    self.mark_dirty();
+  1324	                }
+  1325	            }
+  1326	            ClientAssistantStreamResult::Transient { entry } => {
+  1327	                self.event_source.append(entry);
+  1328	                self.mark_dirty();
+  1329	            }
+  1330	        }
+  1331	    }
+  1332	
+  1333	    /// Prepend one stream-validated history page.
+  1334	    fn prepend_window(&self, entries: Vec<SessionEventLikeEntry>, has_more: bool) {
+  1335	        let buffer = {
+  1336	            let mut state = self.lock();
+  1337	            if let Some(pending) = state.pending_history.as_mut() {
+  1338	                if let Some(first) = entries.first() {
+  1339	                    pending.before_seq = first.seq() as i64;
+  1340	                }
+  1341	                pending.has_more = has_more;
+  1342	                pending.pages.push(entries.clone());
+  1343	                true
+  1344	            } else {
+  1345	                if let Some(first) = entries.first() {
+  1346	                    state.base_seq = first.seq() as i64;
+  1347	                }
+  1348	                state.has_more = has_more;
+  1349	                state.history_was_partial |= has_more;
+  1350	                false
+  1351	            }
+  1352	        };
+  1353	        if !buffer {
+  1354	            self.event_source.prepend(entries, has_more);
+  1355	        }
+  1356	    }
+  1357	
+  1358	    /// Append one stream-validated live event.
+  1359	    fn append_live(self: &Arc<Self>, entry: SessionWireEvent) -> bool {
+  1360	        let awaiting_first_turn = self.lock().first_prompt_pending_turn;
+  1361	        if entry.event_type == "turn/start" {
+  1362	            self.lock().first_prompt_pending_turn = false;
+  1363	        }
+  1364	        self.event_source
+  1365	            .append(SessionEventLikeEntry::Event(entry.clone()));
+  1366	        self.observe_submission_event(&entry);
+  1367	        awaiting_first_turn != self.lock().first_prompt_pending_turn
+  1368	    }
+  1369	
+  1370	    /// Observe durable acceptance and cancellation of submitted prompts.
+  1371	    fn observe_submission_event(self: &Arc<Self>, event: &SessionWireEvent) {
+  1372	        if self.lock().submission_settlements.is_empty() {
+  1373	            return;
+  1374	        }
+  1375	        match event.event_type.as_str() {
+===== rust u003/assistant_stream.rs relevant exact lines =====
+    50	
+    51	/// Keeps transient Assistant presentation behind one settlement-aware fold.
+    52	#[derive(Clone, Debug, Default)]
+    53	pub struct ClientAssistantStream {
+    54	    active_attempt: Option<ActiveAttempt>,
+    55	    retained_attempt: Option<RetainedAttempt>,
+    56	    pending: BTreeMap<i64, SessionWireEvent>,
+    57	    published_seqs: HashSet<i64>,
+    58	    durable_cursor: i64,
+    59	    transient_in_gap: u32,
+    60	}
+    61	
+    62	impl ClientAssistantStream {
+    63	    pub fn new() -> Self {
+    64	        Self {
+    65	            durable_cursor: -1,
+    66	            ..Self::default()
+    67	        }
+    68	    }
+    69	
+    70	    /// Replace the durable Web window and adopt an optional reconnect baseline.
+    71	    pub fn replace(
+    72	        &mut self,
+    73	        entries: &[SessionEventLikeEntry],
+    74	        baseline: Option<&SessionAssistantStreamBaseline>,
+    75	    ) -> Vec<SessionEventLikeEntry> {
+    76	        self.pending.clear();
+    77	        self.transient_in_gap = 0;
+    78	        self.active_attempt = baseline
+    79	            .and_then(|baseline| baseline.active_attempt.as_ref())
+    80	            .map(|opening| ActiveAttempt {
+    81	                attempt_id: opening.attempt_id.clone(),
+    82	                started_after_seq: opening.started_after_seq,
+    83	                turn: opening.turn,
+    84	                step: opening.step,
+    85	                next_index: opening.next_index,
+    86	            });
+    87	        self.retained_attempt = None;
+    88	        let mut visible = entries.to_vec();
+    89	        self.published_seqs = visible
+    90	            .iter()
+    91	            .filter_map(|entry| entry.as_event().map(|event| event.seq))
+    92	            .collect();
+    93	        self.durable_cursor = visible.iter().fold(-1_i64, |cursor, entry| {
+    94	            cursor.max(entry.seq().ceil() as i64)
+    95	        });
+    96	        if let Some(opening) = baseline.and_then(|baseline| baseline.active_attempt.as_ref()) {
+    97	            for (index, member) in expand_assistant_stream(&opening.stream)
+    98	                .into_iter()
+    99	                .enumerate()
+   100	            {
+   101	                self.transient_in_gap += 1;
+   102	                visible.push(SessionEventLikeEntry::Transient(
+   103	                    AssistantLiveChunkEvent::new(
+   104	                        self.durable_cursor as f64 + 1.0
+   105	                            - 1.0 / (self.transient_in_gap as f64 + 1.0),
+   106	                        member.time,
+   107	                        opening.attempt_id.clone(),
+   108	                        opening.turn,
+   109	                        opening.step,
+   110	                        member.chunk,
+   111	                    ),
+   112	                ));
+   113	                if index as u64 + 1 >= opening.next_index {
+   114	                    break;
+   115	                }
+   116	            }
+   117	        }
+   118	        visible
+   119	    }
+   120	
+   121	    /// Stage one durable v2 settlement while its matching live attempt is open.
+   122	    pub fn accept_durable(
+   123	        &mut self,
+   124	        entry: SessionWireEvent,
+   125	    ) -> Option<ClientAssistantStreamResult> {
+   126	        self.durable_cursor = self.durable_cursor.max(entry.seq);
+   127	        self.transient_in_gap = 0;
+   128	        if is_assistant_settlement(&entry) && self.attempt_for_settlement(&entry).is_some() {
+   129	            if self.pending.contains_key(&entry.seq) {
+   130	                return Some(ClientAssistantStreamResult::Rebaseline);
+   131	            }
+   132	            self.pending.insert(entry.seq, entry);
+   133	            return None;
+   134	        }
+   135	        Some(self.publish(entry))
+   136	    }
+   137	
+   138	    /// Fold one dense transient frame and release its named durable settlement.
+   139	    pub fn accept_frame(
+   140	        &mut self,
+   140	        &mut self,
+   141	        frame: SessionAssistantStreamFrame,
+   142	    ) -> Option<ClientAssistantStreamResult> {
+   143	        match frame {
+   144	            SessionAssistantStreamFrame::Start {
+   145	                attempt_id,
+   146	                started_after_seq,
+   147	                turn,
+   148	                step,
+   149	                ..
+   150	            } => {
+   151	                if self.active_attempt.is_some()
+   152	                    || self.retained_attempt.is_some()
+   153	                    || !self.pending.is_empty()
+   154	                {
+   155	                    return Some(ClientAssistantStreamResult::Rebaseline);
+   156	                }
+   157	                self.pending.clear();
+   158	                self.active_attempt = Some(ActiveAttempt {
+   159	                    attempt_id,
+   160	                    started_after_seq,
+   161	                    turn,
+   162	                    step,
+   163	                    next_index: 0,
+   164	                });
+   165	                None
+   166	            }
+   167	            SessionAssistantStreamFrame::Chunk {
+   168	                attempt_id,
+   169	                index,
+   170	                time,
+   171	                chunk,
+   172	                ..
+   173	            } => {
+   174	                let attempt = self.active_attempt.as_mut()?;
+   175	                if attempt.attempt_id != attempt_id {
+   176	                    return None;
+   177	                }
+   178	                if index != attempt.next_index {
+   179	                    return Some(ClientAssistantStreamResult::Rebaseline);
+   180	                }
+   181	                attempt.next_index += 1;
+   182	                self.transient_in_gap += 1;
+   183	                Some(ClientAssistantStreamResult::Transient {
+   184	                    entry: SessionEventLikeEntry::Transient(AssistantLiveChunkEvent::new(
+   185	                        self.durable_cursor as f64 + 1.0
+   186	                            - 1.0 / (self.transient_in_gap as f64 + 1.0),
+   187	                        time,
+   188	                        attempt_id,
+   189	                        attempt.turn,
+   190	                        attempt.step,
+   191	                        chunk,
+   192	                    )),
+   193	                })
+   194	            }
+   195	            SessionAssistantStreamFrame::End {
+   196	                attempt_id,
+   197	                index,
+   198	                outcome,
+   199	                ..
+   200	            } => {
+   201	                let attempt = self.active_attempt.take()?;
+   202	                if attempt.attempt_id != attempt_id {
+   203	                    self.active_attempt = Some(attempt);
+   204	                    return None;
+   205	                }
+   206	                if index != attempt.next_index {
+   207	                    return Some(ClientAssistantStreamResult::Rebaseline);
+   208	                }
+   209	                let (event_type, seq) = match outcome {
+   210	                    super::wire::AssistantStreamOutcome::Abandoned => {
+   211	                        return if self.pending.is_empty() {
+   212	                            Some(ClientAssistantStreamResult::Abandonment {
+   213	                                attempt_id: attempt.attempt_id,
+   214	                            })
+   215	                        } else {
+   216	                            Some(ClientAssistantStreamResult::Rebaseline)
+   217	                        };
+   218	                    }
+   219	                    super::wire::AssistantStreamOutcome::Committed { event_type, seq } => {
+   220	                        (event_type, seq)
+   221	                    }
+   222	                };
+   223	                if self.published_seqs.contains(&seq) {
+   224	                    return None;
+   225	                }
+   226	                let entry = self.pending.get(&seq).cloned();
+   227	                let Some(entry) = entry else {
+   228	                    return Some(ClientAssistantStreamResult::Rebaseline);
+   229	                };
+   230	                let expected_type = match event_type {
+   231	                    AssistantCommitEventType::Message => "assistant/message",
+   232	                    AssistantCommitEventType::Attempt => "assistant/attempt",
+   233	                };
+   234	                if entry.event_type != expected_type {
+   235	                    return Some(ClientAssistantStreamResult::Rebaseline);
+   236	                }
+   237	                self.pending.remove(&seq);
+   238	                if entry.event_type == "assistant/message"
+   239	                    && entry.data.get("interrupted") != Some(&Value::Bool(true))
+   240	                {
+   241	                    self.retained_attempt = Some(RetainedAttempt {
+   242	                        attempt_id: attempt.attempt_id,
+   243	                        turn: attempt.turn,
+   244	                        step: attempt.step,
+   245	                    });
+   246	                    return Some(self.publish(entry));
+   247	                }
+   248	                self.published_seqs.insert(entry.seq);
+   249	                Some(ClientAssistantStreamResult::Settlement {
+   250	                    attempt_id: attempt.attempt_id,
+   251	                    entry,
+   252	                })
+   253	            }
+   254	        }
+   255	    }
+   256	
+   257	    fn attempt_for_settlement(&self, event: &SessionWireEvent) -> Option<&ActiveAttempt> {
+   258	        let attempt = self.active_attempt.as_ref()?;
+   259	        let surface_append = event.surface_op.as_ref().and_then(Value::as_str) == Some("append");
+   260	        let turn = event.data.get("turn").and_then(Value::as_u64)? as u32;
+===== rust u003/wire.rs assistant revisions exact lines =====
+   815	    pub step: u32,
+   816	    pub next_index: u64,
+   817	    #[serde(default)]
+   818	    pub stream: Vec<JsonValue>,
+   819	}
+   820	
+   821	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+   822	#[serde(rename_all = "camelCase")]
+   823	pub struct SessionAssistantStreamBaseline {
+   824	    pub revision: u64,
+   825	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   826	    pub active_attempt: Option<SessionAssistantStreamAttempt>,
+   827	}
+   828	
+   829	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+   830	#[serde(
+   831	    tag = "kind",
+   832	    rename_all = "camelCase",
+   833	    rename_all_fields = "camelCase"
+   834	)]
+   835	pub enum AssistantStreamOutcome {
+   836	    Committed {
+   837	        event_type: AssistantCommitEventType,
+   838	        seq: i64,
+   839	    },
+   840	    Abandoned,
+   841	}
+   842	
+   843	#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+   844	pub enum AssistantCommitEventType {
+   845	    #[serde(rename = "assistant/message")]
+   846	    Message,
+   847	    #[serde(rename = "assistant/attempt")]
+   848	    Attempt,
+   849	}
+   850	
+   851	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+   852	#[serde(
+   853	    tag = "type",
+   854	    rename_all = "camelCase",
+   855	    rename_all_fields = "camelCase"
+   856	)]
+   857	pub enum SessionAssistantStreamFrame {
+   858	    Start {
+   859	        attempt_id: LlmAttemptId,
+   860	        revision: u64,
+   861	        started_after_seq: SessionSeqCursor,
+   862	        turn: u32,
+   863	        step: u32,
+   864	    },
+   865	    Chunk {
+   866	        attempt_id: LlmAttemptId,
+   867	        revision: u64,
+   868	        index: u64,
+   869	        time: i64,
+   870	        chunk: JsonValue,
+   871	    },
+   872	    End {
+   873	        attempt_id: LlmAttemptId,
+   874	        revision: u64,
+   875	        index: u64,
+   876	        outcome: AssistantStreamOutcome,
+   877	    },
+   878	}
+   879	
+   880	/// One contiguous backwards page of a Session log.
+   881	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+   882	#[serde(rename_all = "camelCase")]
+   883	pub struct SessionPage {
+   884	    #[serde(default)]
+   885	    pub records: Vec<SessionHistoryRecord>,

@@ -1,0 +1,47 @@
+{
+  "generated_at": "2026-11-29T07:49:22.929473Z",
+  "candidate_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "overall": "fail",
+  "rows": [
+    {
+      "id": "object-cancel-prompt-error",
+      "status": "pass",
+      "evidence": "session.rs:608-632 stores PromptError op Stop and marks dirty; snapshot exposes prompt_error at 137/401"
+    },
+    {
+      "id": "app-consumes-prompt-error",
+      "status": "fail",
+      "evidence": "zero prompt_error/PromptError/promptError hits under rust/apps; production facts hardcode toast None at main.rs:19204-19205"
+    },
+    {
+      "id": "oracle-toast-copy",
+      "status": "fail",
+      "evidence": "correct helper exists in prompt_error.rs:57-75 and ui-core states.rs:436-456 but no production caller; wired path uses RemoteFailure Display code: message at wire.rs:126-129"
+    },
+    {
+      "id": "cancel-failure-routing",
+      "status": "fail",
+      "evidence": "main.rs:13797-13805 writes failure into runtime.error; main.rs:20101-20106 appends transcript Row::Error instead of composer-only transient toast"
+    },
+    {
+      "id": "toast-transient-lifecycle",
+      "status": "fail-latent",
+      "evidence": "input_bar.rs:874-891 paints facts.toast as a static row and lacks oracle hold/fade/onDone behavior; unreachable because facts.toast is always None"
+    },
+    {
+      "id": "fleet45-overlap",
+      "status": "residual",
+      "evidence": "focused fleet45..candidate diff has no relevant changes; all six fleet47 relevant file blobs are byte-identical to candidate"
+    },
+    {
+      "id": "binary-freshness",
+      "status": "pass",
+      "evidence": "manifest candidate exact; dsh/dsh-gpui sha256 and sizes match; no runtime launch"
+    },
+    {
+      "id": "runtime-execution",
+      "status": "not-run-blocked",
+      "evidence": "/tmp/dsh48-runtime-lock remained occupied by other lanes (initially workspace-relaunch-autoselect pid 53304; final recorded observation memory-base-light pid 53200); no process launched and lock not stolen"
+    }
+  ]
+}

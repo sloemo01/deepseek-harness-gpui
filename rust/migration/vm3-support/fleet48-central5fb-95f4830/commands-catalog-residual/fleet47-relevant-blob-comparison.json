@@ -1,0 +1,47 @@
+{
+  "generated_at": "2026-11-29T07:51:43.394879Z",
+  "stale_partial_fleet47_candidate": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "candidate_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "files": {
+    "rust/apps/web/src/backend.rs": {
+      "byte_identical_to_fleet47": false,
+      "fleet47_sha256": "fac3e0d71cf7b6db0d69a7ef49ed725ad3afe6729792dd1e982670bb42cb28b1",
+      "candidate_sha256": "0a92f41ed39492dab3ff0af9a26eb676fbf938556e19657cdc1df8e0d18500f9"
+    },
+    "rust/apps/web/src/command_handlers.rs": {
+      "byte_identical_to_fleet47": true,
+      "fleet47_sha256": "4d25ba7bc26d9af7b05727adc392515af2ac8456e03ac1d7ae900df76378cc79",
+      "candidate_sha256": "4d25ba7bc26d9af7b05727adc392515af2ac8456e03ac1d7ae900df76378cc79"
+    },
+    "rust/apps/dsh/src/desktop_remote.rs": {
+      "byte_identical_to_fleet47": false,
+      "fleet47_sha256": "42f940282fac4ef6bb6ec43376180e0549ce40b22d0c7c04028583e019a70ad8",
+      "candidate_sha256": "071f7cca4dbcf7f777462719ac20225f784c242728fa241b6fd92ad0f625f049"
+    },
+    "rust/crates/interaction/commands/src/units/u007c/runtime.rs": {
+      "byte_identical_to_fleet47": true,
+      "fleet47_sha256": "cbb8440e44e6719dc70d8e4285922648b4ff6155c6a977d6a94b580a2f989645",
+      "candidate_sha256": "cbb8440e44e6719dc70d8e4285922648b4ff6155c6a977d6a94b580a2f989645"
+    },
+    "rust/crates/interaction/commands/src/units/u007c/types.rs": {
+      "byte_identical_to_fleet47": true,
+      "fleet47_sha256": "612963bd1857f332cf6373973b44d44d8d22f5b1fc818fa17445cd9988882940",
+      "candidate_sha256": "612963bd1857f332cf6373973b44d44d8d22f5b1fc818fa17445cd9988882940"
+    },
+    "rust/crates/host/src/rpc.rs": {
+      "byte_identical_to_fleet47": true,
+      "fleet47_sha256": "11f33cb38e8107bf0a911e7b336743403f85850c448cd25273c13c3fbd861674",
+      "candidate_sha256": "11f33cb38e8107bf0a911e7b336743403f85850c448cd25273c13c3fbd861674"
+    },
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "byte_identical_to_fleet47": true,
+      "fleet47_sha256": "d3dd61462e35d85162fa2db4ebca49076944e0277cbe59c5c5d6fce56d81ccd1",
+      "candidate_sha256": "d3dd61462e35d85162fa2db4ebca49076944e0277cbe59c5c5d6fce56d81ccd1"
+    },
+    "rust/apps/dsh-gpui/src/remote.rs": {
+      "byte_identical_to_fleet47": true,
+      "fleet47_sha256": "80f00d8c55dee3840f04165b90e8ac741e8c61bda13dbf40826913c294f66810",
+      "candidate_sha256": "80f00d8c55dee3840f04165b90e8ac741e8c61bda13dbf40826913c294f66810"
+    }
+  }
+}

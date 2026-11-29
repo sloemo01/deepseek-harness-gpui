@@ -1,0 +1,51 @@
+ 20220	                                    rows.pop_front();
+ 20221	                                }
+ 20222	                                drop(rows);
+ 20223	                                cx.notify();
+ 20224	                            });
+ 20225	                        })
+ 20226	                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+ 20227	                        process_interaction = Some(ProcessRowInteraction { open, toggle });
+ 20228	                    } else {
+ 20229	                        process_interaction = None;
+ 20230	                    }
+ 20231	                    if let Row::TurnTail {
+ 20232	                        data,
+ 20233	                        has_later_chat_node,
+ 20234	                        ..
+ 20235	                    } = &transcript_rows[index]
+ 20236	                    {
+ 20237	                        let turn = data.turn;
+ 20238	                        let at_seq = data.seq;
+ 20239	                        let parent_message_id = data
+ 20240	                            .closing
+ 20241	                            .as_ref()
+ 20242	                            .and_then(|closing| closing.final_node.as_ref())
+ 20243	                            .and_then(|final_node| final_node.message_id.clone());
+ 20244	                        let copy_text = data
+ 20245	                            .closing
+ 20246	                            .as_ref()
+ 20247	                            .map(|closing| {
+ 20248	                                dsh_client_ui_chat::units::u116b::turn_tail::assistant_text(
+ 20249	                                    &closing.blocks,
+ 20250	                                )
+ 20251	                            })
+ 20252	                            .unwrap_or_default();
+ 20253	                        let copy_action = {
+ 20254	                            let entity = shell_entity.clone();
+ 20255	                            Rc::new(move |_window: &mut Window, cx: &mut App| {
+ 20256	                                cx.write_to_clipboard(ClipboardItem::new_string(copy_text.clone()));
+ 20257	                                let mut epoch = 0_u64;
+ 20258	                                let _ = entity.update(cx, |this, cx| {
+ 20259	                                    epoch = this
+ 20260	                                        .copied_turn
+ 20261	                                        .map(|(_, epoch)| epoch.wrapping_add(1))
+ 20262	                                        .unwrap_or(0);
+ 20263	                                    this.copied_turn = Some((turn, epoch));
+ 20264	                                    cx.notify();
+ 20265	                                });
+ 20266	                                let entity = entity.clone();
+ 20267	                                cx.spawn(async move |cx| {
+ 20268	                                    Timer::after(Duration::from_secs(1)).await;
+ 20269	                                    let _ = entity.update(cx, |this, cx| {
+ 20270	                                        if this.copied_turn == Some((turn, epoch)) {

@@ -1,0 +1,249 @@
+### js_mirror 1-125
+//! Mirror of captured legacy-JS tool registrations into the canonical native
+//! [`ToolRegistry`].
+//!
+//! In the TypeScript oracle, tool plugins call `ctx.tools.register` against
+//! the live registry service during `apply`. In the hybrid runtime those
+//! plugins execute inside the isolated Node compatibility worker, so the
+//! worker projects the registration surface, captures each oracle
+//! `defineTool` projection verbatim, and keeps the execute/render closures
+//! live in-process. This module is the native half of that seam: every capture
+//! becomes one canonical [`ToolDefinition`] whose execute body dispatches
+//! back into the worker through the bridge, preserving the oracle's
+//! validation, execution, and rendering behavior byte-for-byte because the
+//! same JavaScript closures perform them.
+
+use std::sync::{Arc, Mutex};
+
+use dsh_cordis::js_bridge::{
+    JsBridge, JsToolCapture, JsToolExecFacts, JsToolInvocationHost, JsToolMirror,
+};
+use dsh_prelude::{
+    serde_json::{self, Value},
+    tokio,
+};
+
+use dsh_prelude::async_trait;
+use dsh_session_working_directory::units::u030c::{
+    AgentFacade, HostFsFacade, LiveWorkingDirectoryAgent, WorkingDirectoryConfig,
+    WorkingDirectoryService,
+};
+
+use super::{ToolRegistration, ToolRegistry};
+use crate::units::u022b::{HarnessError, TOOL_ABORTED, ToolDefinition, ToolOutputDefinition};
+
+/// Native mirror sink bound to one [`ToolRegistry`].
+///
+/// Registrations are retained for exactly the registry composition lifetime:
+/// the oracle disposes tool registrations with the owning plugin fiber, but
+/// the native runtime's shutdown already disposes every fiber before the
+/// registry is dropped, so mirrored registrations never outlive the runtime
+/// that serves them. Per-capture removal on plugin disposal remains a
+/// documented interop gap; a disposed callback fails loud on invocation
+/// instead of serving stale behavior.
+pub struct ToolRegistryMirror {
+    registry: ToolRegistry,
+    registrations: Mutex<Vec<ToolRegistration>>,
+    working_directory: Arc<WorkingDirectoryService>,
+}
+
+impl ToolRegistryMirror {
+    pub fn new(registry: ToolRegistry) -> Arc<Self> {
+        let launch_directory = std::env::current_dir()
+            .expect("launch directory must resolve for the working-directory service")
+            .to_string_lossy()
+            .into_owned();
+        let service_directory = launch_directory.clone();
+        let working_directory = WorkingDirectoryService::new(
+            Arc::new(HostFsFacade),
+            WorkingDirectoryConfig {
+                default_directory: Some(service_directory),
+            },
+            move || launch_directory,
+            None,
+        )
+        .expect("absolute launch directory constructs the working-directory service");
+        Arc::new(Self {
+            registry,
+            registrations: Mutex::new(Vec::new()),
+            working_directory,
+        })
+    }
+
+    /// Number of live mirrored registrations, exposed for interop diagnostics.
+    pub fn mirrored_count(&self) -> usize {
+        self.registrations.lock().expect("mirror poisoned").len()
+    }
+}
+
+struct MirrorToolInvocationHost {
+    working_directory: Arc<WorkingDirectoryService>,
+    agent: Arc<dyn AgentFacade>,
+}
+
+#[async_trait]
+impl JsToolInvocationHost for MirrorToolInvocationHost {
+    async fn invoke_service(
+        &self,
+        service: &str,
+        method: &str,
+        args: Value,
+    ) -> Result<Value, String> {
+        if service != "workingDirectory" {
+            return Err(format!("unsupported native service projection {service}"));
+        }
+        match method {
+            "ensure" => self
+                .working_directory
+                .ensure(self.agent.clone(), None)
+                .await
+                .map(Value::String)
+                .map_err(|error| error.message),
+            "set" => {
+                let Some(path) = args.get("path").and_then(Value::as_str) else {
+                    return Err("workingDirectory.set requires a string path".to_owned());
+                };
+                self.working_directory
+                    .set(self.agent.clone(), path, None)
+                    .await
+                    .map(Value::String)
+                    .map_err(|error| error.message)
+            }
+            _ => Err(format!(
+                "unsupported workingDirectory method projection {method}"
+            )),
+        }
+    }
+}
+
+fn execute_error(message: String) -> HarnessError {
+    HarnessError::named("HarnessError", message, "JS_TOOL_INVOCATION_FAILED")
+}
+
+impl JsToolMirror for ToolRegistryMirror {
+    fn mirror_tool(
+        &self,
+        capture: &JsToolCapture,
+### node worker working dir host 2790-2835 / projections 4270-4335
+      }
+      return summaryKeySet;
+    },
+    checkpoint(session) {
+      const rows = {};
+      for (const registration of registrations.values()) {
+        const cell = registration.refs === 0 ? registration.cells.get(session) : cellFor(registration, session);
+        if (cell === undefined) continue;
+        rows[registration.def.key] = {
+          ver: registration.def.stateVersion,
+          seq: cell.observedSeq,
+          val: structuredClone(cell.state),
+        };
+      }
+      return rows;
+    },
+    restoreFloor(checkpoint) {
+      let floor;
+      for (const registration of registrations.values()) {
+        if (registration.refs === 0) continue;
+        const row = checkpoint?.[registration.def.key];
+        const need = row !== undefined && row.ver === registration.def.stateVersion ? Math.max(row.seq + 1, 0) : 0;
+        floor = floor === undefined ? need : Math.min(floor, need);
+      }
+      return floor === undefined ? undefined : Math.max(floor - 1, 0);
+    },
+    viewCheckpoint(checkpoint, keys) {
+      const values = {};
+      const selected = selectedKeys(keys);
+      for (const registration of registrations.values()) {
+        if (registration.refs === 0 || registration.def.wire === undefined) continue;
+        if (selected !== undefined && !selected.has(registration.def.key)) continue;
+        const row = checkpoint?.[registration.def.key];
+        if (row === undefined || row.ver !== registration.def.stateVersion) continue;
+        try {
+          const state = registration.def.stateSchema.parse(row.val);
+          values[registration.def.key] = registration.def.wire.viewSchema.parse(registration.def.wire.view(state));
+        } catch {}
+      }
+      return values;
+    },
+    restore(checkpoint, events, baseSeq, header, inheritedEventCount) {
+      const endSeq = events.at(-1)?.seq ?? cursorBefore(baseSeq);
+      const beforeBase = cursorBefore(baseSeq);
+      const values = {};
+      const refreshed = {};
+  return root;
+}
+
+function installBridgeProjections(scope, scopeServices) {
+  const startupHost = scope?.services?.webStartup?.host;
+  if (typeof startupHost === 'string' && startupHost.length > 0) {
+    bridgeBindHost = startupHost;
+  }
+  const names = scope?.serviceNames ?? [];
+  if (names.includes('tools') && serviceRegistry.tools === undefined) {
+    serviceRegistry.tools = makeToolsProjection();
+    serviceOwners.set('tools', 'bridge-projection');
+  }
+  if (names.includes('systemPrompt') && serviceRegistry.systemPrompt === undefined) {
+    serviceRegistry.systemPrompt = makeSystemPromptProjection();
+    serviceOwners.set('systemPrompt', 'bridge-projection');
+  }
+  if (names.includes('commands') && serviceRegistry.commands === undefined) {
+    serviceRegistry.commands = makeCommandsProjection();
+    serviceOwners.set('commands', 'bridge-projection');
+  }
+  if (names.includes('sessionProjections') && serviceRegistry.sessionProjections === undefined) {
+    serviceRegistry.sessionProjections = makeSessionProjectionsProjection();
+    serviceOwners.set('sessionProjections', 'bridge-projection');
+  }
+  if (names.includes('workingDirectory') && serviceRegistry.workingDirectory === undefined) {
+    serviceRegistry.workingDirectory = makeWorkingDirectoryProjection(scope);
+    serviceOwners.set('workingDirectory', 'bridge-projection');
+  }
+  if ((names.includes('connection') || names.includes('connection.authentication')) && serviceRegistry.connection === undefined) {
+    serviceRegistry.connection = makeConnectionProjection();
+    serviceOwners.set('connection', 'bridge-projection');
+  }
+  if (names.includes('connection.authentication') && serviceRegistry['connection.authentication'] === undefined) {
+    serviceRegistry['connection.authentication'] = {};
+    serviceOwners.set('connection.authentication', 'bridge-projection');
+  }
+  if (names.includes('webServer') && serviceRegistry.webServer === undefined) {
+    serviceRegistry.webServer = makeWebServerProjection(scope);
+    serviceOwners.set('webServer', 'bridge-projection');
+  }
+  if (names.includes('connection') && serviceRegistry.connection === undefined) {
+    serviceRegistry.connection = makeConnectionProjection();
+    serviceOwners.set('connection', 'bridge-projection');
+  }
+  if (names.includes('llm') && serviceRegistry.llm === undefined) {
+    serviceRegistry.llm = makeLlmProjection();
+    serviceOwners.set('llm', 'bridge-projection');
+  }
+  if (names.includes('approval') && serviceRegistry.approval === undefined) {
+    serviceRegistry.approval = makeApprovalProjection();
+    serviceOwners.set('approval', 'bridge-projection');
+  }
+  if (names.includes('loader') && serviceRegistry.loader === undefined) {
+    serviceRegistry.loader = getWorkerRootContext().loader;
+    serviceOwners.set('loader', 'bridge-projection');
+  }
+  if (names.includes('agents') && serviceRegistry.agents === undefined) {
+    serviceRegistry.agents = makeAgentsProjection();
+    serviceOwners.set('agents', 'bridge-projection');
+  }
+  if (names.includes('subagents') && serviceRegistry.subagents === undefined) {
+    serviceRegistry.subagents = makeSubagentsProjection();
+    serviceOwners.set('subagents', 'bridge-projection');
+  }
+  // Hydrate the agent/subagent mirror once per worker. Mutations arrive as
+  // host pushes afterwards; this pull covers everything admitted before the
+  // worker spawned.
+  if ((serviceRegistry.agents !== undefined || serviceRegistry.subagents !== undefined) && !mirrorHydrationRequested) {
+    mirrorHydrationRequested = true;
+    void hostServiceCall('mirror/snapshot', {}).then((snapshot) => {
+      if (snapshot && typeof snapshot === 'object') {
+        applyAgentSnapshot(snapshot.agents);
+        applySubagentSnapshot(snapshot.subagents);
+      }
+    }).catch(() => undefined);

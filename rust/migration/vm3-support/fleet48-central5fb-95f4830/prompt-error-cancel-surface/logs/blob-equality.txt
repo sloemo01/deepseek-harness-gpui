@@ -1,0 +1,24 @@
+rust/apps/dsh-gpui/src/main.rs
+  fleet47 f64275145af0772fd9348afdebafc77001b2c40b
+  fleet48 f64275145af0772fd9348afdebafc77001b2c40b
+  equal=True
+rust/crates/api/session-controller/src/units/u003/session.rs
+  fleet47 c93507d55db6eec0a4bfb27c36ff14e33c45407e
+  fleet48 c93507d55db6eec0a4bfb27c36ff14e33c45407e
+  equal=True
+rust/crates/api/session-controller/src/units/u003/wire.rs
+  fleet47 7f1bf04310d91704ce51c099ceb47552e4901e93
+  fleet48 7f1bf04310d91704ce51c099ceb47552e4901e93
+  equal=True
+rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs
+  fleet47 83109cccbf8cb37c1afb771a8acf6128aab3e444
+  fleet48 83109cccbf8cb37c1afb771a8acf6128aab3e444
+  equal=True
+rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+  fleet47 455b2fb239dcbb5c3ce0eb93ef9e082bc2fcfc2a
+  fleet48 455b2fb239dcbb5c3ce0eb93ef9e082bc2fcfc2a
+  equal=True
+rust/crates/client/ui-core/src/states.rs
+  fleet47 9138a82dd590dc2c634334ea80e83a341e51c821
+  fleet48 9138a82dd590dc2c634334ea80e83a341e51c821
+  equal=True

@@ -1,0 +1,40 @@
+    15	pub const DEFAULT_WORKSPACE_DIRECTORY: &str = "default-workspace";
+    16	
+    17	/// `workspaceDisplayTitle`: the automatic first-use title reads in the active
+    18	/// language; user-supplied and other stored titles read verbatim.
+    19	pub fn workspace_display_title(title: &str, localized_default: &str) -> String {
+    20	    if title == DEFAULT_WORKSPACE_DIRECTORY {
+    21	        localized_default.to_owned()
+    22	    } else {
+    23	        title.to_owned()
+    24	    }
+    25	}
+    26	
+    27	/// One Remote failure as the wire exposes it to presentation code.
+    28	#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+    85	    pub retry_enabled: bool,
+    86	}
+    87	
+    88	/// Resolve the empty-menu, pending-list, single-action shortcut, and
+    89	/// folder-error retry branches in the oracle picker.
+    90	pub fn derive_workspace_picker(facts: &WorkspacePickerFacts) -> WorkspacePickerDecision {
+    91	    let menu_is_empty = !facts.pin_add && facts.add_entry_count == 0;
+    92	    let list_settled = facts.add_only || facts.workspace_phase == WorkspaceListPhase::Ready;
+    93	    let add_is_the_only_entry = !facts.pin_add && list_settled && facts.add_entry_count == 1;
+    94	    let menu_open = facts.open && !add_is_the_only_entry && !menu_is_empty;
+    95	    WorkspacePickerDecision {
+    96	        menu_is_empty,
+    97	        list_settled,
+    98	        add_is_the_only_entry,
+    99	        menu_open,
+   100	        loading_visible: facts.open
+   101	            && !add_is_the_only_entry
+   102	            && !menu_is_empty
+   103	            && facts.workspace_phase == WorkspaceListPhase::Pending,
+   104	        auto_open_directory_flow: facts.open && add_is_the_only_entry && !facts.flow_busy,
+   105	        retry_enabled: facts.flow_available,
+   106	    }
+   107	}
+   108	
+   109	/// Maximum visible existing-workspace rows before the picker list scrolls.
+   110	pub const VISIBLE_WORKSPACE_ROWS: usize = 6;

@@ -1,0 +1,26 @@
+    85	  /** Command-plane attachment plumbing (the hub owns the conversation face and the copy). */
+    86	  commandAttachments: {
+    87	    /** Resolve ordered draft ids to wire payloads without sending them; rejects when an id no longer resolves. */
+    88	    serialize(ids: readonly DraftAttachmentId[]): Promise<readonly SubmitAttachment[]>
+    89	    /** Free consumed draft attachments after a successful command submit. */
+    90	    release(ids: readonly DraftAttachmentId[]): void
+    91	    /** Localized composer notice for a claimed command that does not accept attachments. */
+    92	    unsupportedNotice(token: string): string
+    93	  }
+    94	}
+    95	
+    96	/** Guard tier from the machine phase. */
+    97	function guardOf(phase: InputState['phase']): 'plain' | 'claimed' | 'frozen' {
+    98	  switch (phase) {
+    99	    case 'plain': return 'plain'
+   100	    case 'claimed': return 'claimed'
+   101	    default: return 'frozen' // adjudicating / submitting / sending
+   102	  }
+   103	}
+   104	
+   105	/** Whether an attempt owns the draft: the editor and attachments are read-only until it settles. */
+   106	function frozen(phase: InputState['phase']): boolean {
+   107	  return phase === 'adjudicating' || phase === 'submitting' || phase === 'sending'
+   108	}
+   109	
+   110	/** Whether two projections differ in content (selection and caret excluded). */

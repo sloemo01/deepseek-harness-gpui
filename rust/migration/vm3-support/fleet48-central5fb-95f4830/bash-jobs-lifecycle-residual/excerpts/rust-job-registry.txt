@@ -1,0 +1,265 @@
+Exact candidate rust/crates/jobs/jobs-local/src/units/u039c/registry.rs
+
+--- controller token and start preflight ---
+  480:     /// Subscribe to lifecycle and output events. `scope` is the subscribing
+  481:     /// composition scope; use `None` for an unscoped registration.
+  482:     pub fn subscribe(
+  483:         &self,
+  484:         scope: Option<ScopeKey>,
+  485:         filter: JobEventFilter,
+  486:         listener: JobEventListener,
+  487:     ) -> EventSubscription {
+  488:         self.hub.subscribe(scope, filter, listener)
+  489:     }
+  490: 
+  491:     /// Attach a controller token in `scope`. A global (`None`) controller
+  492:     /// serves every owner; a scoped controller serves its composition chain.
+  493:     pub fn attach_controller(
+  494:         &self,
+  495:         scope: Option<ScopeKey>,
+  496:         name: impl Into<String>,
+  497:     ) -> ControllerRegistration {
+  498:         attach_controller(&self.layers, scope, name)
+  499:     }
+  500: 
+  501:     /// Register the live owner instance used for session-id resolution.
+  502:     pub fn register_owner(&self, owner: JobOwner) -> Result<(), JobError> {
+  503:         self.owners
+  504:             .as_ref()
+  505:             .ok_or_else(|| {
+  506:                 JobError::coded(
+  507:                     JobErrorCode::OwnerRegistryUnavailable,
+  508:                     "background job ownership requires the agent registry (load @deepseek-ai/dsh-agent)",
+  509:                 )
+  510:             })?
+  511:             .register(owner)
+  512:     }
+  513: 
+  514:     /// Preflight, start producer work, atomically register it, and return its id.
+  515:     pub fn start(&self, spec: JobSpec) -> Result<JobId, JobError> {
+  516:         let owner = self.resolve_owner(spec.owner.as_ref())?;
+  517:         if !self.serves_owner(owner.as_ref()) {
+  518:             return Err(JobError::coded(
+  519:                 JobErrorCode::ControllerUnavailable,
+  520:                 "background jobs unavailable: no job controller serves this agent (load @deepseek-ai/dsh-tool-jobs in its composition)",
+  521:             ));
+  522:         }
+  523:         if spec.kind.is_empty() {
+  524:             return Err(JobError::plain(
+  525:                 "invalid job kind: expected a non-empty string",
+  526:             ));
+  527:         }
+  528:         if spec.label.is_empty() {
+  529:             return Err(JobError::plain(
+  530:                 "invalid job label: expected a non-empty string",
+  531:             ));
+  532:         }
+  533:         if let Some(limit) = spec.output_limit_bytes
+  534:             && (limit == 0 || limit > MAX_SAFE_INTEGER)
+  535:         {
+  536:             return Err(JobError::plain(format!(
+  537:                 "invalid outputLimitBytes: expected a positive safe integer, got {limit}"
+  538:             )));
+  539:         }
+  540: 
+  541:         let reservation = owner_bucket_key(owner.as_ref());
+  542:         if !self.reserve_active_slot(reservation, owner.as_ref()) {
+  543:             return Err(JobError::coded(
+  544:                 JobErrorCode::LimitReached,
+  545:                 format!(
+
+--- read/kill/wait ---
+  729:     /// Consume output from the model cursor and advance it to the current total.
+  730:     pub fn read(&self, id: &JobId, caller: Option<&SessionId>) -> Result<JobRead, JobError> {
+  731:         let tracked = self.expect(id, caller)?;
+  732:         let mut job = lock_shared(&tracked.shared);
+  733:         let read = job.ring.read_from(job.model_cursor);
+  734:         job.model_cursor = job.ring.total;
+  735:         let result = if job.status.is_terminal() && !job.result_delivered {
+  736:             job.result.clone()
+  737:         } else {
+  738:             None
+  739:         };
+  740:         if result.is_some() {
+  741:             job.result_delivered = true;
+  742:         }
+  743:         if job.status.is_terminal() {
+  744:             job.ring.trim(self.config.settled_retain_bytes);
+  745:         }
+  746:         Ok(JobRead {
+  747:             chunks: read.chunks,
+  748:             lossy: read.lossy,
+  749:             result,
+  750:             job: job_view(&job),
+  751:         })
+  752:     }
+  753: 
+  754:     /// Read retained output at an absolute offset without moving the model cursor.
+  755:     pub fn read_at(
+  756:         &self,
+  757:         id: &JobId,
+  758:         from: u64,
+  759:         caller: Option<&SessionId>,
+  760:     ) -> Result<JobOutputRead, JobError> {
+  761:         let tracked = self.expect(id, caller)?;
+  762:         if from > MAX_SAFE_INTEGER {
+  763:             return Err(JobError::plain(format!(
+  764:                 "invalid output read offset: expected a non-negative safe integer, got {from}"
+  765:             )));
+  766:         }
+  767:         Ok(lock_shared(&tracked.shared).ring.read_from(from))
+  768:     }
+  769: 
+  770:     /// Request cancellation and mark the job stopping.
+  771:     pub fn kill(
+  772:         &self,
+  773:         id: &JobId,
+  774:         caller: Option<&SessionId>,
+  775:         reason: Option<String>,
+  776:     ) -> Result<KillResult, JobError> {
+  777:         let tracked = self.expect(id, caller)?;
+  778:         if lock_shared(&tracked.shared).status.is_terminal() {
+  779:             return Ok(KillResult::AlreadyFinished);
+  780:         }
+  781:         // Cancel first so a producer error leaves lifecycle state unchanged.
+  782:         call_cancel(&tracked.cancel, reason.clone()).map_err(JobError::plain)?;
+  783:         let emission = {
+  784:             let mut job = lock_shared(&tracked.shared);
+  785:             if job.status.is_terminal() {
+  786:                 None
+  787:             } else {
+  788:                 job.status = JobStatus::Stopping;
+  789:                 if let Some(reason) = reason {
+  790:                     job.kill_reason = Some(reason);
+  791:                 }
+  792:                 job.settle_cause = Some(JobSettleCause::Kill);
+  793:                 Some((job_view(&job), job.owner.clone()))
+  794:             }
+  795:         };
+  796:         if let Some((view, owner)) = emission {
+  797:             emit_job_event(&self.hub, JobEvent::Stopping { job: view }, owner.as_ref());
+  798:         }
+  799:         Ok(KillResult::Requested)
+  800:     }
+  801: 
+  802:     /// Wait for settlement or timeout without cancelling the job.
+  803:     pub async fn wait(
+  804:         &self,
+  805:         id: &JobId,
+  806:         timeout_ms: f64,
+  807:         caller: Option<&SessionId>,
+  808:     ) -> Result<JobView, JobError> {
+  809:         self.wait_with_cancellation(id, timeout_ms, caller, std::future::pending::<()>())
+  810:             .await
+  811:     }
+  812: 
+  813:     /// Wait with an explicit cancellation future. Cancellation rejects only
+  814:     /// the wait; after settlement the terminal projection wins.
+  815:     pub async fn wait_with_cancellation<F>(
+  816:         &self,
+  817:         id: &JobId,
+  818:         timeout_ms: f64,
+  819:         caller: Option<&SessionId>,
+  820:         cancellation: F,
+  821:     ) -> Result<JobView, JobError>
+  822:     where
+  823:         F: std::future::Future + Send,
+  824:     {
+  825:         let tracked = self.expect(id, caller)?;
+  826:         if !timeout_ms.is_finite() || timeout_ms <= 0.0 {
+  827:             return Err(JobError::plain(format!(
+  828:                 "invalid wait timeout: expected a positive number of milliseconds, got {}",
+  829:                 json_number(timeout_ms)
+  830:             )));
+  831:         }
+  832:         if timeout_ms > MAX_TIMER_DELAY_MS {
+  833:             return Err(JobError::plain(
+  834:                 "deadline timeoutMs must be a positive finite number no greater than 2147483647",
+  835:             ));
+  836:         }
+  837:         let mut settled_rx = tracked.settled_tx.subscribe();
+  838:         let waiter_id = NEXT_WAITER_ID.fetch_add(1, Ordering::Relaxed);
+  839:         {
+  840:             let mut job = lock_shared(&tracked.shared);
+  841:             if job.status.is_terminal() {
+  842:                 return Ok(job_view(&job));
+  843:             }
+  844:             job.waiter_ids.insert(waiter_id);
+  845:         }
+  846:         let duration = std::time::Duration::from_secs_f64(timeout_ms / 1000.0);
+  847:         let mut cancellation = cancellation.boxed();
+  848:         enum Wake {
+  849:             Settled,
+  850:             Timeout,
+  851:             Cancelled,
+  852:         }
+  853:         let wake = tokio::select! {
+  854:             biased;
+  855:             _ = &mut cancellation => Wake::Cancelled,
+  856:             result = settled_rx.changed() => {
+  857:                 if result.is_ok() { Wake::Settled } else { Wake::Settled }
+  858:             }
+  859:             _ = tokio::time::sleep(duration) => Wake::Timeout,
+  860:         };
+  861:         lock_shared(&tracked.shared).waiter_ids.remove(&waiter_id);
+  862:         match wake {
+  863:             Wake::Settled | Wake::Timeout => Ok(self.view_tracked(&tracked)),
+  864:             Wake::Cancelled => Err(JobError::wait_aborted()),
+  865:         }
+  866:     }
+
+--- settlement/awaited ---
+ 1125:             {
+ 1126:                 let kill_reason = job.kill_reason.clone().expect("checked kill reason");
+ 1127:                 job.detail = Some(match outcome.detail.clone() {
+ 1128:                     Some(detail) => format!("{detail}; {kill_reason}"),
+ 1129:                     None => kill_reason,
+ 1130:                 });
+ 1131:             } else if outcome.detail.is_some() {
+ 1132:                 job.detail = outcome.detail.clone();
+ 1133:             }
+ 1134:             job.progress = None;
+ 1135:             job.exit_code = outcome.exit_code;
+ 1136:             job.result = outcome.result.clone();
+ 1137:             job.finished_at = Some(epoch_ms());
+ 1138:             let settlement_record = SettlementRecord {
+ 1139:                 finished_at: job.finished_at.expect("settlement assigned"),
+ 1140:                 status: outcome.status,
+ 1141:                 cause,
+ 1142:                 producer_reported,
+ 1143:                 detail: job.detail.clone(),
+ 1144:             };
+ 1145:             (job.owner.clone(), settlement_record)
+ 1146:         };
+ 1147:         // The durable settlement sees the terminal record before the ring is
+ 1148:         // reduced; the ring trim is the next synchronous mutation after the
+ 1149:         // append attempt, matching the TypeScript operation order.
+ 1150:         self.record_session_event(tracked, Some(settlement_record));
+ 1151: 
+ 1152:         let (view, owner, awaited) = {
+ 1153:             let mut job = lock_shared(&tracked.shared);
+ 1154:             let trim_to = self
+ 1155:                 .config
+ 1156:                 .settled_retain_bytes
+ 1157:                 .max(job.ring.total.saturating_sub(job.model_cursor));
+ 1158:             job.ring.trim(trim_to);
+ 1159:             let awaited = !job.waiter_ids.is_empty();
+ 1160:             job.waiter_ids.clear();
+ 1161:             (job_view(&job), job.owner.clone().or(owner), awaited)
+ 1162:         };
+ 1163:         let _ = tracked.settled_tx.send(true);
+ 1164:         let owner_for_event = owner.clone();
+ 1165:         self.emit(
+ 1166:             JobEvent::Settled {
+ 1167:                 job: view.clone(),
+ 1168:                 cause,
+ 1169:                 awaited,
+ 1170:             },
+ 1171:             owner_for_event.as_ref(),
+ 1172:         );
+ 1173:         let (id, total) = {
+ 1174:             let job = lock_shared(&tracked.shared);
+ 1175:             (job.id.clone(), job.ring.total)
+ 1176:         };
+ 1177:         emit_output_event(&self.hub, id, owner.as_ref(), total);
+ 1178:     }

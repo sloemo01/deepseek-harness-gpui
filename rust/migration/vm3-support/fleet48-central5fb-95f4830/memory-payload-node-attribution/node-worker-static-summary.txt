@@ -1,0 +1,54 @@
+node_worker diff stat fleet45..candidate
+1212	0	rust/crates/cordis/src/js_bridge/electron_shim.cjs
+419	1	rust/crates/cordis/src/js_bridge/mod.rs
+1427	69	rust/crates/cordis/src/js_bridge/node_worker.rs
+
+candidate byte counts
+rust/crates/cordis/src/js_bridge/node_worker.rs bytes=287188 lines=7254
+rust/crates/cordis/src/js_bridge/electron_shim.cjs bytes=43065 lines=1212
+rust/crates/cordis/src/js_bridge/mod.rs bytes=89170 lines=2420
+rust/apps/dsh/src/assets/legacy-payload-materializer.mjs bytes=20123 lines=504
+
+candidate memory/lifecycle grep
+52:const MAX_WORKER_FRAME_BYTES: usize = 32 * 1024 * 1024;
+69:    /// remains the resident worker only pins tens of MiB of V8/heap memory;
+71:    /// disables idle reaping and keeps the worker resident until
+73:    pub worker_idle_timeout: Duration,
+82:            worker_idle_timeout: DEFAULT_WORKER_IDLE_TIMEOUT,
+95:/// worker's native memory growth.
+249:    pub async fn retire_metadata_worker(&self) {
+260:    fn schedule_idle_reap(&self, slot: &Arc<Mutex<WorkerSlot>>, generation: u64) {
+261:        let timeout = self.config.worker_idle_timeout;
+338:            // memory explosion into the host process (observed: host RSS
+361:                                if line.len() + content <= MAX_WORKER_FRAME_BYTES {
+382:                        budget = MAX_WORKER_FRAME_BYTES,
+383:                        "cordis js worker frame exceeded the memory budget; retiring worker"
+487:        // Every request makes previously scheduled idle reapers stale. The
+555:        self.schedule_idle_reap(slot, generation);
+566:    /// Node module import is permanently cached by the process that performs
+899:        // idle reaper can then never retire a worker while its activation is
+1646:/// memory bounds.
+2879:// doing so both diverges from the oracle and grows worker memory without any
+4445:  // activations growing into a multi-GiB boot-time memory explosion in both
+5616:  // is memory policy, not a protocol constant: writers receive false and a
+5617:  // later drain event rather than letting one peer grow worker memory without
+6104:            worker_idle_timeout: Duration::from_millis(250),
+6184:    async fn retire_metadata_worker_releases_inspection_residency() {
+6193:        bridge.retire_metadata_worker().await;
+6199:    async fn live_activation_protects_worker_from_idle_reap_until_disposed() {
+6639:    name: 'nested-memory-test',
+6664:    activationId: 'activation-memory-test',
+6665:    id: 'activation-memory-test',
+6670:  if (pendingInjects.filter((pending) => pending.activationId === 'activation-memory-test').length !== 2) {
+6673:  await handleDispose({ activationId: 'activation-memory-test' });
+6674:  if (pendingInjects.some((pending) => pending.activationId === 'activation-memory-test')) {
+6677:  if (activationLoaderEntries.has('activation-memory-test')) {
+6680:  if (!loaderEntries.has('activation-memory-test')) {
+6687:      activationId: 'activation-memory-failure-test',
+6688:      id: 'activation-memory-failure-test',
+6697:  if (pendingInjects.some((pending) => pending.activationId === 'activation-memory-failure-test')) {
+6700:  if (activationLoaderEntries.has('activation-memory-failure-test')) {
+6717:  console.log('worker-memory-assertions-passed');
+6733:            .expect("spawn node worker memory harness");
+6736:            "worker memory harness failed\nstdout:\n{}\nstderr:\n{}",
+6741:            String::from_utf8_lossy(&output.stdout).contains("worker-memory-assertions-passed")

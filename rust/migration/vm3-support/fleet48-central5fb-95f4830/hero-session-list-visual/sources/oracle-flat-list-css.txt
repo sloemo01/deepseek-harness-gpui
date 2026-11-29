@@ -1,0 +1,6 @@
+# oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css lines 396-400
+  396	.flatList > * + *,
+  397	.searchTree > [role='treeitem'] + [role='treeitem'],
+  398	.groupSection > * + * {
+  399	  margin-top: 2px;
+  400	}

@@ -1,0 +1,36 @@
+  470	        let uploads = self.inner.file_uploads.snapshot();
+  471	        let mut content = Vec::new();
+  472	        for attachment in &attachments {
+  473	            match attachment {
+  474	                ComposerAttachment::File(file) => {
+  475	                    let Some(DraftFileUpload::Ready { receipt_id, .. }) = uploads.get(&file.id)
+  476	                    else {
+  477	                        return Err("conversation.sendSession: one or more files have not finished uploading".into());
+  478	                    };
+  479	                    content.push(PromptContent::File {
+  480	                        receipt_id: receipt_id.clone(),
+  481	                    });
+  482	                }
+  483	                ComposerAttachment::Image(image) => {
+  484	                    if let Some(receipt_id) = uploads
+  485	                        .get(&image.id)
+  486	                        .and_then(DraftFileUpload::ready_receipt)
+  487	                    {
+  488	                        content.push(PromptContent::File {
+  489	                            receipt_id: receipt_id.to_owned(),
+  490	                        });
+  491	                    } else {
+  492	                        let encoded = encode_image(&image.file)?;
+  493	                        content.push(encoded);
+  494	                    }
+  495	                }
+  496	            }
+  497	        }
+  498	        if !text.is_empty() {
+  499	            content.push(PromptContent::Text {
+  500	                text: text.to_owned(),
+  501	            });
+  502	        }
+  503	        match session.prompt(content, mode, request_id).await {
+  504	            Ok(()) => Ok(SubmitOutcome::Success),
+  505	            Err(_) => Ok(SubmitOutcome::Error),

@@ -1,0 +1,12 @@
+## candidate metadata
+2026-11-29T07:45:51Z
+95f4830e7a686e3877023d3e25579d64674e42f2
+2026-11-28 23:30:18 -0800
+origin/vm3rem27/central7ee3-integration-validation, origin/devin/vm3-central6eebbc-ui-validation, vm3rem27/central7ee3-integration-validation
+Merge commit '5fbcc5e8b9079460c0a6d3521b2fbdad21741dfd' into vm3rem27/central7ee3-integration-validation
+parents:906114c178b360fcec4522338e1e59285aeb3e80 5fbcc5e8b9079460c0a6d3521b2fbdad21741dfd
+## oracle metadata
+4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+2026-11-22 16:50:28 +0800
+HEAD -> master, tag: dsh-v0.2.3-alpha.2, origin/master, origin/HEAD
+Merge pull request #8961 from deepseek-harness/worktree-release-dsh-0.2.3-alpha.2

@@ -1,0 +1,345 @@
+
+## oracle event listener
+`packages/api/session-controller/src/history/listener.ts` at `4b399c39a6d1479cd84ca591b4d7c88e24d38a96`
+
+### lines 64-78
+   64|  /** Set the inclusive opening cut for buffered history notifications.
+   65|   * @param cursor - snapshot cut set before consuming the queue. */
+   66|  setCursor(cursor: number): void {
+   67|    this.nextExpectedSeq = cursor + 1
+   68|  }
+   69|
+   70|  private *transform(item: EventItem): Iterable<SessionEventEntry> {
+   71|    if (this.disposes.length === 0) return
+   72|    this.nextExpectedSeq ??= this.firstReceivedSeq
+   73|    const result = eventItem(item, this.nextExpectedSeq)
+   74|    this.nextExpectedSeq = result.next
+   75|    for (const event of result.events) {
+   76|      if (this.disposes.length === 0) return
+   77|      yield entryFor(event)
+   78|    }
+
+### lines 100-120
+  100|/**
+  101| * Select the uncovered events represented by one notification.
+  102| * @param item - one buffered notification.
+  103| * @param next - next required seq, or undefined before the first event.
+  104| * @returns uncovered events and the next required seq without acquiring an observation.
+  105| */
+  106|export function eventItem(item: EventItem, next?: number): {
+  107|  events: readonly SessionEvent[]
+  108|  next: number | undefined
+  109|} {
+  110|  if (item.type === 'event') {
+  111|    if (next !== undefined && item.event.seq < next) return { events: [], next }
+  112|    if (next !== undefined && item.event.seq !== next) {
+  113|      throw new RemoteError('gateway/internal', `session event stream skipped seq ${String(next)}`, {})
+  114|    }
+  115|    return { events: [item.event], next: item.event.seq + 1 }
+  116|  }
+  117|  const start = next ?? item.session.firstLiveSeq
+  118|  if (start >= item.end) return { events: [], next }
+  119|  // oxlint-disable-next-line typescript/no-deprecated -- Existing Session-created history adaptation.
+  120|  const events = item.session.snapshotEvents(SessionLogOffset(start), SessionLogOffset(item.end))
+
+
+## oracle web follow controller
+`packages/api/session-controller/src/web/controller.ts` at `4b399c39a6d1479cd84ca591b4d7c88e24d38a96`
+
+### lines 35-77
+   35|    using queue = new ListenerBuffer<SessionFollowFrame>(this.ctx, signal)
+   36|    using listener = new EventListener(this.ctx, sessionId, signal, queue)
+   37|    const streams = this.historyController.streamsListener
+   38|    using assistantListener = request.assistantStream === true
+   39|      ? streams.bind(sessionId, signal, queue)
+   40|      : undefined
+   41|    using observation = await this.historyController.usingObservation({ sessionId, projection: true }, signal)
+   42|      .catch((error: unknown) => {
+   43|        if (remoteErrorOf(error)?.code === 'session/not-found') rejectNotFound(request.address)
+   44|        throw error
+   45|      })
+   46|    validateObservationAddress(request.address, observation)
+   47|    let opening: SessionFollowFrame = {
+   48|      type: 'snapshot',
+   49|      header: { ...observation.header },
+   50|      projections: projections(observation),
+   51|      ...history(observation, spec),
+   52|    }
+   53|    listener.setCursor(opening.cursor)
+   54|    if (assistantListener !== undefined) {
+   55|      const { baseline: assistantStream, ordinal } = assistantListener.snapshot()
+   56|      opening = { ...opening, assistantStream }
+   57|      assistantListener.setOrdinalCut(ordinal)
+   58|    }
+   59|    // Increments come from the queue, so the opening ends this lease in every branch;
+   60|    // activation continues on its own retained lease. Promotion starts before the opening is
+   61|    // delivered, so a consumer that stops after the snapshot still gets the activation it asked for.
+   62|    if (request.activate === true && !signal.aborted
+   63|      && observation.header.origin !== 'subagent' && observation.source === 'prepared') {
+   64|      const promotion = observation.retain()
+   65|      observation[Symbol.dispose]()
+   66|      try {
+   67|        this.promote(promotion)
+   68|      } catch (error: unknown) {
+   69|        promotion[Symbol.dispose]()
+   70|        throw error
+   71|      }
+   72|    } else {
+   73|      observation[Symbol.dispose]()
+   74|    }
+   75|    yield opening
+   76|    yield* queue.items()
+   77|  }
+
+
+## oracle control ownership
+`packages/api/session-controller/src/control.ts` at `4b399c39a6d1479cd84ca591b4d7c88e24d38a96`
+
+### lines 16-30
+   16|/** Owns the Host-wide Session control stream. */
+   17|export class SessionControlController {
+   18|  private readonly streams = new Set<ControlQueue>()
+   19|
+   20|  /** @param ctx - Host context carrying live Agent and projection services. */
+   21|  constructor(private readonly ctx: Context) {
+   22|    ctx.sessionProjections.onEventChanged((session, changes, seq) => {
+   23|      this.broadcast({
+   24|        type: 'projection',
+   25|        sessionId: session.id,
+   26|        seq,
+   27|        // Every projection definition validates its value before change publication.
+   28|        changes: changes as SessionProjectionUpdate['changes'],
+   29|      })
+   30|    })
+
+### lines 55-79
+   55|  private baseline(): SessionControlBaseline {
+   56|    const sessions = this.ctx.sessions.list()
+   57|    return {
+   58|      projections: this.projectionBaseline(sessions),
+   59|    }
+   60|  }
+   61|
+   62|  private projectionBaseline(
+   63|    sessions: readonly Session[],
+   64|  ): Readonly<Record<SessionId, SessionProjectionBaseline>> {
+   65|    const blocks = Object.create(null) as Record<SessionId, SessionProjectionBaseline>
+   66|    for (const session of sessions) {
+   67|      const snapshot = this.ctx.sessionProjections.snapshot(session)
+   68|      blocks[session.id] = {
+   69|        asOfSeq: snapshot.asOfSeq,
+   70|        // Every projection definition validates its value before snapshot publication.
+   71|        values: snapshot.values as SessionProjectionValues,
+   72|      }
+   73|    }
+   74|    return blocks
+   75|  }
+   76|
+   77|  private broadcast(frame: SessionControlFrame): void {
+   78|    for (const stream of this.streams) stream.push(frame)
+   79|  }
+
+
+## oracle reconnecting remote stream
+`packages/api/gateway/src/client/remote-stream.ts` at `4b399c39a6d1479cd84ca591b4d7c88e24d38a96`
+
+### lines 30-69
+   30|  /** Observe a retryable carrier loss before the supervisor waits or reopens. */
+   31|  readonly carrierFailed?: (error: RemoteStreamCarrierFailure) => void
+   32|}
+   33|
+   34|/**
+   35| * Reopens one logical Remote stream across carrier generations.
+   36| *
+   37| * Connection owns physical retry timing; Gateway performs each requested
+   38| * replacement. The domain consumer owns its opening item and every later
+   39| * item, and calls {@link RemoteStreamItem.accept} only after validating the
+   40| * opening baseline or cursor.
+   41| */
+   42|export class RemoteStream<Item> implements AsyncIterable<RemoteStreamItem<Item>> {
+   43|  private readonly lifetime = new AbortController()
+   44|  private generationAbort: AbortController | undefined
+   45|  private iterator: AsyncGenerator<RemoteStreamItem<Item>> | undefined
+   46|  private closing: Promise<void> | undefined
+   47|  private revision = 0
+   48|  private taken = false
+   49|
+   50|  /**
+   51|   * @param connection - observable Host generation source used to pace retries.
+   52|   * @param options - domain stream opener, end classification, and diagnostics.
+   53|   */
+   54|  constructor(
+   55|    private readonly connection: Pick<ConnectionHandle, 'generation'>,
+   56|    private readonly options: RemoteStreamOptions<Item>,
+   57|  ) {}
+   58|
+   59|  /** Cancellation lifetime shared by the stream and sibling page requests. */
+   60|  get signal(): AbortSignal {
+   61|    return this.lifetime.signal
+   62|  }
+   63|
+   64|  /** Interrupt the current generation and immediately request a replacement. */
+   65|  restart(): void {
+   66|    if (this.lifetime.signal.aborted) return
+   67|    this.revision++
+   68|    this.generationAbort?.abort(new Error(`${this.options.name} generation restarted`))
+   69|  }
+
+### lines 98-112
+   98|  private async * read(): AsyncGenerator<RemoteStreamItem<Item>> {
+   99|    let attempt = 0
+  100|    let generation = 0
+  101|    let observedRevision = this.revision
+  102|    try {
+  103|      while (!isAborted(this.lifetime.signal)) {
+  104|        if (observedRevision !== this.revision) {
+  105|          observedRevision = this.revision
+  106|          attempt = 0
+  107|        }
+  108|        const revision = this.revision
+  109|        const generationAbort = new AbortController()
+  110|        this.generationAbort = generationAbort
+  111|        const signal = AbortSignal.any([this.lifetime.signal, generationAbort.signal])
+  112|        const generationId = ++generation
+
+
+## oracle client sessions manager
+`packages/api/session-controller/src/client/sessions/manager.ts` at `4b399c39a6d1479cd84ca591b4d7c88e24d38a96`
+
+### lines 731-766
+  731|  /**
+  732|   * Repair one re-established Host-event generation with queryable baselines.
+  733|   * Discard old projection cuts before new queries, including cold Sessions
+  734|   * absent from the process-local control baseline.
+  735|   * Opened Session follow streams resume independently through API Gateway.
+  736|   */
+  737|  handleConnected(): void {
+  738|    for (const store of this.projectionStores.values()) store.clear()
+  739|    this.listMutations = null
+  740|    this.listInflight = null
+  741|    void this.refreshList()
+  742|    const parents = new Set(this.projectionLoads.keys())
+  743|    for (const id of this.sessions.keys()) {
+  744|      const address = this.addresses.get(id)
+  745|      if (address !== undefined) parents.add(address.parentSessionId)
+  746|    }
+  747|    for (const { controller } of this.projectionInflight.values()) controller.abort()
+  748|    this.projectionInflight.clear()
+  749|    this.projectionLoads.clear()
+  750|    for (const parentSessionId of parents) void this.refreshProjections(parentSessionId)
+  751|  }
+  752|
+  753|  private buildListSnapshot(): SessionListSnapshot {
+  754|    const merged: TitledSessionSummary[] = this.summaries.map((summary) => {
+  755|      // List rows read the generic 'title' projection key (host-computed unit
+  756|      // value; there is no dedicated title frame).
+  757|      const projectionStore = this.projectionStores.get(summary.sessionId)
+  758|      const title = projectionStore?.get('title')
+  759|      const projectionValues = projectionStore?.values()
+  760|      const metadata = projectionValues?.sessionListMetadata
+  761|      return {
+  762|        ...summary,
+  763|        // Cached list hints can precede a history opening or control update.
+  764|        blank: this.effectiveBlank(summary) && metadata?.blank !== false,
+  765|        updatedAt: Math.max(summary.updatedAt, metadata?.lastPromptAt ?? 0),
+  766|        ...(typeof title === 'string' && title !== '' ? { title } : {}),
+
+
+## oracle title projections/service
+`packages/session/session-title/src/index.ts` at `4b399c39a6d1479cd84ca591b4d7c88e24d38a96`
+
+### lines 264-279
+  264|const titleViewSchema: ZodType<string | null> = zod.string().min(1).nullable()
+  265|
+  266|/** Latest logged title text and its client view. */
+  267|export const titleProjectionDefinition = {
+  268|  key: 'title',
+  269|  stateVersion: 1,
+  270|  stateSchema: titleViewSchema,
+  271|  init: () => null,
+  272|  apply: (state, event) => (event.type === 'session/title'
+  273|    ? event.data.title
+  274|    : state),
+  275|  wire: {
+  276|    viewSchema: titleViewSchema,
+  277|    view: state => state,
+  278|  },
+  279|} satisfies ProjectionDefinition<'title', string | null>
+
+### lines 369-385
+  369|    await ctx.sessionProjections.register(titleProjectionDefinition)
+  370|
+  371|    this.titleInputProjectionHandle = await ctx.sessionProjections.register<'titleInput', TitleInputState>({
+  372|      key: 'titleInput',
+  373|      stateVersion: 3,
+  374|      stateSchema: titleInputStateSchema,
+  375|      init: () => EMPTY_TITLE_INPUT,
+  376|      apply: (state, event) => {
+  377|        const message = sessionTitleUserMessageOf(event)
+  378|        if (message === undefined) return state
+  379|        return {
+  380|          first: state.first ?? message,
+  381|          count: state.count + 1,
+  382|          lastSeq: message.seq,
+  383|        }
+  384|      },
+  385|    })
+
+
+## oracle title normalization
+`packages/session/session-title/src/normalize.ts` at `4b399c39a6d1479cd84ca591b4d7c88e24d38a96`
+
+### lines 21-31
+   21|/** Remove controls and produce one trimmed, whitespace-normalized line. */
+   22|function cleanTitleText(input: string): string {
+   23|  return input
+   24|    .replace(OSC_SEQUENCE, '')
+   25|    .replace(CSI_SEQUENCE, '')
+   26|    .replace(ESC_SEQUENCE, '')
+   27|    .replace(CONTROL_CHARACTER, '')
+   28|    .replace(DIRECTIONAL_CONTROL, '')
+   29|    .replace(/\s+/gu, ' ')
+   30|    .trim()
+   31|}
+
+### lines 53-61
+   53|/**
+   54| * Normalize one accepted session title and enforce its UTF-8 byte budget.
+   55| * @param input - untrusted title text.
+   56| * @param maxBytes - positive maximum encoded size.
+   57| * @returns a terminal-safe one-line title, possibly empty after sanitization.
+   58| */
+   59|export function normalizeSessionTitle(input: string, maxBytes: number): string {
+   60|  return truncateTitleUtf8(cleanTitleText(input), maxBytes).trimEnd()
+   61|}
+
+
+## oracle rename command owner
+`packages/api/session-controller/src/commands.ts` at `4b399c39a6d1479cd84ca591b4d7c88e24d38a96`
+
+### lines 197-221
+  197|  /**
+  198|   * Normalize and append a user-owned Session title.
+  199|   * @param request - Session identity and proposed title.
+  200|   * @returns the accepted title and durable event sequence.
+  201|   */
+  202|  async rename(request: SessionRenameRequest): Promise<SessionRenameValue> {
+  203|    const agent = await this.resolveAgent(request.sessionId)
+  204|    const titles = this.ctx.get('sessionTitle')
+  205|    if (titles === undefined) {
+  206|      throw new RemoteError('gateway/internal', 'renaming is unavailable: this deployment mounts no session-title service', {})
+  207|    }
+  208|    try {
+  209|      const accepted = titles.rename(agent.session, request.title)
+  210|      return { title: accepted.title, seq: accepted.eventSeq }
+  211|    } catch (error) {
+  212|      if (error instanceof SessionTitleInvalidError) {
+  213|        throw new RemoteError('session/title-invalid', error.message, { sessionId: request.sessionId })
+  214|      }
+  215|      throw new RemoteError(
+  216|        'gateway/internal',
+  217|        `failed to rename session "${request.sessionId}": ${String(error)}`,
+  218|        {},
+  219|      )
+  220|    }
+  221|  }

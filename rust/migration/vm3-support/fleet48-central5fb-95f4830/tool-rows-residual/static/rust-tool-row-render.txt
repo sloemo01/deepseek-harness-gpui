@@ -1,0 +1,116 @@
+  1200	            .as_ref()
+  1201	            .map(|diff| diff_totals(&diff.card.diffs))
+  1202	    };
+  1203	
+  1204	    let row_color = match model.state {
+  1205	        ToolRowState::Error if exit_label.is_none() => p.alias_state_error_primary,
+  1206	        ToolRowState::Stopped if exit_label.is_none() => p.alias_state_warn_label,
+  1207	        _ if running => p.alias_label_secondary,
+  1208	        _ => p.alias_label_tertiary,
+  1209	    };
+  1210	    let mut header = div()
+  1211	        .flex()
+  1212	        .items_center()
+  1213	        .h(px(24.0))
+  1214	        .min_w_0()
+  1215	        .text_color(row_color);
+  1216	    header = header.child(
+  1217	        div()
+  1218	            .flex_none()
+  1219	            .w(px(16.0))
+  1220	            .h(px(16.0))
+  1221	            .mr(px(6.0))
+  1222	            .flex()
+  1223	            .items_center()
+  1224	            .justify_center()
+  1225	            .child(if open && expandable {
+  1226	                icon("chevron-up-outline").size(14.0).color(row_color)
+  1227	            } else {
+  1228	                icon(icon_name(model.variant)).size(14.0).color(row_color)
+  1229	            }),
+  1230	    );
+  1231	    header = header.child(
+  1232	        div()
+  1233	            .flex_none()
+  1234	            .text_size(px(13.0))
+  1235	            .line_height(px(24.0))
+  1236	            .font_weight(
+  1237	                if model
+  1238	                    .tool_name
+  1239	                    .as_deref()
+  1240	                    .is_some_and(|name| name.starts_with("cordis_"))
+  1241	                {
+  1242	                    FontWeight::MEDIUM
+  1243	                } else {
+  1244	                    FontWeight::NORMAL
+  1245	                },
+
+  1268	                    .min_w_0()
+  1269	                    .truncate()
+  1270	                    .underline()
+  1271	                    .cursor_pointer()
+  1272	                    .text_size(px(13.0))
+  1273	                    .line_height(px(24.0))
+  1274	                    .text_color(row_color)
+  1275	                    .child(SharedString::from(summary_text.clone()))
+  1276	            };
+  1277	            let link: AnyElement = if let (Some(path), Some(open_file)) =
+  1278	                (model.file_path.clone(), actions.open_file.clone())
+  1279	            {
+  1280	                let line = model.file_path_line;
+  1281	                link_body()
+  1282	                    .id(SharedString::from(format!("tool-file-link-{path}")))
+
+  1348	                div()
+  1349	                    .flex_1()
+  1350	                    .min_w_0()
+  1351	                    .truncate()
+  1352	                    .text_size(px(13.0))
+  1353	                    .line_height(px(24.0))
+  1354	                    .text_color(row_color)
+  1355	                    .child(text_shimmer(summary_text.clone(), running, false, cx)),
+  1356	            );
+  1357	        }
+  1358	        if let Some(exit_label) = &exit_label {
+  1359	            header = header.child(exit_code_badge(exit_label, cx));
+  1360	        }
+  1361	        if let Some(suffix) = suffix.filter(|suffix| !suffix.is_empty()) {
+  1362	            header = header.child(
+
+  1401	    let header: Div = header;
+  1402	    let mut root = div().flex().flex_col();
+  1403	    if expandable {
+  1404	        let toggle = actions.toggle.clone();
+  1405	        let key_toggle = actions.toggle.clone();
+  1406	        let stateful = header
+  1407	            .id(SharedString::from(format!(
+  1408	                "tool-row-{}-{}",
+  1409	                model
+  1410	                    .tool_name
+  1411	                    .clone()
+  1412	                    .unwrap_or_else(|| model.variant.as_str().to_string()),
+  1413	                model.title
+  1414	            )))
+  1415	            .focusable()
+  1416	            .tab_index(0)
+  1417	            .focus_ring(cx)
+  1418	            .cursor_pointer()
+  1419	            .on_click(move |_, window, cx| {
+  1420	                if let Some(toggle) = &toggle {
+  1421	                    toggle(window, cx);
+  1422	                }
+  1423	            })
+  1424	            .on_key_down(move |event, window, cx| {
+  1425	                if !event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space") {
+  1426	                    cx.stop_propagation();
+  1427	                    if let Some(toggle) = &key_toggle {
+  1428	                        toggle(window, cx);
+  1429	                    }
+  1430	                }
+  1431	            });
+  1432	        root = root.child(stateful);
+  1433	    } else {
+  1434	        root = root.child(header);
+  1435	    }
+  1436	
+  1437	    if open {

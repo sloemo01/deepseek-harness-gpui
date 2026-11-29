@@ -1,0 +1,77 @@
+{
+  "old": "94dca89161d346718661593dcac0d0b06be36273",
+  "new": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "path": "rust/apps/dsh-gpui/src/main.rs",
+  "blocks": [
+    {
+      "name": "close_stats_popover_on_escape",
+      "94dca89161d346718661593dcac0d0b06be36273": {
+        "start_line": 7377,
+        "sha256": "cdad94b6d174aa0db6e1ccb690dbd3346b46f27bfc3693532141e40c1de60d31",
+        "bytes": 622
+      },
+      "95f4830e7a686e3877023d3e25579d64674e42f2": {
+        "start_line": 7577,
+        "sha256": "cdad94b6d174aa0db6e1ccb690dbd3346b46f27bfc3693532141e40c1de60d31",
+        "bytes": 622
+      },
+      "identical": true
+    },
+    {
+      "name": "escape_stats_dispatch",
+      "94dca89161d346718661593dcac0d0b06be36273": {
+        "start_line": 9380,
+        "sha256": "966b0df435e1f83eb6435eb8ba0601e10f37faf49235b6da2a75faf8cabc24a4",
+        "bytes": 251
+      },
+      "95f4830e7a686e3877023d3e25579d64674e42f2": {
+        "start_line": 9580,
+        "sha256": "966b0df435e1f83eb6435eb8ba0601e10f37faf49235b6da2a75faf8cabc24a4",
+        "bytes": 251
+      },
+      "identical": true
+    },
+    {
+      "name": "escape_filter",
+      "94dca89161d346718661593dcac0d0b06be36273": {
+        "start_line": 9356,
+        "sha256": "36bcddc026c1b5a8aefa9f6a80e04ae7a380e1aa1774dc341c9129614cb20c21",
+        "bytes": 250
+      },
+      "95f4830e7a686e3877023d3e25579d64674e42f2": {
+        "start_line": 9556,
+        "sha256": "36bcddc026c1b5a8aefa9f6a80e04ae7a380e1aa1774dc341c9129614cb20c21",
+        "bytes": 250
+      },
+      "identical": true
+    },
+    {
+      "name": "fallback_stats_selection",
+      "94dca89161d346718661593dcac0d0b06be36273": {
+        "start_line": 18957,
+        "sha256": "3eb8bfdc11f9de21fb5935046df8c16a48d58c52450a82621a4bf58f1e865330",
+        "bytes": 183
+      },
+      "95f4830e7a686e3877023d3e25579d64674e42f2": {
+        "start_line": 19113,
+        "sha256": "3eb8bfdc11f9de21fb5935046df8c16a48d58c52450a82621a4bf58f1e865330",
+        "bytes": 183
+      },
+      "identical": true
+    },
+    {
+      "name": "root_capture_pointer",
+      "94dca89161d346718661593dcac0d0b06be36273": {
+        "start_line": 20613,
+        "sha256": "d22f62db777a8be7502bae80f1fe5144ec25cd55c4ce14f9a7766ee3e19b6d6c",
+        "bytes": 457
+      },
+      "95f4830e7a686e3877023d3e25579d64674e42f2": {
+        "start_line": 20830,
+        "sha256": "d22f62db777a8be7502bae80f1fe5144ec25cd55c4ce14f9a7766ee3e19b6d6c",
+        "bytes": 457
+      },
+      "identical": true
+    }
+  ]
+}

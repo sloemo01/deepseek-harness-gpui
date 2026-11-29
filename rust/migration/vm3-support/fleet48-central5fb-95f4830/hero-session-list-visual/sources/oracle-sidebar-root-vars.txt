@@ -1,0 +1,9 @@
+# oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-sidebar/src/client/SidebarRoot.module.css lines 9-16
+    9	.root {
+   10	  --dsh-sidebar-inline-padding: 8px;
+   11	  --dsh-sidebar-row-padding: 12px;
+   12	  --dsh-sidebar-label-gap: 6px;
+   13	  --dsh-sidebar-paint-inset: 3px;
+   14	  display: flex;
+   15	  flex-direction: column;
+   16	  height: 100%;

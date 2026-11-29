@@ -1,0 +1,148 @@
+# exact candidate 95f4830e7a686e3877023d3e25579d64674e42f2: rust/crates/client/ui-core/src/layout/shell.rs
+# extraction source: git show <commit>:rust/crates/client/ui-core/src/layout/shell.rs
+--- shell.rs:18-100 — rightbar constants and compute_columns ---
+    18	pub const RIGHTBAR_MIN: f32 = 300.0;
+    19	/// Maximum normal right panel width as a fraction of the frame.
+    20	pub const RIGHTBAR_MAX_RATIO: f32 = 0.7;
+    21	/// First-open right panel preference as a fraction of the frame.
+    22	pub const RIGHTBAR_DEFAULT_RATIO: f32 = 0.45;
+    23	
+    24	/// Resolved widths for one frame.
+    25	#[derive(Clone, Copy, Debug, Default, PartialEq)]
+    26	pub struct Columns {
+    27	    pub sidebar: f32,
+    28	    pub center: f32,
+    29	    pub rightbar: f32,
+    30	}
+    31	
+    32	/// Largest pixel position/width represented by generated external CSS class tokens.
+    33	/// The token sheet is finite and cacheable; larger viewports clamp rather than
+    34	/// allocating runtime stylesheet text.
+    35	pub const LAYOUT_CLASS_MAX_PX: u32 = 8192;
+    36	
+    37	/// Resolve a pixel geometry value to external stylesheet binary-bit class tokens.
+    38	/// Zero resolves to no bit classes; the shell base rule defines every bit as `0px`.
+    39	pub fn layout_pixel_class(px: f32) -> String {
+    40	    let px = if px.is_finite() {
+    41	        px.round().clamp(0.0, LAYOUT_CLASS_MAX_PX as f32) as u32
+    42	    } else {
+    43	        0
+    44	    };
+    45	    (0..=13)
+    46	        .filter(|bit| px & (1 << bit) != 0)
+    47	        .map(|bit| format!("dsh-px-bit-{bit}"))
+    48	        .collect::<Vec<_>>()
+    49	        .join(" ")
+    50	}
+    51	
+    52	/// Width class tokens generated into the browser stylesheet artifact.
+    53	pub fn layout_width_class(px: f32) -> String {
+    54	    layout_pixel_class(px)
+    55	}
+    56	
+    57	/// Horizontal-position class tokens generated into the browser stylesheet artifact.
+    58	pub fn layout_x_class(px: f32) -> String {
+    59	    layout_pixel_class(px)
+    60	}
+    61	
+    62	/// Clamp a panel width into its contract range.
+    63	pub fn clamp_width(px: f32, min: f32, max: f32) -> f32 {
+    64	    px.round().clamp(min, max)
+    65	}
+    66	
+    67	/// Solve the three column widths for one viewport frame.
+    68	///
+    69	/// The right column shrinks, then loses its track, before the center drops
+    70	/// below its minimum. Only without that track may the center fall below its
+    71	/// minimum, down to zero.
+    72	pub fn compute_columns(
+    73	    viewport: f32,
+    74	    sidebar: f32,
+    75	    rightbar: f32,
+    76	    collapsed_width: f32,
+    77	    centered_sidebar: bool,
+    78	) -> Columns {
+    79	    let sidebar = if sidebar == 0.0 {
+    80	        collapsed_width
+    81	    } else if centered_sidebar {
+    82	        viewport / 2.0
+    83	    } else {
+    84	        clamp_width(sidebar, SIDEBAR_MIN, SIDEBAR_MAX)
+    85	    };
+    86	    let available = viewport - sidebar - CENTER_MIN;
+    87	    let rightbar = if rightbar == 0.0 || available < RIGHTBAR_MIN {
+    88	        0.0
+    89	    } else {
+    90	        available.min(clamp_width(
+    91	            rightbar,
+    92	            RIGHTBAR_MIN,
+    93	            viewport * RIGHTBAR_MAX_RATIO,
+    94	        ))
+    95	    };
+    96	    Columns {
+    97	        sidebar,
+    98	        center: (viewport - sidebar - rightbar).max(0.0),
+    99	        rightbar,
+   100	    }
+--- shell.rs:270-330 — right width default/clamping ---
+   270	            self.sidebar = 0.0;
+   271	        }
+   272	        self.rightbar_instant = false;
+   273	    }
+   274	
+   275	    pub fn set_right_width(&mut self, width: f32) {
+   276	        self.right_width = Some(clamp_width(
+   277	            width,
+   278	            RIGHTBAR_MIN,
+   279	            RIGHTBAR_MIN.max(self.viewport * RIGHTBAR_MAX_RATIO),
+   280	        ));
+   281	        self.rightbar_instant = false;
+   282	    }
+   283	
+   284	    pub fn report_rightbar(&mut self, next: RightbarPresentation) {
+   285	        if self.rightbar == next {
+   286	            return;
+   287	        }
+   288	        self.rightbar_instant = self.rightbar.fullscreen() && !next.fullscreen();
+   289	        if next.shown() {
+   290	            if !self.rightbar.shown() && self.viewport < SIDEBAR_AUTO_COLLAPSE {
+   291	                self.narrow_expanded = false;
+   292	            }
+   293	            self.right_width.get_or_insert_with(|| {
+   294	                RIGHTBAR_MIN.max((self.viewport * RIGHTBAR_DEFAULT_RATIO).round())
+   295	            });
+   296	        }
+   297	        self.rightbar = next;
+   298	    }
+   299	
+   300	    pub fn frame(&self) -> LayoutFrame {
+   301	        let viewport = self.viewport;
+   302	        let narrow = viewport < SIDEBAR_AUTO_COLLAPSE;
+   303	        let drawer = viewport < SIDEBAR_DRAWER_BREAKPOINT && !self.platform.has_custom_titlebar();
+   304	        let centered = self.folded_landscape && viewport >= SIDEBAR_DRAWER_BREAKPOINT;
+   305	        let collapsed = if narrow {
+   306	            !self.narrow_expanded
+   307	        } else {
+   308	            self.sidebar == 0.0
+   309	        };
+   310	        let sidebar = if self.sidebar == 0.0 {
+   311	            SIDEBAR_DEFAULT
+   312	        } else {
+   313	            self.sidebar
+   314	        };
+   315	        let preference = if collapsed { 0.0 } else { sidebar };
+   316	        let collapsed_width = if drawer || self.platform != ShellPlatform::Linux {
+   317	            0.0
+   318	        } else {
+   319	            SIDEBAR_COLLAPSED
+   320	        };
+   321	        let rightbar = self
+   322	            .right_width
+   323	            .unwrap_or_else(|| viewport * RIGHTBAR_DEFAULT_RATIO);
+   324	        let normal = compute_columns(
+   325	            viewport,
+   326	            if !self.rightbar.shown() && narrow {
+   327	                0.0
+   328	            } else {
+   329	                preference
+   330	            },

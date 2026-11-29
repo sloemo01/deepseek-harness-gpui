@@ -1,0 +1,19 @@
+# fleet48 runtime-smoke-version-preview command/evidence log
+## initial setup
+2026-11-29T07:45:51Z
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/runtime-smoke-version-preview/{excerpts,logs,screenshots}
+cp /Users/devin/dsh-fleet48-runtime/build-manifest.json build-manifest-copy.json
+
+## runtime driver launch
+2026-11-29T07:47:11Z
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/runtime-smoke-version-preview/run_validation.py
+## exact-candidate static inspection commands (executed)
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%ci%n%D%n%s%nparents:%P' 95f4830e7a686e3877023d3e25579d64674e42f2
+git -C /Users/devin/repos/deepseek-harness show -s --format='%H%n%ci%n%D%n%s' HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/dsh/src/config.rs rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs rust/crates/client/ui-settings-models/src/units/u155c/copy.rs rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-core/src/layout/metrics.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -e '--version' 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/dsh
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'reduce_motion' 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'is_visible()' 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs
+# Exact excerpt extraction used `git show 95f4830e7a686e3877023d3e25579d64674e42f2:<path> | nl -ba | sed -n <range>` for every rust excerpt in excerpts/.
+# Oracle extraction used `nl -ba <oracle-file> | sed -n <range>` for every oracle excerpt in excerpts/.
+# Mechanical comparison was performed by the inline Python heredoc whose output is static-analysis.json.

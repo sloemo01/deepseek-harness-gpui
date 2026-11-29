@@ -1,0 +1,28 @@
+# Exact validation commands/operations for fleet48 stop-click-cancel-residual
+# Rust candidate evidence used git show/git grep at exact commit 95f4830e7a686e3877023d3e25579d64674e42f2 only.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/stop-click-cancel-residual
+cat /Users/devin/dsh-fleet48-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet48-runtime/dsh /Users/devin/dsh-fleet48-runtime/dsh-gpui
+stat -f '%Sm %N' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet48-runtime/dsh /Users/devin/dsh-fleet48-runtime/dsh-gpui
+
+cd /Users/devin/repos/deepseek-harness-gpui
+git cat-file -e 95f4830e7a686e3877023d3e25579d64674e42f2^{commit}
+git show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs
+git show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/api/session-controller/src/units/u003/session.rs
+git show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/api/session-controller/src/units/u002/commands.rs
+git show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/api/session-controller/src/units/u002/live.rs
+git show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/agent/src/live.rs
+git show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs
+git grep -n -E 'prompt_error|promptError|PromptErrorToastMachine|prompt_error_text' 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps
+git diff --stat 94dca89161d346718661593dcac0d0b06be36273 95f4830e7a686e3877023d3e25579d64674e42f2 -- <relevant cancellation files>
+
+cd /Users/devin/repos/deepseek-harness
+git rev-parse HEAD
+# oracle excerpts were read with git show <oracle-head>:path, not mutable working-tree bytes
+
+python3 -m py_compile .../run-runtime.py .../macgui.py
+python3 .../run-runtime.py > .../runtime-driver.stdout.log 2> .../runtime-driver.stderr.log
+# NVIDIA_NIM_API_KEY was injected by the execution-tool secret mechanism only; never written to artifacts.
+# Runtime lock is exactly /tmp/dsh48-runtime-lock via atomic mkdir, held for the whole interaction, and removed after process-tree kill.

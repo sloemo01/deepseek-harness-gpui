@@ -1,0 +1,82 @@
+# exact object excerpt: rust/apps/dsh-gpui/src/main.rs
+# candidate 95f4830e7a686e3877023d3e25579d64674e42f2
+
+## lines 6720-6738
+6720:     fn project_permission_session_picker(&mut self, locked: bool, cx: &mut Context<Self>) {
+6721:         let Some(current) = self.permission_session_current(cx) else {
+6722:             return;
+6723:         };
+6724:         let catalog = self.permission_directory.value().cloned();
+6725:         let locale = cx.global::<Catalog>().locale();
+6726:         self.permission_session_picker.update(cx, |picker, cx| {
+6727:             picker.project(
+6728:                 catalog,
+6729:                 PermissionSurface::Session {
+6730:                     current,
+6731:                     locked,
+6732:                     compact: false,
+6733:                 },
+6734:                 locale,
+6735:                 cx,
+6736:             );
+6737:         });
+6738:     }
+
+## lines 19305-19324
+19305:                             if let Some(menu) = command_menu.borrow_mut().take() {
+19306:                                 return Some(menu);
+19307:                             }
+19308:                         }
+19309:                         if slot == InputBarSlot::Attachments {
+19310:                             if let Some(rail) = attachment_slot.borrow_mut().take() {
+19311:                                 return Some(rail);
+19312:                             }
+19313:                         }
+19314:                         if slot == InputBarSlot::Permission && permission_current.is_some() {
+19315:                             return Some(permission_seat.clone().into_any_element());
+19316:                         }
+19317:                         if slot == InputBarSlot::Model {
+19318:                             return Some(model_seat.clone().into_any_element());
+19319:                         }
+19320:                         stats_renderer(slot, locked, viewport, cx)
+19321:                     })),
+19322:                 },
+19323:                 cx,
+19324:             );
+
+## lines 19855-19875
+19855:                         .child(
+19856:                             div()
+19857:                                 .relative()
+19858:                                 .flex()
+19859:                                 .items_center()
+19860:                                 .gap(px(2.0))
+19861:                                 .w_full()
+19862:                                 .mt(px(4.0))
+19863:                                 .pl(px(20.0))
+19864:                                 .pr(px(16.0))
+19865:                                 .child(workspace_chip)
+19866:                                 .when_some(self.workspace_picker.clone(), |row, picker| {
+19867:                                     row.child(
+19868:                                         div().absolute().top(px(30.0)).left(px(20.0)).child(picker),
+19869:                                     )
+19870:                                 }),
+19871:                         )
+19872:                         .child(self.agent_preset_seat.clone())
+19873:                         .child(self.composer(true, column, &snapshot, window, cx)),
+19874:                 )
+19875:                 .into_any_element()
+
+## lines 20645-20655
+20645:                     reserve_requested: false,
+20646:                     motion_phase: None,
+20647:                     dragged_section: None,
+20648:                     drop_target: None,
+20649:                     hovered_head: None,
+20650:                     movable_shown_sections: 0,
+20651:                     reduced_motion: false,
+20652:                 },
+20653:                 cx,
+20654:             )
+20655:         });
+

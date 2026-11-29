@@ -1,0 +1,201 @@
+{
+  "generated_at": "2026-11-29T07:50:03.971793+00:00",
+  "candidate_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "defects": [
+    {
+      "id": "D1",
+      "fleet45_overlap": "residual",
+      "fleet48_classification": "residual",
+      "severity": "major",
+      "surface": "owner/principal permission behavior for prompt/cancel",
+      "status": "residual",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:19198-19199",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:241-245"
+      ],
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:63-64"
+      ],
+      "reproduction_steps": [
+        "Project a denied session/prompt answer for the active principal.",
+        "Oracle InputBar reads useAccess(session/prompt) and withholds Send; GPUI InputBarFacts is populated with prompt_denied:false unconditionally, so Send remains visible.",
+        "Project a denied session/cancel answer; oracle withholds Stop while GPUI keeps it because cancel_denied:false is hardcoded."
+      ],
+      "evidence": [
+        "excerpts/rust-main-composer-facts-18870-19210.txt",
+        "excerpts/rust-inputbar-decision-235-255.txt",
+        "excerpts/oracle-inputbar-access-60-68.tsx",
+        "static-mechanical-checks.json"
+      ],
+      "notes": "fileUploads/upload access remains fixed/live at main.rs:12191-12194; this defect is only the session/prompt and session/cancel half."
+    },
+    {
+      "id": "D2",
+      "fleet45_overlap": "residual",
+      "fleet48_classification": "residual",
+      "severity": "major",
+      "surface": "image draft failure/uploading state must reject submission, not inline",
+      "status": "residual-mitigated-by-ui-gate",
+      "rust_reference": [
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:483-494",
+        "rust/apps/dsh-gpui/src/main.rs:2016-2039"
+      ],
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:252-264"
+      ],
+      "reproduction_steps": [
+        "Reach send_session/composer_prompt_parts with an ordinary-session image draft whose upload row is Uploading or Error.",
+        "Oracle uploadFor throws conversation.sendSession: one or more files have not finished uploading whenever an existing image upload row is not ready; only an absent row (subagent continuation) may inline.",
+        "Rust falls through to encode_image and sends bytes inline for both absent and non-ready rows."
+      ],
+      "evidence": [
+        "excerpts/rust-service-send-470-505.txt",
+        "excerpts/rust-main-composer-prompt-parts-1995-2055.txt",
+        "excerpts/oracle-service-185-325.ts"
+      ],
+      "notes": "The composer uploads_pending gate normally blocks the click/Enter path, but the service-level contract remains divergent for direct/raced callers."
+    },
+    {
+      "id": "D3",
+      "fleet45_overlap": "residual",
+      "fleet48_classification": "residual",
+      "severity": "major",
+      "surface": "stale retry progress isolation / supersession",
+      "status": "residual",
+      "rust_reference": [
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:827-839",
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:803-811",
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:877-883"
+      ],
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:382-404"
+      ],
+      "reproduction_steps": [
+        "Start an upload, retry it so begin_file_upload aborts the old operation and inserts a fresh Uploading{loaded:0} row.",
+        "Let a late progress callback from the aborted operation arrive.",
+        "Oracle drops it unless fileUploadOperations[id].controller is the callback controller; Rust checks only uploads.contains_key(progress_id), so stale byte counts overwrite the retry row."
+      ],
+      "evidence": [
+        "excerpts/rust-service-settlement-progress-800-840.txt",
+        "excerpts/rust-service-still-current-877-890.txt",
+        "excerpts/oracle-service-370-405.ts",
+        "static-mechanical-checks.json"
+      ],
+      "notes": "Final settlement is token-guarded; progress specifically is not."
+    },
+    {
+      "id": "D4",
+      "fleet45_overlap": "residual",
+      "fleet48_classification": "residual",
+      "severity": "minor-major",
+      "surface": "echo-retirement attachment ownership after prompt acceptance",
+      "status": "residual-mitigated",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:1897-1903",
+        "rust/apps/dsh-gpui/src/main.rs:13761-13764"
+      ],
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:285-319",
+        "packages/client/ui-conversation/src/client/service.ts:297-303"
+      ],
+      "reproduction_steps": [
+        "Submit a prompt with attachments and let the Host accept it.",
+        "Oracle keeps draft attachment ownership until the pending echo retires, using onRetire to distinguish observed and unobserved retirement before release.",
+        "Rust passes on_retire:None and releases every submitted composer attachment immediately after admission, so no observed/unobserved retirement transaction exists."
+      ],
+      "evidence": [
+        "excerpts/rust-main-begin-submission-1885-1912.txt",
+        "excerpts/rust-main-acceptance-submission-13670-13735.txt",
+        "excerpts/oracle-service-185-325.ts"
+      ],
+      "notes": "Acceptance racing itself remains implemented with an on_accept channel raced against prompt completion; the residual is retirement ownership only."
+    },
+    {
+      "id": "D5",
+      "fleet45_overlap": "residual",
+      "fleet48_classification": "residual",
+      "severity": "minor",
+      "surface": "upload controller disposal quiescence",
+      "status": "residual-mitigated",
+      "rust_reference": [
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:687-701"
+      ],
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:194-205"
+      ],
+      "reproduction_steps": [
+        "Dispose the conversation controller while uploads are in flight.",
+        "Oracle aborts controllers then awaits Promise.allSettled(pendingFileUploads) before clearing state.",
+        "Rust aborts/drain/clears synchronously and never awaits spawned upload tasks."
+      ],
+      "evidence": [
+        "excerpts/rust-service-dispose-686-710.txt",
+        "excerpts/oracle-service-185-325.ts",
+        "static-mechanical-checks.json"
+      ],
+      "notes": "Late writes are mostly unreachable because operations are drained and completion paths use token/current checks, making this a strict parity gap with low user-visible risk."
+    },
+    {
+      "id": "D6",
+      "fleet45_overlap": "residual",
+      "fleet48_classification": "residual",
+      "severity": "major",
+      "surface": "continuable subagent image inline semantics",
+      "status": "residual",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:12324",
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:511-540",
+        "rust/crates/client/file-upload/src/units/u167a/host.rs:576-584",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:425-436"
+      ],
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/apply.ts:526-528",
+        "packages/client/ui-conversation/src/client/service.ts:261-264"
+      ],
+      "reproduction_steps": [
+        "Open a continuable subagent session and pick/paste one PNG.",
+        "Oracle computes ordinary = subagent === null, so subagent continuation images are created with uploadImages=false and travel inline.",
+        "GPUI hardcodes create_drafts(..., true), so the image starts a Host upload. The upload host refuses subagents with subagent/attachment-invalid; the error row is non-ready and blocks Send."
+      ],
+      "evidence": [
+        "excerpts/rust-main-intake-picker-drafts-12278-12378.txt",
+        "excerpts/rust-service-createdrafts-505-545.txt",
+        "excerpts/rust-upload-host-subagent-570-590.txt",
+        "excerpts/rust-inputbar-upload-gate-425-505.txt",
+        "excerpts/oracle-apply-520-532.ts"
+      ],
+      "notes": "The exact create_drafts call is unchanged from fleet45; only its line number shifted after central5fb visual-parity merges."
+    },
+    {
+      "id": "D7",
+      "fleet45_overlap": "residual",
+      "fleet48_classification": "residual",
+      "severity": "major",
+      "surface": "non-continuable subagent and picker intake gates",
+      "status": "residual",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:12278-12324",
+        "rust/apps/dsh-gpui/src/main.rs:12333-12337",
+        "rust/apps/dsh-gpui/src/main.rs:12793-12795",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:246-250",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:335-349"
+      ],
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:248-249",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:277"
+      ],
+      "reproduction_steps": [
+        "Open a one-shot/non-continuable subagent session, or a locked/machine-busy composer.",
+        "Type /file and choose a file from the picker.",
+        "Oracle intake refuses uploadDenied/locked/machineBusy/non-continuable subagent before any file enters the rail; GPUI picker and add_composer_draft_files gate only upload access/controller presence, and intake_rejection merely receives continuable_child=false, which disables the child-batch check rather than refusing intake."
+      ],
+      "evidence": [
+        "excerpts/rust-main-file-command-12788-12802.txt",
+        "excerpts/rust-main-intake-picker-drafts-12278-12378.txt",
+        "excerpts/rust-inputbar-intake-rejection-334-378.txt",
+        "excerpts/oracle-inputbar-intake-244-279.tsx"
+      ],
+      "notes": "Drop gestures inside the input unit are correctly gated; the /file picker path bypasses those gates."
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+lane=workspace-rows-icons-visual attempt1=2026-11-29T07:46Z blocked owner=lane=bash-foreground-env-cwd pid=36938 acquired=2026-11-29T07:45:44Z
+
+attempt2=2026-11-29T07:47Z blocked owner=lane=stop-click-cancel-residual
+pid=47772
+acquired_at=2026-11-29T07:48:04.498719Z
+
+attempt3=2026-11-29T07:47Z blocked owner=lane=stop-click-cancel-residual
+pid=47772
+acquired_at=2026-11-29T07:48:04.498719Z
+

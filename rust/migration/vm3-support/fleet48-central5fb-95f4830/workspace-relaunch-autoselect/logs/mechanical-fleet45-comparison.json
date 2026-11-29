@@ -1,0 +1,35 @@
+{
+  "comparison": "function-body text extracted brace-wise from exact commits 94dca89161d346718661593dcac0d0b06be36273 and 95f4830e7a686e3877023d3e25579d64674e42f2",
+  "rows": [
+    {
+      "function": "startup_saved_selection",
+      "identical_to_fleet45_candidate": true,
+      "fleet45_sha256": "5fbe6e8df8ca186f092ee086ea70b2f78cf2ecbb1678e7331165402f2fb8745c",
+      "fleet48_sha256": "5fbe6e8df8ca186f092ee086ea70b2f78cf2ecbb1678e7331165402f2fb8745c"
+    },
+    {
+      "function": "install_session_runtime",
+      "identical_to_fleet45_candidate": true,
+      "fleet45_sha256": "de93e914af05f82b67799b3df7be0aa94b7662ebe2e026cba89031e15e25436b",
+      "fleet48_sha256": "de93e914af05f82b67799b3df7be0aa94b7662ebe2e026cba89031e15e25436b"
+    },
+    {
+      "function": "restore_workspace_blank_session",
+      "identical_to_fleet45_candidate": true,
+      "fleet45_sha256": "6b16a27504d7068a8e019ce6126cdbfec1f75e615005784fbd752d3c29c03189",
+      "fleet48_sha256": "6b16a27504d7068a8e019ce6126cdbfec1f75e615005784fbd752d3c29c03189"
+    },
+    {
+      "function": "connect_workspace_session",
+      "identical_to_fleet45_candidate": true,
+      "fleet45_sha256": "dc3da9b8f21725f915673e35ba7274b0cfddc985ab9aaac4bc8a7ff26728e161",
+      "fleet48_sha256": "dc3da9b8f21725f915673e35ba7274b0cfddc985ab9aaac4bc8a7ff26728e161"
+    },
+    {
+      "function": "conversation_shell_phase",
+      "identical_to_fleet45_candidate": true,
+      "fleet45_sha256": "aa19bbbe0b4c879c14126b58f3811136dbb4b652d56e9c8a8c8f70268615a2aa",
+      "fleet48_sha256": "aa19bbbe0b4c879c14126b58f3811136dbb4b652d56e9c8a8c8f70268615a2aa"
+    }
+  ]
+}

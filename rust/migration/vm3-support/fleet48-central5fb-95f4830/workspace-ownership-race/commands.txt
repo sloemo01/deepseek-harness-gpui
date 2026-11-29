@@ -1,0 +1,31 @@
+# Exact command classes executed — lane workspace-ownership-race, fleet48 candidate 95f4830e7a686e3877023d3e25579d64674e42f2
+# All timestamps UTC; no product source edited, no commits/pushes/branch switches.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/workspace-ownership-race
+ls -la /Users/devin/dsh-fleet48-runtime
+shasum -a 256 /Users/devin/dsh-fleet48-runtime/build-manifest.json /Users/devin/dsh-fleet48-runtime/dsh /Users/devin/dsh-fleet48-runtime/dsh-gpui
+stat -f '%Sm %z %N' /Users/devin/dsh-fleet48-runtime/dsh /Users/devin/dsh-fleet48-runtime/dsh-gpui
+cat /Users/devin/dsh-fleet48-runtime/build-manifest.json
+
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 95f4830e7a686e3877023d3e25579d64674e42f2
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H %ci %s' 95f4830e7a686e3877023d3e25579d64674e42f2
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+
+# Exact-candidate static reads used git show only, never the mutable checkout:
+git -C /Users/devin/repos/deepseek-harness-gpui show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/web/src/backend.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/api/session-controller/src/units/u002/{composition,commands,agent,live}.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/session/session-persistence/src/runtime.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=35 94dca89161d346718661593dcac0d0b06be36273 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/web/src/backend.rs rust/crates/api/session-controller/src/units/u002/live.rs rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs
+
+# Mechanical block comparison was run with a Python heredoc; it called git show for exact fleet45/candidate blobs,
+# extracted the named function/lease blocks, sha256-compared them, and wrote static-analysis.json.
+# Oracle excerpts were read from /Users/devin/repos/deepseek-harness at HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96.
+
+# Runtime validation (script itself acquires mkdir lock /tmp/dsh48-runtime-lock before any product process):
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/workspace-ownership-race/runtime_validate.py \
+  > runtime-validate.stdout.log 2> runtime-validate.stderr.log
+
+# Post-run checks:
+test ! -e /tmp/dsh48-workspace-ownership-race-runtime
+ps -p 69265  # verified wrapper exited; other dsh48 processes belonged to different lock-owning lanes and were not touched

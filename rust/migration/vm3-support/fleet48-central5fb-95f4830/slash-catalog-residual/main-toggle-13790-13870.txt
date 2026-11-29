@@ -1,0 +1,81 @@
+ 13790	        let runtime_entity = self.runtime.clone();
+ 13791	        cx.spawn(async move |_, cx| {
+ 13792	            let outcome = done_rx.await;
+ 13793	            let _ = runtime_entity.update(cx, |runtime, cx| {
+ 13794	                if !runtime.owns_session_generation(generation) {
+ 13795	                    return;
+ 13796	                }
+ 13797	                let failure = match outcome {
+ 13798	                    Ok(Ok(value)) if value.accepted => None,
+ 13799	                    Ok(Ok(_)) => Some("Host did not accept turn cancellation".to_owned()),
+ 13800	                    Ok(Err(error)) => Some(error.to_string()),
+ 13801	                    Err(_) => Some("Host cancellation ended without a result".to_owned()),
+ 13802	                };
+ 13803	                if let Some(failure) = failure {
+ 13804	                    stop_trace(format!("session.cancel failed: {failure}"));
+ 13805	                    runtime.error = Some(failure);
+ 13806	                    cx.notify();
+ 13807	                } else {
+ 13808	                    stop_trace("session.cancel accepted");
+ 13809	                }
+ 13810	            });
+ 13811	        })
+ 13812	        .detach();
+ 13813	    }
+ 13814	
+ 13815	    fn stop_composer(&mut self, cx: &mut Context<Self>) {
+ 13816	        let generation = self.runtime.read(cx).session_generation;
+ 13817	        stop_trace(format!(
+ 13818	            "composer Stop event received generation={generation}"
+ 13819	        ));
+ 13820	        self.cancel_active_session(generation, cx);
+ 13821	    }
+ 13822	
+ 13823	    fn retry_composer_continuation(&mut self, _cx: &mut Context<Self>) {
+ 13824	        // Exact retry is owned by the input object model's empty submission path.
+ 13825	        // Until that shell is installed the native bar does not advertise retry
+ 13826	        // (`retry_available` remains false), so this event is unreachable.
+ 13827	    }
+ 13828	
+ 13829	    fn toggle_composer_command_menu(&mut self, cx: &mut Context<Self>) {
+ 13830	        let draft = self.composer_draft_text(cx);
+ 13831	        if let Some(hit) = detect_trigger(
+ 13832	            &draft,
+ 13833	            draft.len(),
+ 13834	            TriggerGuard {
+ 13835	                tier: GuardTier::Plain,
+ 13836	            },
+ 13837	        ) {
+ 13838	            let key = (hit.span.start, hit.query.clone());
+ 13839	            if self.command_menu_dismissed.as_ref() == Some(&key) {
+ 13840	                self.command_menu_dismissed = None;
+ 13841	            } else {
+ 13842	                self.command_menu_dismissed = Some(key);
+ 13843	            }
+ 13844	            cx.notify();
+ 13845	            return;
+ 13846	        }
+ 13847	        let mut next = draft;
+ 13848	        if !next.is_empty() && !next.ends_with([' ', '\n']) {
+ 13849	            next.push(' ');
+ 13850	        }
+ 13851	        next.push('/');
+ 13852	        self.command_menu_dismissed = None;
+ 13853	        self.composer.update(cx, |bar, cx| {
+ 13854	            bar.editor().update(cx, |input, cx| {
+ 13855	                input.set_draft(Draft::new(&next), cx);
+ 13856	            });
+ 13857	        });
+ 13858	        cx.notify();
+ 13859	    }
+ 13860	
+ 13861	    fn toggle_terminal(&mut self, _: &ToggleTerminal, _: &mut Window, cx: &mut Context<Self>) {
+ 13862	        self.terminal_sidebar.toggle_expanded();
+ 13863	        cx.notify();
+ 13864	    }
+ 13865	
+ 13866	    fn new_terminal(&mut self, _: &NewTerminal, window: &mut Window, cx: &mut Context<Self>) {
+ 13867	        self.open_terminal(None, window, cx);
+ 13868	    }
+ 13869	
+ 13870	    fn open_terminal(

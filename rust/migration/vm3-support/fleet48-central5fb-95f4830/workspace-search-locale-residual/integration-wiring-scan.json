@@ -1,0 +1,212 @@
+{
+  "candidate_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "conclusions": {
+    "directory_state_wired": false,
+    "hardcoded_files_tab_present": true,
+    "legacy_file_mutation_menu_literals_present": false,
+    "periodic_two_second_polling_present": false,
+    "retry_search_wired": false,
+    "search_state_host_integration_present": false
+  },
+  "generated_at": "2026-11-29T07:47:40Z",
+  "hardcoded_or_unintegrated_copy": {
+    "enter_a_file_name": [
+      {
+        "line": 10585,
+        "text": "self.workspace_error = Some(\"Enter a file name\".into());"
+      }
+    ],
+    "files_tab_literal": [
+      {
+        "line": 14214,
+        "text": "self.open_dock_page(\"files\", \"Files\".into())"
+      }
+    ],
+    "legacy_file_mutation_menu_literals": []
+  },
+  "integration_calls": {
+    "no_workspace_key_render": [],
+    "retry_search_subscription_or_match": [],
+    "set_directory_listing_state_like": [],
+    "set_search_failure": [],
+    "set_search_incomplete": [],
+    "set_search_omissions": [],
+    "set_search_pending": []
+  },
+  "ordering_highlight": {
+    "byte_ranges": [
+      {
+        "line": 114,
+        "text": "/// Case-insensitive contiguous query highlight ranges over UTF-8 byte offsets."
+      },
+      {
+        "line": 123,
+        "text": "while let Some(at) = lower[cursor..].find(&query) {"
+      },
+      {
+        "line": 127,
+        "text": "length: query.len(),"
+      },
+      {
+        "line": 129,
+        "text": "cursor = start + query.len().max(1);"
+      }
+    ],
+    "first_lowercase_char_cmp": [
+      {
+        "line": 101,
+        "text": ".to_lowercase()"
+      },
+      {
+        "line": 103,
+        "text": ".unwrap_or(l)"
+      },
+      {
+        "line": 104,
+        "text": ".cmp(&r.to_lowercase().next().unwrap_or(r));"
+      },
+      {
+        "line": 119,
+        "text": "let lower = text.to_lowercase();"
+      },
+      {
+        "line": 120,
+        "text": "let query = query.to_lowercase();"
+      }
+    ],
+    "slice_use": [
+      {
+        "line": 917,
+        "text": "name = name.child(row_name[at..range.start].to_string());"
+      },
+      {
+        "line": 923,
+        "text": ".child(row_name[range.start..end].to_string()),"
+      },
+      {
+        "line": 928,
+        "text": "name = name.child(row_name[at..].to_string());"
+      }
+    ]
+  },
+  "refresh_model": {
+    "root_loading_false": [
+      {
+        "line": 9982,
+        "text": "view.controller.set_root_loading(false);"
+      }
+    ],
+    "root_loading_true": [
+      {
+        "line": 9970,
+        "text": "view.controller.set_root_loading(true);"
+      }
+    ],
+    "two_second_timer": [],
+    "watch_no_polling_comment": [
+      {
+        "line": 9862,
+        "text": "/// There is deliberately no polling fallback: the oracle reports"
+      }
+    ]
+  },
+  "row_geometry": {
+    "flat_left_padding": [
+      {
+        "line": 849,
+        "text": ".pl(px(10.0 + row.depth as f32 * 22.0))"
+      }
+    ],
+    "relevant_rounded_fill": [
+      {
+        "line": 851,
+        "text": ".rounded(px(radius::MD))"
+      },
+      {
+        "line": 854,
+        "text": ".when(selected, |this| this.bg(p.alias_interactive_bg_active))"
+      }
+    ]
+  },
+  "search_backend": {
+    "caps": [
+      {
+        "line": 39,
+        "text": "const SEARCH_LISTING_CAP: usize = 20_000;"
+      },
+      {
+        "line": 40,
+        "text": "const SEARCH_RESULT_CAP: usize = 500;"
+      },
+      {
+        "line": 531,
+        "text": "if files.len() >= SEARCH_LISTING_CAP {"
+      },
+      {
+        "line": 619,
+        "text": "SEARCH_RESULT_CAP,"
+      },
+      {
+        "line": 620,
+        "text": "SEARCH_LISTING_CAP,"
+      }
+    ],
+    "gitignore_literal_gap_comment": [
+      {
+        "line": 578,
+        "text": "/// Nested `.gitignore` files and negation/glob grammar remain backend work;"
+      }
+    ],
+    "manual_recursive_walk": [
+      {
+        "line": 20,
+        "text": "resolve_workspace_child, search_listed_files,"
+      },
+      {
+        "line": 518,
+        "text": "fn recursively_collect("
+      },
+      {
+        "line": 552,
+        "text": "self.recursively_collect("
+      },
+      {
+        "line": 573,
+        "text": "self.search_entries_with_options(query, &excluded, false, true)"
+      },
+      {
+        "line": 581,
+        "text": "pub fn search_entries_with_options("
+      },
+      {
+        "line": 606,
+        "text": "self.recursively_collect("
+      },
+      {
+        "line": 615,
+        "text": "let result = search_listed_files("
+      }
+    ],
+    "merged_incomplete": [
+      {
+        "line": 622,
+        "text": "truncated |= result.truncated || result.incomplete;"
+      }
+    ],
+    "ripgrep_spawn": []
+  },
+  "search_input": {
+    "byte_len_gate": [
+      {
+        "line": 246,
+        "text": "_ if key.len() == 1 && !key.chars().next().is_some_and(|c| c.is_control()) => {"
+      },
+      {
+        "line": 611,
+        "text": "} else if key.len() == 1"
+      }
+    ],
+    "native_input_absent_note": "GPUI view manually handles KeyDownEvent rather than a text input/onChange"
+  },
+  "source_method": "git show exact candidate into /tmp/dsh48-wsl-src; no mutable checkout inspection"
+}

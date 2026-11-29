@@ -1,0 +1,1398 @@
+===== rust/apps/web/src/backend.rs:1830-1880 — agent-keyed observations; per-call LocalFileSystem
+  1830	fn native_observations(
+  1831	    observations: &NativeObservations,
+  1832	    exec: &ToolRunContext,
+  1833	) -> Option<Arc<Observations>> {
+  1834	    let agent = exec.agent.as_ref()?;
+  1835	    let key = agent.id().as_str().to_owned();
+  1836	    Some(
+  1837	        observations
+  1838	            .lock()
+  1839	            .expect("native filesystem observations poisoned")
+  1840	            .entry(key)
+  1841	            .or_insert_with(|| Arc::new(Observations::default()))
+  1842	            .clone(),
+  1843	    )
+  1844	}
+  1845	
+  1846	fn fs_context(exec: &ToolRunContext, fallback: &str) -> FsToolContext {
+  1847	    let cancellation = tokio_util::sync::CancellationToken::new();
+  1848	    if exec.signal().aborted() {
+  1849	        cancellation.cancel();
+  1850	    } else {
+  1851	        let signal = exec.signal();
+  1852	        let forwarded = cancellation.clone();
+  1853	        tokio::spawn(async move {
+  1854	            signal.wait().await;
+  1855	            forwarded.cancel();
+  1856	        });
+  1857	    }
+  1858	    FsToolContext {
+  1859	        cwd: native_tool_cwd(exec, fallback),
+  1860	        cancellation,
+  1861	    }
+  1862	}
+  1863	
+  1864	fn native_fs_tool(
+  1865	    operation: Operation,
+  1866	    context: &FsToolContext,
+  1867	    observations: Option<Arc<Observations>>,
+  1868	) -> Result<FsTool, HarnessError> {
+  1869	    let provider =
+  1870	        Arc::new(LocalFileSystem::new(&context.cwd, 10 * 1024 * 1024).map_err(native_fs_error)?);
+  1871	    Ok(FsTool::new(
+  1872	        operation,
+  1873	        provider,
+  1874	        observations.map_or(ObservationPolicy::Agentless, ObservationPolicy::Session),
+  1875	    ))
+  1876	}
+  1877	
+  1878	fn register_fs_operation(
+  1879	    registry: &ToolRegistry,
+  1880	    operation: Operation,
+
+===== rust/apps/web/src/backend.rs:1891-2035 — direct native read/write/edit wire schemas, output renderers, presentation metadata, execution
+  1891	        Operation::Read(caps) => (
+  1892	            "read",
+  1893	            "Read a UTF-8 text file and return line-numbered content.",
+  1894	            json!({
+  1895	                "file_path": {"type":"string","required":true,"description":"Path to read, resolved by the filesystem backend."},
+  1896	                "offset": {"type":"number","description":"1-based first line to return. Defaults to 1."},
+  1897	                "limit": {"type":"number","description":format!("Maximum number of lines to return. Defaults to {}.", caps.limit)}
+  1898	            }),
+  1899	            json!({"type":"object","additionalProperties":false,"properties":{
+  1900	                "path":{"type":"string","required":true},
+  1901	                "offset":{"type":"integer","required":true},
+  1902	                "lines":{"type":"array","required":true,"items":{"type":"object","additionalProperties":false,"properties":{"number":{"type":"integer","required":true},"text":{"type":"string","required":true}}}},
+  1903	                "totalLines":{"type":"integer","required":true},
+  1904	                "truncatedByBytes":{"type":"boolean"}
+  1905	            }}),
+  1906	            Arc::new(|_args, value| {
+  1907	                let lines = serde_json::from_value::<Vec<FileTextLine>>(
+  1908	                    value.get("lines").cloned().unwrap_or_else(|| json!([])),
+  1909	                )
+  1910	                .map_err(|error| HarnessError::type_error(error.to_string()))?;
+  1911	                let outcome = FileReadOutcome {
+  1912	                    offset: value.get("offset").and_then(Value::as_u64).unwrap_or(1) as usize,
+  1913	                    lines,
+  1914	                    total_lines: value.get("totalLines").and_then(Value::as_u64).unwrap_or(0)
+  1915	                        as usize,
+  1916	                    truncated_by_bytes: value
+  1917	                        .get("truncatedByBytes")
+  1918	                        .and_then(Value::as_bool)
+  1919	                        .unwrap_or(false),
+  1920	                };
+  1921	                Ok(vec![ContentBlock::Text {
+  1922	                    text: format_read_output(
+  1923	                        value
+  1924	                            .get("path")
+  1925	                            .and_then(Value::as_str)
+  1926	                            .unwrap_or_default(),
+  1927	                        &outcome,
+  1928	                    ),
+  1929	                    extra: Default::default(),
+  1930	                }])
+  1931	            }),
+  1932	        ),
+  1933	        Operation::Write => (
+  1934	            "write",
+  1935	            "Create or fully replace a UTF-8 text file.",
+  1936	            json!({
+  1937	                "file_path": {"type":"string","required":true,"description":"Path to write, resolved by the filesystem backend. Provide `file_path` before `content` in the arguments."},
+  1938	                "content": {"type":"string","required":true,"description":"Full UTF-8 text content to write."}
+  1939	            }),
+  1940	            json!({"type":"object","additionalProperties":false,"properties":{
+  1941	                "path":{"type":"string","required":true},
+  1942	                "operation":{"type":"string","required":true,"enum":["create","update"]},
+  1943	                "before":{"required":true,"oneOf":[{"type":"string"},{"type":"null"}]},
+  1944	                "after":{"type":"string","required":true}
+  1945	            }}),
+  1946	            Arc::new(|_args, value| {
+  1947	                Ok(vec![ContentBlock::Text {
+  1948	                    text: format_write_output(
+  1949	                        value
+  1950	                            .get("path")
+  1951	                            .and_then(Value::as_str)
+  1952	                            .unwrap_or_default(),
+  1953	                        value.get("operation").and_then(Value::as_str) == Some("create"),
+  1954	                    ),
+  1955	                    extra: Default::default(),
+  1956	                }])
+  1957	            }),
+  1958	        ),
+  1959	        Operation::Edit => (
+  1960	            "edit",
+  1961	            "Edit an existing UTF-8 text file by replacing literal text.",
+  1962	            json!({
+  1963	                "file_path": {"type":"string","required":true,"description":"Path to edit, resolved by the filesystem backend. Provide `file_path` before `old_string` and `new_string` in the arguments."},
+  1964	                "old_string": {"type":"string","required":true,"description":"Literal text to replace."},
+  1965	                "new_string": {"type":"string","required":true,"description":"Literal replacement text. Use an empty string to delete the match."},
+  1966	                "replace_all": {"type":"boolean","description":"Replace all matches. Defaults to false; when false, old_string must appear exactly once."}
+  1967	            }),
+  1968	            json!({"type":"object","additionalProperties":false,"properties":{
+  1969	                "path":{"type":"string","required":true},
+  1970	                "before":{"type":"string","required":true},
+  1971	                "after":{"type":"string","required":true}
+  1972	            }}),
+  1973	            Arc::new(|args, value| {
+  1974	                Ok(vec![ContentBlock::Text {
+  1975	                    text: format_edit_output(
+  1976	                        value
+  1977	                            .get("path")
+  1978	                            .and_then(Value::as_str)
+  1979	                            .unwrap_or_default(),
+  1980	                        args.get("replace_all")
+  1981	                            .and_then(Value::as_bool)
+  1982	                            .unwrap_or(false),
+  1983	                    ),
+  1984	                    extra: Default::default(),
+  1985	                }])
+  1986	            }),
+  1987	        ),
+  1988	    };
+  1989	    let fallback = fallback_cwd.to_owned();
+  1990	    let definition = define_tool(DefineToolOptions {
+  1991	        name: name.into(),
+  1992	        description: description.into(),
+  1993	        parameters,
+  1994	        output_schema,
+  1995	        render,
+  1996	        presentation_meta: Some(Arc::new(|_args, value| {
+  1997	            let mut meta = serde_json::Map::new();
+  1998	            if let Some(path) = value.get("path").cloned() {
+  1999	                meta.insert("path".into(), path);
+  2000	            }
+  2001	            if let Some(operation) = value.get("operation").cloned() {
+  2002	                meta.insert("operation".into(), operation);
+  2003	            }
+  2004	            if let Some(offset) = value.get("offset").cloned() {
+  2005	                meta.insert("offset".into(), offset);
+  2006	            }
+  2007	            if let Some(lines) = value.get("lines").cloned() {
+  2008	                meta.insert("lines".into(), lines);
+  2009	            }
+  2010	            if let Some(total) = value.get("totalLines").cloned() {
+  2011	                meta.insert("totalLines".into(), total);
+  2012	            }
+  2013	            Ok(Value::Object(meta))
+  2014	        })),
+  2015	        defer_loading: None,
+  2016	        timeout_ms: Some(120_000.0),
+  2017	        is_concurrency_safe: Some(Arc::new(move |_| matches!(operation, Operation::Read(_)))),
+  2018	        execute: Arc::new(move |args, exec| {
+  2019	            let fallback = fallback.clone();
+  2020	            let observations = observations.clone();
+  2021	            Box::pin(async move {
+  2022	                let context = fs_context(&exec, &fallback);
+  2023	                let tool = native_fs_tool(
+  2024	                    operation,
+  2025	                    &context,
+  2026	                    native_observations(&observations, &exec),
+  2027	                )?;
+  2028	                let result = FsToolContract::execute(&tool, args, &context)
+  2029	                    .await
+  2030	                    .map_err(native_fs_tool_error);
+  2031	                context.cancellation.cancel();
+  2032	                result
+  2033	            })
+  2034	        }),
+  2035	        project_content: None,
+
+===== rust/apps/web/src/backend.rs:2151-2173 — native registration and caps
+  2151	fn register_native_file_tools(
+  2152	    registry: &ToolRegistry,
+  2153	    fallback_cwd: &str,
+  2154	) -> Result<Vec<ToolRegistration>, String> {
+  2155	    let observations: NativeObservations = Arc::new(SyncMutex::new(HashMap::new()));
+  2156	    let caps = FsReadCaps {
+  2157	        limit: 2_000,
+  2158	        max_line_length: 2_000,
+  2159	        max_bytes: 50 * 1024,
+  2160	        max_file_bytes: 10 * 1024 * 1024,
+  2161	    };
+  2162	    let mut registrations = Vec::new();
+  2163	    for operation in [Operation::Read(caps), Operation::Write, Operation::Edit] {
+  2164	        registrations.push(register_fs_operation(
+  2165	            registry,
+  2166	            operation,
+  2167	            fallback_cwd,
+  2168	            observations.clone(),
+  2169	        )?);
+  2170	    }
+  2171	    registrations.extend(register_native_search_tools(registry, fallback_cwd)?);
+  2172	    Ok(registrations)
+  2173	}
+
+===== rust/apps/web/src/backend.rs:3220-3260 — production native registration and empty-prompt composition
+  3220	        let bash_registration =
+  3221	            register_native_bash_tool(&tool_registry, &cwd, Some(jobs_service.clone()))?;
+  3222	        let (job_tool_registrations, _jobs_tool_controller) = register_tool_jobs_tools(
+  3223	            &tool_registry,
+  3224	            jobs_service.clone(),
+  3225	            dsh_jobs_tool_jobs::units::u037b::Config::default().resolve(),
+  3226	        )?;
+  3227	        let file_registrations = register_native_file_tools(&tool_registry, &cwd)?;
+  3228	        let legacy_runtime = match &options.legacy_tools {
+  3229	            Some(tooling) => {
+  3230	                Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
+  3231	            }
+  3232	            None => None,
+  3233	        };
+  3234	        // The session-title plane composes over the same live-agent registry
+  3235	        // the persistence runtime hands to the session host, so titles
+  3236	        // generate and stream for every agent the composition activates.
+  3237	        let title_plane = crate::title_plane::install_title_plane(
+  3238	            projections.as_ref(),
+  3239	            runtime.agents(),
+  3240	            api_key_resolver.clone(),
+  3241	        )?;
+  3242	        let titles = Arc::new(crate::title_plane::ServiceTitleFacade::new(
+  3243	            title_plane.service(),
+  3244	            runtime.agents(),
+  3245	        ));
+  3246	        let (services, shared) = crate::command_plane::command_plane_services(
+  3247	            workspace.clone(),
+  3248	            projections.clone(),
+  3249	            settings.clone(),
+  3250	            api_key_resolver.clone(),
+  3251	            attachments,
+  3252	            runtime.clone(),
+  3253	            TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+  3254	                tool_registry,
+  3255	                api_key_resolver,
+  3256	            ),
+  3257	            crate::command_plane::ComposedModelRoute {
+  3258	                provider: default_model.provider.clone(),
+  3259	                model: default_model.model.clone(),
+  3260	            },
+
+===== rust/apps/dsh/src/desktop_remote.rs:648-728 — permission catalog separate from backend composition
+   648	fn permission_service(
+   649	    composition: PermissionPresetComposition,
+   650	    backend: Arc<dsh_app_web::backend::BrowserBackend>,
+   651	) -> anyhow::Result<Arc<PermissionPresetService>> {
+   652	    let file: PermissionPresetsConfigFile = serde_json::from_value(composition.config)?;
+   653	    let configured_default = file.default_preset.clone();
+   654	    let config =
+   655	        PermissionPresetsConfig::from_file(file).with_volatile_default(Arc::new(move || {
+   656	            backend
+   657	                .permission_default_preset()
+   658	                .or_else(|| configured_default.clone())
+   659	        }));
+   660	    let sandbox = match composition.shell_sandbox_mode.as_deref() {
+   661	        Some("read-only") => Some(SandboxMode::ReadOnly),
+   662	        Some("workspace-write") => Some(SandboxMode::WorkspaceWrite),
+   663	        Some("danger-full-access") => Some(SandboxMode::DangerFullAccess),
+   664	        Some(value) => anyhow::bail!("unknown composed sandbox mode: {value}"),
+   665	        None => None,
+   666	    };
+   667	    let approval = match composition.approval_default_policy.as_deref() {
+   668	        Some("ask") => Some(ApprovalPolicy::Ask),
+   669	        Some("never") => Some(ApprovalPolicy::Never),
+   670	        Some(value) => anyhow::bail!("unknown composed approval policy: {value}"),
+   671	        None => None,
+   672	    };
+   673	    PermissionPresetService::new(config, sandbox, approval, Arc::new(CatalogLiveSessions))
+   674	        .map(Arc::new)
+   675	        .map_err(|error| anyhow::anyhow!("{error}"))
+   676	}
+   677	
+   678	/// Compose the native browser/desktop command plane and register its unary
+   679	/// Remote endpoints on the desktop Host router. The returned gateway is also
+   680	/// installed as the `/api/remote.mux` stream owner.
+   681	pub async fn install_desktop_remote(
+   682	    router: &mut RpcRouter,
+   683	    state_root: &Path,
+   684	    llm_runtime: Option<Arc<LlmRuntime>>,
+   685	    default_model: Option<Arc<AgentDefaultModelConfig>>,
+   686	    agent_presets: Option<Arc<AgentPresetRegistry>>,
+   687	    permission_presets: Option<PermissionPresetComposition>,
+   688	    plugin_manager: Option<Arc<PluginManager>>,
+   689	) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+   690	    let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+   691	        state_root,
+   692	        dsh_app_web::backend::BrowserBackendOptions {
+   693	            compose_plugin_manager: false,
+   694	            ..dsh_app_web::backend::BrowserBackendOptions::default()
+   695	        },
+   696	    )
+   697	    .await
+   698	    .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+   699	    if let Some(manager) = plugin_manager {
+   700	        backend.install_plugin_manager(manager);
+   701	    }
+   702	    let events = RemoteEventBroker::new(None);
+   703	    backend.install_settings_event_broker(events.clone());
+   704	    backend.install_session_event_broker(events.clone());
+   705	    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+   706	        backend.clone(),
+   707	        llm_runtime,
+   708	        default_model,
+   709	    );
+   710	    let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
+   711	    let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
+   712	
+   713	    if let Some(registry) = agent_presets {
+   714	        register(
+   715	            router,
+   716	            "agentPresets/list",
+   717	            Arc::new(AgentPresetListEndpoint { registry }),
+   718	        )?;
+   719	    }
+   720	    if let Some(composition) = permission_presets {
+   721	        register(
+   722	            router,
+   723	            "permissionPresets/catalog",
+   724	            Arc::new(PermissionCatalogEndpoint {
+   725	                service: permission_service(composition, backend)?,
+   726	            }),
+   727	        )?;
+   728	    }
+
+===== rust/crates/api/session-controller/src/units/u002/composer.rs:2066-2111 — SystemPrompt::new default
+  2066	/// Shared production services needed to compose turns for every live agent.
+  2067	#[derive(Clone)]
+  2068	pub struct TurnCompositionServices {
+  2069	    pub model: Arc<dyn ModelAdapter>,
+  2070	    pub tool_registry: Arc<ToolRegistry>,
+  2071	    pub system_prompt: Arc<SystemPrompt>,
+  2072	    default_executor: Option<Arc<ToolExecutorRegistration>>,
+  2073	}
+  2074	
+  2075	impl TurnCompositionServices {
+  2076	    pub fn new(model: Arc<dyn ModelAdapter>, tool_registry: Arc<ToolRegistry>) -> Self {
+  2077	        let default_executor =
+  2078	            dsh_core_tool_executor_native::units::u024a::apply(&tool_registry, None)
+  2079	                .ok()
+  2080	                .map(Arc::new);
+  2081	        Self {
+  2082	            model,
+  2083	            tool_registry,
+  2084	            system_prompt: Arc::new(SystemPrompt::new()),
+  2085	            default_executor,
+  2086	        }
+  2087	    }
+  2088	
+  2089	    pub fn with_system_prompt(mut self, system_prompt: Arc<SystemPrompt>) -> Self {
+  2090	        self.system_prompt = system_prompt;
+  2091	        self
+  2092	    }
+  2093	
+  2094	    pub fn nvidia_nim_smoke(tool_registry: Arc<ToolRegistry>) -> Self {
+  2095	        Self::new(
+  2096	            Arc::new(OpenAiCompletionsModelAdapter::nvidia_nim()),
+  2097	            tool_registry,
+  2098	        )
+  2099	    }
+  2100	
+  2101	    /// NVIDIA NIM composition whose key resolution is owned by the host's
+  2102	    /// credential service, with process-environment fallback inside the client.
+  2103	    pub fn nvidia_nim_with_api_key_resolver(
+  2104	        tool_registry: Arc<ToolRegistry>,
+  2105	        resolver: Arc<dyn ModelApiKeyResolver>,
+  2106	    ) -> Self {
+  2107	        Self::new(
+  2108	            Arc::new(OpenAiCompletionsModelAdapter::nvidia_nim().with_api_key_resolver(resolver)),
+  2109	            tool_registry,
+  2110	        )
+  2111	    }
+
+===== rust/crates/fs/tool-fs/src/units/u107a/mod.rs:123-233 — production FsTool read/write/edit execution
+   123	    fn run(&self, input: Value, context: &ToolContext) -> Result<Value, ToolError> {
+   124	        context.check_cancelled()?;
+   125	        match self.operation {
+   126	            Operation::Read(caps) => {
+   127	                let args: ReadArgs = parse(input)?;
+   128	                let offset = positive(args.offset, 1, "offset")?;
+   129	                let limit = positive(args.limit, caps.limit, "limit")?;
+   130	                if limit > caps.limit {
+   131	                    return Err(ToolError::invalid_args(format!(
+   132	                        "limit must be less than or equal to {}",
+   133	                        caps.limit
+   134	                    )));
+   135	                }
+   136	                let target = self.target(&context.cwd, &args.file_path)?;
+   137	                let Some(info) = self.provider.stat(&target)? else {
+   138	                    self.observe(&target, None);
+   139	                    return Err(FsError::at(
+   140	                        FsErrorCode::NotFound,
+   141	                        "read",
+   142	                        &target.display_path,
+   143	                        "not found",
+   144	                    )
+   145	                    .into());
+   146	                };
+   147	                if info.kind != EntryKind::File {
+   148	                    return Err(FsError::at(
+   149	                        FsErrorCode::NotRegularFile,
+   150	                        "read",
+   151	                        &target.display_path,
+   152	                        "not a regular file",
+   153	                    )
+   154	                    .into());
+   155	                }
+   156	                let data = self.provider.read_bytes(&target, caps.max_file_bytes)?;
+   157	                let result = window::build(&data, &target, offset, limit, caps, context)?;
+   158	                self.observe(&target, Some(info.version));
+   159	                serde_json::to_value(result).map_err(|error| {
+   160	                    ToolError::new("ToolError", "TOOL_RESULT_INVALID", error.to_string())
+   161	                })
+   162	            }
+   163	            Operation::Write => {
+   164	                let args: WriteArgs = parse(input)?;
+   165	                let target = self.target(&context.cwd, &args.file_path)?;
+   166	                let guard = match &self.observations {
+   167	                    ObservationPolicy::Disabled => None,
+   168	                    ObservationPolicy::Agentless => Some(WriteGuard::CreateIfAbsent),
+   169	                    ObservationPolicy::Session(observations) => {
+   170	                        Some(observations.write_intent(&target))
+   171	                    }
+   172	                };
+   173	                let intent = guard.as_ref().map(|guard| match guard {
+   174	                    WriteGuard::CreateIfAbsent => WriteIntent::CreateIfAbsent,
+   175	                    WriteGuard::ReplaceIfVersion(version) => WriteIntent::ReplaceIfVersion(version),
+   176	                });
+   177	                context.check_cancelled()?;
+   178	                let outcome = self
+   179	                    .provider
+   180	                    .write_text(&target, &args.content, intent)
+   181	                    .map_err(|error| remediated(error, &target.display_path))?;
+   182	                self.observe(&target, Some(outcome.version));
+   183	                Ok(
+   184	                    json!({"path":display_path(&target.key), "operation": if outcome.created { "create" } else { "update" },
+   185	                    "before":outcome.before, "after":outcome.after}),
+   186	                )
+   187	            }
+   188	            Operation::Edit => {
+   189	                let args: EditArgs = parse(input)?;
+   190	                if args.old_string.is_empty() {
+   191	                    return Err(ToolError::invalid_args(
+   192	                        "old_string must be a non-empty string",
+   193	                    ));
+   194	                }
+   195	                if args.old_string == args.new_string {
+   196	                    return Err(ToolError::invalid_args(
+   197	                        "old_string and new_string must differ",
+   198	                    ));
+   199	                }
+   200	                let target = self.target(&context.cwd, &args.file_path)?;
+   201	                let guard = match &self.observations {
+   202	                    ObservationPolicy::Disabled => None,
+   203	                    ObservationPolicy::Agentless => {
+   204	                        return Err(remediated(
+   205	                            FsError::new(FsErrorCode::NotObserved, "no session"),
+   206	                            &target.display_path,
+   207	                        ));
+   208	                    }
+   209	                    ObservationPolicy::Session(observations) => Some(
+   210	                        observations
+   211	                            .edit_intent(&target)
+   212	                            .map_err(|error| remediated(error, &target.display_path))?,
+   213	                    ),
+   214	                };
+   215	                context.check_cancelled()?;
+   216	                let outcome = self
+   217	                    .provider
+   218	                    .edit_text(
+   219	                        &target,
+   220	                        EditRequest {
+   221	                            old: &args.old_string,
+   222	                            new: &args.new_string,
+   223	                            replace_all: args.replace_all,
+   224	                        },
+   225	                        guard.as_ref(),
+   226	                    )
+   227	                    .map_err(|error| remediated(error, &target.display_path))?;
+   228	                self.observe(&target, Some(outcome.version));
+   229	                Ok(
+   230	                    json!({"path":display_path(&target.key), "before":outcome.before, "after":outcome.after}),
+   231	                )
+   232	            }
+   233	        }
+
+===== rust/crates/fs/tool-fs/src/units/u107a/mod.rs:241-316 — production FsTool schemas
+   241	#[async_trait]
+   242	impl Tool for FsTool {
+   243	    fn schema(&self) -> ToolSchema {
+   244	        let field = |description| json!({"type":"string", "description":description});
+   245	        let (name, description, properties, required) = match self.operation {
+   246	            Operation::Read(caps) => (
+   247	                "read",
+   248	                "Read a UTF-8 text file and return line-numbered content.",
+   249	                json!({
+   250	                    "file_path":field("Path to read, resolved by the filesystem backend."),
+   251	                    "offset":{"type":"number", "description":"1-based first line to return. Defaults to 1."},
+   252	                    "limit":{"type":"number", "description":format!("Maximum number of lines to return. Defaults to {}.", caps.limit)}
+   253	                }),
+   254	                vec!["file_path"],
+   255	            ),
+   256	            Operation::Write => (
+   257	                "write",
+   258	                "Create or fully replace a UTF-8 text file.",
+   259	                json!({
+   260	                    "file_path":field("Path to write, resolved by the filesystem backend. Provide `file_path` before `content` in the arguments."),
+   261	                    "content":field("Full UTF-8 text content to write.")
+   262	                }),
+   263	                vec!["file_path", "content"],
+   264	            ),
+   265	            Operation::Edit => (
+   266	                "edit",
+   267	                "Edit an existing UTF-8 text file by replacing literal text.",
+   268	                json!({
+   269	                    "file_path":field("Path to edit, resolved by the filesystem backend. Provide `file_path` before `old_string` and `new_string` in the arguments."),
+   270	                    "old_string":field("Literal text to replace."),
+   271	                    "new_string":field("Literal replacement text. Use an empty string to delete the match."),
+   272	                    "replace_all":{"type":"boolean", "description":"Replace all matches. Defaults to false; when false, old_string must appear exactly once."}
+   273	                }),
+   274	                vec!["file_path", "old_string", "new_string"],
+   275	            ),
+   276	        };
+   277	        canonical_tool_schema(
+   278	            name,
+   279	            description,
+   280	            json!({"type":"object","properties":properties,"required":required}),
+   281	        )
+   282	    }
+   283	
+   284	    fn output_schema(&self) -> Value {
+   285	        let (properties, required) = match self.operation {
+   286	            Operation::Read(_) => (
+   287	                json!({
+   288	                    "path":{"type":"string"}, "offset":{"type":"integer"}, "totalLines":{"type":"integer"},
+   289	                    "lines":{"type":"array", "items": {"type":"object","additionalProperties":false,
+   290	                        "required":["number","text"],"properties":{"number":{"type":"integer"},"text":{"type":"string"}}}}
+   291	                }),
+   292	                vec!["path", "offset", "totalLines", "lines"],
+   293	            ),
+   294	            Operation::Write => (
+   295	                json!({
+   296	                    "path":{"type":"string"}, "operation":{"type":"string","enum":["create","update"]},
+   297	                    "before":{"oneOf":[{"type":"string"},{"type":"null"}]}, "after":{"type":"string"},
+   298	                }),
+   299	                vec!["path", "operation", "before", "after"],
+   300	            ),
+   301	            Operation::Edit => (
+   302	                json!({"path":{"type":"string"},"before":{"type":"string"},"after":{"type":"string"}}),
+   303	                vec!["path", "before", "after"],
+   304	            ),
+   305	        };
+   306	        json!({"type":"object","additionalProperties":false,"properties":properties,"required":required})
+   307	    }
+   308	
+   309	    async fn execute(&self, input: Value, context: &ToolContext) -> Result<Value, ToolError> {
+   310	        let tool = self.clone();
+   311	        let context = context.clone();
+   312	        tokio::task::spawn_blocking(move || tool.run(input, &context))
+   313	            .await
+   314	            .map_err(|error| ToolError::new("FsError", "FS_IO_ERROR", error.to_string()))?
+   315	    }
+   316	}
+
+===== rust/crates/fs/tool-fs/src/units/u107a/mod.rs:390-400 — executor/diff/text modules exist but are separate
+   390	pub mod diff;
+   391	pub mod executor;
+   392	pub mod image;
+   393	pub mod patch;
+   394	pub mod text;
+   395	
+   396	pub use diff::*;
+   397	pub use executor::*;
+   398	pub use image::*;
+   399	pub use patch::*;
+   400	pub use text::*;
+
+===== rust/crates/fs/tool-fs/src/units/u107a/window.rs:13-137 — production bounded read window drops byte-cap bit and uses lossy UTF-16
+    13	#[derive(Deserialize, Serialize)]
+    14	#[serde(rename_all = "camelCase")]
+    15	pub struct ReadResult {
+    16	    pub path: String,
+    17	    pub offset: usize,
+    18	    pub lines: Vec<Line>,
+    19	    pub total_lines: usize,
+    20	}
+    21	
+    22	#[derive(Deserialize, Serialize)]
+    23	pub struct Line {
+    24	    pub number: usize,
+    25	    pub text: String,
+    26	}
+    27	
+    28	pub fn build(
+    29	    bytes: &[u8],
+    30	    target: &FsTarget,
+    31	    offset: usize,
+    32	    limit: usize,
+    33	    caps: ReadCaps,
+    34	    context: &ToolContext,
+    35	) -> Result<ReadResult, ToolError> {
+    36	    let not_text = |detail| FsError::at(FsErrorCode::NotText, "read", &target.display_path, detail);
+    37	    if bytes[..bytes.len().min(8192)].contains(&0) {
+    38	        return Err(not_text("binary file").into());
+    39	    }
+    40	    let text = std::str::from_utf8(bytes).map_err(|_| not_text("invalid UTF-8 text"))?;
+    41	    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    42	    let mut lines = Vec::new();
+    43	    let mut total_lines = 0;
+    44	    let mut remaining = caps.max_bytes;
+    45	    let mut capped = false;
+    46	    for raw in text.split_terminator('\n') {
+    47	        context.check_cancelled()?;
+    48	        total_lines += 1;
+    49	        if total_lines < offset || lines.len() >= limit || capped {
+    50	            continue;
+    51	        }
+    52	        let raw = raw.strip_suffix('\r').unwrap_or(raw);
+    53	        let mut utf16 = raw.encode_utf16();
+    54	        let kept = utf16
+    55	            .by_ref()
+    56	            .take(caps.max_line_length)
+    57	            .collect::<Vec<_>>();
+    58	        let text = if utf16.next().is_some() {
+    59	            format!(
+    60	                "{}... (line truncated to {} chars)",
+    61	                String::from_utf16_lossy(&kept),
+    62	                caps.max_line_length
+    63	            )
+    64	        } else {
+    65	            raw.to_owned()
+    66	        };
+    67	        let length = text.len().saturating_add(usize::from(!lines.is_empty()));
+    68	        if length > remaining {
+    69	            capped = true;
+    70	            continue;
+    71	        }
+    72	        remaining -= length;
+    73	        lines.push(Line {
+    74	            number: total_lines,
+    75	            text,
+    76	        });
+    77	    }
+    78	    if offset > total_lines && !(offset == 1 && total_lines == 0) {
+    79	        return Err(FsError::new(
+    80	            FsErrorCode::NotFound,
+    81	            format!(
+    82	                "offset {offset} is out of range for \"{}\" ({total_lines} lines)",
+    83	                target.display_path.display()
+    84	            ),
+    85	        )
+    86	        .into());
+    87	    }
+    88	    Ok(ReadResult {
+    89	        path: super::display_path(&target.key),
+    90	        offset,
+    91	        lines,
+    92	        total_lines,
+    93	    })
+    94	}
+    95	
+    96	impl ReadResult {
+    97	    pub fn render(&self, limit: usize) -> String {
+    98	        use std::fmt::Write;
+    99	        let end = self
+   100	            .lines
+   101	            .last()
+   102	            .map_or(self.offset.saturating_sub(1), |line| line.number);
+   103	        let mut body = String::new();
+   104	        for line in &self.lines {
+   105	            writeln!(body, "{}: {}", line.number, line.text).unwrap();
+   106	        }
+   107	        if !body.is_empty() {
+   108	            body.push('\n');
+   109	        }
+   110	        if end < self.total_lines {
+   111	            if self.lines.len() < limit {
+   112	                write!(
+   113	                    body,
+   114	                    "(Output capped. Showing lines {}-{end}. Use offset={} to continue.)",
+   115	                    self.offset,
+   116	                    end + 1
+   117	                )
+   118	                .unwrap();
+   119	            } else {
+   120	                write!(
+   121	                    body,
+   122	                    "(Showing lines {}-{end} of {}. Use offset={} to continue.)",
+   123	                    self.offset,
+   124	                    self.total_lines,
+   125	                    end + 1
+   126	                )
+   127	                .unwrap();
+   128	            }
+   129	        } else {
+   130	            write!(body, "(End of file - total {} lines)", self.total_lines).unwrap();
+   131	        }
+   132	        format!(
+   133	            "<path>{}</path>\n<type>file</type>\n<content>\n{body}\n</content>",
+   134	            self.path
+   135	        )
+   136	    }
+   137	}
+
+===== rust/crates/fs/tool-fs/src/units/u107a/text.rs:35-76 — unused newer UTF-16 helper semantics
+    35	fn utf16_len(text: &str) -> usize {
+    36	    text.encode_utf16().count()
+    37	}
+    38	
+    39	/// JavaScript `substring(0, units)` over UTF-16 code units. Rust strings cannot
+    40	/// contain the lone surrogates JavaScript can produce when cutting inside an
+    41	/// astral pair; the native representation keeps the whole scalar in that case.
+    42	fn utf16_prefix(text: &str, units: usize) -> String {
+    43	    let mut used = 0;
+    44	    let mut end = 0;
+    45	    for (index, ch) in text.char_indices() {
+    46	        let width = ch.len_utf16();
+    47	        if used + width > units {
+    48	            if end == 0 {
+    49	                end = index + ch.len_utf8();
+    50	            }
+    51	            break;
+    52	        }
+    53	        used += width;
+    54	        end = index + ch.len_utf8();
+    55	        if used == units {
+    56	            break;
+    57	        }
+    58	    }
+    59	    if units >= utf16_len(text) {
+    60	        text.to_owned()
+    61	    } else {
+    62	        text[..end].to_owned()
+    63	    }
+    64	}
+    65	
+    66	fn truncate_line(line: &str, max_line_length: usize) -> String {
+    67	    if utf16_len(line) > max_line_length {
+    68	        format!(
+    69	            "{}... (line truncated to {} chars)",
+    70	            utf16_prefix(line, max_line_length),
+    71	            max_line_length
+    72	        )
+    73	    } else {
+    74	        line.to_owned()
+    75	    }
+    76	}
+
+===== rust/crates/fs/tool-fs/src/units/u107a/text.rs:243-283 — oracle-shaped output footer helper
+   243	/// Format one OpenCode-style line-numbered read envelope exactly as the model
+   244	/// receives it, including continuation footers.
+   245	pub fn format_read_output(display_path: &str, outcome: &FileReadOutcome) -> String {
+   246	    let end_line = outcome
+   247	        .lines
+   248	        .last()
+   249	        .map_or(outcome.offset.saturating_sub(1), |line| line.number);
+   250	    let footer = if outcome.truncated_by_bytes {
+   251	        format!(
+   252	            "(Output capped. Showing lines {}-{}. Use offset={} to continue.)",
+   253	            outcome.offset,
+   254	            end_line,
+   255	            end_line + 1
+   256	        )
+   257	    } else if end_line < outcome.total_lines {
+   258	        format!(
+   259	            "(Showing lines {}-{} of {}. Use offset={} to continue.)",
+   260	            outcome.offset,
+   261	            end_line,
+   262	            outcome.total_lines,
+   263	            end_line + 1
+   264	        )
+   265	    } else {
+   266	        format!("(End of file - total {} lines)", outcome.total_lines)
+   267	    };
+   268	    let body = if outcome.lines.is_empty() {
+   269	        footer
+   270	    } else {
+   271	        format!(
+   272	            "{}\n\n{}",
+   273	            outcome
+   274	                .lines
+   275	                .iter()
+   276	                .map(|line| format!("{}: {}", line.number, line.text))
+   277	                .collect::<Vec<_>>()
+   278	                .join("\n"),
+   279	            footer
+   280	        )
+   281	    };
+   282	    format!("<path>{display_path}</path>\n<type>file</type>\n<content>\n{body}\n</content>")
+   283	}
+
+===== rust/crates/fs/tool-fs/src/units/u107a/executor.rs:95-220 — unused richer executor computes metadata/diffs but is not wired
+    95	/// Read one regular UTF-8 file through the provider and render the bounded
+    96	/// model-facing window. The provider performs binary/UTF-8 validation.
+    97	pub fn read_file(
+    98	    fs: &dyn FileSystem,
+    99	    requested_path: &Path,
+   100	    offset: usize,
+   101	    limit: usize,
+   102	    caps: ReadToolCaps,
+   103	) -> FsResult<ReadToolResult> {
+   104	    let target = fs.resolve(requested_path)?;
+   105	    let Some(info) = fs.stat(&target)? else {
+   106	        return Err(FsError::at(
+   107	            FsErrorCode::NotFound,
+   108	            "read",
+   109	            &target.display_path,
+   110	            "not found",
+   111	        ));
+   112	    };
+   113	    if info.kind != EntryKind::File {
+   114	        return Err(FsError::at(
+   115	            FsErrorCode::NotRegularFile,
+   116	            "read",
+   117	            &target.display_path,
+   118	            "not a regular file",
+   119	        ));
+   120	    }
+   121	    let text = fs.read_text(&target)?;
+   122	    let normalized = dsh_fs_fs::normalize_line_endings(&text);
+   123	    let window: WindowResult = build_window(
+   124	        [normalized.as_str()],
+   125	        ReadWindow {
+   126	            offset,
+   127	            limit: limit.min(caps.limit),
+   128	            max_line_length: caps.max_line_length,
+   129	            max_bytes: caps.max_bytes,
+   130	        },
+   131	        &target.display_path.display().to_string(),
+   132	    )?;
+   133	    let display = target.display_path.display().to_string();
+   134	    let outcome = FileReadOutcome {
+   135	        offset,
+   136	        lines: window.lines.clone(),
+   137	        total_lines: window.total_lines,
+   138	        truncated_by_bytes: window.truncated_by_bytes,
+   139	    };
+   140	    let path = target.key.display().to_string();
+   141	    Ok(ReadToolResult {
+   142	        value: ReadToolValue {
+   143	            path: path.clone(),
+   144	            offset,
+   145	            lines: window.lines.clone(),
+   146	            total_lines: window.total_lines,
+   147	            truncated_by_bytes: window.truncated_by_bytes,
+   148	        },
+   149	        text: format_read_output(&display, &outcome),
+   150	        meta: super::text::FsReadMeta {
+   151	            path,
+   152	            offset,
+   153	            lines: window.lines,
+   154	            total_lines: window.total_lines,
+   155	            lang: language_hint_for_path(&display).map(str::to_owned),
+   156	        },
+   157	    })
+   158	}
+   159	
+   160	#[derive(Debug, Clone, PartialEq, Eq)]
+   161	pub struct MutationToolResult {
+   162	    pub path: String,
+   163	    pub operation: Option<String>,
+   164	    pub before: Option<String>,
+   165	    pub after: String,
+   166	    pub text: String,
+   167	    pub diffs: Vec<FileDiff>,
+   168	}
+   169	
+   170	pub fn write_file(
+   171	    fs: &dyn FileSystem,
+   172	    requested_path: &Path,
+   173	    content: &str,
+   174	    intent: Option<WriteIntent<'_>>,
+   175	) -> FsResult<MutationToolResult> {
+   176	    let target = fs.resolve(requested_path)?;
+   177	    let outcome = fs.write_text(&target, content, intent)?;
+   178	    let path = target.key.display().to_string();
+   179	    let operation = if outcome.created { "create" } else { "update" }.to_owned();
+   180	    let diffs = outcome.before.as_ref().map_or(Vec::new(), |before| {
+   181	        compute_hunk_diffs(&path, before, &outcome.after)
+   182	    });
+   183	    Ok(MutationToolResult {
+   184	        path: path.clone(),
+   185	        operation: Some(operation),
+   186	        before: outcome.before,
+   187	        after: outcome.after.clone(),
+   188	        text: format_write_output(&target.display_path.display().to_string(), outcome.created),
+   189	        diffs,
+   190	    })
+   191	}
+   192	
+   193	pub fn edit_file(
+   194	    fs: &dyn FileSystem,
+   195	    requested_path: &Path,
+   196	    old_string: &str,
+   197	    new_string: &str,
+   198	    replace_all: bool,
+   199	    expected: Option<&FsVersion>,
+   200	) -> FsResult<MutationToolResult> {
+   201	    let target = fs.resolve(requested_path)?;
+   202	    let outcome = fs.edit_text(
+   203	        &target,
+   204	        EditRequest {
+   205	            old: old_string,
+   206	            new: new_string,
+   207	            replace_all,
+   208	        },
+   209	        expected,
+   210	    )?;
+   211	    let path = target.key.display().to_string();
+   212	    Ok(MutationToolResult {
+   213	        path: path.clone(),
+   214	        operation: None,
+   215	        before: Some(outcome.before.clone()),
+   216	        after: outcome.after.clone(),
+   217	        text: format_edit_output(&target.display_path.display().to_string(), replace_all),
+   218	        diffs: compute_hunk_diffs(&path, &outcome.before, &outcome.after),
+   219	    })
+   220	}
+
+===== rust/crates/fs/fs-local/src/local.rs:13-30 — per-provider mutex field
+    13	/// Unconfined host filesystem access. Mutations through one provider serialize;
+    14	/// version checks do not exclude changes by other processes.
+    15	pub struct LocalFileSystem {
+    16	    cwd: PathBuf,
+    17	    diff_basis_limit: usize,
+    18	    mutations: Mutex<()>,
+    19	}
+    20	
+    21	impl LocalFileSystem {
+    22	    pub fn new(cwd: &Path, diff_basis_limit: usize) -> FsResult<Self> {
+    23	        let cwd =
+    24	            std::path::absolute(cwd).map_err(|error| FsError::from_io("resolve", cwd, error))?;
+    25	        Ok(Self {
+    26	            cwd,
+    27	            diff_basis_limit,
+    28	            mutations: Mutex::new(()),
+    29	        })
+    30	    }
+
+===== rust/crates/fs/fs-local/src/local.rs:156-248 — mutation lock and read_bytes cap implementation
+   156	    fn read_bytes(&self, target: &FsTarget, max_bytes: u64) -> FsResult<Vec<u8>> {
+   157	        read(target, "read", Some(max_bytes))
+   158	    }
+   159	
+   160	    fn write_text(
+   161	        &self,
+   162	        target: &FsTarget,
+   163	        text: &str,
+   164	        intent: Option<WriteIntent<'_>>,
+   165	    ) -> FsResult<WriteOutcome> {
+   166	        let _guard = self.lock_mutations()?;
+   167	        let metadata = probe(fs::metadata(&target.key), "write", &target.display_path)?;
+   168	        if metadata
+   169	            .as_ref()
+   170	            .is_some_and(|metadata| !metadata.is_file())
+   171	        {
+   172	            return Err(not_regular(target, "write"));
+   173	        }
+   174	        let intent = match intent {
+   175	            Some(WriteIntent::ReplaceIfVersion(expected)) => {
+   176	                let current = metadata
+   177	                    .as_ref()
+   178	                    .ok_or_else(|| stale(target, "write", "file no longer exists"))?;
+   179	                if &version(current) != expected {
+   180	                    return Err(stale(target, "write", "file changed since it was read"));
+   181	                }
+   182	                Some(WriteIntent::ReplaceIfVersion(expected))
+   183	            }
+   184	            Some(WriteIntent::CreateIfAbsent) if metadata.is_some() => {
+   185	                return Err(not_observed(target));
+   186	            }
+   187	            intent => intent,
+   188	        };
+   189	        let before = if metadata.is_some() && text.len() < self.diff_basis_limit {
+   190	            self.read_bytes(target, (self.diff_basis_limit - 1) as u64)
+   191	                .ok()
+   192	                .and_then(|raw| decode(target, "read", raw, usize::MAX).ok())
+   193	                .map(|text| normalize_line_endings(&text))
+   194	        } else {
+   195	            None
+   196	        };
+   197	        let version = publish(target, text, metadata.as_ref(), intent, "write")?;
+   198	        Ok(WriteOutcome {
+   199	            created: metadata.is_none(),
+   200	            version,
+   201	            before,
+   202	            after: normalize_line_endings(text),
+   203	        })
+   204	    }
+   205	
+   206	    fn edit_text(
+   207	        &self,
+   208	        target: &FsTarget,
+   209	        request: EditRequest<'_>,
+   210	        expected: Option<&FsVersion>,
+   211	    ) -> FsResult<EditOutcome> {
+   212	        let _guard = self.lock_mutations()?;
+   213	        let metadata = probe(fs::metadata(&target.key), "edit", &target.display_path)?
+   214	            .ok_or_else(|| stale(target, "edit", "file changed since it was read"))?;
+   215	        if !metadata.is_file() {
+   216	            return Err(not_regular(target, "edit"));
+   217	        }
+   218	        let current = version(&metadata);
+   219	        if expected.is_some_and(|expected| expected != &current) {
+   220	            return Err(stale(target, "edit", "file changed since it was read"));
+   221	        }
+   222	        let original = decode(target, "edit", read(target, "edit", None)?, usize::MAX)?;
+   223	        let before = normalize_line_endings(&original);
+   224	        let after = apply_literal_edit(&before, request, &target.display_path)?;
+   225	        let sample_end = original
+   226	            .char_indices()
+   227	            .nth(4096)
+   228	            .map_or(original.len(), |(index, _)| index);
+   229	        let sample = &original[..sample_end];
+   230	        let crlf = sample.matches("\r\n").count();
+   231	        let storage = if crlf > sample.matches('\n').count() - crlf {
+   232	            std::borrow::Cow::Owned(after.replace('\n', "\r\n"))
+   233	        } else {
+   234	            std::borrow::Cow::Borrowed(after.as_str())
+   235	        };
+   236	        let version = publish(
+   237	            target,
+   238	            &storage,
+   239	            Some(&metadata),
+   240	            Some(WriteIntent::ReplaceIfVersion(&current)),
+   241	            "edit",
+   242	        )?;
+   243	        Ok(EditOutcome {
+   244	            version,
+   245	            before,
+   246	            after,
+   247	        })
+   248	    }
+
+===== rust/crates/fs/fs-local/src/local.rs:358-394 — read cap hard failure
+   358	fn read(target: &FsTarget, verb: &str, limit: Option<u64>) -> FsResult<Vec<u8>> {
+   359	    let from_io = |error| FsError::from_io(verb, &target.display_path, error);
+   360	    let preflight = fs::metadata(&target.key).map_err(from_io)?;
+   361	    if !preflight.is_file() {
+   362	        return Err(not_regular(target, verb));
+   363	    }
+   364	    let mut file = open_read(&target.key).map_err(from_io)?;
+   365	    let metadata = file.metadata().map_err(from_io)?;
+   366	    if !metadata.is_file() {
+   367	        return Err(not_regular(target, verb));
+   368	    }
+   369	    let mut result = Vec::new();
+   370	    if let Some(max) = limit {
+   371	        if metadata.len() > max {
+   372	            return Err(FsError::at(
+   373	                FsErrorCode::TooLarge,
+   374	                verb,
+   375	                &target.display_path,
+   376	                &format!("{} bytes exceeds the {max}-byte limit", metadata.len()),
+   377	            ));
+   378	        }
+   379	        file.take(max.saturating_add(1))
+   380	            .read_to_end(&mut result)
+   381	            .map_err(from_io)?;
+   382	        if result.len() as u64 > max {
+   383	            return Err(FsError::at(
+   384	                FsErrorCode::TooLarge,
+   385	                verb,
+   386	                &target.display_path,
+   387	                &format!("content exceeds the {max}-byte limit"),
+   388	            ));
+   389	        }
+   390	    } else {
+   391	        file.read_to_end(&mut result).map_err(from_io)?;
+   392	    }
+   393	    Ok(result)
+   394	}
+
+===== rust/crates/fs/fs-observation-policy/src/units/u112a/mod.rs:12-54 — session observation object semantics
+    12	/// Owned by one live session and dropped with that session.
+    13	#[derive(Default)]
+    14	pub struct Observations(Mutex<HashMap<PathBuf, Option<FsVersion>>>);
+    15	
+    16	impl Observations {
+    17	    pub fn observe(&self, target: &FsTarget, version: Option<FsVersion>) {
+    18	        self.0.lock().unwrap().insert(target.key.clone(), version);
+    19	    }
+    20	
+    21	    pub fn write_intent(&self, target: &FsTarget) -> WriteGuard {
+    22	        match self.0.lock().unwrap().get(&target.key) {
+    23	            Some(Some(version)) => WriteGuard::ReplaceIfVersion(version.clone()),
+    24	            _ => WriteGuard::CreateIfAbsent,
+    25	        }
+    26	    }
+    27	
+    28	    pub fn edit_intent(&self, target: &FsTarget) -> FsResult<FsVersion> {
+    29	        self.require_present(target, "edit")
+    30	    }
+    31	
+    32	    pub fn delete_intent(&self, target: &FsTarget) -> FsResult<FsVersion> {
+    33	        self.require_present(target, "delete")
+    34	    }
+    35	
+    36	    fn require_present(&self, target: &FsTarget, verb: &str) -> FsResult<FsVersion> {
+    37	        match self.0.lock().unwrap().get(&target.key) {
+    38	            Some(Some(version)) => Ok(version.clone()),
+    39	            Some(None) => Err(FsError::at(
+    40	                FsErrorCode::NotFound,
+    41	                verb,
+    42	                &target.display_path,
+    43	                "not found",
+    44	            )),
+    45	            None => Err(FsError::new(
+    46	                FsErrorCode::NotObserved,
+    47	                format!(
+    48	                    "{verb} requires reading \"{}\" first",
+    49	                    target.display_path.display()
+    50	                ),
+    51	            )),
+    52	        }
+    53	    }
+    54	}
+
+===== rust/crates/fs/fs-sandbox/src/units/u113a/mod.rs:1-83 — sandbox provider exists but production backend does not use it
+     1	use dsh_fs_fs::{
+     2	    DirEntry, EditOutcome, EditRequest, FileSystem, FsError, FsErrorCode, FsInfo, FsResult,
+     3	    FsTarget, FsVersion, WriteIntent, WriteOutcome,
+     4	};
+     5	use dsh_sandbox_sandbox::units::u110b::{Policy, SandboxMode};
+     6	use std::path::Path;
+     7	use std::sync::Arc;
+     8	
+     9	pub struct SandboxedFileSystem {
+    10	    pub provider: Arc<dyn FileSystem>,
+    11	    pub policy: Policy,
+    12	}
+    13	
+    14	impl SandboxedFileSystem {
+    15	    fn checked_target(&self, target: &FsTarget) -> FsResult<FsTarget> {
+    16	        let denied = || {
+    17	            FsError::at(
+    18	                FsErrorCode::SandboxDenied,
+    19	                "write",
+    20	                &target.display_path,
+    21	                &format!(
+    22	                    "file access denied under {} mode",
+    23	                    self.policy.mode.as_str()
+    24	                ),
+    25	            )
+    26	        };
+    27	        match self.policy.mode {
+    28	            SandboxMode::DangerFullAccess => Ok(target.clone()),
+    29	            SandboxMode::ReadOnly => Err(denied()),
+    30	            SandboxMode::WorkspaceWrite => {
+    31	                let fresh = self.provider.resolve(&target.display_path)?;
+    32	                let roots = self
+    33	                    .policy
+    34	                    .writable_roots()
+    35	                    .map_err(|error| FsError::new(FsErrorCode::SandboxDenied, error.to_string()))?;
+    36	                if roots.iter().any(|root| fresh.key.starts_with(root)) {
+    37	                    Ok(fresh)
+    38	                } else {
+    39	                    Err(denied())
+    40	                }
+    41	            }
+    42	        }
+    43	    }
+    44	}
+    45	
+    46	impl FileSystem for SandboxedFileSystem {
+    47	    fn resolve(&self, path: &Path) -> FsResult<FsTarget> {
+    48	        self.provider.resolve(path)
+    49	    }
+    50	    fn stat(&self, target: &FsTarget) -> FsResult<Option<FsInfo>> {
+    51	        self.provider.stat(target)
+    52	    }
+    53	    fn lstat(&self, path: &Path) -> FsResult<Option<FsInfo>> {
+    54	        self.provider.lstat(path)
+    55	    }
+    56	    fn list_dir(&self, target: &FsTarget) -> FsResult<Vec<DirEntry>> {
+    57	        self.provider.list_dir(target)
+    58	    }
+    59	    fn read_text(&self, target: &FsTarget) -> FsResult<String> {
+    60	        self.provider.read_text(target)
+    61	    }
+    62	    fn read_bytes(&self, target: &FsTarget, max_bytes: u64) -> FsResult<Vec<u8>> {
+    63	        self.provider.read_bytes(target, max_bytes)
+    64	    }
+    65	    fn write_text(
+    66	        &self,
+    67	        target: &FsTarget,
+    68	        text: &str,
+    69	        intent: Option<WriteIntent<'_>>,
+    70	    ) -> FsResult<WriteOutcome> {
+    71	        self.provider
+    72	            .write_text(&self.checked_target(target)?, text, intent)
+    73	    }
+    74	    fn edit_text(
+    75	        &self,
+    76	        target: &FsTarget,
+    77	        request: EditRequest<'_>,
+    78	        expected: Option<&FsVersion>,
+    79	    ) -> FsResult<EditOutcome> {
+    80	        self.provider
+    81	            .edit_text(&self.checked_target(target)?, request, expected)
+    82	    }
+    83	}
+
+===== rust/crates/client/ui-tool/src/units/u127a/cards.rs:153-249 — GPUI diff/read derivation
+   153	fn applied_diffs(meta: Option<&Value>) -> Option<AppliedDiffs> {
+   154	    let record = meta?.as_object()?;
+   155	    let diffs = record.get("diffs")?;
+   156	    let array = diffs.as_array()?;
+   157	    if array.is_empty() {
+   158	        return Some(AppliedDiffs::Empty);
+   159	    }
+   160	    narrow_diffs(diffs).map(AppliedDiffs::Diffs)
+   161	}
+   162	
+   163	/// Derive running or applied file-mutation diffs.
+   164	pub fn diff_card_model(block: &ToolCallBlock) -> Option<DiffCardModel> {
+   165	    if block.parent_call_id().is_some() {
+   166	        return None;
+   167	    }
+   168	    let intended = intended_diff(block);
+   169	    if intended.is_none() {
+   170	        let result = block.result()?;
+   171	        if result.is_error {
+   172	            return None;
+   173	        }
+   174	        return match applied_diffs(result.meta.as_ref()) {
+   175	            Some(AppliedDiffs::Diffs(diffs)) => Some(DiffCardModel {
+   176	                card: DiffCardProps { diffs },
+   177	            }),
+   178	            _ => None,
+   179	        };
+   180	    }
+   181	    let intended = intended?;
+   182	    if !block.is_result() {
+   183	        return Some(DiffCardModel {
+   184	            card: DiffCardProps {
+   185	                diffs: vec![intended.diff],
+   186	            },
+   187	        });
+   188	    }
+   189	    if intended.tool == "str_replace_editor" {
+   190	        return None;
+   191	    }
+   192	    let result = block.result()?;
+   193	    if result.is_error {
+   194	        return None;
+   195	    }
+   196	    match applied_diffs(result.meta.as_ref()) {
+   197	        None | Some(AppliedDiffs::Empty) => {
+   198	            if intended.tool == "write" {
+   199	                Some(DiffCardModel {
+   200	                    card: DiffCardProps {
+   201	                        diffs: vec![intended.diff],
+   202	                    },
+   203	                })
+   204	            } else {
+   205	                None
+   206	            }
+   207	        }
+   208	        Some(AppliedDiffs::Diffs(diffs)) => {
+   209	            let recorded = recorded_absolute_path(result.meta.as_ref(), "path");
+   210	            Some(DiffCardModel {
+   211	                card: DiffCardProps {
+   212	                    diffs: diffs
+   213	                        .into_iter()
+   214	                        .map(|mut diff| {
+   215	                            if Some(&diff.path) == recorded.as_ref() {
+   216	                                diff.path = intended.diff.path.clone();
+   217	                            }
+   218	                            diff
+   219	                        })
+   220	                        .collect(),
+   221	                },
+   222	            })
+   223	        }
+   224	    }
+   225	}
+   226	
+   227	/// One numbered line retained by the read primitive.
+   228	#[derive(Clone, Debug, PartialEq, Eq)]
+   229	pub struct ReadBlockLine {
+   230	    pub number: usize,
+   231	    pub text: String,
+   232	}
+   233	
+   234	/// Read-card props owned by this derivation.
+   235	#[derive(Clone, Debug, PartialEq, Eq)]
+   236	pub struct ReadCardModel {
+   237	    pub label: String,
+   238	    pub lines: Vec<ReadBlockLine>,
+   239	    pub total_lines: usize,
+   240	    pub lang: Option<String>,
+   241	}
+   242	
+   243	struct ReadMeta {
+   244	    path: String,
+   245	    offset: usize,
+   246	    lines: Vec<ReadBlockLine>,
+   247	    total_lines: usize,
+   248	    lang: Option<String>,
+   249	}
+
+===== rust/crates/client/ui-tool/src/units/u127a/cards.rs:276-343 — GPUI read meta/card derivation
+   276	fn read_meta(meta: Option<&Value>) -> Option<ReadMeta> {
+   277	    let record = meta?.as_object()?;
+   278	    let path = record.get("path")?.as_str()?.to_string();
+   279	    let offset = positive_integer(record.get("offset")?)?;
+   280	    let total_lines = record.get("totalLines")?.as_u64()? as usize;
+   281	    let lines_value = record.get("lines")?.as_array()?;
+   282	    let lang = match record.get("lang") {
+   283	        None => None,
+   284	        Some(value) => Some(value.as_str()?.to_string()),
+   285	    };
+   286	    let mut narrowed = Vec::new();
+   287	    let mut previous = offset - 1;
+   288	    for line in lines_value {
+   289	        let object = line.as_object()?;
+   290	        let number = positive_integer(object.get("number")?)?;
+   291	        if number <= previous || number > total_lines {
+   292	            return None;
+   293	        }
+   294	        let text = object.get("text")?.as_str()?.to_string();
+   295	        previous = number;
+   296	        narrowed.push(ReadBlockLine { number, text });
+   297	    }
+   298	    Some(ReadMeta {
+   299	        path,
+   300	        offset,
+   301	        lines: narrowed,
+   302	        total_lines,
+   303	        lang,
+   304	    })
+   305	}
+   306	
+   307	/// The one-based line one `read` call was about, from its arguments.
+   308	pub fn read_call_line(block: &ToolCallBlock) -> Option<usize> {
+   309	    if !valid_read_call(block) {
+   310	        return None;
+   311	    }
+   312	    let (_, args) = parsed_tool_call(block)?;
+   313	    positive_integer(args.get("offset")?)
+   314	}
+   315	
+   316	/// Derive a settled root read card after validating persisted metadata.
+   317	pub fn read_card_model(
+   318	    block: &ToolCallBlock,
+   319	    session_cwd: Option<&str>,
+   320	    home: Option<&str>,
+   321	) -> Option<ReadCardModel> {
+   322	    if block.parent_call_id().is_some() {
+   323	        return None;
+   324	    }
+   325	    let result = block.result()?;
+   326	    if result.is_error || !valid_read_call(block) {
+   327	        return None;
+   328	    }
+   329	    let meta = read_meta(result.meta.as_ref())?;
+   330	    let text = single_result_text(result)?;
+   331	    let pattern =
+   332	        Regex::new(r"^<path>[^\n]*</path>\n<type>file</type>\n<content>\n([\s\S]*)\n</content>$")
+   333	            .ok()?;
+   334	    let body = pattern.captures(text)?.get(1)?.as_str();
+   335	    let _ = body;
+   336	    let _ = meta.offset;
+   337	    Some(ReadCardModel {
+   338	        label: display_workspace_path(&meta.path, session_cwd, home),
+   339	        lines: meta.lines,
+   340	        total_lines: meta.total_lines,
+   341	        lang: meta.lang,
+   342	    })
+   343	}
+

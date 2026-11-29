@@ -1,0 +1,41 @@
+cd /Users/devin/repos/deepseek-harness-gpui
+git show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs | grep -nE 'ChatChrome|following_tail|ChatReading|ScrollFollow|decide_content_scroll|render_chat|FOLLOW_THRESHOLD|returnToBottom|follow_tail'
+--- streaming renderer consumers in production source ---
+git grep -n 'StreamingMarkdownRenderer' 95f4830e7a686e3877023d3e25579d64674e42f2 -- 'rust/**/*.rs'
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:1058:pub struct StreamingMarkdownRenderer {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:1067:impl StreamingMarkdownRenderer {
+--- relevant file diffs fleet45 candidate -> fleet48 candidate ---
+git diff --name-status 94dca89161d346718661593dcac0d0b06be36273 95f4830e7a686e3877023d3e25579d64674e42f2 -- relevant paths
+--- main.rs relevant diff lines ---
+@@ -281,6 +281,13 @@ use dsh_client_ui_skill::units::u154c::locales::{SkillKey, message as skill_mess
+@@ -364,8 +371,8 @@ use settings_integrations::{
+@@ -4280,6 +4287,154 @@ struct RightTabDrag {
+@@ -4531,6 +4686,7 @@ struct HarnessShell {
+@@ -4539,6 +4695,8 @@ struct HarnessShell {
+@@ -6068,6 +6226,7 @@ impl HarnessShell {
+@@ -6076,6 +6235,8 @@ impl HarnessShell {
+@@ -6173,7 +6334,7 @@ impl HarnessShell {
+@@ -6406,13 +6567,52 @@ impl HarnessShell {
+@@ -9586,6 +9786,7 @@ impl HarnessShell {
+@@ -9609,6 +9810,7 @@ impl HarnessShell {
+@@ -9656,6 +9858,102 @@ impl HarnessShell {
+@@ -9761,31 +10059,6 @@ impl HarnessShell {
+@@ -10019,6 +10292,7 @@ impl HarnessShell {
+@@ -10328,6 +10602,7 @@ impl HarnessShell {
+@@ -10966,6 +11241,7 @@ impl HarnessShell {
+@@ -16419,6 +16695,7 @@ impl HarnessShell {
+@@ -16707,10 +16984,6 @@ impl HarnessShell {
+@@ -16750,12 +17023,6 @@ impl HarnessShell {
+@@ -16810,38 +17077,6 @@ impl HarnessShell {
+@@ -18446,41 +18681,12 @@ impl HarnessShell {
+@@ -18490,50 +18696,6 @@ impl HarnessShell {
+@@ -18577,12 +18739,6 @@ impl HarnessShell {
+@@ -18611,12 +18767,12 @@ impl HarnessShell {
+@@ -18631,7 +18787,7 @@ impl HarnessShell {
+@@ -20410,16 +20566,77 @@ impl HarnessShell {
+--- gpui dependency selection ---
+454:gpui = "0.2.2"
+8049:name = "gpui"
+8050-version = "0.2.2"
+8051-source = "registry+https://github.com/rust-lang/crates.io-index"
+8052-checksum = "979b45cfa6ec723b6f42330915a1b3769b930d02b2d505f9697f8ca602bee707"

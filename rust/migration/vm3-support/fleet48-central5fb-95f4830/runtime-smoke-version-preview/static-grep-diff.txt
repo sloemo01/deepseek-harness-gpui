@@ -1,0 +1,269 @@
+$ git diff --stat 94dca89161d346718661593dcac0d0b06be36273 95f4830e7a686e3877023d3e25579d64674e42f2 -- relevant files
+ rust/apps/dsh-gpui/src/main.rs | 535 +++++++++++++++++++++++++++++------------
+ 1 file changed, 376 insertions(+), 159 deletions(-)
+$ git diff --unified=4 ... relevant files
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+index 2029d100d..f64275145 100644
+--- a/rust/apps/dsh-gpui/src/main.rs
++++ b/rust/apps/dsh-gpui/src/main.rs
+@@ -280,8 +280,15 @@ use dsh_client_ui_sidebar_terminal::units::u168c::{
+ use dsh_client_ui_skill::units::u154c::locales::{SkillKey, message as skill_message};
+ use dsh_client_ui_skill::units::u154c::row::{
+     ResultBlock as SkillResultBlock, SkillCall, SkillRow, ToolError as SkillToolError,
+ };
++use dsh_client_ui_subagent::units::u156a::{
++    Activity as SubagentActivity, CatalogActions, CatalogRow as SubagentCatalogRow,
++    Catalogs as SubagentCatalogs, FormatStatus as SubagentFormatStatus,
++    ProjectionState as SubagentProjectionState, SessionOrigin as SubagentSessionOrigin,
++    SessionSummary as SubagentPanelSessionSummary, SubagentCatalogSnapshot, SubagentCopy,
++    SubagentMode, SubagentsSectionView, Summaries as SubagentSummaries,
++};
+ use dsh_client_ui_theme::units::u138a::{FontRole, ThemeRuntime, ThemeSettings, ThemeSnapshot};
+ use dsh_client_ui_theme::units::u138b::{
+     AppearanceRow as ThemeAppearanceRow, FontSettingsGroup,
+     shortcuts::{Gesture as FontSizeGesture, match_font_size_gesture},
+@@ -363,10 +370,10 @@ use settings_integrations::{
+     NativeSettingsUpdateRemote, remote_connection_call_raw, remote_connection_method_missing,
+ };
+ use terminal::TerminalPresentation;
+ use workspace_files::{
+-    BINARY_PREVIEW_BYTES, FileOperationKind, WorkspaceBackend, available_open_apps,
+-    open_target_path,
++    BINARY_PREVIEW_BYTES, FileOperationKind, WorkspaceBackend, WorkspaceFileWatch,
++    available_open_apps, open_target_path,
+ };
+ 
+ const MAX_RESIDENT_TURN_TAILS: usize = 256;
+ 
+@@ -4279,8 +4286,156 @@ struct RightTabDrag {
+     x: f32,
+     y: f32,
+ }
+ 
++fn native_subagent_mode(value: Option<&str>) -> SubagentMode {
++    match value {
++        Some("one-shot") => SubagentMode::OneShot,
++        Some("external") => SubagentMode::External,
++        Some("continuable") => SubagentMode::Continuable,
++        _ => SubagentMode::Unknown,
++    }
++}
++
++fn native_subagent_projection_state(state: api::ProjectionLoadState) -> SubagentProjectionState {
++    match state {
++        api::ProjectionLoadState::Idle => SubagentProjectionState::Idle,
++        api::ProjectionLoadState::Loading => SubagentProjectionState::Loading,
++        api::ProjectionLoadState::Ready => SubagentProjectionState::Ready,
++        api::ProjectionLoadState::MigrationRequired => SubagentProjectionState::MigrationRequired,
++        api::ProjectionLoadState::Error => SubagentProjectionState::Error,
++    }
++}
++
++fn native_subagent_catalogs_and_summaries(
++    list: &api::SessionListState,
++) -> (SubagentCatalogs, SubagentSummaries) {
++    let summaries: SubagentSummaries = list
++        .by_id
++        .iter()
++        .map(|(id, summary)| {
++            let projections = summary.projection_values.clone().unwrap_or_default();
++            let token_usage = projections
++                .get("tokenUsage")
++                .and_then(Value::as_object)
++                .map(|usage| dsh_client_ui_subagent::units::u156a::TokenUsage {
++                    uncached_input_tokens: usage
++                        .get("uncachedInputTokens")
++                        .and_then(Value::as_u64)
++                        .unwrap_or(0),
++                    output_tokens: usage
++                        .get("outputTokens")
++                        .and_then(Value::as_u64)
++                        .unwrap_or(0),
++                    cache_read_tokens: usage
++                        .get("cacheReadTokens")
++                        .and_then(Value::as_u64)
++                        .unwrap_or(0),
++                    cache_write_tokens: usage
++                        .get("cacheWriteTokens")
++                        .and_then(Value::as_u64)
++                        .unwrap_or(0),
++                });
++            let subagent_timing = projections
++                .get("subagentTiming")
++                .and_then(Value::as_object)
++                .map(
++                    |timing| dsh_client_ui_subagent::units::u156a::SubagentTiming {
++                        settled_ms: timing.get("settledMs").and_then(Value::as_i64).unwrap_or(0),
++                        active: timing.get("active").and_then(Value::as_object).and_then(
++                            |active| {
++                                Some(dsh_client_ui_subagent::units::u156a::ActiveTurnTiming {
++                                    since: active.get("since").and_then(Value::as_i64)?,
++                                    through: active.get("through").and_then(Value::as_i64)?,
++                                })
++                            },
++                        ),
++                        last_turn_completed: timing
++                            .get("lastTurnCompleted")
++                            .and_then(Value::as_bool),
++                    },
++                );
++            (
++                id.as_str().to_owned(),
++                SubagentPanelSessionSummary {
++                    id: id.as_str().to_owned(),
++                    title: summary.title.clone(),
++                    updated_at: summary.updated_at,
++                    running: summary.running,
++                    format_status: summary.format_status.map(|status| match status {
++                        api::SessionFormatStatus::Current => SubagentFormatStatus::Current,
++                        api::SessionFormatStatus::MigrationRequired => {
++                            SubagentFormatStatus::MigrationRequired
++                        }
++                    }),
++                    parent_id: summary.parent_id.as_ref().map(|id| id.as_str().to_owned()),
++                    origin: summary.origin.map(|_| SubagentSessionOrigin::Subagent),
++                    projection_values: dsh_client_ui_subagent::units::u156a::SummaryProjections {
++                        token_usage,
++                        subagent_timing,
++                    },
++                },
++            )
++        })
++        .collect();
++    let catalogs: SubagentCatalogs = list
++        .projections_by_session
++        .iter()
++        .map(|(parent, projection)| {
++            let entries = projection
++                .values
++                .get("subagentCatalog")
++                .and_then(Value::as_array)
++                .map(|rows| {
++                    rows.iter()
++                        .filter_map(|row| {
++                            let object = row.as_object()?;
++                            let id = object.get("id").and_then(Value::as_str)?.to_owned();
++                            let activity =
++                                if summaries.get(&id).is_some_and(|summary| summary.running) {
++                                    SubagentActivity::Running
++                                } else {
++                                    SubagentActivity::Inactive
++                                };
++                            Some(SubagentCatalogRow {
++                                id,
++                                created_at: object
++                                    .get("createdAt")
++                                    .and_then(Value::as_i64)
++                                    .unwrap_or(0),
++                                mode: native_subagent_mode(
++                                    object.get("mode").and_then(Value::as_str),
++                                ),
++                                label: object
++                                    .get("label")
++                                    .and_then(Value::as_str)
++                                    .map(str::to_owned),
++                                name: object
++                                    .get("name")
++                                    .and_then(Value::as_str)
++                                    .map(str::to_owned),
++                                activity,
++                            })
++                        })
++                        .collect()
++                })
++                .unwrap_or_default();
++            (
++                parent.as_str().to_owned(),
++                SubagentCatalogSnapshot {
++                    state: native_subagent_projection_state(projection.state),
++                    error: projection
++                        .error
++                        .as_ref()
++                        .map(|error| format!("{}: {}", error.code, error.message)),
++                    entries,
++                },
++            )
++        })
++        .collect();
++    (catalogs, summaries)
++}
++
+ struct HarnessShell {
+     sidebar_open: bool,
+     sidebar_state: SidebarState,
+     sidebar_panels: Vec<SidebarPanelMetadata>,
+@@ -4530,16 +4685,19 @@ struct HarnessShell {
+     central_engine: CentralConversationEngine,
+     workflow_panels: HashMap<String, Entity<WorkflowRunPanel>>,
+     session_id: SessionId,
+     pending_navigations: Rc<RefCell<Vec<SubagentAddress>>>,
++    session_panel_subagents: Option<(String, Entity<SubagentsSectionView>)>,
+     files_open: bool,
+     files_navigator: Entity<FilesNavigatorView>,
+     document_preview: Entity<DocumentPreview>,
+     open_target: Entity<OpenTargetButton>,
+     session_open_path_cell: Rc<RefCell<Option<String>>>,
+     open_toast: Entity<OpenInAppToast>,
+     open_toast_source: Rc<OpenInAppToastSource>,
+     workspace: Option<Arc<WorkspaceBackend>>,
++    workspace_watch: Option<WorkspaceFileWatch>,
++    workspace_watch_generation: u64,
+     manual_workspace: Result<Arc<WorkspaceBackend>, String>,
+     file_workspace_key: Option<String>,
+     file_workspace_generation: u64,
+     workspace_error: Option<String>,
+@@ -6067,16 +6225,19 @@ impl HarnessShell {
+             central_engine,
+             workflow_panels: HashMap::new(),
+             session_id: SessionId("local".to_owned()),
+             pending_navigations: Rc::new(RefCell::new(Vec::new())),
++            session_panel_subagents: None,
+             files_open: false,
+             files_navigator,
+             document_preview,
+             open_target,
+             session_open_path_cell,
+             open_toast,
+             open_toast_source,
+             manual_workspace,
++            workspace_watch: None,
++            workspace_watch_generation: 0,
+             file_workspace_key: Some(MANUAL_FILE_WORKSPACE_KEY.to_owned()),
+             file_workspace_generation: 0,
+             workspace,
+             workspace_error,
+@@ -6172,9 +6333,9 @@ impl HarnessShell {
+         })
+         .detach();
+         this.refresh_workspace(cx);
+         this.load_open_apps(cx);
+-        this.start_workspace_polling(cx);
++        this.sync_workspace_watch(cx);
+         this.start_host_listener(host_rx, cx);
+         this.start_running_clock(cx);
+         this.start_account_stream(cx);
+         this.host_bridge
+@@ -6405,15 +6566,54 @@ impl HarnessShell {
+             || retained_text.saturating_add(new_text) > 2 * 1024 * 1024
+         {
+             return;
+         }
+-        self.settings_values.insert(ns, value.clone());
++        self.settings_values.insert(ns.clone(), value.clone());
+         self.sync_stop_sequence_interval();
+         self.plugin_manager_surface.update(cx, |surface, cx| {
+             surface.accept_settings_namespace(&value, cx);
+         });
+         self.sync_welcome_settings_revision();
+         self.project_permission_picker(cx);
++        if ns == "locale" {
++            let preference = self
++                .setting("locale", "preference")
++                .and_then(Value::as_str)
++                .map(str::to_owned);
++            if let Some(preference) = preference
+$ exact-candidate greps
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:8600:                            reduce_motion: false,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:23:    pub reduce_motion: bool,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:301:        let (mask, dialog) = if self.overlay.reduce_motion {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:111:        let visible = self.is_visible();

@@ -1,0 +1,23 @@
+   245	  /**
+   246	   * Insert pasted plain text over the current editor selection
+   247	   * (placeholder-sanitized). The paste event's own default is suppressed by
+   248	   * the caller; PASTE_TAG makes the paste its own history boundary, so one
+   249	   * undo never removes both the paste and typing inside the merge window.
+   250	   * @param text - pasted plain text.
+   251	   */
+   252	  paste(text: string): void {
+   253	    const clean = text.replace(REFERENCE_PLACEHOLDER_RE, '')
+   254	    if (clean === '') return
+   255	    this.applyEdit(() => {
+   256	      const selection = $getSelection()
+   257	      if ($isRangeSelection(selection)) {
+   258	        selection.insertText(clean)
+   259	        return
+   260	      }
+   261	      // No selection yet (never-focused surface): land at the document end,
+   262	      // growing the first paragraph when the tree is empty.
+   263	      const root = $getRoot()
+   264	      if (root.getChildrenSize() === 0) root.append($createParagraphNode())
+   265	      root.selectEnd().insertText(clean)
+   266	    }, PASTE_TAG)
+   267	  }

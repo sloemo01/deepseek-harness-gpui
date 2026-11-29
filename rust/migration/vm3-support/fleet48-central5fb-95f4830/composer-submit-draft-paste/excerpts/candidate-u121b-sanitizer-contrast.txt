@@ -1,0 +1,11 @@
+    20	pub const DRAFT_SUBMITTED_TAG: &str = "dsh-draft-submitted";
+    21	
+    22	fn sanitize_external_text(text: &str) -> String {
+    23	    text.chars()
+    24	        .filter(|ch| !matches!(*ch, '\u{e100}'..='\u{e11d}' | '\u{fffc}'))
+    25	        .collect()
+    26	}
+    27	
+    28	fn map_chip_release_offset(offset: usize, releases: &[(usize, usize)]) -> usize {
+    29	    offset
+    30	        + releases

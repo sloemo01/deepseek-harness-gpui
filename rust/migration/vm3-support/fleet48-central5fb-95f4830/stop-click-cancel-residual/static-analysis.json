@@ -1,0 +1,91 @@
+{
+  "candidate_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "file_identity": [
+    {
+      "candidate_sha256": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1",
+      "fleet45_sha256": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1",
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "unchanged": true
+    },
+    {
+      "candidate_sha256": "d68367a3b2b465bdb062a91079bc1661dd515a40415072169a857b439a2d6d6d",
+      "fleet45_sha256": "d68367a3b2b465bdb062a91079bc1661dd515a40415072169a857b439a2d6d6d",
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs",
+      "unchanged": true
+    },
+    {
+      "candidate_sha256": "a9d696a36492a613500a46d8525491cab3e5e1fffda7c385d776c8eaea966914",
+      "fleet45_sha256": "a9d696a36492a613500a46d8525491cab3e5e1fffda7c385d776c8eaea966914",
+      "path": "rust/crates/api/session-controller/src/units/u003/session.rs",
+      "unchanged": true
+    },
+    {
+      "candidate_sha256": "c27d38ef4a95c48640e13533dcad5ffc6dc8b32a8f18faf84e5993cf0e9c3f9e",
+      "fleet45_sha256": "c27d38ef4a95c48640e13533dcad5ffc6dc8b32a8f18faf84e5993cf0e9c3f9e",
+      "path": "rust/crates/api/session-controller/src/units/u002/commands.rs",
+      "unchanged": true
+    },
+    {
+      "candidate_sha256": "c3d044af2899cf866183efb37c17edf65b67133354514ed02c6baff2fa7a329d",
+      "fleet45_sha256": "ef2f7f618d844b23c1642fb2dc9a2e5c0d01d1db248979515ee19c7cab8446b5",
+      "path": "rust/crates/api/session-controller/src/units/u002/live.rs",
+      "unchanged": false
+    },
+    {
+      "candidate_sha256": "ed78e93f6858e55d1d36aacbb8438dd7967b0095bb7573f2371597133819618c",
+      "fleet45_sha256": "ed78e93f6858e55d1d36aacbb8438dd7967b0095bb7573f2371597133819618c",
+      "path": "rust/crates/core/agent/src/live.rs",
+      "unchanged": true
+    },
+    {
+      "candidate_sha256": "d3dd61462e35d85162fa2db4ebca49076944e0277cbe59c5c5d6fce56d81ccd1",
+      "fleet45_sha256": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "unchanged": false
+    }
+  ],
+  "fleet45_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "fleet45_delta": "input_bar/prompt_error/session/commands/core-agent cancellation files are byte-identical; live.rs delta is title-backend wiring only; main.rs changed broadly for central5fb visual parity but the cancellation failure-routing and hardcoded toast=None lines remain.",
+  "generated_at": "2026-11-29T07:47:52.302675Z",
+  "mechanical_checks": [
+    {
+      "candidate": "input_bar.rs:179 uses facts.running && !facts.subagent && !sending && (empty || facts.blocked)",
+      "check": "primary stop derivation parity",
+      "note": "same discriminant shape; Rust boolean blocked is the projected presence fact",
+      "oracle": "InputBar.tsx:376 uses running && subagent === null && !sending && (empty || blocked !== undefined)",
+      "result": "pass"
+    },
+    {
+      "candidate": "input_bar.rs:725-742 emits InputBarEvent::Stop; main.rs:5069 routes it to stop_composer",
+      "check": "primary click dispatches Stop",
+      "oracle": "InputBar.tsx:396-398 invokes stopAction when primaryStops",
+      "result": "pass"
+    },
+    {
+      "candidate": "session.rs:609-633, especially 626-631",
+      "check": "object cancellation stores promptError on failure",
+      "oracle": "session.ts:378-386",
+      "result": "pass"
+    },
+    {
+      "candidate": "commands.rs:859-880 -> live.rs:297-301 -> core agent live.rs:980-1008 with keep_inbox true; test live.rs:1550",
+      "check": "host cancellation preserves inbox",
+      "oracle": "commands.ts:528-540 uses keepInbox: true",
+      "result": "pass"
+    },
+    {
+      "candidate": "git grep over rust/apps has no prompt_error/promptError consumer; main.rs:19204-19205 hardcodes InputBarFacts notice/toast to None despite prompt_error.rs:57-75 implementing oracle copy",
+      "check": "GPUI consumes session prompt_error for composer toast",
+      "oracle": "InputBar.tsx:71 reads promptError, 132-141 derives copy, 440-445 renders Toast",
+      "result": "fail"
+    },
+    {
+      "candidate": "main.rs:13797-13806 writes cancel failure into runtime.error; main.rs:19401/20101-20105 appends runtime_error as transcript Row::Error",
+      "check": "cancellation failure does not become shell transcript row",
+      "oracle": "apply.ts:263-265 swallows cancellation rejection because promptError is the surface; service.ts:553-558 documents promptError failure surfacing",
+      "result": "fail"
+    }
+  ],
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "static_conclusion": "SCC-1 remains residual at exact candidate: stop/cancel failures bypass the oracle promptError composer toast and are routed to a shell transcript error row."
+}

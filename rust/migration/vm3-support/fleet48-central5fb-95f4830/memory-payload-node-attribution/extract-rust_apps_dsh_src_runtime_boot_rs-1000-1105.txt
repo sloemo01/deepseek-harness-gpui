@@ -1,0 +1,106 @@
+  1000	    if (hasLocalProfileCandidate(specifier, parent, layer)) return nextResolve(specifier, context);
+  1001	    const entry = packages.get(name);
+  1002	    if (entry && (entry.scope === 'installation' || layer.active)) {
+  1003	      const resolved = interceptionResolution(specifier, entry);
+  1004	      if (resolved) return resolved;
+  1005	    }
+  1006	    return nextResolve(specifier, context);
+  1007	  }
+  1008	  const linked = linkedRootInterception(specifier, parent);
+  1009	  if (linked) return linked;
+  1010	  return nextResolve(specifier, context);
+  1011	}
+  1012	"#.replace("__RUNTIME_RESOLUTION_JSON__", &resolution_json);
+  1013	    let path = home.join("legacy-runtime-resolution-loader.mjs");
+  1014	    std::fs::write(&path, source).with_context(|| format!("write {}", path.display()))?;
+  1015	    Ok(path)
+  1016	}
+  1017	
+  1018	fn bridge_with_loader(loader: Option<&Path>) -> Arc<NodeJsBridge> {
+  1019	    let mut config = NodeJsBridgeConfig::default();
+  1020	    if let Some(node) = std::env::var_os("DSH_NODE_EXECUTABLE").filter(|value| !value.is_empty()) {
+  1021	        config.node_bin = PathBuf::from(node);
+  1022	    }
+  1023	    if let Some(loader) = loader {
+  1024	        config.node_args.push("--experimental-loader".into());
+  1025	        config.node_args.push(loader.to_string_lossy().into_owned());
+  1026	    }
+  1027	    Arc::new(NodeJsBridge::new(config))
+  1028	}
+  1029	
+  1030	#[cfg(test)]
+  1031	fn bridge() -> Arc<NodeJsBridge> {
+  1032	    bridge_with_loader(None)
+  1033	}
+  1034	
+  1035	/// Compose and activate one profile. Startup failure is loud and the partially
+  1036	/// mounted tree is unwound by the loader before this returns an error.
+  1037	pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
+  1038	    ensure!(
+  1039	        !options.profile_name.is_empty(),
+  1040	        "profile boot requires a profile name"
+  1041	    );
+  1042	    tracing::info!(profile = %options.profile_name, "profile boot: composing entries");
+  1043	    let composition = compose(&options)?;
+  1044	    tracing::info!(
+  1045	        profile = %options.profile_name,
+  1046	        entries = composition.tree.entries.len(),
+  1047	        "profile boot: composition settled"
+  1048	    );
+  1049	    let (environment, mut warnings) = launch_environment(&options)?;
+  1050	    let scope = EvalScope {
+  1051	        env: environment.values(),
+  1052	        cwd: Some(options.cwd.clone()),
+  1053	        dsh_home: Some(options.home.clone()),
+  1054	        ..EvalScope::default()
+  1055	    }
+  1056	    .with_service(
+  1057	        "profileContext",
+  1058	        serde_json::json!({
+  1059	            "name": composition.name.clone(),
+  1060	            "dir": composition.directory.clone(),
+  1061	        }),
+  1062	    );
+  1063	    warnings.extend(composition.warnings.iter().cloned());
+  1064	
+  1065	    let mut registry = Registry::default();
+  1066	    app_boot::register_builtin_factories(&mut registry);
+  1067	    if options.desktop_surface {
+  1068	        app_boot::register_desktop_replaced_api_rows(&mut registry);
+  1069	        app_boot::register_desktop_replaced_client_rows(&mut registry, &composition.tree.entries);
+  1070	    }
+  1071	    registry.register_default(
+  1072	        "@deepseek-ai/dsh-plugin-manager",
+  1073	        Arc::new(PluginManagerNativeFactory::default()),
+  1074	    );
+  1075	    registry.register_default(
+  1076	        "@deepseek-ai/dsh-plugin-manager/tools",
+  1077	        Arc::new(PluginManagerToolNativeFactory::default()),
+  1078	    );
+  1079	    let inventory = app_boot::inventory_composition(&composition, &registry);
+  1080	    let mut legacy_entry_names = BTreeSet::new();
+  1081	    collect_admitted_legacy_names(&composition.tree.entries, &mut legacy_entry_names);
+  1082	    let legacy_entries = legacy_entry_names.into_iter().collect::<Vec<_>>();
+  1083	    tracing::info!(
+  1084	        legacy_entries = legacy_entries.len(),
+  1085	        "profile boot: materializing legacy payload"
+  1086	    );
+  1087	    let materialized =
+  1088	        materialize_legacy_payload(&options.install_directory, &options.home, &legacy_entries)?;
+  1089	    tracing::info!(
+  1090	        packages = materialized.as_ref().map_or(0, Vec::len),
+  1091	        "profile boot: legacy payload settled"
+  1092	    );
+  1093	
+  1094	    let install_anchor = install_anchor(&options.install_directory);
+  1095	    let resolution_profile = app_boot::profile::load_profile_directory(
+  1096	        "dsh",
+  1097	        &composition.directory,
+  1098	        &install_anchor,
+  1099	        true,
+  1100	    )
+  1101	    .map_err(|message| anyhow!(message))?;
+  1102	    let mut resolution = app_boot::profile::create_runtime_resolution(
+  1103	        &install_anchor,
+  1104	        Some(&resolution_profile),
+  1105	        &options.home,

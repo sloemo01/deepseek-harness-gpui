@@ -1,0 +1,86 @@
+     1	/** Composer menu grouping, localized labels, descriptions, and icons. */
+     2	import type { ComponentType } from 'react'
+     3	import type { InputTriggerCandidate } from '@deepseek-ai/dsh-client-ui-input-trigger/client'
+     4	import {
+     5	  IconCompactOutlineRegular, IconDownloadOutlineRegular,
+     6	  IconGoalOutlineRegular, IconPaperPlaneOutlineRegular, IconPlanOutlineRegular,
+     7	  PermissionIconFullAccessRegular,
+     8	} from '@deepseek-ai/dsh-client-ui-primitives'
+     9	import type { IconProps } from '@deepseek-ai/dsh-client-ui-primitives'
+    10	import type { TranslateNS } from '@deepseek-ai/dsh-client-locale/client'
+    11	import type { CommandDescriptor } from '@deepseek-ai/dsh-commands/types'
+    12	import type { CommandKey } from './locales.ts'
+    13	import { builtinCommandName, type BuiltinCommandName } from '@deepseek-ai/dsh-commands/builtin'
+    14	
+    15	/** The menu's two sections. */
+    16	export type MenuSection = 'add' | 'commands'
+    17	
+    18	/** Row names per section, highest usage first; rows outside both lists close the Commands section in catalog order. */
+    19	const SECTION_ROWS: Readonly<Record<MenuSection, readonly string[]>> = {
+    20	  add: ['file', 'goal', 'plan', 'feedback'],
+    21	  commands: ['compact', 'permission', 'model', 'export'],
+    22	}
+    23	
+    24	/** The dictionary keys and glyph of one built-in Host command's client face. */
+    25	interface HostFace {
+    26	  readonly label: CommandKey
+    27	  readonly description: CommandKey
+    28	  readonly icon: ComponentType<IconProps>
+    29	}
+    30	
+    31	/** One built-in Host command's face, keyed by its dictionary entries. */
+    32	function hostFace(name: BuiltinCommandName, icon: ComponentType<IconProps>): readonly [BuiltinCommandName, HostFace] {
+    33	  return [name, {
+    34	    label: `label.${name}`,
+    35	    description: `description.${name}`,
+    36	    icon,
+    37	  }]
+    38	}
+    39	
+    40	/** Built-in Host commands whose client face this package owns. */
+    41	const HOST_FACES: ReadonlyMap<BuiltinCommandName, HostFace> = new Map([
+    42	  hostFace('goal', IconGoalOutlineRegular),
+    43	  hostFace('plan', IconPlanOutlineRegular),
+    44	  hostFace('feedback', IconPaperPlaneOutlineRegular),
+    45	  hostFace('compact', IconCompactOutlineRegular),
+    46	  hostFace('permission', PermissionIconFullAccessRegular),
+    47	  hostFace('export', IconDownloadOutlineRegular),
+    48	])
+    49	
+    50	/**
+    51	 * The localized menu face of a catalog row.
+    52	 * @param descriptor - effective Host command descriptor.
+    53	 * @param t - the `command` namespace translator.
+    54	 * @returns title, description, and glyph for a built-in command; undefined
+    55	 * for any other row, which keeps its catalog description.
+    56	 */
+    57	export function builtinRowFace(
+    58	  descriptor: CommandDescriptor,
+    59	  t: TranslateNS<'command'>,
+    60	): Pick<InputTriggerCandidate, 'label' | 'description' | 'icon'> | undefined {
+    61	  const name = builtinCommandName(descriptor)
+    62	  const face = name === undefined ? undefined : HOST_FACES.get(name)
+    63	  return face === undefined ? undefined : { label: t(face.label), description: t(face.description), icon: face.icon }
+    64	}
+    65	
+    66	/**
+    67	 * Arrange the empty-query menu: the Add section, then the Commands section,
+    68	 * each in usage order, with unlisted rows closing Commands in their input
+    69	 * order; each row carries its section heading.
+    70	 * @param rows - the visible candidates in catalog-then-contribution order.
+    71	 * @param t - the `command` namespace translator.
+    72	 * @returns the sectioned rows.
+    73	 */
+    74	export function sectionRows(rows: readonly InputTriggerCandidate[], t: TranslateNS<'command'>): readonly InputTriggerCandidate[] {
+    75	  const listed = new Set([...SECTION_ROWS.add, ...SECTION_ROWS.commands])
+    76	  const byName = new Map(rows.map(row => [row.name, row]))
+    77	  const pick = (names: readonly string[]): InputTriggerCandidate[] =>
+    78	    names.flatMap((name) => {
+    79	      const row = byName.get(name)
+    80	      return row === undefined ? [] : [row]
+    81	    })
+    82	  const add = pick(SECTION_ROWS.add).map(row => ({ ...row, section: t('section.add') }))
+    83	  const commands = [...pick(SECTION_ROWS.commands), ...rows.filter(row => !listed.has(row.name))]
+    84	    .map(row => ({ ...row, section: t('section.commands') }))
+    85	  return [...add, ...commands]
+    86	}

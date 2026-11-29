@@ -1,0 +1,8 @@
+{
+  "observed_at": "2026-11-29T07:50:39.906361+00:00",
+  "path": "/tmp/dsh48-runtime-lock",
+  "present": true,
+  "owner": "lane=memory-base-light\npid=53200\nacquired=2026-11-29T07:48:45Z\n",
+  "pid": "53200\n"
+}
+Static validation did not launch a process and never attempted mkdir while the lock was owned by another lane.

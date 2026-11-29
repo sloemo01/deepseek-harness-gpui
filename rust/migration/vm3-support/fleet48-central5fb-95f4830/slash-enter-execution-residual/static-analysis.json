@@ -1,0 +1,301 @@
+{
+  "candidate": {
+    "composer_view": {
+      "needles": {
+        "\"up\" | \"down\" | \"escape\" => Some(key),": [
+          148
+        ],
+        "cx.emit(ComposerInputEvent::CommandKey(\"enter\".to_owned()));": [
+          196
+        ],
+        "gesture.claimed_by_overlay = !gesture.composing && (self.claim_enter)(&self.draft);": [
+          186
+        ],
+        "if !overlay_claimed_enter {": [
+          326
+        ],
+        "let menu_open = (self.menu_open)(&self.draft) && !self.draft.composition_guard();": [
+          145
+        ]
+      },
+      "path": "rust/crates/ui-prelude/src/composer_view.rs"
+    },
+    "input_bar": {
+      "needles": {
+        "cx.emit(InputBarEvent::CommandMenuKey(key.to_owned()));": [
+          850
+        ],
+        "if !this.props.facts.command_menu_open {": [
+          844
+        ],
+        "let enter_claimed = Rc::new(Cell::new(props.facts.enter_claimed));": [
+          621
+        ],
+        "self.enter_claimed.set(props.facts.enter_claimed);": [
+          709
+        ],
+        "self.menu_open.set(props.facts.command_menu_open);": [
+          710
+        ]
+      },
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs"
+    },
+    "main_submit": {
+      "needles": {
+        "!self.command_menu_candidates.borrow().is_empty()": [
+          19188
+        ],
+        "\"commands/execute\"": [
+          12637
+        ],
+        "\"commands/list\"": [
+          12418
+        ],
+        "*self.command_menu_candidates.borrow_mut() = rows": [
+          13401
+        ],
+        "InputBarEvent::Submit { draft, mode, .. }": [
+          5027
+        ],
+        "Some(self.command_menu_overlay(hit, commands, loading, cx.entity(), cx))": [
+          19280
+        ],
+        "command_menu_open: slash_trigger_open || reference_trigger_open,": [
+          19186
+        ],
+        "enter_claimed: (slash_trigger_open": [
+          19187
+        ],
+        "fn ensure_command_catalog": [
+          12402
+        ],
+        "fn execute_claimed_command": [
+          12559
+        ],
+        "fn execute_command_line": [
+          12696
+        ],
+        "fn handle_command_menu_key": [
+          12719
+        ],
+        "fn submit_composer_admission": [
+          13633
+        ],
+        "fn sync_composer_claim": [
+          12527
+        ],
+        "if candidates.is_empty() {": [
+          12756
+        ],
+        "if let Err(error) = session.command(line).await": [
+          12709
+        ],
+        "if this.execute_claimed_command(trimmed.to_owned(), cx)": [
+          5029
+        ],
+        "let command_menu = if reference_trigger_open": [
+          19236
+        ],
+        "let facts = InputBarFacts {": [
+          19157
+        ],
+        "return Err(format!(\"unknown or malformed command: {line}\"));": [
+          12648
+        ],
+        "self.composer.update(cx, |bar, cx|": [
+          10894,
+          12488,
+          12701,
+          13853,
+          19293
+        ],
+        "self.composer_submitting = true;": [
+          13696
+        ],
+        "this.command_catalog": [
+          5037,
+          12423,
+          12426,
+          12429
+        ],
+        "this.command_catalog.insert(key, Vec::new());": [
+          12429
+        ],
+        "this.execute_command_line(format!(\"/{}\", command.name), true, cx);": [
+          5055
+        ],
+        "this.submit_composer_admission(draft.clone(), *mode, cx);": [
+          5059
+        ],
+        "tier: GuardTier::Plain,": [
+          13835,
+          18970
+        ]
+      },
+      "path": "rust/apps/dsh-gpui/src/main.rs"
+    },
+    "session": {
+      "needles": {
+        ".map(|value| value.is_some())": [
+          656
+        ],
+        "pub async fn command(&self, line: impl Into<String>) -> RemoteResult<bool>": [
+          651
+        ]
+      },
+      "path": "rust/crates/api/session-controller/src/units/u003/session.rs"
+    },
+    "trigger": {
+      "needles": {
+        "if guard.tier != GuardTier::Claimed && boundary_ok(draft, slash_index)": [
+          499
+        ],
+        "pub fn detect_trigger": [
+          472
+        ]
+      },
+      "path": "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs"
+    }
+  },
+  "candidate_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "checks": {
+    "catalog_error_is_cached_empty": true,
+    "claimed_execute_lacks_submitting_freeze": true,
+    "claimed_execute_uses_commands_execute": true,
+    "claimed_input_execute_transaction_present": true,
+    "detached_ok_false_ignored": true,
+    "editor_captures_menu_arrows": true,
+    "enter_claimed_depends_on_cache": true,
+    "menu_empty_key_handler_returns": true,
+    "oracle_busy_enter_is_ignored_while_submitting": true,
+    "oracle_claimed_guard_feeds_trigger_tracking": true,
+    "oracle_detached_admission_miss_notice": true,
+    "oracle_empty_ready_groups_autoclose": true,
+    "oracle_enter_strong_waits_catalog": true,
+    "prompt_admission_has_submitting_freeze": true,
+    "slash_detection_hardcoded_plain_in_composer": true,
+    "trigger_suppresses_only_claimed_tier": true,
+    "typed_enter_uses_only_already_cached_catalog": true
+  },
+  "generated_at": "2026-11-29T07:45:53.286696Z",
+  "method": "git show exact commits; substring/line mechanical extraction; no mutable parent source used",
+  "oracle": {
+    "controller": {
+      "needles": {
+        "if (!state.open) return 'pass'": [
+          268
+        ],
+        "if (group === undefined || group.status !== 'ready') return 'consumed'": [
+          293,
+          302
+        ],
+        "if (state.highlight === null) return 'pass'": [
+          288,
+          298
+        ],
+        "this.pick(state.highlight.source, state.highlight.index)": [
+          294,
+          309
+        ]
+      },
+      "path": "packages/client/ui-input-trigger/src/client/controller.ts"
+    },
+    "facade": {
+      "needles": {
+        "case 'claimed': return 'claimed'": [
+          100
+        ],
+        "this.projection.detectText, caret, { tier: guardOf(this.core.state.phase) }, this.rev": [
+          259
+        ]
+      },
+      "path": "packages/client/ui-conversation/src/client/input/facade.ts"
+    },
+    "keymap": {
+      "needles": {
+        "handlers.submit(event?.ctrlKey === true || event?.metaKey === true)": [
+          339
+        ],
+        "if (handlers.arbitrate('enter', false) !== 'pass')": [
+          332
+        ]
+      },
+      "path": "packages/client/ui-conversation/src/client/input/editor/keymap.ts"
+    },
+    "machine": {
+      "needles": {
+        "if (this.phase === 'adjudicating' || this.phase === 'submitting' || this.phase === 'sending') return []": [
+          139
+        ],
+        "if (trimmed.startsWith('/'))": [
+          149
+        ],
+        "private onAdjudicationFailed": [
+          178
+        ],
+        "private onSubmitSettled": [
+          186
+        ],
+        "return [{ type: 'adjudicate', attempt, draft }]": [
+          151
+        ],
+        "return [{ type: 'notice', level: 'error', text: message }]": [
+          182
+        ]
+      },
+      "path": "packages/client/ui-conversation/src/client/input/machine.ts"
+    },
+    "menu": {
+      "needles": {
+        "const allReadyEmpty": [
+          78
+        ],
+        "empty ready groups auto-close": [
+          3
+        ],
+        "if (allReadyEmpty(groups)) return closed(state)": [
+          118
+        ],
+        "if (groups.length === 0 || allReadyEmpty(groups)) return closed(state)": [
+          126
+        ]
+      },
+      "path": "packages/client/ui-input-trigger/src/core/menu.ts"
+    },
+    "service": {
+      "needles": {
+        "await this.directory.ensureReady(session.sessionId, signal)": [
+          292,
+          344
+        ],
+        "if (desc.input !== undefined)": [
+          272,
+          359
+        ],
+        "if (outcome.kind === 'error') this.noticeFor": [
+          472
+        ],
+        "if (result.value === undefined) return { kind: 'error', text: `unknown or malformed command: ${line}` }": [
+          427
+        ],
+        "private runDetached": [
+          468
+        ],
+        "this.runDetached(desc, session, canonical)": [
+          366
+        ]
+      },
+      "path": "packages/client/ui-commands/src/client/service.ts"
+    }
+  },
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "ordering": {
+    "candidate_cache_write_line": 13401,
+    "composer_update_line": 19293,
+    "enter_claimed_line": 19187,
+    "facts_line": 19157,
+    "facts_precede_overlay_construction": true,
+    "overlay_construct_line": 19280,
+    "overlay_construction_precedes_composer_update": true
+  }
+}

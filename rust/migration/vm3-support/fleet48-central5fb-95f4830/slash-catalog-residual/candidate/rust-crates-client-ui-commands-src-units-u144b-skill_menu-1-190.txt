@@ -1,0 +1,190 @@
+     1	//! Human-invocable skill rows inside the slash-command menu surface.
+     2	//!
+     3	//! The oracle keeps commands and skills in two independently filtered trigger
+     4	//! sources. This module owns the serializable skill-catalog shape, the exact
+     5	//! name-only candidate projection, source ordering metadata, and the pick
+     6	//! payload; catalog fetching, cache invalidation, and reference previews stay
+     7	//! with the skill source adapter.
+     8	
+     9	use dsh_client_ui_input_trigger::units::u141b::{
+    10	    ClientSessionContext, InputTriggerCandidate, MenuGroup, MenuGroupStatus, PickOutcome,
+    11	    TriggerPosition,
+    12	};
+    13	use dsh_prelude::serde::{Deserialize, Serialize};
+    14	use dsh_util_text_search::units::u078a::{SearchKeys, TextSearchIndex};
+    15	
+    16	use super::{
+    17	    CommandUiRegistry,
+    18	    catalog::CommandLocale,
+    19	    surface::{CandidateCollision, CommandCandidate, HostDescriptor, candidates_detailed},
+    20	};
+    21	
+    22	/// Oracle input-trigger source name of the command catalog.
+    23	pub const COMMAND_SOURCE_NAME: &str = "command";
+    24	/// Oracle input-trigger source name of the skill catalog.
+    25	pub const SKILL_SOURCE_NAME: &str = "skill";
+    26	/// The command source's effective oracle menu order.
+    27	pub const COMMAND_SOURCE_ORDER: i32 = 0;
+    28	/// The skill source's oracle menu order; it follows the command source.
+    29	pub const SKILL_SOURCE_ORDER: i32 = 2;
+    30	
+    31	/// One user-invocable skill published by `skills/list`.
+    32	#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+    33	#[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
+    34	pub struct SkillCatalogEntry {
+    35	    /// Absolute SKILL.md path when supplied by a filesystem provider.
+    36	    #[serde(default, skip_serializing_if = "Option::is_none")]
+    37	    pub path: Option<String>,
+    38	    /// Kebab-case identifier referenced as `/name`.
+    39	    pub name: String,
+    40	    /// Short routing description.
+    41	    pub description: String,
+    42	    /// Optional extra routing guidance.
+    43	    #[serde(default, skip_serializing_if = "Option::is_none")]
+    44	    pub when_to_use: Option<String>,
+    45	    /// Whether the same skill is also advertised to the model.
+    46	    pub model_invocable: bool,
+    47	}
+    48	
+    49	/// Human-invocable skill catalog payload of `skills/list`.
+    50	#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+    51	#[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
+    52	pub struct SkillCatalog {
+    53	    /// Entries in Host/provider order.
+    54	    pub skills: Vec<SkillCatalogEntry>,
+    55	}
+    56	
+    57	/// One skill row plus the exact plain-text payload its pick inserts.
+    58	#[derive(Clone, Debug, Eq, PartialEq)]
+    59	pub struct SkillCandidate {
+    60	    /// Serializable input-trigger row. Oracle skill rows carry no label,
+    61	    /// icon, hint, section, value, or drill affordance.
+    62	    pub row: InputTriggerCandidate,
+    63	    /// Literal replacement text (`/name `) inserted by a settling pick.
+    64	    pub insertion: String,
+    65	}
+    66	
+    67	/// The exact text payload returned by the oracle skill source's `onPick`.
+    68	pub fn skill_insertion_text(name: &str) -> String {
+    69	    format!("/{name} ")
+    70	}
+    71	
+    72	/// The input-trigger outcome of picking a skill: plain text, with completion
+    73	/// closed. Skills never claim command mode and never enter host command
+    74	/// execution client-side; the Host pre-step boundary expands the literal line.
+    75	pub fn skill_pick_outcome(name: &str) -> PickOutcome {
+    76	    PickOutcome::Text {
+    77	        text: skill_insertion_text(name),
+    78	        continue_completion: false,
+    79	    }
+    80	}
+    81	
+    82	/// Project a settled skill catalog into menu rows. The oracle indexes only
+    83	/// skill names through the shared text-search ranker; descriptions affect
+    84	/// display but never matching. User-only entries prefix their description
+    85	/// with the already-localized user-only marker supplied by the skill plugin.
+    86	pub fn skill_candidates(
+    87	    catalog: &[SkillCatalogEntry],
+    88	    query: &str,
+    89	    user_only_label: &str,
+    90	) -> Vec<SkillCandidate> {
+    91	    let index = TextSearchIndex::new(catalog.to_vec(), |skill| SearchKeys {
+    92	        fuzzy: vec![Some(skill.name.clone())],
+    93	        substring: Vec::new(),
+    94	    });
+    95	    index
+    96	        .search(query)
+    97	        .into_iter()
+    98	        .map(|skill| {
+    99	            let description = if skill.model_invocable {
+   100	                skill.description.clone()
+   101	            } else {
+   102	                format!("{user_only_label} · {}", skill.description)
+   103	            };
+   104	            let mut row = InputTriggerCandidate::new(skill.name.clone());
+   105	            row.description = Some(description);
+   106	            SkillCandidate {
+   107	                row,
+   108	                insertion: skill_insertion_text(&skill.name),
+   109	            }
+   110	        })
+   111	        .collect()
+   112	}
+   113	
+   114	/// The two-source slash menu after both catalogs settle. Field order is menu
+   115	/// order: command rows first, then skill rows. Each side is filtered by its
+   116	/// own source semantics, never by the other source's matches.
+   117	#[derive(Clone, Debug, Eq, PartialEq)]
+   118	pub struct SlashMenuProjection {
+   119	    /// Detailed command-source rows in oracle command order/rank.
+   120	    pub commands: Vec<CommandCandidate>,
+   121	    /// Skill-source rows in oracle skill order/rank.
+   122	    pub skills: Vec<SkillCandidate>,
+   123	}
+   124	
+   125	/// Compose the complete slash surface from the effective command catalog,
+   126	/// client command registry, and settled skill catalog. `query` is the text
+   127	/// after `/`; command position filtering applies only to command rows because
+   128	/// the oracle skill source has no leading-input concept.
+   129	pub fn slash_menu_projection(
+   130	    catalog: &[HostDescriptor],
+   131	    registry: &CommandUiRegistry,
+   132	    session: &ClientSessionContext,
+   133	    skills: &[SkillCatalogEntry],
+   134	    query: &str,
+   135	    position: TriggerPosition,
+   136	    locale: CommandLocale,
+   137	    user_only_label: &str,
+   138	) -> Result<SlashMenuProjection, CandidateCollision> {
+   139	    Ok(SlashMenuProjection {
+   140	        commands: candidates_detailed(catalog, registry, session, query, position, locale)?,
+   141	        skills: skill_candidates(skills, query, user_only_label),
+   142	    })
+   143	}
+   144	
+   145	/// Project the settled surface as oracle input-trigger groups. Both groups
+   146	/// use their source-default title behavior: sectioned empty-query command
+   147	/// rows suppress the command heading visually, while unsectioned typed rows
+   148	/// and the skill group render localized `slash.menu` source titles. Empty
+   149	/// ready groups remain in the roster; the trigger view drops them exactly as
+   150	/// the browser reducer does.
+   151	pub fn slash_menu_groups(projection: &SlashMenuProjection) -> Vec<MenuGroup> {
+   152	    vec![
+   153	        MenuGroup {
+   154	            source: COMMAND_SOURCE_NAME.to_string(),
+   155	            show_group_title: true,
+   156	            status: MenuGroupStatus::Ready,
+   157	            items: projection
+   158	                .commands
+   159	                .iter()
+   160	                .map(|detail| detail.row.clone())
+   161	                .collect(),
+   162	        },
+   163	        MenuGroup {
+   164	            source: SKILL_SOURCE_NAME.to_string(),
+   165	            show_group_title: true,
+   166	            status: MenuGroupStatus::Ready,
+   167	            items: projection
+   168	                .skills
+   169	                .iter()
+   170	                .map(|detail| detail.row.clone())
+   171	                .collect(),
+   172	        },
+   173	    ]
+   174	}
+   175	
+   176	#[cfg(test)]
+   177	mod tests {
+   178	    use super::*;
+   179	    use crate::units::u144b::surface::{HostInput, shipped_host_catalog};
+   180	
+   181	    fn skill(name: &str, description: &str, model_invocable: bool) -> SkillCatalogEntry {
+   182	        SkillCatalogEntry {
+   183	            path: None,
+   184	            name: name.into(),
+   185	            description: description.into(),
+   186	            when_to_use: None,
+   187	            model_invocable,
+   188	        }
+   189	    }
+   190	

@@ -1,0 +1,17 @@
+# diff stat fleet45 candidate 94dca891... to fleet48 candidate 95f4830... for terminal-relevant paths
+ rust/apps/dsh-gpui/src/main.rs                     | 535 +++++++++++++++------
+ .../terminal-controller/src/units/u004b/screen.rs  |  75 ++-
+ .../terminal-controller/src/units/u004b/stream.rs  |   2 +-
+ .../src/units/u004b/terminal.rs                    | 259 +++++++++-
+ 4 files changed, 708 insertions(+), 163 deletions(-)
+
+# name status
+M	rust/apps/dsh-gpui/src/main.rs
+M	rust/crates/api/terminal-controller/src/units/u004b/screen.rs
+M	rust/crates/api/terminal-controller/src/units/u004b/stream.rs
+M	rust/crates/api/terminal-controller/src/units/u004b/terminal.rs
+
+# oracle repo head
+4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+# candidate object type
+commit

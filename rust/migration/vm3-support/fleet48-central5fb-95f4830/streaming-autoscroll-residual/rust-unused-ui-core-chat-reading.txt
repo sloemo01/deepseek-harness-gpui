@@ -1,0 +1,145 @@
+    186	pub struct ChatReadingState {
+    187	    pub initialized: bool,
+    188	    pub following_tail: bool,
+    189	    pub active_turn: Option<u32>,
+    190	}
+    191	
+    192	/// Settled reader position delivered to history-navigation policy.
+    193	#[derive(Clone, Debug, PartialEq)]
+    194	pub struct ReadingSample {
+    195	    pub position: Option<ChatScrollPosition>,
+    196	    pub moved_by_reader: bool,
+    197	    pub following_tail: bool,
+    198	}
+    199	
+    200	/// Pure reading-policy transition applied after a platform adapter lands or samples scroll geometry.
+    201	#[derive(Clone, Debug)]
+    202	pub struct ChatReading {
+    203	    pub state: ChatReadingState,
+    204	    pub follow: ScrollFollow,
+    205	    pending: bool,
+    206	}
+    207	
+    208	impl ChatReading {
+    209	    pub const FOLLOW_THRESHOLD: f64 = 25.0;
+    210	
+    211	    pub fn new(saved_position: Option<&ChatScrollPosition>, initial_turn: Option<u32>) -> Self {
+    212	        let following_tail = saved_position.is_none();
+    213	        Self {
+    214	            state: ChatReadingState {
+    215	                initialized: false,
+    216	                following_tail,
+    217	                active_turn: initial_turn,
+    218	            },
+    219	            follow: ScrollFollow::new(following_tail, Self::FOLLOW_THRESHOLD),
+    220	            pending: false,
+    221	        }
+    222	    }
+    223	
+    224	    pub fn pending(&self) -> bool {
+    225	        self.pending
+    226	    }
+    227	
+    228	    /// Release bottom follow and pending sampling for an explicit navigation.
+    229	    pub fn pause_following(&mut self) {
+    230	        self.pending = false;
+    231	        self.state.following_tail = false;
+    232	        self.follow.set_following(false);
+    233	    }
+    234	
+    235	    /// Commit a bottom landing and clear saved reader position.
+    236	    pub fn landed_at_tail(&mut self, latest_turn: Option<u32>) {
+    237	        self.pending = false;
+    238	        self.follow.set_following(true);
+    239	        self.state = ChatReadingState {
+    240	            initialized: true,
+    241	            following_tail: true,
+    242	            active_turn: latest_turn,
+    243	        };
+    244	    }
+    245	
+    246	    /// Adopt a known navigation landing without rediscovering its anchor.
+    247	    pub fn accept_navigation(
+    248	        &mut self,
+    249	        metrics: ViewportMetrics,
+    250	        turn: Option<u32>,
+    251	        latest_turn: Option<u32>,
+    252	    ) -> bool {
+    253	        self.pending = false;
+    254	        let following = self.follow.near_bottom(metrics);
+    255	        self.follow.set_following(following);
+    256	        self.state = ChatReadingState {
+    257	            initialized: true,
+    258	            following_tail: following,
+    259	            active_turn: turn.or(if following {
+    260	                latest_turn
+    261	            } else {
+    262	                self.state.active_turn
+    263	            }),
+    264	        };
+    265	        following
+    266	    }
+    267	
+    268	    /// Reader input marks sampling pending; arrivals within one pixel of the floor
+    269	    /// take bottom ownership immediately, as in the web scroll handler.
+    270	    pub fn on_scroll(&mut self, metrics: ViewportMetrics, moved_by_reader: bool) -> bool {
+    271	        if self.follow.animating() {
+    272	            return false;
+    273	        }
+    274	        if (!moved_by_reader && self.state.following_tail)
+    275	            || (moved_by_reader && (metrics.top - metrics.floor).abs() < 1.0)
+    276	        {
+    277	            self.follow.set_following(true);
+    278	            self.state.following_tail = true;
+    279	            return true;
+    280	        }
+    281	        self.pending = true;
+    282	        false
+    283	    }
+    284	
+    285	    /// Settle pending reader movement. The adapter supplies a semantic position
+    286	    /// when the reader is not following the tail.
+    287	    pub fn flush_sample(
+    288	        &mut self,
+    289	        metrics: ViewportMetrics,
+    290	        moved_by_reader: bool,
+    291	        capture_position: impl FnOnce() -> Option<ChatScrollPosition>,
+    292	        latest_turn: Option<u32>,
+    293	        visible_turn: impl FnOnce(ViewportMetrics) -> Option<u32>,
+    294	    ) -> ReadingSample {
+    295	        self.pending = false;
+    296	        let following_tail = self.follow.sample(metrics, Some(moved_by_reader));
+    297	        let mut position = None;
+    298	        if !following_tail {
+    299	            position = capture_position();
+    300	            self.follow.set_following(false);
+    301	        }
+    302	        let active_turn = if self.follow.near_bottom(metrics) {
+    303	            latest_turn
+    304	        } else {
+    305	            visible_turn(metrics)
+    306	        };
+    307	        self.state = ChatReadingState {
+    308	            initialized: true,
+    309	            following_tail,
+    310	            active_turn,
+    311	        };
+    312	        ReadingSample {
+    313	            position,
+    314	            moved_by_reader,
+    315	            following_tail,
+    316	        }
+    317	    }
+    318	
+    319	    /// Reconcile a layout change without overriding unsampled reader input.
+    320	    pub fn on_resize(&mut self, latest_turn: Option<u32>) -> bool {
+    321	        if self.pending {
+    322	            return false;
+    323	        }
+    324	        if self.state.following_tail {
+    325	            self.state.active_turn = latest_turn;
+    326	            return true;
+    327	        }
+    328	        false
+    329	    }
+    330	}

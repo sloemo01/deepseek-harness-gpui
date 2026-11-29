@@ -1,0 +1,40 @@
+{
+  "lane": "tool-rows-residual",
+  "status": "fail",
+  "central_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "candidate_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/tool-rows-residual",
+  "generated_at": "2026-11-29T07:48:32.396024Z",
+  "defect_count": 9,
+  "binary_built_at": "",
+  "runtime_status": "static-decisive; runtime launch not performed because /tmp/dsh48-runtime-lock was held by live sibling lane memory-base-light pid 53200 at final check; exact fresh binary hash/size were verified but no process was launched",
+  "defect_ids": [
+    "TOOLROWS-002",
+    "TOOLROWS-003",
+    "TOOLROWS-004",
+    "TOOLROWS-005",
+    "TOOLROWS-008",
+    "TOOLROWS-009",
+    "TOOLROWS-010",
+    "TOOLROWS-011",
+    "TOOLROWS-012"
+  ],
+  "critical_defects": [
+    "TOOLROWS-010"
+  ],
+  "major_defects": [
+    "TOOLROWS-002",
+    "TOOLROWS-003",
+    "TOOLROWS-004",
+    "TOOLROWS-005",
+    "TOOLROWS-008",
+    "TOOLROWS-009",
+    "TOOLROWS-011",
+    "TOOLROWS-012"
+  ],
+  "pass_count": 6,
+  "matrix": "pass-fail-matrix.json",
+  "evidence": "evidence.md",
+  "summary": "All 9 fleet45 tool/activity-row oracle-parity defects are residual at exact central5fb candidate 95f4830. Lane-owned production files are byte-identical to fleet47 and central5fb visual parity changes do not touch the defect-bearing u115a/u127a/process-disclosure surface; production still bypasses process-group composition, nested rows remain flattened/identity-corrupted, disclosure/expansion semantics diverge, whole-row error coloring diverges, and explicit-null terminal exit is misclassified."
+}

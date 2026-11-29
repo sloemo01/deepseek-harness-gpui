@@ -1,0 +1,16 @@
+--- candidate rust/apps/dsh/src/runtime_boot.rs lines 1068-1082
+ 1068	        app_boot::register_desktop_replaced_api_rows(&mut registry);
+ 1069	        app_boot::register_desktop_replaced_client_rows(&mut registry, &composition.tree.entries);
+ 1070	    }
+ 1071	    registry.register_default(
+ 1072	        "@deepseek-ai/dsh-plugin-manager",
+ 1073	        Arc::new(PluginManagerNativeFactory::default()),
+ 1074	    );
+ 1075	    registry.register_default(
+ 1076	        "@deepseek-ai/dsh-plugin-manager/tools",
+ 1077	        Arc::new(PluginManagerToolNativeFactory::default()),
+ 1078	    );
+ 1079	    let inventory = app_boot::inventory_composition(&composition, &registry);
+ 1080	    let mut legacy_entry_names = BTreeSet::new();
+ 1081	    collect_admitted_legacy_names(&composition.tree.entries, &mut legacy_entry_names);
+ 1082	    let legacy_entries = legacy_entry_names.into_iter().collect::<Vec<_>>();

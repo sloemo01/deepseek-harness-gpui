@@ -1,0 +1,69 @@
+# exact object excerpt: PermissionSelect.module.css/ModelSelect.module.css
+# candidate 95f4830e7a686e3877023d3e25579d64674e42f2
+
+## lines 87-97
+87: /* Narrow composer: mode text collapses while icons stay visible.
+88:    Only triggers that actually carry a mode glyph drop their label —
+89:    a host-configured mode without one keeps its text as the sole identifier.
+90:    The 460px cut is the point where the row (attach + modes + model + send)
+91:    starts squeezing labels; the container is the composer row (InputBar .row —
+92:    anonymous query because CSS modules hash container-names per module). */
+93: @container (max-width: 460px) {
+94:   .triggerIcon ~ .triggerLabel {
+95:     display: none;
+96:   }
+97: }
+
+## lines 200-250
+200:   position-anchor: var(--dsh-model-anchor);
+201:   top: max(12px, var(--dsh-frame-overlay-top, 12px));
+202:   left: 12px;
+203:   /* Anchor insets stay linear because scroll compensation runs after layout. */
+204:   right: anchor(right);
+205:   bottom: calc(anchor(top) + 8px);
+206:   align-self: safe end;
+207:   justify-self: safe end;
+208:   margin: 0;
+209:   z-index: 1100;
+210:   display: flex;
+211:   flex-direction: column;
+212:   /* Rows size the card up to its visible bounds; longer names ellipsize. */
+213:   width: fit-content;
+214:   height: fit-content;
+215:   min-width: min(240px, calc(100vw - 24px));
+216:   max-width: min(420px, calc(100vw - 24px));
+217:   max-height: min(360px, calc(100dvh - 96px));
+218:   overflow: hidden;
+219:   padding: 4px;
+220:   /* Surface tokens match the Menu primitive card (ui-primitives
+221:    * Menu.module.css) so every dropdown reads as the same material. */
+222:   border: 0;
+223:   --dsw-elevation-stroke-color: var(--dsw-alias-border-l1);
+224:   box-shadow: var(--dsw-elevation-prominent);
+225:   color: var(--dsw-alias-label-primary);
+226:   /* Elevated surface: the scrollbar thumb takes the l2 elevation tokens.
+227:      Declared here rather than on the scrolling `.groups` child so the
+228:      elevation choice sits with the surface; the custom properties inherit
+229:      down to whichever descendant actually scrolls (see ui-theme
+230:      styles/scrollbar.css for the rebinding contract). */
+231:   --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+232:   --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
+233: }
+234: 
+235: .settingsMenu {
+236:   width: min(240px, calc(100vw - 24px));
+237: }
+238: 
+239: .status,
+240: .empty {
+241:   padding: 8px;
+242:   color: var(--dsw-alias-label-tertiary);
+243:   font-size: 12px;
+244:   line-height: 18px;
+245: }
+246: 
+247: .error,
+248: .warning {
+249:   display: flex;
+250:   align-items: flex-start;
+

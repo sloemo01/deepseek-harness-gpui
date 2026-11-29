@@ -1,0 +1,510 @@
+packages/client/ui-chat/src/client/chat/TurnUsagePanel.tsx:1-120
+     1	/** Completed-Turn token usage action and its accounting details dialog. */
+     2	
+     3	import { createPortal } from 'react-dom'
+     4	import { IconDatabaseOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+     5	import type { TurnTokenUsage } from '../contract/chat-nodes.ts'
+     6	import type { ChatViewSlotProps } from '../contract/slots.ts'
+     7	import { formatCacheHitPercent, formatExactTokens, formatTokens } from './token-format.ts'
+     8	import { useStatDialog } from './stat-dialog.ts'
+     9	import css from './TurnUsagePanel.module.css'
+    10	import dialogCss from './stat-dialog.module.css'
+    11	
+    12	export interface TurnUsagePanelProps {
+    13	  usage: TurnTokenUsage
+    14	  /** The owning view's locale seat, passed down as a plain prop. */
+    15	  t: ChatViewSlotProps['t']
+    16	}
+    17	
+    18	function formatCompactCount(value: number, t: ChatViewSlotProps['t']): string {
+    19	  return t('message.turnUsage.count', { count: formatTokens(value, t) })
+    20	}
+    21	
+    22	function formatExactCount(value: number, t: ChatViewSlotProps['t']): string {
+    23	  return t('message.turnUsage.count', { count: formatExactTokens(value, t) })
+    24	}
+    25	
+    26	/**
+    27	 * Turn-usage IconActions pill with a click-open Turn-usage details dialog.
+    28	 * @param props - Turn usage buckets and locale seat.
+    29	 * @returns The trigger and, while open, its portaled dialog anchored above the trigger.
+    30	 */
+    31	export function TurnUsagePanel({ usage, t }: TurnUsagePanelProps) {
+    32	  const { open, setOpen, rootRef, panelRef, anchorName } = useStatDialog()
+    33	
+    34	  const cacheHit = usage.cacheReadTokens === undefined
+    35	    ? null
+    36	    : formatCacheHitPercent(usage.cacheReadTokens, usage.totalTokens - usage.outputTokens, 1)
+    37	  const total = formatCompactCount(usage.totalTokens, t)
+    38	  const routes = usage.routes?.map(route => `${route.provider}/${route.model}`).join(', ') ?? ''
+    39	
+    40	  return (
+    41	    <span ref={rootRef} style={{ anchorName }} className={css.root}>
+    42	      <button
+    43	        type="button"
+    44	        className={css.trigger}
+    45	        aria-haspopup="dialog"
+    46	        aria-expanded={open}
+    47	        onClick={() => { setOpen(!open) }}
+    48	      >
+    49	        <IconDatabaseOutlineRegular />
+    50	        <span className={css.label}>{t('message.turnUsage.consumed', { total })}</span>
+    51	      </button>
+    52	      {open && createPortal(
+    53	        <div
+    54	          ref={panelRef}
+    55	          className={dialogCss.panel}
+    56	          role="dialog"
+    57	          aria-label={t('message.turnUsage.title')}
+    58	          style={{ positionAnchor: anchorName }}
+    59	        >
+    60	          <div className={dialogCss.title}>
+    61	            <span className={dialogCss.titleLabel}>
+    62	              <IconDatabaseOutlineRegular />
+    63	              {t('message.turnUsage.title')}
+    64	            </span>
+    65	            <span className={dialogCss.titleValue}>{formatExactCount(usage.totalTokens, t)}</span>
+    66	          </div>
+    67	          <div className={dialogCss.titleRule} aria-hidden />
+    68	          <dl className={dialogCss.details} data-turn-usage-details>
+    69	            {routes !== '' && (
+    70	              <>
+    71	                <dt>{t('message.turnUsage.model')}</dt>
+    72	                <dd className={dialogCss.route}>{routes}</dd>
+    73	              </>
+    74	            )}
+    75	            {cacheHit !== null && (
+    76	              <>
+    77	                <dt>{t('message.turnUsage.cacheHit')}</dt>
+    78	                <dd>{`${cacheHit}%`}</dd>
+    79	              </>
+    80	            )}
+    81	            <dt>{t('message.turnUsage.input')}</dt>
+    82	            <dd>{formatExactCount(usage.uncachedInputTokens, t)}</dd>
+    83	            {usage.cacheReadTokens !== undefined && (
+    84	              <>
+    85	                <dt>{t('message.turnUsage.cacheRead')}</dt>
+    86	                <dd>{formatExactCount(usage.cacheReadTokens, t)}</dd>
+    87	              </>
+    88	            )}
+    89	            {usage.cacheWriteTokens !== undefined && (
+    90	              <>
+    91	                <dt>{t('message.turnUsage.cacheWrite')}</dt>
+    92	                <dd>{formatExactCount(usage.cacheWriteTokens, t)}</dd>
+    93	              </>
+    94	            )}
+    95	            <dt>{t('message.turnUsage.output')}</dt>
+    96	            <dd>
+    97	              {formatExactCount(usage.outputTokens, t)}
+    98	              {usage.reasoningTokens !== undefined && (
+    99	                <span className={dialogCss.reasoning}>
+   100	                  {t('message.turnUsage.reasoning', { tokens: formatExactCount(usage.reasoningTokens, t) })}
+   101	                </span>
+   102	              )}
+   103	            </dd>
+   104	          </dl>
+   105	        </div>,
+   106	        document.body,
+   107	      )}
+   108	    </span>
+   109	  )
+   110	}
+
+
+packages/client/ui-chat/src/client/chat/stat-dialog.ts:1-90
+     1	// One trigger-anchored stat dialog seat shared by the Turn-stat pills
+     2	// (TurnUsagePanel) and the composer-dock session stats pills (StatsPills.tsx);
+     3	// the matching dialog surface skin lives in stat-dialog.module.css.
+     4	
+     5	import { useEffect, useId, useRef, useState, type MutableRefObject } from 'react'
+     6	import { useDismissOnOutsidePointer } from '@deepseek-ai/dsh-client-ui-primitives'
+     7	
+     8	/** Open state, refs, and CSS anchor identity for one stat dialog. */
+     9	export interface StatDialogSeat {
+    10	  open: boolean
+    11	  setOpen: (open: boolean) => void
+    12	  rootRef: MutableRefObject<HTMLSpanElement | null>
+    13	  panelRef: MutableRefObject<HTMLDivElement | null>
+    14	  anchorName: string
+    15	}
+    16	
+    17	/**
+    18	 * One trigger-anchored dialog seat: open state, CSS anchor placement, outside-close.
+    19	 * @returns the seat; assign the anchor name to the trigger and the portaled panel.
+    20	 */
+    21	export function useStatDialog(): StatDialogSeat {
+    22	  const [open, setOpen] = useState(false)
+    23	  const rootRef = useRef<HTMLSpanElement | null>(null)
+    24	  const panelRef = useRef<HTMLDivElement | null>(null)
+    25	
+    26	  const anchorName = `--dsh-stat-${useId().replaceAll(':', '')}`
+    27	
+    28	  // Outside pointerdown closes through the shared primitive; the portaled
+    29	  // panel counts as inside. An outside click also closes, because keyboard
+    30	  // activation of a sibling trigger fires click without pointerdown; the
+    31	  // capture phase lets that click close this dialog before the sibling opens.
+    32	  // Escape closes.
+    33	  useDismissOnOutsidePointer(rootRef, open, setOpen, panelRef)
+    34	  useEffect(() => {
+    35	    if (!open) return
+    36	    const onKeyDown = (e: KeyboardEvent): void => {
+    37	      if (e.key === 'Escape') setOpen(false)
+    38	    }
+    39	    const onClick = (e: MouseEvent): void => {
+    40	      if (e.target instanceof Node
+    41	        && rootRef.current?.contains(e.target) !== true
+    42	        && panelRef.current?.contains(e.target) !== true) {
+    43	        setOpen(false)
+    44	      }
+    45	    }
+    46	    document.addEventListener('keydown', onKeyDown)
+    47	    document.addEventListener('click', onClick, true)
+    48	    return () => {
+    49	      document.removeEventListener('keydown', onKeyDown)
+    50	      document.removeEventListener('click', onClick, true)
+    51	    }
+    52	  }, [open, setOpen])
+    53	
+    54	  return { open, setOpen, rootRef, panelRef, anchorName }
+    55	}
+
+
+packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:1-70
+     1	/**
+     2	 * Outside-pointer dismissal for trigger-owned popovers (jobs list, Cordis
+     3	 * panel): while the surface is open, a pointerdown outside the root closes it.
+     4	 */
+     5	import { useEffect } from 'react'
+     6	import type { RefObject } from 'react'
+     7	
+     8	/**
+     9	 * Close an open popover when a pointerdown lands outside its root element.
+    10	 * @param root - element containing both the trigger and the open surface.
+    11	 * @param open - whether the surface is showing; false detaches the listener.
+    12	 * @param setOpen - state setter invoked with false on an outside pointerdown.
+    13	 * @param portal - surface portaled outside the root (a `document.body` dialog)
+    14	 * that also counts as inside; omit when the root contains the whole popover.
+    15	 */
+    16	export function useDismissOnOutsidePointer(
+    17	  root: RefObject<HTMLElement | null>,
+    18	  open: boolean,
+    19	  setOpen: (open: boolean) => void,
+    20	  portal?: RefObject<HTMLElement | null>,
+    21	): void {
+    22	  useEffect(() => {
+    23	    if (!open) return
+    24	    const closeOutside = (event: PointerEvent): void => {
+    25	      if (event.target instanceof Node
+    26	        && root.current?.contains(event.target) !== true
+    27	        && portal?.current?.contains(event.target) !== true) {
+    28	        setOpen(false)
+    29	      }
+    30	    }
+    31	    document.addEventListener('pointerdown', closeOutside)
+    32	    return () => { document.removeEventListener('pointerdown', closeOutside) }
+    33	  }, [root, open, setOpen, portal])
+    34	}
+
+
+packages/client/ui-chat/src/client/chat/stat-dialog.module.css:1-160
+     1	/* Shared surface for TurnUsagePanel and the session statistics pills.
+     2	   CSS anchors place the portaled panel above its trigger, with a 12px window inset. */
+     3	.panel {
+     4	  position: fixed;
+     5	  z-index: 1100;
+     6	  box-sizing: border-box;
+     7	  /* Size to the widest row so provider/model stays on one line, within a cap.
+     8	     Both bounds yield to a viewport narrower than themselves (12px margins),
+     9	     so a fixed floor cannot push the panel past the placement clamp. */
+    10	  width: max-content;
+    11	  min-width: min(300px, calc(100vw - 24px));
+    12	  max-width: min(440px, calc(100vw - 24px));
+    13	  padding: 16px;
+    14	  border: 0;
+    15	  border-radius: var(--dsw-radius-lg);
+    16	  background: var(--dsw-specific-menu);
+    17	  backdrop-filter: var(--dsw-menu-backdrop-filter);
+    18	  --dsw-elevation-stroke-color: var(--dsw-alias-border-l1);
+    19	  box-shadow: var(--dsw-elevation-prominent);
+    20	  font-size: 12px;
+    21	  line-height: 18px;
+    22	  color: var(--dsw-alias-label-secondary);
+    23	  cursor: default;
+    24	  max-height: calc(100dvh - 12px - max(12px, var(--dsh-frame-overlay-top, 12px)));
+    25	  overflow-x: hidden;
+    26	  overflow-y: auto;
+    27	  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+    28	  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
+    29	  position-area: none;
+    30	  top: max(12px, var(--dsh-frame-overlay-top, 12px));
+    31	  bottom: max(12px, calc(anchor(top) + 8px));
+    32	  left: max(12px, anchor(left));
+    33	  right: 12px;
+    34	  position-try-fallbacks: --dsh-stat-window, --dsh-stat-opposite, --dsh-stat-wide-opposite, --dsh-stat-tall, --dsh-stat-viewport;
+    35	  align-self: end;
+    36	  justify-self: start;
+    37	  height: fit-content;
+    38	  min-height: 0;
+    39	  margin: 0;
+    40	}
+    41	
+    42	/* Dialog heading row: the section name left, the section's headline value
+    43	   right, both at the primary weight. */
+    44	.title {
+    45	  display: flex;
+    46	  justify-content: space-between;
+    47	  gap: 16px;
+    48	  margin-bottom: 8px;
+    49	  color: var(--dsw-alias-label-primary);
+    50	  font-weight: 500;
+    51	}
+    52	
+    53	/* Rule under each section heading, above its rows. */
+    54	.titleRule {
+    55	  margin-bottom: 10px;
+    56	  border-top: 0.5px solid var(--dsw-alias-border-l2);
+    57	}
+    58	
+    59	.titleValue {
+    60	  font-variant-numeric: tabular-nums;
+    61	}
+    62	
+    63	/* Section-heading glyph seated left of the section name. */
+    64	.titleLabel {
+    65	  display: inline-flex;
+    66	  align-items: center;
+    67	  gap: 6px;
+    68	  min-width: 0;
+    69	}
+    70	
+    71	.titleLabel svg {
+    72	  width: 14px;
+    73	  height: 14px;
+    74	  flex: none;
+    75	}
+    76	
+    77	.details {
+    78	  display: grid;
+    79	  grid-template-columns: minmax(76px, auto) minmax(0, 1fr);
+    80	  gap: 6px 16px;
+    81	  margin: 0;
+    82	  color: var(--dsw-alias-label-tertiary);
+    83	}
+    84	
+    85	.details dt,
+    86	.details dd {
+    87	  min-width: 0;
+    88	  margin: 0;
+    89	}
+    90	
+    91	.details dd {
+    92	  color: var(--dsw-alias-label-secondary);
+    93	  font-variant-numeric: tabular-nums;
+    94	  text-align: right;
+    95	}
+    96	
+    97	.details .route {
+    98	  overflow-wrap: anywhere;
+    99	}
+   100	
+   101	.reasoning {
+   102	  color: var(--dsw-alias-label-tertiary);
+   103	  white-space: nowrap;
+   104	}
+   105	
+   106	@position-try --dsh-stat-window {
+   107	  position-area: none;
+   108	  top: max(12px, var(--dsh-frame-overlay-top, 12px));
+   109	  bottom: max(12px, calc(anchor(top) + 8px));
+   110	  left: 12px;
+   111	  right: 12px;
+   112	  margin: 0;
+   113	  align-self: safe end;
+   114	  justify-self: safe end;
+   115	}
+   116	
+   117	@position-try --dsh-stat-opposite {
+   118	  top: max(12px, calc(anchor(bottom) + 8px));
+   119	  bottom: 12px;
+   120	  align-self: start;
+   121	}
+   122	
+   123	@position-try --dsh-stat-wide-opposite {
+   124	  top: max(12px, calc(anchor(bottom) + 8px));
+   125	  bottom: 12px;
+   126	  left: 12px;
+   127	  right: 12px;
+   128	  align-self: start;
+   129	  justify-self: safe end;
+   130	}
+   131	
+   132	@position-try --dsh-stat-tall {
+   133	  position-area: none;
+   134	  top: max(12px, var(--dsh-frame-overlay-top, 12px));
+   135	  bottom: 12px;
+   136	  left: max(12px, anchor(left));
+   137	  right: 12px;
+   138	  margin: 0;
+   139	  align-self: safe start;
+   140	  justify-self: start;
+   141	}
+   142	
+   143	@position-try --dsh-stat-viewport {
+   144	  position-area: none;
+   145	  inset: max(12px, var(--dsh-frame-overlay-top, 12px)) 12px 12px;
+   146	  margin: 0;
+   147	  align-self: safe start;
+   148	  justify-self: safe end;
+   149	}
+
+
+packages/client/ui-chat/src/client/chat/token-format.ts:1-120
+     1	import type { ChatViewSlotProps } from '../contract/slots.ts'
+     2	
+     3	/**
+     4	 * Compact token count: 517 / 12.2K / 517K / 1.2M.
+     5	 * @param value - non-negative token count.
+     6	 * @param t - Chat locale seat.
+     7	 * @returns locale-owned compact display string.
+     8	 */
+     9	export function formatTokens(value: number, t: ChatViewSlotProps['t']): string {
+    10	  const scaled = (candidate: number): string =>
+    11	    candidate >= 100 ? String(Math.round(candidate)) : String(Math.round(candidate * 10) / 10)
+    12	  if (value < 1_000) return String(value)
+    13	  if (value < 1_000_000) return t('number.thousand', { value: scaled(value / 1_000) })
+    14	  return t('number.million', { value: scaled(value / 1_000_000) })
+    15	}
+    16	
+    17	/**
+    18	 * Exact integer token count with locale-owned digit grouping.
+    19	 * @param value - non-negative safe integer token count.
+    20	 * @param t - Chat locale seat.
+    21	 * @returns an unrounded display string.
+    22	 */
+    23	export function formatExactTokens(value: number, t: ChatViewSlotProps['t']): string {
+    24	  const digits = String(value)
+    25	  const groups: string[] = []
+    26	  for (let end = digits.length; end > 0; end -= 3) {
+    27	    groups.unshift(digits.slice(Math.max(0, end - 3), end))
+    28	  }
+    29	  return groups.join(t('number.groupSeparator'))
+    30	}
+    31	
+    32	/** Round a cache-read ratio to exact percentage units, with positive ties rounded up. */
+    33	function roundedPercentUnits(cacheReadTokens: number, denominator: number, decimalPlaces: 0 | 1): number {
+    34	  const unitsPerPercent = decimalPlaces === 0 ? 1 : 10
+    35	  const scale = unitsPerPercent * 100
+    36	  const doubledScale = scale * 2
+    37	  const denominatorQuotient = Math.floor(denominator / doubledScale)
+    38	  const denominatorRemainder = denominator % doubledScale
+    39	  let lower = 0
+    40	  let upper = scale
+    41	  while (lower < upper) {
+    42	    const candidate = Math.floor((lower + upper + 1) / 2)
+    43	    const factor = candidate * 2 - 1
+    44	    const threshold = factor * denominatorQuotient
+    45	      + Math.ceil(factor * denominatorRemainder / doubledScale)
+    46	    if (cacheReadTokens >= threshold) lower = candidate
+    47	    else upper = candidate - 1
+    48	  }
+    49	  return lower
+    50	}
+    51	
+    52	function displayPercentUnits(units: number, decimalPlaces: 0 | 1): string {
+    53	  if (decimalPlaces === 0) return String(units)
+    54	  const whole = Math.floor(units / 10)
+    55	  const tenths = units % 10
+    56	  return tenths === 0 ? String(whole) : `${whole}.${tenths}`
+    57	}
+    58	
+    59	/**
+    60	 * Display-ready cache-hit share without rounding a partial hit to 100%.
+    61	 * @param cacheReadTokens - exact prompt tokens served from cache.
+    62	 * @param promptTokens - exact aggregate prompt tokens.
+    63	 * @param decimalPlaces - ordinary-ratio precision; partial hits that would
+    64	 * round to 100 automatically use enough additional precision to stay honest.
+    65	 * @returns percentage text, or null when there was no prompt input.
+    66	 */
+    67	export function formatCacheHitPercent(
+    68	  cacheReadTokens: number,
+    69	  promptTokens: number,
+    70	  decimalPlaces: 0 | 1 = 0,
+    71	): string | null {
+    72	  if (promptTokens === 0) return null
+    73	  const missedInputTokens = promptTokens - cacheReadTokens
+    74	  if (missedInputTokens === 0) return '100'
+    75	
+    76	  const roundedUnits = roundedPercentUnits(cacheReadTokens, promptTokens, decimalPlaces)
+    77	  const fullHitUnits = decimalPlaces === 0 ? 100 : 1_000
+    78	  if (roundedUnits < fullHitUnits) return displayPercentUnits(roundedUnits, decimalPlaces)
+    79	
+    80	  let distinguishingPlaces = 1
+    81	  let scaledDoubleGap = missedInputTokens * 200
+    82	  const denominatorTens = Math.floor(promptTokens / 10)
+    83	  while (scaledDoubleGap <= denominatorTens) {
+    84	    scaledDoubleGap *= 10
+    85	    distinguishingPlaces += 1
+    86	  }
+    87	  const denominatorOnes = promptTokens % 10
+    88	  let roundedLoss = 5
+    89	  for (let loss = 1; loss < 5; loss += 1) {
+    90	    const factor = loss * 2 + 1
+    91	    const threshold = factor * denominatorTens + Math.floor(factor * denominatorOnes / 10)
+    92	    if (scaledDoubleGap <= threshold) {
+    93	      roundedLoss = loss
+    94	      break
+    95	    }
+    96	  }
+    97	  return `99.${'9'.repeat(distinguishingPlaces - 1)}${10 - roundedLoss}`
+    98	}
+
+
+packages/client/ui-chat/src/client/chat/TurnTailNodeView.tsx:35-90
+    35	    (lastContent(snapshot, data.turn, true)?.anchorSeq ?? -1) > (data.closing?.finalNode.seq ?? data.seq))
+    36	  const endsWithResponse = useChat((snapshot) => {
+    37	    if (snapshot.timeline.turnOrder.at(-1) !== data.turn) return false
+    38	    const last = lastContent(snapshot, data.turn, false)
+    39	    const block = last?.kind === 'assistant-step' ? last.data.blocks.findLast(candidate =>
+    40	      (candidate.kind !== 'text' && candidate.kind !== 'reasoning') || candidate.text.trim() !== '') : undefined
+    41	    return block !== undefined && hasAssistantReplyContent([block])
+    42	  })
+    43	  const turn = node.location.kind === 'turn' || node.location.kind === 'step'
+    44	    ? node.location.turn
+    45	    : undefined
+    46	  if (turn === undefined) return null
+    47	  const closing = data.closing
+    48	  const owner: TurnTailOwnerProps = { turn, seq: closing?.finalNode.seq ?? data.seq, openFile }
+    49	  const tail = renderSlot('conversation.chat.turnTail', owner)
+    50	  if (closing === null) return tail === null ? null : <div className={css.root} data-turn-tail={data.turn}>{tail}</div>
+    51	  // Interruption-frozen partials carry no messageId, so they address no
+    52	  // durable message and contribute no per-message actions.
+    53	  const messageId = closing.finalNode.messageId
+    54	  const assistantActions = messageId === undefined
+    55	    ? null
+    56	    : renderSlot('conversation.chat.assistant-actions', { messageId })
+    57	  return (
+    58	    <div
+    59	      className={css.root}
+    60	      data-turn-tail={data.turn}
+    61	      data-actions-reveal={endsWithResponse ? 'always' : 'hover'}
+    62	    >
+    63	      {tail}
+    64	      <MessageIconActions
+    65	        text={assistantText(closing.blocks)}
+    66	        time={closing.time}
+    67	        clock="end"
+    68	        // The branch action owns boundary resolution: it sends the real
+    69	        // turn/end seq it already has, and the Host cuts exactly there.
+    70	        onBranch={forkAllowed ? () => { forkAt(data.seq) } : undefined}
+    71	        branchUnavailable={data.branchUnavailable || hasLaterChatNode}
+    72	        className={css.actions}
+    73	        extraActions={assistantActions}
+    74	        usageAction={detailed && data.tokenUsage !== undefined
+    75	          ? <TurnUsagePanel usage={data.tokenUsage} t={t} />
+    76	          : null}
+    77	        t={t}
+    78	      />
+    79	    </div>
+    80	  )
+    81	})
+

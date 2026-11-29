@@ -1,0 +1,16 @@
+   490	      ...allowEmpty ? { allowEmpty: true } : {},
+   491	      mode,
+   492	      draft: this.projection.clipboardText,
+   493	      occurrences: [...this.projection.occurrences],
+   494	      quotes: [...this.projection.quotes],
+   495	      attachmentIds: [...this.attachmentIds],
+   496	      submission,
+   497	    })
+   498	    if (frozen(this.snapshot.phase)) {
+   499	      this.deps.popup?.()?.dismiss()
+   500	      this.deps.inputTriggers?.()?.track(this.projection.detectText, 0, { tier: 'frozen' }, this.rev)
+   501	    }
+   502	  }
+   503	
+   504	  /**
+   505	   * Keyboard arbitration while the menu is open.

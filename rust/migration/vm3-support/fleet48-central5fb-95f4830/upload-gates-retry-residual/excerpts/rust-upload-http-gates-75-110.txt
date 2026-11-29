@@ -1,0 +1,36 @@
+   75	    request: UploadHttpRequest,
+   76	) -> UploadHttpResponse
+   77	where
+   78	    S: FileUploadIntake + ?Sized,
+   79	{
+   80	    if request.method != "POST" {
+   81	        let mut response = UploadHttpResponse::text(405, "");
+   82	        response
+   83	            .headers
+   84	            .insert("allow".to_owned(), "POST".to_owned());
+   85	        return response;
+   86	    }
+   87	    let media_type = request
+   88	        .headers
+   89	        .get("content-type")
+   90	        .and_then(|value| value.split(';').next())
+   91	        .map(str::trim)
+   92	        .map(str::to_ascii_lowercase);
+   93	    if media_type.as_deref() != Some("application/octet-stream") {
+   94	        return UploadHttpResponse::text(415, "content type must be application/octet-stream");
+   95	    }
+   96	
+   97	    let query_value = |name: &str| {
+   98	        request
+   99	            .url
+  100	            .query_pairs()
+  101	            .find(|(key, _)| key == name)
+  102	            .map(|(_, value)| value.into_owned())
+  103	    };
+  104	    let Some(session_id) = query_value("sessionId").filter(|value| !value.is_empty()) else {
+  105	        return UploadHttpResponse::text(400, "sessionId is required");
+  106	    };
+  107	    let name = query_value("name");
+  108	    let image_media_type = query_value("mediaType");
+  109	    let session_id = SessionId::new(session_id);
+  110	

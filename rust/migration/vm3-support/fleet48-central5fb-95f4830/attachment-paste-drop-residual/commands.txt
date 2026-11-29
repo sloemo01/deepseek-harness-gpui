@@ -1,0 +1,10 @@
+# Commands/evidence generation trail (representative exact commands)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/attachment-paste-drop-residual
+cat /Users/devin/dsh-fleet48-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet48-runtime/dsh /Users/devin/dsh-fleet48-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 95f4830e7a686e3877023d3e25579d64674e42f2
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H%n%ci%n%s' 95f4830e7a686e3877023d3e25579d64674e42f2
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 95f4830e7a686e3877023d3e25579d64674e42f2 -- <relevant files>
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n <pattern> 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/dsh-gpui
+python3 generate-evidence.py   # uses git show exact candidate for every Rust excerpt
+ls -la /tmp/dsh48-runtime-lock; cat /tmp/dsh48-runtime-lock/owner

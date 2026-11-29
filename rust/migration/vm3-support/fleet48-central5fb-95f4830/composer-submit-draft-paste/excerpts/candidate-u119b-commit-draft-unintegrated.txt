@@ -1,0 +1,15 @@
+  1552	    fn commit_draft(&self, retain_suffix_of: Option<String>) {
+  1553	        {
+  1554	            let mut inner = self.lock();
+  1555	            let retain_prefix_len = retain_suffix_of.and_then(|snapshot| {
+  1556	                let clip = inner.projection.clipboard_text.clone();
+  1557	                (clip != snapshot && clip.starts_with(&snapshot)).then(|| utf16_len(&snapshot))
+  1558	            });
+  1559	            inner.document.clear_committed(retain_prefix_len);
+  1560	        }
+  1561	        self.editor_updated();
+  1562	    }
+  1563	
+  1564	    fn notify_submission(&self, submission: Option<MessageSubmission>) {
+  1565	        if let (Some(submission), Some(notify)) = (submission, &self.deps.message_submitted)
+  1566	            && std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| notify(submission)))

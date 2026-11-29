@@ -1,0 +1,51 @@
+  8575	        &mut self,
+  8576	        id: &str,
+  8577	        explicit: bool,
+  8578	        window: &mut Window,
+  8579	        cx: &mut Context<Self>,
+  8580	    ) -> Option<SettingsOnboardingMount> {
+  8581	        match id {
+  8582	            "welcome-notice" => {
+  8583	                let controller = WelcomeNoticeStore::new(NativeWelcomeSettingsScope::new(
+  8584	                    self.host_bridge.clone(),
+  8585	                    self.host_events.clone(),
+  8586	                ));
+  8587	                let platform = Platform::current();
+  8588	                let fullscreen = window.is_fullscreen();
+  8589	                let shell = cx.weak_entity();
+  8590	                let entity = cx.new(|cx| {
+  8591	                    WelcomeNotice::new(
+  8592	                        controller,
+  8593	                        WelcomeOverlay {
+  8594	                            frame_overlay_top: px(desktop_shell::views::frame_overlay_top(
+  8595	                                platform, fullscreen,
+  8596	                            )),
+  8597	                            frame_chrome_top: px(desktop_shell::views::frame_chrome_top(
+  8598	                                platform, fullscreen,
+  8599	                            )),
+  8600	                            reduce_motion: false,
+  8601	                        },
+  8602	                        move |_, cx| {
+  8603	                            let _ = shell.update(cx, |this, cx| {
+  8604	                                this.complete_settings_onboarding("welcome-notice", cx);
+  8605	                            });
+  8606	                        },
+  8607	                        |error| {
+  8608	                            eprintln!("dsh-gpui: preview notice acknowledgement failed: {error}")
+  8609	                        },
+  8610	                        window,
+  8611	                        cx,
+  8612	                    )
+  8613	                });
+  8614	                Some(SettingsOnboardingMount::Welcome { entity })
+  8615	            }
+  8616	            "deepseek-official" => {
+  8617	                let host = Rc::new(NativeCredentialOnboardingHost {
+  8618	                    bridge: self.host_bridge.clone(),
+  8619	                    store: self.models_store.clone(),
+  8620	                    account: self.account_ui.clone(),
+  8621	                    use_api_key: self.onboarding_use_api_key.clone(),
+  8622	                });
+  8623	                let automatic = !explicit && self.credential_onboarding_automatic();
+  8624	                let entity = cx
+  8625	                    .new(|cx| DeepSeekOnboardingDialog::new(host, automatic, explicit, window, cx));

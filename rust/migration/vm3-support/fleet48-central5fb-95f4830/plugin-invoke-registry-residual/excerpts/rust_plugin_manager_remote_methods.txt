@@ -1,0 +1,28 @@
+--- candidate rust/crates/boot/plugin-manager/src/units/u094b/manager.rs lines 2279-2305
+ 2279	impl PluginManagerRemoteNamespace {
+ 2280	    pub const METHODS: [&'static str; 15] = [
+ 2281	        "readBundleDetail",
+ 2282	        "listVersionExemptions",
+ 2283	        "setVersionExemption",
+ 2284	        "listPlugins",
+ 2285	        "listBundles",
+ 2286	        "registries",
+ 2287	        "inspect",
+ 2288	        "listVersions",
+ 2289	        "updateBundle",
+ 2290	        "setPluginEnabled",
+ 2291	        "setBundleEnabled",
+ 2292	        "installBundle",
+ 2293	        "waitForInstall",
+ 2294	        "cancelInstall",
+ 2295	        "removeBundle",
+ 2296	    ];
+ 2297	
+ 2298	    pub fn new(manager: Arc<PluginManager>) -> Self {
+ 2299	        Self { manager }
+ 2300	    }
+ 2301	
+ 2302	    pub async fn invoke(
+ 2303	        &self,
+ 2304	        method: &str,
+ 2305	        args: Value,

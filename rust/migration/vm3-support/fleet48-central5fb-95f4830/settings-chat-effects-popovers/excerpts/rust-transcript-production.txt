@@ -1,0 +1,59 @@
+-- rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1869-1926 at 95f4830e7a686e3877023d3e25579d64674e42f2
+  1869	            if !text.is_empty() {
+  1870	                stack = stack.child(
+  1871	                    div()
+  1872	                        .max_w_full()
+  1873	                        .px(px(16.0))
+  1874	                        .py(px(10.0))
+  1875	                        .rounded(px(dsh_ui_prelude::metrics::radius::XL))
+  1876	                        .bg(c.specific_bubble)
+  1877	                        .text_color(c.alias_label_primary)
+  1878	                        .text_size(px(14.0))
+  1879	                        .line_height(px(22.0))
+  1880	                        .child(text.clone()),
+  1881	                );
+  1882	            }
+  1883	            let copy_text = text.clone();
+  1884	            let copy_action: RowCallback = Rc::new(move |_window, cx| {
+  1885	                cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy_text.clone()));
+  1886	            });
+  1887	            let mut action_model =
+  1888	                MessageIconActionsModel::new(text.clone(), None, 0, MessageClockSide::Start);
+  1889	            action_model.branch = BranchAction::Hidden;
+  1890	            let actions = render_message_icon_actions(
+  1891	                &format!("transcript-user-{seq}"),
+  1892	                &action_model,
+  1893	                copy_action,
+  1894	                None,
+  1895	                Vec::new(),
+  1896	                None,
+  1897	                render_locale(cx),
+  1898	                cx,
+  1899	            );
+  1900	            let mut action_row = div().child(actions);
+  1901	            if !actions_visible {
+  1902	                action_row = action_row
+  1903	                    .opacity(0.0)
+  1904	                    .group_hover("user-message-row", |style| style.opacity(1.0));
+  1905	            }
+  1906	            div()
+  1907	                .group("user-message-row")
+  1908	                .w_full()
+  1909	                .flex()
+  1910	                .flex_col()
+  1911	                .items_end()
+  1912	                .gap(px(6.0))
+  1913	                .child(stack)
+  1914	                .child(action_row)
+  1915	                .into_any_element()
+  1916	        }
+  1917	        Row::Assistant { text, .. } => div()
+  1918	            .flex()
+  1919	            .flex_col()
+  1920	            .gap(px(16.0))
+  1921	            .min_w_0()
+  1922	            .text_color(c.alias_label_primary)
+  1923	            .text_size(px(14.0))
+  1924	            .line_height(px(24.0))
+  1925	            .child(markdown_document(text, None, cx))
+  1926	            .into_any_element(),

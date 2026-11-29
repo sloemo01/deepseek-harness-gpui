@@ -1,0 +1,73 @@
+{
+  "candidate_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "candidate_line_index": {
+    "backend_hardcoded_nvidia_adapter": 3253,
+    "browser_projection": 543,
+    "main_back_bottom": 20397,
+    "main_back_bottom_click": 20413,
+    "main_reset": 20119,
+    "main_scroll_handler": 20145,
+    "markdown_document_adapter": 436,
+    "reasoning_adapter": 1619,
+    "render_row_impl": 1917,
+    "render_row_impl_production": 1917,
+    "transcript_row_enum": 80
+  },
+  "file_identity": [
+    {
+      "candidate_sha256": "e12c548b322aca81d72c1b929b6972acaf1081ef78bea46aeb2c77aadb3c4aa0",
+      "fleet45_sha256": "e12c548b322aca81d72c1b929b6972acaf1081ef78bea46aeb2c77aadb3c4aa0",
+      "identical_to_fleet45": true,
+      "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs"
+    },
+    {
+      "candidate_sha256": "71c76814ea946f6973c89ebd2af0411558ec32d031c70584a5a4af7482335136",
+      "fleet45_sha256": "71c76814ea946f6973c89ebd2af0411558ec32d031c70584a5a4af7482335136",
+      "identical_to_fleet45": true,
+      "path": "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs"
+    },
+    {
+      "candidate_sha256": "bff95e6e25f8a7a22c09c30796450f90d2e1dd1de2173dd78ef904cbc56f4447",
+      "fleet45_sha256": "bff95e6e25f8a7a22c09c30796450f90d2e1dd1de2173dd78ef904cbc56f4447",
+      "identical_to_fleet45": true,
+      "path": "rust/crates/client/ui-primitives/src/units/u130c/markdown.rs"
+    },
+    {
+      "candidate_sha256": "f2c3a476e49ad6e1e70c5c82ea45e27439274bcc5b66d05bce2dc6ed7cbe81fa",
+      "fleet45_sha256": "f2c3a476e49ad6e1e70c5c82ea45e27439274bcc5b66d05bce2dc6ed7cbe81fa",
+      "identical_to_fleet45": true,
+      "path": "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs"
+    },
+    {
+      "candidate_sha256": "e6930718c256d1bd10e88800c81e992dd2d314991153e2fe45c2e1712260791d",
+      "fleet45_sha256": "e6930718c256d1bd10e88800c81e992dd2d314991153e2fe45c2e1712260791d",
+      "identical_to_fleet45": true,
+      "path": "rust/crates/ui-prelude/src/components.rs"
+    },
+    {
+      "candidate_sha256": "d3dd61462e35d85162fa2db4ebca49076944e0277cbe59c5c5d6fce56d81ccd1",
+      "fleet45_sha256": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f",
+      "identical_to_fleet45": false,
+      "path": "rust/apps/dsh-gpui/src/main.rs"
+    },
+    {
+      "candidate_sha256": "0a92f41ed39492dab3ff0af9a26eb676fbf938556e19657cdc1df8e0d18500f9",
+      "fleet45_sha256": "bea8ce734a03250f99bf9beefcdb594a44bef7ab15066b5989d279fdde7d5800",
+      "identical_to_fleet45": false,
+      "path": "rust/apps/web/src/backend.rs"
+    }
+  ],
+  "generated_at": "2026-11-29T07:49:29Z",
+  "old_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "semantic_checks": {
+    "assistant_renderer_discards_streaming": true,
+    "back_bottom_click_scroll_to_reveal": true,
+    "browser_reasoning_projection_lacks_status": true,
+    "markdown_adapter_has_no_streaming_parameter": true,
+    "no_shell_chat_reading_terms": true,
+    "production_reasoning_adapter_hardcodes_false": true,
+    "row_count_reset": true,
+    "row_reasoning_has_no_running_field": true,
+    "scroll_visibility_visible_range_end_less_count": true
+  }
+}

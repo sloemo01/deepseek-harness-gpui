@@ -1,0 +1,47 @@
+# exact candidate grep evidence
+2026-11-29T07:49:14Z
+## no outside-close handler in workspace picker implementation or main integration
+/tmp/fleet48-picker-src/rust/apps/dsh-gpui/src/main.rs:15061:                    .on_mouse_down_out(move |_, window, cx| {
+/tmp/fleet48-picker-src/rust/apps/dsh-gpui/src/main.rs:15931:                                        .on_mouse_down_out(cx.listener(|this, _, window, cx| {
+/tmp/fleet48-picker-src/rust/apps/dsh-gpui/src/main.rs:16625:                        .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+/tmp/fleet48-picker-src/rust/apps/dsh-gpui/src/main.rs:16884:                        .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+## set_add_busy callers
+/tmp/fleet48-picker-src/rust/crates/client/ui-workspace/src/units/u163a/view.rs:607:    pub fn set_add_busy(&mut self, busy: bool, cx: &mut Context<Self>) {
+## workspace picker focus/key subscriptions
+177:/// Native sidebar browser. Data snapshots are immutable inputs; every mutation
+227:            if *event == ComposerInputEvent::DraftChanged {
+246:            add_focus: cx.focus_handle().tab_stop(true),
+247:            new_focus: cx.focus_handle().tab_stop(true),
+536:/// height, pinned add action footer, Escape/arrow/Enter behavior from NavigationList.
+583:            if *event == ComposerInputEvent::DraftChanged {
+600:            add_focus: cx.focus_handle().tab_stop(true),
+603:        this.list.read(cx).focus_current(window);
+## localization/display helper use in main
+## workspace picker construction/projection
+2468:            title: workspace.title.clone(),
+10992:    fn workspace_choice_projection(&self, cx: &App) -> (Vec<WorkspaceChoice>, Option<String>) {
+11018:                        title: workspace.title.clone(),
+11033:        let (choices, selected) = self.workspace_choice_projection(cx);
+11035:            .new(|cx| WorkspacePicker::new(choices, selected.as_deref(), true, false, window, cx));
+11160:            let (choices, _) = self.workspace_choice_projection(cx);
+19788:        let (workspace_choices, selected_workspace_id) = self.workspace_choice_projection(cx);
+19868:                                        div().absolute().top(px(30.0)).left(px(20.0)).child(picker),
+19872:                        .child(self.agent_preset_seat.clone())
+## search keys
+700:        fuzzy: vec![choice.title.clone()],
+701:        substring: vec![choice.path.clone(), choice.id.clone()],
+## dimensions
+22:pub(crate) const WORKSPACE_CHOICE_HEIGHT: f32 = 34.0;
+23:pub(crate) const VISIBLE_WORKSPACE_CHOICES: usize = 6;
+25:const SLOT_WIDTH: f32 = 16.0;
+26:const SLOT_HEIGHT: f32 = 20.0;
+155:            Self::WorkspacePicker => WORKSPACE_CHOICE_HEIGHT,
+333:                    .h(px(self.rows.len().min(VISIBLE_WORKSPACE_CHOICES) as f32
+334:                        * WORKSPACE_CHOICE_HEIGHT))
+465:                .size(px(SLOT_WIDTH))
+502:            .child(leading_slot().child(icon("folder-close").size(SLOT_WIDTH)))
+513:                            .max_w(relative(0.5))
+517:            .child(leading_slot().children(selected.then(|| icon("check-outline").size(14.0)))),
+520:                leading_slot().children(
+555:        .w(px(SLOT_WIDTH))
+556:        .h(px(SLOT_HEIGHT))

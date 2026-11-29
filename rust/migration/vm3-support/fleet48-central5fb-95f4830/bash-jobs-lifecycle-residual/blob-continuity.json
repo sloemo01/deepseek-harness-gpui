@@ -1,0 +1,99 @@
+{
+  "old_central_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "candidate_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "generated_at": "2026-11-29T07:51:22.208081Z",
+  "files": [
+    {
+      "path": "rust/apps/web/src/backend.rs",
+      "fleet45_sha256": "bea8ce734a03250f99bf9beefcdb594a44bef7ab15066b5989d279fdde7d5800",
+      "candidate_sha256": "0a92f41ed39492dab3ff0af9a26eb676fbf938556e19657cdc1df8e0d18500f9",
+      "identical": false,
+      "fleet45_bytes": 335153,
+      "candidate_bytes": 392831
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs",
+      "fleet45_sha256": "9b5e843bde3a85a7f691337d6607f12795a55f7b726d813e34626eea6ba73d20",
+      "candidate_sha256": "9b5e843bde3a85a7f691337d6607f12795a55f7b726d813e34626eea6ba73d20",
+      "identical": true,
+      "fleet45_bytes": 38488,
+      "candidate_bytes": 38488
+    },
+    {
+      "path": "rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs",
+      "fleet45_sha256": "fb70fc3fd3b2a664dcf759e62d67556351e73abe53584c245ec85f0f6afad4e6",
+      "candidate_sha256": "fb70fc3fd3b2a664dcf759e62d67556351e73abe53584c245ec85f0f6afad4e6",
+      "identical": true,
+      "fleet45_bytes": 9358,
+      "candidate_bytes": 9358
+    },
+    {
+      "path": "rust/crates/jobs/jobs-local/src/units/u039c/registry.rs",
+      "fleet45_sha256": "80fc6db89b7e486701fc03e12ec6dcab445bebc18b6c03c8497a47423de04a9d",
+      "candidate_sha256": "80fc6db89b7e486701fc03e12ec6dcab445bebc18b6c03c8497a47423de04a9d",
+      "identical": true,
+      "fleet45_bytes": 63286,
+      "candidate_bytes": 63286
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "fleet45_sha256": "80e2c301635e7c8ed27c52bfc40d0b4924fc0af8b9486bf33221ecb3e4aa57d7",
+      "candidate_sha256": "071f7cca4dbcf7f777462719ac20225f784c242728fa241b6fd92ad0f625f049",
+      "identical": false,
+      "fleet45_bytes": 80981,
+      "candidate_bytes": 82634
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop.rs",
+      "fleet45_sha256": "b11df95275f9c5c3a1934f458ba5c68f64c88436061351df56ef6fc618c84684",
+      "candidate_sha256": "46b03d99183c0787957fa67ef4000f5dad170eaef7881ba23eba8c02e8bd68c4",
+      "identical": false,
+      "fleet45_bytes": 15689,
+      "candidate_bytes": 15679
+    }
+  ],
+  "backend_behavior_functions": [
+    {
+      "function": "bash_result_text",
+      "identical_to_fleet45": true,
+      "fleet45_sha256": "7c89740b23c7a1178b84f2c06bdc1eeba99a5c6687b8d1b4558dc08eb7acf68f",
+      "candidate_sha256": "7c89740b23c7a1178b84f2c06bdc1eeba99a5c6687b8d1b4558dc08eb7acf68f",
+      "candidate_bytes": 1489
+    },
+    {
+      "function": "native_tool_cwd",
+      "identical_to_fleet45": true,
+      "fleet45_sha256": "e1832221555aa0699a855659b4c6842939837dacfb7e10f3889c81cbe39c1902",
+      "candidate_sha256": "e1832221555aa0699a855659b4c6842939837dacfb7e10f3889c81cbe39c1902",
+      "candidate_bytes": 231
+    },
+    {
+      "function": "spawn_native_bash_job_process",
+      "identical_to_fleet45": true,
+      "fleet45_sha256": "6221b421dc1ce903eca712411d6534abbeb04488f426245ad536d5c40fd39f91",
+      "candidate_sha256": "6221b421dc1ce903eca712411d6534abbeb04488f426245ad536d5c40fd39f91",
+      "candidate_bytes": 1563
+    },
+    {
+      "function": "native_bash_job_output_source",
+      "identical_to_fleet45": true,
+      "fleet45_sha256": "0231c21048f648937c2b21463d0beb9cc9fc1d2a067b290a9920ffd5188c3504",
+      "candidate_sha256": "0231c21048f648937c2b21463d0beb9cc9fc1d2a067b290a9920ffd5188c3504",
+      "candidate_bytes": 670
+    },
+    {
+      "function": "start_native_bash_job",
+      "identical_to_fleet45": true,
+      "fleet45_sha256": "bc8021cbbe83364fb0145530cbc503d1e2f26d97fb2d576db753e26cf01ce1ab",
+      "candidate_sha256": "bc8021cbbe83364fb0145530cbc503d1e2f26d97fb2d576db753e26cf01ce1ab",
+      "candidate_bytes": 3876
+    },
+    {
+      "function": "register_native_bash_tool",
+      "identical_to_fleet45": true,
+      "fleet45_sha256": "64cab56ce0d5df07db55b94dbfe838ce4ccef33dc538c0767467678614005a0e",
+      "candidate_sha256": "64cab56ce0d5df07db55b94dbfe838ce4ccef33dc538c0767467678614005a0e",
+      "candidate_bytes": 9734
+    }
+  ]
+}

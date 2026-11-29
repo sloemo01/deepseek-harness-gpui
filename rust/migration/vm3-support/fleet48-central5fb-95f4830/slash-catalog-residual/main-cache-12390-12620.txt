@@ -1,0 +1,231 @@
+ 12390	    fn retry_composer_upload(&mut self, id: &str, cx: &mut Context<Self>) {
+ 12391	        let (Some(session_id), Some(controller)) = (
+ 12392	            self.composer_attachment_session.clone(),
+ 12393	            self.composer_controller.clone(),
+ 12394	        ) else {
+ 12395	            return;
+ 12396	        };
+ 12397	        controller.retry_file_upload(&session_id, id);
+ 12398	        self.composer_uploads = controller.file_uploads().snapshot();
+ 12399	        cx.notify();
+ 12400	    }
+ 12401	
+ 12402	    fn ensure_command_catalog(&mut self, cx: &mut Context<Self>) {
+ 12403	        let (client, session_id) = {
+ 12404	            let runtime = self.runtime.read(cx);
+ 12405	            match (&runtime.session_client, &runtime.active_session_id) {
+ 12406	                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+ 12407	                _ => return,
+ 12408	            }
+ 12409	        };
+ 12410	        let key = session_id.as_str().to_owned();
+ 12411	        if self.command_catalog.contains_key(&key) || self.command_catalog_loading.contains(&key) {
+ 12412	            return;
+ 12413	        }
+ 12414	        self.command_catalog_loading.insert(key.clone());
+ 12415	        cx.spawn(async move |this, cx| {
+ 12416	            let result = client
+ 12417	                .unary_args::<Vec<NativeCommandDescriptor>>(
+ 12418	                    "commands/list",
+ 12419	                    json!({ "agentId": session_id }),
+ 12420	                )
+ 12421	                .await;
+ 12422	            let _ = this.update(cx, |this, cx| {
+ 12423	                this.command_catalog_loading.remove(&key);
+ 12424	                match result {
+ 12425	                    Ok(commands) => {
+ 12426	                        this.command_catalog.insert(key, commands);
+ 12427	                    }
+ 12428	                    Err(error) => {
+ 12429	                        this.command_catalog.insert(key, Vec::new());
+ 12430	                        this.runtime.update(cx, |runtime, cx| {
+ 12431	                            runtime.error = Some(error.to_string());
+ 12432	                            cx.notify();
+ 12433	                        });
+ 12434	                    }
+ 12435	                }
+ 12436	                cx.notify();
+ 12437	            });
+ 12438	        })
+ 12439	        .detach();
+ 12440	    }
+ 12441	
+ 12442	    fn ensure_skill_catalog(&mut self, cx: &mut Context<Self>) {
+ 12443	        let (client, session_id) = {
+ 12444	            let runtime = self.runtime.read(cx);
+ 12445	            match (&runtime.session_client, &runtime.active_session_id) {
+ 12446	                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+ 12447	                _ => return,
+ 12448	            }
+ 12449	        };
+ 12450	        let key = session_id.as_str().to_owned();
+ 12451	        if self.skill_catalog.contains_key(&key) || self.skill_catalog_loading.contains(&key) {
+ 12452	            return;
+ 12453	        }
+ 12454	        self.skill_catalog_loading.insert(key.clone());
+ 12455	        cx.spawn(async move |this, cx| {
+ 12456	            let result = client
+ 12457	                .unary_args::<NativeSkillCatalog>("skills/list", json!({ "sessionId": session_id }))
+ 12458	                .await;
+ 12459	            let _ = this.update(cx, |this, cx| {
+ 12460	                this.skill_catalog_loading.remove(&key);
+ 12461	                this.skill_catalog.insert(
+ 12462	                    key,
+ 12463	                    result.map(|catalog| catalog.skills).unwrap_or_default(),
+ 12464	                );
+ 12465	                cx.notify();
+ 12466	            });
+ 12467	        })
+ 12468	        .detach();
+ 12469	    }
+ 12470	
+ 12471	    fn replace_composer_span(
+ 12472	        &mut self,
+ 12473	        start: usize,
+ 12474	        end: usize,
+ 12475	        replacement: &str,
+ 12476	        cx: &mut Context<Self>,
+ 12477	    ) {
+ 12478	        let mut draft = self.composer_draft_text(cx);
+ 12479	        if start > end
+ 12480	            || end > draft.len()
+ 12481	            || !draft.is_char_boundary(start)
+ 12482	            || !draft.is_char_boundary(end)
+ 12483	        {
+ 12484	            return;
+ 12485	        }
+ 12486	        draft.replace_range(start..end, replacement);
+ 12487	        let caret = start + replacement.len();
+ 12488	        self.composer.update(cx, |bar, cx| {
+ 12489	            bar.editor().update(cx, |input, cx| {
+ 12490	                let mut next = Draft::new(&draft);
+ 12491	                next.select_to(caret, false);
+ 12492	                input.set_draft(next, cx);
+ 12493	            });
+ 12494	        });
+ 12495	    }
+ 12496	
+ 12497	    fn adjudicate_composer_space(&mut self, draft: &str, cx: &mut Context<Self>) {
+ 12498	        if self.composer_claim.is_some() || !draft.ends_with(' ') || draft.contains('\n') {
+ 12499	            return;
+ 12500	        }
+ 12501	        let Some(token) = draft.strip_suffix(' ') else {
+ 12502	            return;
+ 12503	        };
+ 12504	        let Some(name) = token.strip_prefix('/') else {
+ 12505	            return;
+ 12506	        };
+ 12507	        if name.is_empty() || name.chars().any(char::is_whitespace) {
+ 12508	            return;
+ 12509	        }
+ 12510	        let Some(session_id) = self.runtime.read(cx).active_session_id.clone() else {
+ 12511	            return;
+ 12512	        };
+ 12513	        let claim = self
+ 12514	            .command_catalog
+ 12515	            .get(session_id.as_str())
+ 12516	            .and_then(|commands| {
+ 12517	                commands
+ 12518	                    .iter()
+ 12519	                    .find(|command| command.name == name && command.input.is_some())
+ 12520	            })
+ 12521	            .cloned();
+ 12522	        if let Some(claim) = claim {
+ 12523	            self.composer_claim = Some(claim);
+ 12524	        }
+ 12525	    }
+ 12526	
+ 12527	    fn sync_composer_claim(&mut self, draft: &str, cx: &mut Context<Self>) {
+ 12528	        let valid = self.composer_claim.as_ref().is_some_and(|claim| {
+ 12529	            claim.input.is_some()
+ 12530	                && (draft == format!("/{} ", claim.name)
+ 12531	                    || draft.starts_with(&format!("/{} ", claim.name)))
+ 12532	        });
+ 12533	        if self.composer_claim.is_some() && !valid {
+ 12534	            self.composer_claim = None;
+ 12535	        }
+ 12536	        if self.composer_claim.is_none() {
+ 12537	            let Some(session_id) = self.runtime.read(cx).active_session_id.clone() else {
+ 12538	                return;
+ 12539	            };
+ 12540	            let key = session_id.as_str();
+ 12541	            self.composer_claim = self
+ 12542	                .command_catalog
+ 12543	                .get(key)
+ 12544	                .and_then(|commands| {
+ 12545	                    commands.iter().find(|command| {
+ 12546	                        command.input.is_some()
+ 12547	                            && native_command_token_spellings(command)
+ 12548	                                .iter()
+ 12549	                                .any(|spelling| {
+ 12550	                                    draft == format!("/{spelling} ")
+ 12551	                                        || draft.starts_with(&format!("/{spelling} "))
+ 12552	                                })
+ 12553	                    })
+ 12554	                })
+ 12555	                .cloned();
+ 12556	        }
+ 12557	    }
+ 12558	
+ 12559	    fn execute_claimed_command(&mut self, line: String, cx: &mut Context<Self>) -> bool {
+ 12560	        let trimmed = line.trim();
+ 12561	        if !trimmed.starts_with('/') {
+ 12562	            return false;
+ 12563	        }
+ 12564	        let separator = trimmed.find(char::is_whitespace);
+ 12565	        let token = separator.map_or(trimmed, |index| &trimmed[..index]);
+ 12566	        let typed_name = &token[1..];
+ 12567	        if typed_name.is_empty() {
+ 12568	            return false;
+ 12569	        }
+ 12570	        let (client, session_id, claim) = {
+ 12571	            let runtime = self.runtime.read(cx);
+ 12572	            let Some(session_id) = runtime.active_session_id.clone() else {
+ 12573	                return false;
+ 12574	            };
+ 12575	            let Some(claim) = runtime.session_client.as_ref().and_then(|client| {
+ 12576	                self.command_catalog
+ 12577	                    .get(session_id.as_str())
+ 12578	                    .and_then(|commands| resolve_native_command(typed_name, commands))
+ 12579	                    .cloned()
+ 12580	                    .map(|claim| (client.clone(), claim))
+ 12581	            }) else {
+ 12582	                return false;
+ 12583	            };
+ 12584	            (claim.0, session_id, claim.1)
+ 12585	        };
+ 12586	        if claim.input.is_none() {
+ 12587	            return false;
+ 12588	        }
+ 12589	        let accepts_attachments = claim.input.as_ref().is_some_and(|input| input.attachments);
+ 12590	        if !accepts_attachments && !self.composer_attachment_ids.is_empty() {
+ 12591	            let text = cx
+ 12592	                .t(ns::CONVERSATION, "command.attachmentsUnsupported")
+ 12593	                .to_string();
+ 12594	            self.runtime.update(cx, |runtime, cx| {
+ 12595	                runtime.error = Some(text);
+ 12596	                cx.notify();
+ 12597	            });
+ 12598	            return true;
+ 12599	        }
+ 12600	        let args = separator
+ 12601	            .map(|index| trimmed[index..].trim_start())
+ 12602	            .unwrap_or("");
+ 12603	        let line = if args.is_empty() {
+ 12604	            format!("/{} ", claim.name)
+ 12605	        } else {
+ 12606	            format!("/{} {}", claim.name, args)
+ 12607	        };
+ 12608	        let submitted_draft = trimmed.to_owned();
+ 12609	        let attachment_ids = self.composer_attachment_ids.clone();
+ 12610	        let submitted_attachment_ids = attachment_ids.clone();
+ 12611	        let controller = self.composer_controller.clone();
+ 12612	        cx.spawn(async move |this, cx| {
+ 12613	            let serialized = if attachment_ids.is_empty() {
+ 12614	                Ok(Vec::new())
+ 12615	            } else if let Some(controller) = controller {
+ 12616	                controller
+ 12617	                    .serialize_draft_attachments(&attachment_ids)
+ 12618	                    .await
+ 12619	                    .map(|result| {
+ 12620	                        result

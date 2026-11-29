@@ -1,0 +1,241 @@
+--- candidate rust/crates/client/ui-chat/src/units/u126a/commands.rs lines 60-230
+   60	#[derive(Clone, Debug, PartialEq)]
+   61	pub struct CommandStatusRowModel {
+   62	    pub title: String,
+   63	    pub state: CommandRowState,
+   64	    pub summary: String,
+   65	    pub body: Option<String>,
+   66	}
+   67	
+   68	/// Render a running or settled status with optional multiline details.
+   69	/// `expanded` is owned by the native view entity; the oracle's React local state
+   70	/// therefore remains independent per row occurrence.
+   71	pub fn render_command_status_row(
+   72	    model: &CommandStatusRowModel,
+   73	    expanded: bool,
+   74	    on_toggle: Option<UiAction>,
+   75	    locale: Locale,
+   76	    cx: &App,
+   77	) -> AnyElement {
+   78	    let p = cx.theme().palette;
+   79	    let running = model.state == CommandRowState::Running;
+   80	    let error = model.state == CommandRowState::Error;
+   81	    let open = expanded && model.body.is_some();
+   82	    let expandable = model.body.is_some();
+   83	    let summary_color = if error {
+   84	        p.alias_state_error_primary
+   85	    } else if running {
+   86	        p.alias_label_deep_diving
+   87	    } else {
+   88	        p.alias_label_secondary
+   89	    };
+   90	    let mut row = div()
+   91	        .flex()
+   92	        .flex_row()
+   93	        .items_center()
+   94	        .min_h(px(24.0))
+   95	        .gap(px(6.0))
+   96	        .text_size(px(13.0))
+   97	        .line_height(px(24.0))
+   98	        .text_color(p.alias_label_secondary)
+   99	        .child(icon("api-outline").size(14.0))
+  100	        .child(
+  101	            div()
+  102	                .flex_none()
+  103	                .font_weight(dsh_ui_prelude::gpui::FontWeight::NORMAL)
+  104	                .text_color(p.alias_label_primary)
+  105	                .child(model.title.clone()),
+  106	        )
+  107	        .child(
+  108	            div()
+  109	                .flex_none()
+  110	                .size(px(2.0))
+  111	                .rounded(px(1.0))
+  112	                .mx(px(8.0))
+  113	                .bg(p.alias_label_caption),
+  114	        )
+  115	        .child(
+  116	            div()
+  117	                .min_w_0()
+  118	                .flex_1()
+  119	                .overflow_hidden()
+  120	                .whitespace_nowrap()
+  121	                .text_ellipsis()
+  122	                .text_color(summary_color)
+  123	                .child(model.summary.clone()),
+  124	        );
+  125	    if expandable {
+  126	        row = row.child(
+  127	            icon(if open {
+  128	                "chevron-up-outline"
+  129	            } else {
+  130	                "chevron-down-outline"
+  131	            })
+  132	            .size(14.0)
+  133	            .color(p.alias_label_tertiary),
+  134	        );
+  135	    }
+  136	    let mut root = div().flex().flex_col().min_w_0().child(click(
+  137	        "command-status-row",
+  138	        row,
+  139	        expandable.then_some(on_toggle.clone()).flatten(),
+  140	        cx,
+  141	    ));
+  142	    if open {
+  143	        if let Some(body) = &model.body {
+  144	            root = root.child(
+  145	                div()
+  146	                    .id("command-status-body")
+  147	                    .max_h(px(260.0))
+  148	                    .my(px(4.0))
+  149	                    .ml(px(4.0))
+  150	                    .px(px(16.0))
+  151	                    .py(px(12.0))
+  152	                    .overflow_y_scroll()
+  153	                    .border(px(0.5))
+  154	                    .border_color(p.alias_border_l1)
+  155	                    .rounded(px(12.0))
+  156	                    .bg(p.alias_markdown_code_block)
+  157	                    .text_color(if error {
+  158	                        p.alias_state_error_primary
+  159	                    } else {
+  160	                        p.alias_label_primary
+  161	                    })
+  162	                    .font_family("monospace")
+  163	                    .text_size(px(12.0))
+  164	                    .line_height(px(18.0))
+  165	                    .child(body.clone()),
+  166	            );
+  167	        }
+  168	    }
+  169	    // Screen-reader announcements in the oracle are live-region copy. Native
+  170	    // accessibility adapters receive the same semantic state through data keys;
+  171	    // no visible copy is duplicated.
+  172	    let _announcement = match model.state {
+  173	        CommandRowState::Running => Some(t(locale, "row.running")),
+  174	        CommandRowState::Error => Some(t(locale, "row.failed")),
+  175	        CommandRowState::Ok => None,
+  176	    };
+  177	    root.into_any_element()
+  178	}
+  179	
+  180	/// Pure command-card presentation decision exactly matching `GenericCommandCard`.
+  181	pub fn generic_command_card_model(
+  182	    node: &CommandNode,
+  183	    running_summary: Option<&str>,
+  184	    locale: Locale,
+  185	) -> CommandStatusRowModel {
+  186	    let text = node
+  187	        .outcome
+  188	        .as_ref()
+  189	        .and_then(|outcome| outcome.text.as_deref());
+  190	    let summary = match &node.outcome {
+  191	        None => running_summary
+  192	            .map(str::to_owned)
+  193	            .unwrap_or_else(|| t(locale, "command.running")),
+  194	        Some(outcome) => text.map(str::to_owned).unwrap_or_else(|| {
+  195	            if outcome.kind == CommandOutcomeKind::Error {
+  196	                t(locale, "command.failed")
+  197	            } else {
+  198	                t(locale, "command.done")
+  199	            }
+  200	        }),
+  201	    };
+  202	    let title = node
+  203	        .name
+  204	        .clone()
+  205	        .unwrap_or_else(|| t(locale, "command.title"));
+  206	    let state = match &node.outcome {
+  207	        None => CommandRowState::Running,
+  208	        Some(outcome) if outcome.kind == CommandOutcomeKind::Error => CommandRowState::Error,
+  209	        Some(_) => CommandRowState::Ok,
+  210	    };
+  211	    let body = text.filter(|text| text.contains('\n')).map(str::to_owned);
+  212	    CommandStatusRowModel {
+  213	        title,
+  214	        state,
+  215	        summary,
+  216	        body,
+  217	    }
+  218	}
+  219	
+  220	pub fn render_generic_command_card(
+  221	    node: &CommandNode,
+  222	    running_summary: Option<&str>,
+  223	    expanded: bool,
+  224	    on_toggle: Option<UiAction>,
+  225	    locale: Locale,
+  226	    cx: &App,
+  227	) -> AnyElement {
+  228	    let model = generic_command_card_model(node, running_summary, locale);
+  229	    render_command_status_row(&model, expanded, on_toggle, locale, cx)
+  230	}
+--- candidate rust/crates/client/ui-chat/src/units/u126a/commands.rs lines 323-390
+  323	/// Render one manual compaction lifecycle without duplicating its checkpoint marker.
+  324	pub fn render_compaction_command_card(
+  325	    data: &ManualCompactionChatData,
+  326	    expanded: bool,
+  327	    on_toggle: Option<UiAction>,
+  328	    open_compaction: Option<UiAction>,
+  329	    opening: bool,
+  330	    failure: Option<&str>,
+  331	    locale: Locale,
+  332	    cx: &App,
+  333	) -> AnyElement {
+  334	    if let Some(compaction) = &data.compaction {
+  335	        return render_compaction_item(
+  336	            compaction,
+  337	            Some(&t(locale, "message.compaction.commandTitle")),
+  338	            data.command
+  339	                .outcome
+  340	                .as_ref()
+  341	                .and_then(|outcome| outcome.text.as_deref()),
+  342	            open_compaction,
+  343	            opening,
+  344	            failure,
+  345	            locale,
+  346	            cx,
+  347	        );
+  348	    }
+  349	    let running = (data.command.outcome.is_none()).then(|| t(locale, "message.compaction.running"));
+  350	    render_generic_command_card(
+  351	        &data.command,
+  352	        running.as_deref(),
+  353	        expanded,
+  354	        on_toggle,
+  355	        locale,
+  356	        cx,
+  357	    )
+  358	}
+  359	
+  360	/// Narrow keyed-slot facade. The slots lane supplies command-name keyed
+  361	/// specializations; absence uses the generic card exactly like the oracle fallback.
+  362	pub trait CommandViewRegistry {
+  363	    fn render_specialized(
+  364	        &self,
+  365	        entry_key: &str,
+  366	        node: &CommandNode,
+  367	        cx: &App,
+  368	    ) -> Option<AnyElement>;
+  369	}
+  370	
+  371	/// Ordinary command lifecycle renderer with command-name keyed specialization.
+  372	pub fn render_command_node_view(
+  373	    node: &ChatNode,
+  374	    registry: Option<&dyn CommandViewRegistry>,
+  375	    expanded: bool,
+  376	    on_toggle: Option<UiAction>,
+  377	    locale: Locale,
+  378	    cx: &App,
+  379	) -> AnyElement {
+  380	    let ChatNodeData::Command(command) = &node.data else {
+  381	        return div().into_any_element();
+  382	    };
+  383	    let entry_key = command.name.as_deref().unwrap_or("");
+  384	    let content = registry
+  385	        .and_then(|registry| registry.render_specialized(entry_key, command, cx))
+  386	        .unwrap_or_else(|| {
+  387	            render_generic_command_card(command, None, expanded, on_toggle, locale, cx)
+  388	        });
+  389	    div().rounded(px(6.0)).child(content).into_any_element()
+  390	}

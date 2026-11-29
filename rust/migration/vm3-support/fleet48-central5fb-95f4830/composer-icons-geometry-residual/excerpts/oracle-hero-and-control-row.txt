@@ -1,0 +1,72 @@
+# exact object excerpt: ConversationContent.tsx/ConversationRoot.module.css/control-row-layout.ts
+# candidate 95f4830e7a686e3877023d3e25579d64674e42f2
+
+## lines 123-147
+123:   const heroWorkspaceRow = (
+124:     <div className={css.heroWorkspaceRow}>
+125:       <WorkspaceChip
+126:         buttonRef={pickerAnchor}
+127:         label={chipTitle}
+128:         menuOpen={pickerOpen}
+129:         onClick={() => { setPickerOpen(open => !open) }}
+130:         t={t}
+131:       />
+132:       {renderSlot('conversation.hero.workspace', {
+133:         open: pickerOpen,
+134:         anchorRef: pickerAnchor,
+135:         selectedId: pendingWorkspaceId ?? sessionWorkspace?.workspaceId,
+136:         onPick: (workspaceId) => {
+137:           setPickerOpen(false)
+138:           setPendingWorkspaceId(workspaceId)
+139:           void props.onWorkspaceSelected(workspaceId, moveDraft).catch(() => {
+140:             setPendingWorkspaceId(current => current === workspaceId ? undefined : current)
+141:           })
+142:         },
+143:         onClose: () => { setPickerOpen(false) },
+144:       })}
+145:       {renderSlot('conversation.hero.agentPreset', {})}
+146:       {sessionId === undefined ? null : <div className={css.heroOptions}>{renderSlot('conversation.hero.options', {})}</div>}
+147:     </div>
+
+## lines 500-506
+500:   cursor: pointer;
+501: }
+502: 
+503: .tab::after {
+504:   content: '';
+505:   position: absolute;
+506:   right: var(--dsh-tab-hit-inline);
+
+## lines 900-930
+900:    flex-centered in the column; composer phase docks it at the bottom. Flex,
+901:    NOT absolute+transform: a transform would make this box the containing
+902:    block for position:fixed descendants (pickers/modals), shrinking them. */
+903: .composerHero {
+904:   align-self: center;
+905:   /* figma 75:8208 drew 12 between all three rows; the workspace row now sits
+906:      8 above the card (its margin-top restores 12 under the hero chrome). */
+907:   gap: 8px;
+908:   /* Foot inside the centered box floats the stack a bit above true center. */
+909:   padding-bottom: 32px;
+910:   /* Card cap + both clearances: the hero input card lands at exactly the same
+911:      width as the docked composer at every viewport. */
+912:   width: min(calc(var(--dsh-composer-card-max-width) + 2 * var(--dsh-composer-side-clearance)), 100%);
+913:   z-index: 1;
+914: }
+915: 
+916: .heroWorkspaceRow {
+917:   display: flex;
+918:   align-items: center;
+919:   gap: 2px;
+920:   min-width: 0;
+921:   margin-top: 4px;
+922:   /* figma drew px 8; left nudged +12 so the chip's folder glyph lines up
+923:      closer to the card's inner controls below; right keeps the trailing
+924:      preset seat off the card edge. */
+925:   padding: 0 16px 0 20px;
+926: }
+927: 
+928: /* Plugin options share the row, pushed to its right edge. */
+929: .heroOptions {
+930:   display: flex;
+

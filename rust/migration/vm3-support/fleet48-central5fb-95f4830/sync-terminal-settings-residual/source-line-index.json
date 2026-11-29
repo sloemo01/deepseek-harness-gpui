@@ -1,0 +1,341 @@
+{
+  "remote": {
+    "path": "rust/apps/dsh-gpui/src/remote.rs",
+    "patterns": [
+      {
+        "pattern": "async fn follow(",
+        "lines": [
+          745
+        ]
+      },
+      {
+        "pattern": "SessionFollowFrame::Event",
+        "lines": [
+          825
+        ]
+      },
+      {
+        "pattern": "fn buffer_older",
+        "lines": [
+          890
+        ]
+      },
+      {
+        "pattern": "fn restart(&self)",
+        "lines": [
+          896
+        ]
+      },
+      {
+        "pattern": "async fn dispose(&self)",
+        "lines": [
+          928
+        ]
+      },
+      {
+        "pattern": "session/control",
+        "lines": [
+          1769,
+          1884,
+          1924,
+          1931,
+          1964,
+          1975
+        ]
+      },
+      {
+        "pattern": "sessions.handle_connected()",
+        "lines": [
+          1900
+        ]
+      },
+      {
+        "pattern": "Some(\"item\") if stream_id == events_stream_id",
+        "lines": [
+          1938
+        ]
+      }
+    ]
+  },
+  "main": {
+    "path": "rust/apps/dsh-gpui/src/main.rs",
+    "patterns": [
+      {
+        "pattern": "pub(crate) fn spawn_events_stream",
+        "lines": [
+          3237
+        ]
+      },
+      {
+        "pattern": "if value.get(\"type\").and_then(Value::as_str) != Some(\"emit\")",
+        "lines": [
+          3299
+        ]
+      },
+      {
+        "pattern": "fn permission_event_generation",
+        "lines": [
+          3457
+        ]
+      },
+      {
+        "pattern": "Some(\"settings/document-updated\")",
+        "lines": [
+          3535
+        ]
+      },
+      {
+        "pattern": "ModelPickerEvent::Open | ModelPickerEvent::RetryLoad",
+        "lines": [
+          5918
+        ]
+      },
+      {
+        "pattern": "fn request_model_catalog",
+        "lines": [
+          6798
+        ]
+      },
+      {
+        "pattern": "fn select_model",
+        "lines": [
+          6838
+        ]
+      },
+      {
+        "pattern": "\"reasoningEffort\": selection.reasoning_effort",
+        "lines": [
+          6855
+        ]
+      },
+      {
+        "pattern": "} else if matches!(name, \"llm/adapters-updated\" | \"settings/document-updated\")",
+        "lines": [
+          7079
+        ]
+      },
+      {
+        "pattern": "\"settings/document-updated\" => {",
+        "lines": [
+          7196
+        ]
+      }
+    ]
+  },
+  "models_host": {
+    "path": "rust/apps/dsh-gpui/src/models_host.rs",
+    "patterns": [
+      {
+        "pattern": "fn is_model_invalidation",
+        "lines": [
+          242
+        ]
+      },
+      {
+        "pattern": "Some(\"ready\")",
+        "lines": [
+          293
+        ]
+      },
+      {
+        "pattern": "Some(\"emit\")",
+        "lines": [
+          299
+        ]
+      },
+      {
+        "pattern": "async fn invalidation_loop",
+        "lines": [
+          326
+        ]
+      }
+    ]
+  },
+  "session": {
+    "path": "rust/crates/api/session-controller/src/units/u003/session.rs",
+    "patterns": [
+      {
+        "pattern": "pub async fn open",
+        "lines": [
+          660
+        ]
+      },
+      {
+        "pattern": "let failed: StreamFailureListener",
+        "lines": [
+          683
+        ]
+      },
+      {
+        "pattern": "fn accept_event_change",
+        "lines": [
+          1162
+        ]
+      },
+      {
+        "pattern": "SessionJournalChange::Append",
+        "lines": [
+          1196
+        ]
+      },
+      {
+        "pattern": "fn append_live",
+        "lines": [
+          1359
+        ]
+      },
+      {
+        "pattern": "fn fail_event_stream",
+        "lines": [
+          1668
+        ]
+      }
+    ]
+  },
+  "assistant": {
+    "path": "rust/crates/api/session-controller/src/units/u003/assistant_stream.rs",
+    "patterns": [
+      {
+        "pattern": "pub fn accept_durable",
+        "lines": [
+          122
+        ]
+      },
+      {
+        "pattern": "pub fn accept_frame",
+        "lines": [
+          139
+        ]
+      },
+      {
+        "pattern": "SessionAssistantStreamFrame::Start",
+        "lines": [
+          144
+        ]
+      },
+      {
+        "pattern": "SessionAssistantStreamFrame::Chunk",
+        "lines": [
+          167
+        ]
+      }
+    ]
+  },
+  "manager": {
+    "path": "rust/crates/api/session-controller/src/units/u003/manager.rs",
+    "patterns": [
+      {
+        "pattern": "pub fn handle_connected",
+        "lines": [
+          899
+        ]
+      }
+    ]
+  },
+  "terminal_host": {
+    "path": "rust/crates/api/terminal-controller/src/units/u004b/terminal.rs",
+    "patterns": [
+      {
+        "pattern": "pub async fn attach",
+        "lines": [
+          225
+        ]
+      },
+      {
+        "pattern": "state.controller = Some(id)",
+        "lines": [
+          240
+        ]
+      },
+      {
+        "pattern": "self.broadcast_state();",
+        "lines": [
+          246,
+          259,
+          356,
+          388,
+          601,
+          724,
+          733
+        ]
+      },
+      {
+        "pattern": "pub async fn detach(&self)",
+        "lines": [
+          792
+        ]
+      },
+      {
+        "pattern": "impl Drop for TerminalAttachment",
+        "lines": [
+          839
+        ]
+      }
+    ]
+  },
+  "terminal_client": {
+    "path": "rust/crates/api/terminal-controller/src/units/u004c/model.rs",
+    "patterns": [
+      {
+        "pattern": "pub async fn refresh",
+        "lines": [
+          189
+        ]
+      },
+      {
+        "pattern": "async fn create(",
+        "lines": [
+          267,
+          1061
+        ]
+      },
+      {
+        "pattern": "pub async fn close(&self)",
+        "lines": [
+          693
+        ]
+      },
+      {
+        "pattern": "pub async fn dispose(&self)",
+        "lines": [
+          724
+        ]
+      },
+      {
+        "pattern": "fn detach(&self)",
+        "lines": [
+          730
+        ]
+      },
+      {
+        "pattern": "async fn consume(",
+        "lines": [
+          764
+        ]
+      }
+    ]
+  },
+  "model_wire": {
+    "path": "rust/crates/client/ui-model-selection/src/units/u142b/mod.rs",
+    "patterns": [
+      {
+        "pattern": "pub struct SelectModelRequest",
+        "lines": [
+          685
+        ]
+      },
+      {
+        "pattern": "skip_serializing_if = \"Option::is_none\"",
+        "lines": [
+          28,
+          41,
+          52,
+          116,
+          119,
+          122,
+          693
+        ]
+      }
+    ]
+  }
+}

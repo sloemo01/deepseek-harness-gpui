@@ -1,0 +1,31 @@
+# Exact validation commands, lane memory-payload-node-attribution, fleet48 candidate 95f4830e7a686e3877023d3e25579d64674e42f2
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/memory-payload-node-attribution
+cat /Users/devin/dsh-fleet48-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet48-runtime/dsh /Users/devin/dsh-fleet48-runtime/dsh-gpui
+stat -f '%Sm %z %m %N' /Users/devin/dsh-fleet48-runtime/dsh /Users/devin/dsh-fleet48-runtime/dsh-gpui /Users/devin/dsh-fleet48-runtime/build-manifest.json
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 95f4830e7a686e3877023d3e25579d64674e42f2
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%P%n%ci%n%s' 95f4830e7a686e3877023d3e25579d64674e42f2
+git -C /Users/devin/dsh41-integrated-build rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+
+# Mechanical static comparisons at exact commits:
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/dsh rust/crates/cordis rust/crates/boot rust/crates/host rust/apps/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 94dca89161d346718661593dcac0d0b06be36273 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/dsh rust/crates/cordis rust/crates/boot rust/crates/host rust/apps/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'max-old-space-size|max_semi_space' 95f4830e7a686e3877023d3e25579d64674e42f2 -- rust/apps/dsh rust/crates/cordis/src/js_bridge rust/apps/dsh-gpui   # no hits
+for f in rust/apps/dsh/src/runtime_boot.rs rust/apps/dsh/src/assets/legacy-payload-materializer.mjs rust/crates/cordis/src/js_bridge/node_worker.rs rust/crates/boot/app-boot/src/units/u093a/desktop_plane.rs rust/crates/boot/app-boot/src/units/u093a/inventory.rs; do git show <candidate>:$f | md5; done
+# Outputs are recorded in static-diff-and-hashes.txt and node-worker-static-summary.txt.
+
+# Runtime serialization and measurement (atomic mkdir lock /tmp/dsh48-runtime-lock, never stolen):
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/memory-payload-node-attribution/run_measurement_locked.sh
+# Inside the locked script:
+python3 $ART/measure_memory.py --shell /Users/devin/dsh-fleet48-runtime/dsh-gpui --artifact $ART --isolated /tmp/dsh48-memory-payload-node-attribution-profile --duration 105 --interval 1
+python3 $ART/analyze_memory.py $ART
+# measure_memory.py launch environment exactly:
+#   HOME=/tmp/dsh48-memory-payload-node-attribution-profile/os-home
+#   DSH_HOME=/tmp/dsh48-memory-payload-node-attribution-profile/dsh-home
+#   DSH_DESKTOP_INSTANCE_DIR=/tmp/dsh48-memory-payload-node-attribution-profile/instance
+#   NPM_CONFIG_CACHE=/tmp/dsh48-memory-payload-node-attribution-profile/npm-cache
+#   DSH_REPORT_JS_RESIDENCY=1 RUST_LOG=info
+#   cwd=/tmp
+#   argv=[/Users/devin/dsh-fleet48-runtime/dsh-gpui]

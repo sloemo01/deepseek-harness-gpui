@@ -1,0 +1,35 @@
+# exact candidate grep evidence
+candidate=95f4830e7a686e3877023d3e25579d64674e42f2
+
+## subagent_address uses in rust/apps/dsh-gpui/src/main.rs
+1675:    subagent_address: Option<api::SubagentAddress>,
+2097:        .subagent_address(session_id)
+2172:                subagent_address: sessions.subagent_address(&session_id),
+3078:    fn subagent_address(&self, session_id: &str) -> Option<SubagentSessionAddress> {
+3081:            .subagent_address(&api::SessionId::from(session_id))?;
+22126:            subagent_address: None,
+
+## RestorationPlan/UiWorkspaceNavigator uses in main.rs
+(none)
+
+## active_session_blank writes/uses
+1717:    active_session_blank: Option<bool>,
+2148:        runtime.active_session_blank = if workspace_hint.is_some() {
+19446:                runtime_state.active_session_blank,
+
+## startup cancellation token markers
+13928:    /// Start one menu-lifetime shell discovery. Like the oracle AbortSignal,
+
+## exact commit git grep RestorationPlan/UiWorkspaceNavigator under rust/**
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-core/src/workspace/navigation.rs:163:pub struct UiWorkspaceNavigator<B: SessionBackend> {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-core/src/workspace/navigation.rs:172:impl<B: SessionBackend> UiWorkspaceNavigator<B> {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-core/src/workspace/navigation.rs:331:    ) -> RestorationPlan {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-core/src/workspace/navigation.rs:333:            return RestorationPlan::RestoreSubagent(address.clone());
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-core/src/workspace/navigation.rs:348:                return RestorationPlan::RestoreSession(summary.id.clone());
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-core/src/workspace/navigation.rs:365:        RestorationPlan::ConnectWorkspace {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-core/src/workspace/navigation.rs:420:pub enum RestorationPlan {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-core/src/workspace/navigation.rs:495:            UiWorkspaceNavigator::<NoSessions>::reusable_blank(&workspace, &list, &[], None)
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-core/src/workspace/navigation.rs:500:            UiWorkspaceNavigator::<NoSessions>::reusable_blank(
+
+## exact commit diff status ui-core navigation versus fleet45 candidate
+(empty means unchanged)

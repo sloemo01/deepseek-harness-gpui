@@ -1,0 +1,53 @@
+# exact candidate 95f4830e7a686e3877023d3e25579d64674e42f2: rust/crates/api/terminal-controller/src/units/u004c/client.rs
+# extraction source: git show <commit>:rust/crates/api/terminal-controller/src/units/u004c/client.rs
+
+--- rust/crates/api/terminal-controller/src/units/u004c/client.rs:140-160 — factory immediately starts refresh ---
+   140	            session.clone(),
+   141	            Arc::clone(&self.remote),
+   142	            self.inventory(session),
+   143	            Arc::clone(&self.storage),
+   144	            id.clone(),
+   145	            saved.is_none(),
+   146	            shell_path,
+   147	            retain,
+   148	        );
+   149	        session_views.insert(key.into(), Arc::clone(&view));
+   150	        drop(views);
+   151	        self.reconcile_holds();
+   152	        let refresh = Arc::clone(&view);
+   153	        self.runtime.spawn(async move {
+   154	            let _ = refresh.refresh().await;
+   155	        });
+   156	        view
+   157	    }
+   158	
+   159	    /// Watch one Session's retained terminals; every watcher in this window shares one Host stream.
+   160	    pub fn watch(
+
+--- rust/crates/api/terminal-controller/src/units/u004c/client.rs:170-195 — adoption/open tab helpers ---
+   170	        self.bindings.get(session, content_id)
+   171	    }
+   172	
+   173	    /// Bind a just-opened tab to an existing Host terminal so reload and later mounts attach to it.
+   174	    pub fn bind(&self, session: &SessionId, content_id: &str, id: &WebTerminalId) {
+   175	        self.bindings.set(session, content_id, id);
+   176	        self.adopted
+   177	            .lock()
+   178	            .expect("client terminal adopted poisoned")
+   179	            .insert(id.clone());
+   180	        self.reconcile_holds();
+   181	    }
+   182	
+   183	    /// Report whether this window already shows, binds or is closing a terminal.
+   184	    pub fn is_represented(&self, session: &SessionId, id: &WebTerminalId) -> bool {
+   185	        if self
+   186	            .adopted
+   187	            .lock()
+   188	            .expect("client terminal adopted poisoned")
+   189	            .contains(id)
+   190	            || self
+   191	                .closed
+   192	                .lock()
+   193	                .expect("client terminal closed poisoned")
+   194	                .contains(id)
+   195	            || self

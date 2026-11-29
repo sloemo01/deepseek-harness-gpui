@@ -1,0 +1,61 @@
+ 20780	        let mut root = div()
+ 20781	            .id("harness-shell")
+ 20782	            .relative()
+ 20783	            .flex()
+ 20784	            .size_full()
+ 20785	            .bg(background)
+ 20786	            .key_context("HarnessShell")
+ 20787	            .on_action(cx.listener(Self::toggle_sidebar))
+ 20788	            .on_action(cx.listener(Self::new_session))
+ 20789	            .on_action(cx.listener(Self::close_drawer))
+ 20790	            .on_action(cx.listener(Self::toggle_terminal))
+ 20791	            .on_action(cx.listener(Self::new_terminal))
+ 20792	            .on_action(cx.listener(Self::toggle_files))
+ 20793	            .on_action(cx.listener(Self::open_settings))
+ 20794	            .on_action(cx.listener(|_, _: &FocusNext, window, _| window.focus_next()))
+ 20795	            .on_action(cx.listener(|_, _: &FocusPrevious, window, _| window.focus_prev()))
+ 20796	            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+ 20797	                if InputModality::set(cx, InputModality::Keyboard) {
+ 20798	                    cx.notify();
+ 20799	                }
+ 20800	                if !this.settings_writable {
+ 20801	                    return;
+ 20802	                }
+ 20803	                let modifiers = event.keystroke.modifiers;
+ 20804	                if modifiers.function {
+ 20805	                    return;
+ 20806	                }
+ 20807	                let code = match event.keystroke.key.as_str() {
+ 20808	                    "=" => "Equal",
+ 20809	                    "-" => "Minus",
+ 20810	                    _ => return,
+ 20811	                };
+ 20812	                let gesture = FontSizeGesture {
+ 20813	                    code,
+ 20814	                    control: modifiers.control,
+ 20815	                    alt: modifiers.alt,
+ 20816	                    shift: modifiers.shift,
+ 20817	                    meta: modifiers.platform,
+ 20818	                    repeat: event.is_held,
+ 20819	                    region_terminal: this.terminal_focus.is_focused(window),
+ 20820	                    ..FontSizeGesture::default()
+ 20821	                };
+ 20822	                let Some(delta) = match_font_size_gesture(&gesture, cfg!(target_os = "macos"))
+ 20823	                else {
+ 20824	                    return;
+ 20825	                };
+ 20826	                this.theme_runtime.adjust_font_sizes(delta);
+ 20827	                this.theme_rows_changed(cx);
+ 20828	                cx.stop_propagation();
+ 20829	            }))
+ 20830	            .capture_key_down(cx.listener(Self::shortcut_key_down))
+ 20831	            .capture_key_up(cx.listener(Self::shortcut_key_up))
+ 20832	            .capture_any_mouse_down(cx.listener(|this, _, _, cx| {
+ 20833	                this.composer_stats_open.begin_pointer_sequence();
+ 20834	                this.usage_toggle_suppressions.clear();
+ 20835	                if InputModality::set(cx, InputModality::Pointer) {
+ 20836	                    cx.notify();
+ 20837	                }
+ 20838	            }))
+ 20839	            .on_mouse_down(
+ 20840	                MouseButton::Left,

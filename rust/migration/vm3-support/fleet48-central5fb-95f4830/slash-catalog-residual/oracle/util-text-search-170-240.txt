@@ -1,0 +1,71 @@
+   170	  for (const char of term) {
+   171	    at = text.indexOf(char, at)
+   172	    if (at === -1) return false
+   173	    at += char.length
+   174	  }
+   175	  return true
+   176	}
+   177	
+   178	/**
+   179	 * The best fuzzysort score of a term over the subsequences of `name` that start at a word start.
+   180	 * fuzzysort reports one alignment per target, so each word start whose character equals the term's
+   181	 * first character is tried as its own target.
+   182	 */
+   183	function fuzzyNameScore(term: Term, name: PreparedName): number | undefined {
+   184	  if (!inOrder(term.folded, name.folded)) return undefined
+   185	  if (name.starts === undefined) {
+   186	    const starts: number[] = []
+   187	    let index = 0
+   188	    for (const char of name.stripped) {
+   189	      if (wordStart(name.stripped, index)) starts.push(index)
+   190	      index += char.length
+   191	    }
+   192	    name.starts = starts
+   193	  }
+   194	  const first = codePointAt(term.stripped, 0).toLowerCase()
+   195	  let best: number | undefined
+   196	  for (const start of name.starts) {
+   197	    if (codePointAt(name.stripped, start).toLowerCase() !== first) continue
+   198	    let tail = name.tails.get(start)
+   199	    if (tail === undefined) {
+   200	      // An uncached target: fuzzysort's own target cache would grow with every distinct name for the process lifetime.
+   201	      tail = fuzzysort.prepare(name.stripped.slice(start))
+   202	      name.tails.set(start, tail)
+   203	    }
+   204	    const result = fuzzysort.single(term.stripped, tail)
+   205	    if (result !== null && wordStart(name.stripped, start + (result.indexes[0] as number))) {
+   206	      best = best === undefined ? result.score : Math.max(best, result.score)
+   207	    }
+   208	  }
+   209	  return best
+   210	}
+   211	
+   212	/** The best score of one term over one item's keys, or undefined when no key matches. */
+   213	function termScore(term: Term, keys: PreparedKeys): number | undefined {
+   214	  let best: number | undefined
+   215	  const take = (score: number): void => { best = best === undefined ? score : Math.max(best, score) }
+   216	  for (const name of keys.fuzzy) {
+   217	    const at = name.folded.indexOf(term.folded)
+   218	    if (at === 0) take(FUZZY_PREFIX)
+   219	    else if (at > 0) take(FUZZY_SUBSTRING)
+   220	    else {
+   221	      const score = fuzzyNameScore(term, name)
+   222	      // A fuzzysort score of 1 is reserved for exact matches, which the prefix tier already took.
+   223	      if (score !== undefined) take(FUZZY_SUBSEQUENCE + Math.min(score, 0.99))
+   224	    }
+   225	  }
+   226	  for (const text of keys.substring) {
+   227	    if (text.includes(term.folded)) take(SUBSTRING)
+   228	  }
+   229	  return best
+   230	}
+   231	
+   232	/**
+   233	 * Search index over one list. The constructor prepares every key of every
+   234	 * item; {@link TextSearchIndex.search} then answers queries without
+   235	 * re-reading the items or their keys. An index holds its list by reference and
+   236	 * never changes: callers must not mutate the list or its items, and call
+   237	 * {@link TextSearchIndex.update} with a new list when the list or any item's
+   238	 * keys change.
+   239	 */
+   240	export class TextSearchIndex<T> {

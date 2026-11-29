@@ -1,0 +1,159 @@
+### post execute / waterfall refs
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/cordis/src/js_bridge/node_worker.rs:1913:  waterfall(...args) {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/cordis/src/js_bridge/node_worker.rs:1914:    const [thisArg, callbacks] = resolveEventDispatch('waterfall', args);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/cordis/src/js_bridge/node_worker.rs:3537:  const streamWithRegistration = (options, prepared) => workerEvents.waterfall(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/cordis/src/js_bridge/node_worker.rs:5100:    waterfall(...args) {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/cordis/src/js_bridge/node_worker.rs:5101:      return workerEvents.waterfall(...args);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/cordis/src/js_bridge/node_worker.rs:5132:    'provide', 'effect', 'inject', 'on', 'once', 'emit', 'waterfall', 'parallel', 'serial', 'bail', 'reflect', 'logger', 'root', 'fiber',
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/tools/src/units/u022b/pipeline.rs:5://! separate scheduler-visible operations, with waterfall policy, approval,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/tools/src/units/u022b/pipeline.rs:27:/// The one-shot continuation from Cordis waterfall dispatch. Dropping it ends
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/tools/src/units/u022b/pipeline.rs:41:/// Typed waterfall listener used for the three tool-policy events.
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/tools/src/units/u022b/pipeline.rs:46:fn dispatch_waterfall<'a, 'f, Input: Sync, Output: 'a>(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/tools/src/units/u022b/pipeline.rs:57:            Next::new(move || dispatch_waterfall(rest, input, fallback)),
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/tools/src/units/u022b/pipeline.rs:69:/// Immutable pair passed through the post-execute waterfall.
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/tools/src/units/u022b/pipeline.rs:162:    post_execute_listeners: Mutex<Vec<Arc<PostExecuteListener>>>,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/tools/src/units/u022b/pipeline.rs:175:            post_execute_listeners: Mutex::new(Vec::new()),
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/tools/src/units/u022b/pipeline.rs:202:    pub fn add_post_execute_listener(&self, listener: Arc<PostExecuteListener>) {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/tools/src/units/u022b/pipeline.rs:203:        self.post_execute_listeners
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/tools/src/units/u022b/pipeline.rs:447:        dispatch_waterfall(&listeners, exec, Next::new(fallback)).await
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/tools/src/units/u022b/pipeline.rs:459:        dispatch_waterfall(&listeners, exec, Next::new(fallback)).await
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/tools/src/units/u022b/pipeline.rs:462:    async fn run_post_execute(&self, input: &PostExecuteInput) -> PostExecuteOutput {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/tools/src/units/u022b/pipeline.rs:464:            .post_execute_listeners
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/tools/src/units/u022b/pipeline.rs:471:        dispatch_waterfall(&listeners, input, Next::new(fallback)).await
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/tools/src/units/u022b/pipeline.rs:614:        let post_result = match self.post_execute(&exec, projected).await {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/tools/src/units/u022b/pipeline.rs:652:    async fn post_execute(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/tools/src/units/u022b/pipeline.rs:661:        let decision = self.run_post_execute(&input).await?;
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/tools/src/units/u022b/pipeline.rs:689:                        "tools/post-execute accept decision cannot replace both value and content",
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/tools/src/units/u022b/pipeline.rs:697:                            "tools/post-execute cannot replace the value of a failed result",
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/tools/src/units/u022b/pipeline.rs:1225:    async fn guard_denial_is_post_execute_result() {
+### subprocess refs
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/cordis/src/js_bridge/node_worker.rs:3119:    __bridgeProjection: 'workingDirectory',
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/cordis/src/js_bridge/node_worker.rs:3122:      return session?.workingDirectory ?? session?.header?.cwd ?? defaultDirectory;
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/cordis/src/js_bridge/node_worker.rs:3127:        throw new TypeError('workingDirectory.ensure requires an agent');
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/cordis/src/js_bridge/node_worker.rs:3129:      return await hostInvoke('workingDirectory', 'ensure', { agent });
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/cordis/src/js_bridge/node_worker.rs:3134:        throw new TypeError('workingDirectory.set requires an agent');
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/cordis/src/js_bridge/node_worker.rs:3136:      return await hostInvoke('workingDirectory', 'set', { agent, path });
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/cordis/src/js_bridge/node_worker.rs:4273:function installBridgeProjections(scope, scopeServices) {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/cordis/src/js_bridge/node_worker.rs:4295:  if (names.includes('workingDirectory') && serviceRegistry.workingDirectory === undefined) {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/cordis/src/js_bridge/node_worker.rs:4296:    serviceRegistry.workingDirectory = makeWorkingDirectoryProjection(scope);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/cordis/src/js_bridge/node_worker.rs:4297:    serviceOwners.set('workingDirectory', 'bridge-projection');
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/cordis/src/js_bridge/node_worker.rs:4388:  installBridgeProjections(scope);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/cordis/src/js_bridge/node_worker.rs:4742:  installBridgeProjections(scope);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/cordis/src/js_bridge/node_worker.rs:5390:// this default in installBridgeProjections.
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/tools/src/units/u022a/js_mirror.rs:91:        if service != "workingDirectory" {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/tools/src/units/u022a/js_mirror.rs:103:                    return Err("workingDirectory.set requires a string path".to_owned());
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/tools/src/units/u022a/js_mirror.rs:112:                "unsupported workingDirectory method projection {method}"
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/tools/src/units/u022a/js_mirror.rs:161:                                "workingDirectory": projected_cwd,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/tools/src/units/u022a/js_mirror.rs:365:            ctx.provide("workingDirectory", Arc::new(0_u8))?;
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/tools/src/units/u022a/js_mirror.rs:519:export const inject = ['tools', 'workingDirectory'];
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/tools/src/units/u022a/js_mirror.rs:536:      const ensured = await ctx.workingDirectory.ensure(exec.agent, exec.signal);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/core/tools/src/units/u022a/js_mirror.rs:547:        projected: ctx.workingDirectory.get(exec.agent.session),
+### access refs
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:2516:    let session_access = session_list
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs:2564:        session_access,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-workspace/src/units/u165c/view.rs:107:    pub session_access: HashMap<SessionId, HashMap<String, bool>>,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-workspace/src/units/u165c/view.rs:1454:                &self.snapshot.session_access,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-workspace/src/units/u165c/view.rs:1507:                    &self.snapshot.session_access,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-workspace/src/units/u165c/view.rs:1562:                && access_allowed(&this.snapshot.session_access, &id, "session/rename")
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-workspace/src/units/u165c/view.rs:2496:            .session_access
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/web/src/webclient/app.rs:429:pub fn navigation_accessibility(localizer: &BrowserLocalizer) -> AccessibilityNode {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/web/src/webclient/app.rs:658:        let node = navigation_accessibility(&localizer);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/experimental/cua/src/units/u045d/approval.rs:191:    fn warning_only_attaches_to_application_access() {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:844:    pub fn reconcile_session_access(&self, session_id: &str) {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:1030:        self.reconcile_session_access(session_id)
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1157:pub fn install_source_session_access(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1965:        let installation = install_source_session_access(target);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1981:        let installation = install_source_session_access(target);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1997:        install_source_session_access(target);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:10631:            "{@link WorkingDirectoryError} `WORKING_DIRECTORY_UNAVAILABLE` when the original project is also unavailable or the service is disposed, or the rejection of a `working-directory/access` listener."
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:10653:            "{@link WorkingDirectoryError} `WORKING_DIRECTORY_INVALID` for an empty path and `WORKING_DIRECTORY_NOT_FOUND` when the path is not an existing directory, or the rejection of a `working-directory/access` listener."
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:12540:      "name": "working-directory/access",
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:12542:      "signature": "'working-directory/access'( request: { agent: Agent; path: string | null; signal: AbortSignal }, next: () => Promise<string>, ): Promise<string>",
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/session/working-directory/src/units/u030c/facades.rs:160:/// Waterfall request of `working-directory/access`, exactly as the oracle:
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/session/working-directory/src/units/u030c/mod.rs:11://!   serialization, the `working-directory/access` waterfall, disposal drain,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/session/working-directory/src/units/u030c/service.rs:36:/// Terminal validation/commit step of a `working-directory/access` waterfall.
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/session/working-directory/src/units/u030c/service.rs:39:/// One registered `working-directory/access` waterfall listener.
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/session/working-directory/src/units/u030c/service.rs:52:/// The remaining `working-directory/access` waterfall chain handed to each
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/session/working-directory/src/units/u030c/service.rs:70:                .expect("working-directory/access terminal invoked once");
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/session/working-directory/src/units/u030c/service.rs:227:    /// Register a `working-directory/access` waterfall listener; the returned
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/session/working-directory/src/units/u030c/service.rs:229:    pub fn on_access(self: &Arc<Self>, listener: AccessListener) -> impl FnOnce() + Send + 'static {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/session/working-directory/src/units/u030c/service.rs:295:    /// rejection of a `working-directory/access` listener.
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/session/working-directory/src/units/u030c/service.rs:330:    /// `working-directory/access` listener.
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/session/working-directory/src/units/u030c/service.rs:486:    /// Run the `working-directory/access` waterfall: listeners in registration
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/session/working-directory/src/units/u030c/tests.rs:832:    let _dispose = fixture.service.on_access(std::sync::Arc::new(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/session/working-directory/src/units/u030c/tests.rs:862:        let _dispose = fixture.service.on_access(std::sync::Arc::new(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/session/working-directory/src/units/u030c/tests.rs:900:    let dispose = fixture.service.on_access(std::sync::Arc::new(
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/test-support/client-runtime/src/units/u070b/access.rs:15:    pub use_session_access: Arc<dyn Fn(&str, &str) -> bool + Send + Sync>,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/test-support/client-runtime/src/units/u070b/access.rs:24:        use_session_access: Arc::new(|_, _| true),
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/migration/vm5-remediation-overlaps/W09-web-localization-accessibility-styling/rust/crates/client/web/src/webclient/app.rs.lane:10:pub fn navigation_accessibility(localizer: &BrowserLocalizer) -> AccessibilityNode {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/migration/vm5-remediation-overlaps/W09-web-localization-accessibility-styling/rust/crates/client/web/src/webclient/app.rs.lane:51:        let node = navigation_accessibility(&localizer);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/migration/vm5-remediation-overlaps/W09-web-localization-accessibility-styling/rust/crates/client/web/src/webclient/mod.rs.lane:17:pub use app::{boot_accessibility, navigation_accessibility};
+### search renderer
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:16:/// Result rows retained in a Chat card before its middle collapses.
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:18:/// Terminal output lines retained in a Chat card before its middle collapses.
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:345:/// One match in a search file group.
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:359:/// Locale-neutral search primitive props.
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:398:fn valid_search_call(block: &ToolCallBlock) -> Option<&'static str> {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:428:fn search_files(value: &Value) -> Option<Vec<SearchFileGroup>> {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:461:pub fn search_card_model(block: &ToolCallBlock) -> Option<SearchCardModel> {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:469:    let tool = valid_search_call(block)?;
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:482:        let files = search_files(meta.get("files")?)?;
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:511:/// One web source retained in web_search metadata.
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:537:    if name == "web_search" {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:546:        return Some("web_search");
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:586:/// Derive a settled root web-search or web-fetch card from persisted metadata.
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:598:    if tool == "web_search" {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:846:    pub copy: String,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:849:    pub collapse_aria: String,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:850:    pub collapse: String,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:853:/// Build static TerminalBlock display copy from the conversation locale seat.
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:860:        copy: tr(t, "copy"),
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:863:        collapse_aria: tr(t, "terminal.collapseAria"),
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:864:        collapse: tr(t, "collapse"),
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:879:/// Semantic terminal command copy.
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:896:    pub copy: TerminalCopy,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:907:/// Resolve locale-owned `terminal_send` copy while preserving shell commands verbatim.
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:912:    match &model.copy {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:966:fn collapse_path_body(body: &str, rooted: bool, separator: char) -> String {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:1000:                let collapsed = collapse_path_body(tail, true, '\\');
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:1001:                return if collapsed.is_empty() {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:1004:                    format!("{root}\\{collapsed}")
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:1020:    let body = collapse_path_body(&path[drive.len()..], rooted || !drive.is_empty(), separator);
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:1218:    let copy = match &call {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:1249:            copy,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:1268:                copy,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/cards.rs:1287:        copy,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:53:    pub search: Option<SearchCardModel>,
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:66:        ToolRowVariant::Search => "search-outline",
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:75:/// Visually hidden run-state label for color-only running and settlement cues.
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:102:        // matching the primitive's bounded edit-search posture.
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:185:        .overflow_hidden()
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:463:        .overflow_hidden();
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:475:    let mut list = div().flex().flex_col().max_h(px(320.0)).overflow_hidden();
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:529:        .overflow_hidden();
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:548:            .overflow_hidden()
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:570:        .overflow_hidden();
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:630:                .overflow_hidden()
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:653:        .overflow_hidden();
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:671:        .overflow_hidden();
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:722:        .overflow_hidden();
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:728:        .overflow_hidden();
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:770:/// Render a grep/glob result card and its capped-search recovery footer.
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:771:pub fn search_card(model: &SearchCardModel, t: &TranslateFn<'_>, cx: &App) -> Div {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:783:        .overflow_hidden();
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:795:                .overflow_hidden();
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:798:                    tr(t, "search.noResults"),
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:842:                        "search.matches.truncated",
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:844:                            ("shown", files.len().to_string()),
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:865:                .overflow_hidden();
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:868:                    tr(t, "search.noResults"),
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:887:                        "search.paths.truncated",
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:889:                            ("shown", paths.len().to_string()),
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:915:/// Render a web search or fetch card.
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:927:        .overflow_hidden();
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:1091:        .overflow_hidden()
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:1134:        .overflow_hidden();
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:1161:        || model.search.is_some()
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:1454:        } else if let Some(search) = &model.search {
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:1455:            body = body.child(search_card(search, t, cx));
+95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-tool/src/units/u127a/render.rs:1473:                            .overflow_hidden()

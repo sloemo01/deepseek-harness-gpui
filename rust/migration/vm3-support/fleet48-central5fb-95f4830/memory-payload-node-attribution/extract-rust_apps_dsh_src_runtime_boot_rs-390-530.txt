@@ -1,0 +1,141 @@
+   390	/// single long Node stdout line to `Command::output`, so the package inventory
+   391	/// itself must never depend on that byte stream.
+   392	fn legacy_payload_report(stdout: &str) -> Result<serde_json::Value> {
+   393	    let line = stdout
+   394	        .lines()
+   395	        .rev()
+   396	        .find(|line| !line.trim().is_empty())
+   397	        .ok_or_else(|| anyhow!("legacy payload materializer produced no report"))?;
+   398	    let envelope: serde_json::Value = serde_json::from_str(line)
+   399	        .with_context(|| format!("parse legacy payload materializer envelope {line:?}"))?;
+   400	    let report_path = envelope
+   401	        .get("report")
+   402	        .and_then(serde_json::Value::as_str)
+   403	        .ok_or_else(|| anyhow!("legacy payload materializer envelope has no report path"))?;
+   404	    let report_text = std::fs::read_to_string(report_path)
+   405	        .with_context(|| format!("read legacy payload materializer report {report_path}"))?;
+   406	    serde_json::from_str(&report_text)
+   407	        .with_context(|| format!("parse legacy payload materializer report {report_path}"))
+   408	}
+   409	
+   410	/// Materialize the admitted legacy workspace payload selected by the composed
+   411	/// inventory. Packaged installations already carry compiled packages; source
+   412	/// checkouts do not, so the compatibility boundary builds the same ESM package
+   413	/// shape once per immutable source fingerprint below the Harness home.
+   414	fn materialize_legacy_payload(
+   415	    install_directory: &Path,
+   416	    home: &Path,
+   417	    entries: &[String],
+   418	) -> Result<Option<Vec<(String, PathBuf, Option<String>)>>> {
+   419	    if entries.is_empty()
+   420	        || !install_directory.join("packages").is_dir()
+   421	        || !install_directory.join("vendor").is_dir()
+   422	    {
+   423	        return Ok(None);
+   424	    }
+   425	    let output_parent = home.join("legacy-plugin-payload");
+   426	    std::fs::create_dir_all(&output_parent)
+   427	        .with_context(|| format!("create {}", output_parent.display()))?;
+   428	    let _lock = legacy_payload_lock(&output_parent)?;
+   429	    let script_path = output_parent.join("legacy-payload-materializer.mjs");
+   430	    std::fs::write(&script_path, LEGACY_PAYLOAD_MATERIALIZER)
+   431	        .with_context(|| format!("write {}", script_path.display()))?;
+   432	    let installation_package =
+   433	        std::fs::read_to_string(install_directory.join("apps/cli/package.json"))
+   434	            .ok()
+   435	            .and_then(|source| serde_json::from_str::<serde_json::Value>(&source).ok())
+   436	            .and_then(|manifest| manifest.get("name")?.as_str().map(str::to_owned))
+   437	            .unwrap_or_else(|| "@deepseek-ai/dsh".to_owned());
+   438	    let config = serde_json::json!({
+   439	        "sourceRoot": install_directory,
+   440	        "outputParent": output_parent,
+   441	        "entries": entries,
+   442	        "installationPackage": installation_package,
+   443	    });
+   444	    let config_path = output_parent.join("legacy-payload-materializer.config.json");
+   445	    std::fs::write(&config_path, serde_json::to_vec(&config)?)
+   446	        .with_context(|| format!("write {}", config_path.display()))?;
+   447	    let node = std::env::var_os("DSH_NODE_EXECUTABLE")
+   448	        .filter(|value| !value.is_empty())
+   449	        .map(PathBuf::from)
+   450	        .unwrap_or_else(|| PathBuf::from("node"));
+   451	    let output = Command::new(&node)
+   452	        .arg(&script_path)
+   453	        .arg(&config_path)
+   454	        .output()
+   455	        .with_context(|| format!("spawn {}", node.display()))?;
+   456	    if !output.status.success() {
+   457	        return Err(anyhow!(
+   458	            "legacy payload materialization failed: {}",
+   459	            String::from_utf8_lossy(&output.stderr)
+   460	        ));
+   461	    }
+   462	    let stdout = String::from_utf8(output.stdout).context("materializer stdout is not utf-8")?;
+   463	    let report = legacy_payload_report(&stdout)?;
+   464	    if let Some(missing) = report
+   465	        .get("missing")
+   466	        .and_then(serde_json::Value::as_array)
+   467	        .filter(|missing| !missing.is_empty())
+   468	    {
+   469	        return Err(anyhow!(
+   470	            "legacy payload materialization could not resolve source modules: {}",
+   471	            serde_json::to_string(missing)?
+   472	        ));
+   473	    }
+   474	    let packages = report
+   475	        .get("packages")
+   476	        .and_then(serde_json::Value::as_array)
+   477	        .ok_or_else(|| anyhow!("legacy payload materializer report has no packages"))?
+   478	        .iter()
+   479	        .filter_map(|package| {
+   480	            let name = package.get("name")?.as_str()?.to_owned();
+   481	            let dir = PathBuf::from(package.get("dir")?.as_str()?);
+   482	            let version = package
+   483	                .get("version")
+   484	                .and_then(serde_json::Value::as_str)
+   485	                .map(str::to_owned);
+   486	            Some((name, dir, version))
+   487	        })
+   488	        .collect::<Vec<_>>();
+   489	    Ok(Some(packages))
+   490	}
+   491	
+   492	fn collect_admitted_legacy_names(values: &[serde_json::Value], output: &mut BTreeSet<String>) {
+   493	    fn walk(value: &serde_json::Value, output: &mut BTreeSet<String>) {
+   494	        match value {
+   495	            serde_json::Value::Array(items) => {
+   496	                for item in items {
+   497	                    walk(item, output);
+   498	                }
+   499	            }
+   500	            serde_json::Value::Object(object) => {
+   501	                if let Some(name) = object.get("name").and_then(serde_json::Value::as_str)
+   502	                    && app_boot::legacy_admission(name).is_some()
+   503	                {
+   504	                    output.insert(name.to_owned());
+   505	                }
+   506	                for child in object.values() {
+   507	                    walk(child, output);
+   508	                }
+   509	            }
+   510	            _ => {}
+   511	        }
+   512	    }
+   513	    for value in values {
+   514	        walk(value, output);
+   515	    }
+   516	}
+   517	
+   518	fn overlay_materialized_payload(
+   519	    resolution: &mut app_boot::RuntimeResolution,
+   520	    install_anchor: &Path,
+   521	    packages: &[(String, PathBuf, Option<String>)],
+   522	) {
+   523	    let mut entries = resolution
+   524	        .entries
+   525	        .drain(..)
+   526	        .map(|entry| (entry.name.clone(), entry))
+   527	        .collect::<BTreeMap<_, _>>();
+   528	    for (name, package_dir, version) in packages {
+   529	        entries.insert(
+   530	            name.clone(),

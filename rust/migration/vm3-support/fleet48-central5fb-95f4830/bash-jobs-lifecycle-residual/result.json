@@ -1,0 +1,27 @@
+{
+  "lane": "bash-jobs-lifecycle-residual",
+  "status": "fail",
+  "generated_at": "2026-11-29T07:51:22.208081Z",
+  "central_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "candidate_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "fleet45_central_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_built_at": "",
+  "binary_manifest_built_at": "2026-11-29T07:45:08.856644+00:00",
+  "runtime_status": "not-run/static-only: exact-candidate production behavior functions are byte-identical to fleet45 and the static oracle mismatches are independently decisive. Manifest candidate/sha256/size matched the fresh fleet48 binaries, but no dsh/dsh-gpui process was launched and /tmp/dsh48-runtime-lock was never acquired.",
+  "defect_count": 14,
+  "classification_counts": {
+    "residual": 14,
+    "new": 0,
+    "fixed": 0,
+    "stale": 0
+  },
+  "matrix_status_counts": {
+    "fail": 14,
+    "pass-static-with-residuals": 2
+  },
+  "summary": "All 14 fleet45 bash/jobs lifecycle defects remain residual at exact candidate 95f4830e7a686e3877023d3e25579d64674e42f2. The direct behavior-owning functions in backend.rs and all three jobs implementation files are byte-identical to fleet45. central5fb/wave integration did add a registry controller-token attachment and more backend surface, but it did not wire completion notices/prompt delivery or change schema/ack/cwd/env/spill/promotion/kill/process-tree behavior. Static exact-candidate comparison remains decisive. Runtime was not launched; no runtime lock was acquired.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet48-central5fb-95f4830/bash-jobs-lifecycle-residual",
+  "matrix_file": "matrix.json",
+  "defects_file": "defects.json"
+}

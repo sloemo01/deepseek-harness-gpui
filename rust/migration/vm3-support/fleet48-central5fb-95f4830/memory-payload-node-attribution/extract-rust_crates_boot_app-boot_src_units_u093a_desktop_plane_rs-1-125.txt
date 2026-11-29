@@ -1,0 +1,121 @@
+     1	//! Desktop-surface composition policy.
+     2	//!
+     3	//! The GPUI desktop Host composes its canonical command plane directly in
+     4	//! `apps/dsh/src/desktop_remote.rs`: the same listener serves session,
+     5	//! workspace, settings, terminal, account, credential, job/event, and mux
+     6	//! endpoints through native Rust objects. The oracle Web bundle's Typert API
+     7	//! controller chain is therefore not a live service on this surface. Mounting
+     8	//! it as legacy JavaScript only retained duplicate controller module graphs in
+     9	//! the compatibility worker. These bindings make that surface-specific fact
+    10	//! explicit while leaving CLI and browser profile activation unchanged.
+    11	
+    12	use dsh_cordis::{Context, Plugin};
+    13	use dsh_prelude::{anyhow::Result, async_trait, serde_json::Value};
+    14	use dsh_vendor_loader::units::u101b::{NativeFactory, Registry};
+    15	use std::sync::Arc;
+    16	
+    17	/// API rows replaced by the desktop Host's direct native command plane.
+    18	pub const DESKTOP_REPLACED_API_ROWS: &[&str] = &[
+    19	    "@deepseek-ai/dsh-typert-registry",
+    20	    "@deepseek-ai/dsh-typert-loader",
+    21	    "@deepseek-ai/dsh-api-gateway",
+    22	    "@deepseek-ai/dsh-api-remote-access",
+    23	    "@deepseek-ai/dsh-api-session-controller",
+    24	    "@deepseek-ai/dsh-api-job-controller",
+    25	    "@deepseek-ai/dsh-api-terminal-controller",
+    26	    "@deepseek-ai/dsh-api-workspace-files",
+    27	    "@deepseek-ai/dsh-api-settings-controller",
+    28	    "@deepseek-ai/dsh-api-workspace-controller",
+    29	    "@deepseek-ai/dsh-api-remotes",
+    30	    // The GPUI shell owns the OS directory-picker interaction through its
+    31	    // native picker object; it does not consume the Web server's picker route
+    32	    // or the auto row's browser/native backend selection side effects.
+    33	    "@deepseek-ai/dsh-host-directory-picker-auto",
+    34	    // GPUI implements open-in-app in its native workspace-file surface. The
+    35	    // oracle Host package exists to serve browser icons/launch requests
+    36	    // through `webServer`, a plane the desktop shell does not consume.
+    37	    "@deepseek-ai/dsh-host-open-in-app",
+    38	    // Browser-half execution of dynamic dual-half packages (`dsh.client`,
+    39	    // platform `web`). Its host-half counterpart remains live for model-mounted
+    40	    // package behavior.
+    41	    "@deepseek-ai/dsh-cordis-client-runner",
+    42	];
+    43	
+    44	struct ReplacedApiFactory;
+    45	
+    46	impl NativeFactory for ReplacedApiFactory {
+    47	    fn required_services(&self) -> &[String] {
+    48	        &[]
+    49	    }
+    50	
+    51	    fn create(&self, _config: Value) -> Result<Arc<dyn Plugin>> {
+    52	        Ok(Arc::new(ReplacedApiPlugin))
+    53	    }
+    54	}
+    55	
+    56	struct ReplacedApiPlugin;
+    57	
+    58	#[async_trait]
+    59	impl Plugin for ReplacedApiPlugin {
+    60	    fn name(&self) -> &'static str {
+    61	        "desktop-replaced-api-row"
+    62	    }
+    63	
+    64	    async fn apply(&self, _ctx: &Context) -> Result<()> {
+    65	        Ok(())
+    66	    }
+    67	}
+    68	
+    69	/// Install desktop-only bindings for rows whose oracle behavior is already
+    70	/// supplied by the supervising Host. They are defaults so a launcher or a later
+    71	/// real native implementation can still replace the binding explicitly.
+    72	pub fn register_desktop_replaced_api_rows(registry: &mut Registry) {
+    73	    for name in DESKTOP_REPLACED_API_ROWS {
+    74	        registry.register_default(*name, Arc::new(ReplacedApiFactory));
+    75	    }
+    76	}
+    77	
+    78	fn client_row_names(entries: &[Value], names: &mut Vec<String>) {
+    79	    for entry in entries {
+    80	        if let Some(name) = entry.get("name").and_then(Value::as_str) {
+    81	            if name.starts_with("@deepseek-ai/dsh-client-") {
+    82	                names.push(name.to_owned());
+    83	            }
+    84	        }
+    85	        if entry.get("group").and_then(Value::as_bool) == Some(true)
+    86	            && let Some(children) = entry.get("config").and_then(Value::as_array)
+    87	        {
+    88	            client_row_names(children, names);
+    89	        }
+    90	    }
+    91	}
+    92	
+    93	/// The GPUI shell does not load the browser client module graph. Every
+    94	/// `dsh-client-*` row's host half exists to project or configure that Web
+    95	/// roster, so on this surface those rows are dead plane rather than live
+    96	/// compatibility behavior. Infrastructure rows already owned by real native
+    97	/// factories (`client-modules`, `client-connection`, and browser rows with
+    98	/// prior host no-op factories) keep their explicit bindings because these are
+    99	/// default registrations.
+   100	pub fn register_desktop_replaced_client_rows(registry: &mut Registry, entries: &[Value]) {
+   101	    let mut names = Vec::new();
+   102	    client_row_names(entries, &mut names);
+   103	    names.sort();
+   104	    names.dedup();
+   105	    for name in names {
+   106	        registry.register_default(name, Arc::new(ReplacedApiFactory));
+   107	    }
+   108	}
+   109	
+   110	#[cfg(test)]
+   111	mod tests {
+   112	    use super::*;
+   113	
+   114	    #[test]
+   115	    fn desktop_native_host_integrations_replace_webserver_only_rows() {
+   116	        let mut registry = Registry::default();
+   117	        register_desktop_replaced_api_rows(&mut registry);
+   118	        assert!(registry.has_native("@deepseek-ai/dsh-host-directory-picker-auto"));
+   119	        assert!(registry.has_native("@deepseek-ai/dsh-host-open-in-app"));
+   120	    }
+   121	}

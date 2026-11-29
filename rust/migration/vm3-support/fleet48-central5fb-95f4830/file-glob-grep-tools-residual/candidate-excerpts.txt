@@ -1,0 +1,1350 @@
+### js_mirror working-directory private service and mirror metadata
+    35	///
+    36	/// Registrations are retained for exactly the registry composition lifetime:
+    37	/// the oracle disposes tool registrations with the owning plugin fiber, but
+    38	/// the native runtime's shutdown already disposes every fiber before the
+    39	/// registry is dropped, so mirrored registrations never outlive the runtime
+    40	/// that serves them. Per-capture removal on plugin disposal remains a
+    41	/// documented interop gap; a disposed callback fails loud on invocation
+    42	/// instead of serving stale behavior.
+    43	pub struct ToolRegistryMirror {
+    44	    registry: ToolRegistry,
+    45	    registrations: Mutex<Vec<ToolRegistration>>,
+    46	    working_directory: Arc<WorkingDirectoryService>,
+    47	}
+    48	
+    49	impl ToolRegistryMirror {
+    50	    pub fn new(registry: ToolRegistry) -> Arc<Self> {
+    51	        let launch_directory = std::env::current_dir()
+    52	            .expect("launch directory must resolve for the working-directory service")
+    53	            .to_string_lossy()
+    54	            .into_owned();
+    55	        let service_directory = launch_directory.clone();
+    56	        let working_directory = WorkingDirectoryService::new(
+    57	            Arc::new(HostFsFacade),
+    58	            WorkingDirectoryConfig {
+    59	                default_directory: Some(service_directory),
+    60	            },
+    61	            move || launch_directory,
+    62	            None,
+    63	        )
+    64	        .expect("absolute launch directory constructs the working-directory service");
+    65	        Arc::new(Self {
+    66	            registry,
+    67	            registrations: Mutex::new(Vec::new()),
+    68	            working_directory,
+    69	        })
+    70	    }
+    71	
+    72	    /// Number of live mirrored registrations, exposed for interop diagnostics.
+    73	    pub fn mirrored_count(&self) -> usize {
+    74	        self.registrations.lock().expect("mirror poisoned").len()
+    75	    }
+    76	}
+    77	
+    78	struct MirrorToolInvocationHost {
+    79	    working_directory: Arc<WorkingDirectoryService>,
+    80	    agent: Arc<dyn AgentFacade>,
+    81	}
+    82	
+    83	#[async_trait]
+    84	impl JsToolInvocationHost for MirrorToolInvocationHost {
+    85	    async fn invoke_service(
+    86	        &self,
+    87	        service: &str,
+    88	        method: &str,
+    89	        args: Value,
+    90	    ) -> Result<Value, String> {
+    91	        if service != "workingDirectory" {
+    92	            return Err(format!("unsupported native service projection {service}"));
+    93	        }
+    94	        match method {
+    95	            "ensure" => self
+    96	                .working_directory
+    97	                .ensure(self.agent.clone(), None)
+    98	                .await
+    99	                .map(Value::String)
+   100	                .map_err(|error| error.message),
+   101	            "set" => {
+   102	                let Some(path) = args.get("path").and_then(Value::as_str) else {
+   103	                    return Err("workingDirectory.set requires a string path".to_owned());
+   104	                };
+   105	                self.working_directory
+   106	                    .set(self.agent.clone(), path, None)
+   107	                    .await
+   108	                    .map(Value::String)
+   109	                    .map_err(|error| error.message)
+   110	            }
+   111	            _ => Err(format!(
+   112	                "unsupported workingDirectory method projection {method}"
+   113	            )),
+   114	        }
+   115	    }
+   116	}
+   117	
+   118	fn execute_error(message: String) -> HarnessError {
+   119	    HarnessError::named("HarnessError", message, "JS_TOOL_INVOCATION_FAILED")
+   120	}
+   250	                    if matches!(
+   251	                        handle.runtime_flavor(),
+   252	                        tokio::runtime::RuntimeFlavor::MultiThread
+   253	                    ) =>
+   254	                {
+   255	                    tokio::task::block_in_place(|| handle.block_on(invoke))?
+   256	                }
+   257	                _ => std::thread::spawn(move || {
+   258	                    let runtime = tokio::runtime::Builder::new_current_thread()
+   259	                        .enable_all()
+   260	                        .build()
+   261	                        .map_err(|error| {
+   262	                            execute_error(format!("render runtime failed: {error}"))
+   263	                        })?;
+   264	                    runtime.block_on(invoke)
+   265	                })
+   266	                .join()
+   267	                .map_err(|_| execute_error("render dispatch thread panicked".to_owned()))??,
+   268	            };
+   269	            serde_json::from_value(content)
+   270	                .map_err(|error| execute_error(format!("malformed render content: {error}")))
+   271	        };
+   272	
+   273	        let definition = ToolDefinition {
+   274	            name: capture.name.clone(),
+   275	            description: capture.description.clone(),
+   276	            parameters: capture.parameters.clone(),
+   277	            defer_loading: capture.defer_loading,
+   278	            timeout_ms: capture.timeout_ms,
+   279	            output: ToolOutputDefinition {
+   280	                schema: capture.output_schema.clone(),
+   281	                render: Arc::new(render),
+   282	                presentation_meta: None,
+   283	            },
+   284	            execute: Arc::new(execute),
+   285	            project_content: None,
+   286	            finalize_content: None,
+   287	            is_concurrency_safe: None,
+   288	            present_call: None,
+   289	            present_result: None,
+   290	        };
+   291	        let registration = self
+   292	            .registry
+   293	            .register(Arc::new(definition))
+   294	            .map_err(|error| error.message)?;
+   295	        self.registrations
+   296	            .lock()
+   297	            .expect("mirror poisoned")
+   298	            .push(registration);
+   299	        Ok(())
+   300	    }
+### node_worker service presence/projections/inject
+  1950	}
+  1951	
+  1952	function servicePresent(name, scopeServices, serviceNames) {
+  1953	  // Injection is a live-service dependency, not topology knowledge. Native
+  1954	  // service names cross in serviceNames so `!!js` feature tests can observe
+  1955	  // the composition, but their objects do not exist inside this worker unless
+  1956	  // an explicit bridge projection was installed or a legacy plugin publishes
+  1957	  // the service here. Treating the bare name as present fired callbacks with
+  1958	  // the `{}` lookup placeholder before the real legacy provider activated.
+  1959	  void serviceNames;
+  1960	  if (serviceRegistry[name] !== undefined) return true;
+  1961	  if (scopeServices && Object.prototype.hasOwnProperty.call(scopeServices, name)) return true;
+  1962	  return false;
+  1963	}
+  1964	
+  1965	function scheduleInjectCallback(pending) {
+  1966	  // Fiber._reload yields once before executing a dependency body, so injection
+  1967	  // never re-enters the still-running outer apply frame. Each callback runs on
+  1968	  // the oracle fiber child (`parent.extend({ fiber })`), not the shared parent:
+  1969	  // scoped service-boundary shadows are own properties of that child and must
+  1970	  // not race with sibling injections.
+  2390	      // A frozen headers object cannot carry the annotation; the request
+  2391	      // itself still does.
+  2392	    }
+  2393	  }
+  2394	  return req;
+  2395	}
+  2396	
+  2397	function makeToolsProjection() {
+  2398	  const registrations = new Map();
+  2399	  return {
+  2400	    __bridgeProjection: 'tools',
+  2401	    register(definition, options) {
+  2402	      if (!definition || typeof definition !== 'object') {
+  2403	        throw new TypeError('tools.register expects a tool definition object');
+  2404	      }
+  2405	      if (typeof definition.name !== 'string' || definition.name.length === 0) {
+  2406	        throw new TypeError('tools.register definition requires a name');
+  2407	      }
+  2408	      if (registrations.has(definition.name)) {
+  2409	        throw new Error(`tool "${definition.name}" is already registered (for a per-agent variant, register through that agent's \`agent.ctx\` instead)`);
+  2410	      }
+  2411	      const callbackId = `tool-cb-${nextCallbackId++}`;
+  2412	      toolCallbacks.set(callbackId, definition);
+  2413	      registrations.set(definition.name, { definition, callbackId });
+  2414	      const activation = currentActivation;
+  2415	      if (activation) {
+  2416	        activation.toolCaptures.push({
+  2417	          callbackId,
+  2418	          name: definition.name,
+  2419	          description: typeof definition.description === 'string' ? definition.description : '',
+  2420	          parameters: sanitizeJson(definition.parameters ?? {}),
+  2421	          outputSchema: sanitizeJson(definition.output?.schema ?? {}),
+  2422	          timeoutMs: typeof definition.timeoutMs === 'number' ? definition.timeoutMs : undefined,
+  2423	          deferLoading: definition.deferLoading === true ? true : undefined,
+  2424	          hasRender: typeof definition.output?.render === 'function',
+  2425	        });
+  2426	        activation.disposers.push(() => {
+  2427	          toolCallbacks.delete(callbackId);
+  2428	          registrations.delete(definition.name);
+  2429	        });
+  2430	      }
+  2431	      return () => {
+  2432	        toolCallbacks.delete(callbackId);
+  2433	        registrations.delete(definition.name);
+  2434	      };
+  2435	    },
+  2436	    get(name, scope) {
+  2437	      return registrations.get(name)?.definition;
+  2438	    },
+  2439	    has(name) {
+  2440	      return registrations.has(name);
+  2441	    },
+  2442	    *entries() {
+  2443	      for (const [name, record] of registrations) {
+  2444	        yield [name, record.definition];
+  2445	      }
+  3110	      return dispose;
+  3111	    },
+  3112	  };
+  3113	  return registry;
+  3114	}
+  3115	
+  3116	function makeWorkingDirectoryProjection(scope) {
+  3117	  const defaultDirectory = scope?.cwd ?? process.cwd();
+  3118	  return {
+  3119	    __bridgeProjection: 'workingDirectory',
+  3120	    defaultDirectory,
+  3121	    get(session) {
+  3122	      return session?.workingDirectory ?? session?.header?.cwd ?? defaultDirectory;
+  3123	    },
+  3124	    async ensure(agent, signal) {
+  3125	      if (signal?.aborted) throw signal.reason ?? new Error('This operation was aborted');
+  3126	      if (agent === undefined || agent === null) {
+  3127	        throw new TypeError('workingDirectory.ensure requires an agent');
+  3128	      }
+  3129	      return await hostInvoke('workingDirectory', 'ensure', { agent });
+  3130	    },
+  3131	    async set(agent, path, signal) {
+  3132	      if (signal?.aborted) throw signal.reason ?? new Error('This operation was aborted');
+  3133	      if (agent === undefined || agent === null) {
+  3134	        throw new TypeError('workingDirectory.set requires an agent');
+  3135	      }
+  3136	      return await hostInvoke('workingDirectory', 'set', { agent, path });
+  3137	    },
+  3138	  };
+  3139	}
+  3140	
+  3141	function captureWebRoute(kind, path, route, resourceStyle, auth) {
+  3142	  const callbackId = `web-route-cb-${nextCallbackId++}`;
+  3143	  webRouteCallbacks.set(callbackId, route);
+  3144	  // Oracle authPolicy: a missing rule defaults to 'required'. A function
+  3145	  // selector cannot cross the bridge synchronously at admission time; the
+  4270	  return root;
+  4271	}
+  4272	
+  4273	function installBridgeProjections(scope, scopeServices) {
+  4274	  const startupHost = scope?.services?.webStartup?.host;
+  4275	  if (typeof startupHost === 'string' && startupHost.length > 0) {
+  4276	    bridgeBindHost = startupHost;
+  4277	  }
+  4278	  const names = scope?.serviceNames ?? [];
+  4279	  if (names.includes('tools') && serviceRegistry.tools === undefined) {
+  4280	    serviceRegistry.tools = makeToolsProjection();
+  4281	    serviceOwners.set('tools', 'bridge-projection');
+  4282	  }
+  4283	  if (names.includes('systemPrompt') && serviceRegistry.systemPrompt === undefined) {
+  4284	    serviceRegistry.systemPrompt = makeSystemPromptProjection();
+  4285	    serviceOwners.set('systemPrompt', 'bridge-projection');
+  4286	  }
+  4287	  if (names.includes('commands') && serviceRegistry.commands === undefined) {
+  4288	    serviceRegistry.commands = makeCommandsProjection();
+  4289	    serviceOwners.set('commands', 'bridge-projection');
+  4290	  }
+  4291	  if (names.includes('sessionProjections') && serviceRegistry.sessionProjections === undefined) {
+  4292	    serviceRegistry.sessionProjections = makeSessionProjectionsProjection();
+  4293	    serviceOwners.set('sessionProjections', 'bridge-projection');
+  4294	  }
+  4295	  if (names.includes('workingDirectory') && serviceRegistry.workingDirectory === undefined) {
+  4296	    serviceRegistry.workingDirectory = makeWorkingDirectoryProjection(scope);
+  4297	    serviceOwners.set('workingDirectory', 'bridge-projection');
+  4298	  }
+  4299	  if ((names.includes('connection') || names.includes('connection.authentication')) && serviceRegistry.connection === undefined) {
+  4300	    serviceRegistry.connection = makeConnectionProjection();
+  4301	    serviceOwners.set('connection', 'bridge-projection');
+  4302	  }
+  4303	  if (names.includes('connection.authentication') && serviceRegistry['connection.authentication'] === undefined) {
+  4304	    serviceRegistry['connection.authentication'] = {};
+  4305	    serviceOwners.set('connection.authentication', 'bridge-projection');
+  4306	  }
+  4307	  if (names.includes('webServer') && serviceRegistry.webServer === undefined) {
+  4308	    serviceRegistry.webServer = makeWebServerProjection(scope);
+  4309	    serviceOwners.set('webServer', 'bridge-projection');
+  4310	  }
+  4311	  if (names.includes('connection') && serviceRegistry.connection === undefined) {
+  4312	    serviceRegistry.connection = makeConnectionProjection();
+  4313	    serviceOwners.set('connection', 'bridge-projection');
+  4314	  }
+  4315	  if (names.includes('llm') && serviceRegistry.llm === undefined) {
+  4316	    serviceRegistry.llm = makeLlmProjection();
+  4317	    serviceOwners.set('llm', 'bridge-projection');
+  4318	  }
+  4319	  if (names.includes('approval') && serviceRegistry.approval === undefined) {
+  4320	    serviceRegistry.approval = makeApprovalProjection();
+  4321	    serviceOwners.set('approval', 'bridge-projection');
+  4322	  }
+  4323	  if (names.includes('loader') && serviceRegistry.loader === undefined) {
+  4324	    serviceRegistry.loader = getWorkerRootContext().loader;
+  4325	    serviceOwners.set('loader', 'bridge-projection');
+  4326	  }
+  4327	  if (names.includes('agents') && serviceRegistry.agents === undefined) {
+  4328	    serviceRegistry.agents = makeAgentsProjection();
+  4329	    serviceOwners.set('agents', 'bridge-projection');
+  4330	  }
+  4331	  if (names.includes('subagents') && serviceRegistry.subagents === undefined) {
+  4332	    serviceRegistry.subagents = makeSubagentsProjection();
+  4333	    serviceOwners.set('subagents', 'bridge-projection');
+  4334	  }
+  4335	  // Hydrate the agent/subagent mirror once per worker. Mutations arrive as
+  4336	  // host pushes afterwards; this pull covers everything admitted before the
+  4337	  // worker spawned.
+  4338	  if ((serviceRegistry.agents !== undefined || serviceRegistry.subagents !== undefined) && !mirrorHydrationRequested) {
+  4339	    mirrorHydrationRequested = true;
+  4340	    void hostServiceCall('mirror/snapshot', {}).then((snapshot) => {
+  4341	      if (snapshot && typeof snapshot === 'object') {
+  4342	        applyAgentSnapshot(snapshot.agents);
+  4343	        applySubagentSnapshot(snapshot.subagents);
+  4344	      }
+  4345	    }).catch(() => undefined);
+  4346	  }
+  4347	}
+  4348	
+  4349	let mirrorHydrationRequested = false;
+  4350	
+  4351	function makeContextView(scope, effectiveEnv) {
+  4352	  const { dshHomePath, dshPath } = makePathHelpers(scope, effectiveEnv);
+  4353	  const services = Object.assign(Object.create(null), scope?.services ?? {});
+  4354	  const serviceNames = new Set(scope?.serviceNames ?? []);
+  4355	  const ctxObj = Object.create(null);
+  4356	  ctxObj.dshHomePath = dshHomePath;
+  4357	  ctxObj.dshPath = dshPath;
+  4358	  ctxObj.baseUrl = bridgeLoaderBaseUrl;
+  4359	  const lookup = (name) => {
+  4360	    // Every projected service is method-based in the oracle; a sanitized
+  4361	    // scope copy is methodless transport data (loader entry hydration, child
+  4362	    // scope snapshots) and can never be the oracle service value. Live worker
+  4363	    // provisions and bridge projections therefore always win over it; the
+  4364	    // scope copy remains the fallback for data-only services, which have no
+  4365	    // bridge projection. Deliberate shadows still win through own properties
+  4366	    // on injected child contexts, never through this lookup.
+  4367	    if (serviceRegistry[name] !== undefined) return serviceRegistry[name];
+  4368	    if (Object.prototype.hasOwnProperty.call(services, name)) return services[name];
+  4369	    if (serviceNames.has(name)) return {};
+  4370	    return undefined;
+  4371	  };
+  4372	  ctxObj.get = (name) => lookup(name);
+  4373	  // Oracle service reads are proxy-resolved context properties, never own
+  4374	  // data/accessor properties on the context target. Keeping them own here
+  4375	  // would both shadow live worker provisions and break scoped service-boundary
+  4376	  // code that legitimately inspects and temporarily shadows a service on its
+  4377	  // injected child context (the oracle permits exactly that ownership rule).
+  4378	  ctxObj.ctx = ctxObj;
+  4379	  return { ctxObj, dshHomePath, dshPath, services, serviceNames, lookup };
+  4380	}
+  4381	
+  4382	const rawEval = new Function('__scope', '__expr', 'with (__scope) { return eval(__expr); }');
+  4383	
+  4384	function handleEval(params) {
+  4385	  const { expr, scope } = params;
+  4860	      }
+  4861	      return () => {};
+  4862	    },
+  4863	    inject(deps, callback) {
+  4864	      if (!activation.active) throw new Error('INACTIVE_EFFECT');
+  4865	      const list = Array.isArray(deps) ? deps : Object.keys(deps ?? {});
+  4866	      const hostCtx = serviceHostCtx ?? pluginCtx;
+  4867	      const pending = { deps: list, callback, activationId, activation, ctx: hostCtx, scopeServices: services, serviceNames };
+  4868	      if (list.every((dep) => servicePresent(dep, services, serviceNames))) {
+  4869	        scheduleInjectCallback(pending);
+  4870	      } else {
+  4871	        pendingInjects.push(pending);
+  4872	        // Oracle injection is a child fiber owned by this activation. If the
+  4873	        // owner is disposed before its dependencies appear, the waiting fiber
+  4874	        // must leave the global wait set instead of retaining the activation,
+  4875	        // callback closure, and context for the worker lifetime.
+  4876	        registerDisposer(() => forgetPendingInject(pending));
+  4877	      }
+  4878	      return () => {};
+  4879	    },
+  4880	    plugin(nestedPlugin, config) {
+  4881	      if (!activation.active) throw new Error('INACTIVE_EFFECT');
+  4882	      const callback = typeof nestedPlugin === 'function'
+  4883	        ? nestedPlugin
+  4884	        : nestedPlugin && typeof nestedPlugin.apply === 'function'
+  4885	          ? nestedPlugin.apply
+### inventory/admission and factories
+   440	        reason: "first-party product compatibility admission pending native factory implementation",
+   441	    },
+   442	    LegacyAdmission {
+   443	        name: "@deepseek-ai/dsh-tool-executor-ptc",
+   444	        reason: "first-party product compatibility admission pending native factory implementation",
+   445	    },
+   446	    LegacyAdmission {
+   447	        name: "@deepseek-ai/dsh-tool-fs",
+   448	        reason: "first-party product compatibility admission pending native factory implementation",
+   449	    },
+   450	    LegacyAdmission {
+   451	        name: "@deepseek-ai/dsh-tool-fs-search",
+   452	        reason: "first-party product compatibility admission pending native factory implementation",
+   453	    },
+   454	    LegacyAdmission {
+   455	        name: "@deepseek-ai/dsh-tool-goal",
+   456	        reason: "first-party product compatibility admission pending native factory implementation",
+   457	    },
+   458	    LegacyAdmission {
+   459	        name: "@deepseek-ai/dsh-tool-office",
+   460	        reason: "first-party product compatibility admission pending native factory implementation",
+    98	};
+    99	
+   100	/// Register every factory shipped by the composition root. Registrations are
+   101	/// defaults so an embedding launcher can install a narrower test double first.
+   102	pub fn register_builtin_factories(registry: &mut Registry) {
+   103	    register_preset_declarations(registry);
+   104	    register_persistence_backends(registry);
+   105	    register_core_factories(registry);
+   106	    jobs_factories::register_jobs_factories(registry);
+   107	    register_host_factories(registry);
+   108	    dsh_bundle_acp_app::units::u103a::register_acp_startup(registry);
+   109	    dsh_bundle_sdk_app::units::u100b::register_sdk_app_startup(registry);
+   110	    dsh_bundle_web_app::units::u099c::register_web_startup(registry);
+   111	}
+   112	
+### native search algorithms
+   110	    let directories: Vec<&str> = input
+   111	        .pattern
+   112	        .split('/')
+   113	        .collect::<Vec<_>>()
+   114	        .split_at(input.pattern.split('/').count().saturating_sub(1))
+   115	        .0
+   116	        .to_vec();
+   117	    let mut pruning = Vec::new();
+   118	    if input.path.is_none()
+   119	        && !directories.is_empty()
+   120	        && directories.iter().all(|part| {
+   121	            !part.is_empty()
+   122	                && part
+   123	                    .chars()
+   124	                    .all(|ch| ch.is_alphanumeric() || matches!(ch, '_' | ' ' | '.' | '-'))
+   125	                && *part != "."
+   126	                && *part != ".."
+   127	                && !GLOB_VCS_EXCLUDES.contains(part)
+   128	        })
+   129	    {
+   130	        let mut unique = Vec::new();
+   200	
+   201	/// Round-robin an over-cap result across distinct top-level entries. Every
+   202	/// entry receives one slot before any receives a second; group and item order
+   203	/// preserve ripgrep's modification-time ordering.
+   204	pub fn sample_across_top_level(paths: &[String], max_items: usize, root: &str) -> GlobSample {
+   205	    let mut groups: BTreeMap<String, Vec<String>> = BTreeMap::new();
+   206	    let mut order = Vec::new();
+   207	    for path in paths {
+   208	        let key = top_level_segment(&relative_to_search_root(path, root));
+   209	        if !groups.contains_key(&key) {
+   210	            order.push(key.clone());
+   211	        }
+   212	        groups.entry(key).or_default().push(path.clone());
+   213	    }
+   214	    let mut indices: BTreeMap<String, usize> = BTreeMap::new();
+   215	    let mut taken: Vec<(String, String)> = Vec::new();
+   216	    while taken.len() < max_items {
+   217	        let mut progressed = false;
+   218	        for key in &order {
+   219	            if taken.len() >= max_items {
+   220	                break;
+   221	            }
+   222	            let index = indices.get(key).copied().unwrap_or(0);
+   223	            if let Some(path) = groups[key].get(index) {
+   224	                taken.push((key.clone(), path.clone()));
+   225	                indices.insert(key.clone(), index + 1);
+   226	                progressed = true;
+   227	            }
+   228	        }
+   229	        if !progressed {
+   230	            break;
+   231	        }
+   232	    }
+   233	    let shown = taken
+   234	        .iter()
+   235	        .map(|(key, _)| key)
+   236	        .collect::<std::collections::BTreeSet<_>>()
+   237	        .len();
+   238	    GlobSample {
+   239	        items: taken.into_iter().map(|(_, path)| path).collect(),
+   240	        shown,
+   241	        total: groups.len(),
+   242	    }
+   243	}
+   244	
+   245	fn format_glob_page(
+   380	        "SEARCH_FAILED",
+   381	        format!("grep received malformed ripgrep --json output ({detail})"),
+   382	    )
+   383	}
+   384	
+   385	fn parse_record(line: &str) -> SearchResult<Option<GrepMatch>> {
+   386	    let parsed: serde_json::Value =
+   387	        serde_json::from_str(line).map_err(|_| malformed_record("a line is not JSON"))?;
+   388	    if parsed.get("type").and_then(|value| value.as_str()) != Some("match") {
+   389	        return Ok(None);
+   390	    }
+   391	    let data = parsed
+   392	        .get("data")
+   393	        .filter(|value| value.is_object())
+   394	        .ok_or_else(|| malformed_record("a match record has no data"))?;
+   395	    let path = data
+   396	        .get("path")
+   397	        .and_then(|value| value.get("text"))
+   398	        .and_then(|value| value.as_str())
+   399	        .ok_or_else(|| malformed_record("a match record has no path text"))?;
+   400	    let line_number =
+   401	        data.get("line_number")
+   402	            .and_then(|value| value.as_u64())
+   403	            .ok_or_else(|| malformed_record("a match record has no line number"))? as usize;
+   404	    let lines = data
+   405	        .get("lines")
+   406	        .filter(|value| value.is_object())
+   407	        .ok_or_else(|| malformed_record("a match record has no line content"))?;
+   408	    if let Some(text) = lines.get("text").and_then(|value| value.as_str()) {
+   600	/// injecting preprocessors. Exit 0 means results; exit 1 means a successful
+   601	/// zero-result search. Oversized stdout is never parsed as a partial result.
+   602	pub fn run_ripgrep(
+   603	    tool: &str,
+   604	    argv: &[String],
+   605	    workdir: &Path,
+   606	    caps: SearchCaps,
+   607	) -> SearchResult<RipgrepRun> {
+   608	    let program = env::var_os("DSH_RG_PATH").unwrap_or_else(|| "rg".into());
+   609	    let output = Command::new(program)
+   610	        .arg("--no-config")
+   611	        .args(argv)
+   612	        .current_dir(workdir)
+   613	        .stdin(Stdio::null())
+   614	        .stdout(Stdio::piped())
+   615	        .stderr(Stdio::piped())
+   616	        .output()
+   617	        .map_err(|error| {
+   618	            SearchError::new(
+   619	                "SEARCH_FAILED",
+   620	                format!(
+   621	                    "{tool} could not start its search command (ripgrep launch failed): {error}"
+   622	                ),
+   623	            )
+   624	        })?;
+   625	    if output.stdout.len() > caps.raw_output_max_bytes {
+   626	        return Err(SearchError::new(
+   627	            "SEARCH_RAW_OUTPUT_OVERFLOW",
+   628	            format!(
+   629	                "{tool} produced {} bytes of raw output, over the {}-byte cap; narrow pattern, path, or include and retry",
+   630	                output.stdout.len(),
+   631	                caps.raw_output_max_bytes
+   632	            ),
+   633	        ));
+   634	    }
+   635	    let (stderr, _) = stderr_tail(&output.stderr, caps.stderr_max_bytes);
+   636	    let code = output.status.code();
+   637	    if code.is_none() {
+   638	        return Err(SearchError::new(
+   639	            "SEARCH_FAILED",
+   640	            format!("{tool} search command was killed by signal (unknown)"),
+### web backend native search registration
+  2038	        present_result: None,
+  2039	    })
+  2040	    .map_err(|error| format!("native {name} tool definition failed: {error}"))?;
+  2041	    registry
+  2042	        .register(Arc::new(definition))
+  2043	        .map_err(|error| format!("native {name} tool registration failed: {error}"))
+  2044	}
+  2045	
+  2046	fn register_native_search_tools(
+  2047	    registry: &ToolRegistry,
+  2048	    fallback_cwd: &str,
+  2049	) -> Result<Vec<ToolRegistration>, String> {
+  2050	    let fallback_glob = fallback_cwd.to_owned();
+  2051	    let glob = define_tool(DefineToolOptions {
+  2052	        name: "glob".into(),
+  2053	        description: "Find files matching a glob pattern, sorted by modification time.".into(),
+  2054	        parameters: json!({
+  2055	            "pattern":{"type":"string","required":true,"description":"Glob pattern to match files."},
+  2056	            "path":{"type":"string","description":"Directory to search. Defaults to the session workspace."}
+  2057	        }),
+  2058	        output_schema: json!({"type":"object","additionalProperties":false,"properties":{
+  2059	            "root":{"type":"string","required":true},
+  2060	            "paths":{"type":"array","required":true,"items":{"type":"string"}}
+  2061	        }}),
+  2062	        render: Arc::new(|_args, value| {
+  2063	            let paths = value.get("paths").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect::<Vec<_>>();
+  2064	            let root = value.get("root").and_then(Value::as_str).unwrap_or(".");
+  2065	            Ok(vec![ContentBlock::Text { text: render_glob_paths(&paths, SearchCaps::default(), root, None), extra: Default::default() }])
+  2066	        }),
+  2067	        presentation_meta: None,
+  2068	        defer_loading: None,
+  2069	        timeout_ms: Some(30_000.0),
+  2070	        is_concurrency_safe: Some(Arc::new(|_| true)),
+  2071	        execute: Arc::new(move |args, exec| {
+  2072	            let fallback = fallback_glob.clone();
+  2073	            Box::pin(async move {
+  2074	                let input = parse_glob_args(
+  2075	                    args.get("pattern").and_then(Value::as_str).unwrap_or_default(),
+  2076	                    args.get("path").and_then(Value::as_str),
+  2077	                ).map_err(native_args_error)?;
+  2078	                if exec.signal().aborted() {
+  2079	                    return Err(HarnessError::abort("tool call aborted", "ABORTED"));
+  2080	                }
+  2081	                let cwd = native_tool_cwd(&exec, &fallback);
+  2082	                let value = tokio::task::spawn_blocking(move || execute_glob(&input, &cwd, SearchCaps::default()))
+  2083	                    .await
+  2084	                    .map_err(|error| HarnessError::named("SearchError", error.to_string(), "SEARCH_FAILED"))?
+  2085	                    .map_err(native_search_error)?;
+  2086	                Ok(json!({"root":value.root,"paths":value.paths}))
+  2087	            })
+  2088	        }),
+  2089	        project_content: None,
+  2090	        finalize_content: None,
+  2091	        present_call: None,
+  2092	        present_result: None,
+  2093	    }).map_err(|error| format!("native glob tool definition failed: {error}"))?;
+  2094	    let grep_fallback = fallback_cwd.to_owned();
+  2095	    let grep = define_tool(DefineToolOptions {
+  2096	        name: "grep".into(),
+  2097	        description: "Search file contents with a ripgrep regular expression.".into(),
+  2098	        parameters: json!({
+  2099	            "pattern":{"type":"string","required":true,"description":"Ripgrep regular expression to search for."},
+  2100	            "path":{"type":"string","description":"File or directory to search. Defaults to the session workspace."},
+  2101	            "include":{"type":"string","description":"One positive glob filter such as `*.rs` or `*.{ts,tsx}`."}
+  2102	        }),
+  2103	        output_schema: json!({"type":"object","additionalProperties":false,"properties":{
+  2104	            "matches":{"type":"array","required":true,"items":{"type":"object","additionalProperties":false,"properties":{
+  2105	                "path":{"type":"string","required":true},"lineNumber":{"type":"integer","required":true},"line":{"type":"string","required":true}}}}
+  2106	        }}),
+  2107	        render: Arc::new(|_args, value| {
+  2108	            let matches = serde_json::from_value::<Vec<dsh_fs_tool_fs_search::units::u110a::GrepMatch>>(value.get("matches").cloned().unwrap_or_else(|| json!([])))
+  2109	                .map_err(|error| HarnessError::type_error(error.to_string()))?;
+  2110	            let retained = retain_grep_matches(&matches, SearchCaps::default().grep_max_matches, SearchCaps::default().grep_max_line_bytes);
+  2111	            Ok(vec![ContentBlock::Text { text: format_retained_grep(&retained, None), extra: Default::default() }])
+  2112	        }),
+  2113	        presentation_meta: None,
+  2114	        defer_loading: None,
+  2115	        timeout_ms: Some(30_000.0),
+  2116	        is_concurrency_safe: Some(Arc::new(|_| true)),
+  2117	        execute: Arc::new(move |args, exec| {
+  2118	            let fallback = grep_fallback.clone();
+  2119	            Box::pin(async move {
+  2120	                let input = parse_grep_args(
+  2121	                    args.get("pattern").and_then(Value::as_str).unwrap_or_default(),
+  2122	                    args.get("path").and_then(Value::as_str),
+  2123	                    args.get("include").and_then(Value::as_str),
+  2124	                ).map_err(native_args_error)?;
+  2125	                if exec.signal().aborted() {
+  2126	                    return Err(HarnessError::abort("tool call aborted", "ABORTED"));
+  2127	                }
+  2128	                let cwd = native_tool_cwd(&exec, &fallback);
+  2129	                let value = tokio::task::spawn_blocking(move || execute_grep(&input, &cwd, SearchCaps::default()))
+  2130	                    .await
+  2131	                    .map_err(|error| HarnessError::named("SearchError", error.to_string(), "SEARCH_FAILED"))?
+  2132	                    .map_err(native_search_error)?;
+  2133	                Ok(json!({"matches":value.matches}))
+  2134	            })
+  2135	        }),
+  2136	        project_content: None,
+  2137	        finalize_content: None,
+  2138	        present_call: None,
+  2139	        present_result: None,
+  2140	    }).map_err(|error| format!("native grep tool definition failed: {error}"))?;
+  2141	    Ok(vec![
+  2142	        registry
+  2143	            .register(Arc::new(glob))
+  2144	            .map_err(|error| format!("native glob tool registration failed: {error}"))?,
+  2145	        registry
+  3095	            return Err("documentsLookupTimeoutMs must be at least 1".into());
+  3096	        }
+  3097	        if options.workspace_file_max_entries == 0 {
+  3098	            return Err("workspaceFileMaxEntries must be at least 1".into());
+  3099	        }
+  3100	        let workspace_root = state_root.join("workspace");
+  3101	        let session_root = state_root.join("sessions");
+  3102	        std::fs::create_dir_all(&workspace_root).map_err(|error| error.to_string())?;
+  3103	        std::fs::create_dir_all(&session_root).map_err(|error| error.to_string())?;
+  3104	        let persistence = JsonlSessionPersistence::open_root(&session_root, JsonlCompression::Zstd)
+  3105	            .map_err(|error| error.to_string())?;
+  3106	        let stored = persistence
+  3107	            .list()
+  3108	            .await
+  3109	            .map_err(|error| error.to_string())?
+  3110	            .into_iter()
+  3111	            .map(|snapshot| workspace_header(&snapshot.header))
+  3112	            .collect::<Vec<_>>();
+  3113	        let session_cwds: TerminalSessionCwdMap = Arc::new(SyncMutex::new(HashMap::new()));
+  3114	        {
+  3115	            let mut cwds = session_cwds
+  3116	                .lock()
+  3117	                .expect("terminal session cwd map poisoned");
+  3118	            for header in &stored {
+  3119	                if let Some(cwd) = &header.cwd {
+  3120	                    cwds.insert(header.id.as_str().to_owned(), cwd.clone());
+  3121	                }
+  3122	            }
+  3123	        }
+  3124	        let catalog = Arc::new(MemorySessionCatalog::new(stored));
+  3125	        let snapshot = FileWorkspacePersistence::load_snapshot(&workspace_root)
+  3126	            .map_err(|error| error.to_string())?;
+  3127	        let workspace_persistence = Arc::new(FileWorkspacePersistence {
+  3128	            root: workspace_root,
+  3129	        });
+  3130	        let workspace = WorkspaceRegistry::from_snapshot_with_persistence(
+  3131	            catalog.clone() as Arc<dyn SessionCatalog>,
+  3132	            snapshot,
+  3133	            workspace_persistence,
+  3134	        );
+  3135	        workspace.start().await.map_err(|error| error.to_string())?;
+### GPUI search card renderer
+   765	        }
+   766	    }
+   767	    root.child(body)
+   768	}
+   769	
+   770	/// Render a grep/glob result card and its capped-search recovery footer.
+   771	pub fn search_card(model: &SearchCardModel, t: &TranslateFn<'_>, cx: &App) -> Div {
+   772	    let p = cx.theme().palette;
+   773	    let mut root = div().flex().flex_col();
+   774	    let mut card = div()
+   775	        .flex()
+   776	        .flex_col()
+   777	        .m(px(4.0))
+   778	        .ml(px(4.0))
+   779	        .border(px(0.5))
+   780	        .border_color(p.alias_border_l1)
+   781	        .rounded(px(radius::LG))
+   782	        .bg(p.alias_markdown_code_block)
+   783	        .overflow_hidden();
+   784	    match &model.card {
+   785	        SearchCardProps::Matches {
+   786	            files,
+   787	            truncated,
+   788	            total,
+   789	        } => {
+   790	            let mut body = div()
+   791	                .flex()
+   792	                .flex_col()
+   793	                .p(px(8.0))
+   794	                .max_h(px(260.0))
+   795	                .overflow_hidden();
+   796	            if files.is_empty() {
+   797	                body = body.child(label_text(
+   798	                    tr(t, "search.noResults"),
+   799	                    p.alias_label_tertiary,
+   800	                    12.0,
+   801	                ));
+   802	            }
+   803	            for file in files {
+   804	                body = body.child(
+   805	                    div()
+   806	                        .mt(px(4.0))
+   807	                        .text_size(px(12.0))
+   808	                        .font_weight(FontWeight::MEDIUM)
+   809	                        .text_color(p.alias_label_caption)
+   810	                        .child(SharedString::from(file.path.clone())),
+   811	                );
+   812	                for found in &file.matches {
+   813	                    body = body.child(
+   814	                        div()
+   815	                            .flex()
+   816	                            .gap(px(8.0))
+   817	                            .child(
+   818	                                div()
+   819	                                    .w(px(42.0))
+   820	                                    .text_right()
+   821	                                    .text_size(px(11.0))
+   822	                                    .font_family("monospace")
+   823	                                    .text_color(p.alias_label_caption)
+   824	                                    .child(SharedString::from(found.line_number.to_string())),
+   825	                            )
+   826	                            .child(
+   827	                                div()
+   828	                                    .flex_1()
+   829	                                    .text_size(px(12.0))
+   830	                                    .line_height(px(18.0))
+   831	                                    .font_family("monospace")
+   832	                                    .text_color(p.alias_label_secondary)
+   833	                                    .child(SharedString::from(found.line.clone())),
+   834	                            ),
+   835	                    );
+   836	                }
+   837	            }
+   838	            if *truncated {
+   839	                body = body.child(label_text(
+   840	                    trp(
+   841	                        t,
+   842	                        "search.matches.truncated",
+   843	                        &[
+   844	                            ("shown", files.len().to_string()),
+   845	                            ("total", total.to_string()),
+   846	                            ("files", files.len().to_string()),
+   847	                        ],
+   848	                    ),
+   849	                    p.alias_label_tertiary,
+   850	                    11.0,
+   851	                ));
+   852	            }
+   853	            card = card.child(body);
+   854	        }
+   855	        SearchCardProps::Paths {
+   856	            paths,
+   857	            truncated,
+   858	            total,
+   859	        } => {
+   860	            let mut body = div()
+   861	                .flex()
+   862	                .flex_col()
+   863	                .p(px(8.0))
+   864	                .max_h(px(260.0))
+   865	                .overflow_hidden();
+   866	            if paths.is_empty() {
+   867	                body = body.child(label_text(
+   868	                    tr(t, "search.noResults"),
+   869	                    p.alias_label_tertiary,
+   870	                    12.0,
+   871	                ));
+   872	            }
+   873	            for path in paths {
+   874	                body = body.child(
+   875	                    div()
+   876	                        .text_size(px(12.0))
+   877	                        .line_height(px(18.0))
+   878	                        .font_family("monospace")
+   879	                        .text_color(p.alias_label_secondary)
+   880	                        .child(SharedString::from(path.clone())),
+   881	                );
+   882	            }
+   883	            if *truncated {
+   884	                body = body.child(label_text(
+   885	                    trp(
+   886	                        t,
+   887	                        "search.paths.truncated",
+   888	                        &[
+   889	                            ("shown", paths.len().to_string()),
+   890	                            ("total", total.to_string()),
+   891	                        ],
+   892	                    ),
+   893	                    p.alias_label_tertiary,
+   894	                    11.0,
+   895	                ));
+   896	            }
+   897	            card = card.child(body);
+   898	        }
+   899	    }
+   900	    root = root.child(card);
+   901	    if let Some(recovery) = &model.recovery {
+   902	        root = root.child(
+   903	            div()
+   904	                .m(px(4.0))
+   905	                .ml(px(4.0))
+   906	                .text_size(px(12.0))
+   907	                .line_height(px(18.0))
+   908	                .text_color(p.alias_label_tertiary)
+   909	                .child(SharedString::from(recovery.clone())),
+   910	        );
+   911	    }
+   912	    root
+   913	}
+   914	
+   915	/// Render a web search or fetch card.
+### GPUI search metadata narrowing
+   398	fn valid_search_call(block: &ToolCallBlock) -> Option<&'static str> {
+   399	    let (name, args) = parsed_tool_call(block)?;
+   400	    let pattern = args.get("pattern").and_then(Value::as_str)?;
+   401	    if name == "grep" && pattern.is_empty() {
+   402	        return None;
+   403	    }
+   404	    if name == "glob" && pattern.trim().is_empty() {
+   405	        return None;
+   406	    }
+   407	    if name != "grep" && name != "glob" {
+   408	        return None;
+   409	    }
+   410	    if let Some(path) = args.get("path") {
+   411	        if path.as_str().is_none_or(|path| path.trim().is_empty()) {
+   412	            return None;
+   413	        }
+   414	    }
+   415	    if name == "grep" {
+   416	        if let Some(include) = args.get("include") {
+   417	            if include != "" {
+   418	                let include = include.as_str()?;
+   419	                if !valid_include(include) {
+   420	                    return None;
+   421	                }
+   422	            }
+   423	        }
+   424	    }
+   425	    Some(if name == "grep" { "grep" } else { "glob" })
+   426	}
+   427	
+   428	fn search_files(value: &Value) -> Option<Vec<SearchFileGroup>> {
+   429	    let files = value.as_array()?;
+   430	    let mut out = Vec::new();
+   431	    for file in files {
+   432	        let record = file.as_object()?;
+   433	        let path = record.get("path")?.as_str()?.to_string();
+   434	        let matches = record.get("matches")?.as_array()?;
+   435	        let mut narrowed = Vec::new();
+   436	        for found in matches {
+   437	            let found = found.as_object()?;
+   438	            let line_number = positive_integer(found.get("lineNumber")?)?;
+   439	            let line = found.get("line")?.as_str()?.to_string();
+   440	            narrowed.push(SearchMatch { line_number, line });
+   441	        }
+   442	        out.push(SearchFileGroup {
+   443	            path,
+   444	            matches: narrowed,
+   445	        });
+   446	    }
+   447	    Some(out)
+   448	}
+   449	
+   450	fn flatten_content(blocks: &[crate::units::u127a::types::ToolContentBlock]) -> Option<String> {
+   451	    let text = blocks
+   452	        .iter()
+   453	        .filter(|block| block.kind == "text")
+   454	        .filter_map(|block| block.text.as_deref())
+   455	        .collect::<Vec<_>>()
+   456	        .join("\n");
+   457	    (!text.is_empty()).then_some(text)
+   458	}
+   459	
+   460	/// Derive a settled root grep/glob card from persisted metadata.
+   461	pub fn search_card_model(block: &ToolCallBlock) -> Option<SearchCardModel> {
+   462	    if block.parent_call_id().is_some() {
+   463	        return None;
+   464	    }
+   465	    let result = block.result()?;
+   466	    if result.is_error {
+   467	        return None;
+   468	    }
+   469	    let tool = valid_search_call(block)?;
+   470	    let meta = result.meta.as_ref()?.as_object()?;
+   471	    let truncated = meta.get("truncated")?.as_bool()?;
+   472	    let total = meta.get("total")?.as_u64()? as usize;
+   473	    let recovery = if truncated {
+   474	        flatten_content(&result.content)
+   475	    } else {
+   476	        None
+   477	    };
+   478	    if tool == "grep" {
+   479	        if meta.get("shape").and_then(Value::as_str) != Some("matches") {
+   480	            return None;
+   481	        }
+   482	        let files = search_files(meta.get("files")?)?;
+   483	        return Some(SearchCardModel {
+   484	            recovery,
+   485	            card: SearchCardProps::Matches {
+   486	                files,
+   487	                truncated,
+   488	                total,
+   489	            },
+   490	        });
+   491	    }
+   492	    if meta.get("shape").and_then(Value::as_str) != Some("paths") {
+   493	        return None;
+   494	    }
+   495	    let paths = meta
+   496	        .get("paths")?
+   497	        .as_array()?
+   498	        .iter()
+   499	        .map(|path| path.as_str().map(ToOwned::to_owned))
+   500	        .collect::<Option<Vec<_>>>()?;
+   501	    Some(SearchCardModel {
+   502	        recovery,
+   503	        card: SearchCardProps::Paths {
+   504	            paths,
+   505	            truncated,
+   506	            total,
+   507	        },
+   508	    })
+   509	}
+   510	
+### post execute pipeline
+   155	
+   156	/// Shared invocation stages for batch and program schedulers.
+   157	pub struct ToolExecutionPipeline {
+   158	    tools: ResolvedToolSet,
+   159	    source: Option<Arc<dyn ToolExecutionSource>>,
+   160	    pre_execute_listeners: Mutex<Vec<Arc<PreExecuteListener>>>,
+   161	    execute_listeners: Mutex<Vec<Arc<ExecuteListener>>>,
+   162	    post_execute_listeners: Mutex<Vec<Arc<PostExecuteListener>>>,
+   163	    guards: Mutex<Vec<Arc<dyn ToolGuard>>>,
+   164	    result_observers: Arc<Mutex<Vec<Arc<dyn ToolResultObserver>>>>,
+   165	    approval: Mutex<Option<Arc<dyn ApprovalService>>>,
+   166	}
+   167	
+   168	impl ToolExecutionPipeline {
+   169	    pub fn new(tools: ResolvedToolSet) -> Self {
+   170	        Self {
+   171	            tools,
+   172	            source: None,
+   173	            pre_execute_listeners: Mutex::new(Vec::new()),
+   174	            execute_listeners: Mutex::new(Vec::new()),
+   175	            post_execute_listeners: Mutex::new(Vec::new()),
+   176	            guards: Mutex::new(Vec::new()),
+   177	            result_observers: Arc::new(Mutex::new(Vec::new())),
+   178	            approval: Mutex::new(None),
+   179	        }
+   180	    }
+   181	
+   182	    pub fn with_source(tools: ResolvedToolSet, source: Arc<dyn ToolExecutionSource>) -> Self {
+   183	        let mut pipeline = Self::new(tools);
+   184	        pipeline.source = Some(source);
+   185	        pipeline
+   186	    }
+   187	
+   188	    pub fn add_pre_execute_listener(&self, listener: Arc<PreExecuteListener>) {
+   189	        self.pre_execute_listeners
+   190	            .lock()
+   191	            .expect("pre-execute listeners poisoned")
+   192	            .push(listener);
+   193	    }
+   194	
+   195	    pub fn add_execute_listener(&self, listener: Arc<ExecuteListener>) {
+   196	        self.execute_listeners
+   197	            .lock()
+   198	            .expect("execute listeners poisoned")
+   199	            .push(listener);
+   200	    }
+   201	
+   202	    pub fn add_post_execute_listener(&self, listener: Arc<PostExecuteListener>) {
+   203	        self.post_execute_listeners
+   204	            .lock()
+   205	            .expect("post-execute listeners poisoned")
+   206	            .push(listener);
+   207	    }
+   208	
+   209	    pub fn add_guard(&self, guard: Arc<dyn ToolGuard>) {
+   210	        self.guards
+   455	            .clone();
+   456	        let fallback = move || -> BoxFuture<'_, ExecuteOutput> {
+   457	            Box::pin(async move { self.dispatch_tool_body(exec).await })
+   458	        };
+   459	        dispatch_waterfall(&listeners, exec, Next::new(fallback)).await
+   460	    }
+   461	
+   462	    async fn run_post_execute(&self, input: &PostExecuteInput) -> PostExecuteOutput {
+   463	        let listeners = self
+   464	            .post_execute_listeners
+   465	            .lock()
+   466	            .expect("post-execute listeners poisoned")
+   467	            .clone();
+   468	        let fallback = move || -> BoxFuture<'_, PostExecuteOutput> {
+   469	            Box::pin(async move { Ok(PostToolDecision::default()) })
+   470	        };
+   471	        dispatch_waterfall(&listeners, input, Next::new(fallback)).await
+   472	    }
+   473	
+   474	    /// Dispatch the registered body with caller cancellation fused into any
+   475	    /// around-wrapper replacement. A started body is awaited to quiescence.
+   650	    }
+   651	
+   652	    async fn post_execute(
+   653	        &self,
+   654	        exec: &ToolRunContext,
+   655	        result: ToolExecutionResult,
+   656	    ) -> Result<ToolExecutionResult, HarnessError> {
+   657	        let input = PostExecuteInput {
+   658	            exec: exec.clone(),
+   659	            result: result.clone(),
+   660	        };
+   661	        let decision = self.run_post_execute(&input).await?;
+   662	        match decision {
+   663	            PostToolDecision::Block {
+   664	                feedback,
+   665	                info,
+   666	                additional_contexts,
+   667	            } => {
+   668	                let message = failure_message_from_content(&feedback);
+   669	                let mut blocked = ToolExecutionResult {
+   670	                    is_error: true,
+   671	                    value: None,
+   672	                    error: Some(super::contracts::ToolFailure { message, info }),
+   673	                    content: feedback,
+   674	                    meta: None,
+   675	                    additional_contexts,
+   676	                    concludes_turn: None,
+   677	                    canonical_token: None,
+   678	                };
+   679	                blocked = self.materialize_final_result(blocked);
+   680	                Ok(self.mark_canonical(exec, blocked))
+   681	            }
+   682	            PostToolDecision::Accept {
+   683	                content,
+   684	                value,
+   685	                additional_contexts,
+   686	            } => {
+   687	                if content.is_some() && value.is_some() {
+   688	                    return Err(HarnessError::type_error(
+   689	                        "tools/post-execute accept decision cannot replace both value and content",
+   690	                    ));
+   691	                }
+   692	                let mut contexts = result.additional_contexts.clone();
+   693	                contexts.extend(additional_contexts);
+   694	                if let Some(value) = value {
+   695	                    if result.is_error {
+   696	                        return Err(HarnessError::type_error(
+   697	                            "tools/post-execute cannot replace the value of a failed result",
+   698	                        ));
+   699	                    }
+   700	                    let Some(tool) = self.resolve_execution(
+   701	                        &exec.name,
+   702	                        exec.agent.as_deref(),
+   703	                        exec.parent.is_some(),
+   704	                        exec.tool_set.as_ref(),
+   705	                    ) else {
+### native working-directory access exists but mirror is private
+   220	    }
+   221	
+   222	    /// Absolute deployment fallback for Sessions with no recorded original directory.
+   223	    pub fn default_directory(&self) -> &str {
+   224	        &self.default_directory
+   225	    }
+   226	
+   227	    /// Register a `working-directory/access` waterfall listener; the returned
+   228	    /// disposer removes it, mirroring cordis effect disposal.
+   229	    pub fn on_access(self: &Arc<Self>, listener: AccessListener) -> impl FnOnce() + Send + 'static {
+   230	        let id = {
+   231	            let mut table = self
+   232	                .access_listeners
+   233	                .write()
+   234	                .expect("access listeners poisoned");
+   235	            table.0 += 1;
+   236	            let id = table.0;
+   237	            let mut listeners = (*table.1).clone();
+   238	            listeners.push((id, listener));
+   239	            table.1 = Arc::new(listeners);
+   240	            id
+   480	                error.js_string(),
+   481	            ));
+   482	        }
+   483	        Ok(())
+   484	    }
+   485	
+   486	    /// Run the `working-directory/access` waterfall: listeners in registration
+   487	    /// order delegate through `next`; the innermost step validates and commits.
+   488	    async fn access_waterfall(
+   489	        &self,
+   490	        agent: Arc<dyn AgentFacade>,
+   491	        path: Option<String>,
+   492	        control: CancellationToken,
+   493	        terminal: impl FnOnce() -> BoxFuture<'static, Result<String, HarnessError>> + Send + 'static,
+   494	    ) -> Result<String, HarnessError> {
+   495	        let listeners = self
+   496	            .access_listeners
+   497	            .read()
+   498	            .expect("access listeners poisoned")
+   499	            .1
+   500	            .clone();
+   501	        let chain = AccessChain {
+   502	            listeners,
+   503	            index: 0,
+   504	            request: AccessRequest {
+   505	                agent,
+   506	                path,
+   507	                signal: control,
+   508	            },
+   509	            terminal: Some(Box::new(terminal)),
+   510	        };
+   511	        chain.next().await
+   512	    }
+   513	
+   514	    /// Serialize one operation per Session, combining the caller's
+   515	    /// cancellation with the service lifecycle. Mirrors the oracle exactly:
+   516	    /// operations chain behind the previous one for the same Session even when
+   517	    /// it failed; the abort check and fiber check run after the chain
+   518	    /// position is acquired, so an operation cancelled while queued fails fast
+   519	    /// and the next queued change still proceeds; every operation is tracked
+   520	    /// for disposal drain.
+   521	    async fn serialize<Action, Fut>(
+   522	        &self,
+   523	        agent: Arc<dyn AgentFacade>,
+   524	        signal: Option<CancellationToken>,
+   525	        action: Action,
+
+### host declared-inject enforcement and activation
+  1343	    async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
+  1344	        let facade = self.resolve_facade(ctx)?;
+  1345	        let mut scope = self.scope_overrides.clone();
+  1346	        scope.merge_context(ctx);
+  1347	
+  1348	        // 1. Evaluate `disabled` against the loader/current context before importing.
+  1349	        if facade
+  1350	            .resolve_disabled(self.spec.disabled.as_ref(), &scope)
+  1351	            .await?
+  1352	        {
+  1353	            return Ok(());
+  1354	        }
+  1355	
+  1356	        // 2. Enforce entry-declared injections against the native Rust Context.
+  1357	        for dep in &self.spec.inject {
+  1358	            if !ctx.has(dep) {
+  1359	                return Err(JsBridgeError::MissingDependency {
+  1360	                    plugin_id: self.spec.id.clone(),
+  1361	                    dependency: dep.clone(),
+  1362	                }
+  1363	                .into());
+  1364	            }
+  1365	        }
+  1366	
+  1367	        // 3. Inspect module metadata to verify module-declared injections before apply.
+  1368	        let metadata = facade
+  1369	            .bridge()
+  1370	            .inspect_plugin(&self.spec.specifier, self.spec.base_url.as_deref())
+  1371	            .await?;
+  1372	        for dep in &metadata.declared_inject {
+  1373	            if !ctx.has(dep) {
+  1374	                return Err(JsBridgeError::MissingDependency {
+  1375	                    plugin_id: self.spec.id.clone(),
+  1376	                    dependency: dep.clone(),
+  1377	                }
+  1378	                .into());
+  1379	            }
+  1380	        }
+  1381	
+  1382	        // 4. Interpolate `!!js` expressions inside plugin config after injections are verified.
+  1383	        let interpolated_config = facade.interpolate_value(&self.spec.config, &scope).await?;
+  1384	        let mut resolved_spec = self.spec.clone();
+  1385	        resolved_spec.config = interpolated_config;
+  1386	
+  1387	        // 5. Activate the JS plugin in the isolated bridge backend.
+  1388	        let activation = facade
+  1389	            .bridge()
+  1390	            .activate_plugin(&resolved_spec, &scope)
+### node worker lookup fallback and activation return
+  4350	
+  4351	function makeContextView(scope, effectiveEnv) {
+  4352	  const { dshHomePath, dshPath } = makePathHelpers(scope, effectiveEnv);
+  4353	  const services = Object.assign(Object.create(null), scope?.services ?? {});
+  4354	  const serviceNames = new Set(scope?.serviceNames ?? []);
+  4355	  const ctxObj = Object.create(null);
+  4356	  ctxObj.dshHomePath = dshHomePath;
+  4357	  ctxObj.dshPath = dshPath;
+  4358	  ctxObj.baseUrl = bridgeLoaderBaseUrl;
+  4359	  const lookup = (name) => {
+  4360	    // Every projected service is method-based in the oracle; a sanitized
+  4361	    // scope copy is methodless transport data (loader entry hydration, child
+  4362	    // scope snapshots) and can never be the oracle service value. Live worker
+  4363	    // provisions and bridge projections therefore always win over it; the
+  4364	    // scope copy remains the fallback for data-only services, which have no
+  4365	    // bridge projection. Deliberate shadows still win through own properties
+  4366	    // on injected child contexts, never through this lookup.
+  4367	    if (serviceRegistry[name] !== undefined) return serviceRegistry[name];
+  4368	    if (Object.prototype.hasOwnProperty.call(services, name)) return services[name];
+  4369	    if (serviceNames.has(name)) return {};
+  4370	    return undefined;
+  4371	  };
+  4372	  ctxObj.get = (name) => lookup(name);
+  4373	  // Oracle service reads are proxy-resolved context properties, never own
+  4374	  // data/accessor properties on the context target. Keeping them own here
+  4375	  // would both shadow live worker provisions and break scoped service-boundary
+  4376	  // code that legitimately inspects and temporarily shadows a service on its
+  4377	  // injected child context (the oracle permits exactly that ownership rule).
+  4378	  ctxObj.ctx = ctxObj;
+  4379	  return { ctxObj, dshHomePath, dshPath, services, serviceNames, lookup };
+  4380	}
+  5155	  let resolvedConfig = config;
+  5156	  const configSchema = (typeof plugin === 'function' ? plugin.Config : undefined)
+  5157	    ?? plugin?.Config ?? ns?.Config;
+  5158	  if (configSchema && configSchema['~standard'] && typeof configSchema['~standard'].validate === 'function') {
+  5159	    // Mirrors vendor/cordis/src/fiber.ts resolveConfig: standard-schema
+  5160	    // validation fills schemastery defaults and rejects invalid rows.
+  5161	    const validation = configSchema['~standard'].validate(config ?? {});
+  5162	    if (validation && typeof validation.then === 'function') {
+  5163	      throw new TypeError('Async config validation is not supported');
+  5164	    }
+  5165	    if (validation?.issues) {
+  5166	      const issues = validation.issues.map((issue) => issue?.message ?? String(issue)).join('; ');
+  5167	      throw new TypeError(`invalid config for ${specifier}: ${issues}`);
+  5168	    }
+  5169	    if (validation && 'value' in validation) {
+  5170	      resolvedConfig = validation.value;
+  5171	    }
+  5172	  }
+  5173	
+  5174	  const loaderEntry = registerBridgeLoaderEntry(activationId, params.id, resolvedName, config ?? {});
+  5175	  activation.loaderEntry = loaderEntry;
+  5176	  attachBridgeFiber(loaderEntry, activationId, pluginCtx, proxiedCtx, plugin, configSchema, resolvedConfig);
+  5177	
+  5178	  try {
+  5179	    let applyResult;
+  5180	    const previous = currentActivation;
+  5181	    currentActivation = activation;
+  5182	    try {
+  5183	      if (typeof plugin === 'function') {
+  5184	        if (Object.prototype.hasOwnProperty.call(plugin, 'apply') && typeof plugin.apply === 'function') {
+  5185	          applyResult = plugin.apply(proxiedCtx, resolvedConfig);
+  5186	        } else if (isClassConstructor(plugin)) {
+  5187	          const instance = new plugin(proxiedCtx, resolvedConfig);
+  5188	          applyResult = instance?.[Symbol.for('cordis.init')]?.();
+  5189	        } else {
+  5190	          applyResult = plugin(proxiedCtx, resolvedConfig);
+  5191	        }
+  5192	      } else if (plugin && typeof plugin.apply === 'function') {
+  5193	        applyResult = plugin.apply(proxiedCtx, resolvedConfig);
+  5194	      } else {
+  5195	        throw new TypeError(`invalid plugin export for ${specifier}: expected function, class, or { apply }`);
+  5196	      }
+  5197	    } finally {
+  5198	      currentActivation = previous;
+  5199	    }
+  5200	    await applyResult;
+  5201	    if (pendingEffects.length > 0) {
+  5202	      await Promise.all(pendingEffects);
+  5203	    }
+  5204	  } catch (error) {
+  5205	    activation.active = false;
+  5206	    if (loaderEntry.fiber) loaderEntry.fiber.state = FIBER_STATE.FAILED;
+  5207	    await runDisposers(activation);
+  5208	    activationLoaderEntries.delete(activationId);
+  5209	    const err = new Error(error?.message ?? String(error));
+  5210	    err.__bridgeKind = 'apply';
+  5211	    err.stack = error?.stack;
+  5212	    throw err;
+  5213	  }
+  5214	
+  5215	  activation.committed = true;
+  5216	  activations.set(activationId, activation);
+  5217	  return {
+  5218	    activationId,
+  5219	    resolvedName,
+  5220	    declaredInject,
+  5221	    providedServices,
+  5222	    effectCount: activation.disposers.length,
+  5223	    logs: drainActivationLogs(activation),
+  5224	    toolCaptures: activation.toolCaptures,
+  5225	    commandCaptures: activation.commandCaptures,
+  5226	    promptSectionCaptures: activation.promptSectionCaptures,
+  5227	    webRouteCaptures: activation.webRouteCaptures,
+  5228	    webIndexTapCaptures: activation.webIndexTapCaptures,
+  5229	    llmAdapterCaptures: activation.llmAdapterCaptures,
+  5230	    llmDirectoryCaptures: activation.llmDirectoryCaptures,
+  5231	    webUpgradeCaptures: activation.webUpgradeCaptures,
+  5232	  };
+  5233	}
+  5234	
+  5235	async function handleDispose(params) {

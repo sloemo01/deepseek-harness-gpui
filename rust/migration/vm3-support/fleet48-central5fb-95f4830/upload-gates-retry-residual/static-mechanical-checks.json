@@ -1,0 +1,442 @@
+{
+  "generated_at": "2026-11-29T07:46:42.066896+00:00",
+  "fleet45_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "candidate_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "focused_file_comparison": [
+    {
+      "name": "main.rs",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "fleet45_sha256": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f",
+      "candidate_sha256": "d3dd61462e35d85162fa2db4ebca49076944e0277cbe59c5c5d6fce56d81ccd1",
+      "identical_to_fleet45": false,
+      "fleet45_lines": 22993,
+      "candidate_lines": 23210
+    },
+    {
+      "name": "service.rs",
+      "path": "rust/crates/client/ui-conversation/src/units/u119a/service.rs",
+      "fleet45_sha256": "b972f68bdd2677849c5cae9c56fe8e83e5e78826b8c3d2032f7474d634303d6b",
+      "candidate_sha256": "b972f68bdd2677849c5cae9c56fe8e83e5e78826b8c3d2032f7474d634303d6b",
+      "identical_to_fleet45": true,
+      "fleet45_lines": 1085,
+      "candidate_lines": 1085
+    },
+    {
+      "name": "input_bar.rs",
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "fleet45_sha256": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1",
+      "candidate_sha256": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1",
+      "identical_to_fleet45": true,
+      "fleet45_lines": 1672,
+      "candidate_lines": 1672
+    },
+    {
+      "name": "apply.rs",
+      "path": "rust/crates/client/ui-conversation/src/units/u121a/apply.rs",
+      "fleet45_sha256": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547",
+      "candidate_sha256": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547",
+      "identical_to_fleet45": true,
+      "fleet45_lines": 726,
+      "candidate_lines": 726
+    },
+    {
+      "name": "upload_host.rs",
+      "path": "rust/crates/client/file-upload/src/units/u167a/host.rs",
+      "fleet45_sha256": "fcf5f778be938036776b78afe3729bf8a6f7ef730664f3e6fefa5a3e32ce8107",
+      "candidate_sha256": "fcf5f778be938036776b78afe3729bf8a6f7ef730664f3e6fefa5a3e32ce8107",
+      "identical_to_fleet45": true,
+      "fleet45_lines": 687,
+      "candidate_lines": 687
+    },
+    {
+      "name": "upload_http.rs",
+      "path": "rust/crates/client/file-upload/src/units/u167a/http.rs",
+      "fleet45_sha256": "5ef08533c601360079be6ee37eafa75953437d3bbbb168602eba23f225841f0c",
+      "candidate_sha256": "5ef08533c601360079be6ee37eafa75953437d3bbbb168602eba23f225841f0c",
+      "identical_to_fleet45": true,
+      "fleet45_lines": 173,
+      "candidate_lines": 173
+    }
+  ],
+  "main_behavior_function_comparison": {
+    "refresh_composer_access": {
+      "found_fleet45": true,
+      "found_candidate": true,
+      "identical_fleet45_to_candidate": true,
+      "fleet45_lines": 4,
+      "candidate_lines": 4,
+      "candidate_sha256": "18d1106bc71425acc61b84909bad5750f0c2f54b319b703b5ad3bc442dceb00d"
+    },
+    "add_composer_draft_files": {
+      "found_fleet45": true,
+      "found_candidate": true,
+      "identical_fleet45_to_candidate": true,
+      "fleet45_lines": 54,
+      "candidate_lines": 54,
+      "candidate_sha256": "74b34e709d0d858ea68bea4fece66dc98629b8f380672148d13f255abc0d5a45"
+    },
+    "pick_composer_files": {
+      "found_fleet45": true,
+      "found_candidate": true,
+      "identical_fleet45_to_candidate": true,
+      "fleet45_lines": 46,
+      "candidate_lines": 46,
+      "candidate_sha256": "ad7a70d90ea0c1634b39641d88dbdb20d0c1ffc76d505aefa6a55f376d12fef7"
+    },
+    "composer_prompt_parts": {
+      "found_fleet45": true,
+      "found_candidate": true,
+      "identical_fleet45_to_candidate": true,
+      "fleet45_lines": 91,
+      "candidate_lines": 91,
+      "candidate_sha256": "8c41165da66e57c6e9c9a31f602a602e9348b11172b5fffd1a7abd93e178580d"
+    },
+    "begin_text_submission": {
+      "found_fleet45": true,
+      "found_candidate": true,
+      "identical_fleet45_to_candidate": true,
+      "fleet45_lines": 27,
+      "candidate_lines": 27,
+      "candidate_sha256": "b118bfc9150ec74e6c3bcede49df5e81b31dd9fe123417bacf7b366febeca791"
+    },
+    "submit_composer_prompt": {
+      "found_fleet45": true,
+      "found_candidate": true,
+      "identical_fleet45_to_candidate": true,
+      "fleet45_lines": 13,
+      "candidate_lines": 13,
+      "candidate_sha256": "2f02581ba812b3386a4103ab90ec351abc5dbbd379f97977d91ad30e53336f1a"
+    },
+    "composer_attachment_slot": {
+      "found_fleet45": true,
+      "found_candidate": true,
+      "identical_fleet45_to_candidate": true,
+      "fleet45_lines": 131,
+      "candidate_lines": 131,
+      "candidate_sha256": "60982025dba575a4e61b5fb70a64784d8e5fb27a4a0b3ab8300dd176db69ea2f"
+    },
+    "remove_composer_attachment": {
+      "found_fleet45": true,
+      "found_candidate": true,
+      "identical_fleet45_to_candidate": true,
+      "fleet45_lines": 9,
+      "candidate_lines": 9,
+      "candidate_sha256": "bea6278a37ed617c2b6a4930eb3918f3eb2e5cdc06402a439eb467a7c9237779"
+    },
+    "retry_composer_upload": {
+      "found_fleet45": true,
+      "found_candidate": true,
+      "identical_fleet45_to_candidate": true,
+      "fleet45_lines": 11,
+      "candidate_lines": 11,
+      "candidate_sha256": "80391eb9baf14cfcc562236960959b82dfcee0e17c011a0795146635d5fc224c"
+    }
+  },
+  "exact_needles": {
+    "prompt_denied: false,": {
+      "main_fleet45": [
+        19042
+      ],
+      "main_candidate": [
+        19198
+      ],
+      "service_candidate": []
+    },
+    "cancel_denied: false,": {
+      "main_fleet45": [
+        19043
+      ],
+      "main_candidate": [
+        19199
+      ],
+      "service_candidate": []
+    },
+    "let created = controller.create_drafts(&session_id, &files, true);": {
+      "main_fleet45": [
+        12048
+      ],
+      "main_candidate": [
+        12324
+      ],
+      "service_candidate": []
+    },
+    "on_retire: None,": {
+      "main_fleet45": [
+        1895
+      ],
+      "main_candidate": [
+        1902
+      ],
+      "service_candidate": []
+    },
+    "if uploads.contains_key(&progress_id) {": {
+      "main_fleet45": [],
+      "main_candidate": [],
+      "service_candidate": [
+        832
+      ]
+    }
+  },
+  "main_diff_first_2000_lines_file": "excerpts/fleet45-to-fleet48-main.diff",
+  "interpretation": "All non-main focused files are byte-identical to fleet45. Upload helper functions in main.rs are compared as exact function text; identical=true means no upload behavior changed despite surrounding central5fb visual-parity merge.",
+  "main_upload_wiring_block_comparison": {
+    "rail_attachment_subscription": {
+      "found_fleet45": true,
+      "found_candidate": true,
+      "exact_match": true,
+      "candidate_start_lines": [
+        5244
+      ],
+      "fleet45_start_lines": [
+        5086
+      ]
+    },
+    "uploads_held_event_arm": {
+      "found_fleet45": true,
+      "found_candidate": true,
+      "exact_match": true,
+      "candidate_start_lines": [
+        5062
+      ],
+      "fleet45_start_lines": [
+        4904
+      ]
+    },
+    "composer_attachment_projection": {
+      "found_fleet45": true,
+      "found_candidate": true,
+      "exact_match": true,
+      "candidate_start_lines": [
+        18899
+      ],
+      "fleet45_start_lines": [
+        18743
+      ]
+    },
+    "upload_gate_inputs": {
+      "found_fleet45": true,
+      "found_candidate": true,
+      "exact_match": true,
+      "candidate_start_lines": [
+        18953
+      ],
+      "fleet45_start_lines": [
+        18797
+      ]
+    }
+  },
+  "generated_at_update": "2026-11-29T07:48:35.229561+00:00",
+  "main_diff_hunks": [
+    {
+      "old_start": 283,
+      "old_len": 0,
+      "new_start": 284,
+      "new_len": 7
+    },
+    {
+      "old_start": 367,
+      "old_len": 2,
+      "new_start": 374,
+      "new_len": 2
+    },
+    {
+      "old_start": 4282,
+      "old_len": 0,
+      "new_start": 4290,
+      "new_len": 148
+    },
+    {
+      "old_start": 4533,
+      "old_len": 0,
+      "new_start": 4689,
+      "new_len": 1
+    },
+    {
+      "old_start": 4541,
+      "old_len": 0,
+      "new_start": 4698,
+      "new_len": 2
+    },
+    {
+      "old_start": 6070,
+      "old_len": 0,
+      "new_start": 6229,
+      "new_len": 1
+    },
+    {
+      "old_start": 6078,
+      "old_len": 0,
+      "new_start": 6238,
+      "new_len": 2
+    },
+    {
+      "old_start": 6176,
+      "old_len": 1,
+      "new_start": 6337,
+      "new_len": 1
+    },
+    {
+      "old_start": 6409,
+      "old_len": 1,
+      "new_start": 6570,
+      "new_len": 1
+    },
+    {
+      "old_start": 6415,
+      "old_len": 0,
+      "new_start": 6577,
+      "new_len": 39
+    },
+    {
+      "old_start": 9588,
+      "old_len": 0,
+      "new_start": 9789,
+      "new_len": 1
+    },
+    {
+      "old_start": 9611,
+      "old_len": 0,
+      "new_start": 9813,
+      "new_len": 1
+    },
+    {
+      "old_start": 9658,
+      "old_len": 0,
+      "new_start": 9861,
+      "new_len": 96
+    },
+    {
+      "old_start": 9764,
+      "old_len": 25,
+      "new_start": 10061,
+      "new_len": 0
+    },
+    {
+      "old_start": 10021,
+      "old_len": 0,
+      "new_start": 10295,
+      "new_len": 1
+    },
+    {
+      "old_start": 10330,
+      "old_len": 0,
+      "new_start": 10605,
+      "new_len": 1
+    },
+    {
+      "old_start": 10968,
+      "old_len": 0,
+      "new_start": 11244,
+      "new_len": 1
+    },
+    {
+      "old_start": 16421,
+      "old_len": 0,
+      "new_start": 16698,
+      "new_len": 1
+    },
+    {
+      "old_start": 16710,
+      "old_len": 4,
+      "new_start": 16986,
+      "new_len": 0
+    },
+    {
+      "old_start": 16753,
+      "old_len": 6,
+      "new_start": 17025,
+      "new_len": 0
+    },
+    {
+      "old_start": 16813,
+      "old_len": 32,
+      "new_start": 17079,
+      "new_len": 0
+    },
+    {
+      "old_start": 18449,
+      "old_len": 1,
+      "new_start": 18683,
+      "new_len": 0
+    },
+    {
+      "old_start": 18456,
+      "old_len": 28,
+      "new_start": 18689,
+      "new_len": 0
+    },
+    {
+      "old_start": 18493,
+      "old_len": 44,
+      "new_start": 18698,
+      "new_len": 0
+    },
+    {
+      "old_start": 18580,
+      "old_len": 6,
+      "new_start": 18741,
+      "new_len": 0
+    },
+    {
+      "old_start": 18613,
+      "old_len": 0,
+      "new_start": 18770,
+      "new_len": 1
+    },
+    {
+      "old_start": 18619,
+      "old_len": 1,
+      "new_start": 18775,
+      "new_len": 0
+    },
+    {
+      "old_start": 18634,
+      "old_len": 1,
+      "new_start": 18790,
+      "new_len": 1
+    },
+    {
+      "old_start": 20412,
+      "old_len": 0,
+      "new_start": 20569,
+      "new_len": 67
+    },
+    {
+      "old_start": 20416,
+      "old_len": 7,
+      "new_start": 20639,
+      "new_len": 1
+    }
+  ],
+  "upload_relevant_candidate_line_ranges": {
+    "refresh_composer_access": [
+      12191,
+      12194
+    ],
+    "add_composer_draft_files": [
+      12278,
+      12331
+    ],
+    "pick_composer_files": [
+      12333,
+      12378
+    ],
+    "file_command": [
+      12787,
+      12796
+    ],
+    "acceptance_submission": [
+      13678,
+      13770
+    ],
+    "composer_attachment_slot": [
+      18795,
+      18925
+    ],
+    "composer_facts": [
+      18927,
+      19210
+    ]
+  },
+  "hunk_overlap_note": "No central5fb diff hunk intersects the upload helper bodies: those bodies and the wiring blocks compare text-identical to fleet45. Hunks are visual parity/workspace/session-panel changes or pure insertions elsewhere; residual needle lines shifted only because of those insertions."
+}

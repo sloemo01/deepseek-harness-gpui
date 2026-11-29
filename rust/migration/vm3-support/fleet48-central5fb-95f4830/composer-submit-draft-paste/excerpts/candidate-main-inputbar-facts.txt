@@ -1,0 +1,44 @@
+ 19157	        let facts = InputBarFacts {
+ 19158	            live_input: session_present,
+ 19159	            live_keyboard: session_present,
+ 19160	            live_actions: session_present,
+ 19161	            draft: draft.clone(),
+ 19162	            draft_rev: 0,
+ 19163	            attachment_count: attachments.len(),
+ 19164	            queue_len,
+ 19165	            phase: if self.composer_submitting {
+ 19166	                InputPhase::Sending
+ 19167	            } else if command_claim.is_some() {
+ 19168	                InputPhase::Claimed
+ 19169	            } else {
+ 19170	                InputPhase::Plain
+ 19171	            },
+ 19172	            claim: command_claim,
+ 19173	            inert: !session_present,
+ 19174	            blocked: false,
+ 19175	            removed,
+ 19176	            running,
+ 19177	            retryable_failure,
+ 19178	            retry_available: false,
+ 19179	            pending_human_input,
+ 19180	            history_open: open_state == Some(api::OpenState::Open),
+ 19181	            submission_pending: pending_submissions,
+ 19182	            subagent: subagent.is_some(),
+ 19183	            continuable_subagent,
+ 19184	            plan_active,
+ 19185	            has_goal,
+ 19186	            command_menu_open: slash_trigger_open || reference_trigger_open,
+ 19187	            enter_claimed: (slash_trigger_open
+ 19188	                && !self.command_menu_candidates.borrow().is_empty()
+ 19189	                && self.command_menu_highlight < self.command_menu_candidates.borrow().len())
+ 19190	                || self.reference_menu.borrow().as_ref().is_some_and(|menu| {
+ 19191	                    !menu.loading
+ 19192	                        && !menu.rows.is_empty()
+ 19193	                        && self.reference_menu_highlight < menu.rows.len()
+ 19194	                }),
+ 19195	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+ 19196	            workspace_trigger_available: true,
+ 19197	            workspace_picker_open: self.workspace_picker_open,
+ 19198	            prompt_denied: false,
+ 19199	            cancel_denied: false,
+ 19200	            upload_denied: self.composer_upload_denied,

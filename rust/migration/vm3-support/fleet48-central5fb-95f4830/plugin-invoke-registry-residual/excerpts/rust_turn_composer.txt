@@ -1,0 +1,37 @@
+--- candidate rust/crates/api/session-controller/src/units/u002/composer.rs lines 2150-2185
+ 2150	            agent.clone(),
+ 2151	            services.tool_registry,
+ 2152	        ));
+ 2153	        let hooks = Arc::new(AgentHookDispatcher::new(
+ 2154	            Some(agent.scope_key()),
+ 2155	            services.system_prompt.scope_graph(),
+ 2156	        ));
+ 2157	        let retry_registration = hooks.register_request_error(
+ 2158	            Some(agent.scope_key()),
+ 2159	            Arc::new(DurableRequestRetryListener {
+ 2160	                executor: dsh_llm_llm_retry::LlmRetryExecutor::new(agent.clone()),
+ 2161	            }),
+ 2162	        );
+ 2163	        let last_turn = agent.turn_boundary().last_turn;
+ 2164	        let driver = Arc::new(AgentLoop::new_with_hooks(
+ 2165	            agent.id(),
+ 2166	            last_turn,
+ 2167	            session.clone(),
+ 2168	            services.model,
+ 2169	            tools,
+ 2170	            hooks.clone(),
+ 2171	        ));
+ 2172	        let composer = Arc::new(Self {
+ 2173	            agent,
+ 2174	            driver,
+ 2175	            session,
+ 2176	            hooks,
+ 2177	            _retry_registration: retry_registration,
+ 2178	            _default_executor: services.default_executor,
+ 2179	            driving: AtomicBool::new(false),
+ 2180	            last_error: Mutex::new(None),
+ 2181	        });
+ 2182	        let weak = Arc::downgrade(&composer);
+ 2183	        composer.agent.observe_wake(move || {
+ 2184	            if let Some(composer) = weak.upgrade() {
+ 2185	                composer.wake();

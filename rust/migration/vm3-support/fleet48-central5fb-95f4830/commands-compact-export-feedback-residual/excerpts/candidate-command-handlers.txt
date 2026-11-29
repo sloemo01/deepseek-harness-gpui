@@ -1,0 +1,301 @@
+     1	//! First-party slash-command handlers bound to the native live-agent command plane.
+     2	//!
+     3	//! The interaction-command runtime owns parsing, catalog metadata, lifecycle
+     4	//! logging, attachment admission, and cancellation. This module owns the
+     5	//! behavior of the built-in commands whose durable state is the receiving
+     6	//! session log itself. The implementations deliberately reuse the ported
+     7	//! oracle command logic (`command-goal`, `plan-mode`, `permission-presets`)
+     8	//! instead of paraphrasing their grammars or user-visible copy.
+     9	
+    10	use std::collections::HashMap;
+    11	use std::sync::{Arc, Mutex};
+    12	
+    13	use async_trait::async_trait;
+    14	use serde_json::{Value, json};
+    15	
+    16	use dsh_api_session_controller::units::u002::live::LiveAgentHost;
+    17	use dsh_core::ids::SessionId as CoreSessionId;
+    18	use dsh_core_agent::{Agent, UserMessage};
+    19	use dsh_interaction_commands::units::u007c::{
+    20	    CommandDefinition, CommandDefinitionId, CommandHandler, CommandInputDescriptor,
+    21	    CommandInvocation, CommandRegistration as InteractionCommandRegistration, CommandResult,
+    22	    CommandRuntime,
+    23	};
+    24	use dsh_interaction_permission_presets::units::u006b::service::{
+    25	    CommandOutcome as PermissionCommandOutcome, PermissionPresetService, PermissionPresetsConfig,
+    26	    PresetTable, set_approval_policy, volatile_constant,
+    27	};
+    28	use dsh_interaction_permission_presets::units::u006b::session::{
+    29	    LiveSessions, PermissionSession, SessionEventView,
+    30	};
+    31	use dsh_interaction_permission_presets::units::u006b::types::{
+    32	    ApprovalPolicy, PresetSpec, SandboxMode,
+    33	};
+    34	use dsh_plan_plan_mode::units::u032b::{
+    35	    PlanCommandResult, PlanModeConfig, PlanModeController, PlanSessionFacade, PlanSessionKey,
+    36	    PlanUnitState, PlanUserMessage, decode_projection_event, plan_mode_event_data,
+    37	    plan_unit_initial_state,
+    38	};
+    39	
+    40	const EXPORT_REQUESTED: &str = "Session log download requested.";
+    41	const EXPORT_ARGS_ERROR: &str = "The Web /export command does not accept a path.";
+    42	
+    43	/// Deployment plan guidance copied verbatim from the oracle web/base bundle.
+    44	const PLAN_SECTION: &str = "You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.\n\nExplore first. Use non-mutating reads, searches, static analysis, and checks to ground the plan in the actual repository. Do not edit or write files, change configuration, run formatters or code generation that rewrites tracked files, commit, or otherwise carry out the plan. Prefer existing functions and patterns over new machinery.\n\nThe tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.\n\nResolve discoverable facts by inspection. Use ask_user_question only for user-owned choices or material ambiguity that inspection cannot answer. Do not ask the user where code lives or how current behavior works when you can find out.\n\nMake the plan decision-complete: state the goal and success criteria; group implementation changes by subsystem; identify public API, schema, and data-flow changes; cover edge cases, failure modes, tests, acceptance criteria, and explicit assumptions. Keep it concise enough to review but detailed enough that another engineer can implement it without making design decisions.\n\nWhen ready, call exit_plan_mode with the complete plan markdown, starting with a # title. Make exit_plan_mode the only and final tool call in that assistant response: it presents the plan for approval, and implementation begins only in a later step after approval. Do not paste the final plan as a plain reply or ask \"should I proceed?\" through prose or ask_user_question. If review rejects it, incorporate the feedback and present again. If the review channel is unavailable or aborted, stay in plan mode and ask the user to switch modes manually; do not proceed with implementation.";
+    45	
+    46	fn command_input(hint: &str, attachments: bool) -> CommandInputDescriptor {
+    47	    CommandInputDescriptor {
+    48	        hint: hint.to_owned(),
+    49	        attachments: attachments.then_some(true),
+    50	    }
+    51	}
+    52	
+    53	fn unsupported(
+    54	    name: &'static str,
+    55	) -> Result<CommandResult, Box<dyn std::error::Error + Send + Sync>> {
+    56	    Err(Box::new(std::io::Error::new(
+    57	        std::io::ErrorKind::Unsupported,
+    58	        format!("command execution for \"/{name}\" is not composed in the Rust host"),
+    59	    )))
+    60	}
+    61	
+    62	fn error_text(error: impl std::fmt::Display) -> Box<dyn std::error::Error + Send + Sync> {
+    63	    Box::new(std::io::Error::new(
+    64	        std::io::ErrorKind::Other,
+    65	        error.to_string(),
+    66	    ))
+    67	}
+    68	
+    69	fn next_mutation_ms(previous: f64) -> f64 {
+    70	    now_ms().max(previous + 1.0)
+    71	}
+    72	
+    73	fn now_ms() -> f64 {
+    74	    std::time::SystemTime::now()
+    75	        .duration_since(std::time::UNIX_EPOCH)
+    76	        .map(|duration| duration.as_millis() as f64)
+    77	        .unwrap_or(0.0)
+    78	}
+    79	
+    80	/// Shared process-local command behavior. Activation state and pending plan
+    81	/// selections are process-local in the oracle, so they live here rather than
+    82	/// in durable session state.
+    83	pub struct NativeCommandHandlerContext {
+    84	    host: LiveAgentHost,
+    85	    permission: Arc<PermissionPresetService>,
+    86	    plan: Arc<Mutex<PlanModeController>>,
+    87	    goal_activation:
+    88	        Arc<Mutex<HashMap<String, dsh_goal_command_goal::units::u035b::GoalActivation>>>,
+    89	}
+    90	
+    91	struct NoLiveSessions;
+    92	
+    93	impl LiveSessions for NoLiveSessions {
+    94	    fn get(&self, _id: &CoreSessionId) -> Option<Arc<dyn PermissionSession>> {
+    95	        None
+    96	    }
+    97	}
+    98	
+    99	impl NativeCommandHandlerContext {
+   100	    pub fn new(host: LiveAgentHost) -> Result<Self, String> {
+   101	        let presets = PresetTable::new(vec![
+   102	            (
+   103	                "read-only".to_owned(),
+   104	                PresetSpec {
+   105	                    sandbox: SandboxMode::ReadOnly,
+   590	struct CatalogCommandHandler {
+   591	    name: &'static str,
+   592	    context: Arc<NativeCommandHandlerContext>,
+   593	}
+   594	
+   595	#[async_trait]
+   596	impl CommandHandler for CatalogCommandHandler {
+   597	    async fn invoke(
+   598	        &self,
+   599	        invocation: CommandInvocation,
+   600	    ) -> Result<CommandResult, Box<dyn std::error::Error + Send + Sync>> {
+   601	        match self.name {
+   602	            "export" => {
+   603	                if invocation.raw_input.trim().is_empty() {
+   604	                    Ok(CommandResult::Success {
+   605	                        text: Some(EXPORT_REQUESTED.to_owned()),
+   606	                        source_event_seq: None,
+   607	                    })
+   608	                } else {
+   609	                    Ok(CommandResult::Error {
+   610	                        text: EXPORT_ARGS_ERROR.to_owned(),
+   611	                    })
+   612	                }
+   613	            }
+   614	            "permission" => {
+   615	                let agent = self.context.agent(&invocation)?;
+   616	                let session = AgentPermissionSession {
+   617	                    agent: agent.clone(),
+   618	                };
+   619	                let previous_policy = current_approval_policy(&session);
+   620	                let notice_agent = agent.clone();
+   621	                let outcome = self
+   622	                    .context
+   623	                    .permission
+   624	                    .handle_permission_command(&session, &invocation.raw_input, |policy| {
+   625	                        if policy != previous_policy {
+   626	                            set_approval_policy(&session, policy);
+   627	                            let text = format!(
+   628	                                "The user changed the approval policy from \"{}\" to \"{}\".",
+   629	                                approval_notice_name(previous_policy),
+   630	                                approval_notice_name(policy)
+   631	                            );
+   632	                            let message = UserMessage::new_text(&text, "user-approval");
+   633	                            notice_agent
+   634	                                .inject(message)
+   635	                                .expect("approval notice is a valid user message");
+   636	                        }
+   637	                    })
+   638	                    .map_err(error_text)?;
+   639	                Ok(match outcome {
+   640	                    PermissionCommandOutcome::Success(text) => CommandResult::Success {
+   641	                        text: Some(text),
+   642	                        source_event_seq: None,
+   643	                    },
+   644	                    PermissionCommandOutcome::Error(text) => CommandResult::Error { text },
+   645	                })
+   646	            }
+   647	            "plan" => {
+   648	                let agent = self.context.agent(&invocation)?;
+   649	                let mut session = AgentPlanSession { agent };
+   650	                let attachments = invocation
+   651	                    .attachments
+   652	                    .iter()
+   653	                    .map(|attachment| serde_json::to_value(attachment).unwrap_or(Value::Null))
+   654	                    .collect::<Vec<_>>();
+   655	                let outcome = self
+   656	                    .context
+   657	                    .plan
+   658	                    .lock()
+   659	                    .expect("plan controller poisoned")
+   660	                    .handle_plan_command(&mut session, &invocation.raw_input, attachments)
+   661	                    .map_err(error_text)?;
+   662	                Ok(match outcome {
+   663	                    PlanCommandResult::Success { text } => CommandResult::Success {
+   664	                        text: Some(text),
+   665	                        source_event_seq: None,
+   666	                    },
+   667	                    PlanCommandResult::Error { text } => CommandResult::Error { text },
+   668	                })
+   669	            }
+   670	            "goal" => {
+   671	                let agent = self.context.agent(&invocation)?;
+   672	                let attachments = invocation
+   673	                    .attachments
+   674	                    .iter()
+   675	                    .map(|attachment| serde_json::to_value(attachment).unwrap_or(Value::Null))
+   676	                    .collect::<Vec<_>>();
+   677	                let mut domain = BackendGoalDomain {
+   678	                    agent: agent.clone(),
+   679	                    activation: self.context.goal_activation.clone(),
+   680	                };
+   681	                let input = dsh_goal_command_goal::units::u035b::CommandInvocation {
+   682	                    raw_input: invocation.raw_input.clone(),
+   683	                    attachments,
+   684	                };
+   685	                let mut followup_error = None;
+   686	                let outcome = dsh_goal_command_goal::units::u035b::execute_goal_command(
+   687	                    &mut domain,
+   688	                    &input,
+   689	                    &mut |message| {
+   690	                        if followup_error.is_none() {
+   691	                            let value = serde_json::to_value(message).unwrap_or(Value::Null);
+   692	                            followup_error = UserMessage::from_value(value)
+   693	                                .and_then(|message| agent.followup(message))
+   694	                                .err();
+   695	                        }
+   696	                    },
+   697	                )
+   698	                .map_err(error_text)?;
+   699	                if let Some(error) = followup_error {
+   700	                    return Err(error_text(error));
+   701	                }
+   702	                Ok(match outcome.kind {
+   703	                    dsh_goal_command_goal::units::u035b::CommandResultKind::Success => {
+   704	                        CommandResult::Success {
+   705	                            text: Some(outcome.text),
+   706	                            source_event_seq: None,
+   707	                        }
+   708	                    }
+   709	                    dsh_goal_command_goal::units::u035b::CommandResultKind::Error => {
+   710	                        CommandResult::Error { text: outcome.text }
+   711	                    }
+   712	                })
+   713	            }
+   714	            "feedback" => {
+   715	                let session_id = invocation
+   716	                    .agent
+   717	                    .session_id()
+   718	                    .unwrap_or_else(|| invocation.agent.scope_key().as_str().to_owned());
+   719	                match dsh_feedback_command_feedback::units::u004c::execute_feedback_command(
+   720	                    &invocation.raw_input,
+   721	                    &session_id,
+   722	                    "anonymous",
+   723	                ) {
+   724	                    dsh_feedback_command_feedback::units::u004c::FeedbackCommandResult::Error { text } => {
+   725	                        Ok(CommandResult::Error { text })
+   726	                    }
+   727	                    dsh_feedback_command_feedback::units::u004c::FeedbackCommandResult::Success { text, event } => {
+   728	                        let seq = invocation
+   729	                            .agent
+   730	                            .append_session_event("feedback", serde_json::to_value(event).unwrap_or(Value::Null))
+   731	                            .map_err(error_text)?;
+   732	                        Ok(CommandResult::Success {
+   733	                            text: Some(text),
+   734	                            source_event_seq: Some(seq),
+   735	                        })
+   736	                    }
+   737	                }
+   738	            }
+   739	            name => unsupported(name),
+   740	        }
+   741	    }
+   742	}
+   743	
+   744	fn catalog_definition(
+   745	    definition_id: &'static str,
+   746	    name: &'static str,
+   747	    description: &str,
+   748	    input: Option<CommandInputDescriptor>,
+   749	    record_input: Option<bool>,
+   750	    context: Arc<NativeCommandHandlerContext>,
+   751	) -> CommandDefinition {
+   752	    CommandDefinition {
+   753	        definition_id: Some(CommandDefinitionId::new(definition_id)),
+   754	        name: name.to_owned(),
+   755	        description: description.to_owned(),
+   756	        input,
+   757	        record_input,
+   758	        handler: Arc::new(CatalogCommandHandler { name, context }),
+   759	    }
+   760	}
+   761	
+   762	/// Register the oracle web composition's first-party slash-command catalog.
+   763	pub fn register_oracle_command_catalog(
+   764	    runtime: &Arc<CommandRuntime>,
+   765	    context: Arc<NativeCommandHandlerContext>,
+   766	) -> Result<Vec<InteractionCommandRegistration>, String> {
+   767	    let definitions = [
+   768	        catalog_definition(
+   769	            "@deepseek-ai/dsh-command-compact",
+   770	            "compact",
+   771	            "Compact older conversation history",
+   772	            None,
+   773	            None,
+   774	            context.clone(),
+   775	        ),
+   776	        catalog_definition(
+   777	            "@deepseek-ai/dsh-session-log-export",
+   778	            "export",
+   779	            "Download this Session log as a ZIP archive",
+   780	            None,
+   781	            None,
+   782	            context.clone(),
+   783	        ),
+   784	        catalog_definition(
+   785	            "@deepseek-ai/dsh-command-feedback",

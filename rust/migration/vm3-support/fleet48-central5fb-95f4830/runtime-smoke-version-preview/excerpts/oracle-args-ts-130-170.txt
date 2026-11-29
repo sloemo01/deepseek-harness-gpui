@@ -1,0 +1,41 @@
+   130	  }
+   131	  const defaultOnly = options.dumpDefaultConfig === true
+   132	  if (defaultOnly && patches.length > 0) {
+   133	    program.error('error: --dump-default-config prints the bundle layers and takes no --patch')
+   134	  }
+   135	  return { mode: 'dump-config', profile, fromDefaultProfile: options.fromDefaultProfile, defaultOnly, patches }
+   136	}
+   137	
+   138	/**
+   139	 * Resolve argv into one invocation, or print and exit for help, version, or an
+   140	 * error.
+   141	 * @param argv - arguments after the Node binary and script.
+   142	 * @param version - version string printed by `--version`.
+   143	 * @param manageDesktopProfile - permit Desktop's installed carrier to manage its reserved profile's plugins.
+   144	 * @returns the resolved invocation.
+   145	 */
+   146	export function parseDshArgs(argv: readonly string[], version: string, manageDesktopProfile = false): DshInvocation {
+   147	  const first = argv[0]
+   148	  let resolved: DshInvocation | undefined
+   149	  // Annotated, not inferred: the actions below call back into `program`, and an
+   150	  // inferred type would be circular through its own chain.
+   151	  const program: Command = new Command()
+   152	  program
+   153	    .name('dsh')
+   154	    .version(version, '-V, --version', 'output the version number')
+   155	    .usage('[--profile] <name> [options] [app-args...]\n       dsh plugin --profile <name> <pnpm-args...>')
+   156	    .description('dsh: boot a DeepSeek Harness profile — an ordered stack of plugin-bundle patch layers under your own overrides.')
+   157	    .addHelpText('after', HELP_EXAMPLES)
+   158	    .exitOverride()
+   159	    // The launcher's flags come first and end at the first token it does not
+   160	    // know; everything from there on belongs to the booted app, including
+   161	    // its -h. `dsh -h` with no profile still prints this help, below.
+   162	    .helpOption(false)
+   163	    .helpCommand(false)
+   164	    .allowUnknownOption()
+   165	    .passThroughOptions()
+   166	    .enablePositionalOptions()
+   167	    .argument('[args...]', 'arguments for the booted profile\'s app (see: dsh --profile <name> --help)')
+   168	    .option('--profile <name>', 'the profile under $DSH_HOME/profiles to boot', selectProfile)
+   169	    .option('--from-default-profile <name>', 'replace a custom profile with a fresh copy of a shipped profile template')
+   170	    .option('--patch <path>', 'extra patch-list overlay applied after the profile layer (repeatable)', collect)

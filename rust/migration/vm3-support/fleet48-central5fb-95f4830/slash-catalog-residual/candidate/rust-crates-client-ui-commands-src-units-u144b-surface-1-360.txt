@@ -1,0 +1,360 @@
+     1	//! Slash-command candidate synthesis, pick/enter decision tables, and
+     2	//! execution admission mapping: the pure decision surface of the oracle
+     3	//! `CommandUiRuntime` (`packages/client/ui-commands/src/client/service.ts`).
+     4	//! RPC, composer notices, token consumption, and popup wiring stay with the
+     5	//! session adapter; every admission ordering rule is decided here.
+     6	
+     7	use std::rc::Rc;
+     8	
+     9	use dsh_client_ui_input_trigger::units::u141b::{
+    10	    ClientSessionContext, CommandClaim, InputTriggerCandidate, SubmitEnvelope, TriggerPosition,
+    11	};
+    12	use dsh_util_text_search::units::u078a::{SearchKeys, TextSearchIndex};
+    13	
+    14	use super::{
+    15	    CommandUiRegistry, CommandUiSpec,
+    16	    catalog::{BuiltinCommand, CommandLocale, SlashCommandIcon, builtin_face, section_labels},
+    17	    directory::Descriptor,
+    18	    section_rows,
+    19	};
+    20	
+    21	/// The host input declaration of one effective command descriptor.
+    22	#[derive(Clone, Debug, Default, Eq, PartialEq)]
+    23	pub struct HostInput {
+    24	    /// Composer hint shown in the row and the claim.
+    25	    pub hint: Option<String>,
+    26	    /// Whether the command declares attachment acceptance.
+    27	    pub attachments: bool,
+    28	}
+    29	
+    30	/// The effective Host command descriptor projection the decision surface reads.
+    31	#[derive(Clone, Debug, Default, Eq, PartialEq)]
+    32	pub struct HostDescriptor {
+    33	    /// Stable plugin-owned identity; absent for definitions without identity-based client behavior.
+    34	    pub definition_id: Option<String>,
+    35	    /// Registered catalog name without the leading slash.
+    36	    pub name: String,
+    37	    /// Catalog description, kept for rows without a localized built-in face.
+    38	    pub description: Option<String>,
+    39	    /// Leading-input declaration; absent means a bare command.
+    40	    pub input: Option<HostInput>,
+    41	}
+    42	
+    43	impl Descriptor for HostDescriptor {
+    44	    fn name(&self) -> &str {
+    45	        &self.name
+    46	    }
+    47	
+    48	    fn definition_id(&self) -> Option<&str> {
+    49	        self.definition_id.as_deref()
+    50	    }
+    51	}
+    52	
+    53	/// The localized client face of one built-in Host command row.
+    54	#[derive(Clone, Debug, Eq, PartialEq)]
+    55	pub struct BuiltinFace {
+    56	    /// Localized menu row title.
+    57	    pub label: String,
+    58	    /// Localized menu row description.
+    59	    pub description: String,
+    60	    /// Oracle menu glyph identity.
+    61	    pub icon: SlashCommandIcon,
+    62	}
+    63	
+    64	/// Identify a first-party definition after scoped shadowing. Identity comes
+    65	/// from `definition_id`, never from the command's registered spelling.
+    66	pub fn builtin_command_name(descriptor: &HostDescriptor) -> Option<BuiltinCommand> {
+    67	    BuiltinCommand::ALL
+    68	        .into_iter()
+    69	        .find(|command| descriptor.definition_id.as_deref() == Some(command.definition_id()))
+    70	}
+    71	
+    72	/// Resolve the menu spelling of a menu-picked command in one shipped locale.
+    73	pub fn localized_claim_token(descriptor: &HostDescriptor, locale: CommandLocale) -> String {
+    74	    builtin_command_name(descriptor).map_or_else(
+    75	        || descriptor.name.clone(),
+    76	        |builtin| builtin_face(builtin, locale).token.to_string(),
+    77	    )
+    78	}
+    79	
+    80	/// The shipped first-party host catalog in the oracle's Host registration
+    81	/// order. Real sessions should prefer their effective `commands/list` catalog;
+    82	/// this is the exact fallback/projection for composing and offline renderers.
+    83	pub fn shipped_host_catalog() -> Vec<HostDescriptor> {
+    84	    let input = |hint: &str, attachments: bool| {
+    85	        Some(HostInput {
+    86	            hint: Some(hint.to_string()),
+    87	            attachments,
+    88	        })
+    89	    };
+    90	    vec![
+    91	        HostDescriptor {
+    92	            definition_id: Some(BuiltinCommand::Compact.definition_id().to_string()),
+    93	            name: "compact".to_string(),
+    94	            description: Some("Compact older conversation history".to_string()),
+    95	            input: None,
+    96	        },
+    97	        HostDescriptor {
+    98	            definition_id: Some(BuiltinCommand::Export.definition_id().to_string()),
+    99	            name: "export".to_string(),
+   100	            description: Some("Download this Session log as a ZIP archive".to_string()),
+   101	            input: None,
+   102	        },
+   103	        HostDescriptor {
+   104	            definition_id: Some(BuiltinCommand::Feedback.definition_id().to_string()),
+   105	            name: "feedback".to_string(),
+   106	            description: Some("Record feedback about this session".to_string()),
+   107	            input: input("<text>", false),
+   108	        },
+   109	        HostDescriptor {
+   110	            definition_id: Some(BuiltinCommand::Goal.definition_id().to_string()),
+   111	            name: "goal".to_string(),
+   112	            description: Some("Set or view the goal for a long-running task".to_string()),
+   113	            input: input("[<objective>|clear|edit <objective>|pause|resume]", true),
+   114	        },
+   115	        HostDescriptor {
+   116	            definition_id: Some(BuiltinCommand::Permission.definition_id().to_string()),
+   117	            name: "permission".to_string(),
+   118	            description: Some(
+   119	                "Switch the permission preset (sandbox mode + approval policy)".to_string(),
+   120	            ),
+   121	            input: input("<preset>", false),
+   122	        },
+   123	        HostDescriptor {
+   124	            definition_id: Some(BuiltinCommand::Plan.definition_id().to_string()),
+   125	            name: "plan".to_string(),
+   126	            description: Some("Enter or leave plan mode".to_string()),
+   127	            input: input("[off|message]", true),
+   128	        },
+   129	    ]
+   130	}
+   131	
+   132	/// Candidate synthesis failure: a client contribution shadowed a host command.
+   133	#[derive(Clone, Debug, Eq, PartialEq)]
+   134	pub struct CandidateCollision(pub String);
+   135	
+   136	/// Menu candidates: host catalog plus contribution availability, built-in rows
+   137	/// localized through `face`, position filtering, then sections for an empty
+   138	/// query or the shared search filter over name and label for a typed one.
+   139	/// Descriptions stay unmatched, exactly as the oracle source indexes them.
+   140	///
+   141	/// * `face` resolves the localized face of one built-in row by catalog name.
+   142	/// * `add_label`/`commands_label` are the localized section headings.
+   143	pub fn candidates(
+   144	    catalog: &[HostDescriptor],
+   145	    registry: &CommandUiRegistry,
+   146	    session: &ClientSessionContext,
+   147	    query: &str,
+   148	    position: TriggerPosition,
+   149	    face: &dyn Fn(&HostDescriptor) -> Option<BuiltinFace>,
+   150	    add_label: &str,
+   151	    commands_label: &str,
+   152	) -> Result<Vec<InputTriggerCandidate>, CandidateCollision> {
+   153	    let mut rows: Vec<InputTriggerCandidate> = Vec::new();
+   154	    let mut seen = std::collections::HashSet::new();
+   155	    for descriptor in catalog {
+   156	        seen.insert(descriptor.name.clone());
+   157	        let mut row = InputTriggerCandidate::new(descriptor.name.clone());
+   158	        if let Some(face) = face(descriptor) {
+   159	            row.label = Some(face.label);
+   160	            row.description = Some(face.description);
+   161	        } else {
+   162	            row.description = descriptor.description.clone();
+   163	        }
+   164	        if let Some(input) = &descriptor.input {
+   165	            row.hint = input.hint.clone();
+   166	        }
+   167	        rows.push(row);
+   168	    }
+   169	    for contribution in registry.contributions(session) {
+   170	        if seen.contains(&contribution.name) {
+   171	            return Err(CandidateCollision(format!(
+   172	                "ui-commands: contribution /{} collides with a host command",
+   173	                contribution.name
+   174	            )));
+   175	        }
+   176	        let mut row = InputTriggerCandidate::new(contribution.name.clone());
+   177	        row.label = contribution.label.as_ref().map(|label| label());
+   178	        row.description = contribution
+   179	            .description
+   180	            .as_ref()
+   181	            .map(|description| description());
+   182	        rows.push(row);
+   183	    }
+   184	    let visible: Vec<InputTriggerCandidate> = rows
+   185	        .into_iter()
+   186	        .filter(|row| position == TriggerPosition::Leading || row.hint.is_none())
+   187	        .collect();
+   188	    if query.is_empty() {
+   189	        return Ok(section_rows(&visible, add_label, commands_label));
+   190	    }
+   191	    let index = TextSearchIndex::new(visible, |row: &InputTriggerCandidate| SearchKeys {
+   192	        fuzzy: vec![Some(row.name.clone()), row.label.clone()],
+   193	        substring: Vec::new(),
+   194	    });
+   195	    Ok(index.search(query).into_iter().cloned().collect())
+   196	}
+   197	
+   198	/// A menu row plus the render metadata the serializable input-trigger model
+   199	/// cannot carry. Framework mounts render `icon` through their exact icon set.
+   200	#[derive(Clone, Debug, Eq, PartialEq)]
+   201	pub struct CommandCandidate {
+   202	    /// Oracle input-trigger candidate fields.
+   203	    pub row: InputTriggerCandidate,
+   204	    /// Oracle glyph identity for built-in rows and icon-bearing contributions.
+   205	    pub icon: Option<SlashCommandIcon>,
+   206	    /// First-party capability when this is a host row with a stable definition id.
+   207	    pub builtin: Option<BuiltinCommand>,
+   208	    /// Whether the row came from the Host catalog or a client contribution.
+   209	    pub host: bool,
+   210	}
+   211	
+   212	fn section_details(
+   213	    rows: Vec<CommandCandidate>,
+   214	    add_label: &str,
+   215	    commands_label: &str,
+   216	) -> Vec<CommandCandidate> {
+   217	    let candidates = rows
+   218	        .iter()
+   219	        .map(|detail| detail.row.clone())
+   220	        .collect::<Vec<_>>();
+   221	    let sectioned = section_rows(&candidates, add_label, commands_label);
+   222	    let mut remaining = rows;
+   223	    sectioned
+   224	        .into_iter()
+   225	        .filter_map(|row| {
+   226	            let index = remaining
+   227	                .iter()
+   228	                .position(|detail| detail.row.name == row.name)?;
+   229	            let mut detail = remaining.remove(index);
+   230	            detail.row = row;
+   231	            Some(detail)
+   232	        })
+   233	        .collect()
+   234	}
+   235	
+   236	/// Fully localized oracle menu candidates with icon metadata. This is the
+   237	/// browser/GPUI mount-facing form of `candidates`: host rows use their
+   238	/// definition-id face rather than their possibly shadowed spelling, available
+   239	/// contributions follow registration order, leading-input rows are leading-only,
+   240	/// an empty query receives Add/Commands sections in usage order, and a typed
+   241	/// query is ranked flat by the shared text-search index over only name+label.
+   242	pub fn candidates_detailed(
+   243	    catalog: &[HostDescriptor],
+   244	    registry: &CommandUiRegistry,
+   245	    session: &ClientSessionContext,
+   246	    query: &str,
+   247	    position: TriggerPosition,
+   248	    locale: CommandLocale,
+   249	) -> Result<Vec<CommandCandidate>, CandidateCollision> {
+   250	    let mut rows: Vec<CommandCandidate> = Vec::new();
+   251	    let mut seen = std::collections::HashSet::new();
+   252	    for descriptor in catalog {
+   253	        seen.insert(descriptor.name.clone());
+   254	        let mut row = InputTriggerCandidate::new(descriptor.name.clone());
+   255	        let builtin = builtin_command_name(descriptor);
+   256	        let mut icon = None;
+   257	        if let Some(builtin) = builtin {
+   258	            let face = builtin_face(builtin, locale);
+   259	            row.label = Some(face.label.to_string());
+   260	            row.description = Some(face.description.to_string());
+   261	            icon = Some(face.icon);
+   262	        } else {
+   263	            row.description = descriptor.description.clone();
+   264	        }
+   265	        if let Some(input) = &descriptor.input {
+   266	            row.hint = input.hint.clone();
+   267	        }
+   268	        rows.push(CommandCandidate {
+   269	            row,
+   270	            icon,
+   271	            builtin,
+   272	            host: true,
+   273	        });
+   274	    }
+   275	    for contribution in registry.contributions(session) {
+   276	        if seen.contains(&contribution.name) {
+   277	            return Err(CandidateCollision(format!(
+   278	                "ui-commands: contribution /{} collides with a host command",
+   279	                contribution.name
+   280	            )));
+   281	        }
+   282	        let mut row = InputTriggerCandidate::new(contribution.name.clone());
+   283	        row.label = contribution.label.as_ref().map(|label| label());
+   284	        row.description = contribution
+   285	            .description
+   286	            .as_ref()
+   287	            .map(|description| description());
+   288	        rows.push(CommandCandidate {
+   289	            row,
+   290	            icon: contribution.icon,
+   291	            builtin: None,
+   292	            host: false,
+   293	        });
+   294	    }
+   295	    let visible: Vec<CommandCandidate> = rows
+   296	        .into_iter()
+   297	        .filter(|detail| position == TriggerPosition::Leading || detail.row.hint.is_none())
+   298	        .collect();
+   299	    if query.is_empty() {
+   300	        let (add, commands) = section_labels(locale);
+   301	        return Ok(section_details(visible, add, commands));
+   302	    }
+   303	    let index = TextSearchIndex::new(visible, |detail: &CommandCandidate| SearchKeys {
+   304	        fuzzy: vec![Some(detail.row.name.clone()), detail.row.label.clone()],
+   305	        substring: Vec::new(),
+   306	    });
+   307	    Ok(index.search(query).into_iter().cloned().collect())
+   308	}
+   309	
+   310	/// The UI behavior kind of one invoked contribution or decoration.
+   311	#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+   312	pub enum InvokeKind {
+   313	    /// Open the session's popup-select shell.
+   314	    Popup,
+   315	    /// Consume the token, then run the client-side action.
+   316	    Action,
+   317	}
+   318	
+   319	impl InvokeKind {
+   320	    fn of(ui: &CommandUiSpec) -> Self {
+   321	        match ui {
+   322	            CommandUiSpec::PopupSelect(_) => InvokeKind::Popup,
+   323	            CommandUiSpec::Action(_) => InvokeKind::Action,
+   324	        }
+   325	    }
+   326	}
+   327	
+   328	/// One admitted menu-pick decision, in oracle effect order.
+   329	#[derive(Clone, Debug, Eq, PartialEq)]
+   330	pub enum MenuDecision {
+   331	    /// Invoke the contribution or decoration behavior with the menu span segment.
+   332	    Invoke {
+   333	        /// Command name without the leading slash.
+   334	        name: String,
+   335	        /// Behavior kind.
+   336	        kind: InvokeKind,
+   337	    },
+   338	    /// Enter argument mode with this claim; the wiring builds submit over `line_prefix`.
+   339	    Claim {
+   340	        /// The composer-visible claim.
+   341	        claim: CommandClaim,
+   342	        /// `/<catalog-name> ` prefix the submit transaction executes.
+   343	        line_prefix: String,
+   344	    },
+   345	    /// Consume the menu span, then detached-execute this line.
+   346	    DetachedExecute {
+   347	        /// The submitted command line.
+   348	        line: String,
+   349	    },
+   350	}
+   351	
+   352	/// One admitted enter decision, in oracle effect order.
+   353	#[derive(Clone, Debug, Eq, PartialEq)]
+   354	pub enum EnterDecision {
+   355	    /// Invoke the contribution or decoration behavior with the bare-token segment.
+   356	    Invoke {
+   357	        /// Command name without the leading slash.
+   358	        name: String,
+   359	        /// Behavior kind.
+   360	        kind: InvokeKind,
