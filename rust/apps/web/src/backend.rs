@@ -2227,6 +2227,11 @@ pub struct BrowserBackend {
     agent_host: LiveAgentHost,
     default_model: AgentModelSelection,
     default_model_service: Arc<crate::command_plane::SettingsDefaultModel>,
+    /// Exact executable model route composed at open time. The
+    /// `session/modelCatalog` projection reports exactly this route's
+    /// provider group when no fuller LLM runtime is wired, so the picker
+    /// never advertises a model the turn pipeline cannot serve.
+    model_route: crate::command_plane::ComposedModelRoute,
     session_event_objects: SyncMutex<HashMap<String, u64>>,
     account: AccountBackend,
     settings: SettingsBackend,
@@ -2322,6 +2327,22 @@ impl BrowserBackend {
             .and_then(Value::as_str)
             .filter(|value| !value.is_empty())
             .map(str::to_owned)
+    }
+
+    /// Exact executable model route composed at open time.
+    pub fn composed_model_route(&self) -> crate::command_plane::ComposedModelRoute {
+        self.model_route.clone()
+    }
+
+    /// Current default model selection exactly as the oracle's
+    /// `agentDefaultModel.currentSelection()`: the settings-document
+    /// selection when one is stored, otherwise the deployment fallback.
+    pub fn current_model_selection(&self) -> AgentModelSelection {
+        crate::command_plane::SettingsDefaultModel::new(
+            self.settings.clone(),
+            self.default_model.clone(),
+        )
+        .current_model()
     }
 
     pub async fn open(state_root: &Path) -> Result<Arc<Self>, String> {
@@ -2462,6 +2483,10 @@ impl BrowserBackend {
             }
             None => None,
         };
+        let model_route = crate::command_plane::ComposedModelRoute {
+            provider: default_model.provider.clone(),
+            model: default_model.model.clone(),
+        };
         let (services, shared) = crate::command_plane::command_plane_services(
             workspace.clone(),
             projections.clone(),
@@ -2473,10 +2498,7 @@ impl BrowserBackend {
                 tool_registry,
                 api_key_resolver,
             ),
-            crate::command_plane::ComposedModelRoute {
-                provider: default_model.provider.clone(),
-                model: default_model.model.clone(),
-            },
+            model_route.clone(),
             cwd.clone(),
         );
         runtime.install_projection_runtime(projections.clone());
@@ -2521,6 +2543,7 @@ impl BrowserBackend {
             agent_host,
             default_model,
             default_model_service,
+            model_route,
             session_event_objects: SyncMutex::new(HashMap::new()),
             account,
             settings,
@@ -5591,21 +5614,34 @@ pub fn compose_dispatcher_with_backend_and_llm(
             })
         },
     );
+    // Oracle anchor: `packages/api/session-controller/src/catalog.ts`
+    // `buildModelCatalog` projects the live LLM registry without requiring a
+    // Session. A host with a full LLM runtime (the desktop composition)
+    // projects that runtime; this web deployment composes exactly one
+    // executable provider route, so the catalog projects that route through
+    // the same facade the command plane uses — the picker then advertises
+    // exactly what the turn pipeline can serve instead of failing with
+    // "llm runtime is unavailable". The facade is rebuilt per request and
+    // the catalog is bounded by the single composed route, so nothing
+    // unbounded is retained.
     register_unary(&mut dispatcher, "session", "modelCatalog", vec![], {
+        let backend = backend.clone();
         let llm = llm.clone();
         let default_model = backend.default_model_service.clone();
         Arc::new(move |_args, _invocation| {
+            let backend = backend.clone();
             let llm = llm.clone();
             let default_model = default_model.clone();
             Box::pin(async move {
-                let llm = llm.ok_or_else(|| internal("llm runtime is unavailable"))?;
-                let current = default_model.current_model();
-                let default = ModelSelection {
-                    provider: current.provider,
-                    model: current.model,
-                    reasoning_effort: current.reasoning_effort,
+                let default = backend.current_model_selection();
                 };
-                let facade = RuntimeLlmRegistryFacade { runtime: llm };
+                if let Some(runtime) = llm {
+                    let facade = RuntimeLlmRegistryFacade { runtime };
+                    return encode(build_model_catalog(&facade, &default).await);
+                }
+                let facade = crate::command_plane::ComposedLlmRegistry::new(
+                    backend.composed_model_route(),
+                );
                 encode(build_model_catalog(&facade, &default).await)
             })
         })
@@ -7738,6 +7774,71 @@ mod tests {
             )]
         );
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// `session/modelCatalog` must project the deployment's composed
+    /// executable route when no fuller LLM runtime is wired — the exact
+    /// defect behind the picker rendering "No models available" despite
+    /// working NIM turns. Oracle anchor: `buildModelCatalog` shape
+    /// (`default`, `routableProviders`, non-empty `groups`, `failures`).
+    #[tokio::test]
+    async fn model_catalog_projects_composed_route_without_llm_runtime() {
+        let root = test_root();
+        let backend = BrowserBackend::open(&root).await.expect("open backend");
+        let expected_provider = std::env::var("DSH_BROWSER_MODEL_PROVIDER")
+            .unwrap_or_else(|_| "nvidia-nim".to_owned());
+        let expected_model = std::env::var("DSH_BROWSER_MODEL")
+            .unwrap_or_else(|_| "nvidia/nemotron-3.5-bolt-e4b".to_owned());
+        let value = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/modelCatalog",
+            json!({}),
+        )
+        .await
+        .expect("model catalog resolves through the composed route");
+        let groups = value["groups"].as_array().expect("groups is an array");
+        assert_eq!(groups.len(), 1, "exactly the composed provider group");
+        assert_eq!(groups[0]["id"], json!(expected_provider));
+        let models = groups[0]["models"].as_array().expect("models is an array");
+        assert_eq!(models.len(), 1, "exactly the composed executable model");
+        assert_eq!(models[0]["id"], json!(expected_model));
+        assert_eq!(value["routableProviders"], json!([expected_provider]));
+        assert_eq!(value["default"]["provider"], json!(expected_provider));
+        assert_eq!(value["default"]["model"], json!(expected_model));
+        assert_eq!(value["failures"], json!([]));
+    }
+
+    /// The catalog's default selection follows the settings-document
+    /// `llm.defaultModel` value exactly as the oracle's
+    /// `agentDefaultModel.currentSelection()`, so a stored picker choice is
+    /// the catalog default rather than the deployment fallback.
+    #[tokio::test]
+    async fn model_catalog_default_follows_settings_document_selection() {
+        let root = test_root();
+        let backend = BrowserBackend::open(&root).await.expect("open backend");
+        backend
+            .settings
+            .update(
+                "llm".into(),
+                json!({"defaultModel": {"provider": "stored-provider", "model": "stored-model"}}),
+                None,
+            )
+            .await
+            .expect("store default model selection");
+        let value = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/modelCatalog",
+            json!({}),
+        )
+        .await
+        .expect("model catalog resolves through the composed route");
+        assert_eq!(value["default"]["provider"], json!("stored-provider"));
+        assert_eq!(value["default"]["model"], json!("stored-model"));
+        // The provider group still reports exactly the composed executable
+        // route: a stored selection outside it is availability-checked at
+        // prompt admission, never advertised as servable.
+        let groups = value["groups"].as_array().expect("groups is an array");
+        assert_eq!(groups.len(), 1);
     }
 
     /// The serving plane routes `session/prompt` through the installed command
