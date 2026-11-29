@@ -1232,7 +1232,7 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
             subagents: subagents.clone(),
             credentials: credentials.clone(),
         });
-        install_agent_plane_bridge(&node_bridge, (*agents).clone(), subagents, credentials);
+        install_agent_plane_mirror(&node_bridge, (*agents).clone(), subagents);
     }
     warnings.extend(
         booted
