@@ -315,13 +315,19 @@ impl dsh_cordis::Plugin for PiAiPlugin {
         let credential_store = crate::units::u084a::auth::credential_store_from(ctx);
         let auth_context = crate::units::u084a::auth::auth_context_from(ctx);
         let request_auth = PiAiAuthResolver::new(credential_store, auth_context.clone());
-        // The oracle resolves the key reference from the exact resolved profile
-        // of the request, so a volatile settings generation reaches the next
-        // call without a remount; reading the registration-time map would
-        // strand settings-driven routes with no credential reference.
+        // The oracle resolves the key reference from the volatile-current
+        // configuration generation of the request's route, so a settings
+        // generation reaches the next call without a remount; reading the
+        // registration-time static map would strand settings-driven routes
+        // with no credential reference.
+        let configured_for_adapter = configured.clone();
         let resolve_api_key: Box<crate::units::u084a::adapter::ResolveApiKeyFn> = Box::new(
-            move |provider, profile| -> BoxFuture<'_, Result<Option<String>, LlmError>> {
-                let reference = profile.api_key_env.clone();
+            move |provider, _profile| -> BoxFuture<'_, Result<Option<String>, LlmError>> {
+                let reference = configured_for_adapter
+                    .read()
+                    .expect("pi-ai configured profiles poisoned")
+                    .get(provider)
+                    .and_then(|profile| profile.api_key_env.clone());
                 let auth_context = auth_context.clone();
                 Box::pin(async move {
                     let Some(name) = reference else {
