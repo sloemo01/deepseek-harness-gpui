@@ -2001,32 +2001,53 @@ async fn refresh_sessions(state: ShellState) {
     }
 }
 
+/// Read one Workspace baseline through the oracle `workspace/follow` stream.
+/// The stream is cancelled immediately after its mandatory first frame: this
+/// preserves the browser shell's existing point-in-time refresh behavior without
+/// relying on the retired non-oracle `workspace/state` unary shortcut. The mux
+/// and logical stream are owned by this async scope and close on every return.
 async fn refresh_workspace_state(state: ShellState) {
-    let Ok(value) = unary_call("workspace/state", json!({})).await else {
+    let Ok(mux) = BrowserWebSocketMux::current_origin(false) else {
         return;
     };
-    let workspaces = value
-        .get("items")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(parse_workspace_view)
-        .take(MAX_WORKSPACES)
-        .collect::<Vec<_>>();
-    if !workspaces.is_empty() {
-        state.workspaces.set(workspaces);
+    let mut stream = match mux.open("workspace/follow", json!({"args":{}})).await {
+        Ok(stream) => stream,
+        Err(_) => {
+            mux.close();
+            return;
+        }
+    };
+    if let Ok(Some(Some(frame))) = stream.next().await {
+        let baseline = if frame.get("type").and_then(Value::as_str) == Some("baseline") {
+            frame.get("value")
+        } else {
+            None
+        };
+        if let Some(value) = baseline {
+            let workspaces = value
+                .get("items")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(parse_workspace_view)
+                .take(MAX_WORKSPACES)
+                .collect::<Vec<_>>();
+            state.workspaces.set(workspaces);
+            state.archived_sessions.set(parse_string_list(
+                value,
+                "archivedSessionIds",
+                MAX_SESSION_ROWS,
+            ));
+            state.pinned_sessions.set(parse_string_list(
+                value,
+                "pinnedSessionIds",
+                MAX_SESSION_ROWS,
+            ));
+            ensure_current_workspace_expanded(state);
+        }
     }
-    state.archived_sessions.set(parse_string_list(
-        &value,
-        "archivedSessionIds",
-        MAX_SESSION_ROWS,
-    ));
-    state.pinned_sessions.set(parse_string_list(
-        &value,
-        "pinnedSessionIds",
-        MAX_SESSION_ROWS,
-    ));
-    ensure_current_workspace_expanded(state);
+    stream.cancel();
+    mux.close();
 }
 
 fn apply_archive_pin_response(state: ShellState, value: &Value) {
