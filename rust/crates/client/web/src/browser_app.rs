@@ -5112,6 +5112,21 @@ fn line_matches_claim(line: &str, token: &str) -> bool {
             .is_some_and(|rest| rest.starts_with(char::is_whitespace))
 }
 
+/// Sample the browser zone for one exact outbound prompt operation, matching
+/// the oracle's `Intl.DateTimeFormat().resolvedOptions().timeZone` capture.
+fn resolved_browser_client_time_zone() -> Result<String, &'static str> {
+    let format = js_sys::Intl::DateTimeFormat::default();
+    let options = format.resolved_options();
+    let zone = js_sys::Reflect::get(
+        options.as_ref(),
+        &wasm_bindgen::JsValue::from_str("timeZone"),
+    )
+    .map_err(|_| "browser time zone is unavailable")?;
+    zone.as_string()
+        .filter(|zone| !zone.is_empty())
+        .ok_or("browser time zone is unavailable")
+}
+
 async fn send_prompt(state: ShellState, gesture: ComposerSubmitGesture) {
     let text = state.draft.get_untracked().trim().to_owned();
     // Oracle startSession normally finishes connecting the reusable blank
@@ -5264,11 +5279,20 @@ async fn send_prompt(state: ShellState, gesture: ComposerSubmitGesture) {
     for attachment in attachments.iter().filter_map(|row| row.receipt_id.clone()) {
         content.push(json!({"type":"file","receiptId":attachment}));
     }
+    let client_time_zone = match resolved_browser_client_time_zone() {
+        Ok(zone) => zone,
+        Err(error) => {
+            state.notice.set(Some(format!("Prompt failed: {error}")));
+            state.sending.set(false);
+            return;
+        }
+    };
     let request = json!({
         "requestId": Uuid::new_v4().to_string(),
         "sessionId": session_id,
         "mode": submit_mode_as_str(mode),
         "content": content,
+        "clientTimeZone": client_time_zone,
     });
     let result = unary_call("session/prompt", json!({"request": request})).await;
     match result {
@@ -5335,11 +5359,20 @@ async fn retry_failed_turn(state: ShellState) {
         return;
     };
     state.sending.set(true);
+    let client_time_zone = match resolved_browser_client_time_zone() {
+        Ok(zone) => zone,
+        Err(error) => {
+            state.notice.set(Some(format!("Prompt failed: {error}")));
+            state.sending.set(false);
+            return;
+        }
+    };
     let request = json!({
         "requestId": Uuid::new_v4().to_string(),
         "sessionId": session_id,
         "mode": "queue",
         "content": [],
+        "clientTimeZone": client_time_zone,
     });
     let result = unary_call("session/prompt", json!({"request": request})).await;
     match result {
