@@ -37,8 +37,8 @@ use dsh_core_system_prompt::units::u042a::{
 use dsh_core_tools::units::u022a::ToolRegistry;
 use dsh_extensions_tool_cordis::units::u101a::plugin::ToolCordisPlugin;
 use dsh_host_webserver::units::u007c::{
-    IndexInjection, IndexInjectionPlacement, WebAuthPolicy, WebAuthenticationRule, WebResourceRoute,
-    WebResponse, WebRouteKind, WebServer, WebServerConfig, resource,
+    IndexInjection, IndexInjectionPlacement, WebAuthPolicy, WebAuthenticationRule,
+    WebResourceRoute, WebResponse, WebRouteKind, WebServer, WebServerConfig, resource,
 };
 use dsh_interaction_commands::units::u007c::CommandRuntime;
 use dsh_interaction_commands::units::u007c::js_mirror::CommandRuntimeMirror;
@@ -193,7 +193,8 @@ impl dsh_cordis::js_bridge::JsHostServiceHandler for JsCredentialSurface {
                             Err(message) => {
                                 *mutation_error_writer
                                     .lock()
-                                    .expect("credential mutation error slot poisoned") = Some(message);
+                                    .expect("credential mutation error slot poisoned") =
+                                    Some(message);
                                 None
                             }
                         }
@@ -250,8 +251,9 @@ impl dsh_client_connection::HostAuthenticationProvider for JsConnectionAuthProvi
                 .await
                 .map_err(|error| error.to_string())
         };
-        let peer =
-            dsh_prelude::tokio::task::block_in_place(|| dsh_prelude::tokio::runtime::Handle::current().block_on(invoke))?;
+        let peer = dsh_prelude::tokio::task::block_in_place(|| {
+            dsh_prelude::tokio::runtime::Handle::current().block_on(invoke)
+        })?;
         if peer.is_null() {
             return Ok(None);
         }
@@ -801,7 +803,9 @@ impl Plugin for ClientModulesPlugin {
                     }
                 }),
             };
-            let route_guard = webserver.register(route).map_err(|error| anyhow!("{error}"))?;
+            let route_guard = webserver
+                .register(route)
+                .map_err(|error| anyhow!("{error}"))?;
             ctx.effect(move || async move {
                 route_guard.dispose();
             })?;
@@ -810,7 +814,10 @@ impl Plugin for ClientModulesPlugin {
             let injection_guard = webserver.on_index_inject(Arc::new(move |rows, _peer| {
                 for row in boot_injections(&registry.graph_for(None)) {
                     let converted = match row.kind.as_str() {
-                        "global" => row.name.zip(row.value).map(|(name, value)| IndexInjection::Global { name, value }),
+                        "global" => row
+                            .name
+                            .zip(row.value)
+                            .map(|(name, value)| IndexInjection::Global { name, value }),
                         "script" => row.text.map(|text| IndexInjection::Script {
                             placement: if row.placement.as_deref() == Some("body") {
                                 IndexInjectionPlacement::Body
@@ -827,7 +834,9 @@ impl Plugin for ClientModulesPlugin {
                             },
                             src,
                         }),
-                        "script-preload" => row.src.map(|src| IndexInjection::ScriptPreload { src }),
+                        "script-preload" => {
+                            row.src.map(|src| IndexInjection::ScriptPreload { src })
+                        }
                         "style" => row.text.map(|text| IndexInjection::Style { text }),
                         "html" => row.text.map(|html| IndexInjection::Html {
                             placement: if row.placement.as_deref() == Some("body") {
@@ -874,6 +883,103 @@ struct ConnectionConfig {
     trusted_hosts: Vec<String>,
 }
 
+/// Fetch-shaped `/api` unary carrier used by the generic composition Host.
+/// Oracle `client-connection` owns the authenticated `/api` WebServer route;
+/// endpoint dispatch itself remains owned by `api-gateway`. Service lookup is
+/// deliberately late and weak because native plugin activation order is
+/// composition-owned, while the route closure must not retain the runtime
+/// service map after teardown.
+fn connection_api_resource(
+    services: dsh_cordis::WeakServices,
+) -> dsh_host_webserver::units::u007c::WebResource {
+    resource(move |request, admitted_peer| {
+        let services = services.clone();
+        async move {
+            use dsh_api_gateway::unary::{
+                API_PATH, ServerResponseBody, check_unary_http, parse_body,
+            };
+            use dsh_api_gateway::{
+                AbortSignal, Interactions, PeerScope, Principal, dispatch_unary,
+            };
+            use dsh_host_webserver::units::u007c::WebResponse;
+
+            fn plain(status: u16, body: impl Into<Vec<u8>>) -> WebResponse {
+                WebResponse::new(status, body).header("content-type", "text/plain; charset=utf-8")
+            }
+
+            let pathname = request
+                .url
+                .split(['?', '#'])
+                .next()
+                .and_then(|value| value.strip_prefix("http://x"))
+                .unwrap_or("/");
+            let content_type = request
+                .headers
+                .iter()
+                .find(|(name, _)| name.eq_ignore_ascii_case("content-type"))
+                .map(|(_, value)| value.as_str());
+            let endpoint = match check_unary_http(API_PATH, &request.method, pathname, content_type)
+            {
+                Ok(endpoint) => endpoint,
+                Err(rejection) => return plain(rejection.status(), rejection.body()),
+            };
+            let Some(web_peer) = admitted_peer else {
+                return plain(401, "unauthorized");
+            };
+            let Some(gateway) = services.get::<dsh_api_gateway::TypertGateway>("typertGateway")
+            else {
+                return plain(503, "typertGateway service is unavailable");
+            };
+            if !gateway.claims_endpoint(endpoint) {
+                return plain(404, "not found");
+            }
+            let body = match parse_body(&request.body) {
+                Ok(body) => body,
+                Err(rejection) => return plain(rejection.status(), rejection.body()),
+            };
+            let principal = web_peer
+                .principal
+                .as_ref()
+                .and_then(Principal::from_value)
+                .unwrap_or(Principal::Owner);
+            let interactions = web_peer
+                .interactions
+                .as_deref()
+                .and_then(Interactions::parse)
+                .unwrap_or(Interactions::Answer);
+            let peer = PeerScope::new(
+                dsh_api_gateway::PeerId::new_unchecked(web_peer.id.clone()),
+                principal,
+                interactions,
+            );
+            let signal = AbortSignal::new();
+            let forward_cancellation = request.signal.clone().map(|cancellation| {
+                let signal = signal.clone();
+                dsh_prelude::tokio::spawn(async move {
+                    cancellation.cancelled().await;
+                    signal.abort(None);
+                })
+            });
+            let response = dispatch_unary(gateway.as_ref(), endpoint, &body, &peer, &signal).await;
+            if let Some(forward) = forward_cancellation {
+                forward.abort();
+            }
+            match response.encode() {
+                ServerResponseBody::Json(body) => {
+                    WebResponse::new(200, body).header("content-type", "application/json")
+                }
+                // Registry plugin unary methods in scope return plain JSON. Binary
+                // attachments remain owned by the native stream/multipart carrier,
+                // which the generic composition has not migrated yet.
+                ServerResponseBody::Multipart { .. } => plain(
+                    500,
+                    "handler failure: multipart unary responses are unavailable",
+                ),
+            }
+        }
+    })
+}
+
 struct ConnectionPlugin {
     config: ConnectionConfig,
 }
@@ -910,6 +1016,17 @@ impl Plugin for ConnectionPlugin {
             let guard = connection.install_webserver_admission(&webserver);
             ctx.effect(move || async move {
                 guard.dispose();
+            })?;
+            let route_guard = webserver
+                .register_handler_resource(WebResourceRoute {
+                    kind: WebRouteKind::Prefix,
+                    path: "/api".to_owned(),
+                    resource: connection_api_resource(ctx.weak_services()),
+                    auth: WebAuthenticationRule::Fixed(WebAuthPolicy::Required),
+                })
+                .map_err(|error| anyhow!("connection: failed to register /api route: {error}"))?;
+            ctx.effect(move || async move {
+                route_guard.dispose();
             })?;
         }
         let shutdown = connection.clone();

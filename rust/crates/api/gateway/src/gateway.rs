@@ -251,6 +251,17 @@ impl TypertGateway {
         })
     }
 
+    /// Whether this facade can route the endpoint to an active registration.
+    /// High-facade registrations are simultaneously definitions and providers;
+    /// withdrawn worker endpoints are deliberately not claimed after disposal.
+    pub fn claims_endpoint(&self, endpoint: &str) -> bool {
+        self.0
+            .methods
+            .read()
+            .expect("method table lock")
+            .contains_key(endpoint)
+    }
+
     fn resolve(&self, endpoint: &str) -> Result<Arc<dyn RemoteMethod>, RemoteError> {
         let methods = self.0.methods.read().expect("method table lock");
         methods.get(endpoint).cloned().ok_or_else(|| {
@@ -383,6 +394,8 @@ mod tests {
         let gateway = TypertGateway::new(GatewayConfig::default(), Arc::new(OwnerOnlyAccess));
         let registration = gateway.register("demo/echo", Arc::new(Echo)).unwrap();
         assert!(gateway.register("demo/echo", Arc::new(Echo)).is_err());
+        assert!(gateway.claims_endpoint("demo/echo"));
+        assert!(!gateway.claims_endpoint("demo/missing"));
         let owner = PeerScope::owner(Interactions::Answer);
         let signal = AbortSignal::new();
         let response = dispatch_unary(
@@ -423,6 +436,7 @@ mod tests {
         assert_eq!(failure.code, "remote-access/denied");
 
         drop(registration);
+        assert!(!gateway.claims_endpoint("demo/echo"));
         let missing = dispatch_unary(
             &gateway,
             "demo/echo",

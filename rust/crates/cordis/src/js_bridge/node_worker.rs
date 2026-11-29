@@ -2273,6 +2273,7 @@ function publishScopedService(ctx, name, value, owner) {
   if (serviceOwners.has(name)) throw new Error(`service "${name}" has been registered`);
   serviceRegistry[name] = value;
   serviceOwners.set(name, owner);
+  if (name === 'typert') installTypertRegistryMirror(value);
   const unpublish = () => {
     if (serviceOwners.get(name) !== owner) return false;
     delete serviceRegistry[name];
@@ -4515,6 +4516,181 @@ async function handleInvokeServiceCallback(params) {
   return sanitizeJson(await callback(...args));
 }
 
+// ---------------------------------------------------------------------------
+// Typert contribution mirror.
+//
+// In the oracle the registry, Gateway, and business Service share one process:
+// `ctx.typert.register()` publishes descriptors and the Gateway later resolves
+// the live Service object by key. The isolated worker already reproduces that
+// service graph internally, but the native Gateway owns browser transport. This
+// mirror therefore sends the lossless descriptor shape across the bridge while
+// keeping method execution, strict codecs, and service identity in the worker.
+// Registration and withdrawal use the existing bounded service-callback table;
+// disposing the owning activation removes both, so no process-global remote
+// method or closure outlives its Cordis fiber.
+// ---------------------------------------------------------------------------
+
+const mirroredTypertRegistries = new WeakSet();
+let nextTypertRegistrationId = 1;
+
+function typertEndpointOf(descriptor) {
+  return `${descriptor?.namespace}/${descriptor?.method}`;
+}
+
+function assertTypertPlainObject(value, endpoint) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    const error = new Error(`typert gateway: ${endpoint}: args must be a plain object`);
+    error.code = 'gateway/arguments-invalid';
+    throw error;
+  }
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) {
+    const error = new Error(`typert gateway: ${endpoint}: args must be a plain object`);
+    error.code = 'gateway/arguments-invalid';
+    throw error;
+  }
+}
+
+function decodeTypertArgument(codec, value, endpoint, field) {
+  try {
+    if (codec?.mode === 'strict') {
+      if (typeof codec.create !== 'function') throw new TypeError('strict codec has no create() factory');
+      value = codec.create().parse(value);
+    }
+    JSON.stringify(value);
+    return value;
+  } catch (cause) {
+    const error = new Error(`typert gateway: ${endpoint}: wire field ${JSON.stringify(field)} failed boundary validation`);
+    error.code = 'gateway/input-invalid';
+    error.details = { endpoint, field };
+    error.cause = cause;
+    throw error;
+  }
+}
+
+function prepareTypertWorkerInvocation(descriptor, wireArgs) {
+  const endpoint = typertEndpointOf(descriptor);
+  assertTypertPlainObject(wireArgs, endpoint);
+  const expected = new Set((descriptor.parameters ?? []).map((parameter) => parameter.wire));
+  if (descriptor.invocation?.kind === 'context') expected.add(descriptor.invocation.wire);
+  const actual = Reflect.ownKeys(wireArgs);
+  const extra = actual.filter((key) => typeof key !== 'string' || !expected.has(key));
+  const acceptsMissing = new Set((descriptor.parameters ?? [])
+    .filter((parameter) => parameter.source === 'json'
+      && (parameter.acceptsUndefined === true || parameter.codec?.mode === 'src-json'))
+    .map((parameter) => parameter.wire));
+  const missing = [...expected].filter((key) => !Object.hasOwn(wireArgs, key) && !acceptsMissing.has(key));
+  if (extra.length || missing.length) {
+    const clauses = [];
+    if (missing.length) clauses.push(`missing ${missing.map((key) => JSON.stringify(key)).join(', ')}`);
+    if (extra.length) clauses.push(`unexpected ${extra.map((key) => JSON.stringify(String(key))).join(', ')}`);
+    const error = new Error(`typert gateway: ${endpoint}: args fields do not match the descriptor: ${clauses.join('; ')}`);
+    error.code = 'gateway/arguments-invalid';
+    error.details = { endpoint };
+    throw error;
+  }
+  const validated = {};
+  if (descriptor.invocation?.kind === 'context') validated[descriptor.invocation.wire] = wireArgs[descriptor.invocation.wire];
+  for (const parameter of descriptor.parameters ?? []) {
+    if (!Object.hasOwn(wireArgs, parameter.wire)) continue;
+    validated[parameter.wire] = parameter.source === 'json'
+      ? decodeTypertArgument(parameter.codec, wireArgs[parameter.wire], endpoint, parameter.wire)
+      : wireArgs[parameter.wire];
+  }
+  return validated;
+}
+
+async function invokeMirroredTypertMethod(contribution, request) {
+  const endpoint = request?.endpoint;
+  const descriptor = (contribution.invocations ?? []).find((candidate) => typertEndpointOf(candidate) === endpoint);
+  if (!descriptor) throw new Error(`typert gateway: ${endpoint}: no active Remote method exports this endpoint`);
+  const validated = prepareTypertWorkerInvocation(descriptor, request?.args ?? {});
+  if (descriptor.invocation?.kind !== 'direct') {
+    const error = new Error(`typert gateway: ${endpoint}: Context receivers are unavailable through the isolated worker mirror`);
+    error.code = 'gateway/context-unavailable';
+    throw error;
+  }
+  const receiver = serviceRegistry[descriptor.service];
+  if (!receiver || (typeof receiver !== 'object' && typeof receiver !== 'function')) {
+    const error = new Error(`typert gateway: ${endpoint}: active Service ${JSON.stringify(descriptor.service)} is unavailable`);
+    error.code = 'gateway/service-unavailable';
+    throw error;
+  }
+  const implementation = descriptor.implementation ?? descriptor.method;
+  const method = Reflect.get(receiver, implementation);
+  if (typeof method !== 'function') {
+    const error = new Error(`typert gateway: ${endpoint}: active Service ${JSON.stringify(descriptor.service)} has no callable method ${JSON.stringify(implementation)}`);
+    error.code = 'gateway/method-unavailable';
+    throw error;
+  }
+  const args = (descriptor.parameters ?? []).map((parameter) => validated[parameter.wire]);
+  if (descriptor.cancellation !== undefined) {
+    // The carrier cancellation token cannot be a live JavaScript AbortSignal
+    // across JSON. Supply the oracle-shaped inert signal for the unary worker
+    // call; transport cancellation still terminates the bridge invocation as a
+    // carrier failure instead of committing a detached success.
+    args.push(new AbortController().signal);
+  }
+  return await Reflect.apply(method, receiver, args);
+}
+
+function mirrorTypertContribution(contribution) {
+  const registrationId = `typert-registration-${nextTypertRegistrationId++}`;
+  const callbackId = registerServiceCallback((request) => invokeMirroredTypertMethod(contribution, request));
+  const ready = hostServiceCall('typert/registerContribution', {
+    registrationId,
+    package: contribution.package,
+    callbackId,
+    invocations: contribution.invocations,
+  }).catch((error) => {
+    writeErr(`cordis typert contribution mirror failed: ${error?.message ?? error}`);
+  });
+  trackSurfaceRegistration(ready);
+  let withdrawn = false;
+  return () => {
+    if (withdrawn) return;
+    withdrawn = true;
+    unregisterServiceCallback(callbackId);
+    void hostServiceCall('typert/unregisterContribution', { registrationId }).catch(() => undefined);
+  };
+}
+
+function installTypertRegistryMirror(registry) {
+  if (!registry || (typeof registry !== 'object' && typeof registry !== 'function')) return;
+  if (mirroredTypertRegistries.has(registry)) return;
+  const original = registry.register;
+  if (typeof original !== 'function') return;
+  mirroredTypertRegistries.add(registry);
+  Object.defineProperty(registry, 'register', {
+    configurable: true,
+    writable: true,
+    value(contribution) {
+      const dispose = original.call(this, contribution);
+      if (contribution?.face !== 'host' || !Array.isArray(contribution.invocations) || contribution.invocations.length === 0) {
+        return dispose;
+      }
+      const withdrawMirror = mirrorTypertContribution(contribution);
+      let disposed = false;
+      return function mirroredTypertDispose(...args) {
+        if (disposed) return undefined;
+        disposed = true;
+        const outcome = dispose.apply(this, args);
+        const withdraw = () => withdrawMirror();
+        if (outcome && typeof outcome.then === 'function') {
+          return Promise.resolve(outcome).then((value) => {
+            withdraw();
+            return value;
+          }, (error) => {
+            throw error;
+          });
+        }
+        withdraw();
+        return outcome;
+      };
+    },
+  });
+}
+
 function trackSurfaceRegistration(promise) {
   const owner = owningBridgeActivation();
   if (!owner) return promise;
@@ -5272,6 +5448,42 @@ function installBridgeProjections(scope, scopeServices) {
   if (names.includes('webServer') && serviceRegistry.webServer === undefined) {
     serviceRegistry.webServer = makeWebServerProjection(scope);
     serviceOwners.set('webServer', 'bridge-projection');
+  }
+  if (names.includes('subprocess') && serviceRegistry.subprocess === undefined) {
+    // Oracle spawn is synchronous because provider and caller share a process.
+    // Across the worker boundary the child handle is optimistic: execution is
+    // started asynchronously and spawn failure rejects `done`, while callers
+    // retain the oracle-shaped handle they can pass to kill/wait logic.
+    serviceRegistry.subprocess = {
+      spawn(spec) {
+        let killed = false;
+        let processId;
+        const wireSpec = { ...(spec ?? {}) };
+        const signal = wireSpec.signal;
+        delete wireSpec.signal;
+        const requestKill = () => {
+          killed = true;
+          if (processId) void hostServiceCall('subprocess/kill', { processId }).catch(() => undefined);
+        };
+        const abort = () => requestKill();
+        if (signal && typeof signal.addEventListener === 'function') {
+          if (signal.aborted) queueMicrotask(abort);
+          else signal.addEventListener('abort', abort, { once: true });
+        }
+        const started = hostServiceCall('subprocess/spawn', { spec: wireSpec }).then((handle) => {
+          processId = handle?.processId;
+          if (killed && processId) void hostServiceCall('subprocess/kill', { processId }).catch(() => undefined);
+          return processId;
+        });
+        const done = started.then((id) => hostServiceCall('subprocess/wait', { processId: id }));
+        const releaseSignal = () => {
+          if (signal && typeof signal.removeEventListener === 'function') signal.removeEventListener('abort', abort);
+        };
+        done.then(releaseSignal, releaseSignal);
+        return { done, kill: requestKill };
+      },
+    };
+    serviceOwners.set('subprocess', 'bridge-projection');
   }
   if (names.includes('settings') && serviceRegistry.settings === undefined) {
     serviceRegistry.settings = makeSettingsProjection();
@@ -7792,8 +8004,8 @@ try {
 "#,
         ]
         .concat();
-        let shim_json = serde_json::to_string(ELECTRON_SHIM_CJS)
-            .expect("electron shim source is valid utf-8");
+        let shim_json =
+            serde_json::to_string(ELECTRON_SHIM_CJS).expect("electron shim source is valid utf-8");
         let script = format!("{WORKER_SCRIPT}\n{driver}")
             .replace("__DSH_ELECTRON_SHIM_SOURCE_JSON__", &shim_json);
         let output = std::process::Command::new("node")

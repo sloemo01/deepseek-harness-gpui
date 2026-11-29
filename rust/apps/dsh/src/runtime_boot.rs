@@ -8,8 +8,8 @@
 //! booted runtime alive for exactly the Host lifetime.
 
 use dsh_api_gateway::{
-    AbortSignal, GatewayErrorCode, Interactions, InvokeRemoteRequest, PeerScope, RemoteError,
-    RemoteReply, TypertGateway, unary::parse_remote_call,
+    AbortSignal, GatewayErrorCode, Interactions, InvokeRemoteRequest, MethodRegistration,
+    PeerScope, RemoteError, RemoteMethod, RemoteReply, TypertGateway, unary::parse_remote_call,
 };
 use dsh_boot_app_boot::units::u093a::{
     self as app_boot, Booted, ComposeProfile, Composition, LaunchEnvironment, LegacyModule,
@@ -1550,15 +1550,63 @@ impl JsAgentPlaneServiceHandler {
     }
 }
 
+/// Native half of one worker-owned Typert Remote method. Descriptors and
+/// codecs stay in the worker; this facade owns only carrier dispatch and the
+/// effect lifetime of the endpoint registration.
+struct JsWorkerRemoteMethod {
+    endpoint: String,
+    callback_id: String,
+    bridge: Arc<NodeJsBridge>,
+}
+
+#[dsh_prelude::async_trait]
+impl RemoteMethod for JsWorkerRemoteMethod {
+    async fn invoke(&self, request: InvokeRemoteRequest) -> Result<RemoteReply, RemoteError> {
+        let payload = dsh_prelude::serde_json::json!({
+            "endpoint": self.endpoint,
+            "args": request.args,
+        });
+        let value = self
+            .bridge
+            .invoke_service_callback(&self.callback_id, payload)
+            .await
+            .map_err(|error| RemoteError::internal(error.to_string()))?;
+        Ok(RemoteReply::Value(Some(value)))
+    }
+}
+
+struct JsSubprocessControl {
+    child: tokio::process::Child,
+    terminate_requested: bool,
+    kill_started: bool,
+}
+
+struct JsSubprocessState {
+    outcome: watch::Receiver<Option<std::result::Result<dsh_prelude::serde_json::Value, String>>>,
+    control: Arc<Mutex<JsSubprocessControl>>,
+}
+
+/// Host-side owner for worker-spawned child processes. The projection keeps at
+/// most 128 live children and every child is owned by one task; removing the
+/// entry after `wait` is the RAII endpoint. Output pipes are deliberately not
+/// exposed by this narrow compatibility carrier because an unread pipe can
+/// deadlock the child; supported registry-plugin runtime actions use inherit.
 struct JsRuntimeHostServiceHandler {
     agent_plane: Arc<Mutex<Option<JsAgentPlaneServiceHandler>>>,
     settings: Arc<Mutex<Option<Arc<SettingsForms>>>>,
     gateway: Arc<Mutex<Option<Arc<TypertGateway>>>>,
+    bridge: Arc<NodeJsBridge>,
     // Worker presentation registrations are bounded because worker object
     // identities cannot be reference-counted across the process boundary. A
     // profile has far fewer plugin fibers than this fixed seat count; overflow
     // is loud rather than an unbounded map.
     presentations: Mutex<HashMap<String, PresentationDisposer>>,
+    // MethodRegistration implements RAII withdrawal. The bounded map is the
+    // native mirror of worker fiber ownership: unregistering drops every
+    // registration exactly once, and shutdown drops the whole table with this
+    // handler rather than retaining worker callbacks or endpoints globally.
+    typert_contributions: Mutex<HashMap<String, Vec<MethodRegistration>>>,
+    subprocesses: Mutex<HashMap<String, JsSubprocessState>>,
 }
 
 async fn wait_for_service<T>(slot: &Arc<Mutex<Option<Arc<T>>>>) -> Option<Arc<T>> {
@@ -1667,6 +1715,247 @@ impl JsRuntimeHostServiceHandler {
         }
     }
 
+    async fn call_subprocess(
+        &self,
+        method: &str,
+        params: dsh_prelude::serde_json::Value,
+    ) -> Result<Option<dsh_prelude::serde_json::Value>, String> {
+        use dsh_prelude::serde_json::{Value, json};
+        match method {
+            "spawn" => {
+                let spec = params.get("spec").unwrap_or(&params);
+                let argv = spec
+                    .get("argv")
+                    .and_then(Value::as_array)
+                    .ok_or_else(|| "subprocess spawn requires argv".to_owned())?
+                    .iter()
+                    .map(|value| {
+                        value
+                            .as_str()
+                            .map(str::to_owned)
+                            .ok_or_else(|| "subprocess argv entries must be strings".to_owned())
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
+                let program = argv
+                    .first()
+                    .cloned()
+                    .ok_or_else(|| "subprocess argv is empty".to_owned())?;
+                let cwd = spec
+                    .get("cwd")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "subprocess spawn requires cwd".to_owned())?;
+                let stdio = spec.get("stdio").cloned().unwrap_or_else(|| json!({}));
+                for stream in ["stdout", "stderr"] {
+                    if stdio.get(stream).and_then(Value::as_str) != Some("inherit") {
+                        return Err(format!(
+                            "subprocess projection supports only inherit {stream} for runtime actions"
+                        ));
+                    }
+                }
+                let mut command = tokio::process::Command::new(program);
+                command
+                    .args(&argv[1..])
+                    .current_dir(cwd)
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::inherit())
+                    .stderr(std::process::Stdio::inherit())
+                    .kill_on_drop(true);
+                if let Some(env) = spec.get("env").and_then(Value::as_object) {
+                    for (key, value) in env {
+                        if let Some(value) = value.as_str() {
+                            command.env(key, value);
+                        }
+                    }
+                }
+                let child = command.spawn().map_err(|error| error.to_string())?;
+                let process_id = uuid::Uuid::new_v4().to_string();
+                let (outcome_tx, outcome_rx) =
+                    watch::channel(None::<std::result::Result<Value, String>>);
+                let wait_id = process_id.clone();
+                let control = Arc::new(Mutex::new(JsSubprocessControl {
+                    child,
+                    terminate_requested: false,
+                    kill_started: false,
+                }));
+                let task_control = control.clone();
+                tokio::spawn(async move {
+                    let result = loop {
+                        let trial = {
+                            let mut control =
+                                task_control.lock().expect("js subprocess child poisoned");
+                            if control.terminate_requested && !control.kill_started {
+                                control.kill_started = true;
+                                let _ = control.child.start_kill();
+                            }
+                            control.child.try_wait()
+                        };
+                        match trial {
+                            Ok(Some(status)) => {
+                                break Ok(json!({
+                                    "exitCode": status.code(),
+                                    "signal": null,
+                                }));
+                            }
+                            Ok(None) => {}
+                            Err(error) => break Err(error.to_string()),
+                        }
+                        tokio::time::sleep(Duration::from_millis(10)).await;
+                    };
+                    let _ = outcome_tx.send(Some(result));
+                });
+                {
+                    let mut processes = self.subprocesses.lock().expect("js subprocesses poisoned");
+                    if processes.len() >= 128 {
+                        // The OS child exists before this fallible seat check. Mark it
+                        // for termination and let its already-owned supervisor reap it;
+                        // dropping the Rust handle here would not be a completion proof.
+                        control
+                            .lock()
+                            .expect("js subprocess child poisoned")
+                            .terminate_requested = true;
+                        return Err("subprocess projection capacity exhausted".to_owned());
+                    }
+                    processes.insert(
+                        process_id.clone(),
+                        JsSubprocessState {
+                            outcome: outcome_rx,
+                            control,
+                        },
+                    );
+                }
+                Ok(Some(json!({ "processId": wait_id })))
+            }
+            "wait" => {
+                let process_id = param_str(&params, "processId")
+                    .ok_or_else(|| "subprocess wait requires a process id".to_owned())?
+                    .to_owned();
+                let mut receiver = self
+                    .subprocesses
+                    .lock()
+                    .expect("js subprocesses poisoned")
+                    .get(&process_id)
+                    .map(|state| state.outcome.clone())
+                    .ok_or_else(|| "unknown subprocess".to_owned())?;
+                let result = if let Some(result) = receiver.borrow().clone() {
+                    result
+                } else {
+                    receiver
+                        .wait_for(|outcome| outcome.is_some())
+                        .await
+                        .map_err(|_| "subprocess outcome channel closed".to_owned())?
+                        .clone()
+                        .expect("wait_for outcome presence")
+                };
+                self.subprocesses
+                    .lock()
+                    .expect("js subprocesses poisoned")
+                    .remove(&process_id);
+                match result {
+                    Ok(value) => Ok(Some(value)),
+                    Err(error) => Err(error),
+                }
+            }
+            "kill" => {
+                let process_id = param_str(&params, "processId")
+                    .ok_or_else(|| "subprocess kill requires a process id".to_owned())?;
+                if let Some(state) = self
+                    .subprocesses
+                    .lock()
+                    .expect("js subprocesses poisoned")
+                    .get(process_id)
+                {
+                    state
+                        .control
+                        .lock()
+                        .expect("js subprocess child poisoned")
+                        .terminate_requested = true;
+                }
+                Ok(Some(Value::Null))
+            }
+            _ => Ok(None),
+        }
+    }
+
+    async fn call_typert(
+        &self,
+        method: &str,
+        params: dsh_prelude::serde_json::Value,
+    ) -> Result<Option<dsh_prelude::serde_json::Value>, String> {
+        use dsh_prelude::serde_json::Value;
+        match method {
+            "registerContribution" => {
+                let gateway = wait_for_service(&self.gateway)
+                    .await
+                    .ok_or_else(|| "typertGateway service is unavailable".to_owned())?;
+                let registration_id = param_str(&params, "registrationId")
+                    .ok_or_else(|| "typert registration requires an id".to_owned())?
+                    .to_owned();
+                let callback_id = param_str(&params, "callbackId")
+                    .ok_or_else(|| "typert registration requires a service callback".to_owned())?
+                    .to_owned();
+                let invocations = params
+                    .get("invocations")
+                    .and_then(Value::as_array)
+                    .ok_or_else(|| {
+                        "typert registration requires invocation descriptors".to_owned()
+                    })?;
+                let mut acquired = Vec::with_capacity(invocations.len());
+                for descriptor in invocations {
+                    let namespace = descriptor
+                        .get("namespace")
+                        .and_then(Value::as_str)
+                        .ok_or_else(|| "typert invocation requires a namespace".to_owned())?;
+                    let method_name = descriptor
+                        .get("method")
+                        .and_then(Value::as_str)
+                        .ok_or_else(|| "typert invocation requires a method".to_owned())?;
+                    let endpoint = format!("{namespace}/{method_name}");
+                    let registration = gateway
+                        .register(
+                            &endpoint,
+                            Arc::new(JsWorkerRemoteMethod {
+                                endpoint: endpoint.clone(),
+                                callback_id: callback_id.clone(),
+                                bridge: self.bridge.clone(),
+                            }),
+                        )
+                        .map_err(|error| error.to_string());
+                    match registration {
+                        Ok(registration) => acquired.push(registration),
+                        Err(error) => {
+                            drop(acquired);
+                            return Err(error);
+                        }
+                    }
+                }
+                let mut contributions = self
+                    .typert_contributions
+                    .lock()
+                    .expect("js typert contributions poisoned");
+                if contributions.len() >= 128 && !contributions.contains_key(&registration_id) {
+                    drop(acquired);
+                    return Err("typert contribution registration capacity exhausted".to_owned());
+                }
+                if contributions.contains_key(&registration_id) {
+                    drop(acquired);
+                    return Err("duplicate typert contribution registration id".to_owned());
+                }
+                contributions.insert(registration_id, acquired);
+                Ok(Some(Value::Null))
+            }
+            "unregisterContribution" => {
+                let registration_id = param_str(&params, "registrationId")
+                    .ok_or_else(|| "typert unregistration requires an id".to_owned())?;
+                self.typert_contributions
+                    .lock()
+                    .expect("js typert contributions poisoned")
+                    .remove(registration_id);
+                Ok(Some(Value::Null))
+            }
+            _ => Ok(None),
+        }
+    }
+
     async fn call_gateway(
         &self,
         method: &str,
@@ -1769,6 +2058,12 @@ impl JsHostServiceHandler for JsRuntimeHostServiceHandler {
         if let Some(method) = service.strip_prefix("settings/") {
             return self.call_settings(method, params).await;
         }
+        if let Some(method) = service.strip_prefix("subprocess/") {
+            return self.call_subprocess(method, params).await;
+        }
+        if let Some(method) = service.strip_prefix("typert/") {
+            return self.call_typert(method, params).await;
+        }
         if let Some(method) = service.strip_prefix("typertGateway/") {
             return self.call_gateway(method, params).await;
         }
@@ -1799,7 +2094,10 @@ fn install_host_service_bridge(
         agent_plane,
         settings,
         gateway,
+        bridge: node_bridge.clone(),
         presentations: Mutex::new(HashMap::new()),
+        typert_contributions: Mutex::new(HashMap::new()),
+        subprocesses: Mutex::new(HashMap::new()),
     })));
 }
 
