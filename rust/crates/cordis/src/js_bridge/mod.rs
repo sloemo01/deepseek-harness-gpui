@@ -2219,6 +2219,8 @@ export function apply(ctx) {
                     headers: Vec::new(),
                     body_base64: None,
                     peer: None,
+                    remote_addr: None,
+                    local_addr: None,
                 },
             )
             .await
@@ -2249,6 +2251,8 @@ export function apply(ctx) {
                     headers: vec![("content-type".to_owned(), "application/json".to_owned())],
                     body_base64: Some("eyJvayI6dHJ1ZX0=".to_owned()),
                     peer: None,
+                    remote_addr: None,
+                    local_addr: None,
                 },
             )
             .await
@@ -2627,6 +2631,8 @@ export function apply(ctx) {
                     headers: vec![("content-type".to_owned(), "application/json".to_owned())],
                     body_base64: Some("eyJvayI6dHJ1ZX0=".to_owned()),
                     peer: None,
+                    remote_addr: None,
+                    local_addr: None,
                 },
             )
             .await
