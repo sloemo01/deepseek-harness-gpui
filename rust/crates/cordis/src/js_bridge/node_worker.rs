@@ -4792,18 +4792,34 @@ function makeSyntheticNodeExchange(method, target, headerList, bodyBytes) {
     else headerObject[key] = [headerObject[key], value];
   }
   const listeners = new Map();
+  const socket = { destroyed: false };
+  let requestDestroyError;
   const req = {
     method,
     url: target,
     headers: headerObject,
-    socket: { destroyed: false },
+    socket,
+    get destroyed() { return socket.destroyed; },
+    destroy(error) {
+      if (!socket.destroyed) {
+        socket.destroyed = true;
+        requestDestroyError = error ?? null;
+      }
+      return req;
+    },
     on(event, listener) { return req; },
     once(event, listener) { return req; },
     off(event, listener) { return req; },
     removeListener(event, listener) { return req; },
     // Handlers read the request body as a stream in the oracle; the buffered
-    // exchange yields it as one chunk.
+    // exchange yields it as one chunk. destroy() is still authoritative for
+    // the handler-visible stream state even though the native transport has
+    // already bounded and buffered the bytes before dispatch.
     async *[Symbol.asyncIterator]() {
+      if (socket.destroyed) {
+        if (requestDestroyError) throw requestDestroyError;
+        return;
+      }
       if (bodyBytes !== undefined && bodyBytes.length > 0) yield bodyBytes;
     },
   };

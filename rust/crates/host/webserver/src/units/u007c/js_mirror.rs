@@ -475,6 +475,26 @@ export function apply(ctx) {
     }));
     disposers.push(ctx.webServer.register({
       kind: 'exact',
+      path: '/hub/oversize',
+      auth: 'anonymous',
+      handler: async (request, response) => {
+        try {
+          for await (const chunk of request) {
+            response.writeHead(413, { 'content-type': 'application/json' });
+            response.end(JSON.stringify({ error: 'too large' }));
+            request.destroy();
+            return;
+          }
+          response.writeHead(200, { 'content-type': 'application/json' });
+          response.end(JSON.stringify({ error: 'unreachable' }));
+        } catch (error) {
+          response.writeHead(500, { 'content-type': 'application/json' });
+          response.end(JSON.stringify({ error: String(error?.message ?? error) }));
+        }
+      },
+    }));
+    disposers.push(ctx.webServer.register({
+      kind: 'exact',
       path: '/hub/private',
       resource: async () => new Response('never-without-admission'),
     }));
@@ -509,7 +529,7 @@ export function apply(ctx) {
             .with_base_url(dir.to_string_lossy().into_owned());
         runtime.mount(&JsBridgePlugin::new(spec)).await.unwrap();
 
-        assert_eq!(mirror.mirrored_count(), 6);
+        assert_eq!(mirror.mirrored_count(), 7);
 
         // Exact resource route: the oracle JS closure computes the response.
         let response = server
@@ -543,6 +563,16 @@ export function apply(ctx) {
         let body: serde_json::Value = serde_json::from_slice(&response.body).unwrap();
         assert_eq!(body["method"], "POST");
         assert_eq!(body["echo"], "payload-bytes");
+
+        // A handler that rejects a request while reading may destroy the
+        // oracle node request after ending the response. The rejection already
+        // committed must remain the wire answer, exactly as modlens's oversized
+        // paste and config payload branches require.
+        let response = server
+            .serve_http(read("POST", "http://x/hub/oversize", b"payload"))
+            .await;
+        assert_eq!(response.status, 413);
+        assert_eq!(response.body, br#"{"error":"too large"}"#);
 
         // Byte chunks written through a raw handler keep their binary value.
         // dsh-pocket's reverse RPC route reaches this path because Fetch
