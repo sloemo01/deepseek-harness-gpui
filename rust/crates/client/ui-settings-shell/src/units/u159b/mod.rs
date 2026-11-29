@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use dsh_ui_prelude::gpui::{AnyElement, App, Div, FontWeight, Rgba, Window, prelude::*};
-use dsh_ui_prelude::{ActiveTheme, FocusRing, Locale, div, px};
+use dsh_ui_prelude::{ActiveTheme, FocusRing, Locale, div, metrics::radius, px};
 
 pub const BASH_NS: &str = "bash-sandbox";
 pub const PWSH_NS: &str = "pwsh-sandbox";
@@ -169,6 +169,7 @@ pub struct ShellCardController {
     accepted: ShellSnapshot,
     timeout_draft: Option<Draft>,
     output_draft: Option<Draft>,
+    staged_order: Vec<ShellField>,
     baseline: Option<u64>,
     saving: bool,
     failed: bool,
@@ -193,6 +194,9 @@ impl ShellCardController {
     fn stage(&mut self, field: ShellField, draft: Draft) {
         if !self.has_any_draft() {
             self.baseline = self.accepted.revision;
+        }
+        if !self.staged_order.contains(&field) {
+            self.staged_order.push(field);
         }
         match field {
             ShellField::TimeoutMs => self.timeout_draft = Some(draft),
@@ -222,6 +226,7 @@ impl ShellCardController {
     pub fn discard(&mut self) {
         self.timeout_draft = None;
         self.output_draft = None;
+        self.staged_order.clear();
         self.baseline = None;
         self.failed = false;
     }
@@ -272,18 +277,13 @@ impl ShellCardController {
             return None;
         }
         let mut mutations = Vec::new();
-        for (field, snap, draft) in [
-            (
-                ShellField::TimeoutMs,
-                self.accepted.timeout_ms,
-                self.timeout_draft.as_ref(),
-            ),
-            (
-                ShellField::MaxOutputBytes,
-                self.accepted.max_output_bytes,
-                self.output_draft.as_ref(),
-            ),
-        ] {
+        for field in self.staged_order.iter().copied() {
+            let (snap, draft) = match field {
+                ShellField::TimeoutMs => (self.accepted.timeout_ms, self.timeout_draft.as_ref()),
+                ShellField::MaxOutputBytes => {
+                    (self.accepted.max_output_bytes, self.output_draft.as_ref())
+                }
+            };
             match Self::plan_field(snap, draft) {
                 Some(Some(op)) => mutations.push(Mutation {
                     path: [field.key()],
@@ -423,18 +423,30 @@ fn action_button(
     cx: &App,
 ) -> dsh_ui_prelude::gpui::Stateful<Div> {
     let click = dispatch.clone();
-    let key = dispatch.clone();
-    let key_gesture = gesture.clone();
+    let key_down = dispatch.clone();
+    let key_down_gesture = gesture.clone();
+    let key_up = dispatch.clone();
+    let key_up_gesture = gesture.clone();
     body.id(id)
         .focusable()
         .tab_index(0)
         .focus_ring(cx)
         .cursor_pointer()
         .on_click(move |_, window, cx| click(gesture.clone(), window, cx))
-        .on_key_down(move |event, window, cx| {
-            if !event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space") {
+        .on_key_down(
+            move |event, window, cx| match event.keystroke.key.as_str() {
+                "enter" => {
+                    cx.stop_propagation();
+                    key_down(key_down_gesture.clone(), window, cx);
+                }
+                "space" => cx.stop_propagation(),
+                _ => {}
+            },
+        )
+        .on_key_up(move |event, window, cx| {
+            if event.keystroke.key.as_str() == "space" {
                 cx.stop_propagation();
-                key(key_gesture.clone(), window, cx);
+                key_up(key_up_gesture.clone(), window, cx);
             }
         })
 }
@@ -459,45 +471,60 @@ fn render_field(
     let label = copy(locale, label_key);
     let hint = copy(locale, hint_key);
 
-    let mut header = div().flex().items_center().gap(px(8.0)).child(
-        div()
-            .text_size(px(14.0))
-            .line_height(px(20.0))
-            .font_weight(FontWeight::MEDIUM)
-            .text_color(p.alias_label_primary)
-            .child(label),
-    );
+    let label_group = div()
+        .flex()
+        .items_center()
+        .gap(px(4.0))
+        .flex_1()
+        .min_w_0()
+        .child(
+            div()
+                .text_size(px(13.0))
+                .line_height(px(19.5))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(p.alias_label_primary)
+                .child(label),
+        );
+    let mut header = div().flex().items_center().gap(px(8.0)).child(label_group);
 
     if field_state.overridden {
-        header = header.child(
-            div()
-                .px(px(6.0))
-                .py(px(1.0))
-                .rounded(px(999.0))
-                .bg(p.alias_interactive_bg_hover)
-                .text_size(px(11.0))
-                .line_height(px(16.0))
-                .text_color(p.alias_label_secondary)
-                .child(copy(locale, "overridden")),
-        );
-        if writable {
-            header = header.child(action_button(
+        let reset_body = div()
+            .text_size(px(12.0))
+            .line_height(px(18.0))
+            .text_color(p.alias_label_secondary)
+            .child(copy(locale, "reset"));
+        let reset_el: AnyElement = if writable {
+            action_button(
                 reset_id,
-                div()
-                    .ml_auto()
-                    .px(px(6.0))
-                    .py(px(2.0))
-                    .rounded(px(6.0))
-                    .text_size(px(12.0))
-                    .line_height(px(16.0))
-                    .text_color(p.alias_label_secondary)
-                    .hover(move |s| s.bg(p.alias_interactive_bg_hover))
-                    .child(copy(locale, "reset")),
+                reset_body.hover(move |s| s.text_color(p.alias_label_primary)),
                 Gesture::Reset(field),
                 dispatch,
                 cx,
-            ));
-        }
+            )
+            .into_any_element()
+        } else {
+            reset_body.cursor_default().into_any_element()
+        };
+        header = header.child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.0))
+                .child(
+                    div()
+                        .px(px(8.0))
+                        .py(px(1.0))
+                        .rounded(px(999.0))
+                        .bg(p.alias_bg_module_platform)
+                        .text_size(px(11.0))
+                        .line_height(px(17.0))
+                        .font_weight(FontWeight::MEDIUM)
+                        .whitespace_nowrap()
+                        .text_color(p.alias_label_secondary)
+                        .child(copy(locale, "overridden")),
+                )
+                .child(reset_el),
+        );
     }
 
     let input_el = input.render(
@@ -509,48 +536,53 @@ fn render_field(
             text: &field_state.text,
             writable,
             invalid: field_state.invalid,
-            height: 36.0,
-            padding_x: 10.0,
-            radius: 8.0,
-            font_size: 14.0,
-            line_height: 20.0,
-            border_width: 1.0,
+            height: 34.0,
+            padding_x: 12.0,
+            radius: radius::MD,
+            font_size: 13.0,
+            line_height: 19.5,
+            border_width: 0.5,
             border: if field_state.invalid {
                 p.alias_state_error_primary
             } else {
-                p.alias_border_l1
+                p.alias_border_l4
             },
-            focused_border: p.alias_brand_primary,
-            fill: p.alias_bg_layer_2,
-            ink: p.alias_label_primary,
+            focused_border: p.alias_state_business_primary,
+            fill: p.alias_bg_layer_3,
+            ink: if writable {
+                p.alias_label_primary
+            } else {
+                p.alias_label_tertiary
+            },
         },
         dispatch,
         window,
         cx,
     );
 
+    let (message, message_color) = if field_state.invalid {
+        (copy(locale, "invalidNumber"), p.alias_state_error_primary)
+    } else {
+        (hint, p.alias_label_tertiary)
+    };
+
     let mut column = div()
         .flex()
         .flex_col()
         .gap(px(6.0))
+        .py(px(12.0))
         .child(header)
         .child(input_el)
         .child(
             div()
                 .text_size(px(12.0))
                 .line_height(px(18.0))
-                .text_color(p.alias_label_tertiary)
-                .child(hint),
+                .text_color(message_color)
+                .child(message),
         );
 
-    if field_state.invalid {
-        column = column.child(
-            div()
-                .text_size(px(12.0))
-                .line_height(px(18.0))
-                .text_color(p.alias_state_error_primary)
-                .child(copy(locale, "invalidNumber")),
-        );
+    if field == ShellField::MaxOutputBytes {
+        column = column.border_t(px(0.5)).border_color(p.alias_border_l2);
     }
 
     column
@@ -569,25 +601,22 @@ pub fn render_page(
 
     if !state.available {
         return div()
-            .p(px(16.0))
-            .text_size(px(13.0))
-            .line_height(px(20.0))
+            .mb(px(12.0))
+            .text_size(px(12.0))
+            .line_height(px(18.0))
             .text_color(p.alias_label_tertiary)
             .child(labels.unavailable);
     }
 
-    let mut root = div().flex().flex_col().gap(px(16.0)).w_full();
+    let mut root = div().flex().flex_col().w_full();
 
     if !state.writable {
         root = root.child(
             div()
-                .px(px(12.0))
-                .py(px(8.0))
-                .rounded(px(8.0))
-                .bg(p.alias_interactive_bg_hover)
+                .mb(px(12.0))
                 .text_size(px(12.0))
                 .line_height(px(18.0))
-                .text_color(p.alias_label_secondary)
+                .text_color(p.alias_label_tertiary)
                 .child(labels.read_only),
         );
     }
@@ -614,60 +643,51 @@ pub fn render_page(
             cx,
         ));
 
+    let can_save = state.dirty && !state.invalid && !state.saving;
+    let save_label = if state.saving {
+        labels.saving
+    } else {
+        labels.save
+    };
+    let transparent = Rgba {
+        r: 0.0,
+        g: 0.0,
+        b: 0.0,
+        a: 0.0,
+    };
+    let save_btn = div()
+        .px(px(14.0))
+        .py(px(5.0))
+        .rounded(px(radius::MD))
+        .border(px(1.0))
+        .border_color(transparent)
+        .text_size(px(13.0))
+        .line_height(px(19.5))
+        .bg(p.alias_label_primary)
+        .text_color(p.alias_bg_layer_3)
+        .when(!can_save, |element| element.opacity(0.4).cursor_default())
+        .child(save_label);
+
+    let save_el: AnyElement = if can_save {
+        action_button("shell-settings-save", save_btn, Gesture::Save, dispatch, cx)
+            .into_any_element()
+    } else {
+        save_btn.into_any_element()
+    };
+
+    let mut footer = div().flex().items_center().gap(px(8.0)).pt(px(16.0));
     if state.failed {
-        root = root.child(
+        footer = footer.child(
             div()
+                .flex_1()
+                .min_w_0()
                 .text_size(px(12.0))
                 .line_height(px(18.0))
-                .text_color(p.alias_state_error_primary)
                 .child(labels.save_failed),
         );
     }
 
-    if state.writable {
-        let can_save = state.dirty && !state.invalid && !state.saving;
-        let save_label = if state.saving {
-            labels.saving
-        } else {
-            labels.save
-        };
-        let save_btn = div()
-            .px(px(14.0))
-            .py(px(6.0))
-            .rounded(px(8.0))
-            .text_size(px(13.0))
-            .line_height(px(20.0))
-            .font_weight(FontWeight::MEDIUM)
-            .bg(if can_save {
-                p.alias_brand_primary
-            } else {
-                p.alias_interactive_bg_hover
-            })
-            .text_color(if can_save {
-                p.alias_label_on_color
-            } else {
-                p.alias_label_tertiary
-            })
-            .child(save_label);
-
-        let save_el: AnyElement = if can_save {
-            action_button("shell-settings-save", save_btn, Gesture::Save, dispatch, cx)
-                .into_any_element()
-        } else {
-            save_btn.into_any_element()
-        };
-
-        root = root.child(
-            div()
-                .flex()
-                .items_center()
-                .justify_end()
-                .gap(px(8.0))
-                .child(save_el),
-        );
-    }
-
-    root
+    root.child(footer.child(save_el))
 }
 
 #[cfg(test)]
@@ -748,6 +768,86 @@ mod tests {
         assert!(ctrl.begin_save().is_some());
         ctrl.finish_save(true);
         assert!(!ctrl.state().failed && !ctrl.state().dirty);
+    }
+
+    #[test]
+    fn mutations_follow_first_staging_order_and_blank_drafts_clear() {
+        let mut ctrl = ShellCardController::new(ShellSnapshot {
+            availability: Availability::Ready,
+            writable: true,
+            revision: Some(3),
+            timeout_ms: FieldSnapshot {
+                value: Some(30_000.0),
+                base: Some(30_000.0),
+                user_has_field: true,
+            },
+            max_output_bytes: FieldSnapshot {
+                value: Some(64_000.0),
+                base: Some(64_000.0),
+                user_has_field: true,
+            },
+        });
+
+        ctrl.edit(ShellField::MaxOutputBytes, "  ".into());
+        ctrl.edit(ShellField::TimeoutMs, "0x10".into());
+        ctrl.edit(ShellField::MaxOutputBytes, "1024".into());
+
+        let mutations = ctrl.begin_save().expect("valid ordered mutations");
+        assert_eq!(mutations.len(), 2);
+        assert_eq!(mutations[0].path, ["maxOutputBytes"]);
+        assert_eq!(mutations[0].op, Operation::Set(1024.0));
+        assert_eq!(mutations[1].path, ["timeoutMs"]);
+        assert_eq!(mutations[1].op, Operation::Set(16.0));
+        assert!(ctrl.staged_order.len() <= 2);
+    }
+
+    #[test]
+    fn blank_draft_is_a_clear_and_unparseable_draft_blocks_without_losing_dirty_state() {
+        let mut ctrl = ShellCardController::new(ShellSnapshot {
+            availability: Availability::Ready,
+            writable: true,
+            revision: Some(9),
+            timeout_ms: FieldSnapshot {
+                value: Some(30_000.0),
+                base: Some(30_000.0),
+                user_has_field: true,
+            },
+            max_output_bytes: FieldSnapshot::default(),
+        });
+
+        ctrl.edit(ShellField::TimeoutMs, "\u{feff} \u{00a0}".into());
+        let state = ctrl.state();
+        assert!(state.dirty);
+        assert!(!state.invalid);
+        assert!(!state.timeout_ms.overridden);
+        let mutations = ctrl.begin_save().expect("blank draft clears");
+        assert_eq!(mutations.len(), 1);
+        assert_eq!(mutations[0].op, Operation::Unset);
+        ctrl.finish_save(false);
+
+        ctrl.edit(ShellField::TimeoutMs, "0x".into());
+        let state = ctrl.state();
+        assert!(state.dirty);
+        assert!(state.invalid);
+        assert!(ctrl.begin_save().is_none());
+        assert!(!state.saving);
+    }
+
+    #[test]
+    fn ecmascript_number_edges_match_the_oracle_field_spec() {
+        assert_eq!(parse_number("0b101"), Some(Operation::Set(5.0)));
+        assert_eq!(parse_number("0o17"), Some(Operation::Set(15.0)));
+        assert_eq!(parse_number("0XfF"), Some(Operation::Set(255.0)));
+        assert_eq!(parse_number("1e3"), Some(Operation::Set(1000.0)));
+        assert_eq!(parse_number("Infinity"), None);
+        assert_eq!(parse_number("+0x10"), None);
+        assert_eq!(parse_number("0b102"), None);
+
+        assert_eq!(format_number(Some(-0.0)), "0");
+        assert_eq!(format_number(Some(0.000001)), "0.000001");
+        assert_eq!(format_number(Some(0.0000001)), "1e-7");
+        assert_eq!(format_number(Some(1e21)), "1e+21");
+        assert_eq!(format_number(Some(-1e21)), "-1e+21");
     }
 
     #[test]
