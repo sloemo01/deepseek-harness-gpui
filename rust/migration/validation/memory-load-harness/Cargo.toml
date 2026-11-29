@@ -1,0 +1,15 @@
+[workspace]
+
+[package]
+name = "dsh-memory-load-harness"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Sustained plugin-activation and unary-traffic memory gate for the production desktop Host"
+
+[dependencies]
+anyhow = "1"
+dsh-host = { path = "../../../crates/host", default-features = false }
+dsh-memory-rss-harness = { path = "../memory-rss-harness" }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
