@@ -9,7 +9,6 @@ use dsh_ui_prelude::{
         self, App, Context, Entity, FontWeight, Render, Subscription as GpuiSubscription, Task,
         Window, prelude::*, px,
     },
-    icon,
     metrics::radius,
 };
 
@@ -549,11 +548,19 @@ impl ModelsSettingsSection {
             identity = identity.child(
                 div()
                     .flex()
+                    .flex_none()
                     .items_center()
-                    .gap(px(5.))
-                    .text_size(px(12.))
-                    .text_color(p.alias_label_secondary)
-                    .child(icon("check-outline").size(12.).color(p.alias_brand_primary))
+                    .gap(px(6.))
+                    .text_size(px(13.))
+                    .line_height(px(20.))
+                    .text_color(p.alias_state_success_primary)
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(px(8.))
+                            .rounded(px(radius::PILL))
+                            .bg(p.alias_state_success_primary),
+                    )
                     .child(copy.text("accountSignedIn")),
             );
         } else if credential_configured || key_configured(row) {
