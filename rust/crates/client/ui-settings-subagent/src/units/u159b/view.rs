@@ -176,7 +176,8 @@ fn render_limit_field(
         .min_w_0()
         .child(
             div()
-                .flex_none()
+                .flex_shrink()
+                .min_w_0()
                 .text_size(px(13.0))
                 .line_height(px(19.5))
                 .font_weight(FontWeight::MEDIUM)
