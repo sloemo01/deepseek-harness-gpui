@@ -3046,6 +3046,7 @@ impl BrowserBackend {
         let profile_plugin_manager = profile
             .as_ref()
             .and_then(|(profile, _)| profile.get::<PluginManager>("pluginManager"));
+        let mut legacy_pre_step_bridge = false;
         let preset_dispatcher = if let Some((profile, dispatcher)) = profile {
             let system_prompt = profile
                 .get::<SystemPrompt>("systemPrompt")
@@ -3057,6 +3058,7 @@ impl BrowserBackend {
                 )
                 .ok_or("web profile has no JS compatibility bridge")?;
             turn_composition = turn_composition.with_js_bridge(bridge.bridge().clone());
+            legacy_pre_step_bridge = true;
             let registry = live_presets
                 .as_ref()
                 .ok_or("web profile has no agentPresets service")?;
@@ -3120,6 +3122,7 @@ impl BrowserBackend {
         let session_content_hooks = Arc::new(crate::session_content::SessionContentHooks::new(
             session_cwd_by_scope,
             session_web_url,
+            !legacy_pre_step_bridge,
         ));
         {
             let hook_host = agent_host.clone();

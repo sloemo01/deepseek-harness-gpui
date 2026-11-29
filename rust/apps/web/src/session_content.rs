@@ -365,14 +365,20 @@ pub struct SessionContentHooks {
     registrations: SyncMutex<HashMap<String, HookRegistration>>,
     cwd_by_scope: SessionCwdByScope,
     web_url: SessionWebUrl,
+    native_time_context: bool,
 }
 
 impl SessionContentHooks {
-    pub fn new(cwd_by_scope: SessionCwdByScope, web_url: SessionWebUrl) -> Self {
+    pub fn new(
+        cwd_by_scope: SessionCwdByScope,
+        web_url: SessionWebUrl,
+        native_time_context: bool,
+    ) -> Self {
         Self {
             registrations: SyncMutex::new(HashMap::new()),
             cwd_by_scope,
             web_url,
+            native_time_context,
         }
     }
 
@@ -412,6 +418,9 @@ impl SessionContentHooks {
             if registrations.contains_key(&session_id) {
                 return;
             }
+        }
+        if !self.native_time_context {
+            return;
         }
         let registration = hooks.register_pre_step(
             None,
