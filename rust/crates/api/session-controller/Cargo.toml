@@ -7,6 +7,7 @@ publish = false
 
 [dependencies]
 dsh-prelude = { path = "../../prelude" }
+dsh-cordis = { path = "../../cordis" }
 dsh-api-gateway = { path = "../gateway" }
 dsh-core = { path = "../../core" }
 dsh-core-agent = { path = "../../core/agent" }
@@ -37,5 +38,4 @@ chrono.workspace = true
 base64 = "0.22"
 rand = "0.9"
 [dev-dependencies]
-dsh-cordis = { path = "../../cordis" }
 dsh-session-session-persistence-jsonl = { path = "../../session/session-persistence-jsonl" }
