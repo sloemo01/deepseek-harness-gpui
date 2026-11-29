@@ -507,6 +507,13 @@ mod tests {
         let state = WebHostState::isolated(config).unwrap();
         let error = serve_until(state.clone(), async {}).await.unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::NotFound);
+        assert!(
+            error.to_string().starts_with(
+                "webserver: cannot read tls.certFile /definitely/missing/dsh-web-cert.pem: "
+            ),
+            "{}",
+            error
+        );
         assert_eq!(state.lifecycle().ready().await, Err(dsh_host::NeverReady));
     }
 

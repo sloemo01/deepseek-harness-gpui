@@ -229,6 +229,18 @@ async fn wait_for_shutdown() {
     }
 }
 
+/// Join a server whose lifecycle can never become ready and preserve the
+/// listener/TLS failure in the user-facing launcher diagnostic.
+async fn pre_readiness_server_failure(
+    server: tokio::task::JoinHandle<std::io::Result<()>>,
+) -> String {
+    match server.await {
+        Ok(Err(error)) => format!("web host failed: {error}"),
+        Ok(Ok(())) => "web host stopped before publishing readiness".to_owned(),
+        Err(error) => format!("web host task failed to join: {error}"),
+    }
+}
+
 async fn run(options: LauncherOptions) -> Result<(), String> {
     init_tracing();
     let dist = options.dist.canonicalize().map_err(|error| {
@@ -333,8 +345,9 @@ async fn run(options: LauncherOptions) -> Result<(), String> {
     let address = match state.lifecycle().ready().await {
         Ok(address) => address,
         Err(_) => {
+            let failure = pre_readiness_server_failure(server).await;
             forwarded_events.shutdown().await;
-            return Err("web host stopped before publishing readiness".to_owned());
+            return Err(failure);
         }
     };
     let advertised = options.public_url.unwrap_or_else(|| {
@@ -350,6 +363,29 @@ async fn run(options: LauncherOptions) -> Result<(), String> {
     };
     forwarded_events.shutdown().await;
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn pre_readiness_join_preserves_tls_material_error() {
+        let mut config = WebHostConfig::ephemeral();
+        config.tls = Some(WebTlsConfig {
+            cert_file: "/definitely/missing/dsh-web-launcher-cert.pem".to_owned(),
+            key_file: "/definitely/missing/dsh-web-launcher-key.pem".to_owned(),
+        });
+        let state = WebHostState::isolated(config).unwrap();
+        let server = tokio::spawn(serve_until(state, async {}));
+        let message = pre_readiness_server_failure(server).await;
+        assert!(
+            message.contains(
+                "webserver: cannot read tls.certFile /definitely/missing/dsh-web-launcher-cert.pem: "
+            ),
+            "{message}"
+        );
+    }
 }
 
 #[tokio::main]
