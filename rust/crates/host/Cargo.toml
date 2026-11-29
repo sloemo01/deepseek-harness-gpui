@@ -14,6 +14,7 @@ server = ["dep:hyper", "dep:hyper-util", "dep:sha1", "dep:axum", "dep:tower", "d
 [dependencies]
 dsh-prelude = { path = "../prelude" }
 dsh-util-byte-queue = { path = "../util/byte-queue" }
+dsh-util-package-manifest = { path = "../util/package-manifest" }
 dsh-core = { path = "../core", optional = true }
 dsh-api-gateway = { path = "../api/gateway", optional = true }
 dsh-client-connection-trust = { path = "../client/connection-trust", optional = true }

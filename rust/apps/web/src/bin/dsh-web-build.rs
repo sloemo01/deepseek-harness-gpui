@@ -13,6 +13,7 @@ use std::process::{Command, ExitCode};
 use dsh_client_web::webclient::{
     REQUIRED_STYLESHEETS, native_stylesheet_inputs, validate_stylesheet_inputs,
 };
+use dsh_util_package_manifest::runtime_resolution_anchors;
 
 const HELP: &str = "Usage: cargo run -p dsh-app-web --bin dsh-web-build -- [options]\n\n\
 Build the Leptos browser client into a static dist directory.\n\n\
@@ -29,19 +30,36 @@ struct Options {
     profile: String,
 }
 
-fn rust_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("apps/web is two directories below the Rust workspace root")
-        .to_path_buf()
+fn is_rust_root(path: &Path) -> bool {
+    path.join("Cargo.toml").is_file()
+        && path.join("apps/web").is_dir()
+        && path.join("crates/client/web").is_dir()
+}
+
+fn rust_root() -> Result<PathBuf, String> {
+    if let Some(root) = env::var_os("DSH_RUST_ROOT").filter(|value| !value.is_empty()) {
+        return Ok(PathBuf::from(root));
+    }
+    for anchor in runtime_resolution_anchors() {
+        if is_rust_root(&anchor) {
+            return Ok(anchor);
+        }
+        let nested = anchor.join("rust");
+        if is_rust_root(&nested) {
+            return Ok(nested);
+        }
+    }
+    Err(
+        "could not locate the Rust workspace root; run from the checkout or set DSH_RUST_ROOT"
+            .to_owned(),
+    )
 }
 
 fn parse_args() -> Result<Option<Options>, String> {
-    let root = rust_root();
+    let root = rust_root()?;
     let mut dist = env::var_os("DSH_WEB_DIST")
         .map(PathBuf::from)
-        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("dist"));
+        .unwrap_or_else(|| root.join("apps/web/dist"));
     let mut profile = env::var("DSH_WEB_BUILD_PROFILE").unwrap_or_else(|_| "release".into());
     let args = env::args().skip(1).collect::<Vec<_>>();
     let mut index = 0;
@@ -361,7 +379,7 @@ fn index_html(glue_js: &str, css: &str) -> String {
 }
 
 fn build(options: &Options) -> Result<(), String> {
-    let root = rust_root();
+    let root = rust_root()?;
     let target_dir = env::var_os("CARGO_TARGET_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| root.join("target"));
@@ -523,7 +541,7 @@ mod tests {
 
     #[test]
     fn stylesheet_artifact_contains_theme_and_component_css_with_hashed_fonts() {
-        let root = rust_root();
+        let root = rust_root().expect("test runs inside the Rust workspace");
         let fonts = font_assets(&root).unwrap();
         let css = concatenate_css(&root, &fonts).unwrap();
         assert!(css.len() < MAX_STYLESHEET_ARTIFACT_BYTES);

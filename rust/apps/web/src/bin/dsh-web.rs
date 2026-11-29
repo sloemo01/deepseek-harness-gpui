@@ -20,6 +20,7 @@ use dsh_host_authentication_token::units::u010c::{
     InMemoryCredentialProvider, ProcessOwner,
 };
 use dsh_host_webserver::units::u007c::TlsConfig as WebTlsConfig;
+use dsh_util_package_manifest::{runtime_primary_anchor, runtime_resolution_anchors};
 
 /// Bounded shell HTML input consumed once during launcher validation.
 const MAX_INDEX_HTML_BYTES: u64 = 1024 * 1024;
@@ -72,12 +73,43 @@ struct LauncherOptions {
     tls: Option<WebTlsConfig>,
 }
 
-fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("apps/web is two directories below the Rust workspace root")
-        .to_path_buf()
+fn runtime_root() -> PathBuf {
+    for anchor in runtime_resolution_anchors() {
+        if anchor.join("apps/web/package.json").is_file()
+            || anchor.join("apps/web/dist/index.html").is_file()
+        {
+            return anchor;
+        }
+        if anchor.join("rust/apps/web/package.json").is_file()
+            || anchor.join("rust/apps/web/dist/index.html").is_file()
+        {
+            return anchor.join("rust");
+        }
+        if anchor.join("resources/apps/web/package.json").is_file()
+            || anchor.join("resources/apps/web/dist/index.html").is_file()
+        {
+            return anchor;
+        }
+    }
+    runtime_primary_anchor()
+}
+
+fn default_dist(root: &Path) -> PathBuf {
+    let mut candidates = Vec::new();
+    if let Ok(executable) = env::current_exe()
+        && let Some(directory) = executable.parent()
+    {
+        candidates.push(directory.join("dist"));
+        candidates.push(directory.join("resources/apps/web/dist"));
+    }
+    candidates.push(root.join("apps/web/dist"));
+    candidates.push(root.join("resources/apps/web/dist"));
+    for candidate in &candidates {
+        if candidate.join("index.html").is_file() {
+            return candidate.clone();
+        }
+    }
+    root.join("apps/web/dist")
 }
 
 fn parse_ip(value: &str) -> Result<IpAddr, String> {
@@ -99,12 +131,12 @@ fn parse_port(value: &str) -> Result<u16, String> {
 }
 
 fn parse_args() -> Result<Option<LauncherOptions>, String> {
-    let root = workspace_root();
+    let root = runtime_root();
     let mut host_text = env::var("DSH_WEB_HOST").unwrap_or_else(|_| "127.0.0.1".into());
     let mut port_text = env::var("DSH_WEB_PORT").unwrap_or_else(|_| "3080".into());
     let mut dist = env::var_os("DSH_WEB_DIST")
         .map(PathBuf::from)
-        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("dist"));
+        .unwrap_or_else(|| default_dist(&root));
     let mut trusted_hosts = Vec::new();
     let mut public_url = None;
     let mut tls_cert = None;

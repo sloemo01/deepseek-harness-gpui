@@ -4,6 +4,7 @@
 //! arguments of `apps/desktop-host/src/index.ts`. This module owns filesystem
 //! facts only; plugin activation stays in the Host composition root.
 
+use dsh_util_package_manifest::{runtime_primary_anchor, runtime_resolution_anchors};
 use serde_json::json;
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
@@ -42,36 +43,22 @@ fn looks_like_install(anchor: &Path) -> bool {
 }
 
 /// Discover the immutable package runtime. Explicit environment wins; source
-/// launches then inspect executable/current-directory ancestors. The final
-/// compile-time fallback is development-only and never used when a packaged
-/// launcher supplies `DSH_DESKTOP_RUNTIME_DIR`.
+/// and packaged launches then inspect executable/current-directory ancestors.
+/// When no marker exists, the executable-side anchor is returned so startup
+/// fails against the actual installation location rather than a build-time
+/// checkout path.
 pub fn discover_runtime_dir() -> PathBuf {
     if let Some(path) =
         non_empty_env("DSH_DESKTOP_RUNTIME_DIR").or_else(|| non_empty_env("DSH_RUNTIME_DIR"))
     {
         return path;
     }
-    for seed in [
-        std::env::current_exe()
-            .ok()
-            .and_then(|path| path.parent().map(Path::to_path_buf)),
-        std::env::current_dir().ok(),
-    ]
-    .into_iter()
-    .flatten()
-    {
-        if let Some(found) = seed
-            .ancestors()
-            .find(|ancestor| looks_like_install(ancestor))
-        {
-            return found.to_path_buf();
+    for anchor in runtime_resolution_anchors() {
+        if looks_like_install(&anchor) {
+            return anchor;
         }
     }
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(3)
-        .unwrap_or_else(|| Path::new("."))
-        .to_path_buf()
+    runtime_primary_anchor()
 }
 
 fn user_home() -> PathBuf {

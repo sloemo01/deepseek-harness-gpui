@@ -36,6 +36,7 @@ dsh-preset-agent-preset-registry = { path = "../../crates/preset/agent-preset-re
 dsh-vendor-include = { path = "../../crates/vendor/include" }
 dsh-settings-settings = { path = "../../crates/settings/settings" }
 dsh-util-atomic-write = { path = "../../crates/util/atomic-write" }
+dsh-util-package-manifest = { path = "../../crates/util/package-manifest" }
 serde_json = { workspace = true }
 dsh-prelude = { path = "../../crates/prelude" }
 tokio = { workspace = true }

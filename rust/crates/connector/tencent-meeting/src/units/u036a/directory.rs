@@ -1,5 +1,9 @@
 //! Managed tmeet executable location.
 
+use dsh_util_package_manifest::{
+    package_install_path, resolve_package_root_in_anchors, resolve_runtime_package_root,
+    runtime_primary_anchor, runtime_resolution_anchors,
+};
 use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -106,22 +110,33 @@ pub fn require_executable(program: &Path, remedy: &str) -> Result<(), DirectoryE
     )))
 }
 
-/// Resolve the packaged `@tencentcloud/tmeet` root when a Node-compatible copy is present.
+const PLUGIN_PACKAGE_NAME: &str = "@deepseek-ai/dsh-tencent-meeting";
+const TMEET_PACKAGE_NAME: &str = "@tencentcloud/tmeet";
+
+/// Resolve the packaged `@tencentcloud/tmeet` root using the same upward
+/// module-search order as the oracle's `import.meta.resolve`: first from the
+/// Tencent Meeting plugin package, then from the native executable/cwd launch
+/// anchors needed by source-tree development.
 pub fn packaged_tmeet_root() -> PathBuf {
-    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-    for ancestor in manifest.ancestors() {
-        let candidate = ancestor
-            .join("node_modules")
-            .join("@tencentcloud")
-            .join("tmeet");
-        if candidate.join("package.json").is_file() {
-            return candidate;
+    let mut anchors = Vec::new();
+    if let Some(plugin_root) = resolve_runtime_package_root(
+        PLUGIN_PACKAGE_NAME,
+        Some("packages/connector/tencent-meeting"),
+    ) {
+        anchors.extend(plugin_root.ancestors().map(Path::to_path_buf));
+    }
+    for anchor in runtime_resolution_anchors() {
+        if !anchors.contains(&anchor) {
+            anchors.push(anchor);
         }
     }
-    manifest
-        .join("node_modules")
-        .join("@tencentcloud")
-        .join("tmeet")
+    resolve_package_root_in_anchors(&anchors, TMEET_PACKAGE_NAME, None).unwrap_or_else(|| {
+        let anchor = anchors
+            .first()
+            .cloned()
+            .unwrap_or_else(runtime_primary_anchor);
+        package_install_path(&anchor, TMEET_PACKAGE_NAME)
+    })
 }
 
 /// Locate the platform executable inside one `@tencentcloud/tmeet` package root.

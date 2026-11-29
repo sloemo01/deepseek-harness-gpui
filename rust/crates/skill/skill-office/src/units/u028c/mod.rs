@@ -17,6 +17,9 @@ use dsh_prelude::serde::{Deserialize, Serialize};
 use dsh_prelude::tokio::{self, sync::watch};
 use dsh_prelude::yaml_rust2::parser::{Event, MarkedEventReceiver, Parser, Tag};
 use dsh_prelude::yaml_rust2::scanner::{Marker, ScanError, TScalarStyle};
+use dsh_util_package_manifest::{
+    package_install_path, resolve_runtime_package_root, runtime_primary_anchor,
+};
 
 /// Names of the skills bundled by this provider.
 pub const SKILL_NAMES: [&str; 1] = ["office"];
@@ -825,7 +828,14 @@ pub type WarningSink = Arc<dyn Fn(&str) + Send + Sync>;
 pub type InvalidateSink = Arc<dyn Fn() + Send + Sync>;
 
 fn default_asset_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("src/units/u028c/assets")
+    resolve_runtime_package_root(
+        "@deepseek-ai/dsh-skill-office",
+        Some("packages/skill/skill-office"),
+    )
+    .unwrap_or_else(|| {
+        package_install_path(&runtime_primary_anchor(), "@deepseek-ai/dsh-skill-office")
+    })
+    .join("assets")
 }
 
 fn normalize_path(path: &Path) -> PathBuf {

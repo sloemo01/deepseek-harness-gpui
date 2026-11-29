@@ -1,5 +1,8 @@
 //! The packaged `tencent-meeting` entry skill and the upstream guide it indexes.
 
+use dsh_util_package_manifest::{
+    package_install_path, resolve_runtime_package_root, runtime_primary_anchor,
+};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::LazyLock;
@@ -35,16 +38,19 @@ pub fn tmeet_skills() -> UpstreamSkillSet {
     TMEET_SKILLS.clone()
 }
 
-/// Absolute path of the packaged entry `SKILL.md` in this native crate.
+const PLUGIN_PACKAGE_NAME: &str = "@deepseek-ai/dsh-tencent-meeting";
+
+/// Absolute path of the packaged entry `SKILL.md`, resolved from the runtime's
+/// installed package tree or the oracle source package during development.
 pub fn entry_skill_path() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("src")
-        .join("units")
-        .join("u036a")
-        .join("assets")
-        .join("skills")
-        .join("tencent-meeting")
-        .join("SKILL.md")
+    resolve_runtime_package_root(
+        PLUGIN_PACKAGE_NAME,
+        Some("packages/connector/tencent-meeting"),
+    )
+    .unwrap_or_else(|| package_install_path(&runtime_primary_anchor(), PLUGIN_PACKAGE_NAME))
+    .join("skills")
+    .join("tencent-meeting")
+    .join("SKILL.md")
 }
 
 /// The entry body after YAML frontmatter, matching the skill content consumers render.

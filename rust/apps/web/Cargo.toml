@@ -42,6 +42,7 @@ dsh-session-session-projection = { path = "../../crates/session/session-projecti
 dsh-session-session-persistence = { path = "../../crates/session/session-persistence" }
 dsh-session-session-persistence-jsonl = { path = "../../crates/session/session-persistence-jsonl" }
 dsh-util-native-command = { path = "../../crates/util/native-command" }
+dsh-util-package-manifest = { path = "../../crates/util/package-manifest" }
 dsh-workspace-workspace = { path = "../../crates/workspace/workspace" }
 dsh-attachment-attachment-local = { path = "../../crates/attachment/attachment-local" }
 dsh-attachment-attachment = { path = "../../crates/attachment/attachment" }

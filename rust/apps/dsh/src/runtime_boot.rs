@@ -24,6 +24,7 @@ use dsh_cordis::js_bridge::{
 use dsh_core_agent::LiveAgentRegistry;
 use dsh_interaction_user_approval::units::u009c::{ApprovalService, JsApprovalBridgeHandler};
 use dsh_prelude::anyhow::{Context as _, Result, anyhow, ensure};
+use dsh_util_package_manifest::{runtime_primary_anchor, runtime_resolution_anchors};
 use dsh_vendor_include::units::u102a as include;
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
@@ -157,9 +158,10 @@ pub fn harness_home(explicit: Option<&str>) -> Result<PathBuf> {
 }
 
 /// Best-effort installation root discovery for source and packaged launches.
-/// Explicit environment wins; otherwise ancestors of the executable and cwd are
-/// inspected for the package runtime. The compile-time checkout is only a
-/// development fallback.
+/// Explicit environment wins; otherwise runtime ancestors of the executable
+/// and cwd are inspected for the package runtime. When no marker exists, the
+/// executable-side anchor is returned so subsequent package reads fail against
+/// the real launch location rather than a build-time checkout path.
 pub fn discover_install_directory() -> PathBuf {
     for name in ["DSH_RUNTIME_DIR", "DSH_INSTALL_DIR"] {
         if let Some(path) = std::env::var_os(name).filter(|value| !value.is_empty()) {
@@ -173,24 +175,12 @@ pub fn discover_install_directory() -> PathBuf {
             || anchor.join("apps/cli/package.json").is_file()
             || anchor.join("package.json").is_file()
     };
-    for seed in [
-        std::env::current_exe()
-            .ok()
-            .and_then(|path| path.parent().map(Path::to_path_buf)),
-        std::env::current_dir().ok(),
-    ]
-    .into_iter()
-    .flatten()
-    {
-        if let Some(found) = seed.ancestors().find(|ancestor| has_runtime(ancestor)) {
-            return found.to_path_buf();
+    for anchor in runtime_resolution_anchors() {
+        if has_runtime(&anchor) {
+            return anchor;
         }
     }
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(3)
-        .unwrap_or_else(|| Path::new("."))
-        .to_path_buf()
+    runtime_primary_anchor()
 }
 
 /// The installation anchor is a package.json file. Packaged runtimes normally
