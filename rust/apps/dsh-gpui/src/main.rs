@@ -5043,8 +5043,13 @@ impl HarnessShell {
         let (host_events, host_rx) = mpsc::channel();
         let appearance = cx.observe_window_appearance(window, |this, window, cx| {
             let system = appearance_from_window(window.appearance());
-            this.theme_runtime.set_system_dark(system.is_dark());
-            cx.update_global::<Theme, _>(|theme, _| theme.set_system_appearance(system));
+            // A pinned preference overrides the application appearance, so the
+            // window's effective appearance echoes the pin rather than the OS;
+            // only System mode may adopt it as the system appearance.
+            if cx.global::<Theme>().preference == dsh_ui_prelude::ThemePreference::System {
+                this.theme_runtime.set_system_dark(system.is_dark());
+                cx.update_global::<Theme, _>(|theme, _| theme.set_system_appearance(system));
+            }
             cx.notify();
         });
         let composer_submit_gate = Rc::new(Cell::new(true));
@@ -7604,6 +7609,7 @@ impl HarnessShell {
             };
             if let Some(preference) = preference {
                 cx.update_global::<Theme, _>(|theme, _| theme.set_preference(preference));
+                sync_native_appearance(cx);
             }
         }
         self.adopt_locale_preference(cx);
@@ -7957,6 +7963,7 @@ impl HarnessShell {
                 .set_content_font_size(snapshot.font_sizes.get(FontRole::Text) as f32);
             theme.typography.code_font_size = snapshot.font_sizes.get(FontRole::Code) as f32;
         });
+        sync_native_appearance(cx);
     }
 
     fn adopt_locale_preference(&self, cx: &mut Context<Self>) {
@@ -15094,16 +15101,11 @@ impl HarnessShell {
             .h_full()
             .w(px(width))
             .overflow_hidden();
-        root = if platform.has_vibrancy() && !drawer {
-            root.bg(p.specific_sidebar_tint)
-                .child(div().absolute().inset_0().bg(linear_gradient(
-                    180.0,
-                    linear_color_stop(p.specific_sidebar_wash_top, 0.0),
-                    linear_color_stop(p.specific_sidebar_wash_bottom, 1.0),
-                )))
-        } else {
-            root.bg(p.specific_sidebar_fill)
-        };
+        // The oracle sidebar is an opaque fill on every platform. Native
+        // vibrancy renders the unpredictable desktop backdrop and cannot
+        // follow a pinned in-app theme, so the column always paints the
+        // opaque fill token.
+        root = root.bg(p.specific_sidebar_fill);
         if !drawer && !platform.has_vibrancy() {
             root = root.border_r(px(0.5)).border_color(p.alias_border_l1);
         }
@@ -21510,6 +21512,52 @@ fn apply_sidebar_vibrancy_material() {
 #[cfg(not(target_os = "macos"))]
 fn apply_sidebar_vibrancy_material() {}
 
+/// macOS vibrancy, window chrome and native controls follow the window's
+/// effective appearance, which tracks the OS unless the application overrides
+/// it. The Electron oracle pins `nativeTheme.themeSource` to the in-app theme
+/// preference so the sidebar material darkens even when the OS stays light;
+/// mirror that contract by overriding `NSApplication.appearance` for pinned
+/// preferences and clearing the override while following the system.
+#[cfg(target_os = "macos")]
+fn apply_native_appearance_override(preference: dsh_ui_prelude::ThemePreference) {
+    use cocoa::appkit::NSAppearance;
+    use cocoa::base::{id, nil};
+    use objc::{class, msg_send, sel, sel_impl};
+
+    #[link(name = "AppKit", kind = "framework")]
+    unsafe extern "C" {
+        static NSAppearanceNameAqua: id;
+        static NSAppearanceNameDarkAqua: id;
+    }
+
+    unsafe {
+        let app: id = msg_send![class!(NSApplication), sharedApplication];
+        let appearance: id = match preference {
+            dsh_ui_prelude::ThemePreference::Light => NSAppearance(NSAppearanceNameAqua),
+            dsh_ui_prelude::ThemePreference::Dark => NSAppearance(NSAppearanceNameDarkAqua),
+            dsh_ui_prelude::ThemePreference::System => nil,
+        };
+        let _: () = msg_send![app, setAppearance: appearance];
+        // Vibrancy and native chrome resolve through the view hierarchy to
+        // the window, so pin every window as well as the application.
+        let windows: id = msg_send![app, windows];
+        let window_count: usize = msg_send![windows, count];
+        for window_index in 0..window_count {
+            let window: id = msg_send![windows, objectAtIndex: window_index];
+            let _: () = msg_send![window, setAppearance: appearance];
+        }
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn apply_native_appearance_override(_preference: dsh_ui_prelude::ThemePreference) {}
+
+/// Pin or clear the native appearance override from the active theme
+/// preference so every vibrancy-backed region tracks the in-app theme.
+fn sync_native_appearance(cx: &App) {
+    apply_native_appearance_override(cx.global::<Theme>().preference);
+}
+
 fn open_main_window(runtime: Entity<ChatRuntime>, host_bridge: HostBridge, cx: &mut App) {
     let platform = Platform::current();
     let title = cx.t(ns::COMMON, "brand.localBuild");
@@ -21519,6 +21567,7 @@ fn open_main_window(runtime: Entity<ChatRuntime>, host_bridge: HostBridge, cx: &
     })
     .expect("open main window");
     apply_sidebar_vibrancy_material();
+    sync_native_appearance(cx);
 }
 
 /// Re-execute this binary after the current process exits. A direct child
