@@ -749,7 +749,7 @@ fn native_session_project_row(path: &str, cx: &App) -> AnyElement {
     let home = std::env::var("HOME").ok();
     let shown =
         dsh_client_ui_session_panel::units::u126b::abbreviate_home_path(path, home.as_deref());
-    let (directory, name) = dsh_client_ui_session_panel::units::u126b::path_parts(&shown);
+    let (directory, name) = dsh_client_ui_session_panel::units::u126b::path_parts_of(&shown);
     div()
         .id("session-panel-project")
         .flex()
@@ -1994,7 +1994,6 @@ fn project_browser_snapshot(
             }),
         workspace_access,
         session_access,
-        session_reading_ready: true,
         file_manager_available: true,
         finder_available: cfg!(target_os = "macos"),
         search_shortcut_keys: None,
@@ -10205,10 +10204,6 @@ impl HarnessShell {
                 self.workspace_search_request = self.workspace_search_request.wrapping_add(1);
                 self.publish_workspace_snapshot(cx);
             }
-            WorkspaceBrowserEvent::MarkSessionUnread { .. } => {
-                // Read-state persistence is session-status seam work owned
-                // elsewhere; the projection already derives unread display.
-            }
             WorkspaceBrowserEvent::RequestAddWorkspace => self.add_workspace(cx),
             WorkspaceBrowserEvent::CloseAddWorkspace => {}
             WorkspaceBrowserEvent::ExpandSidebar => {
@@ -17323,24 +17318,35 @@ impl HarnessShell {
         }
         let panel_copy = session_panel_copy(chat_locale);
         let panel_visibility = self.session_panel_state.visibility();
+        let panel_visibility_snapshot = panel_visibility.get_snapshot();
         let panel_presentation =
-            session_panel_presentation_of(false, &panel_visibility, &session_key);
+            session_panel_presentation_of(false, &panel_visibility_snapshot, &session_key);
         let panel_open = panel_presentation
             != dsh_client_ui_session_panel::units::u126b::SessionPanelPresentation::Hidden;
         let panel_toggle = {
             let entity = cx.weak_entity();
-            let session_key = session_key.clone();
-            let toggle: Rc<dyn Fn(&mut Window, &mut App)> = Rc::new(move |_, cx| {
-                let session_key = session_key.clone();
-                let _ = entity.update(cx, |this, cx| {
-                    this.session_panel_state.toggle(&session_key);
-                    cx.notify();
+            let toggle_session_key = session_key.clone();
+            let toggle: Rc<dyn Fn(&str, &mut Window, &mut App)> =
+                Rc::new(move |_session, _, cx| {
+                    let session_key = toggle_session_key.clone();
+                    let _ = entity.update(cx, |this, cx| {
+                        this.session_panel_state.toggle(&session_key);
+                        cx.notify();
+                    });
                 });
-            });
+            let toggle_available = session_present && self.session_view == NativeSessionView::Chat;
             session_panel_toggle(
-                session_present && self.session_view == NativeSessionView::Chat,
+                &session_key,
+                toggle_available,
                 panel_open,
-                panel_copy,
+                panel_copy.panel_name,
+                if panel_open {
+                    panel_copy.toggle_hide.to_owned()
+                } else if toggle_available {
+                    panel_copy.toggle_show.to_owned()
+                } else {
+                    panel_copy.toggle_unavailable.to_owned()
+                },
                 None,
                 toggle,
                 cx,
@@ -18308,7 +18314,31 @@ impl HarnessShell {
                 order: 0,
             };
             let row = native_session_project_row(&path, cx);
-            session_panel(panel_presentation, vec![(entry, Some(row))], false, cx)
+            session_panel(
+                dsh_client_ui_session_panel::units::u126b::SessionPanelRenderInput {
+                    presentation: panel_presentation,
+                    sections: vec![
+                        dsh_client_ui_session_panel::units::u126b::SessionPanelSectionView {
+                            entry,
+                            actions: None,
+                            body: Some(row),
+                        },
+                    ],
+                    aside_gutter: 360.0,
+                    aside_width: 360.0,
+                    end_reserve_max: 348.0,
+                    viewport_height: 800.0,
+                    composer_height: 120.0,
+                    reserve_requested: false,
+                    motion_phase: None,
+                    dragged_section: None,
+                    drop_target: None,
+                    hovered_head: None,
+                    movable_shown_sections: 0,
+                    reduced_motion: false,
+                },
+                cx,
+            )
         });
         div()
             .relative()
