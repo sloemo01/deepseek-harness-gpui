@@ -1925,7 +1925,7 @@
       "size": 16,
       "aspect": null,
       "sha256": "44823456be8fa24c73be75d1805b6e376942282d926efded4ba2725efd9ce514",
-      "provenance": "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideTitle.tsx CompassGlyph"
+      "provenance": "exact oracle inline artwork asset"
     },
     {
       "file": "compass-outline-medium.svg",
@@ -1934,7 +1934,7 @@
       "size": 16,
       "aspect": null,
       "sha256": "26b5045b6a79b230973f775f43987e73149111a4802402994314fa6674963c9c",
-      "provenance": "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideTitle.tsx CompassGlyph"
+      "provenance": "exact oracle inline artwork asset"
     },
     {
       "file": "sidebar-right-fullscreen-regular.svg",
@@ -1943,7 +1943,7 @@
       "size": 16,
       "aspect": null,
       "sha256": "2734448cffca8afdd2df19c7df4e7579d872819438b8949f01f1b7623f57ca01",
-      "provenance": "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.tsx FullscreenGlyph"
+      "provenance": "exact oracle inline artwork asset"
     },
     {
       "file": "sidebar-right-fullscreen-medium.svg",
@@ -1952,7 +1952,7 @@
       "size": 16,
       "aspect": null,
       "sha256": "2734448cffca8afdd2df19c7df4e7579d872819438b8949f01f1b7623f57ca01",
-      "provenance": "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.tsx FullscreenGlyph"
+      "provenance": "exact oracle inline artwork asset"
     },
     {
       "file": "sidebar-right-exit-fullscreen-regular.svg",
@@ -1961,7 +1961,7 @@
       "size": 16,
       "aspect": null,
       "sha256": "ded17a3d95189d14872e285f39a691a0cdff3a96c9acacfcb6c1a3b09f47cf41",
-      "provenance": "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.tsx ExitFullscreenGlyph"
+      "provenance": "exact oracle inline artwork asset"
     },
     {
       "file": "sidebar-right-exit-fullscreen-medium.svg",
@@ -1970,7 +1970,7 @@
       "size": 16,
       "aspect": null,
       "sha256": "7909dbf31b6817142325ee127b2d61f3d82e78b99bcf5ce98e89ed58931fb73f",
-      "provenance": "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.tsx ExitFullscreenGlyph"
+      "provenance": "exact oracle inline artwork asset"
     },
     {
       "file": "composer-send-exact-regular.svg",
@@ -1979,7 +1979,7 @@
       "size": 16,
       "aspect": null,
       "sha256": "f754b703a9f3d8368aeaccfd40f8502c62e9e163d9689eb47d8dd4557b7d7054",
-      "provenance": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx send arrow inline SVG"
+      "provenance": "exact oracle inline artwork asset"
     },
     {
       "file": "composer-send-exact-medium.svg",
@@ -1988,7 +1988,7 @@
       "size": 16,
       "aspect": null,
       "sha256": "f754b703a9f3d8368aeaccfd40f8502c62e9e163d9689eb47d8dd4557b7d7054",
-      "provenance": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx send arrow inline SVG"
+      "provenance": "exact oracle inline artwork asset"
     },
     {
       "file": "composer-sending-exact-regular.svg",
@@ -1997,7 +1997,7 @@
       "size": 16,
       "aspect": null,
       "sha256": "84aca447e6548bdf1e45fe3e4f0a3b28b1ece56647da56595508a49c7b1e9e39",
-      "provenance": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx sending spinner inline SVG"
+      "provenance": "exact oracle inline artwork asset"
     },
     {
       "file": "composer-sending-exact-medium.svg",
@@ -2006,7 +2006,7 @@
       "size": 16,
       "aspect": null,
       "sha256": "84aca447e6548bdf1e45fe3e4f0a3b28b1ece56647da56595508a49c7b1e9e39",
-      "provenance": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx sending spinner inline SVG"
+      "provenance": "exact oracle inline artwork asset"
     },
     {
       "file": "composer-stop-exact-regular.svg",
@@ -2015,7 +2015,7 @@
       "size": 16,
       "aspect": null,
       "sha256": "d56c799565e864363168f04361c81f2e34930866227e41e025b070d28bbb46c7",
-      "provenance": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx stop inline SVG"
+      "provenance": "exact oracle inline artwork asset"
     },
     {
       "file": "composer-stop-exact-medium.svg",
@@ -2024,7 +2024,7 @@
       "size": 16,
       "aspect": null,
       "sha256": "d56c799565e864363168f04361c81f2e34930866227e41e025b070d28bbb46c7",
-      "provenance": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx stop inline SVG"
+      "provenance": "exact oracle inline artwork asset"
     },
     {
       "file": "cube-outline-regular.svg",
@@ -2033,7 +2033,7 @@
       "size": 16,
       "aspect": null,
       "sha256": "1e33664bcb98e59cb0d1b5405331a44b740579e2cf2ac9c4d891d6660322430f",
-      "provenance": "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideTitle.tsx CubeGlyph"
+      "provenance": "exact oracle inline artwork asset"
     },
     {
       "file": "cube-outline-medium.svg",
@@ -2042,7 +2042,7 @@
       "size": 16,
       "aspect": null,
       "sha256": "1e33664bcb98e59cb0d1b5405331a44b740579e2cf2ac9c4d891d6660322430f",
-      "provenance": "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideTitle.tsx CubeGlyph"
+      "provenance": "exact oracle inline artwork asset"
     },
     {
       "file": "guide-more-regular.svg",
@@ -2051,7 +2051,7 @@
       "size": 22,
       "aspect": null,
       "sha256": "b184cc21923025aab26882c9a3c16ef79335a57bc97ccfbdd409c3fc4ff8883d",
-      "provenance": "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideMoreIcon.tsx"
+      "provenance": "exact oracle inline artwork asset"
     },
     {
       "file": "guide-more-medium.svg",
@@ -2060,133 +2060,7 @@
       "size": 22,
       "aspect": null,
       "sha256": "b184cc21923025aab26882c9a3c16ef79335a57bc97ccfbdd409c3fc4ff8883d",
-      "provenance": "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideMoreIcon.tsx"
-    },
-    {
-      "file": "permission-read-only-regular.svg",
-      "glyph": "permission-read-only",
-      "weight": "regular",
-      "size": 16,
-      "aspect": null,
-      "sha256": "a573dc8fbca02484061480479423c5abd8a9be5bb7445cf6184d0a98f53373b9",
-      "provenance": "packages/client/ui-primitives/src/PermissionIcon.tsx read-only"
-    },
-    {
-      "file": "permission-read-only-medium.svg",
-      "glyph": "permission-read-only",
-      "weight": "medium",
-      "size": 16,
-      "aspect": null,
-      "sha256": "a3181b4f33a9f488c9bbd2f2e5be93c6070777ae11f50ad0dfa12b6c10682325",
-      "provenance": "packages/client/ui-primitives/src/PermissionIcon.tsx read-only"
-    },
-    {
-      "file": "permission-workspace-write-regular.svg",
-      "glyph": "permission-workspace-write",
-      "weight": "regular",
-      "size": 16,
-      "aspect": null,
-      "sha256": "33bacd9d6bb6a6de3f4a0c845c1a83ef369c01623c58a9bb4a047808873db9e7",
-      "provenance": "packages/client/ui-primitives/src/PermissionIcon.tsx workspace-write"
-    },
-    {
-      "file": "permission-workspace-write-medium.svg",
-      "glyph": "permission-workspace-write",
-      "weight": "medium",
-      "size": 16,
-      "aspect": null,
-      "sha256": "cd52dd483fc2a4b05b5d3151fd8ffbced4a82ea639df02d719750aac64db6b86",
-      "provenance": "packages/client/ui-primitives/src/PermissionIcon.tsx workspace-write"
-    },
-    {
-      "file": "permission-full-access-regular.svg",
-      "glyph": "permission-full-access",
-      "weight": "regular",
-      "size": 16,
-      "aspect": null,
-      "sha256": "795f4c0cf804f9152cacf354489412d5ffb810946360df9f9a527fc31aa9b263",
-      "provenance": "packages/client/ui-primitives/src/PermissionIcon.tsx full-access"
-    },
-    {
-      "file": "permission-full-access-medium.svg",
-      "glyph": "permission-full-access",
-      "weight": "medium",
-      "size": 16,
-      "aspect": null,
-      "sha256": "fb906edf437fda3c74ebc18259e2a0316bf7df0f48b7fa77d4af72e9d9c2f01a",
-      "provenance": "packages/client/ui-primitives/src/PermissionIcon.tsx full-access"
-    },
-    {
-      "file": "permission-auto-review-regular.svg",
-      "glyph": "permission-auto-review",
-      "weight": "regular",
-      "size": 16,
-      "aspect": null,
-      "sha256": "59266d791ab172e984bf60a39a4560bc69ab3097a71a9286bcc1c3328b422385",
-      "provenance": "packages/client/ui-primitives/src/PermissionIcon.tsx auto-review"
-    },
-    {
-      "file": "permission-auto-review-medium.svg",
-      "glyph": "permission-auto-review",
-      "weight": "medium",
-      "size": 16,
-      "aspect": null,
-      "sha256": "be07f9b476832aa0e51c4cc05a49577031137e25581369f7d042c5d427f8b3fb",
-      "provenance": "packages/client/ui-primitives/src/PermissionIcon.tsx auto-review"
-    },
-    {
-      "file": "link-image-regular.svg",
-      "glyph": "link-image",
-      "weight": "regular",
-      "size": 16,
-      "aspect": null,
-      "sha256": "32f8288572f93e588544a6db38ccbf30f15881240341f59c35633d0f7941c7e2",
-      "provenance": "packages/client/ui-primitives/src/LinkIcon.tsx image"
-    },
-    {
-      "file": "link-image-medium.svg",
-      "glyph": "link-image",
-      "weight": "medium",
-      "size": 16,
-      "aspect": null,
-      "sha256": "2952adff572088729d125786c9d1feba92e0f028e54169f9f572e4901220c578",
-      "provenance": "packages/client/ui-primitives/src/LinkIcon.tsx image"
-    },
-    {
-      "file": "link-document-regular.svg",
-      "glyph": "link-document",
-      "weight": "regular",
-      "size": 16,
-      "aspect": null,
-      "sha256": "ac8eb47744ab85be2a24ec3c0c4a09f7d04dbcd71f717dde44b82425f8c75c7d",
-      "provenance": "packages/client/ui-primitives/src/LinkIcon.tsx document"
-    },
-    {
-      "file": "link-document-medium.svg",
-      "glyph": "link-document",
-      "weight": "medium",
-      "size": 16,
-      "aspect": null,
-      "sha256": "55a972ba2d0ee96d010baa66bebc0342d10089736c1ab80dc7ee9deaf0f3b7c5",
-      "provenance": "packages/client/ui-primitives/src/LinkIcon.tsx document"
-    },
-    {
-      "file": "link-other-regular.svg",
-      "glyph": "link-other",
-      "weight": "regular",
-      "size": 16,
-      "aspect": null,
-      "sha256": "a0b57e38145554b8f2a515e44bb09a93217272eac4549b27e785ecebbf22c16d",
-      "provenance": "packages/client/ui-primitives/src/LinkIcon.tsx other"
-    },
-    {
-      "file": "link-other-medium.svg",
-      "glyph": "link-other",
-      "weight": "medium",
-      "size": 16,
-      "aspect": null,
-      "sha256": "7a30d20a02b75c8959f9dc755745e626133bcddf6447c3cc74c2cb00652b6f6b",
-      "provenance": "packages/client/ui-primitives/src/LinkIcon.tsx other"
+      "provenance": "exact oracle inline artwork asset"
     },
     {
       "file": "guide-files-regular.svg",
@@ -2195,7 +2069,7 @@
       "size": 36,
       "aspect": null,
       "sha256": "95aae2dc6b47698a892ab551d97352a0316a9fb2e7cdb009d6380690404372db",
-      "provenance": "packages/client/ui-primitives/src/guide-artwork.tsx GuideArtworkFiles"
+      "provenance": "exact oracle inline artwork asset"
     },
     {
       "file": "guide-files-medium.svg",
@@ -2204,7 +2078,7 @@
       "size": 36,
       "aspect": null,
       "sha256": "95aae2dc6b47698a892ab551d97352a0316a9fb2e7cdb009d6380690404372db",
-      "provenance": "packages/client/ui-primitives/src/guide-artwork.tsx GuideArtworkFiles"
+      "provenance": "exact oracle inline artwork asset"
     },
     {
       "file": "guide-terminal-regular.svg",
@@ -2213,7 +2087,7 @@
       "size": 36,
       "aspect": null,
       "sha256": "e21af83999d217fa92ad0243d3d49b7f156be7d63b6e48ca98a290ec1dcf232f",
-      "provenance": "packages/client/ui-primitives/src/plugin-artwork.tsx PluginArtworkTerminal"
+      "provenance": "exact oracle inline artwork asset"
     },
     {
       "file": "guide-terminal-medium.svg",
@@ -2222,7 +2096,7 @@
       "size": 36,
       "aspect": null,
       "sha256": "e21af83999d217fa92ad0243d3d49b7f156be7d63b6e48ca98a290ec1dcf232f",
-      "provenance": "packages/client/ui-primitives/src/plugin-artwork.tsx PluginArtworkTerminal"
+      "provenance": "exact oracle inline artwork asset"
     },
     {
       "file": "guide-browser-regular.svg",
@@ -2231,7 +2105,7 @@
       "size": 36,
       "aspect": null,
       "sha256": "bbd02eeedada2f46b159f28a8336997ecf49ac5b346d4c44614207b7b4484fba",
-      "provenance": "packages/client/ui-primitives/src/guide-artwork.tsx GuideArtworkBrowser"
+      "provenance": "exact oracle inline artwork asset"
     },
     {
       "file": "guide-browser-medium.svg",
@@ -2240,7 +2114,133 @@
       "size": 36,
       "aspect": null,
       "sha256": "bbd02eeedada2f46b159f28a8336997ecf49ac5b346d4c44614207b7b4484fba",
-      "provenance": "packages/client/ui-primitives/src/guide-artwork.tsx GuideArtworkBrowser"
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "permission-read-only-regular.svg",
+      "glyph": "permission-read-only",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "a573dc8fbca02484061480479423c5abd8a9be5bb7445cf6184d0a98f53373b9",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "permission-read-only-medium.svg",
+      "glyph": "permission-read-only",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "a3181b4f33a9f488c9bbd2f2e5be93c6070777ae11f50ad0dfa12b6c10682325",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "permission-workspace-write-regular.svg",
+      "glyph": "permission-workspace-write",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "33bacd9d6bb6a6de3f4a0c845c1a83ef369c01623c58a9bb4a047808873db9e7",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "permission-workspace-write-medium.svg",
+      "glyph": "permission-workspace-write",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "cd52dd483fc2a4b05b5d3151fd8ffbced4a82ea639df02d719750aac64db6b86",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "permission-full-access-regular.svg",
+      "glyph": "permission-full-access",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "795f4c0cf804f9152cacf354489412d5ffb810946360df9f9a527fc31aa9b263",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "permission-full-access-medium.svg",
+      "glyph": "permission-full-access",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "fb906edf437fda3c74ebc18259e2a0316bf7df0f48b7fa77d4af72e9d9c2f01a",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "permission-auto-review-regular.svg",
+      "glyph": "permission-auto-review",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "59266d791ab172e984bf60a39a4560bc69ab3097a71a9286bcc1c3328b422385",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "permission-auto-review-medium.svg",
+      "glyph": "permission-auto-review",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "be07f9b476832aa0e51c4cc05a49577031137e25581369f7d042c5d427f8b3fb",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "link-image-regular.svg",
+      "glyph": "link-image",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "32f8288572f93e588544a6db38ccbf30f15881240341f59c35633d0f7941c7e2",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "link-image-medium.svg",
+      "glyph": "link-image",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "2952adff572088729d125786c9d1feba92e0f028e54169f9f572e4901220c578",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "link-document-regular.svg",
+      "glyph": "link-document",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "ac8eb47744ab85be2a24ec3c0c4a09f7d04dbcd71f717dde44b82425f8c75c7d",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "link-document-medium.svg",
+      "glyph": "link-document",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "55a972ba2d0ee96d010baa66bebc0342d10089736c1ab80dc7ee9deaf0f3b7c5",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "link-other-regular.svg",
+      "glyph": "link-other",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "a0b57e38145554b8f2a515e44bb09a93217272eac4549b27e785ecebbf22c16d",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "link-other-medium.svg",
+      "glyph": "link-other",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "7a30d20a02b75c8959f9dc755745e626133bcddf6447c3cc74c2cb00652b6f6b",
+      "provenance": "exact oracle inline artwork asset"
     }
   ]
 }
