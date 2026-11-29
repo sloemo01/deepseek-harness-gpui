@@ -150,10 +150,13 @@ impl BrowserTerminal {
         let done_state = Arc::clone(&terminal.state);
         dsh_prelude::tokio::spawn(async move {
             let result = done_handle.wait_done().await;
+            // Only successful provider completion is the oracle's early-exit
+            // latch; an outcome failure publishes `failed` and must not
+            // reclassify unrelated in-flight operation failures as not-running.
             done_state
                 .lock()
                 .expect("browser terminal state poisoned")
-                .exited = true;
+                .exited = result.is_ok();
             let _ = outcome_sender.send(Some(result));
         });
 
@@ -314,8 +317,15 @@ impl BrowserTerminal {
                         });
                     }
                     Err(InputFailure::Failed(message)) => {
-                        follower.fail(TerminalFollowerError(message));
-                        break;
+                        if terminal.exited() {
+                            follower.push(TerminalFrame::Ack {
+                                sequence,
+                                refusal: Some(TerminalControlRefusal::NotRunning),
+                            });
+                        } else {
+                            follower.fail(TerminalFollowerError(message));
+                            break;
+                        }
                     }
                     Err(InputFailure::Cancelled(_)) => break,
                 }
@@ -404,6 +414,13 @@ impl BrowserTerminal {
     fn writable(&self, follower_id: u64) -> bool {
         let state = self.state.lock().expect("browser terminal state poisoned");
         writable_locked(&state, follower_id)
+    }
+
+    fn exited(&self) -> bool {
+        self.state
+            .lock()
+            .expect("browser terminal state poisoned")
+            .exited
     }
 
     fn broadcast_state(&self) {
@@ -926,6 +943,7 @@ mod tests {
     use crate::units::u004b::types::TerminalShell;
     use dsh_prelude::tokio::sync::{Mutex as TokioMutex, mpsc, watch};
     use std::sync::atomic::AtomicBool;
+    use dsh_prelude::tokio::time::timeout;
     use std::time::Duration;
 
     struct ScriptedProcess {
@@ -1024,6 +1042,78 @@ mod tests {
         }
     }
 
+    struct ControlledProcess {
+        output: tokio::sync::Mutex<mpsc::Receiver<Vec<u8>>>,
+        outcome: watch::Receiver<Option<Result<SubprocessOutcome, String>>>,
+        resize_entered: Notify,
+        resize_release: Notify,
+        block_resize: bool,
+        resizes: Mutex<Vec<(usize, usize)>>,
+    }
+
+    #[dsh_prelude::async_trait]
+    impl BrowserTerminalProcess for ControlledProcess {
+        fn pid(&self) -> u32 {
+            4242
+        }
+
+        async fn read_output(&self) -> Result<Option<Vec<u8>>, String> {
+            Ok(self.output.lock().await.recv().await)
+        }
+
+        async fn wait_done(&self) -> Result<SubprocessOutcome, String> {
+            let mut outcome = self.outcome.clone();
+            loop {
+                if let Some(result) = outcome.borrow().clone() {
+                    return result;
+                }
+                outcome
+                    .changed()
+                    .await
+                    .map_err(|_| "controlled outcome sender dropped".to_owned())?;
+            }
+        }
+
+        async fn write(&self, _data: &str) -> Result<(), String> {
+            Ok(())
+        }
+
+        async fn resize(&self, cols: usize, rows: usize) -> Result<(), String> {
+            self.resizes
+                .lock()
+                .expect("controlled resize log poisoned")
+                .push((cols, rows));
+            if self.block_resize {
+                self.resize_entered.notify_one();
+                self.resize_release.notified().await;
+                return Err("terminal process has exited".into());
+            }
+            Ok(())
+        }
+
+        async fn inspect_activity(&self) -> Result<SubprocessTerminalActivity, String> {
+            Ok(SubprocessTerminalActivity {
+                state: SubprocessTerminalActivityState::Unknown,
+                revision: 0,
+            })
+        }
+
+        async fn inspect_foreground(&self) -> Result<Option<SubprocessTerminalForeground>, String> {
+            Ok(None)
+        }
+
+        async fn signal_foreground(
+            &self,
+            _signal: SubprocessTerminalSignal,
+        ) -> Result<u32, String> {
+            Ok(4242)
+        }
+
+        async fn terminate(&self) -> Result<(), String> {
+            Ok(())
+        }
+    }
+
     fn info() -> WebTerminalInfo {
         WebTerminalInfo {
             id: "terminal-test".into(),
@@ -1051,6 +1141,53 @@ mod tests {
             max_cols: 200,
             max_rows: 100,
         }
+    }
+
+    fn controlled(
+        block_resize: bool,
+    ) -> (
+        Arc<ControlledProcess>,
+        mpsc::Sender<Vec<u8>>,
+        watch::Sender<Option<Result<SubprocessOutcome, String>>>,
+    ) {
+        let (output_sender, output_receiver) = mpsc::channel(8);
+        let (outcome_sender, outcome) = watch::channel(None);
+        (
+            Arc::new(ControlledProcess {
+                output: tokio::sync::Mutex::new(output_receiver),
+                outcome,
+                resize_entered: Notify::new(),
+                resize_release: Notify::new(),
+                block_resize,
+                resizes: Mutex::new(Vec::new()),
+            }),
+            output_sender,
+            outcome_sender,
+        )
+    }
+
+    async fn attach(
+        terminal: &Arc<BrowserTerminal>,
+    ) -> (mpsc::Sender<TerminalInput>, TerminalAttachment) {
+        let (input_sender, input) = mpsc::channel(16);
+        let attachment = terminal
+            .attach(
+                input,
+                TerminalInputLimits {
+                    max_input_bytes: 1000,
+                    max_cols: 200,
+                    max_rows: 100,
+                },
+                CancelToken::new(),
+                None,
+            )
+            .await
+            .expect("attach controlled terminal");
+        assert!(matches!(
+            attachment.next().await.expect("baseline frame"),
+            Some(TerminalFrame::Snapshot { .. })
+        ));
+        (input_sender, attachment)
     }
 
     fn styled_text(screen: &super::super::types::TerminalStyledScreen) -> String {
@@ -1164,5 +1301,174 @@ mod tests {
         );
         second.detach().await;
         terminal.close().await.expect("close terminal");
+        #[tokio::test]
+    async fn in_flight_resize_rejected_during_exit_is_acknowledged_and_output_drains() {
+        let (process, output, outcome) = controlled(true);
+        let terminal = BrowserTerminal::start(process.clone(), info(), 100, 100_000, None);
+        let (input, attachment) = attach(&terminal).await;
+        input
+            .send(TerminalInput::Resize {
+                sequence: 1,
+                cols: 90,
+                rows: 25,
+            })
+            .await
+            .expect("queue resize");
+        timeout(Duration::from_secs(1), process.resize_entered.notified())
+            .await
+            .expect("resize entered");
+
+        outcome
+            .send(Some(Ok(SubprocessOutcome {
+                exit_code: Some(7),
+                signal: None,
+            })))
+            .expect("publish outcome");
+        timeout(Duration::from_secs(1), async {
+            while !terminal.exited() {
+                dsh_prelude::tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("terminal observed outcome");
+        output
+            .send(b"FINAL OUTPUT".to_vec())
+            .await
+            .expect("queue final output");
+        drop(output);
+        process.resize_release.notify_one();
+
+        let mut frames = Vec::new();
+        for _ in 0..6 {
+            frames.push(
+                timeout(Duration::from_secs(1), attachment.next())
+                    .await
+                    .expect("frame timed out")
+                    .expect("attachment failed")
+                    .expect("attachment ended early"),
+            );
+            let acknowledged = frames.iter().any(|frame| {
+                matches!(
+                    frame,
+                    TerminalFrame::Ack {
+                        sequence: 1,
+                        refusal: Some(TerminalControlRefusal::NotRunning),
+                    }
+                )
+            });
+            let output_drained = frames.iter().any(|frame| {
+                matches!(
+                    frame,
+                    TerminalFrame::Output { data, .. } if data == "FINAL OUTPUT"
+                )
+            });
+            let exit_published = frames.iter().any(|frame| {
+                matches!(
+                    frame,
+                    TerminalFrame::State { info, writable: false }
+                        if info.state == TerminalProcessState::Exited && info.exit_code == Some(7)
+                )
+            });
+            if acknowledged && output_drained && exit_published {
+                break;
+            }
+        }
+        assert!(frames.iter().any(|frame| matches!(
+            frame,
+            TerminalFrame::Ack {
+                sequence: 1,
+                refusal: Some(TerminalControlRefusal::NotRunning),
+            }
+        )));
+        assert!(frames.iter().any(|frame| matches!(
+            frame,
+            TerminalFrame::Output { data, .. } if data == "FINAL OUTPUT"
+        )));
+        assert!(frames.iter().any(|frame| matches!(
+            frame,
+            TerminalFrame::State { info, writable: false }
+                if info.state == TerminalProcessState::Exited && info.exit_code == Some(7)
+        )));
+        terminal.close().await.expect("close controlled terminal");
+    }
+
+    #[tokio::test]
+    async fn rapid_resizes_reach_the_provider_in_input_order() {
+        let (process, output, outcome) = controlled(false);
+        let terminal = BrowserTerminal::start(process.clone(), info(), 100, 100_000, None);
+        let (input, attachment) = attach(&terminal).await;
+        let dimensions = (0..8)
+            .map(|index| (90 + index, 25 + usize::from(index % 2)))
+            .collect::<Vec<_>>();
+        for (index, (cols, rows)) in dimensions.iter().copied().enumerate() {
+            input
+                .send(TerminalInput::Resize {
+                    sequence: index as u64 + 1,
+                    cols,
+                    rows,
+                })
+                .await
+                .expect("queue rapid resize");
+        }
+
+        let mut acknowledgements = Vec::new();
+        for _ in 0..32 {
+            match timeout(Duration::from_secs(1), attachment.next())
+                .await
+                .expect("frame timed out")
+                .expect("attachment failed")
+                .expect("attachment ended early")
+            {
+                TerminalFrame::Ack { sequence, refusal } => {
+                    assert_eq!(refusal, None);
+                    acknowledgements.push(sequence);
+                    if acknowledgements.len() == dimensions.len() {
+                        break;
+                    }
+                }
+                TerminalFrame::State { .. } => {}
+                other => panic!("unexpected frame during rapid resize: {other:?}"),
+            }
+        }
+        assert_eq!(
+            acknowledgements,
+            (1..=dimensions.len() as u64).collect::<Vec<_>>()
+        );
+        assert_eq!(
+            *process
+                .resizes
+                .lock()
+                .expect("controlled resize log poisoned"),
+            dimensions
+        );
+        assert_eq!(terminal.info().cols, 97);
+        assert_eq!(terminal.info().rows, 26);
+
+        outcome
+            .send(Some(Ok(SubprocessOutcome {
+                exit_code: Some(0),
+                signal: None,
+            })))
+            .expect("publish outcome");
+        drop(output);
+        terminal.close().await.expect("close controlled terminal");
+    }
+
+    #[test]
+    fn resize_input_wire_shape_is_oracle_exact() {
+        assert_eq!(
+            dsh_prelude::serde_json::to_value(TerminalInput::Resize {
+                sequence: 2,
+                cols: 100,
+                rows: 30,
+            })
+            .expect("encode resize"),
+            dsh_prelude::serde_json::json!({
+                "type": "resize",
+                "sequence": 2,
+                "cols": 100,
+                "rows": 30,
+            })
+        );
     }
 }

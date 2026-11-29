@@ -499,6 +499,9 @@ impl BrowserTerminalProcess for PortablePtyProcess {
     }
 
     async fn write(&self, data: &str) -> Result<(), String> {
+        if self.outcome.borrow().is_some() {
+            return Err("terminal process has exited".into());
+        }
         if let Some(activity) = self
             .shell_activity
             .lock()
@@ -515,6 +518,9 @@ impl BrowserTerminalProcess for PortablePtyProcess {
     }
 
     async fn resize(&self, cols: usize, rows: usize) -> Result<(), String> {
+        if self.outcome.borrow().is_some() {
+            return Err("terminal process has exited".into());
+        }
         self.master
             .lock()
             .expect("terminal master poisoned")
@@ -824,6 +830,89 @@ mod tests {
             "explicit terminal env survives while ambient credentials and DSH state scrub"
         );
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[cfg(unix)]
+    async fn read_terminal_until(
+        process: &PortablePtyProcess,
+        needle: &str,
+    ) -> Result<String, String> {
+        tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            let mut text = String::new();
+            loop {
+                if text.contains(needle) {
+                    return Ok(text);
+                }
+                match process.read_output().await {
+                    Ok(Some(bytes)) => text.push_str(&String::from_utf8_lossy(&bytes)),
+                    Ok(None) => return Err(format!("terminal ended before {needle:?}: {text}")),
+                    Err(error) => return Err(error),
+                }
+            }
+        })
+        .await
+        .map_err(|_| format!("timed out waiting for {needle:?}"))?
+    }
+
+    /// Live POSIX PTY proof for the two resize edges the unit harness cannot
+    /// observe through mocks: initial winsize is present before exec, and
+    /// TIOCSWINSZ reaches the foreground process group as SIGWINCH. POSIX may
+    /// coalesce rapid same-numbered signals, so the test requires signal
+    /// evidence plus the final winsize rather than a one-to-one signal count.
+    #[cfg(unix)]
+    #[tokio::test]
+    #[ignore = "spawns a real local PTY; run explicitly during host validation"]
+    async fn posix_resize_reaches_foreground_application_as_sigwinch() {
+        let script = "printf 'INITIAL %s\\n' \"$(stty size)\"; trap 'printf \"WINCH %s\\n\" \"$(stty size)\"' WINCH; printf 'READY\\n'; while IFS= read -r line; do case \"$line\" in report*) printf 'SIZE %s\\n' \"$(stty size)\";; quit*) exit 0;; esac; done";
+        let process = PortablePtyProcess::spawn(TerminalSpawnSpec {
+            argv: vec!["/bin/bash".into(), "-c".into(), script.into()],
+            cwd: std::env::temp_dir().display().to_string(),
+            rows: 31,
+            cols: 97,
+            terminal_type: "dumb".into(),
+            env: Default::default(),
+            shell_activity: false,
+            grace_ms: 200,
+        })
+        .expect("spawn live bash PTY");
+
+        let initial = read_terminal_until(&process, "READY")
+            .await
+            .expect("shell readiness");
+        assert!(
+            initial.contains("INITIAL 31 97"),
+            "initial spawn winsize missing from {initial:?}"
+        );
+
+        for (cols, rows) in [(99, 33), (101, 35), (111, 41)] {
+            process.resize(cols, rows).await.expect("resize live PTY");
+        }
+        process.write("report\n").await.expect("request final size");
+        let resized = read_terminal_until(&process, "SIZE 41 111")
+            .await
+            .expect("final winsize report");
+        assert!(
+            resized.contains("WINCH"),
+            "resize did not deliver SIGWINCH evidence: {resized:?}"
+        );
+
+        process.write("quit\n").await.expect("quit live shell");
+        let drained = tokio::time::timeout(std::time::Duration::from_secs(2), async {
+            loop {
+                match process.read_output().await {
+                    Ok(Some(_)) => {}
+                    Ok(None) => break,
+                    Err(error) => panic!("live PTY output failed: {error}"),
+                }
+            }
+        })
+        .await;
+        assert!(drained.is_ok(), "live shell did not drain and exit");
+        let outcome = tokio::time::timeout(std::time::Duration::from_secs(2), process.wait_done())
+            .await
+            .expect("live shell outcome timed out")
+            .expect("live shell outcome failed");
+        assert_eq!(outcome.exit_code, Some(0));
     }
 
     #[tokio::test]
