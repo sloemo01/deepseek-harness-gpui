@@ -300,6 +300,9 @@ fn list_icon(size: u32) -> impl IntoView {
 fn chevron_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="1 1 14 14" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M4 6L7.29289 9.29289C7.68342 9.68342 8.31658 9.68342 8.70711 9.29289L12 6" stroke="currentColor"></path></svg> }
 }
+fn selector_chevron_icon(size: u32) -> impl IntoView {
+    view! { <svg class="st-selectorChevron" width=size height=size viewBox="1 1 14 14" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M4 6L7.29289 9.29289C7.68342 9.68342 8.31658 9.68342 8.70711 9.29289L12 6" stroke="currentColor"></path></svg> }
+}
 fn settings_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><circle cx="8" cy="8" r="2.1"/><path d="M8 1.8v1.7M8 12.5v1.7M1.8 8h1.7M12.5 8h1.7M3.6 3.6l1.2 1.2M11.2 11.2l1.2 1.2M12.4 3.6l-1.2 1.2M4.8 11.2l-1.2 1.2"/></svg> }
 }
@@ -10454,11 +10457,11 @@ fn GeneralSelectSettingRow(state: ShellState, kind: GeneralSettingKind) -> impl 
                 <button type="button" class="st-selector" aria-label=move || settings_copy(&state.locale.get(), namespace, title_key) aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some(menu)).to_string() disabled=move || {
                     settings_field_disabled(state, &pending_key)
                 } on:click=move |_| open_menu(state, menu)>
-                    <span class="st-selectorLabel">{move || {
+                    {move || {
                         let value = general_setting_value(state, kind);
                         general_option_label(kind, &value, &state.locale.get())
-                    }}</span>
-                    <span class="st-selectorChevron">{chevron_icon(14)}</span>
+                    }}
+                    {selector_chevron_icon(14)}
                 </button>
                 <Show when=move || state.active_menu.get() == Some(menu)>
                     <Portal>
@@ -10683,8 +10686,8 @@ fn PermissionSettingsRow(state: ShellState) -> impl IntoView {
             </div>
             <span class="st-menuAnchor" data-menu-root data-menu-anchor-for="settings-permission">
                 <button type="button" class="st-selector" aria-label=move || settings_copy(&state.locale.get(), "settings.permission", "title") aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("settings-permission")).to_string() disabled=move || settings_field_disabled(state, "permission.defaultPreset") on:click=move |_| open_menu(state, "settings-permission")>
-                    <span class="st-selectorLabel">{move || permission_label(&state.current_permission.get(), &state.locale.get())}</span>
-                    <span class="st-selectorChevron">{chevron_icon(14)}</span>
+                    {move || permission_label(&state.current_permission.get(), &state.locale.get())}
+                    {selector_chevron_icon(14)}
                 </button>
                 <Show when=move || state.active_menu.get() == Some("settings-permission")>
                     <Portal><div class="st-menu" data-menu="settings-permission" role="menu" on:keydown=menu_keydown>
@@ -10718,8 +10721,8 @@ fn developer_tools_enabled(state: ShellState) -> bool {
 #[component]
 fn DeveloperToolsSettingsRow(state: ShellState) -> impl IntoView {
     view! {
-        <div class="st-prefRow" data-settings-field="ui-settings.enabled">
-            <div class="st-prefText"><div class="st-prefTitle">{move || settings_copy(&state.locale.get(),"settings","developerTools.title")}</div><div class="st-prefDescription">{move || settings_copy(&state.locale.get(),"settings","developerTools.description")}</div></div>
+        <div class="st-devRow" data-settings-field="ui-settings.enabled">
+            <div class="st-devRowText"><div class="st-devRowTitle">{move || settings_copy(&state.locale.get(),"settings","developerTools.title")}</div><div class="st-devRowDescription">{move || settings_copy(&state.locale.get(),"settings","developerTools.description")}</div></div>
             <button type="button" class=move || if developer_tools_enabled(state) { "st-switch st-switchOn" } else { "st-switch" } role="switch" aria-checked=move || developer_tools_enabled(state).to_string() aria-label=move || settings_copy(&state.locale.get(),"settings","developerTools.title") disabled=move || settings_field_disabled(state, "ui-settings.enabled") on:click=move |_| {
                 let enabled = !developer_tools_enabled(state);
                 let controller = state.settings_controller.get_value();
@@ -13401,7 +13404,7 @@ fn plugin_market_discover(state: ShellState) -> impl IntoView {
                             market_run_search(state).await;
                         });
                     }/>
-                <button type="button" class="st-outlineButton pg-toolbarButton" disabled=move || state.market_loading.get() on:click=move |_| spawn_market_reload(state)>{refresh_icon(13)}<span>{move || settings_copy(&locale.get(), "pluginMarket", "refresh")}</span></button>
+                <button type="button" class="st-outlineButton pg-toolbarButton" disabled=move || state.market_loading.get() on:click=move |_| spawn_market_reload(state)><span class="pg-toolbarIcon">{refresh_icon(13)}</span><span>{move || settings_copy(&locale.get(), "pluginMarket", "refresh")}</span></button>
             </div>
             })}
             {move || {
@@ -13447,12 +13450,12 @@ fn PluginManagerPage(state: ShellState) -> impl IntoView {
                 <header class="pg-pageHead" data-window-drag hidden=move || state.plugins_more_open.get()>
                     <div class="pg-pageHeading">
                         <h1 class="pg-pageTitle">{move || settings_copy(&locale.get(), "pluginManager", "title")}</h1>
-                        <p class="pg-pageIntro">{move || settings_copy(&locale.get(), "pluginManager", "intro")}</p>
+                        <div class="pg-pageIntro"><span>{move || settings_copy(&locale.get(), "pluginManager", "intro")}</span><button type="button" class="pg-infoButton" aria-label=move || settings_copy(&locale.get(), "pluginManager", "infoLabel")>{info_context_icon(11)}</button></div>
                     </div>
                     <div class="pg-toolbar" hidden=move || state.plugins_tab.get() != "installed">
-                        <button type="button" class="st-outlineButton pg-toolbarButton" disabled=move || state.plugins_loading.get() on:click=refresh>{refresh_icon(13)}<span>{move || settings_copy(&locale.get(), "pluginManager", "refresh")}</span></button>
+                        <button type="button" class="st-outlineButton pg-toolbarButton" disabled=move || state.plugins_loading.get() on:click=refresh><span class="pg-toolbarIcon">{refresh_icon(13)}</span><span>{move || settings_copy(&locale.get(), "pluginManager", "refresh")}</span></button>
                         <span class="pg-addGroup" role="group" aria-label=move || settings_copy(&locale.get(), "pluginManager", "addPlugin")>
-                            <button type="button" class="st-primaryButton pg-toolbarButton pg-addPrimary" disabled=move || state.plugins_loading.get() aria-label=move || settings_copy(&locale.get(), "pluginManager", "addPlugin") on:click=move |_| { state.plugins_add_menu_open.set(false); state.plugins_install_spec.set(String::new()); state.plugins_install_open.set(true); }>{plus_icon(13)}<span>{move || settings_copy(&locale.get(), "pluginManager", "addPlugin")}</span></button>
+                            <button type="button" class="st-primaryButton pg-toolbarButton pg-addPrimary" disabled=move || state.plugins_loading.get() aria-label=move || settings_copy(&locale.get(), "pluginManager", "addPlugin") on:click=move |_| { state.plugins_add_menu_open.set(false); state.plugins_install_spec.set(String::new()); state.plugins_install_open.set(true); }><span class="pg-toolbarIcon">{plus_icon(13)}</span><span>{move || settings_copy(&locale.get(), "pluginManager", "addPlugin")}</span></button>
                             <button type="button" class="st-primaryButton pg-addMore" disabled=move || state.plugins_loading.get() aria-label=move || settings_copy(&locale.get(), "pluginManager", "chooseAddMethod") aria-haspopup="menu" aria-expanded=move || state.plugins_add_menu_open.get().to_string() on:click=move |_| state.plugins_add_menu_open.update(|open| *open = !*open)>{chevron_down_icon(12)}</button>
                             {move || state.plugins_add_menu_open.get().then(|| view! {
                                 <div class="pg-addMenu" role="menu">

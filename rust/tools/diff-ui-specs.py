@@ -83,21 +83,32 @@ def main():
             report_path = args[i + 1]
     oracle = load(oracle_path)
     clone = load(clone_path)
+    # identity key: normalized text. Duplicate texts (sidebar session titles,
+    # nav labels repeated in page headings) resolve to the positionally nearest
+    # oracle row so cross-context collisions do not fabricate geometry deltas.
     oracle_texts = {}
     for row in oracle["elements"]:
         t = norm(row.get("text"))
         if t:
-            oracle_texts.setdefault(t, row)
+            oracle_texts.setdefault(t, []).append(row)
     matched, missing, diffs = 0, 0, []
     for row in clone["elements"]:
         t = norm(row.get("text"))
         if not t:
             continue
-        oracle_row = oracle_texts.get(t)
-        if not oracle_row:
+        candidates = oracle_texts.get(t)
+        if not candidates:
             missing += 1
             diffs.append({"text": t, "issue": "missing-in-oracle-or-unmatched", "clone_rect": row["rect"]})
             continue
+        if len(candidates) == 1:
+            oracle_row = candidates[0]
+        else:
+            cx, cy = row["rect"]["x"], row["rect"]["y"]
+            oracle_row = min(
+                candidates,
+                key=lambda r: abs(r["rect"]["x"] - cx) + abs(r["rect"]["y"] - cy),
+            )
         matched += 1
         for prop, ov, cv, mag in compare_rows(oracle_row, row, tol):
             diffs.append({"text": t, "prop": prop, "oracle": ov, "clone": cv, "delta": mag})
