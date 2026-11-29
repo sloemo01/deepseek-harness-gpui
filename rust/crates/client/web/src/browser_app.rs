@@ -126,6 +126,10 @@ fn apps_add_icon(size: u32) -> impl IntoView {
 fn agent_preset_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path d="M6.51867 12.3282C7.29816 12.6011 8.16475 12.6514 9.02269 12.4216C9.57879 12.2726 10.0784 12.0185 10.5087 11.6888C10.7819 12.0555 11.1606 12.3304 11.5913 12.4805C10.9688 13.029 10.2149 13.4478 9.35911 13.6771C8.13946 14.0038 6.90632 13.8971 5.82126 13.4533C6.15821 13.1562 6.4021 12.7652 6.51867 12.3282ZM9.17629 2.89409C11.1101 3.34433 12.739 4.81872 13.2889 6.87043C13.4219 7.3665 13.4811 7.8649 13.4774 8.35466C13.0924 8.13213 12.6422 8.01837 12.1741 8.05276L12.1711 8.05257C12.1539 7.77199 12.109 7.48889 12.0334 7.20684C11.6363 5.72533 10.5048 4.6372 9.13549 4.22844C9.25559 3.87667 9.29214 3.49087 9.22309 3.09892C9.2108 3.02922 9.19451 2.96108 9.17629 2.89409ZM4.7311 3.89107L4.78302 4.11879C4.87648 4.4488 5.04146 4.74263 5.25579 4.98896C3.98078 6.01355 3.35848 7.72904 3.8089 9.41059C3.81828 9.44559 3.82866 9.48025 3.83885 9.51479C3.38217 9.61268 2.98548 9.84137 2.68107 10.1556C2.63414 10.022 2.5897 9.88632 2.55244 9.74726C1.93301 7.43489 2.86717 5.07173 4.71504 3.76697L4.7311 3.89107Z" fill="currentColor"></path><path vector-effect="non-scaling-stroke" d="M7.99136 5.28105C8.87501 5.28105 9.59136 4.56471 9.59136 3.68105C9.59136 2.7974 8.87501 2.08105 7.99136 2.08105C7.1077 2.08105 6.39136 2.7974 6.39136 3.68105C6.39136 4.56471 7.1077 5.28105 7.99136 5.28105Z" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M3.94009 12.9417C4.82374 12.9417 5.54009 12.2254 5.54009 11.3417C5.54009 10.458 4.82374 9.7417 3.94009 9.7417C3.05643 9.7417 2.34009 10.458 2.34009 11.3417C2.34009 12.2254 3.05643 12.9417 3.94009 12.9417Z" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M12.0851 12.9417C12.9688 12.9417 13.6851 12.2254 13.6851 11.3417C13.6851 10.458 12.9688 9.7417 12.0851 9.7417C11.2015 9.7417 10.4851 10.458 10.4851 11.3417C10.4851 12.2254 11.2015 12.9417 12.0851 12.9417Z" stroke="currentColor"></path></svg> }
 }
+fn finder_app_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 14 14" fill="none" aria-hidden="true"><rect x="0.5" y="0.5" width="13" height="13" rx="3" fill="#2f7df6"></rect><path d="M7 1.7v10.6" stroke="#76b7ff" stroke-width="1.1"></path><path d="M4.35 4.1c.68 0 1.02.34 1.02 1.02 0 .68-.34 1.02-1.02 1.02S3.33 5.8 3.33 5.12c0-.68.34-1.02 1.02-1.02Zm5.3 0c.68 0 1.02.34 1.02 1.02 0 .68-.34 1.02-1.02 1.02s-1.02-.34-1.02-1.02c0-.68.34-1.02 1.02-1.02Z" fill="white"></path><path d="M4.1 8.9c1.02 1.02 2.24 1.02 3.68 0M9.9 8.9c-1.02 1.02-2.24 1.02-3.68 0" stroke="white" stroke-width=".9" stroke-linecap="round"></path></svg> }
+}
+
 fn workspace_write_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1.3" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M14 6.68994V4L9.40444 2.14859C8.49914 1.80919 7.50155 1.80917 6.59624 2.14853L2 4V7.11961C2 11.6089 5.44423 13.5975 8.00035 14.5779C8.404 14.4231 8.8303 14.2432 9.264 14.035" stroke="currentColor" stroke-linejoin="round"></path><path vector-effect="non-scaling-stroke" d="M5.5 6.5H10.5M5.5 10H8.5" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M10.37865 13.47795L14.23015 8.23882M12.5 13H15.5" stroke="currentColor"></path></svg> }
 }
@@ -8999,7 +9003,7 @@ fn SettingsConnectionIndicator(state: ShellState) -> impl IntoView {
 }
 
 fn warning_icon(size: u32) -> impl IntoView {
-    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M8 1.7 14.5 13.7H1.5L8 1.7Z" stroke="currentColor" stroke-linejoin="round"></path><path d="M8 6V9.6" stroke="currentColor" stroke-linecap="round"></path><circle cx="8" cy="11.7" r="0.65" fill="currentColor"></circle></svg> }
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M8 14.5C11.5899 14.5 14.5 11.5899 14.5 8C14.5 4.41015 11.5899 1.5 8 1.5C4.41015 1.5 1.5 4.41015 1.5 8C1.5 11.5899 4.41015 14.5 8 14.5Z" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M8 4.29199V9.79199" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M8 10.708V11.708" stroke="currentColor"></path></svg> }
 }
 fn settings_section_key(section: SettingsSectionId) -> &'static str {
     match section {
@@ -14044,7 +14048,12 @@ fn RightbarFiles(state: ShellState, tab_id: String) -> impl IntoView {
               <button type="button" class="rs-iconButton" aria-label=copy_value(&locale.get(), "sidebarFiles:search.placeholder") aria-expanded=search_bar_open.to_string() data-files-search-toggle on:click=move |_| update_rightbar_tab(state, &active_rightbar_tab_id(state), |tab| {
                 if let Some(files) = &mut tab.files { files.search_bar_open = !files.search_bar_open; }
               })>{search_icon(15)}</button>
-              <div class="rs-filesExternalActions" aria-hidden="true"></div>
+              <div class="rs-filesExternalActions">
+                <span class="oia-menuAnchor"><span class="oia-split" data-open-target="directory" data-size="compact">
+                  <button type="button" class="oia-main" aria-label=copy_format(&locale.get(), "open-in-app:open.title", &[("app", copy_value(&locale.get(), "open-in-app:app.finder"))]) title=copy_format(&locale.get(), "open-in-app:open.title", &[("app", copy_value(&locale.get(), "open-in-app:app.finder"))])>{finder_app_icon(13)}</button>
+                  <button type="button" class="oia-chevron" aria-label=copy_value(&locale.get(), "open-in-app:path.more") aria-haspopup="menu" aria-expanded="false">{chevron_icon(10)}</button>
+                </span></span>
+              </div>
             </div>
             <div class="rs-filesContent" data-files-navigator-row>
               <aside class="rs-filesNavigator" aria-label=copy_value(&locale.get(), "sidebarFiles:type.label")>
@@ -15167,7 +15176,27 @@ fn ConversationHeader(state: ShellState) -> impl IntoView {
                       }).chain(std::iter::once(view! { <span class="cr-crumb cr-crumbCurrent" data-conversation-title="">{current_title}</span> }.into_any())).collect_view().into_any()
                     }}
                   </nav>
-                  <div class="cr-headerActions" data-conversation-header-actions=""></div>
+                  <div class="cr-headerActions" data-conversation-header-actions="">
+                    {move || {
+                      let preset = state.selected_preset.get();
+                      let locale_now = locale.get();
+                      let (name, description) = state.presets.get().into_iter().find(|row| row.id == preset)
+                        .map(|row| (
+                          preset_name_copy(&row.id, &row.label, &locale_now),
+                          preset_description_copy(&row.id, row.description.clone(), &locale_now),
+                        ))
+                        .unwrap_or_else(|| (
+                          copy_value(&locale_now, "settings.agentPreset:presetStandardName"),
+                          copy_value(&locale_now, "settings.agentPreset:presetStandardDescription"),
+                        ));
+                      view! {
+                        <span class="cr-presetLabel" data-agent-preset-label title=description>
+                          <span class="cr-presetIcon" aria-hidden="true">{agent_preset_icon(14)}</span>
+                          <span class="cr-presetText">{name}</span>
+                        </span>
+                      }
+                    }}
+                  </div>
                 </div>
               })}
               {move || (!current_session_is_blank(state)).then(|| view! {

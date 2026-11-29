@@ -4521,6 +4521,18 @@
       "de": "Kopieren fehlgeschlagen. Prüfen Sie, ob der Inhalt verfügbar ist, und versuchen Sie es erneut.",
       "ru": "Не удалось скопировать. Проверьте доступность содержимого и повторите попытку.",
       "pt": "Não foi possível copiar. Verifique se o conteúdo está disponível e tente novamente."
+    },
+    "open.title": {
+      "en": "Open in {app}",
+      "zh": "用 {app} 打开"
+    },
+    "path.more": {
+      "en": "More ways to open",
+      "zh": "更多打开方式"
+    },
+    "app.finder": {
+      "en": "Finder",
+      "zh": "访达"
     }
   },
   "fileActions": {
