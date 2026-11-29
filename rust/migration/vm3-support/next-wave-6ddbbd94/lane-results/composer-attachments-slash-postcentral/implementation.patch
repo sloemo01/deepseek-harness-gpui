@@ -1,0 +1,682 @@
+commit 5e6c195a8e918900119cca235f3ea77b0507c41d
+Author:     Nehal K <sloemodzn@gmail.com>
+AuthorDate: Sat Nov 28 17:58:30 2026 -0800
+Commit:     Nehal K <sloemodzn@gmail.com>
+CommitDate: Sat Nov 28 17:58:30 2026 -0800
+
+    Fix native composer attachments and Enter arbitration
+    
+    Co-Authored-By: Devin AI <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+---
+ rust/Cargo.lock                                    |   1 +
+ rust/apps/dsh-gpui/Cargo.toml                      |   1 +
+ rust/apps/dsh-gpui/src/main.rs                     | 257 ++++++++++++++-------
+ .../ui-conversation/src/units/u119c/input_bar.rs   |  48 +++-
+ rust/crates/client/ui-goal/src/units/u141a/view.rs |   1 +
+ .../ui-primitives/src/units/u131a/inline_editor.rs |   1 +
+ .../src/units/u123b/composer_entity.rs             |   1 +
+ .../client/ui-workspace/src/units/u163b/dialogs.rs |   1 +
+ .../client/ui-workspace/src/units/u163c/rename.rs  |   1 +
+ rust/crates/ui-prelude/src/composer.rs             |   2 +-
+ rust/crates/ui-prelude/src/composer_view.rs        |  49 +++-
+ 11 files changed, 268 insertions(+), 95 deletions(-)
+
+diff --git a/rust/Cargo.lock b/rust/Cargo.lock
+index 84ab57541..d4403f7fa 100644
+--- a/rust/Cargo.lock
++++ b/rust/Cargo.lock
+@@ -4751,6 +4751,7 @@ dependencies = [
+  "dsh-client-ui-account-notifications",
+  "dsh-client-ui-action-cards",
+  "dsh-client-ui-agent-preset",
++ "dsh-client-ui-attachment",
+  "dsh-client-ui-chat",
+  "dsh-client-ui-conversation",
+  "dsh-client-ui-directory-picker-native",
+diff --git a/rust/apps/dsh-gpui/Cargo.toml b/rust/apps/dsh-gpui/Cargo.toml
+index 63a350de4..4b3afa85c 100644
+--- a/rust/apps/dsh-gpui/Cargo.toml
++++ b/rust/apps/dsh-gpui/Cargo.toml
+@@ -18,6 +18,7 @@ dsh-client-central-workflows = { path = "../../crates/client/central-workflows"
+ dsh-client-ui-workflow-run = { path = "../../crates/client/ui-workflow-run" }
+ dsh-client-ui-chat = { path = "../../crates/client/ui-chat" }
+ dsh-client-ui-conversation = { path = "../../crates/client/ui-conversation" }
++dsh-client-ui-attachment = { path = "../../crates/client/ui-attachment" }
+ dsh-client-ui-input-trigger = { path = "../../crates/client/ui-input-trigger" }
+ dsh-client-file-upload = { path = "../../crates/client/file-upload" }
+ dsh-api-remote-access = { path = "../../crates/api/remote-access" }
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+index ce086ee21..28168e79f 100644
+--- a/rust/apps/dsh-gpui/src/main.rs
++++ b/rust/apps/dsh-gpui/src/main.rs
+@@ -74,6 +74,10 @@ use dsh_client_ui_agent_preset::units::u154b::{
+     PresetFormSnapshot, SnapshotStore as AgentPresetSnapshotStore,
+     seat_store::{AgentPresetStage, SeatSession, SharedStage},
+ };
++use dsh_client_ui_attachment::units::u146a::{
++    Attachment as RailAttachment, AttachmentEvent as RailAttachmentEvent, AttachmentView,
++    Presentation as AttachmentPresentation, Upload as RailUpload,
++};
+ use dsh_client_ui_chat::browser::{
+     BrowserEvent, BrowserTranscriptAssembler, BrowserTranscriptRow, BrowserTranscriptSnapshot,
+ };
+@@ -3609,6 +3613,10 @@ struct HarnessShell {
+     composer_placeholder_mode: ComposerPlaceholderMode,
+     composer_submitting: bool,
+     composer_submit_gate: Rc<Cell<bool>>,
++    composer_focus_key: Option<String>,
++    composer_attachment_view: Entity<AttachmentView>,
++    composer_attachment_projection_key: String,
++    _composer_attachment_view_events: Subscription,
+     composer_controller: Option<ConversationController>,
+     composer_attachment_ids: Vec<String>,
+     composer_attachment_session: Option<String>,
+@@ -4027,8 +4035,6 @@ impl HarnessShell {
+                 cx,
+             )
+         });
+-        let composer_focus = composer.read(cx).editor().read(cx).focus_handle(cx);
+-        window.focus(&composer_focus);
+         let composer_events = cx.subscribe_in(
+             &composer,
+             window,
+@@ -4044,6 +4050,9 @@ impl HarnessShell {
+                         cx,
+                     );
+                 }
++                InputBarEvent::PasteFiles(files) => {
++                    this.add_composer_draft_files(files.clone(), cx);
++                }
+                 InputBarEvent::Submit { draft, mode, .. } => {
+                     let trimmed = draft.trim();
+                     if this.execute_claimed_command(trimmed.to_owned(), cx) {
+@@ -4260,6 +4269,26 @@ impl HarnessShell {
+         let central_engine = CentralConversationEngine::new(registry);
+ 
+         let entity = cx.entity();
++        let composer_attachment_view = cx.new(|cx| {
++            AttachmentView::new(
++                AttachmentPresentation::Composer,
++                cx.global::<Catalog>().locale(),
++                cx,
++            )
++        });
++        let composer_attachment_view_events = cx.subscribe(
++            &composer_attachment_view,
++            |this, _, event, cx| match event {
++                RailAttachmentEvent::Retry(id) => {
++                    let id = id.clone();
++                    this.retry_composer_upload(&id, cx);
++                }
++                RailAttachmentEvent::Remove(id) => {
++                    let id = id.clone();
++                    this.remove_composer_attachment(&id, cx);
++                }
++            },
++        );
+         let sidebar_entity = entity.clone();
+         let sidebar_dispatch: sidebar_shell::Dispatch = Rc::new(move |action, window, cx| {
+             let _ = sidebar_entity.update(cx, |this, cx| {
+@@ -5048,6 +5077,10 @@ impl HarnessShell {
+             composer_placeholder_mode: ComposerPlaceholderMode::Hero,
+             composer_submitting: false,
+             composer_submit_gate,
++            composer_focus_key: None,
++            composer_attachment_view,
++            composer_attachment_projection_key: String::new(),
++            _composer_attachment_view_events: composer_attachment_view_events,
+             composer_controller: None,
+             composer_attachment_ids: Vec::new(),
+             composer_attachment_session: None,
+@@ -10539,10 +10572,8 @@ impl HarnessShell {
+         .detach();
+     }
+ 
+-    fn new_session(&mut self, _: &NewSession, window: &mut Window, cx: &mut Context<Self>) {
++    fn new_session(&mut self, _: &NewSession, _window: &mut Window, cx: &mut Context<Self>) {
+         self.reset_session(cx);
+-        let focus = self.composer.read(cx).editor().read(cx).focus_handle(cx);
+-        window.focus(&focus);
+         cx.notify();
+     }
+ 
+@@ -17011,19 +17042,121 @@ impl HarnessShell {
+             )
+     }
+ 
+-    fn composer_attachment_slot(&mut self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
++    fn composer_attachment_slot(
++        &mut self,
++        window: &mut Window,
++        cx: &mut Context<Self>,
++    ) -> Option<gpui::AnyElement> {
+         let attachments = self.composer_attachments();
+         if attachments.is_empty() && self.composer_claim.is_none() {
+             return None;
+         }
+-        let p = cx.theme().palette;
+-        let uploading = cx.t(ns::CONVERSATION, "file.uploading");
+-        let failed = cx.t(ns::CONVERSATION, "file.uploadFailed");
+-        let pending = cx.t(ns::CONVERSATION, "file.pending");
++        let language = cx.global::<Catalog>().locale().code().to_owned();
++        let locale = cx.global::<Catalog>().locale();
++        let limits = self.current_composer_image_limits(cx);
++        let mut items = Vec::with_capacity(attachments.len());
++        let mut projection_key = String::new();
++        for attachment in &attachments {
++            let id = attachment.id().to_owned();
++            let name = attachment.file().name.clone();
++            let upload = self.composer_uploads.get(&id);
++            projection_key.push_str(&id);
++            projection_key.push(':');
++            match upload {
++                Some(DraftFileUpload::Uploading { loaded, total }) => {
++                    projection_key.push_str(&format!("u{loaded}/{total:?};"))
++                }
++                Some(DraftFileUpload::Ready { receipt_id, .. }) => {
++                    projection_key.push_str(&format!("r{receipt_id};"))
++                }
++                Some(DraftFileUpload::Error { message, reason }) => {
++                    projection_key.push_str(&format!("e{message}/{reason:?};"))
++                }
++                None => projection_key.push_str("n;"),
++            }
++            let upload_state = match upload {
++                Some(DraftFileUpload::Uploading { loaded, total }) => {
++                    RailUpload::Loading(total.and_then(|total| {
++                        (total > 0).then_some((*loaded as f32 / total as f32).clamp(0.0, 1.0))
++                    }))
++                }
++                Some(DraftFileUpload::Ready { .. }) => RailUpload::Ready,
++                Some(DraftFileUpload::Error { reason, .. }) => RailUpload::Failed {
++                    retryable: !attachment.is_image() || reason.is_none(),
++                },
++                None if attachment.is_image() => RailUpload::Ready,
++                None => RailUpload::Loading(None),
++            };
++            let refusal = match upload {
++                Some(DraftFileUpload::Error {
++                    reason: Some(reason),
++                    ..
++                }) if attachment.is_image() => Some(
++                    dsh_client_ui_conversation::units::u119c::input_bar::attachment_error_text(
++                        &language, reason, limits,
++                    ),
++                ),
++                _ => None,
++            };
++            let mut item = match attachment {
++                ComposerAttachment::Image(image) => {
++                    let source =
++                        gpui::ImageFormat::from_mime_type(&image.file.media_type).map(|format| {
++                            gpui::ImageSource::Image(Arc::new(gpui::Image::from_bytes(
++                                format,
++                                image.file.bytes.clone(),
++                            )))
++                        });
++                    if let Some(source) = source {
++                        let mut item = RailAttachment::image(
++                            id.clone(),
++                            name.clone(),
++                            source.clone(),
++                            source,
++                            upload_state,
++                        );
++                        item.width = image.width;
++                        item.height = image.height;
++                        item
++                    } else {
++                        RailAttachment::file(
++                            id.clone(),
++                            name.clone(),
++                            image.file.bytes.len() as f64,
++                            upload_state,
++                        )
++                    }
++                }
++                ComposerAttachment::File(file) => RailAttachment::file(
++                    id.clone(),
++                    name.clone(),
++                    file.file.bytes.len() as f64,
++                    upload_state,
++                ),
++            };
++            item.refusal = refusal;
++            items.push(item);
++        }
++        let accepting = !self.composer_upload_denied && self.composer_controller.is_some();
++        let drop_limits = limits.map(|limits| {
++            (
++                limits.max_images_per_message,
++                dsh_client_ui_conversation::units::u119c::input_bar::image_size_text(
++                    limits.max_image_bytes,
++                ),
++            )
++        });
++        projection_key.push_str(&format!("|{accepting}|{drop_limits:?}|{}", locale.code()));
++        if projection_key != self.composer_attachment_projection_key {
++            self.composer_attachment_projection_key = projection_key;
++            self.composer_attachment_view.update(cx, |view, cx| {
++                view.project(items, locale, accepting, drop_limits, window, cx);
++            });
++        }
++
+         let mut rail = div()
+             .id("composer-attachments")
+             .flex()
+-            .flex_wrap()
+             .items_center()
+             .gap(px(6.0))
+             .pb(px(6.0));
+@@ -17035,72 +17168,8 @@ impl HarnessShell {
+                 cx,
+             ));
+         }
+-        for attachment in attachments {
+-            let id = attachment.id().to_owned();
+-            let name = attachment.file().name.clone();
+-            let upload = self.composer_uploads.get(&id).cloned();
+-            let (status, retryable) = match upload {
+-                Some(DraftFileUpload::Uploading { .. }) => (uploading.clone(), false),
+-                Some(DraftFileUpload::Error { .. }) => (failed.clone(), true),
+-                Some(DraftFileUpload::Ready { .. }) => (SharedString::from(""), false),
+-                None if attachment.is_image() => (SharedString::from(""), false),
+-                None => (pending.clone(), false),
+-            };
+-            let remove_id = id.clone();
+-            let retry_id = id.clone();
+-            let mut card = div()
+-                .id(SharedString::from(format!("composer-attachment-{id}")))
+-                .flex()
+-                .items_center()
+-                .gap(px(6.0))
+-                .rounded(px(radius::MD))
+-                .border_1()
+-                .border_color(p.alias_border_l2)
+-                .bg(p.alias_bg_layer_2)
+-                .px(px(8.0))
+-                .py(px(5.0))
+-                .child(
+-                    div()
+-                        .flex()
+-                        .flex_col()
+-                        .min_w(px(0.0))
+-                        .child(truncated(SharedString::from(name)))
+-                        .when(!status.is_empty(), |row| {
+-                            row.child(
+-                                div()
+-                                    .text_size(px(10.0))
+-                                    .text_color(if retryable {
+-                                        p.alias_state_error_primary
+-                                    } else {
+-                                        p.alias_label_tertiary
+-                                    })
+-                                    .child(status),
+-                            )
+-                        }),
+-                )
+-                .child(
+-                    div()
+-                        .id(SharedString::from(format!(
+-                            "composer-attachment-remove-{id}"
+-                        )))
+-                        .cursor_pointer()
+-                        .on_click(cx.listener(move |this, _, _, cx| {
+-                            this.remove_composer_attachment(&remove_id, cx);
+-                        }))
+-                        .child(
+-                            icon("close-outline")
+-                                .size(13.0)
+-                                .color(p.alias_label_secondary),
+-                        ),
+-                );
+-            if retryable {
+-                card = card
+-                    .cursor_pointer()
+-                    .on_click(cx.listener(move |this, _, _, cx| {
+-                        this.retry_composer_upload(&retry_id, cx);
+-                    }));
+-            }
+-            rail = rail.child(card);
++        if !attachments.is_empty() {
++            rail = rail.child(self.composer_attachment_view.clone());
+         }
+         Some(rail.into_any_element())
+     }
+@@ -17110,7 +17179,7 @@ impl HarnessShell {
+         hero: bool,
+         column: f32,
+         transcript: &BrowserTranscriptSnapshot,
+-        _window: &mut Window,
++        window: &mut Window,
+         cx: &mut Context<Self>,
+     ) -> impl IntoElement {
+         let performance_mode = self
+@@ -17385,8 +17454,25 @@ impl HarnessShell {
+             context_pressure: projections.context_pressure,
+             context_breakdown: projections.context_breakdown,
+         };
++        let composer_decision = derive_input_bar(&facts);
++        if composer_decision.editable {
++            let key = self
++                .runtime
++                .read(cx)
++                .active_session_id
++                .as_ref()
++                .map(|session_id| session_id.as_str().to_owned())
++                .unwrap_or_else(|| "session".to_owned());
++            if self.composer_focus_key.as_deref() != Some(key.as_str()) {
++                self.composer_focus_key = Some(key);
++                let focus = self.composer.read(cx).editor().read(cx).focus_handle(cx);
++                window.defer(cx, move |window, _| focus.focus(window));
++            }
++        } else {
++            self.composer_focus_key = None;
++        }
+         let permission_current = self.permission_session_current(cx);
+-        self.project_permission_session_picker(derive_input_bar(&facts).locked, cx);
++        self.project_permission_session_picker(composer_decision.locked, cx);
+         let permission_seat = self.permission_session_picker.clone();
+         let command_menu = if reference_trigger_open {
+             self.reference_menu
+@@ -17437,7 +17523,7 @@ impl HarnessShell {
+             None
+         };
+         let command_menu = Rc::new(RefCell::new(command_menu));
+-        let attachment_slot = Rc::new(RefCell::new(self.composer_attachment_slot(cx)));
++        let attachment_slot = Rc::new(RefCell::new(self.composer_attachment_slot(window, cx)));
+         let stats_renderer = stats_pills_dock_slot_renderer(
+             activity,
+             usage,
+@@ -17770,7 +17856,6 @@ impl HarnessShell {
+                 .items_center()
+                 .justify_center()
+                 .min_w_0()
+-                .px(px(conv::HERO_PADDING_X))
+                 .child(
+                     div()
+                         .flex()
+@@ -19562,8 +19647,14 @@ mod tests {
+                 .debug_bounds("conversation-column")
+                 .map(|bounds| f32::from(bounds.size.width))
+                 .expect("conversation column bounds");
+-            let expected_card = (column_width - 2.0 * (conv::HERO_PADDING_X + cm::SIDE_CLEARANCE))
+-                .min(cm::card_max_width(column_width));
++            let axis = dsh_client_ui_conversation::units::u119c::conversation_width_axis(
++                column_width,
++                None,
++                false,
++            );
++            let expected_card = (column_width - 2.0 * axis.side_clearance)
++                .min(axis.composer_card_max_width)
++                .max(0.0);
+             if (card_width - expected_card).abs() > 1.0 {
+                 mismatches.push(format!(
+                     "viewport {width}: card {card_width} expected {expected_card} column {column_width}"
+diff --git a/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs b/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+index 1721e729e..7a5e890e4 100644
+--- a/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
++++ b/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+@@ -10,7 +10,7 @@ use std::path::PathBuf;
+ use std::rc::Rc;
+ use std::time::Duration;
+ 
+-use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
++use dsh_ui_prelude::composer::{ComposerClipboardImage, ComposerInput, ComposerInputEvent, Draft};
+ use dsh_ui_prelude::gpui::{
+     Animation, AnimationExt, AnyElement, App, Context, Div, EventEmitter, ExternalPaths, Focusable,
+     KeyDownEvent, Render, SharedString, Stateful, Subscription, Transformation, Window, div,
+@@ -29,7 +29,7 @@ use crate::units::u117c::PopoverViewport;
+ use crate::units::u117c::context_meter::{
+     ContextMeterDispatch, ContextMeterGesture, ContextMeterState, render_context_meter,
+ };
+-use crate::units::u119a::{ComposerAttachment, DraftFileUpload, DraftFileUploads};
++use crate::units::u119a::{ComposerAttachment, DraftFile, DraftFileUpload, DraftFileUploads};
+ 
+ /// Composer bar presentation variant.
+ pub type InputBarVariant = ConversationPresentation;
+@@ -527,6 +527,7 @@ pub type InputBarSlotRenderer =
+ pub enum InputBarEvent {
+     DraftChanged(String),
+     ExternalFiles(Vec<PathBuf>),
++    PasteFiles(Vec<DraftFile>),
+     Submit {
+         draft: String,
+         mode: InputSubmitMode,
+@@ -566,6 +567,25 @@ pub struct InputBar {
+ 
+ type EntityInput = dsh_ui_prelude::gpui::Entity<ComposerInput>;
+ 
++fn paste_image_files(images: &[ComposerClipboardImage]) -> Vec<DraftFile> {
++    images
++        .iter()
++        .map(|image| {
++            let extension = match image.media_type.as_str() {
++                "image/jpeg" => "jpg",
++                "image/webp" => "webp",
++                "image/gif" => "gif",
++                _ => "png",
++            };
++            DraftFile::new(
++                format!("pasted-image.{extension}"),
++                image.media_type.clone(),
++                image.bytes.clone(),
++            )
++        })
++        .collect()
++}
++
+ impl EventEmitter<InputBarEvent> for InputBar {}
+ 
+ impl InputBar {
+@@ -609,6 +629,9 @@ impl InputBar {
+                         }
+                     }
+                 }
++                ComposerInputEvent::PasteImages(images) => {
++                    cx.emit(InputBarEvent::PasteFiles(paste_image_files(images)));
++                }
+             });
+         let applied_draft_rev = props.facts.draft_rev;
+         let mut context_meter = ContextMeterState::default();
+@@ -855,6 +878,7 @@ impl Render for InputBar {
+ 
+         let mut card = div()
+             .id("composer-card")
++            .debug_selector(|| "composer-card".into())
+             .w_full()
+             .max_w(px(axis.composer_card_max_width))
+             .mx_auto()
+@@ -1383,6 +1407,26 @@ mod tests {
+         ));
+     }
+ 
++    #[test]
++    fn pasted_clipboard_images_become_draft_files_without_losing_bytes() {
++        let files = paste_image_files(&[
++            ComposerClipboardImage {
++                media_type: "image/png".into(),
++                bytes: vec![1, 2, 3],
++            },
++            ComposerClipboardImage {
++                media_type: "image/jpeg".into(),
++                bytes: vec![4, 5],
++            },
++        ]);
++        assert_eq!(files.len(), 2);
++        assert_eq!(files[0].name, "pasted-image.png");
++        assert_eq!(files[0].media_type, "image/png");
++        assert_eq!(files[0].bytes, vec![1, 2, 3]);
++        assert_eq!(files[1].name, "pasted-image.jpg");
++        assert_eq!(files[1].bytes, vec![4, 5]);
++    }
++
+     #[test]
+     fn intake_rejects_whole_limit_breaking_batch() {
+         let limits = ImageAttachmentLimits {
+diff --git a/rust/crates/client/ui-goal/src/units/u141a/view.rs b/rust/crates/client/ui-goal/src/units/u141a/view.rs
+index 65da6daf8..7f218cdf6 100644
+--- a/rust/crates/client/ui-goal/src/units/u141a/view.rs
++++ b/rust/crates/client/ui-goal/src/units/u141a/view.rs
+@@ -130,6 +130,7 @@ impl GoalStrip {
+                                             this.perform(Gesture::Save, window, cx)
+                                         }
+                                     }
++                                    ComposerInputEvent::PasteImages(_) => {}
+                                 }
+                             });
+                         window.focus(&input.read(cx).focus_handle(cx));
+diff --git a/rust/crates/client/ui-primitives/src/units/u131a/inline_editor.rs b/rust/crates/client/ui-primitives/src/units/u131a/inline_editor.rs
+index d2c1dba48..e19fa2a1c 100644
+--- a/rust/crates/client/ui-primitives/src/units/u131a/inline_editor.rs
++++ b/rust/crates/client/ui-primitives/src/units/u131a/inline_editor.rs
+@@ -58,6 +58,7 @@ impl InlineEditor {
+                     ComposerInputEvent::Submit { .. } => {
+                         (this.on_save.clone())(window, cx);
+                     }
++                    ComposerInputEvent::PasteImages(_) => {}
+                 },
+             );
+         window.focus(&input.read(cx).focus_handle(cx));
+diff --git a/rust/crates/client/ui-user-questions/src/units/u123b/composer_entity.rs b/rust/crates/client/ui-user-questions/src/units/u123b/composer_entity.rs
+index 44abd42c7..18d0589df 100644
+--- a/rust/crates/client/ui-user-questions/src/units/u123b/composer_entity.rs
++++ b/rust/crates/client/ui-user-questions/src/units/u123b/composer_entity.rs
+@@ -396,6 +396,7 @@ impl QuestionComposerEntity {
+                 }
+             }
+             ComposerInputEvent::Submit { .. } => this.continue_flow(cx),
++            ComposerInputEvent::PasteImages(_) => {}
+         });
+         self.editors.insert(index, (editor.clone(), subscription));
+         editor
+diff --git a/rust/crates/client/ui-workspace/src/units/u163b/dialogs.rs b/rust/crates/client/ui-workspace/src/units/u163b/dialogs.rs
+index 5116c274e..6f12352c3 100644
+--- a/rust/crates/client/ui-workspace/src/units/u163b/dialogs.rs
++++ b/rust/crates/client/ui-workspace/src/units/u163b/dialogs.rs
+@@ -295,6 +295,7 @@ impl WorkspaceDialogsView {
+                         ComposerInputEvent::Submit { .. } => {
+                             view.confirm_rename(cx);
+                         }
++                        ComposerInputEvent::PasteImages(_) => {}
+                     },
+                 ));
+                 self.rename_input = Some(input);
+diff --git a/rust/crates/client/ui-workspace/src/units/u163c/rename.rs b/rust/crates/client/ui-workspace/src/units/u163c/rename.rs
+index 149fa5398..b11c828b7 100644
+--- a/rust/crates/client/ui-workspace/src/units/u163c/rename.rs
++++ b/rust/crates/client/ui-workspace/src/units/u163c/rename.rs
+@@ -153,6 +153,7 @@ impl SessionRenameView {
+                 ComposerInputEvent::Submit { .. } => {
+                     view.confirm(cx);
+                 }
++                ComposerInputEvent::PasteImages(_) => {}
+             }));
+         self.input = Some(input);
+         self.needs_input_focus = true;
+diff --git a/rust/crates/ui-prelude/src/composer.rs b/rust/crates/ui-prelude/src/composer.rs
+index b4c24e90a..4e7267d3b 100644
+--- a/rust/crates/ui-prelude/src/composer.rs
++++ b/rust/crates/ui-prelude/src/composer.rs
+@@ -4,4 +4,4 @@
+ mod view;
+ 
+ pub use dsh_client_ui_core::composer::draft_state::{Draft, EnterAction, EnterGesture, Motion};
+-pub use view::{ComposerInput, ComposerInputEvent};
++pub use view::{ComposerClipboardImage, ComposerInput, ComposerInputEvent};
+diff --git a/rust/crates/ui-prelude/src/composer_view.rs b/rust/crates/ui-prelude/src/composer_view.rs
+index 76f9513fc..53c6e9a2e 100644
+--- a/rust/crates/ui-prelude/src/composer_view.rs
++++ b/rust/crates/ui-prelude/src/composer_view.rs
+@@ -2,20 +2,28 @@ use std::ops::Range;
+ 
+ use gpui::prelude::*;
+ use gpui::{
+-    App, AvailableSpace, Bounds, ClipboardItem, Context, CursorStyle, Element, ElementId,
+-    ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable,
+-    GlobalElementId, Hsla, InspectorElementId, IntoElement, KeyDownEvent, LayoutId, MouseButton,
+-    MouseDownEvent, MouseMoveEvent, Pixels, Point, Render, SharedString, Style, TextAlign, TextRun,
+-    UTF16Selection, UnderlineStyle, Window, WrappedLine, div, fill, point, px, relative, size,
++    App, AvailableSpace, Bounds, ClipboardEntry, ClipboardItem, Context, CursorStyle, Element,
++    ElementId, ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle,
++    Focusable, GlobalElementId, Hsla, InspectorElementId, IntoElement, KeyDownEvent, LayoutId,
++    MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, Render, SharedString, Style,
++    TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, WrappedLine, div, fill, point, px,
++    relative, size,
+ };
+ 
+ use super::{Draft, EnterAction, EnterGesture, Motion};
+ use crate::theme::Theme;
+ 
+-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub struct ComposerClipboardImage {
++    pub media_type: String,
++    pub bytes: Vec<u8>,
++}
++
++#[derive(Clone, Debug, PartialEq, Eq)]
+ pub enum ComposerInputEvent {
+     DraftChanged,
+     Submit { modified: bool },
++    PasteImages(Vec<ComposerClipboardImage>),
+ }
+ 
+ type DraftGate = Box<dyn FnMut(&Draft) -> bool>;
+@@ -107,6 +115,7 @@ impl ComposerInput {
+     fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+         let key = event.keystroke.key.as_str();
+         let mods = event.keystroke.modifiers;
++        let mut overlay_claimed_enter = false;
+         if key == "enter" {
+             let mut gesture = EnterGesture {
+                 shift: mods.shift,
+@@ -119,6 +128,7 @@ impl ComposerInput {
+             };
+             if gesture.resolve() == EnterAction::Consume {
+                 gesture.claimed_by_overlay = (self.claim_enter)(&self.draft);
++                overlay_claimed_enter = gesture.claimed_by_overlay;
+                 if !gesture.claimed_by_overlay && !gesture.repeat {
+                     gesture.can_submit = (self.can_submit)(&self.draft);
+                 }
+@@ -222,8 +232,24 @@ impl ComposerInput {
+                     false
+                 }
+                 "v" if shortcut && !mods.alt && !mods.shift => {
+-                    if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+-                        changed = self.draft.insert(&text);
++                    if let Some(item) = cx.read_from_clipboard() {
++                        let images = item
++                            .entries()
++                            .iter()
++                            .filter_map(|entry| match entry {
++                                ClipboardEntry::Image(image) => Some(ComposerClipboardImage {
++                                    media_type: image.format.mime_type().to_owned(),
++                                    bytes: image.bytes.clone(),
++                                }),
++                                ClipboardEntry::String(_) => None,
++                            })
++                            .collect::<Vec<_>>();
++                        if !images.is_empty() {
++                            cx.emit(ComposerInputEvent::PasteImages(images));
++                        }
++                        if let Some(text) = item.text() {
++                            changed = self.draft.insert(&text);
++                        }
+                     }
+                     false
+                 }
+@@ -234,7 +260,12 @@ impl ComposerInput {
+             }
+         }
+         window.prevent_default();
+-        cx.stop_propagation();
++        // A completion menu owns this Enter, but the menu itself is rendered by
++        // the InputBar parent. Let that parent see the key instead of consuming
++        // it here; ordinary editing/submission keys still stop at the editor.
++        if !overlay_claimed_enter {
++            cx.stop_propagation();
++        }
+     }
+ 
+     fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {

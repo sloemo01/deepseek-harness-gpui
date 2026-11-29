@@ -1,0 +1,162 @@
+{
+  "lane": "runtime-live-acceptance-wave25",
+  "branch": "vm3rem25/runtime-live-acceptance-wave25",
+  "baseline": "afb143099d359129d44e86b53c08e1c3ca1edac8",
+  "central": "6ddbbd94e1742f216c303cbb206084aebd53eaae",
+  "head": "93a23c028cfdd120f3513a1848efc233f51ff0d1",
+  "central_first": {
+    "status": "pass",
+    "evidence": "git merge-base --is-ancestor 6ddbbd94e1742f216c303cbb206084aebd53eaae afb143099d359129d44e86b53c08e1c3ca1edac8 returned 0. Central-remote forwarding includes api-session/status in rust/crates/api/remotes/src/units/u010b/remote_events.rs and desktop composition mounts ApiRemotesPlugin in rust/apps/dsh/src/desktop.rs. No central files were edited."
+  },
+  "oracle_derivation": {
+    "stop_shortcut": "packages/client/ui-conversation/src/client/stop-shortcut.ts rejects repeat/composition/modified/default-prevented Escape, ignores modal/terminal regions, requires a running non-removed continuable target, then uses a two-press sequence to invoke cancellation.",
+    "composer_keyboard": "Slash/completion navigation belongs to the composer trigger menu when that menu is open; ordinary unclaimed Escape must reach shell stop sequencing."
+  },
+  "committed_fix": {
+    "commit": "93a23c028cfdd120f3513a1848efc233f51ff0d1",
+    "subject": "Bridge composer-owned keys across GPUI entities",
+    "files": [
+      "rust/apps/dsh-gpui/src/main.rs",
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "rust/crates/client/ui-goal/src/units/u141a/view.rs",
+      "rust/crates/client/ui-primitives/src/units/u131a/inline_editor.rs",
+      "rust/crates/client/ui-user-questions/src/units/u123b/composer_entity.rs",
+      "rust/crates/client/ui-workspace/src/units/u163b/dialogs.rs",
+      "rust/crates/client/ui-workspace/src/units/u163c/rename.rs",
+      "rust/crates/ui-prelude/src/composer.rs",
+      "rust/crates/ui-prelude/src/composer_view.rs"
+    ],
+    "validation": [
+      "cargo check passed before commit for the keyboard bridge change",
+      "targeted no-debug cargo build completed in about 3m12s after removing incremental artifacts",
+      "cargo fmt --all was applied and git diff --check was clean before commit",
+      "runtime evidence after the fix: logs/dsh-gpui-runtime.log now contains 'dsh-gpui stop: escape key target resolution start held=false composing=false', proving focused-composer Escape crosses the former entity boundary into shell handling"
+    ],
+    "runtime_limitation": "The exact cancellation path remained unproven because no running turn was active in the final controlled Escape attempts; the same log lines end in 'escape target unavailable state=None'. Slash-menu Enter/navigation was compile-validated but not runtime-validated before teardown."
+  },
+  "runtime_matrix": [
+    {
+      "surface": "boot and paint",
+      "status": "pass",
+      "evidence": "screenshots/01-boot-preview.png onward; backend reached Ready in logs/dsh-gpui-runtime-prefix-fix.log and logs/dsh-gpui-runtime.log; no black/paint regression observed across 74 screenshots."
+    },
+    {
+      "surface": "preview acknowledgement",
+      "status": "pass",
+      "evidence": "earlier preview Continue flow completed after scrolling to the control; subsequent screenshots show the normal shell."
+    },
+    {
+      "surface": "live model streaming/basic response",
+      "status": "pass",
+      "evidence": "counting transcript streamed and completed; screenshots/48-relaunch-session-selected.png shows completed transcript, Usage 21.1k tok, 8 turns and 16 steps."
+    },
+    {
+      "surface": "workspace relaunch hydration/selection",
+      "status": "partial",
+      "evidence": "With correct DSH_HOME the backend reached Ready and workspace/session rows appeared (screenshots/47-relaunch-hydrated.png). The automatic selection was New Session rather than the prior Untitled session; manual selection hydrated the transcript (screenshots/48-relaunch-session-selected.png).",
+      "defect": "Selecting the prior session displayed gateway/internal: session \"session-670d28d0-2444-43cf-b371-5b20b0a308f2\" is already owned by an active write handle."
+    },
+    {
+      "surface": "double-Escape cancellation",
+      "status": "fail_residual",
+      "evidence": "logs/dsh-gpui-runtime.log exact residual after the keyboard bridge fix: two occurrences of 'escape key target resolution start held=false composing=false' followed by 'escape target unavailable state=None'. This confirms key delivery improved but cancellation was not exercised against an active turn in the final run."
+    },
+    {
+      "surface": "Stop button click",
+      "status": "not_validated",
+      "evidence": "Earlier click used wrong coordinates; corrected coordinate was not runtime-tested before the scope stop."
+    },
+    {
+      "surface": "slash popover and Enter/menu-key claims",
+      "status": "partial",
+      "evidence": "Slash popover populated in earlier runtime evidence. The entity-boundary command-key bridge is committed and compile-validated, but Enter claiming was not revalidated live before teardown. Later synthetic keyboard entry into the home composer became unreliable/inconclusive, so no product regression is asserted from that driver behavior."
+    },
+    {
+      "surface": "file tools read/write/edit/glob/grep",
+      "status": "pass",
+      "evidence": "Earlier live transcript/tool cards executed read, write, edit, glob, and grep successfully; see screenshots sequence and logs/latest-session-tail.jsonl."
+    },
+    {
+      "surface": "foreground bash/workdir",
+      "status": "pass",
+      "evidence": "Earlier foreground shell execution completed in the expected workspace."
+    },
+    {
+      "surface": "background bash/jobs",
+      "status": "fail_defect",
+      "evidence": "Runtime error: background jobs unavailable: no job controller serves this agent (load @deepseek-ai/dsh-tool-jobs in its composition). Central jobs registry/controller code exists, so this is characterized as composition/integration coverage rather than reimplementation work for this lane."
+    },
+    {
+      "surface": "commands execute catalog paths",
+      "status": "partial",
+      "evidence": "commands/list/catalog paths were previously fixed and the slash catalog populated; individual command execution matrix (/feedback, /compact, /goal, /plan, /permission, /export) was not completed."
+    },
+    {
+      "surface": "attachments picker/chips/upload gates",
+      "status": "partial",
+      "evidence": "Native picker opened, input.txt chip appeared, and chip removal worked. Picked file upload showed failure. Rust FileUploads implementation exists but no desktop composition use was found, suggesting missing host composition. Paste/drop/retry/upload-gate matrix was not completed."
+    },
+    {
+      "surface": "streaming/reasoning/autoscroll",
+      "status": "partial",
+      "evidence": "Streaming and autoscroll were incidentally visible in the counting transcript; no dedicated reasoning-stream matrix completed."
+    },
+    {
+      "surface": "Stats/Usage/search",
+      "status": "partial",
+      "evidence": "Usage footer/popover affordance was visible in screenshots/48-relaunch-session-selected.png; popover click and search/sidebar matrix were inconclusive/not completed."
+    },
+    {
+      "surface": "terminal",
+      "status": "pass",
+      "evidence": "Earlier terminal creation, input, and output validation passed."
+    },
+    {
+      "surface": "settings",
+      "status": "pass",
+      "evidence": "Earlier settings open, dark/system selection, and close passed at the UI level."
+    },
+    {
+      "surface": "memory RSS/Node attribution",
+      "status": "fail_target",
+      "evidence": "measurements/01-base.json: 326.12 MiB across 3 processes (dsh-gpui 103.6 MiB, Rust dsh host 68.1 MiB, Node 154.4 MiB). measurements/02-after-interactions.json: 349.53 MiB across 3 processes (dsh-gpui 145.8 MiB, Rust dsh host 78.8 MiB, Node 124.9 MiB). This is far above the 150 MiB target and includes persistent Node attribution."
+    }
+  ],
+  "defects": [
+    "Relaunch automatic selection lands on New Session rather than restoring/selecting the prior session without manual intervention.",
+    "Selecting the prior session after relaunch can surface gateway/internal: session is already owned by an active write handle, despite transcript hydration.",
+    "Double-Escape now reaches shell handling but final controlled attempts resolved no active cancellation target: escape target unavailable state=None; active-turn cancellation remains unproven.",
+    "Slash-menu Enter claim is compile-fixed but not runtime-verified; prior live defect was Enter on a highlighted slash row doing nothing.",
+    "Picked file attachment upload failed; evidence points to missing desktop composition of the existing FileUploads host implementation.",
+    "Background jobs fail at runtime because no job controller serves the live agent composition.",
+    "Memory footprint is 326-350 MiB with a persistent Node worker, far above the 150 MiB target.",
+    "Command execution matrix, paste/drop attachments, upload gates, Stats/Usage popover, search/sidebar, reasoning stream, and correct-coordinate Stop click remain incomplete."
+  ],
+  "cleanup": {
+    "processes": "dsh-gpui and desktop-host processes were terminated before cleanup.",
+    "target": "/tmp/dsh25-runtime-target deleted (about 3.1 GiB reclaimed).",
+    "runtime_state": "isolated-home and instance runtime state deleted (about 1.7 GiB reclaimed).",
+    "worktree": "git status clean on vm3rem25/runtime-live-acceptance-wave25 after commit; no rust/target directory exists in the worktree.",
+    "artifact_size_after_cleanup": "about 99 MiB, dominated by the required screenshot evidence set"
+  },
+  "artifact_files": {
+    "summary": "runtime-live-acceptance-summary.json",
+    "screenshots": "screenshots/01-boot-preview.png through the final runtime sequence, 74 files",
+    "logs": [
+      "logs/cargo-build.log",
+      "logs/cargo-build-fix.log",
+      "logs/dsh-gpui-runtime-prefix-fix.log",
+      "logs/dsh-gpui-runtime.log",
+      "logs/latest-session-tail.jsonl"
+    ],
+    "measurements": [
+      "measurements/01-base.json",
+      "measurements/02-after-interactions.json"
+    ],
+    "drivers": [
+      "ui_driver.py",
+      "ui_control",
+      "measure_process_tree.py"
+    ]
+  }
+}

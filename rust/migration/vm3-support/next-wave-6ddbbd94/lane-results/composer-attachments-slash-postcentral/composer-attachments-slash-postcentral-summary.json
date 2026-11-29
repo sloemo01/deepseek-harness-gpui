@@ -1,0 +1,87 @@
+{
+  "lane": "composer-attachments-slash-postcentral",
+  "status": "pass",
+  "branch": "vm3rem25/composer-attachments-slash-postcentral",
+  "head": "5e6c195a8e918900119cca235f3ea77b0507c41d",
+  "baseline": "2bca3295d38492b70d348ba0d96348e7ae45483d",
+  "central_verified_first": {
+    "central_merge": "6ddbbd94e",
+    "native_trigger_completion": "d6acd3fcb Implement native composer trigger completion parity",
+    "browser_composer_parity": "fb81e3d05 Complete browser composer parity interactions",
+    "finding": "Central already contained command catalog/menu candidates, browser parity, upload primitives, and the native AttachmentView. The residuals were shell/editor integration defects: Enter propagation, clipboard-image bridging, focus lifecycle, attachment-view projection, and stale hero width test geometry.",
+    "oracle_refs": [
+      "oracle packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:247-352 (shared intakeFiles, focusDraftEditor, card mouse focus, drop gating)",
+      "oracle packages/client/ui-conversation/src/client/input/editor/keymap.ts:323-356 (menu Enter arbitration before submit; clipboard files plus text paste)",
+      "oracle packages/client/ui-attachment/src/client/ComposerAttachments.tsx:79-162 (progress, retry/remove, refusal, preview)",
+      "oracle packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css:673-686 and InputBar.module.css:35-63 (hero wrapper/card width contract)"
+    ]
+  },
+  "changes": [
+    "rust/crates/ui-prelude/src/composer_view.rs:16-25,117-130,231-267: added ComposerClipboardImage/PasteImages; Cmd/Ctrl-V now emits clipboard image bytes while still inserting text; Enter claimed by an overlay is not propagation-stopped inside the editor.",
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:530,570-588,632-634,881,1411-1434: added PasteFiles owner event and pure clipboard-image conversion with regression test; composer card is inspectable for the hero geometry test.",
+    "rust/apps/dsh-gpui/src/main.rs:4053-4055,10795-10848: pasted images and dropped/picked files share the same draft-intake/upload lifecycle.",
+    "rust/apps/dsh-gpui/src/main.rs:17043-17176: replaced ad-hoc chips with central AttachmentView projection, including thumbnails/cards, loading progress, retry/remove, refusal text, preview support, and a projection key to avoid render/notification recursion.",
+    "rust/apps/dsh-gpui/src/main.rs:17459-17476: removed constructor/new-session premature focus and now focuses the composer only when derive_input_bar reports editable, keyed by active session and reset while locked.",
+    "rust/apps/dsh-gpui/src/main.rs:17852-17868,19645-19656: aligned hero composer geometry test and removed legacy extra horizontal padding so the native card follows the oracle composerHero width formula.",
+    "Compatibility ignore arms for PasteImages were added in ui-goal, ui-primitives inline editor, ui-user-questions, and ui-workspace consumers."
+  ],
+  "preserved": [
+    "Stop and double-Escape behavior: cargo test -p dsh-gpui stop_sequence --bin dsh-gpui passed 5/5, including no Escape action binding regression.",
+    "commands/list and command execution paths were not replaced; the fix only lets the existing InputBar parent receive overlay-claimed Enter.",
+    "Upload gates/intake rejection remain in derive_input_bar/intake_rejection and passed focused tests."
+  ],
+  "validation": [
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh25-composer-target CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 cargo check -p dsh-gpui",
+      "result": "pass",
+      "log": "cargo-check-dsh-gpui.log"
+    },
+    {
+      "command": "cargo test -p dsh-client-ui-conversation input_bar --lib",
+      "result": "pass: 12 passed, 0 failed",
+      "log": "cargo-test-inputbar.log"
+    },
+    {
+      "command": "cargo test -p dsh-client-ui-conversation pasted_clipboard_images --lib",
+      "result": "pass: 1 passed, 0 failed",
+      "log": "cargo-test-paste.log"
+    },
+    {
+      "command": "cargo test -p dsh-client-ui-input-trigger --lib",
+      "result": "pass: 9 passed, 0 failed",
+      "log": "cargo-test-input-trigger.log"
+    },
+    {
+      "command": "cargo test -p dsh-gpui shell_hero_composer_layout --bin dsh-gpui",
+      "result": "pass: 1 passed, 0 failed",
+      "log": "cargo-test-shell-hero-layout.log"
+    },
+    {
+      "command": "cargo test -p dsh-gpui stop_sequence --bin dsh-gpui",
+      "result": "pass: 5 passed, 0 failed",
+      "log": "cargo-test-stop-sequence.log"
+    },
+    {
+      "command": "cargo fmt --check",
+      "result": "pass"
+    },
+    {
+      "command": "git diff --check",
+      "result": "pass"
+    }
+  ],
+  "artifacts": {
+    "patch": "implementation.patch",
+    "logs": [
+      "cargo-check-dsh-gpui.log",
+      "cargo-test-inputbar.log",
+      "cargo-test-paste.log",
+      "cargo-test-input-trigger.log",
+      "cargo-test-shell-hero-layout.log",
+      "cargo-test-stop-sequence.log"
+    ],
+    "screenshots": [],
+    "screenshot_note": "No live Host/GUI runtime screenshot was captured in this headless subagent lane; visual coverage is the GPUI hero layout automation test. The test initially exposed missing composer-card debug bounds and then an oracle-inconsistent hero width expectation/legacy padding; both were corrected and now pass."
+  },
+  "defects": []
+}

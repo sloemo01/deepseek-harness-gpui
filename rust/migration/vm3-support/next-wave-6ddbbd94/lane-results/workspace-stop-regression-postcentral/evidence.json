@@ -1,0 +1,136 @@
+{
+  "lane": "workspace-stop-regression-postcentral",
+  "generated_at_epoch": 1795917221.426084,
+  "baseline": "2bca3295d38492b70d348ba0d96348e7ae45483d",
+  "central_verification": {
+    "central_target": "6ddbbd94e",
+    "merge_baseline": "2bca3295d38492b70d348ba0d96348e7ae45483d",
+    "method": "git history/show inspection before editing; no central files edited",
+    "findings": [
+      "6ddbbd94e contains the simpler pre-wave24 Stop implementation; wave24 generation routing and stream cancellation fixes are present only through the merge baseline and were preserved.",
+      "The previously landed backend cancellation composition test and NativeSessionEventStream restart-generation fix remain intact; this lane did not duplicate vm4/vm5 or backend cancellation work.",
+      "Central does not contain the workspace relaunch readiness/picker rehydration repair or the InputBar mouse-down focus containment repair."
+    ]
+  },
+  "oracle_derivation": {
+    "workspace_startup": {
+      "file": "/Users/devin/repos/deepseek-harness/packages/client/ui-workspace/src/client/navigation.ts",
+      "lines": "440-466,474-503",
+      "behavior": "watchNavigation subscribes to both workspace and session list snapshots, returns until both phases are ready, then restores the saved or recent workspace; a default workspace is initialized only after both ready snapshots are empty."
+    },
+    "workspace_picker": {
+      "file": "/Users/devin/repos/deepseek-harness/packages/client/ui-workspace/src/client/WorkspacePicker.tsx",
+      "lines": "82-84,120-155",
+      "behavior": "the picker reads the live workspace snapshot on every render, so rows arriving after the popover opens replace the empty pending projection."
+    },
+    "stop_button": {
+      "file": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+      "lines": "376-399,552-575",
+      "behavior": "ordinary running sessions expose primary Stop; continuable children/admission expose independent Stop; both Stop controls use onMouseDown=keepFocus before click dispatch."
+    },
+    "cancellation_object": {
+      "file": "/Users/devin/repos/deepseek-harness/packages/api/session-controller/src/client/sessions/session.ts",
+      "behavior": "Session.cancel routes ordinary sessions to remote.session.cancel and addressed subagents to remote.subagents.interruptByUser."
+    }
+  },
+  "mechanical_reproduction": {
+    "source": "wave24 artifacts embedded in devin/vm3-support-output fe72eedcd and copied here",
+    "workspace": "repro-47-empty-workspace-picker-wave24.png shows the relaunched picker empty despite durable workspace/session state; wave24 summary classifies workspace_relaunch as defect.",
+    "stop_click": [
+      "repro-12-stop-visible-wave24.png shows the black Stop control while the long turn is running.",
+      "repro-14-after-stop-click-wave24.png is visually unchanged after the synthetic click and the wave24 summary reports no cancel event / normal completion."
+    ]
+  },
+  "fixes": [
+    {
+      "defect": "fixed 16x100ms startup grace could arbitrate before workspace/session baselines were ready, causing relaunch restoration to manufacture or select against empty projections",
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "19203-19240",
+      "fix": "startup now waits on Workspace invalidations plus Session list subscription until both phases are Ready; the 250ms sleep is only a missed-notification backstop and never makes unready projections eligible"
+    },
+    {
+      "defect": "WorkspacePicker captured one immutable empty choice vector when opened before workspace hydration",
+      "files": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/crates/client/ui-workspace/src/units/u163a/view.rs"
+      ],
+      "lines": [
+        "9687-9692",
+        "612-618"
+      ],
+      "fix": "shell invalidations now reproject and replace picker choices; replacement no-ops when unchanged to avoid render feedback"
+    },
+    {
+      "defect": "active workspace selection depended only on hydrated membership/cwd, so a newly connected Session could lose selection while its workspace membership frame was still catching up",
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "2042-2051,9522-9544,20605-20639",
+      "fix": "selection precedence is pending user pick, hydrated workspace membership, then the active WorkspaceSessionHint; pure tests cover the hydration gap and precedence"
+    },
+    {
+      "defect": "pending_workspace_id was set on picker selection but never cleared, so an optimistic pick could remain selected forever and override the hydrated active workspace on later navigation",
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "9295-9348",
+      "fix": "the asynchronous workspace connection now clears the matching pending selection on success and clears it on failure before installing the real session/error state"
+    },
+    {
+      "defect": "Stop mouse-down bubbled into the composer card, whose handler focused the editor before mouseup; unlike oracle keepFocus this could replace/disturb the hit target and swallow click dispatch",
+      "file": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "lines": "976-984,1020-1028",
+      "fix": "independent and primary Stop now stop mouse-down propagation before registering click, preserving oracle keepFocus semantics; HarnessShell also traces composer Stop ingress at main.rs:12293-12298 for DSH_TRACE_STOP runtime separation of hit routing from backend cancellation"
+    }
+  ],
+  "preserved_wave24": [
+    "Session.cancel ordinary/subagent routing unchanged",
+    "double-Escape capture routing, generation identity, running turn guard, and host cancel-request path unchanged",
+    "NativeSessionEventStream cancellation-generation rotation unchanged",
+    "file tools, feedback command path, foreground bash workdir, upload gates, streaming/settings/search/terminal behavior untouched"
+  ],
+  "validation": {
+    "completed": [
+      {
+        "command": "rustfmt --edition 2024 apps/dsh-gpui/src/main.rs crates/client/ui-workspace/src/units/u163a/view.rs crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+        "status": "passed"
+      },
+      {
+        "command": "git diff --check",
+        "status": "passed"
+      },
+      {
+        "command": "CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 cargo check -p dsh-gpui --tests",
+        "status": "passed",
+        "note": "finished dev profile check in 1m08s after semantic InputBar/workspace edits; existing warning noise only"
+      },
+      {
+        "command": "CARGO_TARGET_DIR=/tmp/dsh25-workspace-stop-target CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 cargo test -p dsh-gpui workspace_picker_selection_tests -j2 -- --nocapture",
+        "status": "passed",
+        "result": "3 passed, 0 failed; 66 filtered out; compile finished in 5m13s"
+      },
+      {
+        "command": "python3 -m json.tool evidence.json",
+        "status": "passed"
+      },
+      {
+        "command": "test ! -e rust/target && df -h /Users/devin",
+        "status": "passed",
+        "note": "temporary/default lane targets removed; /tmp/dsh25-workspace-stop-target deleted; 2.6GiB free afterward"
+      }
+    ],
+    "not_run": [
+      {
+        "surface": "full GUI relaunch/Stop runtime",
+        "reason": "disk-constrained subagent timebox; wave24 screenshots are retained as pre-fix reproduction and DSH_TRACE_STOP ingress tracing was added so the next live run can mechanically separate mouse-hit routing from backend cancellation"
+      }
+    ],
+    "prior_blocked_attempt": "the first default-target cargo test attempt hit SIGTERM/no-space because the lane target reached 3.3GiB while other lanes shared the machine; all lane target artifacts were deleted before the successful isolated /tmp retry"
+  },
+  "artifacts": {
+    "screenshots": [
+      "repro-12-stop-visible-wave24.png",
+      "repro-14-after-stop-click-wave24.png",
+      "repro-47-empty-workspace-picker-wave24.png"
+    ],
+    "evidence": "evidence.json"
+  },
+  "head": "16effe10068c8ef4631b0f3153130c83e35daa9a",
+  "commit": "16effe100 Fix workspace rehydration and Stop click routing"
+}

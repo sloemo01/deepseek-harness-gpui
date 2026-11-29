@@ -1,0 +1,785 @@
+warning: unused imports: `Deserialize` and `Serialize`
+ --> crates/llm/llm/src/units/u085a/runtime.rs:8:13
+  |
+8 | use serde::{Deserialize, Serialize};
+  |             ^^^^^^^^^^^  ^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `tokio_util::sync::CancellationToken`
+ --> crates/llm/llm/src/units/u085a/runtime.rs:9:5
+  |
+9 | use tokio_util::sync::CancellationToken;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `super::message::RequestMessage`
+  --> crates/llm/llm/src/units/u085a/runtime.rs:13:5
+   |
+13 | use super::message::RequestMessage;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: ambiguous glob re-exports
+  --> crates/llm/llm/src/units/u085a/mod.rs:23:9
+   |
+23 | pub use error::*;
+   |         ^^^^^^^^ the name `RETRY_CODE_CHOICES` in the value namespace is first re-exported here
+24 | pub use message::*;
+25 | pub use retry_policy::*;
+   |         --------------- but the name `RETRY_CODE_CHOICES` in the value namespace is also re-exported here
+   |
+   = note: `#[warn(ambiguous_glob_reexports)]` on by default
+
+warning: `dsh-llm-llm` (lib) generated 4 warnings (run `cargo fix --lib -p dsh-llm-llm` to apply 3 suggestions)
+warning: unused import: `FontWeight`
+ --> crates/client/ui-primitives/src/units/u129c/code_block.rs:8:50
+  |
+8 |         AnyElement, App, ClipboardItem, Context, FontWeight, HighlightStyle, Hsla, Render,
+  |                                                  ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unnecessary parentheses around function argument
+   --> crates/client/ui-primitives/src/units/u129c/code_block.rs:434:37
+    |
+434 |                     .line_height(px((19.0 + typography.code_font_size - 11.0)));
+    |                                     ^                                       ^
+    |
+    = note: `#[warn(unused_parens)]` (part of `#[warn(unused)]`) on by default
+help: remove these parentheses
+    |
+434 -                     .line_height(px((19.0 + typography.code_font_size - 11.0)));
+434 +                     .line_height(px(19.0 + typography.code_font_size - 11.0));
+    |
+
+warning: unnecessary parentheses around function argument
+   --> crates/client/ui-primitives/src/units/u129c/code_block.rs:454:41
+    |
+454 |                         .line_height(px((19.0 + typography.code_font_size - 11.0)))
+    |                                         ^                                       ^
+    |
+help: remove these parentheses
+    |
+454 -                         .line_height(px((19.0 + typography.code_font_size - 11.0)))
+454 +                         .line_height(px(19.0 + typography.code_font_size - 11.0))
+    |
+
+warning: unnecessary parentheses around function argument
+   --> crates/client/ui-primitives/src/units/u129c/code_block.rs:474:41
+    |
+474 |                         .line_height(px((19.0 + typography.code_font_size - 11.0)))
+    |                                         ^                                       ^
+    |
+help: remove these parentheses
+    |
+474 -                         .line_height(px((19.0 + typography.code_font_size - 11.0)))
+474 +                         .line_height(px(19.0 + typography.code_font_size - 11.0))
+    |
+
+warning: unused import: `AnyElement`
+ --> crates/client/ui-primitives/src/units/u130a/disclosure_row.rs:8:9
+  |
+8 |         AnyElement, Context, FontWeight, IntoElement, KeyDownEvent, Render, SharedString, Window,
+  |         ^^^^^^^^^^
+
+warning: variable does not need to be mutable
+   --> crates/client/ui-primitives/src/units/u130a/read_block.rs:244:13
+    |
+244 |         let mut push_rows = |slice: &[ReadBlockLine], rows: &mut Vec<AnyElement>| {
+    |             ----^^^^^^^^^
+    |             |
+    |             help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `withdraw` is never used
+   --> crates/client/ui-primitives/src/units/u129b/tooltip.rs:666:8
+    |
+492 | impl TooltipView {
+    | ---------------- method in this implementation
+...
+666 |     fn withdraw(&mut self, cx: &mut Context<Self>) {
+    |        ^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `dsh-client-ui-primitives` (lib) generated 7 warnings (run `cargo fix --lib -p dsh-client-ui-primitives` to apply 6 suggestions)
+warning: unused import: `Div`
+  --> crates/client/ui-conversation/src/units/u117b/render.rs:11:22
+   |
+11 |     AnyElement, App, Div, InteractiveElement, IntoElement, ParentElement, PathBuilder,
+   |                      ^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `StatefulInteractiveElement`
+   --> crates/client/ui-conversation/src/units/u117c/width.rs:301:5
+    |
+301 |     StatefulInteractiveElement, Styled, Window, div, px,
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: variable does not need to be mutable
+   --> crates/client/ui-conversation/src/units/u119c/conversation_root.rs:139:21
+    |
+139 |                 let mut strip = div()
+    |                     ----^^^^^
+    |                     |
+    |                     help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `len`
+   --> crates/client/ui-conversation/src/units/u121b/runtime.rs:381:13
+    |
+381 |         let len = utf16_len(text);
+    |             ^^^ help: if this is intentional, prefix it with an underscore: `_len`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: type `Dependency` is more private than the item `u118b::ConversationContextReader::dependencies`
+    --> crates/client/ui-conversation/src/units/u118b/mod.rs:1160:5
+     |
+1160 |     pub(crate) dependencies: Rc<RefCell<HashMap<String, Dependency>>>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `u118b::ConversationContextReader::dependencies` is reachable at visibility `pub(crate)`
+     |
+note: but type `Dependency` is only usable at visibility `pub(self)`
+    --> crates/client/ui-conversation/src/units/u118b/mod.rs:1345:1
+     |
+1345 | struct Dependency {
+     | ^^^^^^^^^^^^^^^^^
+     = note: `#[warn(private_interfaces)]` on by default
+
+warning: field `target` is never read
+    --> crates/client/ui-conversation/src/units/u118b/mod.rs:1393:5
+     |
+1392 | struct ViewState {
+     |        --------- field in this struct
+1393 |     target: String,
+     |     ^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `subscription` is never read
+   --> crates/client/ui-conversation/src/units/u119c/input_bar.rs:560:5
+    |
+557 | pub struct InputBar {
+    |            -------- field in this struct
+...
+560 |     subscription: Subscription,
+    |     ^^^^^^^^^^^^
+
+warning: methods `replace_entries` and `entries` are never used
+   --> crates/client/ui-conversation/src/units/u121a/contract_conversation.rs:122:19
+    |
+104 | impl ConversationLocationDataStore {
+    | ---------------------------------- methods in this implementation
+...
+122 |     pub(crate) fn replace_entries(&self, entries: HashMap<String, Value>) {
+    |                   ^^^^^^^^^^^^^^^
+...
+126 |     pub(crate) fn entries(&self) -> Arc<HashMap<String, Value>> {
+    |                   ^^^^^^^
+
+warning: field `scheduler` is never read
+   --> crates/client/ui-conversation/src/units/u121b/assembly.rs:129:5
+    |
+116 | struct BoundConversationInner<E: ConversationAssemblerEngine> {
+    |        ---------------------- field in this struct
+...
+129 |     scheduler: Arc<dyn FrameScheduler>,
+    |     ^^^^^^^^^
+
+warning: function `byte_index_at_utf16` is never used
+  --> crates/client/ui-conversation/src/units/u121b/runtime.rs:37:4
+   |
+37 | fn byte_index_at_utf16(text: &str, offset: usize) -> Option<usize> {
+   |    ^^^^^^^^^^^^^^^^^^^
+
+warning: function `replace_utf16_range` is never used
+  --> crates/client/ui-conversation/src/units/u121b/runtime.rs:54:4
+   |
+54 | fn replace_utf16_range(text: &str, start: usize, end: usize, replacement: &str) -> Option<String> {
+   |    ^^^^^^^^^^^^^^^^^^^
+
+warning: unused variable: `pending`
+   --> crates/client/ui-user-questions/src/units/u123b/view.rs:873:5
+    |
+873 |     pending: &PendingQuestion,
+    |     ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_pending`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `other`
+   --> crates/client/modules/src/units/u137c/manifest.rs:323:13
+    |
+323 |             other => {
+    |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_other`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `replaced_had_entries` is never read
+    --> crates/client/modules/src/units/u137c/system.rs:1124:40
+     |
+1124 |         let mut replaced_had_entries = false;
+     |                                        ^^^^^ this value is reassigned later and never used
+...
+1169 |             replaced_had_entries = state.replaced.remove(&normalized).is_some();
+     |             ------------------------------------------------------------------- `replaced_had_entries` is overwritten here before the previous value is read
+     |
+     = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `part` is never used
+  --> crates/client/modules/src/units/u137b/config_projection.rs:71:4
+   |
+71 | fn part<'a>(node: &'a SchemaNode, key: &str) -> Result<SchemaNodePart<'a>, String> {
+   |    ^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: enum `SchemaNodePart` is never used
+  --> crates/client/modules/src/units/u137b/config_projection.rs:92:6
+   |
+92 | enum SchemaNodePart<'a> {
+   |      ^^^^^^^^^^^^^^
+
+warning: `dsh-client-ui-conversation` (lib) generated 11 warnings (run `cargo fix --lib -p dsh-client-ui-conversation` to apply 4 suggestions)
+warning: `dsh-client-ui-user-questions` (lib) generated 1 warning (run `cargo fix --lib -p dsh-client-ui-user-questions` to apply 1 suggestion)
+warning: `dsh-client-modules` (lib) generated 4 warnings (run `cargo fix --lib -p dsh-client-modules` to apply 1 suggestion)
+warning: unused import: `parse`
+  --> crates/client/ui-chat/src/units/u115a/markdown_view.rs:12:65
+   |
+12 | use dsh_ui_prelude::markdown::{MarkdownKind, MarkdownNode, Tag, parse};
+   |                                                                 ^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `activity`
+  --> crates/client/ui-chat/src/units/u115a/transcript.rs:39:22
+   |
+39 | use super::process::{activity, process_title, running_title, summarize};
+   |                      ^^^^^^^^
+
+warning: unused import: `FluentBuilder`
+ --> crates/client/ui-chat/src/units/u116b/reasoning.rs:6:35
+  |
+6 | use dsh_ui_prelude::{ActiveTheme, FluentBuilder, Locale, icon};
+  |                                   ^^^^^^^^^^^^^
+
+warning: unused import: `ToolCallBlock`
+ --> crates/client/ui-chat/src/units/u116c/chat_nodes.rs:8:52
+  |
+8 |     ManualCompactionChatData, SteeringMessageNode, ToolCallBlock, ToolChatData, TurnErrorNode,
+  |                                                    ^^^^^^^^^^^^^
+
+warning: unused import: `AssistantStatus`
+ --> crates/client/ui-chat/src/units/u116c/turn_max_tokens.rs:3:34
+  |
+3 | use crate::units::u115a::model::{AssistantStatus, ChatGroupTree, TurnMaxTokensNode};
+  |                                  ^^^^^^^^^^^^^^^
+
+warning: unused imports: `ChatLocationNodeIndex` and `ChatNodeStore`
+  --> crates/client/ui-chat/src/units/u116c/turn_tail.rs:10:25
+   |
+10 | use super::chat_nodes::{ChatLocationNodeIndex, ChatNode, ChatNodeData, ChatNodeStore};
+   |                         ^^^^^^^^^^^^^^^^^^^^^                          ^^^^^^^^^^^^^
+
+warning: ambiguous glob re-exports
+  --> crates/client/ui-chat/src/units/u116c/mod.rs:28:9
+   |
+28 | pub use compaction::*;
+   |         ^^^^^^^^^^^^^ the name `fallback_state` in the value namespace is first re-exported here
+...
+37 | pub use turn_error::*;
+   |         ------------- but the name `fallback_state` in the value namespace is also re-exported here
+   |
+   = note: `#[warn(ambiguous_glob_reexports)]` on by default
+
+warning: unused import: `ConversationLocation`
+  --> crates/client/ui-chat/src/units/u120d/tool.rs:11:5
+   |
+11 |     ConversationLocation, ConversationMatch, ConversationMatchResult, ConversationNodeContext,
+   |     ^^^^^^^^^^^^^^^^^^^^
+
+warning: unused imports: `empty_assistant_block` and `is_token_delta`
+  --> crates/client/ui-chat/src/units/u120d/turn_process.rs:13:48
+   |
+13 |     TurnLocation, chat_node, context_location, empty_assistant_block, is_token_delta,
+   |                                                ^^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^
+
+warning: unused import: `FluentBuilder`
+  --> crates/client/ui-chat/src/units/u115a/compaction_preview.rs:13:35
+   |
+13 | use dsh_ui_prelude::{ActiveTheme, FluentBuilder, Locale, icon};
+   |                                   ^^^^^^^^^^^^^
+
+warning: unused import: `FluentBuilder`
+  --> crates/client/ui-chat/src/units/u116b/context_injection.rs:11:35
+   |
+11 | use dsh_ui_prelude::{ActiveTheme, FluentBuilder, Locale, icon};
+   |                                   ^^^^^^^^^^^^^
+
+warning: unreachable pattern
+   --> crates/client/ui-chat/src/units/u115a/transcript.rs:864:9
+    |
+800 |         Row::Process { title, running, .. } => {
+    |         ----------------------------------- matches all the relevant values
+...
+864 |         Row::Process { .. } | Row::RunningStatus { .. } | Row::TurnStatus { .. } => {}
+    |         ^^^^^^^^^^^^^^^^^^^ no value can reach this
+    |
+    = note: `#[warn(unreachable_patterns)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+   --> crates/client/ui-chat/src/units/u116b/context_injection.rs:342:9
+    |
+342 |     let mut build = |rendered_form: Option<KnownContextForm>,
+    |         ----^^^^^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `changed_index` is never read
+   --> crates/client/ui-chat/src/units/u120d/assistant.rs:165:29
+    |
+165 |     let mut changed_index = usize::MAX;
+    |                             ^^^^^^^^^^ this value is reassigned later and never used
+...
+171 |             changed_index = *index;
+    |             ---------------------- `changed_index` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `previous_visible` is never read
+   --> crates/client/ui-chat/src/units/u120d/assistant.rs:166:32
+    |
+166 |     let mut previous_visible = false;
+    |                                ^^^^^ this value is reassigned later and never used
+...
+173 |             previous_visible = state.visible_by_index.get(*index).copied().unwrap_or(false);
+    |             ------------------------------------------------------------------------------- `previous_visible` is overwritten here before the previous value is read
+
+warning: variable does not need to be mutable
+    --> crates/client/ui-chat/src/units/u122b/viewport.rs:1166:13
+     |
+1166 |         let mut add = |row: S::Row, rect: Rect, anchors: &mut Vec<ShrinkAnchor<Row>>| {
+     |             ----^^^
+     |             |
+     |             help: remove this `mut`
+
+warning: function `strip_markdown_strong` is never used
+    --> crates/client/ui-chat/src/units/u115a/transcript.rs:1270:4
+     |
+1270 | fn strip_markdown_strong(text: &str) -> String {
+     |    ^^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `gpui_transparent` is never used
+    --> crates/client/ui-chat/src/units/u115a/view.rs:1794:4
+     |
+1794 | fn gpui_transparent() -> dsh_ui_prelude::gpui::Rgba {
+     |    ^^^^^^^^^^^^^^^^
+
+warning: function `rounded_percent_units` is never used
+  --> crates/client/ui-chat/src/units/u116c/token_format.rs:71:4
+   |
+71 | fn rounded_percent_units(cache_read_tokens: u64, denominator: u64, decimal_places: u8) -> u64 {
+   |    ^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `display_percent_units` is never used
+  --> crates/client/ui-chat/src/units/u116c/token_format.rs:93:4
+   |
+93 | fn display_percent_units(units: u64, decimal_places: u8) -> String {
+   |    ^^^^^^^^^^^^^^^^^^^^^
+
+warning: field `closing` is never read
+  --> crates/client/ui-chat/src/units/u122b/fold_driver.rs:34:5
+   |
+20 | pub struct FoldDriver<Row> {
+   |            ---------- field in this struct
+...
+34 |     closing: Vec<InputFoldBox<Row>>,
+   |     ^^^^^^^
+
+warning: struct `Observation` is never constructed
+   --> crates/client/ui-chat/src/units/u122b/viewport.rs:168:8
+    |
+168 | struct Observation {
+    |        ^^^^^^^^^^^
+
+warning: field `settled_content` is never read
+   --> crates/client/ui-chat/src/units/u122b/viewport.rs:190:5
+    |
+185 | pub struct ChatViewport<Row> {
+    |            ------------ field in this struct
+...
+190 |     settled_content: f64,
+    |     ^^^^^^^^^^^^^^^
+
+warning: `dsh-client-ui-chat` (lib) generated 23 warnings (run `cargo fix --lib -p dsh-client-ui-chat` to apply 10 suggestions)
+warning: unused import: `LoaderEntryState`
+  --> crates/client/web/src/boot_adapter.rs:11:82
+   |
+11 |     BootPluginRow, ClientBootAdapter, EntryStateCallback, LoaderEntryProjection, LoaderEntryState,
+   |                                                                                  ^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: ambiguous glob re-exports
+  --> crates/client/web/src/lib.rs:46:9
+   |
+38 | pub use composition::*;
+   |         -------------- but the name `BrowserSlotKind` in the type namespace is also re-exported here
+...
+46 | pub use slots::*;
+   |         ^^^^^^^^ the name `BrowserSlotKind` in the type namespace is first re-exported here
+   |
+   = note: `#[warn(ambiguous_glob_reexports)]` on by default
+
+warning: ambiguous glob re-exports
+  --> crates/client/web/src/lib.rs:46:9
+   |
+38 | pub use composition::*;
+   |         -------------- but the name `BrowserSlotScope` in the type namespace is also re-exported here
+...
+46 | pub use slots::*;
+   |         ^^^^^^^^ the name `BrowserSlotScope` in the type namespace is first re-exported here
+
+warning: field `raw_path` is never read
+   --> crates/fs/tool-fs/src/units/u107a/executor.rs:455:5
+    |
+452 | struct PlannedOperation {
+    |        ---------------- field in this struct
+...
+455 |     raw_path: String,
+    |     ^^^^^^^^
+    |
+    = note: `PlannedOperation` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: fields `version` and `kind` are never read
+   --> crates/fs/tool-fs/src/units/u107a/executor.rs:564:5
+    |
+562 | struct SimulatedFile {
+    |        ------------- fields in this struct
+563 |     exists: bool,
+564 |     version: Option<FsVersion>,
+    |     ^^^^^^^
+565 |     kind: Option<EntryKind>,
+    |     ^^^^
+    |
+    = note: `SimulatedFile` has a derived impl for the trait `Clone`, but this is intentionally ignored during dead code analysis
+
+warning: `dsh-client-web` (lib) generated 3 warnings (run `cargo fix --lib -p dsh-client-web` to apply 1 suggestion)
+warning: `dsh-fs-tool-fs` (lib) generated 2 warnings
+warning: use of `async fn` in public traits is discouraged as auto trait bounds cannot be specified
+   --> crates/host/frontend-static/src/units/u009b/model.rs:174:5
+    |
+174 |     async fn render_index(&self, html: &str, peer: &P) -> Result<String, anyhow::Error>;
+    |     ^^^^^
+    |
+    = note: you can suppress this lint if you plan to use the trait only in your own code, or do not care about auto traits like `Send` on the `Future`
+    = note: `#[warn(async_fn_in_trait)]` on by default
+help: you can alternatively desugar to a normal `fn` that returns `impl Future` and add any desired bounds such as `Send`, but these cannot be relaxed without a breaking API change
+    |
+174 -     async fn render_index(&self, html: &str, peer: &P) -> Result<String, anyhow::Error>;
+174 +     fn render_index(&self, html: &str, peer: &P) -> impl std::future::Future<Output = Result<String, anyhow::Error>> + Send;
+    |
+
+warning: `dsh-host-frontend-static` (lib) generated 1 warning
+warning: unused import: `TerminalFrame`
+  --> crates/api/terminal-controller/src/units/u004b/controller.rs:14:82
+   |
+14 |     SubprocessTerminalActivityState, TerminalCreateRequest, TerminalEnvironment, TerminalFrame,
+   |                                                                                  ^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+   --> crates/api/terminal-controller/src/units/u004b/terminal.rs:855:13
+    |
+855 |         let mut state = self
+    |             ----^^^^^
+    |             |
+    |             help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `origin` is never read
+  --> crates/api/terminal-controller/src/units/u004b/screen.rs:94:5
+   |
+90 | pub struct TerminalBuffer<'a> {
+   |            -------------- field in this struct
+...
+94 |     origin: usize,
+   |     ^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+   --> crates/api/terminal-controller/src/units/u004b/terminal.rs:755:15
+    |
+755 |     Cancelled(Cancelled),
+    |     --------- ^^^^^^^^^
+    |     |
+    |     field in this variant
+    |
+help: consider changing the field to be of unit type to suppress this warning while preserving the field numbering, or remove the field
+    |
+755 -     Cancelled(Cancelled),
+755 +     Cancelled(()),
+    |
+
+warning: `dsh-api-terminal-controller` (lib) generated 4 warnings (run `cargo fix --lib -p dsh-api-terminal-controller` to apply 2 suggestions)
+   Compiling dsh-app-web v0.0.0 (/Users/devin/dsh25-lane-tool-command-postcentral-validation/rust/apps/web)
+warning: unused import: `StaticDefaultModel`
+  --> apps/web/src/backend.rs:37:20
+   |
+37 |     LiveAgentHost, StaticDefaultModel, observe_agent_running_status,
+   |                    ^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `AssistantStreamOutcome`, `LlmAttemptId`, `SessionAssistantStreamFrame`, and `SessionId as WireSessionId`
+  --> apps/web/src/backend.rs:43:5
+   |
+43 |     AssistantStreamOutcome, LlmAttemptId, SESSION_SEARCH_RESULT_LIMIT,
+   |     ^^^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^
+44 |     SESSION_SEARCH_SNIPPET_MAX_CODE_POINTS, SessionAddress, SessionAssistantStreamFrame,
+   |                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+45 |     SessionControlBaseline, SessionControlFrame, SessionCreateRequest, SessionCreateValue,
+46 |     SessionFollowFrame, SessionFollowRequest, SessionId as WireSessionId, SessionListValue,
+   |                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused imports: `AssistantEventType`, `AssistantFrame`, `AssistantSettlement`, and `AttemptId`
+  --> apps/web/src/backend.rs:76:27
+   |
+76 | use dsh_core_agent_loop::{AssistantEventType, AssistantFrame, AssistantSettlement, AttemptId};
+   |                           ^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^
+
+warning: unused imports: `CommandDefinitionId`, `CommandDefinition`, `CommandHandler`, `CommandInputDescriptor`, and `CommandResult`
+   --> apps/web/src/backend.rs:105:62
+    |
+105 |     AbortController as CommandAbortController, CommandAgent, CommandDefinition,
+    |                                                              ^^^^^^^^^^^^^^^^^
+106 |     CommandDefinitionId, CommandHandler, CommandInputDescriptor, CommandLogError,
+    |     ^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^^^
+107 |     CommandRegistration as InteractionCommandRegistration, CommandResult, CommandRuntime,
+    |                                                            ^^^^^^^^^^^^^
+
+warning: unused import: `AdmittedPromptContentPart`
+  --> apps/web/src/command_plane.rs:44:5
+   |
+44 |     AdmittedPromptContentPart, AttachmentAdmissionPart, ImageAttachmentRef as CanonicalImageRef,
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused imports: `LlmAttemptId`, `SessionAssistantStreamFrame`, and `SessionId as WireSessionId`
+  --> apps/web/src/backend.rs:43:29
+   |
+43 |     AssistantStreamOutcome, LlmAttemptId, SESSION_SEARCH_RESULT_LIMIT,
+   |                             ^^^^^^^^^^^^
+44 |     SESSION_SEARCH_SNIPPET_MAX_CODE_POINTS, SessionAddress, SessionAssistantStreamFrame,
+   |                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+45 |     SessionControlBaseline, SessionControlFrame, SessionCreateRequest, SessionCreateValue,
+46 |     SessionFollowFrame, SessionFollowRequest, SessionId as WireSessionId, SessionListValue,
+   |                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused imports: `AssistantEventType`, `AssistantSettlement`, and `AttemptId`
+  --> apps/web/src/backend.rs:76:27
+   |
+76 | use dsh_core_agent_loop::{AssistantEventType, AssistantFrame, AssistantSettlement, AttemptId};
+   |                           ^^^^^^^^^^^^^^^^^^                  ^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^
+
+warning: unused imports: `CommandDefinitionId`, `CommandDefinition`, `CommandInputDescriptor`, and `CommandResult`
+   --> apps/web/src/backend.rs:105:62
+    |
+105 |     AbortController as CommandAbortController, CommandAgent, CommandDefinition,
+    |                                                              ^^^^^^^^^^^^^^^^^
+106 |     CommandDefinitionId, CommandHandler, CommandInputDescriptor, CommandLogError,
+    |     ^^^^^^^^^^^^^^^^^^^                  ^^^^^^^^^^^^^^^^^^^^^^
+107 |     CommandRegistration as InteractionCommandRegistration, CommandResult, CommandRuntime,
+    |                                                            ^^^^^^^^^^^^^
+
+warning: unused variable: `challenge`
+   --> apps/web/src/account_backend.rs:325:13
+    |
+325 |         let challenge = base64::engine::general_purpose::URL_SAFE_NO_PAD
+    |             ^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_challenge`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `CommandHandler`
+   --> apps/web/src/backend.rs:106:26
+    |
+106 |     CommandDefinitionId, CommandHandler, CommandInputDescriptor, CommandLogError,
+    |                          ^^^^^^^^^^^^^^
+
+warning: unused variable: `created`
+   --> apps/web/src/command_handlers.rs:301:28
+    |
+301 |         let (goal, rounds, created, updated) = self.fold()?;
+    |                            ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_created`
+
+warning: unused variable: `updated`
+   --> apps/web/src/command_handlers.rs:301:37
+    |
+301 |         let (goal, rounds, created, updated) = self.fold()?;
+    |                                     ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_updated`
+
+warning: type `BackendModelApiKeyResolver` is more private than the item `ComposedLlmCommands::new`
+    --> apps/web/src/command_plane.rs:218:5
+     |
+ 218 |     pub fn new(route: ComposedModelRoute, api_keys: Arc<BackendModelApiKeyResolver>) -> Self {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function `ComposedLlmCommands::new` is reachable at visibility `pub`
+     |
+note: but type `BackendModelApiKeyResolver` is only usable at visibility `pub(crate)`
+    --> apps/web/src/backend.rs:1328:1
+     |
+1328 | pub(crate) struct BackendModelApiKeyResolver {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     = note: `#[warn(private_interfaces)]` on by default
+
+warning: type `SettingsBackend` is more private than the item `SettingsDefaultModel::new`
+   --> apps/web/src/command_plane.rs:257:5
+    |
+257 |     pub fn new(settings: SettingsBackend, fallback: ModelSelection) -> Self {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function `SettingsDefaultModel::new` is reachable at visibility `pub`
+    |
+note: but type `SettingsBackend` is only usable at visibility `pub(crate)`
+   --> apps/web/src/backend.rs:773:1
+    |
+773 | pub(crate) struct SettingsBackend {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `SettingsBackend` is more private than the item `command_plane_services`
+   --> apps/web/src/command_plane.rs:800:1
+    |
+800 | / pub fn command_plane_services(
+801 | |     workspace: WorkspaceRegistry,
+802 | |     projections: Arc<SessionProjectionRuntime>,
+803 | |     settings: SettingsBackend,
+...   |
+809 | |     default_cwd: String,
+810 | | ) -> (NativeSessionServices, CommandPlaneShared) {
+    | |________________________________________________^ function `command_plane_services` is reachable at visibility `pub`
+    |
+note: but type `SettingsBackend` is only usable at visibility `pub(crate)`
+   --> apps/web/src/backend.rs:773:1
+    |
+773 | pub(crate) struct SettingsBackend {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `BackendModelApiKeyResolver` is more private than the item `command_plane_services`
+    --> apps/web/src/command_plane.rs:800:1
+     |
+ 800 | / pub fn command_plane_services(
+ 801 | |     workspace: WorkspaceRegistry,
+ 802 | |     projections: Arc<SessionProjectionRuntime>,
+ 803 | |     settings: SettingsBackend,
+...    |
+ 809 | |     default_cwd: String,
+ 810 | | ) -> (NativeSessionServices, CommandPlaneShared) {
+     | |________________________________________________^ function `command_plane_services` is reachable at visibility `pub`
+     |
+note: but type `BackendModelApiKeyResolver` is only usable at visibility `pub(crate)`
+    --> apps/web/src/backend.rs:1328:1
+     |
+1328 | pub(crate) struct BackendModelApiKeyResolver {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: fields `state` and `verifier` are never read
+  --> apps/web/src/account_backend.rs:50:5
+   |
+48 | struct ActiveAttempt {
+   |        ------------- fields in this struct
+49 |     view: AttemptView,
+50 |     state: String,
+   |     ^^^^^
+51 |     verifier: String,
+   |     ^^^^^^^^
+   |
+   = note: `ActiveAttempt` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `merge_json_public` is never used
+  --> apps/web/src/account_backend.rs:82:15
+   |
+82 | pub(crate) fn merge_json_public(base: &mut Value, patch: Value) {
+   |               ^^^^^^^^^^^^^^^^^
+
+warning: fields `default_model` and `home` are never read
+    --> apps/web/src/backend.rs:2515:5
+     |
+2491 | pub struct BrowserBackend {
+     |            -------------- fields in this struct
+...
+2515 |     default_model: AgentModelSelection,
+     |     ^^^^^^^^^^^^^
+...
+2520 |     home: String,
+     |     ^^^^
+
+warning: type `backend::SettingsBackend` is more private than the item `SettingsDefaultModel::new`
+   --> apps/web/src/command_plane.rs:257:5
+    |
+257 |     pub fn new(settings: SettingsBackend, fallback: ModelSelection) -> Self {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function `SettingsDefaultModel::new` is reachable at visibility `pub`
+    |
+note: but type `backend::SettingsBackend` is only usable at visibility `pub(crate)`
+   --> apps/web/src/backend.rs:773:1
+    |
+773 | pub(crate) struct SettingsBackend {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `backend::SettingsBackend` is more private than the item `command_plane_services`
+   --> apps/web/src/command_plane.rs:800:1
+    |
+800 | / pub fn command_plane_services(
+801 | |     workspace: WorkspaceRegistry,
+802 | |     projections: Arc<SessionProjectionRuntime>,
+803 | |     settings: SettingsBackend,
+...   |
+809 | |     default_cwd: String,
+810 | | ) -> (NativeSessionServices, CommandPlaneShared) {
+    | |________________________________________________^ function `command_plane_services` is reachable at visibility `pub`
+    |
+note: but type `backend::SettingsBackend` is only usable at visibility `pub(crate)`
+   --> apps/web/src/backend.rs:773:1
+    |
+773 | pub(crate) struct SettingsBackend {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: field `home` is never read
+    --> apps/web/src/backend.rs:2520:5
+     |
+2491 | pub struct BrowserBackend {
+     |            -------------- field in this struct
+...
+2520 |     home: String,
+     |     ^^^^
+
+warning: `dsh-app-web` (lib) generated 15 warnings (run `cargo fix --lib -p dsh-app-web` to apply 8 suggestions)
+warning: `dsh-app-web` (lib test) generated 16 warnings (9 duplicates) (run `cargo fix --lib -p dsh-app-web --tests` to apply 3 suggestions)
+    Finished `test` profile [unoptimized] target(s) in 9.62s
+warning: the following packages contain code that will be rejected by a future version of Rust: block v0.1.6, proc-macro-error2 v2.0.1
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+     Running unittests src/lib.rs (/Users/devin/dsh25-lane-tool-command-target/debug/deps/dsh_app_web-413b8d33ae56ea4c)
+
+running 2 tests
+test backend::tests::native_bash_executes_foreground_and_reports_uncomposed_background_loudly ... ok
+test backend::tests::native_file_tools_execute_read_write_edit_glob_and_grep ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 92 filtered out; finished in 0.27s
+
+     Running unittests src/bin/dsh-web.rs (/Users/devin/dsh25-lane-tool-command-target/debug/deps/dsh_web-8d6f4ae521d845f2)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/dsh-web-build.rs (/Users/devin/dsh25-lane-tool-command-target/debug/deps/dsh_web_build-798238a27df9def1)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+

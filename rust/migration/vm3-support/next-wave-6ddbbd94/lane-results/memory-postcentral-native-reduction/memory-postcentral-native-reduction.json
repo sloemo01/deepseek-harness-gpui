@@ -1,0 +1,51 @@
+{
+  "lane": "memory-postcentral-native-reduction",
+  "branch": "vm3rem25/memory-postcentral-native-reduction",
+  "baseline": "2bca3295d38492b70d348ba0d96348e7ae45483d",
+  "head": "5a80c31ca484a0ad30a4983a3f5f910250d4acb1",
+  "central_verification": {
+    "central": "6ddbbd94e1742f216c303cbb206084aebd53eaae",
+    "already_present": "a6ec58c8840722c82817ba6f6a07eea63eb52d25 split metadata worker, retired metadata worker, preserved shared scoped activations, and desktop-replaced API/client rows; not duplicated",
+    "central_plugin_api_commits": [
+      "34ca6d266 complete legacy plugin host APIs",
+      "65240ee46 mirror oracle plugin dependency resolution",
+      "e20d9d53e preserve shared worker service realm"
+    ]
+  },
+  "measured_postcentral_web_profile": {
+    "caveat": "web profile only; this is not the GPUI desktop shell and is not directly comparable with wave24 desktop counts because desktop dead-plane rows remain active on web",
+    "composition_diff": "2026-11-29T01:44:46.964257Z  INFO dsh::runtime_boot: profile composition activation diff composed_rows=215 native=87 groups=0 intentional_legacy=77 unexpected_legacy=0 inactive=51",
+    "retained_js_activations": 77,
+    "legacy_mount_warnings_count": 20,
+    "host_rss_kib": 62960,
+    "node_rss_kib": 187184,
+    "host_plus_node_rss_mib": 244.3,
+    "method": "ps RSS KiB while the web host was ready; no shell process included; no inferred success"
+  },
+  "count_answer": "Changed, but exact desktop counts remain unmeasured. The measurable post-central web profile had 77 retained JS activations and 20 legacy mount/failure warnings. Wave24 reported 32 activations/22 failures for the desktop surface; those numbers are not a like-for-like comparison because this web measurement intentionally leaves browser/API rows live. Residual failures changed shape: several prior storageDomain/sessionProjections/service gaps now mount, while remaining failures include ctx.mixin, constructor interop, authorization.registerFlow, sessions.registerMessageProjection, agents.list, loader.create, clientModules.graph, and missing workspace/file-upload services.",
+  "change": {
+    "file": "rust/crates/boot/app-boot/src/units/u093a/desktop_plane.rs",
+    "lines": "30-37,110-121",
+    "summary": "Added desktop-surface native replacements for dsh-host-directory-picker-auto and dsh-host-open-in-app. These are Web-server host integration rows whose behavior is already supplied by GPUI native directory picking and workspace open-in-app paths, so retaining their JS modules in the compatibility worker is dead residency on desktop.",
+    "oracle_evidence": [
+      "rust/apps/dsh-gpui/src/main.rs:142 imports LocalDirectoryPicker",
+      "rust/apps/dsh-gpui/src/main.rs:9570-9577 uses that picker for workspace creation",
+      "rust/apps/dsh-gpui/src/workspace_files.rs:637-665 implements native open-in-app",
+      "rust/apps/dsh-gpui/src/main.rs:4612-4625 invokes open-in-app on the desktop host runtime"
+    ]
+  },
+  "validation": {
+    "pre_edit_cargo_check": "CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 cargo check -p dsh --bin dsh passed before the lane edit (warnings only)",
+    "post_edit_fmt": "cargo fmt --check -p dsh-boot-app-boot passed",
+    "runtime_audit": "dsh web booted ready on 127.0.0.1:3080 using the post-central binary built before the lane edit",
+    "focused_test": "added desktop_native_host_integrations_replace_webserver_only_rows but cargo test could not complete before disk pressure forced target cleanup; it did not fail an assertion",
+    "git_diff_check": "not run; tree clean except committed lane change"
+  },
+  "defects": [
+    "Target <150 MiB is not met and cannot honestly be claimed. Even without the GPUI shell, the measured post-central web host+node tree was 244.3 MiB ps-RSS.",
+    "No exact post-central GPUI desktop activation/RSS measurement was obtained because no dsh-gpui binary existed and disk constraints prevented a full low-debug GPUI build.",
+    "Focused cargo test did not complete; only formatting plus pre-edit cargo check/runtime evidence are available.",
+    "The implemented reduction is expected to remove at most two desktop legacy activations, so it is incremental rather than sufficient for the <150 MiB objective."
+  ],
+  "cleanup": "runtime processes killed; generated legacy payload home and cargo target removed; copied pre-edit dsh binary retained as dsh-current evidence artifact"
+}

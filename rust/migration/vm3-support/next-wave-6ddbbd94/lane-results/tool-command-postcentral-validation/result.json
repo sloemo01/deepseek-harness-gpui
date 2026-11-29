@@ -1,0 +1,61 @@
+{
+  "lane": "tool-command-postcentral-validation",
+  "status": "completed-with-residuals",
+  "branch": "vm3rem25/tool-command-postcentral-validation",
+  "head": "69056c8ccd6332257aa8402c4d26fd14353fdc65",
+  "baseline": "2bca3295d38492b70d348ba0d96348e7ae45483d",
+  "centralVerifiedFirst": {
+    "centralCommit": "6ddbbd94e1742f216c303cbb206084aebd53eaae",
+    "baselineAlreadyMergedCentral": true,
+    "priorCentralValidation": "../central6dd-merge-validation/result.json",
+    "vm4AncestorVerified": "57a22bc1c9747bb065bf72aa8a7435697f503641"
+  },
+  "changes": [
+    "Added rust/apps/web/src/command_handlers.rs composing native /export, /permission, /plan, /goal, and /feedback handlers into the existing interaction command runtime while preserving catalog/lifecycle ownership.",
+    "Reused oracle-derived command crates for goal, plan, and permission grammars/copy; durable state is appended to the live Agent session log.",
+    "Implemented exact web /export success and path-argument error behavior.",
+    "Implemented oracle web permission preset table (read-only, workspace-write, danger-full-access), durable permission/sandbox/approval events, and the user-approval policy-change notice injection.",
+    "Implemented plan-mode command state transitions and source-bearing inject/steer messages through the real native Agent APIs.",
+    "Implemented goal create/edit/pause/resume/clear durable goal/change events using the strict goal fold, oracle goal id shape, revision transitions, timestamps, activation state, and objective followups.",
+    "Kept /compact loud Unsupported rather than fabricating compaction behavior without the compaction seam.",
+    "Added bash run_in_background schema and exact loud ToolContextUnavailableError when the jobs seam is absent; aligned bash output tail cap to 32 KiB and made timeout/abort kill and reap the direct child before returning.",
+    "Added focused integration coverage for command execution and direct native file/bash tool execution."
+  ],
+  "validation": [
+    {
+      "command": "CARGO_TARGET_DIR=/Users/devin/dsh25-lane-tool-command-target CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_SPLIT_DEBUGINFO=off cargo test -p dsh-app-web commands_ -- --nocapture",
+      "result": "passed: 3 tests (commands list, feedback, export/permission/plan/goal durable integration)"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/Users/devin/dsh25-lane-tool-command-target CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_SPLIT_DEBUGINFO=off cargo test -p dsh-app-web native_ -- --nocapture",
+      "result": "passed: 2 tests (read/write/edit/glob/grep execution; bash foreground, timeout, typed unavailable background failure)"
+    },
+    {
+      "command": "cargo fmt --package dsh-app-web -- --check",
+      "result": "passed"
+    },
+    {
+      "command": "git diff --check",
+      "result": "passed"
+    }
+  ],
+  "defects": [
+    "/compact remains deliberately unsupported: the real CompactionSeam/compaction-basic composition is absent, so the handler fails loudly instead of simulating compaction.",
+    "bash background jobs and timeout promotion remain unavailable: no jobs registry, job_output, or job_kill composition exists; run_in_background=true now fails loudly with TOOL_CONTEXT_UNAVAILABLE rather than silently running foreground.",
+    "permission preset switches write the oracle durable knob events, but native bash/file execution is not yet confined by a sandbox executor or gated by the full user-approval decision service.",
+    "plan mode command state is durable and notices are queued, but the complete plan-mode seam (prompt-section publication, exit_plan_mode tool, review channel) is not yet integrated into model turns.",
+    "goal command state is durable, but the goal round driver/automatic continuation lifecycle is not composed; activation is process-local in the command context.",
+    "bash long-output spillPath persistence is absent; output is capped to the oracle tail size and temporary capture files are deleted after reading.",
+    "bash timeout/abort now kills and reaps the direct shell child, but full process-group/tree parity with the oracle shell executor is not validated."
+  ],
+  "evidence": {
+    "commandHandlers": "rust/apps/web/src/command_handlers.rs:601-756; registration at :763",
+    "backendComposition": "rust/apps/web/src/backend.rs:2766-2771",
+    "bash": "rust/apps/web/src/backend.rs:1698,2106-2145,2209-2238",
+    "commandIntegrationTest": "rust/apps/web/src/backend.rs:7682",
+    "fileToolTest": "rust/apps/web/src/backend.rs:7785",
+    "bashToolTest": "rust/apps/web/src/backend.rs:7911",
+    "cargoTargetCleanup": "deleted /Users/devin/dsh25-lane-tool-command-target after validation; disk recovered to about 5.1Gi free",
+    "screenshot": "not applicable: backend-only lane; no UI surface changed"
+  }
+}

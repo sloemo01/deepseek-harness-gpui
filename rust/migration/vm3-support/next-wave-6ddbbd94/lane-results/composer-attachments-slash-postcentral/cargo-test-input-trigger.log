@@ -1,0 +1,29 @@
+   Compiling security-framework-sys v2.17.0
+   Compiling hyper-util v0.1.21
+   Compiling tower v0.5.3
+   Compiling security-framework v3.7.0
+   Compiling rustls-native-certs v0.8.5
+   Compiling hyper-rustls v0.27.10
+   Compiling zed-reqwest v0.12.15-zed
+   Compiling gpui_http_client v0.2.2
+   Compiling gpui v0.2.2
+   Compiling dsh-ui-prelude v0.0.0 (/Users/devin/dsh25-lane-composer-attachments-slash-postcentral/rust/crates/ui-prelude)
+   Compiling dsh-client-ui-input-trigger v0.0.0 (/Users/devin/dsh25-lane-composer-attachments-slash-postcentral/rust/crates/client/ui-input-trigger)
+    Finished `test` profile [unoptimized] target(s) in 13.87s
+warning: the following packages contain code that will be rejected by a future version of Rust: block v0.1.6, proc-macro-error2 v2.0.1
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+     Running unittests src/lib.rs (/tmp/dsh25-composer-target/debug/deps/dsh_client_ui_input_trigger-7e5809bc6190652d)
+
+running 9 tests
+test units::u141b::tests::at_plain_and_quoted_grammar ... ok
+test units::u141b::tests::guard_tiers ... ok
+test units::u141b::tests::menu_settles_highlight_and_moves_cyclically ... ok
+test units::u141b::tests::exact_match_requires_ready_group ... ok
+test units::u141b::tests::controller_fetches_arbitrates_and_dismisses_same_token ... ok
+test units::u141b::tests::refinement_keeps_rows_but_marks_pending ... ok
+test units::u141b::tests::launcher_survives_its_focus_retrack_once_then_normal_close ... ok
+test units::u141b::tests::slash_word_boundaries ... ok
+test units::u141b::tests::stale_generation_is_dropped_and_empty_ready_autocloses ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

@@ -1,0 +1,110 @@
+{
+  "lane": "wave25-integration-validation",
+  "status": "passed-pushed-with-inherited-residuals",
+  "repository": "/Users/devin/repos/deepseek-harness-gpui",
+  "worktree": "/Users/devin/dsh25-lane-wave25-integration-validation",
+  "branch": "vm3rem25/wave25-integration-validation",
+  "baseline": "2bca3295d38492b70d348ba0d96348e7ae45483d",
+  "head": "afb143099d359129d44e86b53c08e1c3ca1edac8",
+  "pushed": "origin/vm3rem25/wave25-integration-validation",
+  "remoteHeadVerified": "afb143099d359129d44e86b53c08e1c3ca1edac8",
+  "centralVerification": {
+    "central": "6ddbbd94e1742f216c303cbb206084aebd53eaae",
+    "centralAncestorOfBaseline": true,
+    "priorCentralValidation": "../central6dd-merge-validation/result.json",
+    "method": "Verified 6ddbbd94e is an ancestor of the central-merge baseline before integration; no central files were edited and no vm4/vm5 work was duplicated."
+  },
+  "inputs": {
+    "memory-postcentral-native-reduction": {
+      "branch": "vm3rem25/memory-postcentral-native-reduction",
+      "expectedHead": "5a80c31ca484a0ad30a4983a3f5f910250d4acb1",
+      "verifiedHead": "5a80c31ca484a0ad30a4983a3f5f910250d4acb1"
+    },
+    "tool-command-postcentral-validation": {
+      "branch": "vm3rem25/tool-command-postcentral-validation",
+      "expectedHead": "69056c8ccd6332257aa8402c4d26fd14353fdc65",
+      "verifiedHead": "69056c8ccd6332257aa8402c4d26fd14353fdc65"
+    },
+    "composer-attachments-slash-postcentral": {
+      "branch": "vm3rem25/composer-attachments-slash-postcentral",
+      "expectedHead": "5e6c195a8e918900119cca235f3ea77b0507c41d",
+      "verifiedHead": "5e6c195a8e918900119cca235f3ea77b0507c41d"
+    },
+    "workspace-stop-regression-postcentral": {
+      "branch": "vm3rem25/workspace-stop-regression-postcentral",
+      "expectedHead": "16effe10068c8ef4631b0f3153130c83e35daa9a",
+      "verifiedHead": "16effe10068c8ef4631b0f3153130c83e35daa9a"
+    }
+  },
+  "merge": {
+    "order": [
+      "memory-postcentral-native-reduction",
+      "tool-command-postcentral-validation",
+      "workspace-stop-regression-postcentral",
+      "composer-attachments-slash-postcentral"
+    ],
+    "strategy": "sequential git merge --no-ff; ort auto-merged all four lanes without conflict markers or manual hunk editing",
+    "overlapObserved": [
+      "rust/apps/dsh-gpui/src/main.rs was touched by both workspace-stop and composer-attachments lanes",
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs was touched by both workspace-stop and composer-attachments lanes",
+      "rust/Cargo.lock was touched by both tool-command and composer-attachments lanes"
+    ],
+    "overlapOutcome": "Git ort merged disjoint hunks cleanly; combined tree retains PasteFiles/attachment projection and Stop mouse-down containment in InputBar, and retains workspace rehydration plus composer attachment rail code in main.rs.",
+    "combinedDiff": "17 files changed, 1598 insertions, 265 deletions versus 2bca3295d38492b70d348ba0d96348e7ae45483d"
+  },
+  "integratedEvidence": {
+    "desktopMemoryRows": "rust/crates/boot/app-boot/src/units/u093a/desktop_plane.rs:30-37 adds desktop native replacements for directory-picker-auto and open-in-app; test at :115",
+    "commandComposition": "rust/apps/web/src/lib.rs:9 exposes command_handlers; registration at rust/apps/web/src/command_handlers.rs:763 and composition at rust/apps/web/src/backend.rs:2769",
+    "bashBackgroundLoudFailure": "rust/apps/web/src/backend.rs:2106 schema and :2138 unavailable-path handling",
+    "workspaceHydration": "rust/apps/dsh-gpui/src/main.rs:2046 selection precedence helper; startup invalidation wait at :19304",
+    "stopClickRouting": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:993 independent Stop and :1044 primary Stop mouse-down propagation containment",
+    "pasteAttachments": "PasteFiles event at rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:530; ComposerInput PasteImages at rust/crates/ui-prelude/src/composer_view.rs:26 and emission at :248; shell attachment view field at rust/apps/dsh-gpui/src/main.rs:3628",
+    "composerAttachmentProjection": "rust/apps/dsh-gpui/src/main.rs:17080 composer_attachment_slot projects native rail items",
+    "wave24Preservation": "stop_sequence module/wiring at rust/apps/dsh-gpui/src/main.rs:11,:3648,:5116; upload gate assignment at :10744; draft-file intake at :10829; execute_claimed_command at :11106"
+  },
+  "validation": {
+    "cargoFmtCheck": {
+      "command": "cd rust && cargo fmt --all -- --check",
+      "exit": 0,
+      "log": "cargo-fmt-check.log"
+    },
+    "gitDiffCheck": {
+      "command": "git diff --check 2bca3295d38492b70d348ba0d96348e7ae45483d..HEAD && git diff --check",
+      "exit": 0,
+      "log": "git-diff-check.log"
+    },
+    "cargoCheck": {
+      "command": "CARGO_TARGET_DIR=/Users/devin/dsh25-lane-wave25-integration-validation/rust/target-wave25-check CARGO_PROFILE_DEV_DEBUG=0 cargo check -p dsh-gpui -p dsh -p dsh-app-web",
+      "workingDirectory": "/Users/devin/dsh25-lane-wave25-integration-validation/rust",
+      "exit": 0,
+      "finishLine": "Finished `dev` profile [unoptimized] target(s) in 54.71s",
+      "log": "cargo-check.log",
+      "warnings": "existing warning noise only; dsh-gpui generated 64 warnings and future-incompatibility notices were emitted for block v0.1.6 and proc-macro-error2 v2.0.1"
+    },
+    "temporaryTargetDeleted": true,
+    "temporaryTargetObservation": "1.6G during compilation; final size was not measured before required deletion",
+    "diskAfterDelete": "8.1Gi available on /Users/devin"
+  },
+  "defects": [
+    "Inherited memory objective remains unmet: the memory lane measured 244.3 MiB host+node RSS on a non-like-for-like web profile and explicitly did not claim the <150 MiB target or an exact post-central GPUI desktop measurement.",
+    "Inherited command/runtime gaps remain: /compact is deliberately loud-unsupported, bash background jobs are unavailable without the jobs seam, sandbox/approval confinement is incomplete, plan-mode and goal-driven model-turn seams are partial, and bash output spill/process-tree parity remain incomplete.",
+    "No integration-lane runtime evidence yet proves the workspace relaunch, Stop click, attachment picker/paste/drop/chips, or slash Enter behavior in a live GPUI session; these are covered only by lane-level static/focused validation and prior reproduction artifacts."
+  ],
+  "residualRisks": [
+    "This lane performed merge integration and static compile validation only; it did not rebuild a full GUI binary or run browser/GUI acceptance because disk and lane timebox were constrained.",
+    "No screenshots were produced in this integration lane. Prior wave24 reproduction screenshots remain under ../workspace-stop-regression-postcentral/. Runtime screenshot acceptance remains required.",
+    "Cargo target deletion was mandatory for disk hygiene, so subsequent incremental validation will require recompilation."
+  ],
+  "artifacts": {
+    "directory": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-6ddbbd94/lane-results/wave25-integration-validation",
+    "files": [
+      "result.json",
+      "cargo-check.log",
+      "cargo-fmt-check.log",
+      "git-diff-check.log",
+      "git-log.txt",
+      "integration.patch"
+    ],
+    "screenshots": []
+  }
+}

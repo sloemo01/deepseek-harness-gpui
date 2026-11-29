@@ -1,0 +1,3 @@
+command: git diff --check 2bca3295d38492b70d348ba0d96348e7ae45483d..HEAD && git diff --check
+exit: 0
+stdout/stderr: empty

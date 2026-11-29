@@ -1,0 +1,9 @@
+{
+  "lane": "composer-attachments-slash-postcentral",
+  "status": "pass",
+  "branch": "vm3rem25/composer-attachments-slash-postcentral",
+  "head": "5e6c195a8e918900119cca235f3ea77b0507c41d",
+  "validation": "cargo check -p dsh-gpui pass; input_bar 12/12 pass; pasted_clipboard_images 1/1 pass; ui-input-trigger 9/9 pass; shell_hero_composer_layout 1/1 pass; stop_sequence 5/5 pass; cargo fmt --check pass; git diff --check pass",
+  "defects": [],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-6ddbbd94/lane-results/composer-attachments-slash-postcentral/composer-attachments-slash-postcentral-summary.json"
+}

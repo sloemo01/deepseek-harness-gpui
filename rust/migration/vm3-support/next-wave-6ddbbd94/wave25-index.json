@@ -1,0 +1,38 @@
+{
+  "generated_at": "2026-11-29T02:55:18.606442+00:00",
+  "workflow": "wfr-09ba74996ef649d19f62739669e777b8",
+  "baseline": "459021120a5c2a5ded98c3333a2f0cae75516d94",
+  "central_at_launch": "6ddbbd94e",
+  "integration_head": "afb143099d359129d44e86b53c08e1c3ca1edac8",
+  "runtime_head": "93a23c028cfdd120f3513a1848efc233f51ff0d1",
+  "validation_branch": "devin/vm3-central6eebbc-ui-validation",
+  "validation_head": "93a23c028cfdd120f3513a1848efc233f51ff0d1",
+  "new_central": "b1d60b2a4",
+  "lane_heads": {
+    "central6dd-merge-validation": "2bca3295d38492b70d348ba0d96348e7ae45483d",
+    "memory-postcentral-native-reduction": "5a80c31ca484a0ad30a4983a3f5f910250d4acb1",
+    "tool-command-postcentral-validation": "69056c8ccd6332257aa8402c4d26fd14353fdc65",
+    "composer-attachments-slash-postcentral": "5e6c195a8e918900119cca235f3ea77b0507c41d",
+    "workspace-stop-regression-postcentral": "16effe10068c8ef4631b0f3153130c83e35daa9a"
+  },
+  "runtime_pass": [
+    "boot/paint across 74 screenshots",
+    "preview acknowledgement",
+    "live streaming/basic response",
+    "file tools read/write/edit/glob/grep",
+    "foreground bash/workdir",
+    "terminal",
+    "settings",
+    "workspace rows hydrated with correct DSH_HOME; manual transcript hydration"
+  ],
+  "remaining_major": [
+    "memory 326.12 base/349.53 after interactions MiB; node 124.9-154.4MiB",
+    "relaunch auto-selects New Session; prior session selection can hit active write handle ownership error",
+    "double-Escape final active-turn cancellation unproven; pre-bridge target unavailable state=None",
+    "slash Enter compile-fixed but runtime-unverified",
+    "picked file upload failed; FileUploads host composition missing",
+    "background jobs no live job controller",
+    "command execution matrix incomplete",
+    "paste/drop/upload gates/stats/search/reasoning matrix incomplete"
+  ]
+}

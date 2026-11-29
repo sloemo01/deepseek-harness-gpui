@@ -1,0 +1,87 @@
+{
+  "lane": "central6dd-merge-validation",
+  "status": "passed-pushed",
+  "repository": "/Users/devin/repos/deepseek-harness-gpui",
+  "worktree": "/Users/devin/dsh25-lane-central6dd-merge-validation",
+  "branch": "vm3rem25/central6dd-merge-validation",
+  "baseline": "459021120a5c2a5ded98c3333a2f0cae75516d94",
+  "mergedCentral": "6ddbbd94e1742f216c303cbb206084aebd53eaae",
+  "head": "2bca3295d38492b70d348ba0d96348e7ae45483d",
+  "parents": [
+    "459021120a5c2a5ded98c3333a2f0cae75516d94",
+    "6ddbbd94e1742f216c303cbb206084aebd53eaae"
+  ],
+  "pushed": "origin/vm3rem25/central6dd-merge-validation",
+  "centralVerification": {
+    "fetchedBeforeMerge": true,
+    "originGpuiRustRewrite": "6ddbbd94e1742f216c303cbb206084aebd53eaae",
+    "subject": "Merge vm4 backend wave",
+    "centralDominantSurfaces": [
+      "rust/crates/vendor/loader/src/units/u101b/activation.rs",
+      "rust/crates/boot/app-boot/src/units/u093a/presets.rs",
+      "rust/crates/cordis/src/js_bridge/mod.rs scoped bridge ownership shape",
+      "native composer trigger/reference/skill completion structure"
+    ],
+    "centralSubsumptionConfirmed": [
+      "central activate_scoped_with + BridgeProviderLifetime::Shared covers wave24 scoped shared-bridge lifetime semantics",
+      "central JsBridgeProvider::shared covers wave24 non-owning scoped bridge disposal semantics"
+    ]
+  },
+  "conflictResolution": {
+    "rust/Cargo.lock": "central lock retained as base; cargo resolution re-added wave24 direct dependency edges",
+    "rust/apps/dsh-gpui/Cargo.toml": "unioned central dsh-util-text-search with wave24 file-upload, remote-access, bytes, and workspace-path dependencies",
+    "rust/apps/dsh-gpui/src/main.rs": "unioned wave24 upload provider/attachments/command execution with central skill catalog, reference menu, caret-based triggers, localized canonical command execution, and text-search menu ordering; preserved wave24 synthetic /file picker and upload gates",
+    "rust/apps/dsh/src/assets/legacy-payload-materializer.mjs": "kept wave24 tiny stdout envelope pointing to the on-disk complete report while keeping central's awaited stdout flush",
+    "rust/crates/boot/app-boot/src/units/u093a/factories.rs": "unioned central authentication-token factory with wave24 browser-only host no-op factory rows and test",
+    "rust/crates/boot/app-boot/src/units/u093a/presets.rs": "central activate_scoped_with retained",
+    "rust/crates/cordis/src/js_bridge/mod.rs": "central shared provider retained; wave24 native_eval module and DSH_TRACE_JS_ACTIVATIONS diagnostics restored",
+    "rust/crates/vendor/loader/src/units/u101b/activation.rs": "central BridgeProviderLifetime implementation retained"
+  },
+  "wave24PreservationChecks": {
+    "stopSequence": "rust/apps/dsh-gpui/src/stop_sequence.rs remains present and wired in main.rs",
+    "composerUploadGates": "upload_denied, file_intake_available, uploads_pending, uploads_held_text, attachment lifecycle, and /file picker remain in rust/apps/dsh-gpui/src/main.rs",
+    "feedbackCommandPath": "execute_claimed_command remains and canonical localized input-command execution now attempts it before session.command fallback",
+    "bootPayloadPipeFix": "cached and fresh materializer stdout remain tiny root/report envelopes",
+    "memoryNoopRows": "BROWSER_ONLY_HOST_NOOP_ROWS and native no-op factory remain registered",
+    "nativeEval": "rust/crates/cordis/src/js_bridge/native_eval.rs is compiled through mod native_eval",
+    "wildcardWasm": "wildcard rejection and WASM/client web files are present in merged tree; no conflicting edits were needed"
+  },
+  "validation": {
+    "cargoFmtCheck": {
+      "command": "cd rust && cargo fmt --check",
+      "exit": 0,
+      "log": "cargo-fmt-check.log"
+    },
+    "gitDiffCheck": {
+      "command": "git diff --check",
+      "exit": 0,
+      "log": "git-diff-check.log"
+    },
+    "cargoCheck": {
+      "command": "CARGO_TARGET_DIR=/Users/devin/dsh25-lane-central6dd-target CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_SPLIT_DEBUGINFO=off cargo check -p dsh-gpui -p dsh -p dsh-app-web",
+      "workingDirectory": "/Users/devin/dsh25-lane-central6dd-merge-validation/rust",
+      "exit": 0,
+      "finishLine": "Finished `dev` profile [unoptimized] target(s) in 14.50s",
+      "warningLines": 220,
+      "log": "cargo-check.log"
+    },
+    "temporaryTargetDeleted": true,
+    "temporaryTargetSizeBeforeDelete": "1.1G"
+  },
+  "defects": [],
+  "residualRisks": [
+    "No live GPUI/browser runtime acceptance was rerun in this lane; validation is merge-resolution plus static compile validation.",
+    "Cargo check emits existing warnings, including 64 dsh-gpui dead-code/unused warnings and future-incompatibility notices for block/proc-macro-error2.",
+    "Wave24 runtime residuals such as relaunch hydration, attachment picker/paste/drop/chips, and exact slash Enter behavior were not newly runtime-verified here."
+  ],
+  "artifacts": {
+    "directory": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-6ddbbd94/lane-results/central6dd-merge-validation",
+    "files": [
+      "result.json",
+      "cargo-check.log",
+      "cargo-fmt-check.log",
+      "git-diff-check.log"
+    ],
+    "screenshots": []
+  }
+}

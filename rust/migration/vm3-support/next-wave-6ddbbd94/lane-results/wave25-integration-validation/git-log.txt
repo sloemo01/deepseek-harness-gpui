@@ -1,0 +1,17 @@
+*   afb143099 (HEAD -> vm3rem25/wave25-integration-validation, origin/vm3rem25/wave25-integration-validation) Merge branch 'vm3rem25/composer-attachments-slash-postcentral' into vm3rem25/wave25-integration-validation
+|\  
+| * 5e6c195a8 (vm3rem25/composer-attachments-slash-postcentral) Fix native composer attachments and Enter arbitration
+* |   67b799b62 Merge branch 'vm3rem25/workspace-stop-regression-postcentral' into vm3rem25/wave25-integration-validation
+|\ \  
+| * | 16effe100 (vm3rem25/workspace-stop-regression-postcentral) Fix workspace rehydration and Stop click routing
+| |/  
+* |   6618ae1f0 Merge branch 'vm3rem25/tool-command-postcentral-validation' into vm3rem25/wave25-integration-validation
+|\ \  
+| * | 69056c8cc (vm3rem25/tool-command-postcentral-validation) Compose native command and tool execution
+| |/  
+* |   bbd152de8 Merge branch 'vm3rem25/memory-postcentral-native-reduction' into vm3rem25/wave25-integration-validation
+|\ \  
+| |/  
+|/|   
+| * 5a80c31ca (vm3rem25/memory-postcentral-native-reduction) Reduce desktop host compatibility residency
+|/  
