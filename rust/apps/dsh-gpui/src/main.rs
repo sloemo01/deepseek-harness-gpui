@@ -20965,11 +20965,11 @@ mod settings_composition_tests {
         let rows = registry.rows(Locale::En);
         assert_eq!(
             rows.iter().map(|row| row.id.as_str()).collect::<Vec<_>>(),
-            ["general", "models", "plugins", "agent-presets"]
+            ["general", "models", "plugins", "agent-presets", "remote-connection"]
         );
         assert_eq!(
             rows.iter().map(|row| row.order).collect::<Vec<_>>(),
-            [0, 10, 15, 20]
+            [0, 10, 15, 20, 25]
         );
     }
 
@@ -21827,6 +21827,7 @@ mod tests {
             // so the harness binds one before applying right-panel pressure.
             this.runtime.update(cx, |runtime, _| {
                 runtime.active_session_id = Some(api::SessionId::new("test-session"));
+                runtime.active_session_blank = Some(true);
             });
             this.composer.update(cx, |bar, cx| {
                 bar.editor().update(cx, |input, cx| {
@@ -21841,6 +21842,7 @@ mod tests {
                     view.controller.toggle_expanded();
                 }
             });
+            cx.notify();
         });
         cx.run_until_parked();
         let mut mismatches = Vec::new();

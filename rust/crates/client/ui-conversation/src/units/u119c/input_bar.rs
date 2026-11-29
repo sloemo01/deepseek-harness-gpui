@@ -909,6 +909,7 @@ impl Render for InputBar {
 
         let mut card = div()
             .id("composer-card")
+            .debug_selector(|| "composer-card".into())
             .group("composer-card")
             .w_full()
             .max_w(px(axis.composer_card_max_width))
