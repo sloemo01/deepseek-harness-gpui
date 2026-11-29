@@ -75,12 +75,15 @@ impl BrowserTabView {
     pub fn attach_webkit(
         &mut self,
         host: url::Url,
+        workspace: &str,
         open_popup: impl Fn(String, &mut App) + 'static,
         cx: &mut Context<Self>,
     ) {
         let (sender, receiver) = async_channel::unbounded();
         self.native = Some(NativeTab {
-            carrier: Rc::new(RefCell::new(super::webkit::WebKit::new(host, sender))),
+            carrier: Rc::new(RefCell::new(super::webkit::WebKit::new(
+                host, workspace, sender, cx,
+            ))),
             state: super::frame::empty_browser_frame(),
             failure: None,
             visible: true,

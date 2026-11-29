@@ -1,13 +1,15 @@
 #![allow(deprecated, unexpected_cfgs)]
 
+use std::collections::HashMap;
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::sync::OnceLock;
 
 use block::{Block, ConcreteBlock};
 use cocoa::base::{BOOL, NO, YES, id, nil};
 use cocoa::foundation::{NSPoint, NSRect, NSSize};
-use dsh_ui_prelude::gpui::{Bounds, Pixels, Window};
+use dsh_ui_prelude::gpui::{App, Bounds, Global, Pixels, Window};
 use objc::declare::ClassDecl;
+use objc::rc::StrongPtr;
 use objc::runtime::{Class, Object, Sel};
 use objc::{class, msg_send, sel, sel_impl};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -41,6 +43,11 @@ pub(super) struct WebKit {
     policy_ready: Option<bool>,
     pending: Option<String>,
 }
+
+#[derive(Default)]
+struct WebKitStores(HashMap<String, StrongPtr>);
+
+impl Global for WebKitStores {}
 
 fn allowed(raw: &str, host: &Url) -> bool {
     let Ok(url) = Url::parse(raw) else {
@@ -202,8 +209,22 @@ fn delegate_class() -> &'static Class {
 }
 
 impl WebKit {
-    pub(super) fn new(host: Url, events: async_channel::Sender<Event>) -> Self {
+    pub(super) fn new(
+        host: Url,
+        workspace: &str,
+        events: async_channel::Sender<Event>,
+        cx: &mut App,
+    ) -> Self {
         unsafe {
+            let store = cx
+                .default_global::<WebKitStores>()
+                .0
+                .entry(workspace.to_owned())
+                .or_insert_with(|| {
+                    let store: id = msg_send![class!(WKWebsiteDataStore), nonPersistentDataStore];
+                    StrongPtr::retain(store)
+                })
+                .clone();
             let configuration: id = msg_send![class!(WKWebViewConfiguration), new];
             let controller: id = msg_send![configuration, userContentController];
             let retained: id = msg_send![controller, retain];
@@ -247,7 +268,7 @@ impl WebKit {
             let name: id = msg_send![class!(NSString), stringWithUTF8String: name.as_ptr()];
             let list_store: id = msg_send![class!(WKContentRuleListStore), defaultStore];
             let _: () = msg_send![list_store, compileContentRuleListForIdentifier: name encodedContentRuleList: json completionHandler: &*completion];
-            let store: id = msg_send![class!(WKWebsiteDataStore), nonPersistentDataStore];
+            let store = *store;
             let _: () = msg_send![configuration, setWebsiteDataStore: store];
             let view: id = msg_send![class!(WKWebView), alloc];
             let frame = NSRect::new(NSPoint::new(0., 0.), NSSize::new(0., 0.));
