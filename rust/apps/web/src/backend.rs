@@ -653,6 +653,16 @@ impl RemoteMethodHandler for StreamHandler {
 }
 
 fn parameter(name: &str) -> InvocationParameterDescriptor {
+    if name == "workspaceFileScope" {
+        return InvocationParameterDescriptor {
+            name: name.to_owned(),
+            wire: "workspaceFileScopeId".to_owned(),
+            source: InvocationParameterSource::Lookup,
+            lookup: Some("workspaceFileScope".to_owned()),
+            codec: TypertCodec::Strict(Arc::new(SessionIdWireCodec)),
+            accepts_undefined: false,
+        };
+    }
     InvocationParameterDescriptor {
         name: name.to_owned(),
         wire: name.to_owned(),
@@ -10931,16 +10941,11 @@ mod tests {
             .unwrap();
         let session_id = created["sessionId"].as_str().unwrap().to_owned();
         let dispatcher = compose_dispatcher_with_backend(backend);
-        let scope = json!({
-            "sessionId": session_id,
-            "workspaceRoot": workspace_path.display().to_string(),
-        });
-
         let listing = invoke(
             &dispatcher,
             "workspaceFiles",
             "list",
-            json!({"workspaceFileScope": scope, "path": "."}),
+            json!({"workspaceFileScopeId": session_id, "path": "."}),
         )
         .await
         .expect("workspace root listing");
@@ -10959,7 +10964,7 @@ mod tests {
             &dispatcher,
             "workspaceFiles",
             "list",
-            json!({"workspaceFileScope": scope, "path": "src"}),
+            json!({"workspaceFileScopeId": session_id, "path": "src"}),
         )
         .await
         .expect("nested workspace listing");
@@ -10969,7 +10974,7 @@ mod tests {
             &dispatcher,
             "workspaceFiles",
             "list",
-            json!({"workspaceFileScope": scope, "path": workspace_path.display().to_string()}),
+            json!({"workspaceFileScopeId": session_id, "path": workspace_path.display().to_string()}),
         )
         .await
         .expect("absolute in-workspace listing");
@@ -10979,7 +10984,7 @@ mod tests {
             &dispatcher,
             "workspaceFiles",
             "list",
-            json!({"workspaceFileScope": scope, "path": ".."}),
+            json!({"workspaceFileScopeId": session_id, "path": ".."}),
         )
         .await
         .expect_err("workspace escape rejected");
@@ -10988,11 +10993,11 @@ mod tests {
             &dispatcher,
             "workspaceFiles",
             "list",
-            json!({"workspaceFileScope": {"sessionId": "missing-session", "workspaceRoot": scope["workspaceRoot"]}, "path": "."}),
+            json!({"workspaceFileScopeId": "missing-session", "path": "."}),
         )
         .await
         .expect_err("unknown Session lookup rejected");
-        assert_eq!(unknown.code, "workspace-file/not-found");
+        assert_eq!(unknown.code, "gateway/lookup-not-found");
         std::fs::remove_dir_all(root).unwrap();
     }
 
@@ -12051,10 +12056,6 @@ mod tests {
             .expect("session id")
             .to_owned();
         let dispatcher = compose_dispatcher_with_backend(backend);
-        let scope = json!({
-            "sessionId": session_id,
-            "workspaceRoot": workspace.display().to_string(),
-        });
         let call =
             |method: &str, args: Value| remote_namespace_request("workspaceFiles", method, args);
 
@@ -12063,7 +12064,7 @@ mod tests {
         let listing = dispatcher
             .invoke(call(
                 "list",
-                json!({"workspaceFileScope": scope, "path": ""}),
+                json!({"workspaceFileScopeId": session_id, "path": ""}),
             ))
             .await
             .expect("workspaceFiles/list dispatches");
@@ -12086,7 +12087,7 @@ mod tests {
         let nested = dispatcher
             .invoke(call(
                 "list",
-                json!({"workspaceFileScope": scope, "path": "sub"}),
+                json!({"workspaceFileScopeId": session_id, "path": "sub"}),
             ))
             .await
             .expect("workspaceFiles/list sub dispatches");
@@ -12097,7 +12098,7 @@ mod tests {
         let escape = dispatcher
             .invoke(call(
                 "list",
-                json!({"workspaceFileScope": scope, "path": ".."}),
+                json!({"workspaceFileScopeId": session_id, "path": ".."}),
             ))
             .await
             .expect_err("workspaceFiles/list refuses workspace escape");
@@ -12106,7 +12107,7 @@ mod tests {
         let page = dispatcher
             .invoke(call(
                 "read",
-                json!({"workspaceFileScope": scope, "path": "alpha.txt", "range": {"offset": 2, "limit": 1}}),
+                json!({"workspaceFileScopeId": session_id, "path": "alpha.txt", "range": {"offset": 2, "limit": 1}}),
             ))
             .await
             .expect("workspaceFiles/read dispatches");
@@ -12118,7 +12119,7 @@ mod tests {
         let complete = dispatcher
             .invoke(call(
                 "read",
-                json!({"workspaceFileScope": scope, "path": "alpha.txt"}),
+                json!({"workspaceFileScopeId": session_id, "path": "alpha.txt"}),
             ))
             .await
             .expect("workspaceFiles/read whole file");
@@ -12128,7 +12129,7 @@ mod tests {
         let stat = dispatcher
             .invoke(call(
                 "stat",
-                json!({"workspaceFileScope": scope, "path": "alpha.txt"}),
+                json!({"workspaceFileScopeId": session_id, "path": "alpha.txt"}),
             ))
             .await
             .expect("workspaceFiles/stat dispatches");
@@ -12138,7 +12139,7 @@ mod tests {
         let window = dispatcher
             .invoke(call(
                 "readBytes",
-                json!({"workspaceFileScope": scope, "path": "alpha.txt", "options": {"range": {"offset": 0, "length": 3}}}),
+                json!({"workspaceFileScopeId": session_id, "path": "alpha.txt", "options": {"range": {"offset": 0, "length": 3}}}),
             ))
             .await
             .expect("workspaceFiles/readBytes dispatches");
@@ -12156,7 +12157,7 @@ mod tests {
         match dispatcher
             .invoke(call(
                 "search",
-                json!({"workspaceFileScope": scope, "request": {"query": "alpha"}}),
+                json!({"workspaceFileScopeId": session_id, "request": {"query": "alpha"}}),
             ))
             .await
         {
@@ -12185,7 +12186,7 @@ mod tests {
             .stream(
                 call(
                     "changes",
-                    json!({"workspaceFileScope": scope, "path": "alpha.txt"}),
+                    json!({"workspaceFileScopeId": session_id, "path": "alpha.txt"}),
                 ),
                 None,
             )
@@ -12314,10 +12315,7 @@ mod tests {
             "rpcId": "browser-wsf-1",
             "method": "workspaceFiles/list",
             "payload": { "args": {
-                "workspaceFileScope": {
-                    "sessionId": session_id,
-                    "workspaceRoot": workspace.display().to_string(),
-                },
+                "workspaceFileScopeId": session_id,
                 "path": "",
             } },
         });
