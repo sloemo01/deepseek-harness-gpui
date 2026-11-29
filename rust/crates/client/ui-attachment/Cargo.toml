@@ -5,6 +5,34 @@ edition = "2024"
 license = "MIT"
 publish = false
 
-[dependencies]
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 dsh-prelude = { path = "../../prelude" }
 dsh-ui-prelude = { path = "../../ui-prelude" }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3"
+leptos = { workspace = true }
+wasm-bindgen = { workspace = true }
+web-sys = { workspace = true, features = [
+  "AddEventListenerOptions",
+  "DataTransfer",
+  "DataTransferItem",
+  "DataTransferItemList",
+  "Document",
+  "DragEvent",
+  "Element",
+  "Event",
+  "EventTarget",
+  "File",
+  "FileList",
+  "FileSystemEntry",
+  "HtmlElement",
+  "KeyboardEvent",
+  "MediaQueryList",
+  "MouseEvent",
+  "ResizeObserver",
+  "ScrollBehavior",
+  "ScrollToOptions",
+  "WheelEvent",
+  "Window",
+] }

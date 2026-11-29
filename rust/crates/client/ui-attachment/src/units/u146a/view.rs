@@ -364,8 +364,11 @@ impl AttachmentView {
             matches!(item.upload, Upload::Failed { retryable: true }) && item.refusal.is_none();
         let refused = item.refusal.is_some() || (failed && !retry);
         let open = !failed && item.original.is_some();
+        // History failures replace the image frame with the oracle's compact
+        // retry control; they do not keep the image sizing or paint a thumbnail.
+        let gallery_error = item.image && failed && !composer;
         let group: SharedString = format!("attachment:{}", item.id).into();
-        let fit = single.then(|| match (item.width, item.height) {
+        let fit = (single && !gallery_error).then(|| match (item.width, item.height) {
             (Some(width), Some(height)) => single_fit(width, height),
             _ => single_fit(240, 240),
         });
@@ -376,7 +379,7 @@ impl AttachmentView {
             .items_center()
             .overflow_hidden()
             .border(px(0.5))
-            .border_color(if failed {
+            .border_color(if failed && (composer || !item.image) {
                 p.alias_state_error_primary
             } else if item.image {
                 p.alias_border_l2_darkmode_thin
@@ -392,6 +395,8 @@ impl AttachmentView {
             })
             .rounded(px(if thumbnail_variant {
                 12.
+            } else if gallery_error && single {
+                8.
             } else if item.image {
                 16.
             } else {
@@ -402,6 +407,7 @@ impl AttachmentView {
                     .size(px(64.))
                     .min_w(px(64.))
                     .min_h(px(64.))
+                    .when(gallery_error, |frame| frame.p(px(4.)))
                     .justify_center()
             })
             .when(thumbnail_variant, |frame| {
@@ -415,8 +421,11 @@ impl AttachmentView {
             .when(!item.image, |frame| {
                 frame.w(px(240.)).h(px(64.)).px(px(12.)).gap(px(10.))
             })
-            .when(single, |frame| {
-                let fit = fit.expect("single images always compute a fit");
+            .when(single && gallery_error, |frame| {
+                frame.max_w(px(240.)).px(px(12.)).py(px(10.))
+            })
+            .when(single && !gallery_error, |frame| {
+                let fit = fit.expect("loaded single images always compute a fit");
                 frame
                     .w(px(fit.width as f32))
                     .h(px(fit.height as f32))
@@ -424,7 +433,7 @@ impl AttachmentView {
                     .min_h(px(44.))
                     .justify_center()
             });
-        if item.image {
+        if item.image && !gallery_error {
             let anchored_crop = single
                 && fit.is_some_and(|fit| {
                     matches!(
@@ -478,7 +487,6 @@ impl AttachmentView {
                     .text_size(px(12.))
                     .line_height(px(18.))
                     .text_color(p.alias_label_tertiary)
-                    .p(px(4.))
                     .child(message(self.locale, key))
             }));
             if matches!(item.upload, Upload::Loading(_))
@@ -594,8 +602,9 @@ impl AttachmentView {
                                 )
                         }),
                 )
-                .child(
-                    div()
+                .child({
+                    let body = div()
+                        .id("attachment-file-body")
                         .flex_1()
                         .min_w_0()
                         .py(px(8.))
@@ -615,8 +624,18 @@ impl AttachmentView {
                                 } else {
                                     p.alias_label_tertiary
                                 }),
-                        ),
-                );
+                        );
+                    if retry {
+                        let retry_id = item.id.clone();
+                        interactive(body, self.label("file.retry", name), cx).on_click(cx.listener(
+                            move |_, _, _, cx| {
+                                cx.emit(AttachmentEvent::Retry(retry_id.clone()));
+                            },
+                        ))
+                    } else {
+                        body
+                    }
+                });
         }
         if let Upload::Loading(progress) = item.upload {
             let horizontal = if item.image { 8. } else { 12. };
@@ -666,7 +685,7 @@ impl AttachmentView {
                     .child(bar),
             );
         }
-        if retry || open {
+        if (retry && item.image) || open {
             let label = if retry {
                 self.label("file.retry", name)
             } else {
