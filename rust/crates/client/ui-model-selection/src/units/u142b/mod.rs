@@ -350,7 +350,30 @@ impl Default for ModelDirectoryState {
     }
 }
 
-/// Durable model-selection projection from Session history.
+/// The projection key registered on the canonical session-projection seam.
+pub const MODEL_SELECTION_PROJECTION_KEY: &str = "modelSelection";
+
+/// Persisted fold-state version of the oracle `modelSelection` registration.
+pub const MODEL_SELECTION_STATE_VERSION: u32 = 3;
+
+/// The oracle omits `wire.summary`, whose registration contract defaults to
+/// inclusion in Session summary payloads.
+pub const MODEL_SELECTION_PROJECTION_SUMMARY: bool = true;
+
+/// Durable fold state of the canonical `modelSelection` projection. Both
+/// members are required nullable fields in the oracle schema, so they serialize
+/// as explicit nulls rather than omitted keys.
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
+pub struct ModelSelectionProjectionState {
+    /// Selection used by the latest recorded model request.
+    pub last_used: Option<ModelSelection>,
+    /// Later recorded selection not yet used by a matching model request.
+    pub pending: Option<ModelSelection>,
+}
+
+/// Client view of the durable model-selection fold (`wire.view`):
+/// `next` is the pending choice when present, otherwise the last used one.
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
 pub struct ModelSelectionProjection {
@@ -358,6 +381,252 @@ pub struct ModelSelectionProjection {
     pub last_used: Option<ModelSelection>,
     /// Selection the next model step uses, absent while initial Agent options supply the route.
     pub next: Option<ModelSelection>,
+}
+
+fn nonempty_string(value: Option<&dsh_prelude::serde_json::Value>) -> bool {
+    value
+        .and_then(dsh_prelude::serde_json::Value::as_str)
+        .is_some_and(|text| !text.is_empty())
+}
+
+fn valid_selection_wire(value: &dsh_prelude::serde_json::Value) -> bool {
+    if value.is_null() {
+        return true;
+    }
+    let Some(object) = value.as_object() else {
+        return false;
+    };
+    nonempty_string(object.get("provider"))
+        && nonempty_string(object.get("model"))
+        && object
+            .get("reasoningEffort")
+            .is_none_or(|effort| effort.as_str().is_some_and(|text| !text.is_empty()))
+}
+
+/// Validate the oracle persisted-state schema
+/// `{ lastUsed: selection|null, pending: selection|null }`. As with zod object
+/// semantics, undeclared members are accepted; the declared nullable members
+/// are required.
+pub fn model_selection_state_wire_valid(value: &dsh_prelude::serde_json::Value) -> bool {
+    let Some(object) = value.as_object() else {
+        return false;
+    };
+    object.get("lastUsed").is_some_and(valid_selection_wire)
+        && object.get("pending").is_some_and(valid_selection_wire)
+}
+
+/// Validate the oracle client-view schema `{ lastUsed, next }`. As with zod
+/// object semantics, undeclared members are accepted; the declared nullable
+/// members are required.
+pub fn model_selection_projection_wire_valid(value: &dsh_prelude::serde_json::Value) -> bool {
+    let Some(object) = value.as_object() else {
+        return false;
+    };
+    object.get("lastUsed").is_some_and(valid_selection_wire)
+        && object.get("next").is_some_and(valid_selection_wire)
+}
+
+fn decode_valid_selection(value: &dsh_prelude::serde_json::Value) -> Option<ModelSelection> {
+    if !valid_selection_wire(value) || value.is_null() {
+        return None;
+    }
+    model_selection_from_json(value)
+}
+
+fn same_selection(left: Option<&ModelSelection>, right: Option<&ModelSelection>) -> bool {
+    match (left, right) {
+        (None, None) => true,
+        (Some(left), Some(right)) => {
+            left.provider == right.provider
+                && left.model == right.model
+                && left.reasoning_effort == right.reasoning_effort
+        }
+        _ => false,
+    }
+}
+
+/// Selection a recorded request used, omitting an effort the adapter defaulted.
+/// This is the oracle `selectionOfHeader(event.data.header)` boundary exactly:
+/// the canonical header must be nested at `data.header` and its route at
+/// `header.config`.
+pub fn model_selection_of_request_header(
+    data: &dsh_prelude::serde_json::Value,
+) -> Option<ModelSelection> {
+    let header = data.get("header")?;
+    let config = header.get("config")?;
+    let provider = config.get("provider")?.as_str()?;
+    let model = config.get("model")?.as_str()?;
+    if provider.is_empty() || model.is_empty() {
+        return None;
+    }
+    let adapter_defaulted_effort = header
+        .get("adapterDefaults")
+        .and_then(|defaults| defaults.get("reasoningEffort"))
+        .and_then(dsh_prelude::serde_json::Value::as_bool)
+        == Some(true);
+    let reasoning_effort = if adapter_defaulted_effort {
+        None
+    } else {
+        config
+            .get("reasoningEffort")
+            .and_then(dsh_prelude::serde_json::Value::as_str)
+            .filter(|effort| !effort.is_empty())
+            .map(str::to_string)
+    };
+    Some(ModelSelection {
+        provider: provider.to_string(),
+        model: model.to_string(),
+        reasoning_effort,
+    })
+}
+
+/// Fold one committed event into the canonical selection state. Recorded
+/// selections become pending; each request header retires a matching pending
+/// selection and becomes the latest used route. Foreign or malformed events
+/// leave the state unchanged so the total registry fold never partially applies
+/// a durable-boundary payload.
+pub fn apply_model_selection_projection(
+    state: &ModelSelectionProjectionState,
+    event_type: &str,
+    data: &dsh_prelude::serde_json::Value,
+) -> ModelSelectionProjectionState {
+    match event_type {
+        "model/selection" => {
+            let Some(selection) = decode_valid_selection(data) else {
+                return state.clone();
+            };
+            if same_selection(state.pending.as_ref(), Some(&selection)) {
+                state.clone()
+            } else {
+                ModelSelectionProjectionState {
+                    last_used: state.last_used.clone(),
+                    pending: Some(selection),
+                }
+            }
+        }
+        "request/header" => {
+            let Some(last_used) = model_selection_of_request_header(data) else {
+                return state.clone();
+            };
+            let pending = if same_selection(state.pending.as_ref(), Some(&last_used)) {
+                None
+            } else {
+                state.pending.clone()
+            };
+            if same_selection(state.last_used.as_ref(), Some(&last_used))
+                && pending == state.pending
+            {
+                state.clone()
+            } else {
+                ModelSelectionProjectionState {
+                    last_used: Some(last_used),
+                    pending,
+                }
+            }
+        }
+        _ => state.clone(),
+    }
+}
+
+/// State → canonical wire payload: `{ lastUsed, next }`, with
+/// `next = pending ?? lastUsed` already folded by the Host.
+pub fn model_selection_projection_wire_view(
+    state: &ModelSelectionProjectionState,
+) -> ModelSelectionProjection {
+    ModelSelectionProjection {
+        last_used: state.last_used.clone(),
+        next: state.pending.clone().or_else(|| state.last_used.clone()),
+    }
+}
+
+/// Decode a validated persisted fold state at the checkpoint boundary.
+pub fn model_selection_projection_state_from_json(
+    value: &dsh_prelude::serde_json::Value,
+) -> Option<ModelSelectionProjectionState> {
+    if !model_selection_state_wire_valid(value) {
+        return None;
+    }
+    dsh_prelude::serde_json::from_value(value.clone()).ok()
+}
+
+/// Plain-JSON initial state used by the host registration adapter.
+pub fn model_selection_projection_initial_json() -> dsh_prelude::serde_json::Value {
+    dsh_prelude::serde_json::to_value(ModelSelectionProjectionDefinition::init())
+        .unwrap_or(dsh_prelude::serde_json::Value::Null)
+}
+
+/// Plain-JSON transition used by the host registration adapter. A malformed
+/// persisted cell or event payload preserves the prior cell unchanged.
+pub fn apply_model_selection_projection_json(
+    state: &dsh_prelude::serde_json::Value,
+    event_type: &str,
+    data: &dsh_prelude::serde_json::Value,
+) -> dsh_prelude::serde_json::Value {
+    let Ok(decoded) =
+        dsh_prelude::serde_json::from_value::<ModelSelectionProjectionState>(state.clone())
+    else {
+        return state.clone();
+    };
+    dsh_prelude::serde_json::to_value(ModelSelectionProjectionDefinition::apply(
+        &decoded, event_type, data,
+    ))
+    .unwrap_or_else(|_| state.clone())
+}
+
+/// Plain-JSON wire view used by the host registration adapter.
+pub fn model_selection_projection_wire_view_json(
+    state: &dsh_prelude::serde_json::Value,
+) -> dsh_prelude::serde_json::Value {
+    let Ok(decoded) =
+        dsh_prelude::serde_json::from_value::<ModelSelectionProjectionState>(state.clone())
+    else {
+        return dsh_prelude::serde_json::Value::Null;
+    };
+    dsh_prelude::serde_json::to_value(ModelSelectionProjectionDefinition::view(&decoded))
+        .unwrap_or(dsh_prelude::serde_json::Value::Null)
+}
+
+/// Canonical oracle-owned projection unit. Host composition registers this
+/// unit under [`MODEL_SELECTION_PROJECTION_KEY`] on the session-projection
+/// seam; clients consume only its wire view and must not re-fold history.
+pub struct ModelSelectionProjectionDefinition;
+
+impl ModelSelectionProjectionDefinition {
+    /// The projection key.
+    pub const KEY: &'static str = MODEL_SELECTION_PROJECTION_KEY;
+    /// The persisted fold-state version.
+    pub const STATE_VERSION: u32 = MODEL_SELECTION_STATE_VERSION;
+    /// Whether the value ships in Session summary payloads.
+    pub const SUMMARY: bool = MODEL_SELECTION_PROJECTION_SUMMARY;
+
+    /// State for the empty log.
+    pub fn init() -> ModelSelectionProjectionState {
+        ModelSelectionProjectionState::default()
+    }
+
+    /// Pure transition for one committed event.
+    pub fn apply(
+        state: &ModelSelectionProjectionState,
+        event_type: &str,
+        data: &dsh_prelude::serde_json::Value,
+    ) -> ModelSelectionProjectionState {
+        apply_model_selection_projection(state, event_type, data)
+    }
+
+    /// Client wire view of one state.
+    pub fn view(state: &ModelSelectionProjectionState) -> ModelSelectionProjection {
+        model_selection_projection_wire_view(state)
+    }
+
+    /// Persisted-state schema boundary.
+    pub fn validate_state(value: &dsh_prelude::serde_json::Value) -> bool {
+        model_selection_state_wire_valid(value)
+    }
+
+    /// Wire-view schema boundary.
+    pub fn validate_view(value: &dsh_prelude::serde_json::Value) -> bool {
+        model_selection_projection_wire_valid(value)
+    }
 }
 
 /// Effective durable selection in the canonical wire view. The Host projection
@@ -2658,6 +2927,150 @@ mod tests {
             .unwrap();
         assert_eq!(projection.last_used.as_ref().unwrap().model, "used");
         assert_eq!(projection.next.as_ref().unwrap().model, "next");
+    }
+
+    #[test]
+    fn canonical_projection_declaration_matches_oracle_registration() {
+        assert_eq!(ModelSelectionProjectionDefinition::KEY, "modelSelection");
+        assert_eq!(ModelSelectionProjectionDefinition::STATE_VERSION, 3);
+        assert!(ModelSelectionProjectionDefinition::SUMMARY);
+        assert_eq!(
+            dsh_prelude::serde_json::to_value(ModelSelectionProjectionDefinition::init()).unwrap(),
+            dsh_prelude::serde_json::json!({ "lastUsed": null, "pending": null })
+        );
+    }
+
+    #[test]
+    fn canonical_projection_fold_publishes_next_from_pending_then_last_used() {
+        let mut state = ModelSelectionProjectionDefinition::init();
+        let selected = selection("nvidia", "nvidia/nemotron-3.5-bolt-e4b", Some("high"));
+        state = ModelSelectionProjectionDefinition::apply(
+            &state,
+            "model/selection",
+            &dsh_prelude::serde_json::json!({
+                "provider": "nvidia",
+                "model": "nvidia/nemotron-3.5-bolt-e4b",
+                "reasoningEffort": "high",
+            }),
+        );
+        assert_eq!(state.pending.as_ref(), Some(&selected));
+        assert_eq!(state.last_used, None);
+        let view = ModelSelectionProjectionDefinition::view(&state);
+        assert_eq!(view.next.as_ref(), Some(&selected));
+        assert_eq!(view.last_used, None);
+
+        state = ModelSelectionProjectionDefinition::apply(
+            &state,
+            "request/header",
+            &dsh_prelude::serde_json::json!({
+                "header": {
+                    "config": {
+                        "provider": "nvidia",
+                        "model": "nvidia/nemotron-3.5-bolt-e4b",
+                        "reasoningEffort": "high"
+                    }
+                },
+                "reason": "initial"
+            }),
+        );
+        assert_eq!(state.pending, None);
+        assert_eq!(state.last_used.as_ref(), Some(&selected));
+        let view = ModelSelectionProjectionDefinition::view(&state);
+        assert_eq!(view.next.as_ref(), Some(&selected));
+        assert_eq!(
+            dsh_prelude::serde_json::to_value(&view).unwrap(),
+            dsh_prelude::serde_json::json!({
+                "lastUsed": {
+                    "provider": "nvidia",
+                    "model": "nvidia/nemotron-3.5-bolt-e4b",
+                    "reasoningEffort": "high"
+                },
+                "next": {
+                    "provider": "nvidia",
+                    "model": "nvidia/nemotron-3.5-bolt-e4b",
+                    "reasoningEffort": "high"
+                }
+            })
+        );
+        assert!(ModelSelectionProjectionDefinition::validate_view(
+            &dsh_prelude::serde_json::to_value(&view).unwrap()
+        ));
+
+        let json_state = apply_model_selection_projection_json(
+            &model_selection_projection_initial_json(),
+            "model/selection",
+            &dsh_prelude::serde_json::json!({
+                "provider": "nvidia",
+                "model": "nvidia/nemotron-3.5-bolt-e4b",
+                "reasoningEffort": "high",
+            }),
+        );
+        assert_eq!(
+            json_state
+                .get("pending")
+                .and_then(|pending| pending.get("model")),
+            Some(&dsh_prelude::serde_json::json!(
+                "nvidia/nemotron-3.5-bolt-e4b"
+            ))
+        );
+        assert_eq!(
+            model_selection_projection_wire_view_json(&json_state)
+                .get("next")
+                .and_then(|next| next.get("provider")),
+            Some(&dsh_prelude::serde_json::json!("nvidia"))
+        );
+    }
+
+    #[test]
+    fn canonical_projection_omits_adapter_defaulted_effort() {
+        let mut state = ModelSelectionProjectionDefinition::init();
+        state = ModelSelectionProjectionDefinition::apply(
+            &state,
+            "model/selection",
+            &dsh_prelude::serde_json::json!({
+                "provider": "nvidia",
+                "model": "nvidia/nemotron-3.5-bolt-e4b"
+            }),
+        );
+        state = ModelSelectionProjectionDefinition::apply(
+            &state,
+            "request/header",
+            &dsh_prelude::serde_json::json!({
+                "header": {
+                    "config": {
+                        "provider": "nvidia",
+                        "model": "nvidia/nemotron-3.5-bolt-e4b",
+                        "reasoningEffort": "high"
+                    },
+                    "adapterDefaults": { "reasoningEffort": true }
+                }
+            }),
+        );
+        assert_eq!(state.pending, None);
+        assert_eq!(
+            state.last_used.as_ref().unwrap().reasoning_effort,
+            None,
+            "adapter-defaulted effort must remain dynamic rather than pinned"
+        );
+    }
+
+    #[test]
+    fn canonical_projection_validation_matches_nullable_required_wire_shape() {
+        assert!(ModelSelectionProjectionDefinition::validate_state(
+            &dsh_prelude::serde_json::json!({"lastUsed": null, "pending": null, "extra": true})
+        ));
+        assert!(ModelSelectionProjectionDefinition::validate_view(
+            &dsh_prelude::serde_json::json!({"lastUsed": null, "next": null})
+        ));
+        assert!(!ModelSelectionProjectionDefinition::validate_state(
+            &dsh_prelude::serde_json::json!({"lastUsed": null})
+        ));
+        assert!(!ModelSelectionProjectionDefinition::validate_view(
+            &dsh_prelude::serde_json::json!({"lastUsed": null, "next": {"provider":"", "model":"m"}})
+        ));
+        assert!(!ModelSelectionProjectionDefinition::validate_view(
+            &dsh_prelude::serde_json::json!({"lastUsed": null, "next": {"provider":"p", "model":"m", "reasoningEffort":null}})
+        ));
     }
 
     #[test]

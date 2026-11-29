@@ -15,6 +15,7 @@
 
 use std::{cmp::Ordering, rc::Rc, time::Duration};
 
+use dsh_client_ui_primitives::units::u131b::artwork::{PluginArtworkKind, plugin_artwork_image};
 use dsh_ui_prelude::{
     ActiveTheme, FocusRing,
     gpui::{
@@ -761,7 +762,7 @@ fn render_empty<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static>(
                 .justify_center()
                 .size(px(48.0))
                 .text_color(p.alias_label_secondary)
-                .child(icon("plugin-pinwheel-outline").size(48.0)),
+                .child(plugin_artwork_image(PluginArtworkKind::Default, Some(48.0))),
         )
         .child(
             div()
@@ -1578,15 +1579,14 @@ impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverView<R
                             .size(px(ICON))
                             .with_fallback(move || {
                                 let _ = &this;
-                                icon("plugin-pinwheel-outline")
-                                    .size(ICON)
+                                plugin_artwork_image(PluginArtworkKind::Default, Some(ICON))
                                     .into_any_element()
                             }),
                     )
                     .into_any_element()
             }
             _ => frame
-                .child(icon("plugin-pinwheel-outline").size(ICON))
+                .child(plugin_artwork_image(PluginArtworkKind::Default, Some(ICON)))
                 .into_any_element(),
         }
     }

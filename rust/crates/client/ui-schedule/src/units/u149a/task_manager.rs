@@ -19,6 +19,9 @@ use crate::units::u148a::schedule_format::{
 };
 use crate::units::u148a::task_record::{TaskView, task_session_id};
 use crate::units::u148a::text::Translate;
+use crate::units::u160b::views::{
+    TextCallback, render_schedule_empty_illustration, render_schedule_recommendations,
+};
 
 /// One status tab; the oracle's first tab is the untranslated discriminant
 /// `active`, so serialization uses the wire spelling.
@@ -223,7 +226,7 @@ pub enum TaskManagerGesture {
     RetryCatalog,
     OpenTask(ScheduleId),
     CloseDetails,
-    UseRecommendation(&'static str),
+    UseRecommendation(String),
 }
 
 pub type TaskManagerDispatch = Rc<dyn Fn(TaskManagerGesture, &mut Window, &mut App)>;
@@ -299,7 +302,7 @@ pub fn render_task_manager_list(
         .w_full()
         .max_w(px(1056.))
         .mx_auto()
-        .px(px(24.))
+        .px(px(48.))
         .pb(px(48.))
         .child(
             dsh_ui_prelude::div()
@@ -331,7 +334,7 @@ pub fn render_task_manager_list(
                                 .rounded_tl(px(radius::MD))
                                 .rounded_bl(px(radius::MD))
                                 .bg(p.alias_button_primary_fill)
-                                .text_color(p.alias_label_on_color)
+                                .text_color(p.alias_label_primary_foreground)
                                 .text_size(px(13.))
                                 .line_height(px(20.))
                                 .cursor_pointer()
@@ -354,7 +357,14 @@ pub fn render_task_manager_list(
                                 .rounded_tr(px(radius::MD))
                                 .rounded_br(px(radius::MD))
                                 .bg(p.alias_button_primary_fill)
-                                .text_color(p.alias_label_on_color)
+                                .text_color(p.alias_label_primary_foreground)
+                                .border_l(px(0.5))
+                                .border_color(
+                                    dsh_ui_prelude::gpui::Hsla::from(
+                                        p.alias_label_primary_foreground,
+                                    )
+                                    .opacity(0.3),
+                                )
                                 .cursor_pointer()
                                 .child(icon("chevron-down-outline").size(12.))
                                 .on_click({
@@ -412,7 +422,7 @@ pub fn render_task_manager_list(
                         .text_size(px(14.))
                         .line_height(px(22.))
                         .text_color(if search.is_empty() {
-                            p.alias_label_secondary
+                            p.alias_label_tertiary
                         } else {
                             p.alias_label_primary
                         })
@@ -466,34 +476,52 @@ pub fn render_task_manager_list(
     }
     content = content.child(tools);
 
-    let mut list = dsh_ui_prelude::div().flex().flex_col().min_h(px(220.));
+    let mut list = dsh_ui_prelude::div()
+        .flex()
+        .flex_col()
+        .flex_1()
+        .flex_shrink_0();
     if catalog_ready && rows.is_empty() {
         list = list.child(
             dsh_ui_prelude::div()
                 .flex()
                 .flex_col()
                 .items_center()
-                .px(px(24.))
-                .py(px(42.))
+                .when(!show_recommendations, |el| {
+                    el.flex_1().justify_center().min_h(px(280.))
+                })
+                .px(px(20.))
+                .py(px(48.))
                 .text_center()
+                .text_size(px(14.))
+                .line_height(px(22.4))
+                .text_color(p.alias_label_tertiary)
                 .child(
                     dsh_ui_prelude::div()
-                        .mb(px(14.))
-                        .text_size(px(15.))
+                        .mb(px(12.))
+                        .child(render_schedule_empty_illustration(cx)),
+                )
+                .child(
+                    dsh_ui_prelude::div()
+                        .mb(px(8.))
                         .child(t.t0(empty_title(search, status_filter))),
                 )
                 .child({
                     let click = dispatch.clone();
                     dsh_ui_prelude::div()
                         .id("task-empty-create")
-                        .h(px(32.))
-                        .px(px(12.))
+                        .h(px(36.))
+                        .px(px(14.))
+                        .mt(px(16.))
                         .flex()
                         .items_center()
+                        .justify_center()
                         .rounded(px(radius::MD))
                         .border(px(0.5))
                         .border_color(p.alias_border_l3)
                         .cursor_pointer()
+                        .text_color(p.alias_label_primary)
+                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
                         .child(t.t0("empty.action"))
                         .on_click(move |_: &ClickEvent, window, cx| {
                             click(TaskManagerGesture::ManualCreate, window, cx)
@@ -502,13 +530,13 @@ pub fn render_task_manager_list(
         );
     }
     if show_recommendations {
-        list = list.child(
-            dsh_ui_prelude::div()
-                .flex()
-                .flex_col()
-                .gap(px(8.))
-                .child(t.t0("recommend.title")),
-        );
+        let use_recommendation: TextCallback = Rc::new({
+            let click = dispatch.clone();
+            move |prompt, window, cx| {
+                click(TaskManagerGesture::UseRecommendation(prompt), window, cx)
+            }
+        });
+        list = list.child(render_schedule_recommendations(use_recommendation, t, cx));
     }
     let mut rows_el = dsh_ui_prelude::div().flex().flex_col().gap(px(2.));
     for record in rows {
@@ -533,44 +561,42 @@ pub fn render_task_manager_list(
         if selected {
             row = row.bg(p.alias_interactive_bg_hover);
         }
-        let mut summary = dsh_ui_prelude::div()
-            .flex()
-            .flex_wrap()
+        let zone_label = |zone: &str| zone.to_owned();
+        let frequency_zone = FrequencyZone {
+            system: system_zone,
+            label: &zone_label,
+        };
+        let mut metadata = Vec::new();
+        if record.status != CatalogStatus::Active {
+            metadata.push(t.t0(match record.status {
+                CatalogStatus::Active => "status.active",
+                CatalogStatus::Paused => "status.paused",
+                CatalogStatus::Ended => "status.ended",
+            }));
+        }
+        metadata.push(format_schedule_frequency(
+            &record.record,
+            t,
+            Some(&frequency_zone),
+        ));
+        if record.status == CatalogStatus::Active {
+            metadata.push(format!(
+                "{}{} {}",
+                t.t0("list.nextPrefix"),
+                absolute,
+                relative
+            ));
+        }
+        let summary = dsh_ui_prelude::div()
+            .mt(px(2.))
             .text_size(px(13.))
             .line_height(px(21.))
             .text_color(if record.status == CatalogStatus::Active {
                 p.alias_label_tertiary
             } else {
                 p.alias_label_caption
-            });
-        if record.status != CatalogStatus::Active {
-            summary = summary.child(t.t0(match record.status {
-                CatalogStatus::Active => "status.active",
-                CatalogStatus::Paused => "status.paused",
-                CatalogStatus::Ended => "status.ended",
-            }));
-        }
-        let zone_label = |zone: &str| zone.to_owned();
-        let frequency_zone = FrequencyZone {
-            system: system_zone,
-            label: &zone_label,
-        };
-        summary = summary.child(format_schedule_frequency(
-            &record.record,
-            t,
-            Some(&frequency_zone),
-        ));
-        if record.status == CatalogStatus::Active {
-            summary = summary.child(
-                dsh_ui_prelude::div()
-                    .flex()
-                    .flex_wrap()
-                    .gap(px(4.))
-                    .child(t.t0("list.nextPrefix"))
-                    .child(absolute)
-                    .child(relative),
-            );
-        }
+            })
+            .child(metadata.join(" · "));
         row = row
             .child(
                 dsh_ui_prelude::div()
@@ -589,6 +615,9 @@ pub fn render_task_manager_list(
                     .min_w_0()
                     .child(
                         dsh_ui_prelude::div()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
                             .text_size(px(14.))
                             .line_height(px(23.))
                             .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
