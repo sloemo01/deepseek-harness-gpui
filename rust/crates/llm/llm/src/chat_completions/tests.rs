@@ -58,8 +58,39 @@ async fn decodes_fragmented_sse_and_orders_interleaved_tools_before_usage_and_fi
                 input_tokens: 3,
                 output_tokens: 1,
                 total_tokens: Some(4),
+                cache_read_tokens: 0,
+                cache_write_tokens: 0,
             }),
             ChatEvent::Finish(FinishReason::ToolCalls),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn usage_buckets_are_disjoint_and_derive_oracle_total() {
+    let input = concat!(
+        "data: {\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\"ok\"},\"finish_reason\":\"length\"}]}\n\n",
+        "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":21,\"completion_tokens\":8,\"total_tokens\":29,\"prompt_tokens_details\":{\"cached_tokens\":17,\"cache_write_tokens\":2},\"completion_tokens_details\":{\"reasoning_tokens\":8}}}\n\n",
+        "data: [DONE]\n\n",
+    );
+    let events: Vec<_> = stream::decode(mock::iter([Ok(input)]))
+        .collect::<Vec<_>>()
+        .await
+        .into_iter()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(
+        events,
+        [
+            ChatEvent::ReasoningDelta("ok".into()),
+            ChatEvent::Usage(Usage {
+                input_tokens: 2,
+                output_tokens: 8,
+                total_tokens: Some(29),
+                cache_read_tokens: 17,
+                cache_write_tokens: 2,
+            }),
+            ChatEvent::Finish(FinishReason::Length),
         ]
     );
 }
