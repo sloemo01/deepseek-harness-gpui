@@ -236,3 +236,125 @@ impl FeedbackDialogController {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Mutex as StdMutex;
+
+    struct RecordingSubmit {
+        calls: StdMutex<Vec<(FeedbackDialogTarget, FeedbackRecord)>>,
+        result: MessageFeedbackActionResult,
+    }
+
+    impl RecordingSubmit {
+        fn new(result: MessageFeedbackActionResult) -> Self {
+            Self {
+                calls: StdMutex::new(Vec::new()),
+                result,
+            }
+        }
+    }
+
+    #[async_trait]
+    impl FeedbackSubmit for RecordingSubmit {
+        async fn submit(
+            &self,
+            target: FeedbackDialogTarget,
+            entry: FeedbackRecord,
+        ) -> MessageFeedbackActionResult {
+            self.calls
+                .lock()
+                .expect("submit calls poisoned")
+                .push((target, entry));
+            self.result.clone()
+        }
+    }
+
+    fn message_target() -> FeedbackDialogTarget {
+        FeedbackDialogTarget::Message {
+            message_id: "m-1".to_owned(),
+            rating: MessageFeedbackRating::Positive,
+        }
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn submits_trimmed_text_and_category_then_closes_with_toast() {
+        let submit = Arc::new(RecordingSubmit::new(Ok(())));
+        let controller = FeedbackDialogController::new(submit.clone());
+        controller.open(FeedbackDialogTarget::Session);
+        controller.edit(Some(Some(FeedbackCategory::ServiceStability)), None);
+        controller.edit(None, Some("  timed out twice  ".to_owned()));
+
+        controller.submit_draft().await;
+
+        assert_eq!(
+            submit.calls.lock().expect("calls").as_slice(),
+            &[(
+                FeedbackDialogTarget::Session,
+                FeedbackRecord {
+                    text: Some("timed out twice".to_owned()),
+                    category: Some(FeedbackCategory::ServiceStability),
+                },
+            )]
+        );
+        let state = controller.snapshot();
+        assert_eq!(state.target, None);
+        assert_eq!(state.toast, 1);
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn whitespace_only_text_is_omitted_from_the_entry() {
+        let submit = Arc::new(RecordingSubmit::new(Ok(())));
+        let controller = FeedbackDialogController::new(submit.clone());
+        controller.open(FeedbackDialogTarget::Session);
+        controller.edit(None, Some("   ".to_owned()));
+
+        controller.submit_draft().await;
+
+        assert_eq!(
+            submit.calls.lock().expect("calls").as_slice(),
+            &[(FeedbackDialogTarget::Session, FeedbackRecord::default())]
+        );
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn failure_keeps_the_same_draft_open_and_failure_dismissal_preserves_it() {
+        let submit = Arc::new(RecordingSubmit::new(Err(
+            super::super::types::MessageFeedbackError::new("version-conflict", "changed"),
+        )));
+        let controller = FeedbackDialogController::new(submit);
+        let target = message_target();
+        controller.open(target.clone());
+        controller.edit(None, Some("draft".to_owned()));
+
+        controller.submit_draft().await;
+
+        let state = controller.snapshot();
+        assert_eq!(state.target, Some(target.clone()));
+        assert_eq!(state.text, "draft");
+        assert!(!state.submitting);
+        assert_eq!(state.failure.as_deref(), Some("version-conflict"));
+        assert_eq!(state.toast, 0);
+        controller.dismiss_failure();
+        let state = controller.snapshot();
+        assert_eq!(state.failure, None);
+        assert_eq!(state.target, Some(target));
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn toast_retirement_only_accepts_the_displayed_sequence() {
+        let submit = Arc::new(RecordingSubmit::new(Ok(())));
+        let controller = FeedbackDialogController::new(submit);
+        controller.open(FeedbackDialogTarget::Session);
+        controller.submit_draft().await;
+        controller.open(FeedbackDialogTarget::Session);
+        controller.submit_draft().await;
+        assert_eq!(controller.snapshot().toast, 2);
+
+        controller.dismiss_toast(1);
+        assert_eq!(controller.snapshot().toast, 2);
+        controller.dismiss_toast(2);
+        assert_eq!(controller.snapshot().toast, 0);
+    }
+}

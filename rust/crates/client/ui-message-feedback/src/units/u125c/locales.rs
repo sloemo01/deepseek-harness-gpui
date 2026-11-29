@@ -25,6 +25,9 @@ pub struct FeedbackCopy {
     pub error_load: &'static str,
     pub error_generic: &'static str,
     pub error_note_too_large: &'static str,
+    pub close: &'static str,
+    pub submit: &'static str,
+    pub submitting: &'static str,
 }
 
 impl FeedbackCopy {
@@ -72,6 +75,9 @@ pub const ZH: FeedbackCopy = FeedbackCopy {
     error_load: "反馈状态加载失败",
     error_generic: "反馈保存失败",
     error_note_too_large: "描述太长，请缩短后再提交",
+    close: "关闭",
+    submit: "提交",
+    submitting: "正在提交…",
 };
 
 pub const EN: FeedbackCopy = FeedbackCopy {
@@ -95,6 +101,9 @@ pub const EN: FeedbackCopy = FeedbackCopy {
     error_load: "Could not load feedback",
     error_generic: "Could not save feedback",
     error_note_too_large: "The description is too long; shorten it and submit again",
+    close: "Close",
+    submit: "Submit",
+    submitting: "Submitting…",
 };
 
 pub const JA: FeedbackCopy = FeedbackCopy {
@@ -118,6 +127,9 @@ pub const JA: FeedbackCopy = FeedbackCopy {
     error_load: "フィードバックを読み込めませんでした",
     error_generic: "フィードバックを保存できませんでした",
     error_note_too_large: "説明が長すぎます。短くして再送信してください",
+    close: "閉じる",
+    submit: "送信",
+    submitting: "送信中…",
 };
 
 pub const ES: FeedbackCopy = FeedbackCopy {
@@ -141,6 +153,9 @@ pub const ES: FeedbackCopy = FeedbackCopy {
     error_load: "No se pudieron cargar los comentarios",
     error_generic: "No se pudieron guardar los comentarios",
     error_note_too_large: "La descripción es demasiado larga; acortarlo y enviarlo de nuevo",
+    close: "Cerrar",
+    submit: "Enviar",
+    submitting: "Enviando…",
 };
 
 pub const FR: FeedbackCopy = FeedbackCopy {
@@ -164,6 +179,9 @@ pub const FR: FeedbackCopy = FeedbackCopy {
     error_load: "Impossible de charger les commentaires",
     error_generic: "Impossible d'enregistrer les commentaires",
     error_note_too_large: "La description est trop longue ; raccourcissez-le et soumettez-le à nouveau",
+    close: "Fermer",
+    submit: "Soumettre",
+    submitting: "Envoi…",
 };
 
 pub const DE: FeedbackCopy = FeedbackCopy {
@@ -187,6 +205,9 @@ pub const DE: FeedbackCopy = FeedbackCopy {
     error_load: "Feedback konnte nicht geladen werden",
     error_generic: "Das Feedback konnte nicht gespeichert werden",
     error_note_too_large: "Die Beschreibung ist zu lang; kürzen Sie es und reichen Sie es erneut ein",
+    close: "Schließen",
+    submit: "Senden",
+    submitting: "Wird gesendet…",
 };
 
 pub const RU: FeedbackCopy = FeedbackCopy {
@@ -210,6 +231,9 @@ pub const RU: FeedbackCopy = FeedbackCopy {
     error_load: "Не удалось загрузить отзыв.",
     error_generic: "Не удалось сохранить отзыв",
     error_note_too_large: "Описание слишком длинное; сократите его и отправьте снова",
+    close: "Закрыть",
+    submit: "Отправить",
+    submitting: "Отправка…",
 };
 
 pub const PT: FeedbackCopy = FeedbackCopy {
@@ -233,6 +257,9 @@ pub const PT: FeedbackCopy = FeedbackCopy {
     error_load: "Não foi possível carregar o feedback",
     error_generic: "Não foi possível salvar o feedback",
     error_note_too_large: "A descrição é muito longa; encurte-o e envie novamente",
+    close: "Fechar",
+    submit: "Enviar",
+    submitting: "Enviando…",
 };
 
 pub const fn copy_for_locale(locale: Locale) -> FeedbackCopy {
