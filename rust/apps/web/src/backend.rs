@@ -2227,6 +2227,7 @@ pub struct BrowserBackend {
     agent_host: LiveAgentHost,
     default_model: AgentModelSelection,
     default_model_service: Arc<crate::command_plane::SettingsDefaultModel>,
+    model_registry: Arc<dyn LlmRegistryFacade>,
     session_event_objects: SyncMutex<HashMap<String, u64>>,
     account: AccountBackend,
     settings: SettingsBackend,
@@ -2503,6 +2504,7 @@ impl BrowserBackend {
             Some(titles),
         );
         runtime.install_projection_runtime(projections.clone());
+        let model_registry = services.llm.clone();
         let composition =
             dsh_api_session_controller::units::u002::composition::NativeSessionComposition::compose(
                 services,
@@ -2544,6 +2546,7 @@ impl BrowserBackend {
             agent_host,
             default_model,
             default_model_service,
+            model_registry,
             session_event_objects: SyncMutex::new(HashMap::new()),
             account,
             settings,
@@ -4636,7 +4639,7 @@ pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGa
 pub fn compose_dispatcher_with_backend_and_llm(
     backend: Arc<BrowserBackend>,
     llm: Option<Arc<LlmRuntime>>,
-    _default_model: Option<Arc<dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig>>,
+    default_model: Option<Arc<dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig>>,
 ) -> TypertGatewayDispatcher {
     let mut dispatcher = TypertGatewayDispatcher::new();
     let settings_provider: Arc<dyn settings_controller::SettingsFormsPort> =
@@ -5616,21 +5619,28 @@ pub fn compose_dispatcher_with_backend_and_llm(
         },
     );
     register_unary(&mut dispatcher, "session", "modelCatalog", vec![], {
-        let llm = llm.clone();
-        let default_model = backend.default_model_service.clone();
+        let model_registry: Arc<dyn LlmRegistryFacade> = match llm.clone() {
+            Some(runtime) => Arc::new(RuntimeLlmRegistryFacade { runtime }),
+            None => backend.model_registry.clone(),
+        };
+        let browser_default_model = backend.default_model_service.clone();
         Arc::new(move |_args, _invocation| {
-            let llm = llm.clone();
+            let model_registry = model_registry.clone();
             let default_model = default_model.clone();
+            let browser_default_model = browser_default_model.clone();
             Box::pin(async move {
-                let llm = llm.ok_or_else(|| internal("llm runtime is unavailable"))?;
-                let current = default_model.current_model();
-                let default = ModelSelection {
-                    provider: current.provider,
-                    model: current.model,
-                    reasoning_effort: current.reasoning_effort,
+                let default = match default_model {
+                    Some(config) => {
+                        let current = config.current_selection();
+                        ModelSelection {
+                            provider: current.provider,
+                            model: current.model,
+                            reasoning_effort: current.reasoning_effort,
+                        }
+                    }
+                    None => browser_default_model.current_model(),
                 };
-                let facade = RuntimeLlmRegistryFacade { runtime: llm };
-                encode(build_model_catalog(&facade, &default).await)
+                encode(build_model_catalog(model_registry.as_ref(), &default).await)
             })
         })
     });
@@ -9046,6 +9056,25 @@ mod tests {
         ) -> dsh_llm_llm::units::u085c::runtime::LlmStream {
             panic!("catalog test never streams")
         }
+    }
+
+    #[tokio::test]
+    async fn model_catalog_exposes_the_browser_hosts_executable_route() {
+        let root = labeled_root("model-catalog-browser-route");
+        let backend = browse_backend(&root.join("state"), None).await;
+        let route = backend.default_model.clone();
+        let dispatcher = compose_dispatcher_with_backend(backend);
+        let catalog = invoke(&dispatcher, "session", "modelCatalog", json!({}))
+            .await
+            .expect("the production browser catalog succeeds");
+
+        assert_eq!(catalog["default"]["provider"], json!(route.provider));
+        assert_eq!(catalog["default"]["model"], json!(route.model));
+        assert_eq!(catalog["routableProviders"], json!([route.provider]));
+        assert_eq!(catalog["groups"][0]["models"][0]["id"], json!(route.model));
+        assert_eq!(catalog["failures"], json!([]));
+
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[tokio::test]

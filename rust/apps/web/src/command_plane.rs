@@ -168,7 +168,11 @@ impl LlmRegistryFacade for ComposedLlmRegistry {
     fn list_providers(&self) -> Vec<LlmProviderInfo> {
         vec![LlmProviderInfo {
             id: self.route.provider.clone(),
-            name: self.route.provider.clone(),
+            name: match self.route.provider.as_str() {
+                "nvidia-nim" => "NVIDIA NIM",
+                provider => provider,
+            }
+            .to_owned(),
         }]
     }
 
@@ -180,7 +184,11 @@ impl LlmRegistryFacade for ComposedLlmRegistry {
         }
         Ok(vec![LlmModelListEntry {
             id: self.route.model.clone(),
-            name: self.route.model.clone(),
+            name: match self.route.model.as_str() {
+                "nvidia/nemotron-3.5-bolt-e4b" => "Nemotron 3.5 Bolt E4B",
+                model => model,
+            }
+            .to_owned(),
             description: None,
             badge: None,
         }])
