@@ -375,6 +375,7 @@ impl Render for SubagentSwitcherView {
                 .w(px(width))
                 .max_w(px(width))
                 .max_h(px(max_height))
+                .overflow_hidden()
                 .p(px(6.0))
                 .rounded(px(radius::LG))
                 .bg(p.menu_surface_fill)
