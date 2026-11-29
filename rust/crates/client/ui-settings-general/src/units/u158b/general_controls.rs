@@ -394,6 +394,13 @@ pub fn resolve_chat_link_destination(
 /// Local busy/error lifecycle of the developer-tools and action-cards switch
 /// rows. The displayed checked value remains Host-accepted state; this model
 /// only controls disabled state and the row's `role="alert"` failure copy.
+///
+/// Disabled composition is row-specific in the oracle and must not be folded
+/// into this lifecycle: the developer-tools row disables on `busy` alone,
+/// while the action-cards and session-log rows disable on
+/// `busy || settings.status !== 'ready' || !settings.writable` — the mirror
+/// must have published a ready value and the namespace must be writable before
+/// the switch accepts input at all.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SwitchWriteLifecycle {
     pub busy: bool,
@@ -423,6 +430,23 @@ impl SwitchWriteLifecycle {
         self.failed = settlement != SwitchWriteSettlement::Accepted;
         self.busy = false;
     }
+}
+
+/// Oracle `code_work_view_toggle` analytics decision for the developer-tools
+/// write (`ui-settings-general/src/client/index.ts`): after the ordered write
+/// settles, the event fires only when the pre-write mirror held a value, the
+/// requested state differs from it, and the post-write mirror now repaints the
+/// requested state. The oracle captures the event timestamp immediately BEFORE
+/// issuing the write, so the shell must do the same; this predicate answers
+/// only whether the settled write is trackable. `previous` and `accepted` are
+/// mirror reads of the `ui-settings` `enabled` field — `None` when the mirror
+/// has not published a value yet.
+pub fn should_track_code_work_view_toggle(
+    previous: Option<bool>,
+    requested: bool,
+    accepted: Option<bool>,
+) -> bool {
+    previous.is_some_and(|before| before != requested) && accepted == Some(requested)
 }
 
 /// Session-log upload mutation state shared by the row and the shell toast.
@@ -1458,6 +1482,31 @@ mod tests {
         assert_eq!(mutation.sequence, 2);
         mutation.dismiss();
         assert_eq!(mutation.notice, None);
+    }
+
+    #[test]
+    fn analytics_tracking_follows_oracle_mirror_semantics() {
+        // No pre-write mirror value: the oracle never tracks.
+        assert!(!should_track_code_work_view_toggle(None, true, Some(true)));
+        // Unchanged value: a reselect is not a toggle.
+        assert!(!should_track_code_work_view_toggle(
+            Some(true),
+            true,
+            Some(true)
+        ));
+        // Accepted write repainting the requested state tracks exactly once.
+        assert!(should_track_code_work_view_toggle(
+            Some(false),
+            true,
+            Some(true)
+        ));
+        // Refused or shadowed writes never track: the mirror does not repaint.
+        assert!(!should_track_code_work_view_toggle(
+            Some(false),
+            true,
+            Some(false)
+        ));
+        assert!(!should_track_code_work_view_toggle(Some(false), true, None));
     }
 
     #[test]

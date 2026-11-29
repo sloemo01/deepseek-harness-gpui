@@ -32,7 +32,8 @@ use dsh_ui_prelude::gpui::{App, Div, Stateful, Window, prelude::*};
 use dsh_ui_prelude::metrics::radius;
 use dsh_ui_prelude::{ActiveTheme, FocusRing, Locale, div, icon, px};
 
-use crate::units::u158a::copy;
+use crate::units::u158a::{Dispatch, Gesture, copy};
+use crate::units::u158b::general_controls::SwitchWriteLifecycle;
 
 /// Oracle `order` values of the `settings.general.item` contributions, in
 /// exactly the spelling of the registering packages. The column sorts by
@@ -576,6 +577,60 @@ pub fn developer_tools_spec(
         disabled: busy,
         info_label: None,
         info_tooltip: None,
+    }
+}
+
+/// Fully wired oracle `DeveloperToolsRow`. The switch is strictly controlled:
+/// `enabled` is Host-accepted state, `lifecycle` owns the busy-disable and the
+/// `role="alert"` failure line exactly as the oracle row's `busy`/`failed`
+/// pair, and every activation requests the negated state through
+/// [`Gesture::ToggleDeveloperTools`] without a local optimistic flip. The
+/// shell settles the lifecycle and repaints; the oracle write orchestration
+/// and analytics decision are documented on
+/// [`crate::units::u158b::general_controls::should_track_code_work_view_toggle`].
+pub fn render_developer_tools_row(
+    id: impl Into<dsh_ui_prelude::gpui::ElementId>,
+    locale: Locale,
+    enabled: bool,
+    lifecycle: SwitchWriteLifecycle,
+    dispatch: &Dispatch,
+    cx: &App,
+) -> Div {
+    let spec = developer_tools_spec(locale, enabled, lifecycle.busy, lifecycle.failed);
+    let owner = dispatch.clone();
+    toggle_row(
+        id,
+        &spec,
+        Rc::new(move |next, window, cx| {
+            owner(Gesture::ToggleDeveloperTools(next), window, cx);
+        }),
+        cx,
+    )
+}
+
+/// Contribution ids this crate owns in the oracle General column. Feature
+/// crates own every other row of [`project_general_items`]; the shell lane
+/// composes each row at exactly the projected position.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OwnedGeneralRow {
+    /// `developer-tools` (order 15): the controlled coding-view switch.
+    DeveloperTools,
+    /// `desktop-update-channel` (order 95): desktop only, gated on the update
+    /// bridge; rendered by `views::render_desktop_channel_row`.
+    DesktopUpdateChannel,
+    /// `current-version` (order 100): the build-version text row, omitted
+    /// entirely when build metadata is absent.
+    CurrentVersion,
+}
+
+impl OwnedGeneralRow {
+    /// Oracle contribution id.
+    pub const fn contribution_id(self) -> &'static str {
+        match self {
+            Self::DeveloperTools => "developer-tools",
+            Self::DesktopUpdateChannel => "desktop-update-channel",
+            Self::CurrentVersion => "current-version",
+        }
     }
 }
 
