@@ -1126,6 +1126,9 @@ struct ShellState {
     expanded_turns: RwSignal<Vec<u64>>,
     rightbar_active: RwSignal<Option<String>>,
     rightbar_more_open: RwSignal<bool>,
+    terminal_shell: RwSignal<String>,
+    preset_dialog_open: RwSignal<bool>,
+    preset_guide: RwSignal<Option<(String, String)>>,
     layout: RwSignal<ShellLayout>,
 }
 
@@ -1242,8 +1245,7 @@ fn detect_locale() -> String {
 }
 
 fn settings_copy(locale: &str, namespace: &str, key: &str) -> String {
-    let locale = Locale::from_tag(locale).unwrap_or_default();
-    MessageCatalog::new(locale).text(namespace, key)
+    copy_value(locale, &format!("{namespace}:{key}"))
 }
 
 fn typed_settings_value<'a>(
@@ -4494,10 +4496,15 @@ fn Sidebar(collapsed: Signal<bool>, on_toggle: Callback<()>, state: ShellState) 
               {move || (!collapsed.get()).then(|| view! { <SettingsConnectionIndicator state=state/> })}
               <Show when=move || state.active_menu.get() == Some("account")><Portal><div class="dsh-workspace-menu acct-signedOutMenu" data-menu="account" role="menu" on:keydown=menu_keydown>
                 <button type="button" role="menuitem" on:click=move |_| {
-                  state.active_menu.set(None);
                   state.settings_open.set(true);
                   select_settings_section(state, SettingsSectionId::General);
                   focus_settings_dialog();
+                  // Closing this menu removes the clicked node; defer that
+                  // unmount until the event closure has returned.
+                  wasm_bindgen_futures::spawn_local(async move {
+                    gloo_timers::future::TimeoutFuture::new(0).await;
+                    state.active_menu.set(None);
+                  });
                 }><span class="acct-menuIcon">{settings_icon(14)}</span><span>{move || settings_copy(&locale.get(), "settings.account", "settings")}</span></button>
                 <button type="button" role="menuitem" on:click=move |_| {
                   state.active_menu.set(None);
@@ -5592,6 +5599,7 @@ enum GeneralSettingKind {
     PerformanceUsage,
     EnterBehavior,
     Language,
+    LinkOpening,
 }
 
 fn general_setting_spec(
@@ -5639,6 +5647,13 @@ fn general_setting_spec(
             "settings.enter.title",
             "settings.enter.description",
         ),
+        GeneralSettingKind::LinkOpening => (
+            "ui-chat",
+            "linkOpening",
+            "chat",
+            "settings.links.title",
+            "settings.links.description",
+        ),
         GeneralSettingKind::Language => (
             "locale",
             "preference",
@@ -5673,6 +5688,10 @@ fn general_setting_options(kind: GeneralSettingKind) -> Vec<(&'static str, &'sta
             ("queue", "settings.enter.queue"),
             ("steer", "settings.enter.steer"),
         ],
+        GeneralSettingKind::LinkOpening => vec![
+            ("sidebar", "settings.links.sidebar"),
+            ("new-tab", "settings.links.newTab"),
+        ],
         GeneralSettingKind::Language => vec![
             ("zh", "language.zh"),
             ("en", "language.en"),
@@ -5706,6 +5725,9 @@ fn general_setting_value(state: ShellState, kind: GeneralSettingKind) -> String 
         GeneralSettingKind::PerformanceUsage => state.performance_usage.get(),
         GeneralSettingKind::EnterBehavior => submit_mode_as_str(state.busy_enter.get()).to_owned(),
         GeneralSettingKind::Language => state.locale.get(),
+        GeneralSettingKind::LinkOpening => {
+            state.chat_settings.get().link_opening.as_str().to_owned()
+        }
     }
 }
 
@@ -5732,6 +5754,7 @@ fn general_setting_menu_id(kind: GeneralSettingKind) -> &'static str {
         GeneralSettingKind::PerformanceUsage => "settings-performance-usage",
         GeneralSettingKind::EnterBehavior => "settings-enter-behavior",
         GeneralSettingKind::Language => "settings-language",
+        GeneralSettingKind::LinkOpening => "settings-link-opening",
     }
 }
 
@@ -5885,6 +5908,14 @@ fn FontSizeSettingRow(
             }
         });
     };
+    let increase_disabled = {
+        let pending_key = pending_key.clone();
+        move || current() >= spec.max || settings_field_disabled(state, &pending_key)
+    };
+    let decrease_disabled = {
+        let pending_key = pending_key.clone();
+        move || current() <= spec.min || settings_field_disabled(state, &pending_key)
+    };
     view! {
         <div class="st-prefRow st-fontSizeRow" data-settings-field=format!("ui-theme.{field}")>
             <div class="st-prefText">
@@ -5896,8 +5927,8 @@ fn FontSizeSettingRow(
             </div>
             <div class="st-fontControl">
                 <div class="st-stepper"><span class="st-stepperValue">{current}</span><span class="st-stepperArrows">
-                    <button type="button" class="st-stepperArrow" aria-label=move || settings_copy(&state.locale.get(), "settings.theme", &increase_key) disabled=move || current() >= spec.max || settings_field_disabled(state, &pending_key) on:click=move |_| step(1)>{chevron_icon(9)}</button>
-                    <button type="button" class="st-stepperArrow st-stepperDown" aria-label=move || settings_copy(&state.locale.get(), "settings.theme", &decrease_key) disabled=move || current() <= spec.min || settings_field_disabled(state, &pending_key) on:click=move |_| step(-1)>{chevron_icon(9)}</button>
+                    <button type="button" class="st-stepperArrow" aria-label=move || settings_copy(&state.locale.get(), "settings.theme", &increase_key) disabled=increase_disabled on:click=move |_| step(1)>{chevron_icon(9)}</button>
+                    <button type="button" class="st-stepperArrow st-stepperDown" aria-label=move || settings_copy(&state.locale.get(), "settings.theme", &decrease_key) disabled=decrease_disabled on:click=move |_| step(-1)>{chevron_icon(9)}</button>
                 </span></div>
                 <span class="st-fontUnit">{move || settings_copy(&state.locale.get(), "settings.theme", "fontSize.unit")}</span>
                 {expanded.map(|(open, controls)| view! {
@@ -5955,20 +5986,76 @@ fn FontFamilySettingRow(state: ShellState, role: FontRole) -> impl IntoView {
     }
 }
 
+fn spawn_settings_path_write(
+    state: ShellState,
+    key: &'static str,
+    ns: &'static str,
+    path: Vec<String>,
+    value: Value,
+) {
+    let controller = state.settings_controller.get_value();
+    mark_settings_write_pending(state, key);
+    wasm_bindgen_futures::spawn_local(async move {
+        let result = controller
+            .mutate_settings_path(key.to_owned(), ns, path, value)
+            .await;
+        publish_settings_snapshot(state);
+        apply_host_settings_snapshot(state);
+        if let Err(error) = result {
+            state.notice.set(Some(error.message));
+        }
+    });
+}
+
+#[component]
+fn PermissionSettingsRow(state: ShellState) -> impl IntoView {
+    view! {
+        <div class="st-prefRow" data-settings-field="permission.defaultPreset">
+            <div class="st-prefText">
+                <div class="st-prefTitle">{move || settings_copy(&state.locale.get(), "settings.permission", "title")}</div>
+                <div class="st-prefDescription">{move || settings_copy(&state.locale.get(), "settings.permission", "description")}</div>
+            </div>
+            <button type="button" class="st-selector" aria-label=move || settings_copy(&state.locale.get(), "settings.permission", "title") disabled=true>
+                <span class="st-selectorLabel">{move || permission_label(&state.current_permission.get(), &state.locale.get())}</span>
+                <span class="st-selectorChevron">{chevron_icon(14)}</span>
+            </button>
+        </div>
+    }
+}
+
+#[component]
+fn DeveloperToolsSettingsRow(state: ShellState) -> impl IntoView {
+    view! {
+        <div class="st-prefRow" data-settings-field="ui-settings.enabled">
+            <div class="st-prefText"><div class="st-prefTitle">{move || settings_copy(&state.locale.get(),"settings","developerTools.title")}</div><div class="st-prefDescription">{move || settings_copy(&state.locale.get(),"settings","developerTools.description")}</div></div>
+            <button type="button" class="st-switch st-switchOn" role="switch" aria-checked="true" aria-label=move || settings_copy(&state.locale.get(),"settings","developerTools.title") disabled=true><span class="st-switchThumb"></span></button>
+        </div>
+    }
+}
+
+#[component]
+fn ShortcutsSettingsRow(state: ShellState) -> impl IntoView {
+    view! {
+        <div class="st-prefRow" data-settings-row="shortcuts">
+            <div class="st-prefText"><div class="st-prefTitle">{move || settings_copy(&state.locale.get(),"shortcuts","settings")}</div><div class="st-prefDescription">{move || settings_copy(&state.locale.get(),"shortcuts","description")}</div></div>
+            <button type="button" class="st-outlineButton st-shortcutEdit" aria-label=move || settings_copy(&state.locale.get(),"shortcuts","view") on:click=move |_| state.notice.set(Some("Keyboard shortcut editing is not exposed by the Rust web backend".to_owned()))>{move || settings_copy(&state.locale.get(),"shortcuts","view")}</button>
+        </div>
+    }
+}
+
+#[component]
+fn CurrentVersionSettingsRow(state: ShellState) -> impl IntoView {
+    view! { <div class="st-currentVersion" data-settings-row="current-version">{move || settings_copy(&state.locale.get(),"settings","general.currentVersion").replace("{version}","0.2.3-alpha.2-4b399c3")}</div> }
+}
+
 #[component]
 fn GeneralSettingsSection(state: ShellState) -> impl IntoView {
     let fonts_open = RwSignal::new(false);
     view! {
         <div class="st-section" data-settings-section-view="general">
+            <PermissionSettingsRow state=state/>
             <GeneralSelectSettingRow state=state kind=GeneralSettingKind::Language/>
             <AppearanceCubesRow state=state/>
-            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::TranscriptView/>
-            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::CollapseTiming/>
-            <Show when=move || state.transcript_mode.get() != TranscriptViewMode::Verbose>
-                <GeneralSelectSettingRow state=state kind=GeneralSettingKind::FoldedReplies/>
-            </Show>
-            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::PerformanceUsage/>
-            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::EnterBehavior/>
             <div class="st-fontGroup">
                 <FontSizeSettingRow state=state role=FontRole::Text expanded=Some((fonts_open, "st-font-details"))/>
                 <div id="st-font-details" hidden=move || !fonts_open.get()>
@@ -5979,6 +6066,17 @@ fn GeneralSettingsSection(state: ShellState) -> impl IntoView {
                     <FontSizeSettingRow state=state role=FontRole::Terminal expanded=None/>
                 </div>
             </div>
+            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::TranscriptView/>
+            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::CollapseTiming/>
+            <Show when=move || state.transcript_mode.get() != TranscriptViewMode::Verbose>
+                <GeneralSelectSettingRow state=state kind=GeneralSettingKind::FoldedReplies/>
+            </Show>
+            <DeveloperToolsSettingsRow state=state/>
+            <ShortcutsSettingsRow state=state/>
+            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::LinkOpening/>
+            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::EnterBehavior/>
+            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::PerformanceUsage/>
+            <CurrentVersionSettingsRow state=state/>
         </div>
     }
 }
@@ -6088,19 +6186,43 @@ fn SettingsSectionHeading(title: String, intro: String) -> impl IntoView {
 #[component]
 fn ModelsSettingsSection(state: ShellState) -> impl IntoView {
     let customized_open = RwSignal::new(false);
+    let editing = RwSignal::new(false);
+    let saving = RwSignal::new(false);
     let key_value = RwSignal::new(String::new());
+    let save_error = RwSignal::new(None::<String>);
+    let credential = move || {
+        state.settings_snapshot.with(|snapshot| {
+            snapshot
+                .credentials
+                .get("DEEPSEEK_API_KEY")
+                .cloned()
+                .unwrap_or_default()
+        })
+    };
     let apply = move |_| {
         let value = key_value.get_untracked();
-        if value.is_empty() {
+        if value.is_empty() || saving.get_untracked() {
             return;
         }
+        saving.set(true);
+        save_error.set(None);
         let controller = state.settings_controller.get_value();
         wasm_bindgen_futures::spawn_local(async move {
-            if let Err(error) = controller
+            let result = controller
                 .save_credential("DEEPSEEK_API_KEY", &value, &["DEEPSEEK_API_KEY".to_owned()])
-                .await
-            {
-                state.notice.set(Some(error.message));
+                .await;
+            if result.is_ok() {
+                let _ = controller
+                    .load_credentials(&["DEEPSEEK_API_KEY".to_owned()])
+                    .await;
+                let _ = controller.load_model_catalog().await;
+                key_value.set(String::new());
+                editing.set(false);
+            }
+            publish_settings_snapshot(state);
+            saving.set(false);
+            if let Err(error) = result {
+                save_error.set(Some(error.message));
             }
         });
     };
@@ -6110,19 +6232,53 @@ fn ModelsSettingsSection(state: ShellState) -> impl IntoView {
             <section class="st-modelCard" aria-label="DeepSeek API">
                 <header class="st-modelCardHeader"><div class="st-modelProviderHeading"><span class="st-modelProviderIcon">{fish(28, "st-modelFish")}</span><div><h3 class="st-modelProviderName">"DeepSeek API"</h3><span class="st-modelProviderId">"deepseek-official"</span></div></div></header>
                 <div class="st-modelField"><span class="st-modelFieldLabel">{move || settings_copy(&state.locale.get(), "settings.models", "keyInput")}<button type="button" class="st-helpButton" aria-label=move || settings_copy(&state.locale.get(), "settings.models", "authHelp")>"?"</button></span>
-                    <input class="st-modelInput" type="password" autocomplete="off" spellcheck="false" placeholder=move || settings_copy(&state.locale.get(), "settings.models", "keyPlaceholderFallback").replace("{hint}", "DEEPSEEK_API_KEY") aria-label=move || settings_copy(&state.locale.get(), "settings.models", "keyInput") prop:value=key_value on:input=move |event| key_value.set(event_target_value(&event))/>
-                    <p class="st-modelNotice">{move || settings_copy(&state.locale.get(), "settings.models", "keyFallbackMissing").replace("{hint}", "DEEPSEEK_API_KEY")}</p>
+                    <input class="st-modelInput" type="password" autocomplete="off" spellcheck="false" readonly=move || credential().configured && !editing.get() placeholder=move || settings_copy(&state.locale.get(), "settings.models", "keyPlaceholderFallback").replace("{hint}", "DEEPSEEK_API_KEY") aria-label=move || settings_copy(&state.locale.get(), "settings.models", "keyInput") prop:value=move || if credential().configured && !editing.get() { credential().masked.unwrap_or_default() } else { key_value.get() } on:input=move |event| key_value.set(event_target_value(&event))/>
+                    <p class="st-modelNotice">{move || if credential().configured { settings_copy(&state.locale.get(), "settings.models", "keySaved") } else { settings_copy(&state.locale.get(), "settings.models", "keyFallbackMissing").replace("{hint}", "DEEPSEEK_API_KEY") }}</p>
+                    {move || save_error.get().map(|error| view!{<div class="st-modelError" role="alert">{error}<button type="button" class="st-textButton" on:click=apply>{move || settings_copy(&state.locale.get(),"settings.models","retry")}</button></div>})}
                 </div>
                 <details class="st-modelCustomized" open=move || customized_open.get() on:toggle=move |event| customized_open.set(event_target::<web_sys::HtmlDetailsElement>(&event).open())>
                     <summary>{move || settings_copy(&state.locale.get(), "settings.models", "customized")}</summary>
                     <div class="st-modelField"><span class="st-modelFieldLabel">{move || settings_copy(&state.locale.get(), "settings.models", "baseUrl")}</span><input class="st-modelInput" placeholder="https://api.deepseek.com/v1" aria-label=move || settings_copy(&state.locale.get(), "settings.models", "baseUrl")/></div>
                     <div class="st-modelField"><span class="st-modelFieldLabel">{move || settings_copy(&state.locale.get(), "settings.models", "retryPolicy")}</span><button type="button" class="st-selector st-modelSelect"><span class="st-selectorLabel">{move || settings_copy(&state.locale.get(), "settings.models", "retryModeAlways")}</span><span class="st-selectorChevron">{chevron_icon(14)}</span></button></div>
                 </details>
-                <footer class="st-modelActions"><button type="button" class="st-outlineButton" on:click=move |_| key_value.set(String::new())>{move || settings_copy(&state.locale.get(), "settings.models", "cancel")}</button><button type="button" class="st-primaryButton" on:click=apply>{move || settings_copy(&state.locale.get(), "settings.models", "apply")}</button></footer>
+                <footer class="st-modelActions">{move || if credential().configured && !editing.get() {
+                    view!{<button type="button" class="st-outlineButton" on:click=move |_| {key_value.set(String::new());editing.set(true);save_error.set(None);}>{move || settings_copy(&state.locale.get(), "settings.models", "edit")}</button>}.into_any()
+                } else {
+                    view!{<>
+                        <button type="button" class="st-outlineButton" on:click=move |_| {key_value.set(String::new());editing.set(false);save_error.set(None);}>{move || settings_copy(&state.locale.get(), "settings.models", "cancel")}</button>
+                        <button type="button" class="st-primaryButton" disabled=move || saving.get() || key_value.get().is_empty() on:click=apply>{move || if saving.get(){settings_copy(&state.locale.get(), "settings.models", "applying")}else{settings_copy(&state.locale.get(), "settings.models", "apply")}}</button>
+                    </>}.into_any()
+                }}</footer>
             </section>
             <button type="button" class="st-addProvider" on:click=move |_| state.notice.set(Some("Configurable provider discovery is not exposed by the Rust backend".to_owned()))>{plus_icon(16)}<span>{move || settings_copy(&state.locale.get(), "settings.models", "add")}</span></button>
         </div>
     }
+}
+
+fn preset_title_case(id: &str) -> String {
+    let mut chars = id.chars();
+    chars
+        .next()
+        .map(|first| first.to_uppercase().collect::<String>() + chars.as_str())
+        .unwrap_or_default()
+}
+
+fn preset_guide_key(id: &str, key: &str) -> String {
+    format!("guide{}{key}", preset_title_case(id))
+}
+
+fn preset_guide_plain(text: &str) -> String {
+    text.lines()
+        .map(|line| {
+            let line = line.strip_prefix("### ").unwrap_or(line);
+            line.strip_prefix("> ").unwrap_or(line)
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn preset_has_guide(id: &str) -> bool {
+    matches!(id, "standard" | "ptc" | "minimal" | "cordis")
 }
 
 #[component]
@@ -6162,10 +6318,35 @@ fn AgentPresetCard(
         )
     });
     let default = row.is_default;
+    let has_guide = preset_has_guide(&id);
     view! {
         <article class="st-presetCard" data-preset=id.clone()>
             <div class="st-presetBody"><header class="st-presetHeader"><h3 class="st-presetName">{name}</h3><span class="st-presetId">{id.clone()}</span>{default.then(|| view! { <span class="st-presetDefault">{move || settings_copy(&state.locale.get(), "settings.agentPreset", "inUse")}</span> })}</header><p class="st-presetDescription">{description}</p></div>
-            <footer class="st-presetFooter"><button type="button" class="st-textButton" on:click=move |_| state.notice.set(Some("Preset configuration document endpoint is not yet rendered in the browser shell".to_owned()))>{move || settings_copy(&state.locale.get(), "settings.agentPreset", "modeExplanation")}</button><button type="button" class="st-textButton">{move || settings_copy(&state.locale.get(), "settings.agentPreset", "howToUse")}</button><button type="button" class="st-iconOnlyButton" aria-label=move || settings_copy(&state.locale.get(), "settings.agentPreset", "view")>{external_icon(14)}</button></footer>
+            <footer class="st-presetFooter">
+                {has_guide.then(|| {
+                    let explanation_preset=id.clone();
+                    let usage_preset=id.clone();
+                    view! {
+                        <>
+                        <button type="button" class="st-textButton" on:click={let preset=explanation_preset.clone(); move |_| state.preset_guide.set(Some((preset.clone(), "explanation".to_owned())))}>{move || settings_copy(&state.locale.get(), "settings.agentPreset", "modeExplanation")}</button>
+                        <button type="button" class="st-textButton" on:click={let preset=usage_preset.clone(); move |_| state.preset_guide.set(Some((preset.clone(), "usage".to_owned())))}>{move || settings_copy(&state.locale.get(), "settings.agentPreset", "howToUse")}</button>
+                        </>
+                    }
+                })}
+                <button type="button" class="st-iconOnlyButton" aria-label=move || settings_copy(&state.locale.get(), "settings.agentPreset", "view") on:click={
+                    let preset=id.clone();
+                    move |_| {
+                        let preset=preset.clone();
+                        let controller=state.settings_controller.get_value();
+                        wasm_bindgen_futures::spawn_local(async move {
+                            match controller.read_agent_preset(&preset).await {
+                                Ok(())=>{publish_settings_snapshot(state);state.preset_dialog_open.set(true);}
+                                Err(error)=>state.notice.set(Some(error.message)),
+                            }
+                        });
+                    }
+                }>{external_icon(14)}</button>
+            </footer>
         </article>
     }
 }
@@ -6183,6 +6364,31 @@ fn AgentPresetsSettingsSection(state: ShellState) -> impl IntoView {
             }}</div>
             <h3 class="st-presetGroupTitle">{move || settings_copy(&state.locale.get(), "settings.agentPreset", "customGroup")}</h3>
             <button type="button" class="st-presetCreate">{plus_icon(16)}<span>{move || settings_copy(&state.locale.get(), "settings.agentPreset", "creatorDraft")}</span></button>
+            <Show when=move || state.preset_dialog_open.get()><Portal><div class="st-dialogScrim" role="presentation" on:click=move |_| state.preset_dialog_open.set(false)><section class="st-presetDialog" role="dialog" aria-modal="true" aria-label=move || settings_copy(&state.locale.get(),"settings.agentPreset","view") on:click=move |event| event.stop_propagation()>
+                <header class="st-dialogHeader"><h2>{move || state.settings_snapshot.with(|snapshot| snapshot.preset_document.as_ref().and_then(|doc| doc.name.clone()).unwrap_or_else(|| settings_copy(&state.locale.get(),"settings.agentPreset","view")))}</h2><button type="button" class="st-dialogClose" aria-label=move || settings_copy(&state.locale.get(),"settings.agentPreset","close") on:click=move |_| state.preset_dialog_open.set(false)>{close_icon(16)}</button></header>
+                <pre class="st-presetDocument">{move || state.settings_snapshot.with(|snapshot| snapshot.preset_document.as_ref().map(|doc| doc.content.clone()).unwrap_or_default())}</pre>
+            </section></div></Portal></Show>
+            {move || state.preset_guide.get().map(|(preset, page)| {
+                let locale = state.locale.get();
+                let title = settings_copy(&locale, "settings.agentPreset", &format!("preset{}Name", preset_title_case(&preset)));
+                let intro = settings_copy(&locale, "settings.agentPreset", &preset_guide_key(&preset, "Intro"));
+                let body_key = preset_guide_key(&preset, if page == "usage" { "Usage" } else { "Explanation" });
+                let body = preset_guide_plain(&settings_copy(&locale, "settings.agentPreset", &body_key));
+                let explanation_selected = page != "usage";
+                let usage_selected = page == "usage";
+                let explanation_preset = preset.clone();
+                let usage_preset = preset.clone();
+                view! {
+                    <Portal><div class="st-dialogScrim" role="presentation" on:click=move |_| state.preset_guide.set(None)><section class="st-presetDialog st-presetGuideDialog" role="dialog" aria-modal="true" aria-label=title.clone() on:click=move |event| event.stop_propagation()>
+                        <header class="st-guideHeader"><div class="st-dialogHeader st-guideTitleRow"><h2>{title.clone()}</h2><button type="button" class="st-dialogClose" aria-label=settings_copy(&locale,"settings.agentPreset","close") on:click=move |_| state.preset_guide.set(None)>{close_icon(18)}</button></div><p class="st-guideIntro">{intro.clone()}</p></header>
+                        <div class="st-guideTabs" role="tablist" aria-label=settings_copy(&locale,"settings.agentPreset","guideSections")>
+                            <button type="button" role="tab" class=if explanation_selected {"st-guideTab st-guideTabActive"} else {"st-guideTab"} aria-selected=explanation_selected.to_string() on:click={let preset=explanation_preset.clone(); move |_| state.preset_guide.set(Some((preset.clone(), "explanation".to_owned())))}>{settings_copy(&locale,"settings.agentPreset","modeExplanation")}</button>
+                            <button type="button" role="tab" class=if usage_selected {"st-guideTab st-guideTabActive"} else {"st-guideTab"} aria-selected=usage_selected.to_string() on:click={let preset=usage_preset.clone(); move |_| state.preset_guide.set(Some((preset.clone(), "usage".to_owned())))}>{settings_copy(&locale,"settings.agentPreset","howToUse")}</button>
+                        </div>
+                        <div class="st-presetGuideBody" role="tabpanel" tabindex="0" data-guide-page=page.clone()>{body.clone()}</div>
+                    </section></div></Portal>
+                }
+            })}
         </div>
     }
 }
@@ -8308,9 +8514,14 @@ async fn create_sidebar_terminal(state: ShellState, tab_id: String) {
         }
     });
     let terminal_id = format!("web-terminal-{}", Uuid::new_v4());
+    let shell_path = state.terminal_shell.get_untracked();
+    let mut terminal_request = json!({"id": terminal_id, "cols": 80, "rows": 24});
+    if !shell_path.is_empty() {
+        terminal_request["shellPath"] = json!(shell_path);
+    }
     let request = json!({
         "agentId": session_id,
-        "request": {"id": terminal_id, "cols": 80, "rows": 24},
+        "request": terminal_request,
     });
     match unary_call("terminal/create", request).await {
         Ok(value) => {
@@ -8802,7 +9013,7 @@ fn commit_browser_address(state: ShellState, tab_id: String) {
 fn RightbarGuide(state: ShellState) -> impl IntoView {
     let locale = state.locale;
     let shell_rows = RwSignal::new(Vec::<(String, String)>::new());
-    let shell_selected = RwSignal::new(String::new());
+    let shell_selected = state.terminal_shell;
     let shell_state = RwSignal::new("idle");
     let load_shells = move |_| {
         open_menu(state, "guide-terminal-shell");
@@ -9268,8 +9479,28 @@ fn RightSidebarTabButton(state: ShellState, tab: RightSidebarTab) -> impl IntoVi
 #[component]
 fn RightSidebar(state: ShellState) -> impl IntoView {
     let locale = state.locale;
+    let panel_ref = NodeRef::<leptos::html::Div>::new();
+    // The oracle panel owns its width locally: AppFrame's track is only the
+    // layout concession, while this surface keeps the measured normal width and
+    // slides as one fixed box. CSSOM is required both by the continuous value
+    // and by the strict no-inline-style CSP.
+    Effect::new(move |_| {
+        let frame = state.layout.with(|layout| layout.frame());
+        let fullscreen = state.rightbar_fullscreen.get() || frame.rightbar.fullscreen();
+        let width = if fullscreen {
+            "calc(100vw + 1px)".to_owned()
+        } else {
+            format!("{:.0}px", frame.available_rightbar)
+        };
+        if let Some(panel) = panel_ref.get() {
+            let _ = panel
+                .unchecked_ref::<web_sys::HtmlElement>()
+                .style()
+                .set_property("--dsh-sidebar-right-panel-width", &width);
+        }
+    });
     view! {
-      <div class="rs-panel" data-sidebar-right-open=move || state.rightbar_expanded.get().then_some("") data-sidebar-right-panel=move || if state.rightbar_fullscreen.get() { "fullscreen" } else { "push" } aria-hidden=move || (!state.rightbar_expanded.get()).to_string()>
+      <div node_ref=panel_ref class="rs-panel" data-sidebar-right-open=move || state.rightbar_expanded.get().then_some("") data-sidebar-right-panel=move || if state.rightbar_fullscreen.get() || state.layout.with(|layout| layout.frame().rightbar.fullscreen()) { "fullscreen" } else { "push" } aria-hidden=move || (!state.rightbar_expanded.get()).to_string()>
         <div class="rs-panelBody"><div class="rs-dockSurface" data-split=move || state.rightbar_split.get().then_some("")>
           <div class="rs-pane" data-dockkit-pane data-dockkit-column="0">
             <div class="rs-tabStrip" data-dockkit-strip>
@@ -9794,6 +10025,9 @@ fn BrowserApp() -> impl IntoView {
         expanded_turns: RwSignal::new(Vec::new()),
         rightbar_active: RwSignal::new(None),
         rightbar_more_open: RwSignal::new(false),
+        terminal_shell: RwSignal::new(String::new()),
+        preset_dialog_open: RwSignal::new(false),
+        preset_guide: RwSignal::new(None),
         layout,
     };
     wasm_bindgen_futures::spawn_local(async move {
