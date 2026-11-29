@@ -934,10 +934,12 @@ fn restore_runtime_projection(agent: &Agent) -> Result<RuntimeContextProjection,
         if event.kind != "user/message" {
             return None;
         }
-        let source = event
-            .data
-            .get("message")
-            .and_then(|message| message.get("source"))?;
+        let source = event.data.get("source").or_else(|| {
+            event
+                .data
+                .get("message")
+                .and_then(|message| message.get("source"))
+        })?;
         if source.get("kind").and_then(Value::as_str) != Some("runtime-context") {
             return None;
         }

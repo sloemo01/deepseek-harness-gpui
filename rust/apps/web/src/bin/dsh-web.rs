@@ -341,6 +341,9 @@ async fn run(options: LauncherOptions) -> Result<(), String> {
     // owns: the advertised URL without its trailing slash, and the
     // token-bearing entry URL the settings panel copies.
     let deployment_url = advertised.trim_end_matches('/').to_owned();
+    composed
+        .backend
+        .publish_web_surface_url(deployment_url.clone());
     composed.backend.remote_connection_state().publish(
         dsh_app_web::remote_connection::RemoteConnectionDeployment {
             entry_url: format!("{deployment_url}/?{query}"),
