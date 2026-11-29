@@ -27,6 +27,7 @@ pub(crate) struct BrowserSkills {
     office: registry::SkillRegistrationDisposer,
     official_plugins: registry::SkillRegistrationDisposer,
     personalized_pages: registry::SkillRegistrationDisposer,
+    last_complete: std::sync::Mutex<Vec<SkillEntry>>,
 }
 
 impl BrowserSkills {
@@ -101,6 +102,7 @@ impl BrowserSkills {
             office,
             official_plugins,
             personalized_pages,
+            last_complete: std::sync::Mutex::new(Vec::new()),
         })
     }
 
@@ -109,13 +111,15 @@ impl BrowserSkills {
     }
 
     pub(crate) async fn list(&self, cwd: String) -> Result<SkillListValue, registry::SkillError> {
-        let skills = self
+        let snapshot = self
             .registry
-            .list(&registry::SkillViewOptions {
+            .snapshot(&registry::SkillViewOptions {
                 cwd: Some(cwd),
                 ..Default::default()
             })
-            .await?
+            .await?;
+        let current: Vec<SkillEntry> = snapshot
+            .skills
             .into_iter()
             .filter(|row| row.invocation.user_invocable)
             .map(|row| SkillEntry {
@@ -126,6 +130,27 @@ impl BrowserSkills {
                 model_invocable: row.invocation.model_invocable,
             })
             .collect();
+        let mut last_complete = self
+            .last_complete
+            .lock()
+            .expect("browser skill cache poisoned");
+        let skills = if snapshot.complete {
+            *last_complete = current.clone();
+            current
+        } else {
+            // Incomplete provider observations are transient discovery states,
+            // not authoritative removals. Keep rows from the last complete
+            // catalog visible while unioning whatever the transient pass did
+            // discover, so cold-start slash rows are stable-monotonic.
+            let mut merged = last_complete.clone();
+            for row in current {
+                if !merged.iter().any(|existing| existing.name == row.name) {
+                    merged.push(row);
+                }
+            }
+            merged.sort_by(|left, right| left.name.cmp(&right.name));
+            merged
+        };
         Ok(SkillListValue { skills })
     }
 }
