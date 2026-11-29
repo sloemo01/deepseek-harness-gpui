@@ -6,13 +6,14 @@
 
 use dsh_ui_prelude::gpui::{AnyElement, App, Window, div, prelude::*};
 
+use crate::units::u127a::ask::{AskQuestionInputs, ask_question_row_model};
 use crate::units::u127a::cards::{
     diff_card_model, image_card_model, read_card_model, search_card_model, terminal_card_model,
     web_card_model, web_fetch_href,
 };
 use crate::units::u127a::details::details_card_model;
 use crate::units::u127a::render::{ToolRowActions, ToolRowRenderModel, tool_row};
-use crate::units::u127a::row::tool_row_model;
+use crate::units::u127a::row::{ToolRowState, tool_row_model};
 use crate::units::u127a::types::{ToolCallBlock, TranslateFn, tr};
 
 /// Assemble the complete generic/specialized row input for one recorded block.
@@ -68,10 +69,21 @@ pub fn assemble_tool_row(
     } else {
         None
     };
-    let summary = details
-        .as_ref()
-        .and_then(|details| details.summary.clone())
-        .unwrap_or(base.summary);
+    let summary = if tool_name == "ask_user_question" && base.state == ToolRowState::Running {
+        ask_question_row_model(
+            block.call_id(),
+            tool_name,
+            block,
+            &AskQuestionInputs::default(),
+            t,
+        )
+        .summary
+    } else {
+        details
+            .as_ref()
+            .and_then(|details| details.summary.clone())
+            .unwrap_or(base.summary)
+    };
     ToolRowRenderModel {
         variant: base.variant,
         tool_name: Some(tool_name.to_string()),
@@ -152,4 +164,51 @@ pub fn render_tool_call_block(
         t,
         cx,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::units::u127a::types::{RunningPhase, RunningToolCall, ToolArgs};
+
+    #[test]
+    fn started_ask_question_shows_waiting_without_replacing_raw_input() {
+        let name = "ask_user_question";
+        let args = r#"{"questions":[{"question":"Which label?"}]}"#;
+        let call = RunningToolCall {
+            phase: RunningPhase::Start,
+            call_id: "ask-1".into(),
+            parent_call_id: None,
+            name: name.into(),
+            args: ToolArgs::streaming(args),
+            args_raw: Some(args.into()),
+            sub_calls: Vec::new(),
+        };
+        let translate = |key: &str, _: &[(&str, String)]| key.to_owned();
+        let started = assemble_tool_row(
+            &ToolCallBlock::Running(call.clone()),
+            name,
+            None,
+            None,
+            "en",
+            true,
+            &translate,
+        );
+        assert_eq!(started.summary, "ask.waiting");
+        assert_eq!(started.body_raw.as_deref(), Some(args));
+
+        let preparing = assemble_tool_row(
+            &ToolCallBlock::Running(RunningToolCall {
+                phase: RunningPhase::Preparing,
+                ..call
+            }),
+            name,
+            None,
+            None,
+            "en",
+            false,
+            &translate,
+        );
+        assert_ne!(preparing.summary, "ask.waiting");
+    }
 }
