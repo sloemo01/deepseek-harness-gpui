@@ -363,7 +363,14 @@ impl WebWindowInner {
         });
         *this.animation_frame.borrow_mut() = Some(on_frame);
         this.request_animation_frame();
-        this.state.borrow().ime.focus().ok();
+        this.focus_ime();
+    }
+
+    /// Focuses the IME textarea without holding the state borrow: `focus()`
+    /// dispatches the `focus` event synchronously into [`Self::set_active`].
+    fn focus_ime(&self) {
+        let ime = self.state.borrow().ime.clone();
+        ime.focus().ok();
     }
 
     fn request_animation_frame(&self) {
@@ -474,7 +481,6 @@ impl WebWindowInner {
         let now = event.time_stamp();
         let click_count = {
             let mut state = self.state.borrow_mut();
-            state.ime.focus().ok();
             state.pressed_button = Some(button);
             state.canvas.set_pointer_capture(event.pointer_id()).ok();
             let click = &mut state.click;
@@ -493,6 +499,7 @@ impl WebWindowInner {
             click.last_button = Some(button);
             click.count
         };
+        self.focus_ime();
         self.dispatch(PlatformInput::MouseDown(MouseDownEvent {
             button,
             position,
@@ -783,7 +790,7 @@ impl PlatformWindow for WebWindow {
     }
 
     fn activate(&self) {
-        self.0.state.borrow().ime.focus().ok();
+        self.0.focus_ime();
     }
 
     fn is_active(&self) -> bool {

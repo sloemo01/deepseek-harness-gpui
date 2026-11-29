@@ -1,0 +1,150 @@
+//! Builds the GPUI browser client into `<dsh-web dist>/gpui/`.
+//!
+//! Build tooling only: the served payload is the Rust wasm module plus
+//! wasm-bindgen-generated glue and a static `index.html`; there is no
+//! handwritten JavaScript.
+
+use std::env;
+use std::ffi::OsStr;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode};
+
+const HELP: &str = "Usage: cargo run -p dsh-gpui-web --bin dsh-gpui-web-build -- [options]\n\n\
+Build the GPUI browser client into <dist>/gpui/, where dsh-web serves it at /gpui/.\n\n\
+Options:\n\
+  --dist <directory>   dsh-web dist directory (default: DSH_WEB_DIST or apps/web/dist)\n\
+  --profile <profile>  cargo profile: dev or release (default: release)\n\
+  -h, --help           show this help\n\n\
+Requirements: the wasm32-unknown-unknown Rust target and a wasm-bindgen CLI whose\n\
+version matches the wasm-bindgen crate in Cargo.lock (`cargo install wasm-bindgen-cli\n\
+--version <locked> --locked`), or WASM_BINDGEN pointing at one.\n";
+
+const CRATE: &str = "dsh-gpui-web";
+const ARTIFACT: &str = "dsh_gpui_web";
+const SUBDIRECTORY: &str = "gpui";
+
+const INDEX_HTML: &str = "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    <title>DSH</title>\n    <style>html,body{margin:0;height:100%;overflow:hidden;background:#000}#dsh-gpui{position:fixed;inset:0;width:100vw;height:100vh;display:block;outline:none;touch-action:none}</style>\n    <script type=\"module\" src=\"./dsh_gpui_web.js\"></script>\n  </head>\n  <body>\n    <canvas id=\"dsh-gpui\"></canvas>\n    <noscript>DeepSeek Harness requires WebAssembly.</noscript>\n  </body>\n</html>\n";
+
+struct Options {
+    dist: PathBuf,
+    profile: String,
+}
+
+fn rust_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(Path::parent)
+        .expect("apps/dsh-gpui-web is two directories below the Rust workspace root")
+        .to_path_buf()
+}
+
+fn parse_args() -> Result<Option<Options>, String> {
+    let root = rust_root();
+    let mut dist = env::var_os("DSH_WEB_DIST")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| root.join("apps/web/dist"));
+    let mut profile = "release".to_string();
+    let mut args = env::args().skip(1);
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "-h" | "--help" => return Ok(None),
+            "--dist" => {
+                dist = args
+                    .next()
+                    .ok_or("option '--dist <directory>' argument missing")?
+                    .into()
+            }
+            "--profile" => {
+                profile = args
+                    .next()
+                    .ok_or("option '--profile <profile>' argument missing")?
+            }
+            other => return Err(format!("unexpected argument '{other}'")),
+        }
+    }
+    if profile != "dev" && profile != "release" {
+        return Err(format!("--profile must be dev or release, got {profile:?}"));
+    }
+    if dist.is_relative() {
+        dist = root.join(dist);
+    }
+    Ok(Some(Options { dist, profile }))
+}
+
+fn run(command: &mut Command, description: &str) -> Result<(), String> {
+    let status = command
+        .status()
+        .map_err(|error| format!("could not start {description}: {error}"))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("{description} failed with {status}"))
+    }
+}
+
+fn build(options: &Options) -> Result<(), String> {
+    let root = rust_root();
+    let target_dir = root.join("target/wasm");
+    let cargo = env::var_os("CARGO").unwrap_or_else(|| OsStr::new("cargo").into());
+    run(
+        Command::new(cargo)
+            .current_dir(&root)
+            .env("CARGO_TARGET_DIR", &target_dir)
+            .args(["build", "--lib", "-p", CRATE, "--target", "wasm32-unknown-unknown"])
+            .args(["--profile", &options.profile]),
+        "cargo build",
+    )?;
+    let profile_dir = if options.profile == "dev" {
+        "debug"
+    } else {
+        "release"
+    };
+    let wasm = target_dir
+        .join("wasm32-unknown-unknown")
+        .join(profile_dir)
+        .join(format!("{ARTIFACT}.wasm"));
+    let output = options.dist.join(SUBDIRECTORY);
+    fs::create_dir_all(&output)
+        .map_err(|error| format!("cannot create {}: {error}", output.display()))?;
+    let bindgen = env::var_os("WASM_BINDGEN").unwrap_or_else(|| OsStr::new("wasm-bindgen").into());
+    run(
+        Command::new(bindgen)
+            .args(["--target", "web", "--no-typescript", "--out-dir"])
+            .arg(&output)
+            .arg(&wasm),
+        "wasm-bindgen",
+    )?;
+    let glue = output.join(format!("{ARTIFACT}.js"));
+    let mut source = fs::read_to_string(&glue)
+        .map_err(|error| format!("cannot read {}: {error}", glue.display()))?;
+    source.push_str("\n__wbg_init();\n");
+    fs::write(&glue, source).map_err(|error| format!("cannot write glue: {error}"))?;
+    fs::write(output.join("index.html"), INDEX_HTML)
+        .map_err(|error| format!("cannot write index.html: {error}"))?;
+    let wasm_size = fs::metadata(output.join(format!("{ARTIFACT}_bg.wasm")))
+        .map(|metadata| metadata.len())
+        .unwrap_or(0);
+    println!("dsh-gpui-web: wrote {} ({wasm_size} wasm bytes)", output.display());
+    Ok(())
+}
+
+fn main() -> ExitCode {
+    match parse_args() {
+        Ok(None) => {
+            print!("{HELP}");
+            ExitCode::SUCCESS
+        }
+        Ok(Some(options)) => match build(&options) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("dsh-gpui-web-build: {error}");
+                ExitCode::FAILURE
+            }
+        },
+        Err(error) => {
+            eprintln!("dsh-gpui-web-build: {error}\n\n{HELP}");
+            ExitCode::from(2)
+        }
+    }
+}

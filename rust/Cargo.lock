@@ -4920,6 +4920,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "dsh-gpui-web"
+version = "0.0.0"
+dependencies = [
+ "console_error_panic_hook",
+ "gpui",
+ "js-sys",
+ "log",
+ "wasm-bindgen",
+ "web-sys",
+]
+
+[[package]]
 name = "dsh-guard-repeat-tool-reminder"
 version = "0.0.0"
 dependencies = [
