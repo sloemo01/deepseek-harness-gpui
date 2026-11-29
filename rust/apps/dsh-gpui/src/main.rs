@@ -194,9 +194,10 @@ use dsh_client_ui_schedule::units::u148a::copy::ScheduleCopy;
 use dsh_client_ui_schedule::units::u148d::TaskManagerCopy;
 use dsh_client_ui_schedule::units::u149a::{StatusFilter, render_task_manager_list};
 use dsh_client_ui_session_panel::units::u126b::{
-    ENVIRONMENT_SECTION_ID, SessionPanelSectionEntry, SessionPanelState, SessionPanelVisibility,
+    ENVIRONMENT_SECTION_ID, ProjectContextMenuOpen, SessionPanelCopy, SessionPanelSectionEntry,
+    SessionPanelState, SessionPanelVisibility, WorkingDirectoryProjection,
     copy_for_locale as session_panel_copy, presentation_of as session_panel_presentation_of,
-    project_row as session_panel_project_row, session_panel, session_panel_toggle,
+    project_row as session_panel_project_row, resolve_project_path, session_panel, session_panel_toggle,
 };
 use dsh_client_ui_settings_account::units::u152b::{
     AccountUi, Balance as AccountBalanceUi, Command as AccountCommand,
@@ -803,58 +804,6 @@ fn native_session_markdown(snapshot: &BrowserTranscriptSnapshot) -> String {
         }
     }
     out
-}
-
-fn native_session_project_row(path: &str, cx: &App) -> AnyElement {
-    let p = cx.theme().palette;
-    let home = std::env::var("HOME").ok();
-    let shown =
-        dsh_client_ui_session_panel::units::u126b::abbreviate_home_path(path, home.as_deref());
-    let (directory, name) = dsh_client_ui_session_panel::units::u126b::path_parts_of(&shown);
-    div()
-        .id("session-panel-project")
-        .flex()
-        .items_center()
-        .gap(px(8.0))
-        .min_h(px(36.0))
-        .px(px(10.0))
-        .rounded(px(radius::SM))
-        .child(
-            icon("folder-close")
-                .size(16.0)
-                .color(p.alias_label_secondary),
-        )
-        .child(
-            div()
-                .flex()
-                .min_w_0()
-                .flex_1()
-                .items_baseline()
-                .gap(px(4.0))
-                .child(
-                    div()
-                        .text_color(p.alias_label_primary)
-                        .text_size(px(13.0))
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(name),
-                )
-                .child(
-                    div()
-                        .min_w_0()
-                        .overflow_hidden()
-                        .text_ellipsis()
-                        .whitespace_nowrap()
-                        .text_color(p.alias_label_tertiary)
-                        .text_size(px(12.0))
-                        .child(directory),
-                ),
-        )
-        .child(
-            icon("ellipsis-outline")
-                .size(16.0)
-                .color(p.alias_label_tertiary),
-        )
-        .into_any_element()
 }
 
 fn native_header_menu_row(
@@ -4744,6 +4693,7 @@ struct HarnessShell {
     runtime: Entity<ChatRuntime>,
     session_view: NativeSessionView,
     header_menu: Option<NativeHeaderMenu>,
+    project_menu: Option<(String, gpui::Point<gpui::Pixels>)>,
     session_panel_state: SessionPanelState,
     trajectory_table: Entity<TrajectoryTable>,
     pending_trajectory_inspect_call_id: Option<String>,
@@ -6370,6 +6320,7 @@ impl HarnessShell {
             runtime,
             session_view: NativeSessionView::Chat,
             header_menu: None,
+            project_menu: None,
             session_panel_state: SessionPanelState::default(),
             trajectory_table,
             pending_trajectory_inspect_call_id: None,
@@ -19270,6 +19221,125 @@ impl HarnessShell {
         }
     }
 
+    fn environment_project_row(
+        &mut self,
+        session_id: &api::SessionId,
+        copy: SessionPanelCopy,
+        locale: Locale,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let runtime = self.runtime.read(cx);
+        let current = runtime
+            .session
+            .as_ref()
+            .and_then(|session| session.projections.get("workingDirectory"));
+        let list = runtime.sessions.as_ref().map(|sessions| sessions.list_snapshot());
+        let created_in = list
+            .as_ref()
+            .and_then(|list| list.by_id.get(session_id))
+            .and_then(|row| row.cwd.as_deref());
+        let workspaces = runtime.workspaces.as_ref().map(|model| model.snapshot());
+        let workspace_path = workspaces
+            .as_ref()
+            .and_then(|snapshot| {
+                snapshot.items.iter().find(|item| {
+                    item.session_ids.iter().any(|id| id == session_id.as_str())
+                })
+            })
+            .map(|item| item.path.as_str());
+        let path = resolve_project_path(
+            current.as_ref().map_or(WorkingDirectoryProjection::Unknown, |value| {
+                WorkingDirectoryProjection::Known(value.as_str())
+            }),
+            created_in,
+            workspace_path,
+        )?
+        .to_owned();
+        let session = session_id.as_str().to_owned();
+        let trigger_session = session.clone();
+        let shell = cx.weak_entity();
+        let open_menu: ProjectContextMenuOpen = Rc::new(move |activation, _, app| {
+            let _ = shell.update(app, |this, cx| {
+                this.project_menu = Some((
+                    trigger_session.clone(),
+                    point(px(activation.client_x as f32), px(activation.client_y as f32)),
+                ));
+                cx.notify();
+            });
+        });
+        let trigger_session = session.clone();
+        let label = SharedString::from(copy.project_actions);
+        let button = icon_button("session-project-actions", "ellipsis-outline", 16.0, cx)
+            .tooltip(move |_, cx| cx.new(|_| Tooltip(label.clone())).into())
+            .on_click(cx.listener(move |this, event: &gpui::ClickEvent, window, cx| {
+                let position = event.mouse_position().unwrap_or_else(|| window.mouse_position());
+                this.project_menu = Some((trigger_session.clone(), position));
+                cx.notify();
+            }))
+            .into_any_element();
+        let row = session_panel_project_row(
+            &session,
+            &path,
+            std::env::var("HOME").ok().as_deref(),
+            copy.project_label,
+            Some(button),
+            open_menu,
+            cx,
+        );
+        let Some((_, position)) = self.project_menu.as_ref().filter(|(id, _)| id == &session) else {
+            return Some(row);
+        };
+        let reveal_path = path.clone();
+        let palette = cx.theme().palette;
+        let menu = div()
+            .id("session-project-menu")
+            .flex()
+            .flex_col()
+            .p(px(4.0))
+            .rounded(px(radius::MD))
+            .border(px(1.0))
+            .border_color(palette.alias_border_l2)
+            .bg(palette.alias_bg_layer_2)
+            .shadow_lg()
+            .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+                this.project_menu = None;
+                cx.notify();
+            }))
+            .child(native_header_menu_row(
+                "session-project-reveal",
+                "folder-open-outline",
+                open_in_app_message(locale, if cfg!(target_os = "macos") { "menu.finder" } else { "menu.reveal" }),
+                cx.listener(move |this, _, _, cx| {
+                    this.project_menu = None;
+                    let path = reveal_path.clone();
+                    let source = this.open_toast_source.clone();
+                    cx.spawn(async move |_, _| {
+                        source.report(open_target_path(&path, OpenTargetOperation::Reveal).await);
+                    })
+                    .detach();
+                    cx.notify();
+                }),
+                cx,
+            ))
+            .child(native_header_menu_row(
+                "session-project-copy",
+                "copy-outline",
+                open_in_app_message(locale, "menu.copyDirectoryPath"),
+                cx.listener(move |this, _, _, cx| {
+                    this.project_menu = None;
+                    cx.write_to_clipboard(ClipboardItem::new_string(path.clone()));
+                    cx.notify();
+                }),
+                cx,
+            ));
+        Some(
+            div()
+                .child(row)
+                .child(deferred(anchored().position(*position).snap_to_window_with_margin(px(12.0)).child(menu)))
+                .into_any_element(),
+        )
+    }
+
     fn conversation(
         &mut self,
         column: f32,
@@ -19451,6 +19521,7 @@ impl HarnessShell {
                     let session_key = toggle_session_key.clone();
                     let _ = entity.update(cx, |this, cx| {
                         this.session_panel_state.toggle(&session_key);
+                        this.project_menu = None;
                         cx.notify();
                     });
                 });
@@ -20417,22 +20488,19 @@ impl HarnessShell {
             )
         });
         let session_panel_overlay = (panel_open && session_present).then(|| {
-            let path = self
-                .session_open_path_cell
-                .borrow()
-                .clone()
-                .unwrap_or_else(|| session_key.clone());
             let entry = SessionPanelSectionEntry {
                 id: ENVIRONMENT_SECTION_ID.to_owned(),
                 label: panel_copy.section_environment.to_owned(),
                 order: 0,
             };
-            let row = native_session_project_row(&path, cx);
+            let row = compaction_session.as_ref().and_then(|session_id| {
+                self.environment_project_row(session_id, panel_copy, chat_locale, cx)
+            });
             let mut sections = vec![
                 dsh_client_ui_session_panel::units::u126b::SessionPanelSectionView {
                     entry,
                     actions: None,
-                    body: Some(row),
+                    body: row,
                 },
             ];
             if let Some(list) = self
