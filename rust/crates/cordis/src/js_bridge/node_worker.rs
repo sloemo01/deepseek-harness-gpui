@@ -3475,10 +3475,6 @@ function makeConnectionProjection() {
       }
       return { peer };
     },
-    requestRejection(request) {
-      const admission = this.admit(request);
-      return 'rejection' in admission ? admission.rejection : undefined;
-    },
     fetch: {
       register(route) {
         // Mirrors packages/client/connection/src/rpc-host.ts assertFetchRoute:
