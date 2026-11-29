@@ -7,7 +7,6 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime;
-use dsh_api_gateway::units::u001::host_events::RemoteEventBroker;
 use dsh_app_web::webhost::admission::AdmissionController;
 use dsh_app_web::webhost::{
     WebHostConfig, WebHostState, init_tracing, load_web_assets, serve_until,
@@ -310,7 +309,7 @@ async fn run(options: LauncherOptions) -> Result<(), String> {
         .ok_or_else(|| "authentication runtime did not produce a launch token".to_owned())?;
     let tls_enabled = config.tls.is_some();
     let admission = AdmissionController::from_runtime(&config, authentication);
-    let (dispatcher, _backend) = dsh_app_web::backend::compose_dispatcher_for_host(
+    let composed = dsh_app_web::backend::compose_dispatcher_for_host(
         &config.bind.ip().to_string(),
         config
             .trusted_hosts
@@ -319,8 +318,8 @@ async fn run(options: LauncherOptions) -> Result<(), String> {
     )
     .await?;
     let gateway = Arc::new(TypertGatewayRuntime::new(
-        dispatcher,
-        RemoteEventBroker::new(None),
+        composed.dispatcher,
+        composed.events.clone(),
     ));
     let state = WebHostState::with_admission(config, Some(gateway), Some(admission))
         .map_err(|error| error.to_string())?;

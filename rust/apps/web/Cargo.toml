@@ -32,6 +32,8 @@ dsh-core-agent-loop = { path = "../../crates/core/agent-loop" }
 dsh-api-workspace-controller = { path = "../../crates/api/workspace-controller" }
 dsh-api-terminal-controller = { path = "../../crates/api/terminal-controller" }
 dsh-api-settings-controller = { path = "../../crates/api/settings-controller" }
+dsh-api-remotes = { path = "../../crates/api/remotes" }
+dsh-host-plugin-inventory = { path = "../../crates/host/plugin-inventory" }
 dsh-credentials-credentials = { path = "../../crates/credentials/credentials" }
 dsh-credentials-credentials-local = { path = "../../crates/credentials/credentials-local" }
 dsh-session-session-projection = { path = "../../crates/session/session-projection" }

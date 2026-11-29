@@ -24,6 +24,9 @@ use dsh_api_gateway::units::u001::types::{
     InvocationDescriptor, InvocationParameterDescriptor, InvocationParameterSource,
     InvocationReceiver, RemoteMethodMode, TypertCodec, UplinkDescriptor,
 };
+use dsh_api_remotes::units::u010b::events::{
+    EmitEventError, EmitListener, EventListenerDisposer, HostEventRegistry, WaterfallListener,
+};
 use dsh_api_session_controller::units::u002::catalog::{
     LlmModelListEntry, LlmRegistryFacade, LlmResolvedModel, LlmResolvedReasoning,
     build_model_catalog,
@@ -118,7 +121,11 @@ fn failure(code: &str, message: impl Into<String>) -> RemoteFailure {
     RemoteFailure::with_details(code, message.into(), serde_json::Map::new())
 }
 
-fn failure_with_details(code: &str, message: impl Into<String>, details: Value) -> RemoteFailure {
+pub(crate) fn failure_with_details(
+    code: &str,
+    message: impl Into<String>,
+    details: Value,
+) -> RemoteFailure {
     let details = match details {
         Value::Object(details) => details,
         _ => serde_json::Map::new(),
@@ -126,11 +133,11 @@ fn failure_with_details(code: &str, message: impl Into<String>, details: Value) 
     RemoteFailure::with_details(code, message.into(), details)
 }
 
-fn bad_request(message: impl Into<String>) -> RemoteFailure {
+pub(crate) fn bad_request(message: impl Into<String>) -> RemoteFailure {
     failure("gateway/bad-request", message)
 }
 
-fn internal(message: impl Into<String>) -> RemoteFailure {
+pub(crate) fn internal(message: impl Into<String>) -> RemoteFailure {
     failure("gateway/internal", message)
 }
 
@@ -1437,6 +1444,91 @@ impl ComposedDirectoryPicker {
 
 /// Explicit backend-composition choices that the oracle exposes as Workspace
 /// controller and directory-picker configuration.
+/// Native host event plane backing the production api-remotes forwarded-event
+/// source. This is the browser backend's Cordis-plane analog: listeners attach
+/// synchronously at registration, disposers remove exactly their own
+/// registration, and emitters invoke listeners in registration order with the
+/// first listener failure propagating to the emitter.
+#[derive(Default)]
+pub struct WebHostEventBus {
+    state: Arc<SyncMutex<WebHostEventBusState>>,
+}
+
+impl std::fmt::Debug for WebHostEventBus {
+    fn fmt(&self, output: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        output
+            .debug_struct("WebHostEventBus")
+            .finish_non_exhaustive()
+    }
+}
+
+#[derive(Default)]
+struct WebHostEventBusState {
+    next_id: u64,
+    emit: Vec<(u64, &'static str, EmitListener)>,
+    waterfall: Vec<(u64, &'static str, Arc<dyn WaterfallListener>)>,
+}
+
+impl WebHostEventBus {
+    /// Invoke every emit listener for `event` in registration order. A listener
+    /// failure propagates to the caller exactly as a Cordis listener throw
+    /// propagates through `ctx.emit`; later listeners still run in the oracle
+    /// only when the emitter catches, so the failure is the caller's to handle.
+    pub fn emit(&self, event: &'static str, args: Vec<Value>) -> Result<(), EmitEventError> {
+        let listeners = {
+            let state = self.state.lock().expect("host event bus poisoned");
+            state
+                .emit
+                .iter()
+                .filter(|(_, candidate, _)| *candidate == event)
+                .map(|(_, _, listener)| listener.clone())
+                .collect::<Vec<_>>()
+        };
+        for listener in listeners {
+            listener(args.clone())?;
+        }
+        Ok(())
+    }
+}
+
+impl HostEventRegistry for WebHostEventBus {
+    fn on_emit(&self, event: &'static str, listener: EmitListener) -> EventListenerDisposer {
+        let id = {
+            let mut state = self.state.lock().expect("host event bus poisoned");
+            state.next_id += 1;
+            let id = state.next_id;
+            state.emit.push((id, event, listener));
+            id
+        };
+        let bus_state = self.state.clone();
+        EventListenerDisposer::new(move || {
+            if let Ok(mut state) = bus_state.lock() {
+                state.emit.retain(|(candidate, _, _)| *candidate != id);
+            }
+        })
+    }
+
+    fn on_waterfall(
+        &self,
+        event: &'static str,
+        listener: Arc<dyn WaterfallListener>,
+    ) -> EventListenerDisposer {
+        let id = {
+            let mut state = self.state.lock().expect("host event bus poisoned");
+            state.next_id += 1;
+            let id = state.next_id;
+            state.waterfall.push((id, event, listener));
+            id
+        };
+        let bus_state = self.state.clone();
+        EventListenerDisposer::new(move || {
+            if let Ok(mut state) = bus_state.lock() {
+                state.waterfall.retain(|(candidate, _, _)| *candidate != id);
+            }
+        })
+    }
+}
+
 pub struct BrowserBackendOptions {
     pub documents_directory: Option<String>,
     pub documents_lookup_timeout: Duration,
@@ -1885,6 +1977,7 @@ pub struct BrowserBackend {
     credentials: CredentialsBackend,
     home: String,
     cwd: String,
+    host_event_bus: SyncMutex<Option<Arc<WebHostEventBus>>>,
     _builtin_tool_registrations: Vec<ToolRegistration>,
     _legacy_runtime: Option<LegacyToolingRuntime>,
     _title_plane: crate::title_plane::TitlePlane,
@@ -2173,6 +2266,7 @@ impl BrowserBackend {
             credentials,
             home,
             cwd,
+            host_event_bus: SyncMutex::new(None),
             _builtin_tool_registrations: vec![bash_registration],
             _legacy_runtime: legacy_runtime,
             _title_plane: title_plane,
@@ -2193,6 +2287,30 @@ impl BrowserBackend {
     /// Forward committed settings revisions through the Host's Remote event owner.
     pub fn install_settings_event_broker(&self, broker: RemoteEventBroker) {
         self.settings.set_event_broker(broker);
+    }
+
+    /// Install the production host event bus carrying this application's
+    /// forwarded-event allowlist. Backend producers raise host events here;
+    /// the registered api-remotes source forwards them onto `$events`.
+    pub fn install_host_event_bus(&self, bus: Arc<WebHostEventBus>) {
+        *self.host_event_bus.lock().expect("poisoned") = Some(bus);
+    }
+
+    /// Deployment home directory advertised in the `$events` ready frame.
+    pub fn home(&self) -> &str {
+        &self.home
+    }
+
+    /// Raise one ordinary host event on the installed bus, exactly as a Cordis
+    /// `ctx.emit` reaches the api-remotes forwarding listener. Absent a bus —
+    /// non-production compositions — the emit is a no-op just as an
+    /// unlistened Cordis event is.
+    pub fn emit_host_event(&self, event: &'static str, args: Vec<Value>) -> Result<(), String> {
+        let bus = self.host_event_bus.lock().expect("poisoned").clone();
+        let Some(bus) = bus else {
+            return Ok(());
+        };
+        bus.emit(event, args).map_err(|error| error.message)
     }
 
     fn command_serving(&self) -> Option<Arc<SessionCommandServing>> {
@@ -3925,15 +4043,31 @@ impl LlmRegistryFacade for RuntimeLlmRegistryFacade {
 
 pub async fn compose_dispatcher() -> Result<(TypertGatewayDispatcher, Arc<BrowserBackend>), String>
 {
-    compose_dispatcher_for_host("127.0.0.1", false).await
+    let composed = compose_dispatcher_for_host("127.0.0.1", false).await?;
+    // The registration is process-lifetime state in production; this dev/test
+    // helper leaks the same composition rather than dangling the source task.
+    std::mem::forget(composed.registration);
+    Ok((composed.dispatcher, composed.backend))
 }
 
 /// Compose the product backend with the same boot-stable directory-picker
 /// decision the oracle's adaptive plugin makes.
+/// Production browser-host composition: dispatcher, backend, and the Remote
+/// event broker carrying the registered forwarded-event source.
+pub struct ComposedHost {
+    pub dispatcher: TypertGatewayDispatcher,
+    pub backend: Arc<BrowserBackend>,
+    pub events: RemoteEventBroker,
+    /// Keeps the forwarded-event source registration and its consume task
+    /// owned for the host lifetime; disposal happens only at process exit.
+    #[allow(dead_code)]
+    registration: dsh_api_gateway::units::u001::host_events::RemoteEventSourceRegistration,
+}
+
 pub async fn compose_dispatcher_for_host(
     bind_host: &str,
     allows_remote_authorities: bool,
-) -> Result<(TypertGatewayDispatcher, Arc<BrowserBackend>), String> {
+) -> Result<ComposedHost, String> {
     let environment = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
     let facts = sample_host_facts(
         bind_host,
@@ -3949,7 +4083,28 @@ pub async fn compose_dispatcher_for_host(
         },
     )
     .await?;
-    Ok((compose_dispatcher_with_backend(backend.clone()), backend))
+    let events = RemoteEventBroker::new(None);
+    // The production forwarded-Remote-event composition of
+    // `packages/api/remotes`: the allowlisted host events of this application
+    // forward through one registered source so `$events` streams open and
+    // owner waterfalls can be answered. Host-owned notifications that carry no
+    // waterfall (settings revisions) publish through the broker directly.
+    let bus = Arc::new(WebHostEventBus::default());
+    let registration = dsh_api_remotes::units::u010b::host::register_forwarded_events(
+        &events,
+        bus.clone(),
+        backend.home().to_owned(),
+    )
+    .map_err(|failure| format!("{}: {}", failure.code, failure.message))?;
+    backend.install_settings_event_broker(events.clone());
+    backend.install_host_event_bus(bus);
+    let dispatcher = compose_dispatcher_with_backend(backend.clone());
+    Ok(ComposedHost {
+        dispatcher,
+        backend,
+        events,
+        registration,
+    })
 }
 
 pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGatewayDispatcher {
@@ -4155,6 +4310,41 @@ pub fn compose_dispatcher_with_backend_and_llm(
             })
         },
     );
+    register_unary(
+        &mut dispatcher,
+        "workspaceFiles",
+        "list",
+        vec!["workspaceFileScope", "path"],
+        {
+            Arc::new(move |args, _invocation| {
+                Box::pin(async move {
+                    let scope = decode(&args, 0, "workspaceFiles/list workspaceFileScope")?;
+                    let path = decode(&args, 1, "workspaceFiles/list path")?;
+                    crate::workspace_files::workspace_files_list(scope, path).await
+                })
+            })
+        },
+    );
+    register_unary_cancellable(
+        &mut dispatcher,
+        "workspaceFiles",
+        "search",
+        vec!["workspaceFileScope", "request"],
+        {
+            Arc::new(move |args, _invocation| {
+                Box::pin(async move {
+                    let scope = decode(&args, 0, "workspaceFiles/search workspaceFileScope")?;
+                    let request = decode(&args, 1, "workspaceFiles/search request")?;
+                    crate::workspace_files::workspace_files_search(scope, request).await
+                })
+            })
+        },
+    );
+    register_unary(&mut dispatcher, "pluginInventory", "list", vec![], {
+        Arc::new(move |_args, _invocation| {
+            Box::pin(async move { Ok(crate::workspace_files::plugin_inventory_snapshot()) })
+        })
+    });
     register_stream(&mut dispatcher, "workspace", "follow", vec![], {
         let backend = backend.clone();
         Arc::new(move |_args, _invocation| {
