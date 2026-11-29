@@ -286,22 +286,24 @@ fn render_limits_section(
     cx: &mut App,
 ) -> Div {
     let p = cx.theme().palette;
-    let mut grid = div().grid().grid_cols(2).gap(px(16.0));
+    let mut grid = div().flex().flex_wrap().gap(px(16.0));
     for (field, state) in [
         (LimitField::MaxDepth, &limits.max_depth),
         (LimitField::MaxActiveSubagents, &limits.max_active_subagents),
     ] {
-        grid = grid.child(div().min_w_0().child(render_limit_field(
-            field,
-            state,
-            limits,
-            shell_saving,
-            locale,
-            input,
-            dispatch,
-            window,
-            cx,
-        )));
+        grid = grid.child(div().flex_1().flex_basis(px(220.0)).min_w_0().child(
+            render_limit_field(
+                field,
+                state,
+                limits,
+                shell_saving,
+                locale,
+                input,
+                dispatch,
+                window,
+                cx,
+            ),
+        ));
     }
     div()
         .min_w_0()
@@ -359,7 +361,7 @@ fn render_model_row(
     cx: &mut App,
 ) -> AnyElement {
     let p = cx.theme().palette;
-    let row_disabled = disabled || !candidate.available;
+    let row_disabled = disabled;
     let mut row = div()
         .flex()
         .items_center()
