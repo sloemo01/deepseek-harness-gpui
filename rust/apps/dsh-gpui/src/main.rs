@@ -23735,4 +23735,94 @@ mod transcript_turn_process_tests {
             ]
         ));
     }
+
+    #[test]
+    fn completed_disclosure_toggle_keys_round_trip_through_the_render_path() {
+        // The render path scales the TurnStatus row seq to `process_seq * 1024 - 1`
+        // and the click handler writes `{session}:turn:{scaled}`; this exercises the
+        // exact composition so the key written by the toggle is the key the
+        // projection reads — the V48/V49 "Ran commands never expands" regression class.
+        let entries = [
+            ("turn/start", 2, json!({"turn": 1})),
+            (
+                "tool/call",
+                5,
+                json!({"turn": 1, "callId": "bash-1", "name": "bash", "arguments": {}}),
+            ),
+            (
+                "tool/result",
+                6,
+                json!({"turn": 1, "message": {"role": "tool", "toolCallId": "bash-1", "content": []}}),
+            ),
+            (
+                "turn/end",
+                9,
+                json!({"turn": 1, "reason": {"kind": "completed"}}),
+            ),
+        ];
+        let entries: Vec<api::SessionEventLikeEntry> = entries
+            .iter()
+            .map(|(event_type, seq, data)| {
+                api::SessionEventLikeEntry::Event(api::SessionWireEvent {
+                    event_type: event_type.to_string(),
+                    seq: *seq,
+                    time: 1_000 + *seq,
+                    data: data.clone(),
+                    ignorable: None,
+                    source_event_seqs: None,
+                    surface_op: None,
+                })
+            })
+            .collect();
+        let turns = completed_turn_evidence(&entries);
+        assert_eq!(turns.len(), 1);
+        assert_eq!(turns[0].process_seq, Some(5));
+
+        // Mirror the render path: build the status row, scale its seq in place.
+        let mut terminal_rows = completed_turn_rows(&turns, &[], Locale::En);
+        for row in &mut terminal_rows {
+            if let Row::TurnStatus { seq, .. } = row {
+                *seq = seq.saturating_mul(1024).saturating_sub(1);
+            }
+        }
+        let Row::TurnStatus { seq: control, .. } = terminal_rows[0] else {
+            panic!("terminal row");
+        };
+
+        let bash_row = Row::Tool {
+            seq: 5 * 1024,
+            call_id: "bash-1".into(),
+            name: "bash".into(),
+            phase: "result".into(),
+            depth: 0,
+            args_raw: "{}".into(),
+            result_text: String::new(),
+            result_content: Vec::new(),
+            is_error: false,
+            metadata: None,
+        };
+
+        // Closed: the bash row hides behind the collapsed Completed disclosure.
+        let mut open = VecDeque::new();
+        let session = "session";
+        let hidden =
+            completed_process_rows(vec![bash_row.clone()], &turns, session, &open, Locale::En);
+        assert!(hidden.is_empty());
+
+        // The exact key the Process-row click handler writes for this TurnStatus.
+        open.push_back(format!("{session}:turn:{control}"));
+        let grouped =
+            completed_process_rows(vec![bash_row.clone()], &turns, session, &open, Locale::En);
+        let [Row::Process { seq: group, .. }] = &grouped[..] else {
+            panic!("expected one grouped process row, got {grouped:?}");
+        };
+
+        // The exact key the click handler writes for the "Ran commands" group row.
+        open.push_back(format!("{session}:group:{group}"));
+        let expanded = completed_process_rows(vec![bash_row], &turns, session, &open, Locale::En);
+        assert!(
+            matches!(&expanded[..], [Row::Process { .. }, Row::Tool { name, .. }] if name == "bash"),
+            "expanded disclosure must render the bash row, got {expanded:?}"
+        );
+    }
 }
