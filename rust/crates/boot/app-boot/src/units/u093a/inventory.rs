@@ -40,19 +40,7 @@ pub const EXPLICIT_LEGACY_ADMISSIONS: &[LegacyAdmission] = &[
         reason: "first-party product compatibility admission pending native factory implementation",
     },
     LegacyAdmission {
-        name: "@deepseek-ai/dsh-api-gateway",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
         name: "@deepseek-ai/dsh-api-job-controller",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
-        name: "@deepseek-ai/dsh-api-remote-access",
-        reason: "first-party product compatibility admission pending native factory implementation",
-    },
-    LegacyAdmission {
-        name: "@deepseek-ai/dsh-api-remotes",
         reason: "first-party product compatibility admission pending native factory implementation",
     },
     LegacyAdmission {

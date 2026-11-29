@@ -11,7 +11,10 @@ use std::pin::Pin;
 use std::sync::{Arc, RwLock, Weak};
 
 use crate::access::CallResourceReader;
-use crate::admission::{PeerScope, RemoteAccessPolicy, assert_peer_live, authorize_call};
+use crate::admission::{
+    AccessDecision, AccessRequest, PeerScope, Principal, RemoteAccessPolicy, assert_peer_live,
+    authorize_call,
+};
 use crate::config::GatewayConfig;
 use crate::error::{GatewayErrorCode, RemoteError};
 use crate::json::to_js_json;
@@ -77,6 +80,84 @@ struct Inner {
     config: GatewayConfig,
     policy: Arc<dyn RemoteAccessPolicy>,
     methods: MethodTable,
+    events: crate::units::u001::host_events::RemoteEventBroker,
+}
+
+struct PolicyRemoteAccess {
+    policy: Arc<dyn RemoteAccessPolicy>,
+}
+
+impl PolicyRemoteAccess {
+    fn new(policy: Arc<dyn RemoteAccessPolicy>) -> Self {
+        Self { policy }
+    }
+}
+
+impl std::fmt::Debug for PolicyRemoteAccess {
+    fn fmt(&self, output: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        output
+            .debug_struct("PolicyRemoteAccess")
+            .finish_non_exhaustive()
+    }
+}
+
+fn u001_principal(principal: &crate::units::u001::types::Principal) -> Principal {
+    match principal.kind {
+        crate::units::u001::types::PrincipalKind::Owner => Principal::Owner,
+        kind => {
+            let mut fields = Map::new();
+            if let Some(id) = &principal.id {
+                fields.insert("id".into(), Value::String(id.clone()));
+            }
+            Principal::Other {
+                kind: match kind {
+                    crate::units::u001::types::PrincipalKind::Guest => "guest",
+                    crate::units::u001::types::PrincipalKind::Agent => "agent",
+                    crate::units::u001::types::PrincipalKind::Owner => unreachable!(),
+                }
+                .into(),
+                fields,
+            }
+        }
+    }
+}
+
+impl crate::units::u001::gateway::RemoteAccessService for PolicyRemoteAccess {
+    fn decide(
+        &self,
+        principal: &crate::units::u001::types::Principal,
+        action: &str,
+        resources: &[crate::units::u001::types::RemoteAccessResource],
+        args: Option<&crate::units::u001::types::JsonObject>,
+    ) -> crate::units::u001::gateway::RemoteAccessDecision {
+        let mut converted = Vec::with_capacity(resources.len());
+        for resource in resources {
+            if resource.kind == "global" && resource.id.is_none() {
+                converted.push(crate::access::RemoteAccessResource::Global);
+            } else if let Some(id) = resource.id.clone() {
+                converted.push(crate::access::RemoteAccessResource::Kind {
+                    kind: resource.kind.clone(),
+                    id,
+                });
+            } else {
+                return crate::units::u001::gateway::RemoteAccessDecision::Deny {
+                    reason: "resource-invalid".into(),
+                };
+            }
+        }
+        let principal = u001_principal(principal);
+        match self.policy.decide(&AccessRequest {
+            principal: &principal,
+            action,
+            resources: &converted,
+            args,
+        }) {
+            AccessDecision::Allow => crate::units::u001::gateway::RemoteAccessDecision::Allow,
+            AccessDecision::Deny { reason } => {
+                crate::units::u001::gateway::RemoteAccessDecision::Deny { reason }
+            }
+        }
+    }
 }
 
 /// The Remote Gateway Host carriers dispatch into.
@@ -110,15 +191,40 @@ impl Drop for MethodRegistration {
 
 impl TypertGateway {
     pub fn new(config: GatewayConfig, policy: Arc<dyn RemoteAccessPolicy>) -> Self {
+        let events_access: Arc<dyn crate::units::u001::gateway::RemoteAccessService> =
+            Arc::new(PolicyRemoteAccess::new(policy.clone()));
         Self(Arc::new(Inner {
             config,
             policy,
             methods: RwLock::default(),
+            events: crate::units::u001::host_events::RemoteEventBroker::new(Some(events_access)),
         }))
     }
 
     pub fn config(&self) -> &GatewayConfig {
         &self.0.config
+    }
+
+    /// Register the sole application-selected forwarded-event source.
+    pub fn register_remote_events(
+        &self,
+        source: crate::units::u001::host_events::TypertRemoteEventSource,
+        host: crate::units::u001::protocol::RemoteEventHostInfo,
+    ) -> Result<
+        crate::units::u001::host_events::RemoteEventSourceRegistration,
+        crate::units::u001::error::RemoteFailure,
+    > {
+        self.0.events.register_remote_events(source, host)
+    }
+
+    /// Whether an owner Client stream is live for scoped event answers.
+    pub fn has_live_client(&self) -> bool {
+        self.0.events.has_live_client()
+    }
+
+    /// Detached metadata for unsettled forwarded events.
+    pub fn pending_remote_events(&self) -> Vec<crate::units::u001::types::PendingRemoteEventInfo> {
+        self.0.events.pending_remote_events()
     }
 
     /// Register `<namespace>/<method>`; a second live registration is ambiguous.

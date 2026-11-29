@@ -29,9 +29,6 @@ use serde_json::Value;
 use std::sync::Arc;
 
 /// Required Host service named by the oracle's `inject = ['typertGateway']`.
-/// Native composition currently expresses this as constructor injection of
-/// [`ForwardedEventGateway`] because the shared Cordis service plane is owned
-/// by another migration lane.
 pub const HOST_INJECT: &[&str] = &["typertGateway"];
 
 /// Gateway capability consumed by the Host plugin.
@@ -65,6 +62,16 @@ impl ForwardedEventGateway for TypertGatewayRuntime {
         host: RemoteEventHostInfo,
     ) -> Result<RemoteEventSourceRegistration, RemoteFailure> {
         self.events.register_remote_events(source, host)
+    }
+}
+
+impl ForwardedEventGateway for dsh_api_gateway::TypertGateway {
+    fn register_remote_events(
+        &self,
+        source: TypertRemoteEventSource,
+        host: RemoteEventHostInfo,
+    ) -> Result<RemoteEventSourceRegistration, RemoteFailure> {
+        dsh_api_gateway::TypertGateway::register_remote_events(self, source, host)
     }
 }
 
@@ -261,9 +268,9 @@ pub fn host_home() -> String {
 /// Native Host plugin body for `packages/api/remotes/src/index.ts`.
 ///
 /// The event registry is constructed inside this activation because Cordis
-/// listener registration is an activation effect. Only the Gateway remains
-/// constructor-injected until its owning lane publishes the `typertGateway`
-/// service at the composition root.
+/// listener registration is an activation effect. Composition injects the
+/// published `typertGateway` service as the narrow [`ForwardedEventGateway`]
+/// capability this plugin consumes.
 pub struct ApiRemotesPlugin {
     gateway: Arc<dyn ForwardedEventGateway>,
     home: String,

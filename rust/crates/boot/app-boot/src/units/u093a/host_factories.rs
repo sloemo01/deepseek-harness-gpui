@@ -4,9 +4,22 @@
 //! service types to Loader factories and Cordis service keys. Incomplete Host
 //! backends deliberately have no factory here, so their rows cannot silently
 //! pretend to be native.
+//!
+//! Service memory follows the oracle's fiber ownership: Cordis `provide`
+//! effects own removal of `remoteAccess` and `typertGateway`; the Gateway is
+//! cloneable shared state, while each Remote method registration is owned by
+//! its contributor and withdraws the endpoint when dropped. `api-remotes`
+//! borrows the Gateway only for its activation and disposes the single
+//! forwarded-event source through its own effect.
 
 use std::sync::Arc;
 
+use dsh_api_gateway::admission::{
+    AccessDecision, AccessRequest, Principal as GatewayPrincipal, RemoteAccessPolicy,
+};
+use dsh_api_gateway::{GatewayConfig, TypertGateway};
+use dsh_api_remote_access::units::u009a as remote_access;
+use dsh_api_remotes::units::u010b::host::ApiRemotesPlugin;
 use dsh_cordis::{Context, Plugin};
 use dsh_host_directory_picker::units::u011a::{
     DirectoryPicker, DirectoryPickerCapability, DirectoryPickerError, DirectoryPickerErrorCode,
@@ -22,6 +35,138 @@ use dsh_prelude::{
 use dsh_telemetry_otel::units::u040c as otel;
 use dsh_vendor_loader::units::u101b::{NativeFactory, Registry};
 use tokio_util::sync::CancellationToken;
+
+struct RemoteAccessPlugin;
+
+#[async_trait]
+impl Plugin for RemoteAccessPlugin {
+    fn name(&self) -> &'static str {
+        "api-remote-access"
+    }
+
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        let service = remote_access::RemoteAccessService::new();
+        ctx.provide("remoteAccess", service.clone())?;
+        ctx.effect(move || async move {
+            service.dispose();
+        })?;
+        Ok(())
+    }
+}
+
+struct RemoteAccessFactory;
+
+impl NativeFactory for RemoteAccessFactory {
+    fn required_services(&self) -> &[String] {
+        &[]
+    }
+
+    fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
+        Ok(Arc::new(RemoteAccessPlugin))
+    }
+}
+
+struct GatewayAccessPolicy(Arc<remote_access::RemoteAccessService>);
+
+impl RemoteAccessPolicy for GatewayAccessPolicy {
+    fn decide(&self, request: &AccessRequest<'_>) -> AccessDecision {
+        let principal = match request.principal {
+            GatewayPrincipal::Owner => remote_access::Principal::owner(),
+            GatewayPrincipal::Other { kind, fields } => remote_access::Principal {
+                kind: kind.clone(),
+                data: fields.clone(),
+            },
+        };
+        let resources = request
+            .resources
+            .iter()
+            .map(|resource| match resource {
+                dsh_api_gateway::access::RemoteAccessResource::Global => {
+                    remote_access::RemoteAccessResource::global()
+                }
+                dsh_api_gateway::access::RemoteAccessResource::Kind { kind, id } => {
+                    remote_access::RemoteAccessResource::typed(kind.clone(), id.clone())
+                }
+            })
+            .collect::<Vec<_>>();
+        match self.0.decide(remote_access::RemoteAccessRequest {
+            principal: &principal,
+            action: request.action,
+            resources: &resources,
+            args: request.args,
+        }) {
+            remote_access::RemoteAccessDecision::Allow => AccessDecision::Allow,
+            remote_access::RemoteAccessDecision::Deny { reason } => AccessDecision::Deny { reason },
+        }
+    }
+}
+
+struct TypertGatewayPlugin {
+    config: GatewayConfig,
+}
+
+#[async_trait]
+impl Plugin for TypertGatewayPlugin {
+    fn name(&self) -> &'static str {
+        "api-gateway"
+    }
+
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        if !ctx.has("typert") {
+            return Err(anyhow!("api-gateway requires the typert service"));
+        }
+        let access = ctx
+            .get::<remote_access::RemoteAccessService>("remoteAccess")
+            .ok_or_else(|| anyhow!("api-gateway requires the remoteAccess service"))?;
+        let policy = Arc::new(GatewayAccessPolicy(access));
+        ctx.provide(
+            "typertGateway",
+            Arc::new(TypertGateway::new(self.config.clone(), policy)),
+        )?;
+        Ok(())
+    }
+}
+
+struct TypertGatewayFactory([String; 2]);
+
+impl NativeFactory for TypertGatewayFactory {
+    fn required_services(&self) -> &[String] {
+        &self.0
+    }
+
+    fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+        let config = GatewayConfig::resolve(Some(&config)).map_err(|error| anyhow!("{error}"))?;
+        Ok(Arc::new(TypertGatewayPlugin { config }))
+    }
+}
+
+struct ApiRemotesFactoryPlugin;
+
+#[async_trait]
+impl Plugin for ApiRemotesFactoryPlugin {
+    fn name(&self) -> &'static str {
+        "api-remotes"
+    }
+
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        let gateway = ctx
+            .get::<TypertGateway>("typertGateway")
+            .ok_or_else(|| anyhow!("api-remotes requires the typertGateway service"))?;
+        ApiRemotesPlugin::new(gateway).apply(ctx).await
+    }
+}
+
+struct ApiRemotesFactory([String; 1]);
+
+impl NativeFactory for ApiRemotesFactory {
+    fn required_services(&self) -> &[String] {
+        &self.0
+    }
+
+    fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
+        Ok(Arc::new(ApiRemotesFactoryPlugin))
+    }
+}
 
 struct OTelPlugin;
 
@@ -404,6 +549,21 @@ impl NativeFactory for BrowseDirectoryPickerFactory {
 
 /// Install product Host factories whose backends expose complete public service behavior.
 pub fn register_host_factories(registry: &mut Registry) {
+    registry.register_default(
+        "@deepseek-ai/dsh-api-remote-access",
+        Arc::new(RemoteAccessFactory),
+    );
+    registry.register_default(
+        "@deepseek-ai/dsh-api-gateway",
+        Arc::new(TypertGatewayFactory([
+            "typert".into(),
+            "remoteAccess".into(),
+        ])),
+    );
+    registry.register_default(
+        "@deepseek-ai/dsh-api-remotes",
+        Arc::new(ApiRemotesFactory(["typertGateway".into()])),
+    );
     registry.register_default("@deepseek-ai/dsh-otel", Arc::new(OTelFactory));
     registry.register_default(
         "@deepseek-ai/dsh-host-product-telemetry-otel",
@@ -424,7 +584,7 @@ mod tests {
     use super::*;
     use dsh_cordis::js_bridge::{DisabledJsBridge, EvalScope};
     use dsh_prelude::serde_json::json;
-    use dsh_vendor_loader::units::u101b::activate;
+    use dsh_vendor_loader::units::u101b::{activate, activate_with};
 
     async fn activate_rows(rows: Vec<Value>) -> dsh_vendor_loader::units::u101b::Booted {
         let mut registry = Registry::default();
@@ -438,6 +598,151 @@ mod tests {
         )
         .await
         .unwrap()
+    }
+
+    struct TypertProvider;
+
+    #[async_trait]
+    impl Plugin for TypertProvider {
+        fn name(&self) -> &'static str {
+            "typert-test-provider"
+        }
+
+        async fn apply(&self, ctx: &Context) -> Result<()> {
+            ctx.provide("typert", Arc::new(()))?;
+            Ok(())
+        }
+    }
+
+    struct EchoMethod;
+
+    #[async_trait]
+    impl dsh_api_gateway::RemoteMethod for EchoMethod {
+        async fn invoke(
+            &self,
+            request: dsh_api_gateway::InvokeRemoteRequest,
+        ) -> std::result::Result<dsh_api_gateway::RemoteReply, dsh_api_gateway::RemoteError>
+        {
+            Ok(dsh_api_gateway::RemoteReply::Value(Some(Value::Object(
+                request.args,
+            ))))
+        }
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn typert_gateway_and_api_remotes_activate_and_invoke_natively() {
+        use dsh_cordis::{EventPlane, EventPlaneProvider};
+
+        let mut registry = Registry::default();
+        register_host_factories(&mut registry);
+        let plane = Arc::new(EventPlane::new());
+        let event_provider = EventPlaneProvider::new(plane.clone());
+        let typert = TypertProvider;
+        let providers: Vec<&dyn Plugin> = vec![&event_provider, &typert];
+        let boot = activate_with(
+            vec![
+                json!({"id":"api-remote-access","name":"@deepseek-ai/dsh-api-remote-access"}),
+                json!({"id":"api-gateway","name":"@deepseek-ai/dsh-api-gateway"}),
+                json!({"id":"api-remotes","name":"@deepseek-ai/dsh-api-remotes"}),
+            ],
+            &registry,
+            Arc::new(DisabledJsBridge::default()),
+            EvalScope::default(),
+            &[],
+            &providers,
+        )
+        .await
+        .unwrap();
+        assert_eq!(boot.warnings, Vec::new());
+        assert!(boot.active.iter().any(|row| row == "api-remote-access"));
+        assert!(boot.active.iter().any(|row| row == "api-gateway"));
+        assert!(boot.active.iter().any(|row| row == "api-remotes"));
+
+        let gateway = boot
+            .runtime
+            .get::<TypertGateway>("typertGateway")
+            .expect("typertGateway service");
+        let registration = gateway.register("test/echo", Arc::new(EchoMethod)).unwrap();
+        let reply = gateway
+            .invoke(dsh_api_gateway::InvokeRemoteRequest {
+                namespace: "test".into(),
+                method: "echo".into(),
+                args: json!({"value": 7}).as_object().unwrap().clone(),
+                peer: dsh_api_gateway::PeerScope::owner(dsh_api_gateway::Interactions::Answer),
+                signal: dsh_api_gateway::AbortSignal::new(),
+                uplink: None,
+                uplink_window: None,
+            })
+            .await
+            .unwrap();
+        let dsh_api_gateway::RemoteReply::Value(Some(value)) = reply else {
+            panic!("echo method must return a unary value");
+        };
+        assert_eq!(value, json!({"value": 7}));
+
+        let guest = dsh_api_gateway::PeerScope::new(
+            dsh_api_gateway::PeerId::mint(),
+            dsh_api_gateway::Principal::Other {
+                kind: "guest".into(),
+                fields: Default::default(),
+            },
+            dsh_api_gateway::Interactions::None,
+        );
+        let denied = match gateway
+            .invoke(dsh_api_gateway::InvokeRemoteRequest {
+                namespace: "test".into(),
+                method: "echo".into(),
+                args: Default::default(),
+                peer: guest,
+                signal: dsh_api_gateway::AbortSignal::new(),
+                uplink: None,
+                uplink_window: None,
+            })
+            .await
+        {
+            Ok(_) => panic!("guest invocation without a policy must be denied"),
+            Err(error) => error,
+        };
+        assert_eq!(denied.code, "remote-access/denied");
+        drop(registration);
+
+        let event = plane.event::<Vec<Value>>("commands/change");
+        assert_eq!(event.listener_count(), 1);
+        boot.runtime.shutdown().await;
+        assert_eq!(event.listener_count(), 0);
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn api_remotes_still_reports_missing_gateway_when_dependencies_are_absent() {
+        let mut registry = Registry::default();
+        register_host_factories(&mut registry);
+        let boot = activate_with(
+            vec![
+                json!({"id":"api-gateway","name":"@deepseek-ai/dsh-api-gateway"}),
+                json!({"id":"api-remotes","name":"@deepseek-ai/dsh-api-remotes"}),
+            ],
+            &registry,
+            Arc::new(DisabledJsBridge::default()),
+            EvalScope::default(),
+            &[],
+            &[],
+        )
+        .await
+        .unwrap();
+        assert!(boot.active.is_empty());
+        assert!(
+            boot.warnings
+                .iter()
+                .any(|warning| warning.id == "api-remotes"
+                    && warning.message == "missing required services: typertGateway")
+        );
+        boot.runtime.shutdown().await;
+    }
+
+    #[test]
+    fn typert_gateway_factory_rejects_invalid_config_before_activation() {
+        let factory = TypertGatewayFactory(["typert".into(), "remoteAccess".into()]);
+        assert!(factory.create(json!({"streamOutboxBytes": 0})).is_err());
     }
 
     #[dsh_prelude::tokio::test]

@@ -2779,6 +2779,15 @@ impl SettingsOnboardingMount {
     }
 }
 
+/// One ordered onboarding persistence write. `patch` merges into the
+/// `ui-settings-account` progress; `preferences` carries the active chat and
+/// developer-tool values a completion must persist before its done marker,
+/// mirroring the oracle `onboarding-state.ts` serialized write pipeline.
+struct OnboardingWrite {
+    patch: Value,
+    preferences: Option<(String, String, bool)>,
+}
+
 struct AccountSignInChoice {
     account: Entity<AccountUi>,
 }
@@ -3087,6 +3096,9 @@ struct HarnessShell {
     onboarding_mount: Option<SettingsOnboardingMount>,
     onboarding_use_api_key: Rc<RefCell<Option<Rc<dyn Fn(&mut Window, &mut App)>>>>,
     onboarding_api_key_requested: bool,
+    onboarding_write_active: Option<OnboardingWrite>,
+    onboarding_write_queue: std::collections::VecDeque<OnboardingWrite>,
+    onboarding_write_failed: Option<OnboardingWrite>,
     settings_sections: settings_composition::SettingsSectionRegistry,
     _settings_section_registrations: Vec<settings_composition::SettingsSectionRegistration>,
     settings_panel_focus: SettingsPanelFocus,
@@ -4491,6 +4503,9 @@ impl HarnessShell {
             onboarding_mount: None,
             onboarding_use_api_key,
             onboarding_api_key_requested: false,
+            onboarding_write_active: None,
+            onboarding_write_queue: std::collections::VecDeque::new(),
+            onboarding_write_failed: None,
             settings_sections,
             _settings_section_registrations: settings_section_registrations,
             settings_panel_focus: SettingsPanelFocus::new(cx),
@@ -5391,6 +5406,7 @@ impl HarnessShell {
                     self.request_settings_describe(cx);
                 }
             },
+            "settings/update" => self.settle_onboarding_write(event.result, cx),
             "permissionPresets/events-ready" => {
                 self.permission_connection_generation =
                     self.permission_connection_generation.saturating_add(1);
@@ -5744,49 +5760,7 @@ impl HarnessShell {
         {
             self.session_log_upload = enabled;
         }
-        if let Some(progress) = self.settings_values.get("ui-settings-account") {
-            use dsh_client_ui_settings_account::units::u152b as account_ui_model;
-            let value = progress.get("value").cloned().unwrap_or_else(|| json!({}));
-            let step = match value.get("step").and_then(Value::as_str) {
-                Some("credit") => account_ui_model::Step::Credit,
-                Some("purpose") => account_ui_model::Step::Purpose,
-                Some("process") => account_ui_model::Step::Process,
-                Some("done") => account_ui_model::Step::Done,
-                _ => account_ui_model::Step::Welcome,
-            };
-            let purpose = match value.get("purpose").and_then(Value::as_str) {
-                Some("office") => Some(account_ui_model::Purpose::Office),
-                Some("development") => Some(account_ui_model::Purpose::Development),
-                Some("both") => Some(account_ui_model::Purpose::Both),
-                _ => None,
-            };
-            let process = match value.get("process").and_then(Value::as_str) {
-                Some("standard") => Some(account_ui_model::Process::Standard),
-                Some("detailed") => Some(account_ui_model::Process::Detailed),
-                Some("compact") => Some(account_ui_model::Process::Compact),
-                _ => None,
-            };
-            let signed_in = self
-                .account_state
-                .as_ref()
-                .and_then(|state| state.get("status"))
-                .and_then(Value::as_str)
-                == Some("credential-stored");
-            self.account_ui.update(cx, |ui, cx| {
-                ui.set_onboarding(
-                    account_ui_model::Onboarding {
-                        visible: signed_in && step != account_ui_model::Step::Done,
-                        status: account_ui_model::Status::Ready,
-                        settings_error: false,
-                        step,
-                        purpose,
-                        process,
-                        credit_funded: false,
-                    },
-                    cx,
-                );
-            });
-        }
+        self.sync_account_onboarding(cx);
         if let Some(enabled) = self
             .setting("action-cards", "enabled")
             .and_then(Value::as_bool)
@@ -6511,70 +6485,52 @@ impl HarnessShell {
             }
             AccountCommand::Onboarding(change) => {
                 use dsh_client_ui_settings_account::units::u152b as account_ui_model;
-                let onboarding_preferences = match &change {
-                    account_ui_model::OnboardingChange::Complete => {
-                        Some(self.onboarding_completion_preferences("completed"))
-                    }
-                    account_ui_model::OnboardingChange::Skip => {
-                        Some(self.onboarding_completion_preferences("skipped"))
-                    }
-                    _ => None,
-                };
-                let patch = match change {
-                    account_ui_model::OnboardingChange::Step(step) => json!({"step": match step {
-                        account_ui_model::Step::Welcome => "welcome",
-                        account_ui_model::Step::Credit => "credit",
-                        account_ui_model::Step::Purpose => "purpose",
-                        account_ui_model::Step::Process => "process",
-                        account_ui_model::Step::Done => "done",
-                    }}),
-                    account_ui_model::OnboardingChange::Purpose(purpose) => {
-                        json!({"purpose": purpose.map(|purpose| match purpose {
-                            account_ui_model::Purpose::Office => "office",
-                            account_ui_model::Purpose::Development => "development",
-                            account_ui_model::Purpose::Both => "both",
-                        })})
-                    }
-                    account_ui_model::OnboardingChange::Process(process) => {
-                        json!({"process": match process {
-                            account_ui_model::Process::Compact => "compact",
-                            account_ui_model::Process::Standard => "standard",
-                            account_ui_model::Process::Detailed => "detailed",
-                        }})
-                    }
-                    account_ui_model::OnboardingChange::Complete => {
-                        self.onboarding_completion_patch("completed")
-                    }
-                    account_ui_model::OnboardingChange::Skip => {
-                        self.onboarding_completion_patch("skipped")
-                    }
-                    account_ui_model::OnboardingChange::Retry => json!({}),
-                };
-                let revision = self
-                    .settings_values
-                    .get("ui-settings-account")
-                    .and_then(|row| row.get("revision"))
-                    .and_then(Value::as_u64);
-                let mut args = json!({ "ns": "ui-settings-account", "patch": patch });
-                if let Some(revision) = revision {
-                    args["expectedRevision"] = json!(revision);
+                if matches!(change, account_ui_model::OnboardingChange::Retry) {
+                    self.retry_onboarding_write(cx);
+                } else {
+                    let preferences = match &change {
+                        account_ui_model::OnboardingChange::Complete => {
+                            Some(self.onboarding_completion_preferences("completed"))
+                        }
+                        account_ui_model::OnboardingChange::Skip => {
+                            Some(self.onboarding_completion_preferences("skipped"))
+                        }
+                        _ => None,
+                    };
+                    let patch = match change {
+                        account_ui_model::OnboardingChange::Step(step) => {
+                            json!({"step": match step {
+                                account_ui_model::Step::Welcome => "welcome",
+                                account_ui_model::Step::Credit => "credit",
+                                account_ui_model::Step::Purpose => "purpose",
+                                account_ui_model::Step::Process => "process",
+                                account_ui_model::Step::Done => "done",
+                            }})
+                        }
+                        account_ui_model::OnboardingChange::Purpose(purpose) => {
+                            json!({"purpose": purpose.map(|purpose| match purpose {
+                                account_ui_model::Purpose::Office => "office",
+                                account_ui_model::Purpose::Development => "development",
+                                account_ui_model::Purpose::Both => "both",
+                            })})
+                        }
+                        account_ui_model::OnboardingChange::Process(process) => {
+                            json!({"process": match process {
+                                account_ui_model::Process::Compact => "compact",
+                                account_ui_model::Process::Standard => "standard",
+                                account_ui_model::Process::Detailed => "detailed",
+                            }})
+                        }
+                        account_ui_model::OnboardingChange::Complete => {
+                            self.onboarding_completion_patch("completed")
+                        }
+                        account_ui_model::OnboardingChange::Skip => {
+                            self.onboarding_completion_patch("skipped")
+                        }
+                        account_ui_model::OnboardingChange::Retry => unreachable!(),
+                    };
+                    self.enqueue_onboarding_write(OnboardingWrite { patch, preferences }, cx);
                 }
-                // The oracle applies active chat/developer-tool preferences
-                // before the durable completion marker so a refused preference
-                // write can never leave a falsely completed installation.
-                if let Some((process, usage, developer_tools)) = onboarding_preferences {
-                    self.persist_settings_ops(
-                        "ui-chat",
-                        vec![
-                            json!({"op": "set", "path": ["transcriptView"], "value": process}),
-                            json!({"op": "set", "path": ["performanceUsage"], "value": usage}),
-                        ],
-                    );
-                    self.persist_setting("ui-settings", "enabled", json!(developer_tools));
-                }
-                self.host_bridge
-                    .spawn_rpc_named("settings/update", args, self.host_events.clone());
-                self.request_settings_describe(cx);
             }
             AccountCommand::AvatarFailed { .. }
             | AccountCommand::SetModelOnboarding(_)
@@ -6599,6 +6555,199 @@ impl HarnessShell {
             }
         }
         cx.notify();
+    }
+
+    /// Project the durable onboarding progress, the write pipeline's state and
+    /// the account sign-in fact into the presentation model, mirroring the
+    /// oracle `onboarding-state.ts` derivation the persistence owner publishes.
+    fn sync_account_onboarding(&mut self, cx: &mut Context<Self>) {
+        use dsh_client_ui_settings_account::units::u152b as account_ui_model;
+        let Some(progress) = self.settings_values.get("ui-settings-account").cloned() else {
+            return;
+        };
+        let value = progress.get("value").cloned().unwrap_or_else(|| json!({}));
+        let step = match value.get("step").and_then(Value::as_str) {
+            Some("credit") => account_ui_model::Step::Credit,
+            Some("purpose") => account_ui_model::Step::Purpose,
+            Some("process") => account_ui_model::Step::Process,
+            Some("done") => account_ui_model::Step::Done,
+            _ => account_ui_model::Step::Welcome,
+        };
+        let purpose = match value.get("purpose").and_then(Value::as_str) {
+            Some("office") => Some(account_ui_model::Purpose::Office),
+            Some("development") => Some(account_ui_model::Purpose::Development),
+            Some("both") => Some(account_ui_model::Purpose::Both),
+            _ => None,
+        };
+        let process = match value.get("process").and_then(Value::as_str) {
+            Some("standard") => Some(account_ui_model::Process::Standard),
+            Some("detailed") => Some(account_ui_model::Process::Detailed),
+            Some("compact") => Some(account_ui_model::Process::Compact),
+            _ => None,
+        };
+        let signed_in = self
+            .account_state
+            .as_ref()
+            .and_then(|state| state.get("status"))
+            .and_then(Value::as_str)
+            == Some("credential-stored");
+        let settings_error = self.onboarding_write_failed.is_some();
+        let status = if settings_error {
+            account_ui_model::Status::Error
+        } else if self.onboarding_write_active.is_some() {
+            account_ui_model::Status::Saving
+        } else {
+            account_ui_model::Status::Ready
+        };
+        self.account_ui.update(cx, |ui, cx| {
+            ui.set_onboarding(
+                account_ui_model::Onboarding {
+                    visible: signed_in && step != account_ui_model::Step::Done,
+                    status,
+                    settings_error,
+                    step,
+                    purpose,
+                    process,
+                    credit_funded: false,
+                },
+                cx,
+            );
+        });
+    }
+
+    /// Queue one onboarding persistence write behind any in-flight write, the
+    /// oracle's serialized `updates` chain. Every write carries the complete
+    /// next progress exactly like the oracle's `save`, so a retried or
+    /// superseded write never loses the fields an earlier write edited. The
+    /// base is the latest queued or in-flight write's intended progress, the
+    /// oracle's draft chaining, falling back to the durable value or the fresh
+    /// installation default. A fresh edit abandons the retry evidence of the
+    /// write it supersedes.
+    fn enqueue_onboarding_write(&mut self, mut write: OnboardingWrite, cx: &mut Context<Self>) {
+        self.onboarding_write_failed = None;
+        let base = self
+            .onboarding_write_queue
+            .back()
+            .map(|queued| queued.patch.clone())
+            .or_else(|| {
+                self.onboarding_write_active
+                    .as_ref()
+                    .map(|active| active.patch.clone())
+            })
+            .unwrap_or_else(|| {
+                self.setting("ui-settings-account", "version")
+                    .map(|_| {
+                        self.settings_values
+                            .get("ui-settings-account")
+                            .and_then(|row| row.get("value"))
+                            .cloned()
+                            .unwrap_or_else(|| json!({}))
+                    })
+                    .unwrap_or_else(|| {
+                        json!({
+                            "version": 1,
+                            "step": "welcome",
+                            "purpose": null,
+                            "process": null,
+                            "completion": null,
+                            "usage": "compact",
+                            "developerTools": false,
+                        })
+                    })
+            });
+        let mut merged = base.clone();
+        if let (Some(edits), Some(base)) = (write.patch.as_object(), merged.as_object_mut()) {
+            for (key, value) in edits {
+                base.insert(key.clone(), value.clone());
+            }
+        } else {
+            merged = write.patch.clone();
+        }
+        write.patch = merged;
+        if self.onboarding_write_active.is_some() {
+            self.onboarding_write_queue.push_back(write);
+        } else {
+            self.dispatch_onboarding_write(write, cx);
+        }
+        self.sync_account_onboarding(cx);
+    }
+
+    /// Retry the last refused write with its full preference pipeline, or the
+    /// initial settings read when no write has failed, as the oracle's
+    /// `retry()` does.
+    fn retry_onboarding_write(&mut self, cx: &mut Context<Self>) {
+        if self.onboarding_write_active.is_some() {
+            return;
+        }
+        if let Some(write) = self.onboarding_write_failed.take() {
+            self.dispatch_onboarding_write(write, cx);
+        } else {
+            self.request_settings_describe(cx);
+        }
+        self.sync_account_onboarding(cx);
+    }
+
+    /// Dispatch one write: active preferences first so a refused preference
+    /// write can never leave a falsely completed installation, then the
+    /// revision-checked progress patch. The revision is read at dispatch time
+    /// so queued and retried writes never carry a stale expectation.
+    fn dispatch_onboarding_write(&mut self, write: OnboardingWrite, cx: &mut Context<Self>) {
+        if let Some((process, usage, developer_tools)) = &write.preferences {
+            self.persist_settings_ops(
+                "ui-chat",
+                vec![
+                    json!({"op": "set", "path": ["transcriptView"], "value": process}),
+                    json!({"op": "set", "path": ["performanceUsage"], "value": usage}),
+                ],
+            );
+            self.persist_setting("ui-settings", "enabled", json!(developer_tools));
+        }
+        let revision = self
+            .settings_values
+            .get("ui-settings-account")
+            .and_then(|row| row.get("revision"))
+            .and_then(Value::as_u64);
+        let mut args = json!({ "ns": "ui-settings-account", "patch": write.patch.clone() });
+        if let Some(revision) = revision {
+            args["expectedRevision"] = json!(revision);
+        }
+        self.host_bridge
+            .spawn_rpc_named("settings/update", args, self.host_events.clone());
+        self.onboarding_write_active = Some(write);
+        self.request_settings_describe(cx);
+    }
+
+    /// Settle the in-flight onboarding write. Success clears the retry
+    /// evidence exactly like the oracle's `save` and folds the returned
+    /// namespace view into the shell; refusal keeps the write for `retry()`.
+    /// Either way the serialized chain advances to the next queued write.
+    fn settle_onboarding_write(&mut self, result: Result<Value, String>, cx: &mut Context<Self>) {
+        let write = self.onboarding_write_active.take();
+        match result {
+            Ok(value) => {
+                self.onboarding_write_failed = None;
+                if Self::wire_json_allowed(&value)
+                    && value.get("ns").and_then(Value::as_str) == Some("ui-settings-account")
+                {
+                    self.accept_settings_namespace(value, cx);
+                }
+            }
+            Err(error) => {
+                self.settings_error = Some(error);
+                if let Some(write) = write {
+                    self.onboarding_write_failed = Some(write);
+                }
+                // The dispatch-time describe can settle before the write it
+                // overlaps; reread so the shell never keeps a pre-write value.
+                self.request_settings_describe(cx);
+            }
+        }
+        if self.onboarding_write_active.is_none()
+            && let Some(next) = self.onboarding_write_queue.pop_front()
+        {
+            self.dispatch_onboarding_write(next, cx);
+        }
+        self.sync_account_onboarding(cx);
     }
 
     fn onboarding_completion_preferences(&self, outcome: &str) -> (String, String, bool) {
