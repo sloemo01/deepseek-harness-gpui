@@ -7613,7 +7613,9 @@ body {
 }
 
 .rs-terminalScreen {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
   min-width: 0;
   overflow: hidden;
@@ -7624,14 +7626,23 @@ body {
 }
 
 .rs-terminalScreen pre {
+  flex: 1;
   margin: 0;
-  min-height: 100%;
+  min-height: 0;
   overflow: auto;
-  font-family: var(--ds-font-family-code);
-  font-size: 12px;
-  line-height: 1.35;
-  white-space: pre-wrap;
+  font-family: var(--dsh-font-family-terminal, ui-monospace), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--dsh-terminal-font-size, 13px);
+  line-height: 1;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.rs-terminalError {
+  margin: 0;
+  padding: 10px 12px;
   overflow-wrap: anywhere;
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-l2);
 }
 
 .rs-terminalStatus {
@@ -9130,4 +9141,21 @@ body {
 }
 @media (hover: hover) {
   .dsh-riskClose:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+}
+
+.dsh-workspace-menu button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.dsh-workspace-menu button:disabled:hover {
+  background: transparent;
+}
+
+.rs-tab[data-dockkit-tab-quiet] {
+  cursor: default;
+}
+
+.rs-tab[data-dockkit-tab-quiet]:hover {
+  background: transparent;
 }

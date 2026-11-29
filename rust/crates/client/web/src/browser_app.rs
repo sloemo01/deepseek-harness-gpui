@@ -1076,7 +1076,15 @@ struct SidebarTerminalState {
     title: String,
     screen: String,
     error: Option<String>,
+    issue: Option<String>,
     writable: bool,
+    process_state: String,
+    exit_code: Option<i64>,
+    max_input_bytes: usize,
+    max_buffered_bytes: usize,
+    max_cols: usize,
+    max_rows: usize,
+    scrollback: usize,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -1131,11 +1139,36 @@ struct SidebarPlanState {
 struct RightSidebarTab {
     id: String,
     kind: RightDockTabKind,
+    /// Docked column: 0 is the root pane, 1 the split pane to its right.
+    pane: u8,
     title: String,
     files: Option<SidebarFilesState>,
     terminal: Option<SidebarTerminalState>,
     browser: Option<SidebarBrowserState>,
     plan: Option<SidebarPlanState>,
+}
+
+/// Pointer-opened tab menu state. The oracle context-menu service resolves the
+/// same three row identities (`close`, `others`, `right`) against the pane the
+/// gesture came from.
+#[derive(Clone, Debug, PartialEq)]
+struct RightbarTabMenuState {
+    tab_id: String,
+    pane: u8,
+    x: f64,
+    y: f64,
+}
+
+/// Pointer-opened workspace file/directory menu state. Rows deliberately keep
+/// the oracle's boundary semantics: path copying stays available while Host
+/// metadata/opening endpoints are absent, and Host-dependent rows are disabled.
+#[derive(Clone, Debug, PartialEq)]
+struct RightbarFileMenuState {
+    tab_id: String,
+    path: String,
+    kind: String,
+    x: f64,
+    y: f64,
 }
 
 const MAX_SIDEBAR_TABS: usize = 16;
@@ -1336,11 +1369,17 @@ struct ShellState {
     rightbar_fullscreen: RwSignal<bool>,
     rightbar_split: RwSignal<bool>,
     rightbar_tabs: RwSignal<Vec<RightSidebarTab>>,
+    rightbar_tab_menu: RwSignal<Option<RightbarTabMenuState>>,
+    rightbar_file_menu: RwSignal<Option<RightbarFileMenuState>>,
+    guide_unpinned: RwSignal<Vec<String>>,
+    terminal_attachments: RwSignal<Vec<(String, String)>>,
     plan_previews_opened: RwSignal<Vec<String>>,
     process_rows_open: RwSignal<Vec<String>>,
     collapsed_turns: RwSignal<Vec<u64>>,
     expanded_turns: RwSignal<Vec<u64>>,
     rightbar_active: RwSignal<Option<String>>,
+    rightbar_active_secondary: RwSignal<Option<String>>,
+    rightbar_focused_pane: RwSignal<u8>,
     rightbar_more_open: RwSignal<bool>,
     terminal_shell: RwSignal<String>,
     preset_dialog_open: RwSignal<bool>,
@@ -1369,6 +1408,14 @@ fn copy_value(locale: &str, key: &str) -> String {
         return text.to_owned();
     }
     MessageCatalog::new(locale_value(locale)).text(namespace, item)
+}
+
+fn copy_format(locale: &str, key: &str, replacements: &[(&str, String)]) -> String {
+    let mut text = copy_value(locale, key);
+    for (name, value) in replacements {
+        text = text.replace(&format!("{{{name}}}"), value);
+    }
+    text
 }
 
 fn supported_locale(tag: &str) -> Option<String> {
@@ -5037,6 +5084,140 @@ fn position_open_menu(menu: &str) {
     let _ = style.set_property("top", &format!("{}px", top.max(12.0)));
 }
 
+fn position_point_menu(selector: &str, x: f64, y: f64) {
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let Some(document) = window.document() else {
+        return;
+    };
+    let Some(menu) = document
+        .query_selector(selector)
+        .ok()
+        .flatten()
+        .and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok())
+    else {
+        return;
+    };
+    let width = menu.offset_width() as f64;
+    let height = menu.offset_height() as f64;
+    let viewport_width = window
+        .inner_width()
+        .ok()
+        .and_then(|value| value.as_f64())
+        .unwrap_or(x + width + 12.0);
+    let viewport_height = window
+        .inner_height()
+        .ok()
+        .and_then(|value| value.as_f64())
+        .unwrap_or(y + height + 12.0);
+    let left = x.min((viewport_width - width - 8.0).max(8.0)).max(8.0);
+    let top = if y + height + 8.0 > viewport_height {
+        (y - height).max(8.0)
+    } else {
+        y
+    };
+    let style = menu.style();
+    let _ = style.set_property("position", "fixed");
+    let _ = style.set_property("left", &format!("{left}px"));
+    let _ = style.set_property("top", &format!("{top}px"));
+}
+
+fn open_rightbar_tab_menu(state: ShellState, tab_id: String, pane: u8, x: f64, y: f64) {
+    state.rightbar_file_menu.set(None);
+    state
+        .rightbar_tab_menu
+        .set(Some(RightbarTabMenuState { tab_id, pane, x, y }));
+    wasm_bindgen_futures::spawn_local(async move {
+        gloo_timers::future::TimeoutFuture::new(0).await;
+        if let Some(menu) = state.rightbar_tab_menu.get_untracked() {
+            position_point_menu("[data-rightbar-tab-menu]", menu.x, menu.y);
+            if let Some(element) = web_sys::window()
+                .and_then(|window| window.document())
+                .and_then(|document| {
+                    document
+                        .query_selector(
+                            "[data-rightbar-tab-menu] [role='menuitem']:not([disabled])",
+                        )
+                        .ok()
+                        .flatten()
+                })
+                .and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok())
+            {
+                let _ = element.focus();
+            }
+        }
+    });
+}
+
+fn open_rightbar_file_menu(
+    state: ShellState,
+    tab_id: String,
+    path: String,
+    kind: String,
+    x: f64,
+    y: f64,
+) {
+    state.rightbar_tab_menu.set(None);
+    state.rightbar_file_menu.set(Some(RightbarFileMenuState {
+        tab_id,
+        path,
+        kind,
+        x,
+        y,
+    }));
+    wasm_bindgen_futures::spawn_local(async move {
+        gloo_timers::future::TimeoutFuture::new(0).await;
+        if let Some(menu) = state.rightbar_file_menu.get_untracked() {
+            position_point_menu("[data-rightbar-file-menu]", menu.x, menu.y);
+            if let Some(element) = web_sys::window()
+                .and_then(|window| window.document())
+                .and_then(|document| {
+                    document
+                        .query_selector(
+                            "[data-rightbar-file-menu] [role='menuitem']:not([disabled])",
+                        )
+                        .ok()
+                        .flatten()
+                })
+                .and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok())
+            {
+                let _ = element.focus();
+            }
+        }
+    });
+}
+
+fn sidebar_absolute_path(state: ShellState, path: &str) -> String {
+    let Some(session_id) = state.session_id.get_untracked() else {
+        return path.to_owned();
+    };
+    let Some(scope) = workspace_file_scope(state, &session_id) else {
+        return path.to_owned();
+    };
+    let root = scope
+        .get("workspaceRoot")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .trim_end_matches('/');
+    if path.is_empty() {
+        root.to_owned()
+    } else if path.starts_with('/') {
+        path.to_owned()
+    } else {
+        format!("{root}/{path}")
+    }
+}
+
+fn image_file_name(path: &str) -> bool {
+    matches!(
+        path.rsplit_once('.')
+            .map(|(_, extension)| extension.to_ascii_lowercase())
+            .as_deref(),
+        Some("png" | "jpg" | "jpeg" | "gif" | "webp" | "avif" | "bmp" | "svg")
+    )
+}
+
 fn open_menu(state: ShellState, menu: &'static str) {
     let opening = state.active_menu.get_untracked() != Some(menu);
     state.active_menu.set(opening.then_some(menu));
@@ -5176,6 +5357,8 @@ fn install_menu_lifecycle(state: ShellState) {
             click_state.active_menu.set(None);
             click_state.session_menu.set(None);
             click_state.workspace_menu.set(None);
+            dismiss_rightbar_tab_menu(click_state);
+            click_state.rightbar_file_menu.set(None);
         }
         let inside_guide_more = event
             .target()
@@ -5237,7 +5420,7 @@ fn install_menu_lifecycle(state: ShellState) {
             if primary && !event.alt_key() && !event.shift_key() && event.code() == "Backslash" {
                 event.prevent_default();
                 if key_state.rightbar_expanded.get_untracked() {
-                    key_state.rightbar_split.set(true);
+                    split_rightbar(key_state);
                 }
                 return;
             }
@@ -5253,10 +5436,14 @@ fn install_menu_lifecycle(state: ShellState) {
             if event.key() == "Escape" {
                 let had_menu = key_state.active_menu.get_untracked().is_some()
                     || key_state.session_menu.get_untracked().is_some()
-                    || key_state.workspace_menu.get_untracked().is_some();
+                    || key_state.workspace_menu.get_untracked().is_some()
+                    || key_state.rightbar_tab_menu.get_untracked().is_some()
+                    || key_state.rightbar_file_menu.get_untracked().is_some();
                 key_state.active_menu.set(None);
                 key_state.session_menu.set(None);
                 key_state.workspace_menu.set(None);
+                dismiss_rightbar_tab_menu(key_state);
+                key_state.rightbar_file_menu.set(None);
                 let had_settings_modal = !had_menu && key_state.settings_open.get_untracked();
                 if had_settings_modal {
                     key_state.settings_open.set(false);
@@ -9012,10 +9199,11 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
     }
 }
 
-fn guide_sidebar_tab(locale: &str) -> RightSidebarTab {
+fn guide_sidebar_tab(locale: &str, pane: u8) -> RightSidebarTab {
     RightSidebarTab {
         id: format!("guide-{}", Uuid::new_v4()),
         kind: RightDockTabKind::Guide,
+        pane,
         title: copy_value(locale, "sidebarRight:tab.guide.title"),
         files: None,
         terminal: None,
@@ -9025,10 +9213,19 @@ fn guide_sidebar_tab(locale: &str) -> RightSidebarTab {
 }
 
 fn seed_rightbar_if_empty(state: ShellState) {
-    if state.rightbar_tabs.get_untracked().is_empty() {
-        let tab = guide_sidebar_tab(&state.locale.get_untracked());
+    if state
+        .rightbar_tabs
+        .get_untracked()
+        .iter()
+        .all(|tab| tab.pane != 0)
+    {
+        let tab = guide_sidebar_tab(&state.locale.get_untracked(), 0);
         let id = tab.id.clone();
-        state.rightbar_tabs.set(vec![tab]);
+        state.rightbar_tabs.update(|tabs| {
+            if tabs.len() < MAX_SIDEBAR_TABS {
+                tabs.push(tab);
+            }
+        });
         state.rightbar_active.set(Some(id));
     }
 }
@@ -9038,24 +9235,47 @@ fn expand_rightbar(state: ShellState) {
     seed_rightbar_if_empty(state);
 }
 
-fn add_or_focus_guide(state: ShellState) {
+fn active_id_for_pane(state: ShellState, pane: u8) -> Option<String> {
+    if pane == 1 {
+        state.rightbar_active_secondary.get_untracked()
+    } else {
+        state.rightbar_active.get_untracked()
+    }
+}
+
+fn set_active_tab(state: ShellState, pane: u8, tab_id: Option<String>) {
+    let present = tab_id.is_some();
+    if pane == 1 {
+        state.rightbar_active_secondary.set(tab_id);
+    } else {
+        state.rightbar_active.set(tab_id);
+    }
+    if present {
+        state.rightbar_focused_pane.set(pane);
+    }
+}
+
+fn add_or_focus_guide(state: ShellState, pane: u8) {
+    if pane == 1 && !state.rightbar_split.get_untracked() {
+        return;
+    }
     if let Some(existing) = state
         .rightbar_tabs
         .get_untracked()
         .into_iter()
-        .find(|tab| tab.kind == RightDockTabKind::Guide)
+        .find(|tab| tab.kind == RightDockTabKind::Guide && tab.pane == pane)
     {
-        state.rightbar_active.set(Some(existing.id));
+        set_active_tab(state, pane, Some(existing.id));
         return;
     }
-    let tab = guide_sidebar_tab(&state.locale.get_untracked());
+    let tab = guide_sidebar_tab(&state.locale.get_untracked(), pane);
     let id = tab.id.clone();
     state.rightbar_tabs.update(|tabs| {
         if tabs.len() < MAX_SIDEBAR_TABS {
             tabs.push(tab);
         }
     });
-    state.rightbar_active.set(Some(id));
+    set_active_tab(state, pane, Some(id));
 }
 
 fn update_rightbar_tab(state: ShellState, tab_id: &str, mutate: impl FnOnce(&mut RightSidebarTab)) {
@@ -9067,29 +9287,255 @@ fn update_rightbar_tab(state: ShellState, tab_id: &str, mutate: impl FnOnce(&mut
 }
 
 fn active_rightbar_tab_id(state: ShellState) -> String {
-    state.rightbar_active.get_untracked().unwrap_or_default()
+    active_id_for_pane(state, state.rightbar_focused_pane.get_untracked()).unwrap_or_default()
+}
+
+fn sole_docked_guide(tabs: &[RightSidebarTab], tab_id: &str, split: bool) -> bool {
+    if split {
+        return false;
+    }
+    let Some(tab) = tabs.iter().find(|tab| tab.id == tab_id) else {
+        return false;
+    };
+    tab.kind == RightDockTabKind::Guide
+        && tabs
+            .iter()
+            .filter(|candidate| candidate.pane == tab.pane)
+            .count()
+            == 1
+}
+
+fn can_close_rightbar_tab(tabs: &[RightSidebarTab], tab_id: &str, split: bool) -> bool {
+    tabs.iter().any(|tab| tab.id == tab_id) && !sole_docked_guide(tabs, tab_id, split)
+}
+
+fn focus_rightbar_pane(pane: u8) {
+    wasm_bindgen_futures::spawn_local(async move {
+        gloo_timers::future::TimeoutFuture::new(0).await;
+        let selector = format!("[data-dockkit-pane][data-dockkit-column='{pane}']");
+        if let Some(element) = web_sys::window()
+            .and_then(|window| window.document())
+            .and_then(|document| document.query_selector(&selector).ok().flatten())
+            .and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok())
+        {
+            let _ = element.focus();
+        }
+    });
+}
+
+/// Close one tab through the same settle rules the oracle store applies: an
+/// emptied split pane merges away, an emptied root pane receives the default
+/// guide while the column is expanded, and focus moves to the surviving pane.
+fn focus_rightbar_tab_chip(pane: u8, tab_id: String) {
+    wasm_bindgen_futures::spawn_local(async move {
+        gloo_timers::future::TimeoutFuture::new(0).await;
+        let selector = format!("[data-dockkit-column='{pane}'] [data-dockkit-tab='{tab_id}']");
+        if let Some(element) = web_sys::window()
+            .and_then(|window| window.document())
+            .and_then(|document| document.query_selector(&selector).ok().flatten())
+            .and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok())
+        {
+            let _ = element.focus();
+        }
+    });
+}
+
+fn dismiss_rightbar_tab_menu(state: ShellState) {
+    let Some(menu) = state.rightbar_tab_menu.get_untracked() else {
+        return;
+    };
+    state.rightbar_tab_menu.set(None);
+    focus_rightbar_tab_chip(menu.pane, menu.tab_id);
+}
+
+fn rightbar_tab_keydown(
+    state: ShellState,
+    pane: u8,
+    tab_id: String,
+    event: web_sys::KeyboardEvent,
+) {
+    if event.alt_key()
+        || event.ctrl_key()
+        || event.meta_key()
+        || event.shift_key()
+        || event.is_composing()
+    {
+        return;
+    }
+    let from_child = event
+        .target()
+        .and_then(|target| target.dyn_into::<web_sys::HtmlElement>().ok())
+        .is_some_and(|target| target.tag_name() != "DIV");
+    if from_child {
+        return;
+    }
+    let tabs = state
+        .rightbar_tabs
+        .get_untracked()
+        .into_iter()
+        .filter(|tab| tab.pane == pane)
+        .map(|tab| tab.id)
+        .collect::<Vec<_>>();
+    let Some(index) = tabs.iter().position(|candidate| candidate == &tab_id) else {
+        return;
+    };
+    let count = tabs.len();
+    let next = match event.key().as_str() {
+        "ArrowLeft" if count > 0 => Some(tabs[(index + count - 1) % count].clone()),
+        "ArrowRight" if count > 0 => Some(tabs[(index + 1) % count].clone()),
+        "Home" => tabs.first().cloned(),
+        "End" => tabs.last().cloned(),
+        "Enter" | " " => {
+            event.prevent_default();
+            set_active_tab(state, pane, Some(tab_id));
+            return;
+        }
+        _ => None,
+    };
+    if let Some(next) = next {
+        event.prevent_default();
+        focus_rightbar_tab_chip(pane, next);
+    }
 }
 
 fn close_rightbar_tab(state: ShellState, tab_id: String) {
-    let was_active = state.rightbar_active.get_untracked().as_deref() == Some(tab_id.as_str());
+    let before = state.rightbar_tabs.get_untracked();
+    let split = state.rightbar_split.get_untracked();
+    if !can_close_rightbar_tab(&before, &tab_id, split) {
+        return;
+    }
+    let Some((closed_index, closed)) = before
+        .iter()
+        .enumerate()
+        .find(|(_, tab)| tab.id == tab_id)
+        .map(|(index, tab)| (index, tab.clone()))
+    else {
+        return;
+    };
+    if closed.kind == RightDockTabKind::Terminal {
+        state
+            .terminal_attachments
+            .update(|rows| rows.retain(|(attached_tab, _)| *attached_tab != tab_id));
+        if let (Some(session_id), Some(terminal_id)) = (
+            state.session_id.get_untracked(),
+            closed
+                .terminal
+                .as_ref()
+                .and_then(|terminal| terminal.terminal_id.clone()),
+        ) {
+            wasm_bindgen_futures::spawn_local(async move {
+                let _ = unary_call(
+                    "terminal/close",
+                    json!({"agentId": session_id, "id": terminal_id}),
+                )
+                .await;
+            });
+        }
+    }
+    let pane = closed.pane;
+    let was_active = active_id_for_pane(state, pane).as_deref() == Some(tab_id.as_str());
+    let focus_was_inside = web_sys::window()
+        .and_then(|window| window.document())
+        .and_then(|document| document.active_element())
+        .and_then(|element| element.closest("[data-sidebar-right-tab]").ok().flatten())
+        .and_then(|element| element.get_attribute("data-sidebar-right-tab"))
+        .as_deref()
+        == Some(tab_id.as_str());
+    let same_pane_before = before
+        .iter()
+        .filter(|tab| tab.pane == pane)
+        .cloned()
+        .collect::<Vec<_>>();
+    let closed_in_pane = same_pane_before
+        .iter()
+        .position(|tab| tab.id == tab_id)
+        .unwrap_or(0);
     state.rightbar_tabs.update(|tabs| {
-        let sole_guide = tabs.len() == 1
-            && tabs
-                .first()
-                .is_some_and(|tab| tab.id == tab_id && tab.kind == RightDockTabKind::Guide);
-        if !sole_guide {
-            tabs.retain(|tab| tab.id != tab_id);
+        tabs.retain(|tab| tab.id != tab_id);
+    });
+    let mut next_active = None;
+    if was_active {
+        let remaining = state
+            .rightbar_tabs
+            .get_untracked()
+            .into_iter()
+            .filter(|tab| tab.pane == pane)
+            .collect::<Vec<_>>();
+        next_active = remaining
+            .get(closed_in_pane.min(remaining.len().saturating_sub(1)))
+            .or_else(|| remaining.last())
+            .map(|tab| tab.id.clone());
+        set_active_tab(state, pane, next_active.clone());
+    }
+    // Split settle: a split pane with no tabs disappears; if the root emptied
+    // instead, the split column becomes the root rather than leaving a hole.
+    if state.rightbar_split.get_untracked() {
+        let tabs = state.rightbar_tabs.get_untracked();
+        let root_empty = tabs.iter().all(|tab| tab.pane != 0);
+        let secondary_empty = tabs.iter().all(|tab| tab.pane != 1);
+        if secondary_empty {
+            state.rightbar_split.set(false);
+            state.rightbar_active_secondary.set(None);
+            if state.rightbar_focused_pane.get_untracked() == 1 {
+                state.rightbar_focused_pane.set(0);
+            }
+        } else if root_empty {
+            // The root dock is never left empty while the column is expanded:
+            // the settle planner seeds the current default page there. Side
+            // panes are the only ones that merge away.
+            seed_rightbar_if_empty(state);
+        }
+    }
+    if !state.rightbar_split.get_untracked() && state.rightbar_tabs.get_untracked().is_empty() {
+        // Closing the only docked non-guide tab closes the column with it. The
+        // empty surface is legal while collapsed; expanding later seeds the
+        // then-current default page.
+        state.rightbar_expanded.set(false);
+        state.rightbar_fullscreen.set(false);
+        state.rightbar_active.set(None);
+    } else if state.rightbar_expanded.get_untracked() {
+        seed_rightbar_if_empty(state);
+    } else if state.rightbar_tabs.get_untracked().is_empty() {
+        state.rightbar_active.set(None);
+    }
+    state.rightbar_tab_menu.update(|menu| {
+        if menu.as_ref().is_some_and(|menu| menu.tab_id == tab_id) {
+            *menu = None;
         }
     });
-    let remaining = state.rightbar_tabs.get_untracked();
-    if remaining.is_empty() {
-        state.rightbar_active.set(None);
-        state.rightbar_expanded.set(false);
-    } else if was_active {
-        state
-            .rightbar_active
-            .set(remaining.first().map(|tab| tab.id.clone()));
+    if focus_was_inside || was_active && next_active.is_none() {
+        focus_rightbar_pane(if state.rightbar_split.get_untracked() {
+            pane
+        } else {
+            0
+        });
     }
+    let _ = closed_index;
+}
+
+fn close_rightbar_tabs(state: ShellState, ids: Vec<String>) {
+    for id in ids {
+        close_rightbar_tab(state, id);
+    }
+}
+
+/// The oracle split seeds the new right-hand pane with the default page. It is
+/// refused once two docked panes exist or the source pane is empty.
+fn split_rightbar(state: ShellState) {
+    if state.rightbar_split.get_untracked()
+        || state
+            .rightbar_tabs
+            .get_untracked()
+            .iter()
+            .all(|tab| tab.pane != 0)
+    {
+        return;
+    }
+    expand_rightbar(state);
+    state.rightbar_split.set(true);
+    add_or_focus_guide(state, 1);
+    state.rightbar_focused_pane.set(1);
+    focus_rightbar_pane(1);
 }
 
 fn join_sidebar_file_path(parent: &str, name: &str) -> String {
@@ -9478,6 +9924,7 @@ async fn create_sidebar_terminal(state: ShellState, tab_id: String) {
         if let Some(terminal) = &mut tab.terminal {
             terminal.status = "loading".to_owned();
             terminal.error = None;
+            terminal.issue = None;
         }
     });
     let Some(session_id) = state.session_id.get_untracked() else {
@@ -9492,21 +9939,48 @@ async fn create_sidebar_terminal(state: ShellState, tab_id: String) {
         });
         return;
     };
-    if unary_call("terminal/environment", json!({"agentId": session_id}))
-        .await
-        .is_err()
+    let environment = match unary_call("terminal/environment", json!({"agentId": session_id})).await
     {
-        update_rightbar_tab(state, &tab_id, |tab| {
-            if let Some(terminal) = &mut tab.terminal {
-                terminal.status = "error".to_owned();
-                terminal.error = Some(copy_value(
-                    &state.locale.get_untracked(),
-                    "sidebarTerminal:unavailable",
-                ));
-            }
-        });
-        return;
-    }
+        Ok(environment) => environment,
+        Err(_) => {
+            update_rightbar_tab(state, &tab_id, |tab| {
+                if let Some(terminal) = &mut tab.terminal {
+                    terminal.status = "error".to_owned();
+                    terminal.error = Some(copy_value(
+                        &state.locale.get_untracked(),
+                        "sidebarTerminal:unavailable",
+                    ));
+                }
+            });
+            return;
+        }
+    };
+    let max_cols = environment
+        .get("maxCols")
+        .and_then(Value::as_u64)
+        .unwrap_or(240) as usize;
+    let max_rows = environment
+        .get("maxRows")
+        .and_then(Value::as_u64)
+        .unwrap_or(80) as usize;
+    update_rightbar_tab(state, &tab_id, |tab| {
+        if let Some(terminal) = &mut tab.terminal {
+            terminal.max_input_bytes = environment
+                .get("maxInputBytes")
+                .and_then(Value::as_u64)
+                .unwrap_or(1024) as usize;
+            terminal.max_buffered_bytes = environment
+                .get("maxBufferedBytes")
+                .and_then(Value::as_u64)
+                .unwrap_or(64 * 1024) as usize;
+            terminal.max_cols = max_cols;
+            terminal.max_rows = max_rows;
+            terminal.scrollback = environment
+                .get("scrollback")
+                .and_then(Value::as_u64)
+                .unwrap_or(0) as usize;
+        }
+    });
     update_rightbar_tab(state, &tab_id, |tab| {
         if let Some(terminal) = &mut tab.terminal {
             terminal.status = "creating".to_owned();
@@ -9514,7 +9988,7 @@ async fn create_sidebar_terminal(state: ShellState, tab_id: String) {
     });
     let terminal_id = format!("web-terminal-{}", Uuid::new_v4());
     let shell_path = state.terminal_shell.get_untracked();
-    let mut terminal_request = json!({"id": terminal_id, "cols": 80, "rows": 24});
+    let mut terminal_request = json!({"id": terminal_id, "cols": 80.min(max_cols).max(2), "rows": 24.min(max_rows).max(1)});
     if !shell_path.is_empty() {
         terminal_request["shellPath"] = json!(shell_path);
     }
@@ -9557,14 +10031,34 @@ async fn create_sidebar_terminal(state: ShellState, tab_id: String) {
 
 fn open_sidebar_kind(state: ShellState, kind: RightDockTabKind) {
     expand_rightbar(state);
+    let pane = if state.rightbar_split.get_untracked() {
+        state.rightbar_focused_pane.get_untracked()
+    } else {
+        0
+    };
+    // Oracle page uniqueness is per pane. Terminal and Browser declare
+    // `multiple: true`; Files is a page and deduplicates in its target pane.
     if kind == RightDockTabKind::Files {
         if let Some(existing) = state
             .rightbar_tabs
             .get_untracked()
             .into_iter()
-            .find(|tab| tab.kind == RightDockTabKind::Files)
+            .find(|tab| tab.kind == RightDockTabKind::Files && tab.pane == pane)
         {
-            state.rightbar_active.set(Some(existing.id));
+            let replaced_guide = state
+                .rightbar_tabs
+                .get_untracked()
+                .into_iter()
+                .find(|tab| {
+                    tab.pane == pane
+                        && tab.kind == RightDockTabKind::Guide
+                        && active_id_for_pane(state, pane).as_deref() == Some(tab.id.as_str())
+                })
+                .map(|tab| tab.id);
+            set_active_tab(state, pane, Some(existing.id));
+            if let Some(guide_id) = replaced_guide {
+                close_rightbar_tab(state, guide_id);
+            }
             return;
         }
     }
@@ -9579,6 +10073,7 @@ fn open_sidebar_kind(state: ShellState, kind: RightDockTabKind) {
     let tab = RightSidebarTab {
         id: id.clone(),
         kind,
+        pane,
         title,
         files: (kind == RightDockTabKind::Files).then(|| SidebarFilesState {
             status: "loading".to_owned(),
@@ -9596,11 +10091,12 @@ fn open_sidebar_kind(state: ShellState, kind: RightDockTabKind) {
         }),
         plan: None,
     };
-    let active = state.rightbar_active.get_untracked();
+    let active = active_id_for_pane(state, pane);
     state.rightbar_tabs.update(|tabs| {
         let replacement = active.as_ref().and_then(|active_id| {
-            tabs.iter()
-                .position(|tab| tab.id == *active_id && tab.kind == RightDockTabKind::Guide)
+            tabs.iter().position(|tab| {
+                tab.id == *active_id && tab.pane == pane && tab.kind == RightDockTabKind::Guide
+            })
         });
         if let Some(index) = replacement {
             tabs[index] = tab.clone();
@@ -9608,7 +10104,7 @@ fn open_sidebar_kind(state: ShellState, kind: RightDockTabKind) {
             tabs.push(tab.clone());
         }
     });
-    state.rightbar_active.set(Some(id.clone()));
+    set_active_tab(state, pane, Some(id.clone()));
     match kind {
         RightDockTabKind::Files => {
             wasm_bindgen_futures::spawn_local(load_sidebar_files(state, id, String::new()))
@@ -9633,13 +10129,19 @@ fn open_plan_preview(state: ShellState, identity: String, title: String, markdow
                 .as_ref()
                 .is_some_and(|plan| plan.identity == identity)
     }) {
-        state.rightbar_active.set(Some(existing.id));
+        let pane = existing.pane;
+        set_active_tab(state, pane, Some(existing.id));
         return;
     }
     let id = format!("plan-{}", Uuid::new_v4());
     let tab = RightSidebarTab {
         id: id.clone(),
         kind: RightDockTabKind::Plan,
+        pane: if state.rightbar_split.get_untracked() {
+            state.rightbar_focused_pane.get_untracked()
+        } else {
+            0
+        },
         title: title.clone(),
         files: None,
         terminal: None,
@@ -9650,11 +10152,13 @@ fn open_plan_preview(state: ShellState, identity: String, title: String, markdow
             markdown,
         }),
     };
-    let active = state.rightbar_active.get_untracked();
+    let pane = tab.pane;
+    let active = active_id_for_pane(state, pane);
     state.rightbar_tabs.update(|tabs| {
         let replacement = active.as_ref().and_then(|active_id| {
-            tabs.iter()
-                .position(|tab| tab.id == *active_id && tab.kind == RightDockTabKind::Guide)
+            tabs.iter().position(|tab| {
+                tab.id == *active_id && tab.pane == pane && tab.kind == RightDockTabKind::Guide
+            })
         });
         if let Some(index) = replacement {
             tabs[index] = tab.clone();
@@ -9662,7 +10166,7 @@ fn open_plan_preview(state: ShellState, identity: String, title: String, markdow
             tabs.push(tab.clone());
         }
     });
-    state.rightbar_active.set(Some(id));
+    set_active_tab(state, pane, Some(id));
 }
 
 fn strip_terminal_ansi(input: &str) -> String {
@@ -9732,7 +10236,14 @@ fn apply_terminal_frame(state: ShellState, tab_id: &str, frame: &Value) {
                     terminal.title = title.to_owned();
                     tab.title = title.to_owned();
                 }
+                terminal.process_state = frame
+                    .pointer("/info/state")
+                    .and_then(Value::as_str)
+                    .unwrap_or("running")
+                    .to_owned();
+                terminal.exit_code = frame.pointer("/info/exitCode").and_then(Value::as_i64);
                 terminal.error = None;
+                terminal.issue = None;
             }
             "output" => {
                 if let Some(data) = frame.get("data").and_then(Value::as_str) {
@@ -9748,6 +10259,12 @@ fn apply_terminal_frame(state: ShellState, tab_id: &str, frame: &Value) {
                     terminal.title = title.to_owned();
                     tab.title = title.to_owned();
                 }
+                terminal.process_state = frame
+                    .pointer("/info/state")
+                    .and_then(Value::as_str)
+                    .unwrap_or("running")
+                    .to_owned();
+                terminal.exit_code = frame.pointer("/info/exitCode").and_then(Value::as_i64);
                 if let Some(error) = frame.pointer("/info/error").and_then(Value::as_str) {
                     terminal.error = Some(error.to_owned());
                 }
@@ -9768,6 +10285,7 @@ async fn attach_sidebar_terminal(
     terminal_id: String,
     sender_signal: RwSignal<Option<mpsc::UnboundedSender<Value>>>,
     input_acknowledged: RwSignal<u64>,
+    input_inflight: RwSignal<Vec<(u64, usize)>>,
 ) {
     update_rightbar_tab(state, &tab_id, |tab| {
         if let Some(terminal) = &mut tab.terminal {
@@ -9839,6 +10357,9 @@ async fn attach_sidebar_terminal(
                 if value.get("type").and_then(Value::as_str) == Some("ack") {
                     if let Some(sequence) = value.get("sequence").and_then(Value::as_u64) {
                         input_acknowledged.set(sequence);
+                        input_inflight.update(|pending| {
+                            pending.retain(|(pending_sequence, _)| *pending_sequence > sequence)
+                        });
                     }
                 }
                 apply_terminal_frame(state, &tab_id, &value);
@@ -9854,34 +10375,136 @@ async fn attach_sidebar_terminal(
                 break;
             }
         }
+        // The multiplexed stream can yield immediate empty/heartbeat frames for many
+        // turns in a row. Always yield once per iteration so a dense frame burst cannot
+        // monopolize the browser event loop (oracle xterm input/output likewise remains
+        // task-scheduled rather than synchronous).
+        gloo_timers::future::TimeoutFuture::new(0).await;
     }
     sender_signal.set(None);
+    update_rightbar_tab(state, &tab_id, |tab| {
+        if let Some(terminal) = &mut tab.terminal {
+            if terminal.status != "error" {
+                terminal.status = "disconnected".to_owned();
+                terminal.writable = false;
+            }
+        }
+    });
+}
+
+fn terminal_grid_dimensions(
+    element: &web_sys::HtmlElement,
+    font_size: f64,
+    max_cols: usize,
+    max_rows: usize,
+) -> Option<(usize, usize)> {
+    let width = f64::from(element.client_width()) - 16.0;
+    let height = f64::from(element.client_height()) - 16.0;
+    if width <= 0.0 || height <= 0.0 {
+        return None;
+    }
+    // xterm measures the active monospace face; the product's monospace faces
+    // all use a narrow advance close to 0.6em, and FitAddon floors both axes.
+    let cell_width = (font_size * 0.6).max(1.0);
+    let cell_height = font_size.max(1.0);
+    let cols = (width / cell_width).floor() as usize;
+    let rows = (height / cell_height).floor() as usize;
+    if cols < 2 || rows < 1 {
+        return None;
+    }
+    Some((cols.min(max_cols.max(2)), rows.min(max_rows.max(1))))
+}
+
+fn send_terminal_resize(
+    state: ShellState,
+    tab_id: String,
+    sender_signal: RwSignal<Option<mpsc::UnboundedSender<Value>>>,
+    sequence_signal: RwSignal<u64>,
+    cols: usize,
+    rows: usize,
+) {
+    let Some(terminal) = state
+        .rightbar_tabs
+        .get_untracked()
+        .into_iter()
+        .find(|tab| tab.id == tab_id)
+        .and_then(|tab| tab.terminal)
+    else {
+        return;
+    };
+    if !terminal.writable || terminal.process_state != "running" {
+        return;
+    }
+    let Some(sender) = sender_signal.get_untracked() else {
+        return;
+    };
+    let sequence = sequence_signal.get_untracked() + 1;
+    let command = json!({"type": "resize", "sequence": sequence, "cols": cols, "rows": rows});
+    if sender.unbounded_send(command).is_ok() {
+        sequence_signal.set(sequence);
+    }
 }
 
 fn send_terminal_input(
+    state: ShellState,
+    tab_id: String,
     sender_signal: RwSignal<Option<mpsc::UnboundedSender<Value>>>,
     sequence_signal: RwSignal<u64>,
-    acknowledged_signal: RwSignal<u64>,
+    _acknowledged_signal: RwSignal<u64>,
+    input_inflight: RwSignal<Vec<(u64, usize)>>,
+    input_total: RwSignal<usize>,
     data: String,
 ) {
     if data.is_empty() {
         return;
     }
-    if sequence_signal
+    let Some(terminal) = state
+        .rightbar_tabs
         .get_untracked()
-        .saturating_sub(acknowledged_signal.get_untracked())
-        >= 64
-    {
+        .into_iter()
+        .find(|tab| tab.id == tab_id)
+        .and_then(|tab| tab.terminal)
+    else {
+        return;
+    };
+    if !terminal.writable || terminal.process_state != "running" {
         return;
     }
-    let data = data.chars().take(1024).collect::<String>();
+    let bytes = data.len();
+    let pending_bytes = input_inflight
+        .get_untracked()
+        .iter()
+        .map(|(_, bytes)| *bytes)
+        .sum::<usize>();
+    let over_input =
+        input_total.get_untracked().saturating_add(bytes) > terminal.max_input_bytes.max(1024);
+    let over_buffered =
+        pending_bytes.saturating_add(bytes + 96) > terminal.max_buffered_bytes.max(64 * 1024);
+    if over_input || over_buffered {
+        update_rightbar_tab(state, &tab_id, |tab| {
+            if let Some(terminal) = &mut tab.terminal {
+                terminal.status = "failed".to_owned();
+                terminal.issue = Some("inputFull".to_owned());
+                terminal.error = Some(copy_value(
+                    &state.locale.get_untracked(),
+                    "sidebarTerminal:inputFull",
+                ));
+                terminal.writable = false;
+            }
+        });
+        sender_signal.set(None);
+        return;
+    }
     let Some(sender) = sender_signal.get_untracked() else {
         return;
     };
     let sequence = sequence_signal.get_untracked() + 1;
+    let frame_bytes = bytes + 96;
     let command = json!({"type": "write", "sequence": sequence, "data": data, "typed": true});
     if sender.unbounded_send(command).is_ok() {
         sequence_signal.set(sequence);
+        input_total.update(|total| *total += bytes);
+        input_inflight.update(|pending| pending.push((sequence, frame_bytes)));
     }
 }
 
@@ -10056,6 +10679,7 @@ fn RightbarGuide(state: ShellState) -> impl IntoView {
           <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarFiles:guide.title")}</span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarFiles:guide.description")}</span></span>
           <span class="rs-guideShortcut" aria-hidden="true">"⌥⌘P"</span>
         </button></div>
+        <Show when=move || !state.guide_unpinned.get().iter().any(|entry| entry == "terminal:new")>
         <div class="rs-guideEntryCell rs-terminalGuideCell" data-sidebar-right-guide-entry="terminal">
           <button type="button" class="rs-guideEntry rs-terminalMain" aria-label=move || format!("{} {}", copy_value(&locale.get(), "sidebarTerminal:new"), copy_value(&locale.get(), "sidebarTerminal:description")) on:click=move |_| open_sidebar_kind(state, RightDockTabKind::Terminal)></button>
           <span class="rs-guideEntryIcon">{guide_terminal_artwork(26)}</span>
@@ -10088,6 +10712,13 @@ fn RightbarGuide(state: ShellState) -> impl IntoView {
             }).collect_view().into_any()
           }}
         </div></Portal></Show>
+        </Show>
+        <Show when=move || !state.guide_unpinned.get().iter().any(|entry| entry == "browser:new")>
+          <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="browser" on:click=move |_| open_sidebar_kind(state, RightDockTabKind::Browser)>
+            <span class="rs-guideEntryIcon">{guide_browser_artwork(26)}</span>
+            <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarBrowser:guide.title")}</span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarBrowser:guide.description")}</span></span>
+          </button></div>
+        </Show>
         <div class="rs-guideMoreAnchor"><button type="button" class="rs-guideEntry" aria-label=move || copy_value(&locale.get(), "sidebarRight:tab.guide.more") aria-haspopup="menu" aria-expanded=move || state.rightbar_more_open.get().to_string() on:click=move |_| state.rightbar_more_open.update(|open| *open = !*open)>
           <span class="rs-guideEntryIcon">{guide_more_icon()}</span>
           <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarRight:tab.guide.more")}</span></span>
@@ -10207,6 +10838,9 @@ fn RightbarFiles(state: ShellState, tab_id: String) -> impl IntoView {
                     view! { <ul class="rs-fileLevel">{rows.into_iter().map(|row| {
                       let directory = row.entry.kind == "directory";
                       let row_path = row.entry.path.clone();
+                      let menu_path = row.entry.path.clone();
+                      let menu_kind = row.entry.kind.clone();
+                      let menu_tab_id = tab_id.clone();
                       let depth_class = format!("rs-fileDepth{}", row.depth.min(12));
                       let loading = files.loading.iter().any(|candidate| candidate == &row_path);
                       let error = files.directory_errors.iter().find(|(candidate, _)| candidate == &row_path).map(|(_, message)| message.clone());
@@ -10214,6 +10848,10 @@ fn RightbarFiles(state: ShellState, tab_id: String) -> impl IntoView {
                         <div class=format!("rs-fileRow {depth_class}") data-hidden=row.hidden.to_string()>
                           <button type="button" class="rs-fileAction" data-entry-kind=row.entry.kind.clone() aria-expanded=directory.then(|| row.expanded.to_string()) on:click=move |_| {
                             if directory { toggle_sidebar_directory(state, active_rightbar_tab_id(state), row_path.clone()); }
+                          } on:contextmenu=move |event: web_sys::MouseEvent| {
+                            event.prevent_default();
+                            event.stop_propagation();
+                            open_rightbar_file_menu(state, menu_tab_id.clone(), menu_path.clone(), menu_kind.clone(), event.client_x() as f64, event.client_y() as f64);
                           }>
                             <span class="rs-fileIcon">{if directory { if row.expanded { folder_open_icon(16).into_any() } else { folder_icon(16).into_any() } } else { sidebar_file_type_icon(&row.entry.name, 16).into_any() }}</span>
                             <span class="rs-fileName">{row.entry.name.clone()}</span>
@@ -10275,14 +10913,33 @@ fn RightbarFiles(state: ShellState, tab_id: String) -> impl IntoView {
     }
 }
 
+fn reconnect_sidebar_terminal(state: ShellState, tab_id: String) {
+    state
+        .terminal_attachments
+        .update(|rows| rows.retain(|(attached_tab, _)| *attached_tab != tab_id));
+    update_rightbar_tab(state, &tab_id, |tab| {
+        if let Some(terminal) = &mut tab.terminal {
+            terminal.status = "connecting".to_owned();
+            terminal.error = None;
+            terminal.writable = false;
+        }
+    });
+}
+
 #[component]
 fn RightbarTerminal(state: ShellState, tab_id: String) -> impl IntoView {
     let locale = state.locale;
     let sender_signal = RwSignal::new(None::<mpsc::UnboundedSender<Value>>);
     let input_sequence = RwSignal::new(0u64);
     let input_acknowledged = RwSignal::new(0u64);
-    let attach_generation = RwSignal::new(None::<String>);
+    let input_inflight = RwSignal::new(Vec::<(u64, usize)>::new());
+    let input_total = RwSignal::new(0usize);
+    let screen_ref = NodeRef::<leptos::html::Div>::new();
+    let resize_slot: BrowserResizeSlot = StoredValue::new_local(Vec::new());
+    let last_dimensions = RwSignal::new(None::<(usize, usize)>);
+    let terminal_at_bottom = RwSignal::new(true);
     let effect_tab_id = tab_id.clone();
+    let scroll_tab_id = tab_id.clone();
     Effect::new(move |_| {
         let terminal = state
             .rightbar_tabs
@@ -10297,19 +10954,99 @@ fn RightbarTerminal(state: ShellState, tab_id: String) -> impl IntoView {
         }) else {
             return;
         };
-        if attach_generation.get_untracked().as_deref() == Some(id.as_str()) {
+        if state
+            .terminal_attachments
+            .get_untracked()
+            .iter()
+            .any(|(attached_tab, attached_id)| attached_tab == &effect_tab_id && attached_id == &id)
+        {
             return;
         }
-        attach_generation.set(Some(id.clone()));
+        state.terminal_attachments.update(|rows| {
+            rows.retain(|(attached_tab, _)| *attached_tab != effect_tab_id);
+            rows.push((effect_tab_id.clone(), id.clone()));
+        });
         input_sequence.set(0);
         input_acknowledged.set(0);
+        input_inflight.set(Vec::new());
+        input_total.set(0);
+        terminal_at_bottom.set(true);
         wasm_bindgen_futures::spawn_local(attach_sidebar_terminal(
             state,
             effect_tab_id.clone(),
             id,
             sender_signal,
             input_acknowledged,
+            input_inflight,
         ));
+    });
+    Effect::new(move |_| {
+        let revision = state
+            .rightbar_tabs
+            .get()
+            .into_iter()
+            .find(|tab| tab.id == scroll_tab_id)
+            .and_then(|tab| tab.terminal)
+            .map(|terminal| terminal.screen.len());
+        if revision.is_none() || !terminal_at_bottom.get_untracked() {
+            return;
+        }
+        if let Some(pre) = screen_ref
+            .get()
+            .and_then(|screen| {
+                screen
+                    .unchecked_ref::<web_sys::HtmlElement>()
+                    .query_selector("pre")
+                    .ok()
+                    .flatten()
+            })
+            .and_then(|pre| pre.dyn_into::<web_sys::HtmlElement>().ok())
+        {
+            pre.set_scroll_top(pre.scroll_height());
+        }
+    });
+    screen_ref.on_load({
+        let resize_tab_id = tab_id.clone();
+        move |element| {
+            let observed = element.clone();
+            let callback = Closure::wrap(Box::new(move || {
+                let font_size = state.theme_settings.get_untracked().terminal_font_size;
+                let Some((max_cols, max_rows)) = state
+                    .rightbar_tabs
+                    .get_untracked()
+                    .into_iter()
+                    .find(|tab| tab.id == resize_tab_id)
+                    .and_then(|tab| tab.terminal)
+                    .map(|terminal| (terminal.max_cols, terminal.max_rows))
+                else {
+                    return;
+                };
+                if let Some((cols, rows)) = terminal_grid_dimensions(
+                    observed.unchecked_ref::<web_sys::HtmlElement>(),
+                    f64::from(font_size),
+                    max_cols,
+                    max_rows,
+                ) {
+                    if last_dimensions.get_untracked() != Some((cols, rows)) {
+                        last_dimensions.set(Some((cols, rows)));
+                        send_terminal_resize(
+                            state,
+                            resize_tab_id.clone(),
+                            sender_signal,
+                            input_sequence,
+                            cols,
+                            rows,
+                        );
+                    }
+                }
+            }) as Box<dyn FnMut()>);
+            if let Ok(observer) = web_sys::ResizeObserver::new(callback.as_ref().unchecked_ref()) {
+                observer.observe(element.unchecked_ref::<web_sys::HtmlElement>());
+                resize_slot.update_value(|rows| {
+                    rows.push(BrowserResizeObservation { observer, callback });
+                });
+            }
+        }
     });
     view! {
       {move || {
@@ -10319,33 +11056,75 @@ fn RightbarTerminal(state: ShellState, tab_id: String) -> impl IntoView {
         let Some(terminal) = tab.terminal else {
           return view! { <p class="rs-unavailable">{copy_value(&locale.get(), "sidebarRight:tab.unavailable")}</p> }.into_any();
         };
+        let focus_tab_id = tab_id.clone();
         view! {
           <div class="rs-terminalRoot">
-            {if terminal.status == "error" {
+            {if terminal.terminal_id.is_none() && terminal.status == "error" {
               let retry_tab_id = tab_id.clone();
               let message = terminal.error.clone().unwrap_or_else(|| copy_value(&locale.get(), "sidebarTerminal:unavailable"));
-              view! { <div class="rs-terminalEmpty"><p class="rs-terminalEmptyMessage">{message}</p><button type="button" class="rs-textAction" on:click=move |_| wasm_bindgen_futures::spawn_local(create_sidebar_terminal(state, retry_tab_id.clone()))><span class="rs-actionIcon">{plus_icon(14)}</span>{copy_value(&locale.get(), "sidebarTerminal:retry")}</button></div> }.into_any()
-            } else if terminal.status != "ready" {
-              let key = match terminal.status.as_str() {
-                "creating" => "sidebarTerminal:creating",
-                "connecting" => "sidebarTerminal:connecting",
-                _ => "sidebarTerminal:loading",
-              };
-              view! { <div class="rs-terminalEmpty"><p class="rs-terminalEmptyMessage">{copy_value(&locale.get(), key)}</p></div> }.into_any()
+              view! { <div class="rs-terminalEmpty"><p class="rs-terminalEmptyMessage" role="alert">{message}</p><button type="button" class="rs-textAction" on:click=move |_| wasm_bindgen_futures::spawn_local(create_sidebar_terminal(state, retry_tab_id.clone()))><span class="rs-actionIcon">{plus_icon(14)}</span>{copy_value(&locale.get(), "sidebarTerminal:retry")}</button></div> }.into_any()
             } else {
-              view! { <div class="rs-terminalScreen" tabindex="0" data-terminal-screen role="application" aria-label=copy_value(&locale.get(), "sidebarTerminal:title") on:keydown=move |event| {
-                if let Some(data) = terminal_key_data(&event) {
+              let ended = terminal.process_state == "exited" || terminal.status == "closed";
+              let reconnecting = terminal.status == "disconnected" || terminal.status == "error";
+              let readonly = terminal.status == "ready" && terminal.process_state == "running" && !terminal.writable;
+              let status_text = match terminal.status.as_str() {
+                "loading" => Some(copy_value(&locale.get(), "sidebarTerminal:loading")),
+                "creating" => Some(copy_value(&locale.get(), "sidebarTerminal:creating")),
+                "connecting" => Some(copy_value(&locale.get(), "sidebarTerminal:connecting")),
+                "disconnected" => Some(copy_value(&locale.get(), "sidebarTerminal:disconnected")),
+                _ if terminal.process_state == "exited" => Some(copy_format(&locale.get(), "sidebarTerminal:exited", &[("code", terminal.exit_code.map(|code| code.to_string()).unwrap_or_else(|| "—".to_owned()))])),
+                _ if terminal.process_state == "failed" => Some(copy_value(&locale.get(), "sidebarTerminal:unavailable")),
+                _ if terminal.status == "closed" => Some(copy_value(&locale.get(), "sidebarTerminal:closed")),
+                _ => None,
+              };
+              let new_tab_id = tab_id.clone();
+              let control_tab_id = tab_id.clone();
+              let reconnect_tab_id = tab_id.clone();
+              let key_tab_id = tab_id.clone();
+              let paste_tab_id = tab_id.clone();
+              view! {
+                <>
+                {(status_text.is_some() || reconnecting || readonly || ended).then(|| {
+                  let status_text = status_text.clone();
+                  view! { <div class="rs-terminalStatus" role="status">
+                    {status_text.map(|text| view! { <span>{text}</span> })}
+                    {readonly.then(|| view! { <><span>{copy_value(&locale.get(), "sidebarTerminal:readonly")}</span><button type="button" class="rs-textAction" on:click=move |_| reconnect_sidebar_terminal(state, control_tab_id.clone())>{copy_value(&locale.get(), "sidebarTerminal:control")}</button></> })}
+                    {reconnecting.then(|| view! { <button type="button" class="rs-textAction" on:click=move |_| reconnect_sidebar_terminal(state, reconnect_tab_id.clone())>{copy_value(&locale.get(), "sidebarTerminal:reconnect")}</button> })}
+                    {ended.then(|| view! { <button type="button" class="rs-textAction" on:click=move |_| wasm_bindgen_futures::spawn_local(create_sidebar_terminal(state, new_tab_id.clone()))><span class="rs-actionIcon">{plus_icon(14)}</span>{copy_value(&locale.get(), "sidebarTerminal:new")}</button> })}
+                  </div> }
+                })}
+                {terminal.terminal_id.is_some().then(|| view! { <div node_ref=screen_ref class="rs-terminalScreen" tabindex="0" data-terminal-screen role="application" aria-label=copy_value(&locale.get(), "sidebarTerminal:title") on:focus=move |_| {
+                    if let Some(element) = screen_ref.get() {
+                      let element = element.unchecked_ref::<web_sys::HtmlElement>().clone();
+                      let font_size = state.theme_settings.get_untracked().terminal_font_size;
+                      if let Some((max_cols, max_rows)) = state.rightbar_tabs.get_untracked().into_iter().find(|tab| tab.id == focus_tab_id).and_then(|tab| tab.terminal).map(|terminal| (terminal.max_cols, terminal.max_rows)) {
+                        if let Some((cols, rows)) = terminal_grid_dimensions(&element, f64::from(font_size), max_cols, max_rows) {
+                          if last_dimensions.get_untracked() != Some((cols, rows)) {
+                            last_dimensions.set(Some((cols, rows)));
+                            send_terminal_resize(state, focus_tab_id.clone(), sender_signal, input_sequence, cols, rows);
+                          }
+                        }
+                      }
+                    }
+                  } on:keydown=move |event| {
+                  if let Some(data) = terminal_key_data(&event) {
+                    event.prevent_default();
+                    send_terminal_input(state, key_tab_id.clone(), sender_signal, input_sequence, input_acknowledged, input_inflight, input_total, data);
+                  }
+                } on:paste=move |event: web_sys::ClipboardEvent| {
                   event.prevent_default();
-                  send_terminal_input(sender_signal, input_sequence, input_acknowledged, data);
-                }
-              } on:paste=move |event: web_sys::ClipboardEvent| {
-                event.prevent_default();
-                if let Some(text) = event.clipboard_data().and_then(|data| data.get_data("text").ok()) {
-                  send_terminal_input(sender_signal, input_sequence, input_acknowledged, text);
-                }
-              }><pre>{terminal.screen.clone()}</pre></div> }.into_any()
+                  if let Some(text) = event.clipboard_data().and_then(|data| data.get_data("text").ok()) {
+                    send_terminal_input(state, paste_tab_id.clone(), sender_signal, input_sequence, input_acknowledged, input_inflight, input_total, text);
+                  }
+                }><pre on:scroll=move |event| {
+                    if let Some(pre) = event.target().and_then(|target| target.dyn_into::<web_sys::HtmlElement>().ok()) {
+                      terminal_at_bottom.set(pre.scroll_height() - pre.scroll_top() - pre.client_height() < 4);
+                    }
+                  }>{terminal.screen.clone()}</pre></div> })}
+                {terminal.error.clone().filter(|_| terminal.terminal_id.is_some()).map(|message| view! { <p class="rs-terminalError" role="alert">{copy_format(&locale.get(), "sidebarTerminal:failed", &[("message", message)])}</p> })}
+                </>
+              }.into_any()
             }}
-            {(!terminal.writable && terminal.status == "ready").then(|| view! { <div class="rs-terminalStatus"><span>{copy_value(&locale.get(), "sidebarTerminal:readonly")}</span><button type="button" class="rs-textAction">{copy_value(&locale.get(), "sidebarTerminal:control")}</button></div> })}
           </div>
         }.into_any()
       }}
@@ -10468,17 +11247,141 @@ fn RightbarPlan(state: ShellState, tab: RightSidebarTab) -> impl IntoView {
     .into_any()
 }
 
+fn close_menu_tab(state: ShellState) {
+    let Some(menu) = state.rightbar_tab_menu.get_untracked() else {
+        return;
+    };
+    state.rightbar_tab_menu.set(None);
+    close_rightbar_tab(state, menu.tab_id);
+}
+
+fn close_menu_tab_others(state: ShellState) {
+    let Some(menu) = state.rightbar_tab_menu.get_untracked() else {
+        return;
+    };
+    state.rightbar_tab_menu.set(None);
+    let tabs = state.rightbar_tabs.get_untracked();
+    let split = state.rightbar_split.get_untracked();
+    let ids = tabs
+        .iter()
+        .filter(|tab| {
+            tab.pane == menu.pane
+                && tab.id != menu.tab_id
+                && can_close_rightbar_tab(&tabs, &tab.id, split)
+        })
+        .map(|tab| tab.id.clone())
+        .collect::<Vec<_>>();
+    close_rightbar_tabs(state, ids);
+}
+
+fn close_menu_tabs_right(state: ShellState) {
+    let Some(menu) = state.rightbar_tab_menu.get_untracked() else {
+        return;
+    };
+    state.rightbar_tab_menu.set(None);
+    let tabs = state.rightbar_tabs.get_untracked();
+    let split = state.rightbar_split.get_untracked();
+    let pane_tabs = tabs
+        .iter()
+        .filter(|tab| tab.pane == menu.pane)
+        .collect::<Vec<_>>();
+    let index = pane_tabs
+        .iter()
+        .position(|tab| tab.id == menu.tab_id)
+        .unwrap_or(0);
+    let ids = pane_tabs
+        .iter()
+        .skip(index + 1)
+        .filter(|tab| can_close_rightbar_tab(&tabs, &tab.id, split))
+        .map(|tab| tab.id.clone())
+        .collect::<Vec<_>>();
+    close_rightbar_tabs(state, ids);
+}
+
+fn copy_file_menu_path(state: ShellState) {
+    let Some(menu) = state.rightbar_file_menu.get_untracked() else {
+        return;
+    };
+    state.rightbar_file_menu.set(None);
+    let absolute = sidebar_absolute_path(state, &menu.path);
+    if let Some(window) = web_sys::window() {
+        let _ = window.navigator().clipboard().write_text(&absolute);
+    }
+}
+
+fn close_secondary_rightbar_pane(state: ShellState) {
+    let ids = state
+        .rightbar_tabs
+        .get_untracked()
+        .into_iter()
+        .filter(|tab| tab.pane == 1)
+        .map(|tab| tab.id)
+        .collect::<Vec<_>>();
+    close_rightbar_tabs(state, ids);
+}
+
 #[component]
 fn RightSidebarTabButton(state: ShellState, tab: RightSidebarTab) -> impl IntoView {
     let locale = state.locale;
     let focus_id = tab.id.clone();
     let close_id = tab.id.clone();
+    let tabindex_id = tab.id.clone();
+    let aria_id = tab.id.clone();
     let active_id = tab.id.clone();
+    let close_class_id = tab.id.clone();
+    let close_disabled_id = tab.id.clone();
+    let quiet_id = tab.id.clone();
+    let menu_id = tab.id.clone();
+    let key_id = tab.id.clone();
+    let aux_id = tab.id.clone();
+    let pane = tab.pane;
     let sole_guide = tab.kind == RightDockTabKind::Guide;
+    let quiet = move || {
+        let tabs = state.rightbar_tabs.get();
+        let pane_count = tabs
+            .iter()
+            .filter(|candidate| candidate.pane == pane)
+            .count();
+        pane_count == 1 && !can_close_rightbar_tab(&tabs, &quiet_id, state.rightbar_split.get())
+    };
     view! {
-      <div class=move || if state.rightbar_active.get().as_deref() == Some(active_id.as_str()) { "rs-tab rs-tabActive" } else { "rs-tab" } data-sidebar-right-tab=tab.id.clone() on:click=move |_| state.rightbar_active.set(Some(focus_id.clone()))>
+      <div
+        role="tab"
+        tabindex=move || if active_id_for_pane(state, pane).as_deref() == Some(tabindex_id.as_str()) { "0" } else { "-1" }
+        aria-selected=move || (active_id_for_pane(state, pane).as_deref() == Some(aria_id.as_str())).to_string()
+        class={
+          let quiet_class = quiet.clone();
+          move || {
+            let base = if active_id_for_pane(state, pane).as_deref() == Some(active_id.as_str()) { "rs-tab rs-tabActive" } else { "rs-tab" };
+            if quiet_class() { format!("{base} rs-tabQuiet") } else { base.to_owned() }
+          }
+        }
+        data-sidebar-right-tab=tab.id.clone()
+        data-dockkit-tab=tab.id.clone()
+        data-dockkit-tab-quiet={let quiet_data = quiet.clone(); move || quiet_data().then_some("")}
+        on:click=move |_| set_active_tab(state, pane, Some(focus_id.clone()))
+        on:contextmenu=move |event: web_sys::MouseEvent| {
+          event.prevent_default();
+          event.stop_propagation();
+          open_rightbar_tab_menu(state, menu_id.clone(), pane, event.client_x() as f64, event.client_y() as f64);
+        }
+        on:keydown=move |event: web_sys::KeyboardEvent| rightbar_tab_keydown(state, pane, key_id.clone(), event)
+        on:auxclick=move |event: web_sys::MouseEvent| {
+          if event.button() == 1 {
+            event.prevent_default();
+            event.stop_propagation();
+            close_rightbar_tab(state, aux_id.clone());
+          }
+        }
+      >
         <div class="rs-tabTitle"><span class="rs-tabIcon">{match tab.kind { RightDockTabKind::Guide => compass_icon(15, "rs-tabCompass").into_any(), RightDockTabKind::Files => folder_icon(15).into_any(), RightDockTabKind::Terminal => guide_terminal_artwork(15).into_any(), RightDockTabKind::Browser => guide_browser_artwork(15).into_any(), RightDockTabKind::Plan => plan_file_icon(15).into_any() }}</span><span>{tab.title.clone()}</span></div>
-        <button type="button" class=move || if sole_guide && state.rightbar_tabs.get().len() == 1 { "rs-tabClose rs-tabCloseHidden" } else { "rs-tabClose" } disabled=move || sole_guide && state.rightbar_tabs.get().len() == 1 aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.closeTab") on:click=move |event| {
+        <button type="button" class=move || {
+          let tabs = state.rightbar_tabs.get();
+          if sole_guide && !can_close_rightbar_tab(&tabs, &close_class_id, state.rightbar_split.get()) { "rs-tabClose rs-tabCloseHidden" } else { "rs-tabClose" }
+        } disabled=move || {
+          let tabs = state.rightbar_tabs.get();
+          sole_guide && !can_close_rightbar_tab(&tabs, &close_disabled_id, state.rightbar_split.get())
+        } aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.closeTab") on:click=move |event| {
           event.stop_propagation();
           close_rightbar_tab(state, close_id.clone());
         }>{rs_close_icon(14)}</button>
@@ -10486,9 +11389,125 @@ fn RightSidebarTabButton(state: ShellState, tab: RightSidebarTab) -> impl IntoVi
     }
 }
 
+fn rightbar_body(state: ShellState, tab: RightSidebarTab) -> AnyView {
+    match tab.kind {
+        RightDockTabKind::Guide => view! { <RightbarGuide state=state/> }.into_any(),
+        RightDockTabKind::Files => {
+            view! { <RightbarFiles state=state tab_id=tab.id.clone()/> }.into_any()
+        }
+        RightDockTabKind::Terminal => {
+            view! { <RightbarTerminal state=state tab_id=tab.id.clone()/> }.into_any()
+        }
+        RightDockTabKind::Browser => {
+            view! { <RightbarBrowser state=state tab_id=tab.id.clone()/> }.into_any()
+        }
+        RightDockTabKind::Plan => view! { <RightbarPlan state=state tab=tab.clone()/> }.into_any(),
+    }
+}
+
+#[component]
+fn RightSidebarPane(state: ShellState, pane: u8) -> impl IntoView {
+    let locale = state.locale;
+    view! {
+      <div class=move || if pane == 1 { "rs-pane rs-paneSecondary" } else { "rs-pane" } data-dockkit-pane data-dockkit-column=move || pane.to_string() tabindex="-1" on:click=move |_| state.rightbar_focused_pane.set(pane)>
+        <div class="rs-tabStrip" role="tablist" data-dockkit-strip>
+          <div class="rs-stripTabs">
+            {move || state.rightbar_tabs.get().into_iter().filter(|tab| tab.pane == pane).map(|tab| view! { <RightSidebarTabButton state=state tab=tab/> }).collect_view()}
+          </div>
+          <div class="rs-stripFill"></div>
+          <button type="button" class="rs-iconButton rs-addTab" aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.addTab") on:click=move |_| add_or_focus_guide(state, pane)>{plus_icon(14)}</button>
+          {if pane == 0 {
+            view! { <button type="button" class="rs-iconButton" aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.splitPane") aria-keyshortcuts="Meta+Backslash" disabled=move || state.rightbar_split.get() on:click=move |_| split_rightbar(state)>{split_icon(15)}</button> }.into_any()
+          } else {
+            view! { <button type="button" class="rs-iconButton" aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.closeTab") on:click=move |_| close_secondary_rightbar_pane(state)>{rs_close_icon(15)}</button> }.into_any()
+          }}
+          {if pane == 0 {
+            view! { <div class="rs-stripChrome">
+              <button type="button" class="rs-iconButton" aria-label=move || copy_value(&locale.get(), if state.rightbar_fullscreen.get() { "sidebarRight:chrome.exitFullscreen" } else { "sidebarRight:chrome.toFullscreen" }) on:click=move |_| {
+                if state.layout.with_untracked(|layout| layout.viewport() < 768.0) {
+                  state.rightbar_expanded.set(false);
+                } else {
+                  state.rightbar_fullscreen.update(|value| *value = !*value);
+                }
+              }>{fullscreen_icon(15)}</button>
+              <button type="button" class="rs-iconButton rs-collapseGlyph" aria-label=move || copy_value(&locale.get(), "sidebarRight:chrome.collapseAria") on:click=move |_| state.rightbar_expanded.set(false)>{panel_icon(15)}</button>
+            </div> }.into_any()
+          } else { ().into_any() }}
+        </div>
+        <div class="rs-paneBody">
+          {move || {
+            let tabs = state.rightbar_tabs.get();
+            let active = active_id_for_pane(state, pane);
+            let Some(tab) = tabs.iter().filter(|tab| tab.pane == pane).find(|tab| Some(&tab.id) == active.as_ref()).or_else(|| tabs.iter().find(|tab| tab.pane == pane)).cloned() else {
+              return view! { <p class="rs-emptyPane">{copy_value(&locale.get(), "sidebarRight:dock.emptyPane")}</p> }.into_any();
+            };
+            let tab_key = tab.id.clone();
+            let body = rightbar_body(state, tab);
+            view! { <div class="rs-tabBody" data-sidebar-right-tab=tab_key>{body}</div> }.into_any()
+          }}
+        </div>
+      </div>
+    }
+}
+
+#[component]
+fn RightbarTabContextMenu(state: ShellState) -> impl IntoView {
+    let locale = state.locale;
+    view! { {move || {
+      let Some(menu) = state.rightbar_tab_menu.get() else { return ().into_any() };
+      let tabs = state.rightbar_tabs.get();
+      let split = state.rightbar_split.get();
+      let pane_tabs = tabs.iter().filter(|tab| tab.pane == menu.pane).cloned().collect::<Vec<_>>();
+      let index = pane_tabs.iter().position(|tab| tab.id == menu.tab_id).unwrap_or(0);
+      let closeable = can_close_rightbar_tab(&tabs, &menu.tab_id, split);
+      let has_others = pane_tabs.iter().any(|tab| tab.id != menu.tab_id && can_close_rightbar_tab(&tabs, &tab.id, split));
+      let has_right = pane_tabs.iter().skip(index + 1).any(|tab| can_close_rightbar_tab(&tabs, &tab.id, split));
+      view! { <Portal><div class="dsh-workspace-menu rs-contextMenu" data-rightbar-tab-menu role="menu" on:keydown=menu_keydown>
+        <button type="button" role="menuitem" disabled=!closeable on:click=move |_| close_menu_tab(state)><span class="rs-guideMenuIcon">{rs_close_icon(14)}</span><span><strong>{move || copy_value(&locale.get(), "sidebarRight:menu.close")}</strong></span></button>
+        <button type="button" role="menuitem" disabled=!has_others on:click=move |_| close_menu_tab_others(state)><span><strong>{move || copy_value(&locale.get(), "sidebarRight:menu.closeOthers")}</strong></span></button>
+        <button type="button" role="menuitem" disabled=!has_right on:click=move |_| close_menu_tabs_right(state)><span><strong>{move || copy_value(&locale.get(), "sidebarRight:menu.closeRight")}</strong></span></button>
+      </div></Portal> }.into_any()
+    }}}
+}
+
+#[component]
+fn RightbarFileContextMenu(state: ShellState) -> impl IntoView {
+    let locale = state.locale;
+    view! { {move || {
+      let Some(menu) = state.rightbar_file_menu.get() else { return ().into_any() };
+      let directory = menu.kind == "directory";
+      let image = image_file_name(&menu.path);
+      // The Rust host currently has no workspaceFiles/stat, readBytes, or
+      // session/openWorkspacePath rows. These disabled rows are therefore the
+      // exact oracle boundary state after those asynchronous resolutions fail;
+      // copy-path remains available because it is clipboard-only.
+      view! { <Portal><div class="dsh-workspace-menu rs-contextMenu" data-rightbar-file-menu role="menu" on:keydown=menu_keydown>
+        {if directory {
+          view! {
+            <>
+            <button type="button" role="menuitem" disabled=true><span class="rs-guideMenuIcon">{folder_open_icon(14)}</span><span><strong>{move || copy_value(&locale.get(), "open-in-app:menu.reveal")}</strong></span></button>
+            <button type="button" role="menuitem" on:click=move |_| copy_file_menu_path(state)><span class="rs-guideMenuIcon">{copy_icon(14)}</span><span><strong>{move || copy_value(&locale.get(), "open-in-app:menu.copyDirectoryPath")}</strong></span></button>
+            </>
+          }.into_any()
+        } else {
+          view! {
+            <>
+            <button type="button" role="menuitem" disabled=true><span class="rs-guideMenuIcon">{panel_icon(14)}</span><span><strong>{move || copy_value(&locale.get(), "open-in-app:menu.openInSidebar")}</strong></span></button>
+            <button type="button" role="menuitem" disabled=true><span class="rs-guideMenuIcon">{external_icon(14)}</span><span><strong>{move || copy_value(&locale.get(), "open-in-app:menu.openInFloat")}</strong></span></button>
+            <button type="button" role="menuitem" disabled=true><span class="rs-guideMenuIcon">{folder_open_icon(14)}</span><span><strong>{move || copy_value(&locale.get(), "open-in-app:menu.reveal")}</strong></span></button>
+            <button type="button" role="menuitem" disabled=true><span class="rs-guideMenuIcon">{external_icon(14)}</span><span><strong>{move || copy_value(&locale.get(), "open-in-app:menu.defaultApp")}</strong></span></button>
+            <button type="button" role="menuitem" on:click=move |_| copy_file_menu_path(state)><span class="rs-guideMenuIcon">{copy_icon(14)}</span><span><strong>{move || copy_value(&locale.get(), "open-in-app:menu.copyPath")}</strong></span></button>
+            {image.then(|| view! { <button type="button" role="menuitem" disabled=true><span class="rs-guideMenuIcon">{copy_icon(14)}</span><span><strong>{move || copy_value(&locale.get(), "fileActions:menu.copyImage")}</strong></span></button> })}
+            <button type="button" role="menuitem" disabled=true><span class="rs-guideMenuIcon">{download_icon(14)}</span><span><strong>{move || copy_value(&locale.get(), "fileActions:menu.download")}</strong></span></button>
+            </>
+          }.into_any()
+        }}
+      </div></Portal> }.into_any()
+    }}}
+}
+
 #[component]
 fn RightSidebar(state: ShellState) -> impl IntoView {
-    let locale = state.locale;
     let panel_ref = NodeRef::<leptos::html::Div>::new();
     // The oracle panel owns its width locally: AppFrame's track is only the
     // layout concession, while this surface keeps the measured normal width and
@@ -10512,51 +11531,14 @@ fn RightSidebar(state: ShellState) -> impl IntoView {
     view! {
       <div node_ref=panel_ref class="rs-panel" data-sidebar-right-open=move || state.rightbar_expanded.get().then_some("") data-sidebar-right-panel=move || if state.rightbar_fullscreen.get() || state.layout.with(|layout| layout.frame().rightbar.fullscreen()) { "fullscreen" } else { "push" } aria-hidden=move || (!state.rightbar_expanded.get()).to_string()>
         <div class="rs-panelBody"><div class="rs-dockSurface" data-split=move || state.rightbar_split.get().then_some("")>
-          <div class="rs-pane" data-dockkit-pane data-dockkit-column="0">
-            <div class="rs-tabStrip" data-dockkit-strip>
-              <div class="rs-stripTabs">
-                {move || state.rightbar_tabs.get().into_iter().map(|tab| view! { <RightSidebarTabButton state=state tab=tab/> }).collect_view()}
-              </div>
-              <div class="rs-stripFill"></div>
-              <button type="button" class="rs-iconButton rs-addTab" aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.addTab") on:click=move |_| add_or_focus_guide(state)>{plus_icon(14)}</button>
-              <button type="button" class="rs-iconButton" aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.splitPane") aria-keyshortcuts="Meta+Backslash" disabled=move || state.rightbar_split.get() on:click=move |_| state.rightbar_split.set(true)>{split_icon(15)}</button>
-              <div class="rs-stripChrome">
-                <button type="button" class="rs-iconButton" aria-label=move || copy_value(&locale.get(), if state.rightbar_fullscreen.get() { "sidebarRight:chrome.exitFullscreen" } else { "sidebarRight:chrome.toFullscreen" }) on:click=move |_| {
-                  if state.layout.with_untracked(|layout| layout.viewport() < 768.0) {
-                    state.rightbar_expanded.set(false);
-                  } else {
-                    state.rightbar_fullscreen.update(|value| *value = !*value);
-                  }
-                }>{fullscreen_icon(15)}</button>
-                <button type="button" class="rs-iconButton rs-collapseGlyph" aria-label=move || copy_value(&locale.get(), "sidebarRight:chrome.collapseAria") on:click=move |_| state.rightbar_expanded.set(false)>{panel_icon(15)}</button>
-              </div>
-            </div>
-            <div class="rs-paneBody">
-              {move || {
-                let tabs = state.rightbar_tabs.get();
-                let active = state.rightbar_active.get();
-                let Some(tab) = tabs.iter().find(|tab| Some(&tab.id) == active.as_ref()).or_else(|| tabs.first()).cloned() else {
-                  return view! { <p class="rs-emptyPane">{copy_value(&locale.get(), "sidebarRight:dock.emptyPane")}</p> }.into_any();
-                };
-                let body = match tab.kind {
-                  RightDockTabKind::Guide => view! { <RightbarGuide state=state/> }.into_any(),
-                  RightDockTabKind::Files => view! { <RightbarFiles state=state tab_id=tab.id.clone()/> }.into_any(),
-                  RightDockTabKind::Terminal => view! { <RightbarTerminal state=state tab_id=tab.id.clone()/> }.into_any(),
-                  RightDockTabKind::Browser => view! { <RightbarBrowser state=state tab_id=tab.id.clone()/> }.into_any(),
-                  RightDockTabKind::Plan => view! { <RightbarPlan state=state tab=tab.clone()/> }.into_any(),
-                };
-                view! { <div class="rs-tabBody" data-sidebar-right-tab=tab.id.clone()>{body}</div> }.into_any()
-              }}
-            </div>
-          </div>
+          <RightSidebarPane state=state pane=0/>
           <Show when=move || state.rightbar_split.get()>
             <div class="rs-divider" aria-hidden="true"></div>
-            <div class="rs-pane rs-paneSecondary" data-dockkit-pane data-dockkit-column="1">
-              <div class="rs-tabStrip"><div class="rs-stripTabs"></div><div class="rs-stripFill"></div><button type="button" class="rs-iconButton" aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.closeTab") on:click=move |_| state.rightbar_split.set(false)>{rs_close_icon(15)}</button></div>
-              <div class="rs-paneBody"><p class="rs-emptyPane">{move || copy_value(&locale.get(), "sidebarRight:dock.emptyPane")}</p></div>
-            </div>
+            <RightSidebarPane state=state pane=1/>
           </Show>
         </div></div>
+        <RightbarTabContextMenu state=state/>
+        <RightbarFileContextMenu state=state/>
       </div>
     }
 }
@@ -11035,11 +12017,17 @@ fn BrowserApp() -> impl IntoView {
         rightbar_fullscreen: RwSignal::new(false),
         rightbar_split: RwSignal::new(false),
         rightbar_tabs: RwSignal::new(Vec::new()),
+        rightbar_tab_menu: RwSignal::new(None),
+        rightbar_file_menu: RwSignal::new(None),
+        guide_unpinned: RwSignal::new(Vec::new()),
+        terminal_attachments: RwSignal::new(Vec::new()),
         plan_previews_opened: RwSignal::new(Vec::new()),
         process_rows_open: RwSignal::new(Vec::new()),
         collapsed_turns: RwSignal::new(Vec::new()),
         expanded_turns: RwSignal::new(Vec::new()),
         rightbar_active: RwSignal::new(None),
+        rightbar_active_secondary: RwSignal::new(None),
+        rightbar_focused_pane: RwSignal::new(0),
         rightbar_more_open: RwSignal::new(false),
         terminal_shell: RwSignal::new(String::new()),
         preset_dialog_open: RwSignal::new(false),
