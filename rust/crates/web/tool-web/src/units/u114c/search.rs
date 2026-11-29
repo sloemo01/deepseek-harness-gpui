@@ -351,6 +351,7 @@ mod tests {
         let context = ToolContext {
             cwd: Default::default(),
             cancellation: CancellationToken::new(),
+            ..Default::default()
         };
         let input = json!({"queries":["one","one","two"]});
         let result: SearchResult =

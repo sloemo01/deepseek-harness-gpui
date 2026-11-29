@@ -267,6 +267,7 @@ mod tests {
         let context = ToolContext {
             cwd,
             cancellation: Default::default(),
+            ..Default::default()
         };
         let run = |command: &str| {
             tool.run(

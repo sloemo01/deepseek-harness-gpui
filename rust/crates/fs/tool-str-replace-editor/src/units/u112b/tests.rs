@@ -24,6 +24,7 @@ fn fixture(limit: usize) -> Fixture {
     let context = ToolContext {
         cwd: root.clone(),
         cancellation: Default::default(),
+        ..Default::default()
     };
     Fixture {
         root,
@@ -52,6 +53,7 @@ async fn edits_and_restores_versions_without_clobbering_external_changes() {
     let context = ToolContext {
         cwd: dir.path().into(),
         cancellation: Default::default(),
+        ..Default::default()
     };
     let run = |mut input: Value| {
         input["path"] = json!(path);
@@ -118,6 +120,7 @@ async fn views_empty_files_and_lists_visible_entries_two_levels_deep() {
     let context = ToolContext {
         cwd: root.into(),
         cancellation: Default::default(),
+        ..Default::default()
     };
     let empty = root.join("empty");
     std::fs::write(&empty, "").unwrap();
@@ -356,6 +359,7 @@ async fn clips_at_code_unit_boundary_without_splitting_surrogate_pair() {
     let context = ToolContext {
         cwd: root.clone(),
         cancellation: Default::default(),
+        ..Default::default()
     };
     let untruncated = wide
         .execute(json!({"command":"view","path":file}), &context)
@@ -378,6 +382,94 @@ async fn clips_at_code_unit_boundary_without_splitting_surrogate_pair() {
     assert!(
         rendered.starts_with(&format!("{prefix}<response clipped>")),
         "rendered: {rendered}"
+    );
+}
+
+#[tokio::test]
+async fn sandboxed_create_consults_the_filesystem_fence_and_maps_the_marker() {
+    use dsh_fs_fs_sandbox::units::u113a::SandboxedFileSystem;
+    use dsh_sandbox_sandbox::units::u110b::{Policy, SandboxExecutionPolicy, SandboxMode};
+
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let workspace = root.join("workspace");
+    std::fs::create_dir(&workspace).unwrap();
+    let local: Arc<dyn FileSystem> = Arc::new(LocalFileSystem::new(&root, 4096).unwrap());
+    let fs: Arc<dyn FileSystem> = Arc::new(SandboxedFileSystem {
+        provider: local,
+        policy: Policy {
+            mode: SandboxMode::ReadOnly,
+            workspace_root: workspace.clone(),
+            additional_writable_roots: Vec::new(),
+        },
+    });
+    struct StandingPolicy(SandboxExecutionPolicy);
+    impl EditorSandboxPolicy for StandingPolicy {
+        fn resolve(
+            &self,
+            _agent: Option<&Arc<dyn ToolAgent>>,
+        ) -> Result<SandboxExecutionPolicy, ToolError> {
+            Ok(self.0.clone())
+        }
+    }
+    let tool = Editor::with_sandbox(
+        fs,
+        Arc::new(StandingPolicy(SandboxExecutionPolicy {
+            mode: SandboxMode::ReadOnly,
+            workspace_root: workspace.to_string_lossy().into_owned(),
+            additional_writable_roots: None,
+            session_id: Some("session-1".into()),
+        })),
+    );
+    let context = ToolContext {
+        cwd: root.clone(),
+        cancellation: Default::default(),
+        ..Default::default()
+    };
+    let path = root.join("blocked.txt");
+    let error = tool
+        .execute(
+            json!({"command":"create","path":path,"file_text":"blocked"}),
+            &context,
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(error.code, "FS_SANDBOX_DENIED");
+    assert_eq!(
+        error.message,
+        "[sandbox: file access denied under read-only mode]"
+    );
+    assert!(!path.exists());
+}
+
+#[test]
+fn confining_editor_without_sandbox_policy_fails_composition_loudly() {
+    use dsh_fs_fs_sandbox::units::u113a::SandboxedFileSystem;
+    use dsh_sandbox_sandbox::units::u110b::{Policy, SandboxMode};
+
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let local: Arc<dyn FileSystem> = Arc::new(LocalFileSystem::new(&root, 4096).unwrap());
+    let fs: Arc<dyn FileSystem> = Arc::new(SandboxedFileSystem {
+        provider: local,
+        policy: Policy {
+            mode: SandboxMode::ReadOnly,
+            workspace_root: root,
+            additional_writable_roots: Vec::new(),
+        },
+    });
+    let panic = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| Editor::new(fs))) {
+        Ok(_) => panic!("confining editor composition unexpectedly succeeded"),
+        Err(panic) => panic,
+    };
+    let message = panic
+        .downcast_ref::<&'static str>()
+        .copied()
+        .or_else(|| panic.downcast_ref::<String>().map(String::as_str))
+        .unwrap_or_default();
+    assert_eq!(
+        message,
+        "tool-str-replace-editor: the mounted filesystem confines but ctx.sandboxPolicy is missing"
     );
 }
 

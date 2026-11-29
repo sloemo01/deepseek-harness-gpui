@@ -58,6 +58,7 @@ async fn validates_actions_and_results_without_changing_provider_cards_or_failur
     let context = ToolContext {
         cwd: Default::default(),
         cancellation: Default::default(),
+        ..Default::default()
     };
     let schema = ToolSchema {
         defer_loading: None,

@@ -3,10 +3,11 @@ mod presentation;
 mod tests;
 
 use dsh_fs_fs::units::u113a::tool_facade::{
-    Tool, ToolContext, ToolError, ToolSchema, canonical_tool_schema,
+    Tool, ToolAgent, ToolContext, ToolError, ToolSchema, canonical_tool_schema,
 };
 use dsh_fs_fs::{EntryKind, FileSystem, FsErrorCode, FsInfo, FsTarget, FsVersion, WriteIntent};
 use dsh_prelude::async_trait;
+use dsh_sandbox_sandbox::units::u110b::{SandboxExecutionPolicy, sandbox_denial_marker};
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -28,6 +29,17 @@ pub trait EditorPolicy: Send + Sync {
 }
 impl EditorPolicy for () {}
 
+/// Per-call session sandbox resolver for the editor. It mirrors the oracle's
+/// `ctx.sandboxPolicy` dependency: no escalation arguments exist here, but
+/// every mutation must still be stamped with the calling session's effective
+/// policy before the filesystem provider is invoked.
+pub trait EditorSandboxPolicy: Send + Sync {
+    fn resolve(
+        &self,
+        agent: Option<&Arc<dyn ToolAgent>>,
+    ) -> Result<SandboxExecutionPolicy, ToolError>;
+}
+
 struct Undo {
     before: String,
     expected: FsVersion,
@@ -36,16 +48,53 @@ struct Undo {
 pub struct Editor {
     fs: Arc<dyn FileSystem>,
     policy: Arc<dyn EditorPolicy>,
+    sandbox_policy: Option<Arc<dyn EditorSandboxPolicy>>,
     history: Arc<Mutex<HashMap<PathBuf, Vec<Undo>>>>,
     max_output_chars: NonZeroUsize,
     description: String,
 }
 
 impl Editor {
+    /// Construct the unconfined composition. A confining filesystem requires
+    /// [`Editor::with_sandbox`], matching the oracle plugin's fail-loud startup
+    /// check when `ctx.sandboxPolicy` is absent.
     pub fn new(fs: Arc<dyn FileSystem>) -> Self {
+        if fs.sandbox_mode().is_some() {
+            panic!(
+                "tool-str-replace-editor: the mounted filesystem confines but ctx.sandboxPolicy is missing"
+            )
+        }
         Self {
             fs,
             policy: Arc::new(()),
+            sandbox_policy: None,
+            history: Arc::default(),
+            max_output_chars: NonZeroUsize::new(16_000).unwrap(),
+            description: presentation::DESCRIPTION.into(),
+        }
+    }
+
+    /// Construct the confining composition with its required per-session
+    /// policy resolver.
+    pub fn with_sandbox(
+        fs: Arc<dyn FileSystem>,
+        sandbox_policy: Arc<dyn EditorSandboxPolicy>,
+    ) -> Self {
+        if fs.sandbox_mode().is_none() {
+            panic!(
+                "tool-str-replace-editor: sandbox policy composed without a confining filesystem"
+            )
+        }
+        let mut editor = Self::uncomposited(fs);
+        editor.sandbox_policy = Some(sandbox_policy);
+        editor
+    }
+
+    fn uncomposited(fs: Arc<dyn FileSystem>) -> Self {
+        Self {
+            fs,
+            policy: Arc::new(()),
+            sandbox_policy: None,
             history: Arc::default(),
             max_output_chars: NonZeroUsize::new(16_000).unwrap(),
             description: presentation::DESCRIPTION.into(),
@@ -93,6 +142,7 @@ impl Tool for Editor {
         context.check_cancelled()?;
         let fs = self.fs.clone();
         let policy = self.policy.clone();
+        let sandbox_policy = self.sandbox_policy.clone();
         let history = self.history.clone();
         let limit = self.max_output_chars.get();
         let context = context.clone();
@@ -100,6 +150,7 @@ impl Tool for Editor {
             Call {
                 fs: fs.as_ref(),
                 policy: policy.as_ref(),
+                sandbox_policy: sandbox_policy.as_ref(),
                 history: &history,
                 context: &context,
                 limit,
@@ -112,9 +163,26 @@ impl Tool for Editor {
     }
 }
 
+/// Map a provider denial into the editor's exact model-facing marker. Unlike
+/// write/edit/apply_patch, this tool advertises no escalation fields, so the
+/// oracle deliberately omits the retry hint here.
+fn map_sandbox_denial(
+    error: dsh_fs_fs::FsError,
+    mode: Option<dsh_sandbox_sandbox::units::u110b::SandboxMode>,
+) -> dsh_fs_fs::FsError {
+    if error.code != FsErrorCode::SandboxDenied {
+        return error;
+    }
+    let Some(mode) = mode else {
+        return error;
+    };
+    dsh_fs_fs::FsError::new(FsErrorCode::SandboxDenied, sandbox_denial_marker(mode))
+}
+
 struct Call<'a> {
     fs: &'a dyn FileSystem,
     policy: &'a dyn EditorPolicy,
+    sandbox_policy: Option<&'a Arc<dyn EditorSandboxPolicy>>,
     history: &'a Mutex<HashMap<PathBuf, Vec<Undo>>>,
     context: &'a ToolContext,
     limit: usize,
@@ -188,14 +256,26 @@ impl Call<'_> {
             return Err(exists());
         }
         self.context.check_cancelled()?;
+        let sandbox_policy = self.resolve_sandbox_policy()?;
         let result = self
             .fs
-            .write_text(&target, contents, Some(WriteIntent::CreateIfAbsent))
+            .write_text_with_policy(
+                &target,
+                contents,
+                Some(WriteIntent::CreateIfAbsent),
+                sandbox_policy.as_ref(),
+            )
             .map_err(|error| {
                 if error.code == FsErrorCode::NotObserved {
                     exists()
                 } else {
-                    self.policy.map_write_error(error.into())
+                    self.policy.map_write_error(
+                        map_sandbox_denial(
+                            error,
+                            sandbox_policy.as_ref().map(|policy| policy.mode),
+                        )
+                        .into(),
+                    )
                 }
             })?;
         self.policy.observe(&target, Some(&result.version));
@@ -339,6 +419,12 @@ impl Call<'_> {
         Ok(format!("Last edit to {path} undone successfully."))
     }
 
+    fn resolve_sandbox_policy(&self) -> Result<Option<SandboxExecutionPolicy>, ToolError> {
+        self.sandbox_policy
+            .map(|resolver| resolver.resolve(self.context.agent.as_ref()))
+            .transpose()
+    }
+
     fn write(
         &self,
         target: &FsTarget,
@@ -346,10 +432,21 @@ impl Call<'_> {
         expected: &FsVersion,
     ) -> Result<FsVersion, ToolError> {
         self.context.check_cancelled()?;
+        let sandbox_policy = self.resolve_sandbox_policy()?;
         self.fs
-            .write_text(target, text, Some(WriteIntent::ReplaceIfVersion(expected)))
+            .write_text_with_policy(
+                target,
+                text,
+                Some(WriteIntent::ReplaceIfVersion(expected)),
+                sandbox_policy.as_ref(),
+            )
             .map(|outcome| outcome.version)
-            .map_err(|error| self.policy.map_write_error(error.into()))
+            .map_err(|error| {
+                self.policy.map_write_error(
+                    map_sandbox_denial(error, sandbox_policy.as_ref().map(|policy| policy.mode))
+                        .into(),
+                )
+            })
     }
 
     fn list(&self, target: &FsTarget) -> Result<String, ToolError> {

@@ -7,10 +7,12 @@ publish = false
 
 [dependencies]
 dsh-prelude = { path = "../../prelude" }
+dsh-sandbox-sandbox = { path = "../../sandbox/sandbox" }
 dsh-fs-fs = { path = "../fs" }
 serde_json = { workspace = true }
 tokio = { workspace = true }
 
 [dev-dependencies]
 dsh-fs-fs-local = { path = "../fs-local" }
+dsh-fs-fs-sandbox = { path = "../fs-sandbox" }
 tempfile = "3"
