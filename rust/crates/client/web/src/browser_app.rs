@@ -1516,6 +1516,19 @@ struct ShellState {
     plugins_management_available: RwSignal<Option<bool>>,
     plugins_loading: RwSignal<bool>,
     plugins_error: RwSignal<bool>,
+    plugins_action_pending: RwSignal<Option<String>>,
+    plugins_notice: RwSignal<Option<String>>,
+    market_indexes: RwSignal<Option<Vec<Value>>>,
+    market_entries: RwSignal<Vec<Value>>,
+    market_loading: RwSignal<bool>,
+    market_error: RwSignal<bool>,
+    market_query: RwSignal<String>,
+    market_selected: RwSignal<Option<String>>,
+    market_total: RwSignal<u64>,
+    market_next_offset: RwSignal<Option<u64>>,
+    market_installing: RwSignal<Option<String>>,
+    plugins_install_open: RwSignal<bool>,
+    plugins_install_spec: RwSignal<String>,
     layout: RwSignal<ShellLayout>,
 }
 
@@ -8316,43 +8329,274 @@ fn AgentPresetsSettingsSection(state: ShellState) -> impl IntoView {
     }
 }
 
+/// One inventory entry reshaped as the bundle card the oracle's Installed tab
+/// renders: the Host this clone runs against exposes `pluginInventory/list`
+/// but no persistent manager, so each composed entry lists as its own package
+/// with a single component row. When the Host does expose `pluginManager`,
+/// its bundle answers replace this projection wholesale.
+fn plugin_inventory_package(entry: &Value) -> Value {
+    let module = entry
+        .get("moduleName")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let meta = entry.get("meta").cloned().unwrap_or(Value::Null);
+    json!({
+        "name": module,
+        "installed": true,
+        "enabled": plugin_bool(entry, "enabled"),
+        "official": false,
+        "listedByDefault": true,
+        "meta": meta,
+        "rows": [{
+            "entryId": entry.get("entryId").cloned().unwrap_or(Value::Null),
+            "rowId": module,
+            "moduleName": module,
+            "meta": meta,
+        }],
+    })
+}
+
+async fn load_plugins_inventory(state: ShellState) {
+    state.plugins_loading.set(true);
+    state.plugins_error.set(false);
+    let inventory = unary_call("pluginInventory/list", json!({})).await;
+    let Ok(inventory) = inventory else {
+        state.plugins_error.set(true);
+        state.plugins_bundles.set(Some(Vec::new()));
+        state.plugins_entries.set(Vec::new());
+        state.plugins_loading.set(false);
+        return;
+    };
+    let inventory_entries = inventory
+        .get("entries")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let management = inventory
+        .get("managementAvailable")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    state.plugins_management_available.set(Some(management));
+    let bundles = unary_call("pluginManager/listBundles", json!({})).await;
+    let plugins = unary_call("pluginManager/listPlugins", json!({})).await;
+    match (bundles, plugins) {
+        (Ok(Value::Array(bundle_rows)), Ok(Value::Array(plugin_rows))) => {
+            state.plugins_bundles.set(Some(bundle_rows));
+            state.plugins_entries.set(plugin_rows);
+        }
+        (Ok(Value::Array(bundle_rows)), Ok(_)) => {
+            state.plugins_bundles.set(Some(bundle_rows));
+            state.plugins_entries.set(Vec::new());
+        }
+        _ => {
+            state.plugins_entries.set(inventory_entries.clone());
+            state.plugins_bundles.set(Some(
+                inventory_entries
+                    .iter()
+                    .map(plugin_inventory_package)
+                    .collect(),
+            ));
+        }
+    }
+    state.plugins_loading.set(false);
+}
+
+fn spawn_plugins_reload(state: ShellState) {
+    wasm_bindgen_futures::spawn_local(async move {
+        load_plugins_inventory(state).await;
+    });
+}
+
 fn open_plugins_page(state: ShellState) {
     state.plugins_main_open.set(true);
     state.plugins_tab.set("installed".to_owned());
     state.plugins_selected.set(None);
-    state.plugins_loading.set(true);
-    state.plugins_error.set(false);
+    state.plugins_notice.set(None);
+    spawn_plugins_reload(state);
+}
+
+/// Oracle `pluginManager/setBundleEnabled` consumption with the per-row
+/// `setPluginEnabled` fallback the inventory-only Host shape needs: a host
+/// without bundle management still answers entry-scoped enablement, so the
+/// toggle must not die with the bundle call.
+async fn plugin_apply_enablement(package: &Value, enabled: bool) -> Result<(), String> {
+    let name = package
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let bundle_result = unary_call(
+        "pluginManager/setBundleEnabled",
+        json!({"name": name, "enabled": enabled}),
+    )
+    .await;
+    if bundle_result.is_ok() {
+        return Ok(());
+    }
+    let mut last_error = bundle_result.err();
+    let mut applied = false;
+    let rows = package
+        .get("rows")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    for row in &rows {
+        let Some(id) = row.get("entryId").and_then(Value::as_str) else {
+            continue;
+        };
+        match unary_call(
+            "pluginManager/setPluginEnabled",
+            json!({"id": id, "enabled": enabled}),
+        )
+        .await
+        {
+            Ok(_) => {
+                applied = true;
+                last_error = None;
+            }
+            Err(error) => last_error = Some(error),
+        }
+    }
+    if applied || (last_error.is_none() && !rows.is_empty()) {
+        Ok(())
+    } else {
+        Err(last_error.unwrap_or_else(|| "Remote invocation failed".to_owned()))
+    }
+}
+
+fn spawn_plugin_bundle_toggle(state: ShellState, package: Value, enabled: bool) {
     wasm_bindgen_futures::spawn_local(async move {
-        let inventory = unary_call("pluginInventory/list", json!({})).await;
-        let management = inventory
-            .as_ref()
-            .ok()
-            .and_then(|value| value.get("managementAvailable"))
-            .and_then(Value::as_bool)
-            .unwrap_or(false);
-        state.plugins_management_available.set(Some(management));
-        if !management {
-            state.plugins_bundles.set(Some(Vec::new()));
-            state.plugins_entries.set(Vec::new());
-            state.plugins_loading.set(false);
-            return;
+        let name = package
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
+        state.plugins_action_pending.set(Some(name));
+        state.plugins_notice.set(None);
+        let result = plugin_apply_enablement(&package, enabled).await;
+        if let Err(error) = result {
+            state.plugins_notice.set(Some(error));
         }
-        let bundles = unary_call("pluginManager/listBundles", json!({})).await;
-        let plugins = unary_call("pluginManager/listPlugins", json!({})).await;
-        match (bundles, plugins) {
-            (Ok(Value::Array(bundle_rows)), Ok(Value::Array(plugin_rows))) => {
-                state.plugins_bundles.set(Some(bundle_rows));
-                state.plugins_entries.set(plugin_rows);
-                state.plugins_error.set(false);
-            }
-            (Ok(Value::Array(bundle_rows)), Ok(_)) => {
-                state.plugins_bundles.set(Some(bundle_rows));
-                state.plugins_entries.set(Vec::new());
-            }
-            _ => state.plugins_error.set(true),
-        }
-        state.plugins_loading.set(false);
+        state.plugins_action_pending.set(None);
+        load_plugins_inventory(state).await;
     });
+}
+
+fn spawn_plugin_row_toggle(state: ShellState, entry_id: String, enabled: bool) {
+    wasm_bindgen_futures::spawn_local(async move {
+        state.plugins_action_pending.set(Some(entry_id.clone()));
+        state.plugins_notice.set(None);
+        let result = unary_call(
+            "pluginManager/setPluginEnabled",
+            json!({"id": entry_id, "enabled": enabled}),
+        )
+        .await;
+        if let Err(error) = result {
+            state.plugins_notice.set(Some(error));
+        }
+        state.plugins_action_pending.set(None);
+        load_plugins_inventory(state).await;
+    });
+}
+
+fn spawn_plugin_install(state: ShellState, spec: String) {
+    wasm_bindgen_futures::spawn_local(async move {
+        state.market_installing.set(Some(spec.clone()));
+        state.plugins_notice.set(None);
+        let result = unary_call("pluginManager/installBundle", json!({"spec": spec})).await;
+        if let Err(error) = result {
+            state.plugins_notice.set(Some(error));
+        }
+        state.market_installing.set(None);
+        load_plugins_inventory(state).await;
+        market_run_search(state).await;
+    });
+}
+
+/// Oracle `pluginMarket/search` consumption for the Discover tab: the first
+/// configured index answers the query, one page of fifty at a time.
+async fn market_run_search(state: ShellState) {
+    let Some(url) = state.market_selected.get_untracked() else {
+        return;
+    };
+    state.market_loading.set(true);
+    state.market_error.set(false);
+    let text = state.market_query.get_untracked();
+    let result = unary_call(
+        "pluginMarket/search",
+        json!({
+            "url": url,
+            "query": {
+                "text": text,
+                "sort": { "kind": "relevance" },
+                "offset": 0,
+                "limit": 50,
+            },
+        }),
+    )
+    .await;
+    match result {
+        Ok(value) => {
+            state.market_entries.set(
+                value
+                    .get("entries")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default(),
+            );
+            state.market_total.set(
+                value
+                    .get("total")
+                    .and_then(Value::as_u64)
+                    .unwrap_or_default(),
+            );
+            state
+                .market_next_offset
+                .set(value.get("nextOffset").and_then(Value::as_u64));
+            state.market_error.set(false);
+        }
+        Err(_) => {
+            state.market_entries.set(Vec::new());
+            state.market_error.set(true);
+        }
+    }
+    state.market_loading.set(false);
+}
+
+fn spawn_market_load(state: ShellState) {
+    if state.market_loading.get_untracked() || state.market_indexes.get_untracked().is_some() {
+        return;
+    }
+    wasm_bindgen_futures::spawn_local(async move {
+        state.market_loading.set(true);
+        state.market_error.set(false);
+        match unary_call("pluginMarket/listIndexes", json!({})).await {
+            Ok(Value::Array(indexes)) => {
+                let first = indexes
+                    .iter()
+                    .filter_map(|index| index.get("url").and_then(Value::as_str))
+                    .next()
+                    .map(str::to_owned);
+                state.market_selected.set(first);
+                state.market_indexes.set(Some(indexes));
+                state.market_loading.set(false);
+                if state.market_selected.get_untracked().is_some() {
+                    market_run_search(state).await;
+                }
+            }
+            _ => {
+                state.market_indexes.set(Some(Vec::new()));
+                state.market_error.set(true);
+                state.market_loading.set(false);
+            }
+        }
+    });
+}
+
+fn spawn_market_reload(state: ShellState) {
+    state.market_indexes.set(None);
+    state.market_entries.set(Vec::new());
+    state.market_selected.set(None);
+    spawn_market_load(state);
 }
 
 fn plugin_hidden_bundle(name: &str) -> bool {
@@ -8521,21 +8765,169 @@ fn plugin_package_card(state: ShellState, package: Value) -> impl IntoView {
     let description = plugin_package_description(&package, &locale.get_untracked());
     let enabled = plugin_bool(&package, "enabled");
     let click_name = name.clone();
+    let toggle_package = package.clone();
+    let toggle_label = copy_format(
+        &locale.get_untracked(),
+        "pluginManager:enableToggle",
+        &[("name", title.clone())],
+    );
     view! {
         <li class="pg-card" data-plugin-package=name.clone()>
             <button type="button" class="pg-cardMain" on:click=move |_| state.plugins_selected.set(Some(click_name.clone()))>
                 <span class="pg-artwork" aria-hidden="true">{plugin_icon(30)}</span>
                 <span class="pg-cardText"><span class="pg-cardTitleRow"><span class="pg-cardTitle">{title}</span>{enabled.then(|| view!{<span class="pg-stateDot">{state_dot("done")}</span>})}</span><span class="pg-cardDescription">{description}</span></span>
             </button>
-            <label class="pg-switchWrap"><input type="checkbox" class="pg-switch" checked=enabled disabled=true/><span class="st-hiddenLabel">{name.clone()}</span></label>
+            <label class="pg-switchWrap"><input type="checkbox" class="pg-switch" checked=enabled aria-label=toggle_label disabled=move || state.plugins_action_pending.get().is_some() on:change=move |_| spawn_plugin_bundle_toggle(state, toggle_package.clone(), !enabled)/><span class="st-hiddenLabel">{name.clone()}</span></label>
         </li>
+    }
+}
+
+fn market_entry_install_spec(entry: &Value) -> Option<String> {
+    let versions = entry.get("versions").and_then(Value::as_array)?;
+    let default_version = entry.get("defaultVersion").and_then(Value::as_str);
+    let pick = if let Some(default_version) = default_version {
+        versions
+            .iter()
+            .find(|version| version.get("version").and_then(Value::as_str) == Some(default_version))
+    } else {
+        versions.first()
+    };
+    pick.and_then(|version| {
+        version
+            .get("install")
+            .and_then(|install| install.get("spec"))
+            .and_then(Value::as_str)
+    })
+    .map(str::to_owned)
+    .or_else(|| {
+        let name = entry.get("name").and_then(Value::as_str)?;
+        let version = default_version.or_else(|| {
+            versions
+                .first()
+                .and_then(|row| row.get("version"))
+                .and_then(Value::as_str)
+        })?;
+        Some(format!("{name}@{version}"))
+    })
+}
+
+fn market_entry_row(state: ShellState, entry: Value) -> impl IntoView {
+    let locale = state.locale;
+    let name = entry
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    let title = plugin_text(entry.get("title"), &locale.get_untracked(), &name);
+    let description = plugin_text(entry.get("description"), &locale.get_untracked(), "");
+    let version = entry
+        .get("defaultVersion")
+        .and_then(Value::as_str)
+        .or_else(|| {
+            entry
+                .get("versions")
+                .and_then(Value::as_array)
+                .and_then(|versions| versions.first())
+                .and_then(|row| row.get("version"))
+                .and_then(Value::as_str)
+        })
+        .unwrap_or_default()
+        .to_owned();
+    let status = entry
+        .get("installation")
+        .and_then(|installation| installation.get("status"))
+        .and_then(Value::as_str)
+        .unwrap_or("not-installed")
+        .to_owned();
+    let icon = entry.get("icon").and_then(Value::as_str).map(str::to_owned);
+    let spec = market_entry_install_spec(&entry);
+    let version_tag = copy_format(
+        &locale.get_untracked(),
+        "pluginManager:versionTag",
+        &[("version", version.clone())],
+    );
+    let action_state = state;
+    view! {
+        <li class="mk-entry" data-market-entry=name.clone()>
+            <span class="pg-artwork mk-artwork" aria-hidden="true">{match icon {
+                Some(source) => view! { <img class="mk-icon" src=source alt=""/> }.into_any(),
+                None => view! { {plugin_icon(30)} }.into_any(),
+            }}</span>
+            <span class="mk-entryText">
+                <span class="mk-entryTitleRow"><span class="pg-cardTitle">{title}</span><span class="mk-version">{version_tag}</span></span>
+                <span class="pg-cardDescription">{description}</span>
+            </span>
+            {move || {
+                let locale = locale.get();
+                match status.as_str() {
+                    "installed" | "provided" => {
+                        let status_key = if status == "provided" { "statusProvided" } else { "statusInstalled" };
+                        let status_text = settings_copy(&locale, "pluginMarket", status_key);
+                        let status_data = status.clone();
+                        view! {
+                            <span class="mk-status" data-status=status_data>{status_text}</span>
+                        }.into_any()
+                    }
+                    _ => {
+                        let installing = state.market_installing.get().is_some();
+                        let label_key = if status == "update-available" { "update" } else { "install" };
+                        let spec = spec.clone();
+                        view! {
+                            <button type="button" class="st-outlineButton mk-install" disabled=installing on:click=move |_| {
+                                if let Some(spec) = spec.clone() {
+                                    spawn_plugin_install(action_state, spec);
+                                }
+                            }>{settings_copy(&locale, "pluginMarket", label_key)}</button>
+                        }.into_any()
+                    }
+                }
+            }}
+        </li>
+    }
+}
+
+fn plugin_market_discover(state: ShellState) -> impl IntoView {
+    let locale = state.locale;
+    view! {
+        <div class="pg-tabPanel pg-discover" role="tabpanel">
+            <div class="mk-toolbar">
+                <input type="search" class="mk-search" placeholder=move || settings_copy(&locale.get(), "pluginMarket", "search") aria-label=move || settings_copy(&locale.get(), "pluginMarket", "search")
+                    prop:value=move || state.market_query.get()
+                    on:input=move |event| {
+                        state.market_query.set(event_target_value(&event));
+                        let state = state;
+                        wasm_bindgen_futures::spawn_local(async move {
+                            market_run_search(state).await;
+                        });
+                    }/>
+                <button type="button" class="st-outlineButton pg-toolbarButton" disabled=move || state.market_loading.get() on:click=move |_| spawn_market_reload(state)>{refresh_icon(13)}<span>{move || settings_copy(&locale.get(), "pluginMarket", "refresh")}</span></button>
+            </div>
+            {move || {
+                if state.market_loading.get() && state.market_entries.get().is_empty() {
+                    return view! { <div class="pg-loading" role="status">{state_dot("ongoing")}<span>{move || settings_copy(&locale.get(), "pluginMarket", "loading")}</span></div> }.into_any();
+                }
+                if state.market_error.get() {
+                    return view! { <div class="pg-failure"><p role="alert">{state_dot("error")}{move || settings_copy(&locale.get(), "pluginManager", "error")}</p><button type="button" class="st-outlineButton" on:click=move |_| spawn_market_reload(state)>{move || settings_copy(&locale.get(), "pluginMarket", "retry")}</button></div> }.into_any();
+                }
+                if state.market_indexes.get().is_some_and(|indexes| indexes.is_empty()) {
+                    return view! { <p class="pg-empty">{move || settings_copy(&locale.get(), "pluginMarket", "emptyTitle")}</p> }.into_any();
+                }
+                let entries = state.market_entries.get();
+                if entries.is_empty() && !state.market_loading.get() {
+                    return view! { <p class="pg-empty">{move || settings_copy(&locale.get(), "pluginMarket", "noMatches")}</p> }.into_any();
+                }
+                view! {
+                    <ul class="pg-cards mk-entries">{entries.into_iter().map(|entry| market_entry_row(state, entry)).collect_view()}</ul>
+                }.into_any()
+            }}
+        </div>
     }
 }
 
 #[component]
 fn PluginManagerPage(state: ShellState) -> impl IntoView {
     let locale = state.locale;
-    let refresh = move |_| open_plugins_page(state);
+    let refresh = move |_| spawn_plugins_reload(state);
     view! {
         <section class="pg-page" data-plugin-panel aria-busy=move || state.plugins_loading.get().to_string()>
             <div class="pg-pageBody">
@@ -8546,29 +8938,19 @@ fn PluginManagerPage(state: ShellState) -> impl IntoView {
                     </div>
                     <div class="pg-toolbar">
                         <button type="button" class="st-outlineButton pg-toolbarButton" disabled=move || state.plugins_loading.get() on:click=refresh>{refresh_icon(13)}<span>{move || settings_copy(&locale.get(), "pluginManager", "refresh")}</span></button>
-                        <button type="button" class="st-primaryButton pg-toolbarButton" disabled=move || state.plugins_loading.get()>{plus_icon(13)}<span>{move || settings_copy(&locale.get(), "pluginManager", "addPlugin")}</span></button>
+                        <button type="button" class="st-primaryButton pg-toolbarButton" disabled=move || state.plugins_loading.get() on:click=move |_| { state.plugins_install_spec.set(String::new()); state.plugins_install_open.set(true); }>{plus_icon(13)}<span>{move || settings_copy(&locale.get(), "pluginManager", "addPlugin")}</span></button>
                     </div>
                     <div class="pg-pageTabs" role="tablist" aria-label=move || settings_copy(&locale.get(), "pluginManager", "tabsLabel")>
                         <button type="button" role="tab" aria-selected=move || (state.plugins_tab.get() == "installed").to_string() class=move || if state.plugins_tab.get() == "installed" { "pg-tab pg-tabActive" } else { "pg-tab" } on:click=move |_| { state.plugins_tab.set("installed".to_owned()); state.plugins_selected.set(None); }>{move || settings_copy(&locale.get(), "pluginManager", "installedTab")}</button>
-                        {move || {
-                            let discover = state.plugins_bundles.get().unwrap_or_default().iter().any(|package| {
-                                package.get("name").and_then(Value::as_str) == Some("@deepseek-ai/dsh-experimental-plugin-market-bundle") && plugin_bool(package, "enabled")
-                            });
-                            discover.then(|| view! {
-                                <button type="button" role="tab" aria-selected=move || (state.plugins_tab.get() == "discover").to_string() class=move || if state.plugins_tab.get() == "discover" { "pg-tab pg-tabActive" } else { "pg-tab" } on:click=move |_| { state.plugins_tab.set("discover".to_owned()); state.plugins_selected.set(None); }>{move || settings_copy(&locale.get(), "pluginMarket", "title")}</button>
-                            })
-                        }}
+                        <button type="button" role="tab" aria-selected=move || (state.plugins_tab.get() == "discover").to_string() class=move || if state.plugins_tab.get() == "discover" { "pg-tab pg-tabActive" } else { "pg-tab" } on:click=move |_| { state.plugins_tab.set("discover".to_owned()); state.plugins_selected.set(None); spawn_market_load(state); }>{move || settings_copy(&locale.get(), "pluginMarket", "title")}</button>
                     </div>
                 </header>
                 {move || {
                     if state.plugins_tab.get() == "discover" {
-                        return view! { <div class="pg-tabPanel"><p class="pg-empty">{move || settings_copy(&locale.get(), "pluginMarket", "emptyTitle")}</p></div> }.into_any();
+                        return plugin_market_discover(state).into_any();
                     }
                     if state.plugins_loading.get() && state.plugins_bundles.get().is_none() {
                         return view! { <div class="pg-loading" role="status">{state_dot("ongoing")}<span>{move || settings_copy(&locale.get(), "pluginManager", "loading")}</span></div> }.into_any();
-                    }
-                    if state.plugins_management_available.get() == Some(false) {
-                        return view! { <div class="pg-loading" role="status">{state_dot("idle")}<span>{move || settings_copy(&locale.get(), "pluginManager", "unavailable")}</span></div> }.into_any();
                     }
                     if let Some(selected) = state.plugins_selected.get() {
                         let entries = state.plugins_entries.get();
@@ -8583,7 +8965,13 @@ fn PluginManagerPage(state: ShellState) -> impl IntoView {
                                         let description = plugin_text(row.get("meta").and_then(|meta| meta.get("description")), &locale.get(), "");
                                         let enabled = plugin_row_enabled(&row, &entries);
                                         let phase = plugin_row_live(&row, &entries).and_then(|entry| entry.get("fiberPhase")).and_then(Value::as_str).unwrap_or("pending").to_owned();
-                                        view! { <li class="pg-pluginRow"><span class="pg-rowArtwork">{plugin_icon(22)}</span><span class="pg-rowText"><span class="pg-rowTitle">{row_title}</span><span class="pg-rowDescription">{description}</span></span><span class="pg-rowPhase" data-phase=phase.clone()>{phase.clone()}</span><input type="checkbox" class="pg-switch" checked=enabled disabled=true/></li> }
+                                        let row_entry_id = row.get("entryId").and_then(Value::as_str).map(str::to_owned);
+                                        let row_toggle_label = copy_format(&locale.get(), "pluginManager:enableToggle", &[("name", row_title.clone())]);
+                                        view! { <li class="pg-pluginRow"><span class="pg-rowArtwork">{plugin_icon(22)}</span><span class="pg-rowText"><span class="pg-rowTitle">{row_title}</span><span class="pg-rowDescription">{description}</span></span><span class="pg-rowPhase" data-phase=phase.clone()>{phase.clone()}</span><input type="checkbox" class="pg-switch" checked=enabled aria-label=row_toggle_label disabled=move || state.plugins_action_pending.get().is_some() on:change=move |_| {
+                                            if let Some(id) = row_entry_id.clone() {
+                                                spawn_plugin_row_toggle(state, id, !enabled);
+                                            }
+                                        }/></li> }
                                     }).collect_view()}</ul></section>
                                 </div>
                             }.into_any();
@@ -8610,10 +8998,32 @@ fn PluginManagerPage(state: ShellState) -> impl IntoView {
                                     })}
                                 }.into_any()
                             }}
-                            {move || state.plugins_error.get().then(|| view! { <div class="pg-failure"><p role="alert">{state_dot("error")}{move || settings_copy(&locale.get(), "pluginManager", "error")}</p><button type="button" class="st-outlineButton" on:click=move |_| open_plugins_page(state)>{move || settings_copy(&locale.get(), "pluginManager", "retry")}</button></div> })}
+                            {move || state.plugins_notice.get().map(|notice| view! { <div class="pg-failure pg-notice"><p role="alert">{state_dot("error")}{notice}</p></div> })}
+                            {move || state.plugins_error.get().then(|| view! { <div class="pg-failure"><p role="alert">{state_dot("error")}{move || settings_copy(&locale.get(), "pluginManager", "error")}</p><button type="button" class="st-outlineButton" on:click=move |_| spawn_plugins_reload(state)>{move || settings_copy(&locale.get(), "pluginManager", "retry")}</button></div> })}
                         </div>
                     }.into_any()
                 }}
+                {move || state.plugins_install_open.get().then(|| {
+                    let title = settings_copy(&locale.get(), "pluginManager", "installTitle");
+                    view! {
+                        <Portal><div class="st-dialogScrim" role="presentation" on:click=move |_| state.plugins_install_open.set(false)><section class="st-presetDialog pg-installDialog" role="dialog" aria-modal="true" aria-label=title.clone() on:click=move |event| event.stop_propagation()>
+                            <div class="st-dialogHeader"><h2>{title.clone()}</h2><button type="button" class="st-dialogClose" aria-label=settings_copy(&locale.get(),"pluginManager","close") on:click=move |_| state.plugins_install_open.set(false)>{close_icon(18)}</button></div>
+                            <div class="pg-installBody">
+                                <input type="text" class="mk-search pg-installInput" autofocus aria-label=settings_copy(&locale.get(),"pluginManager","installSpecLabel") placeholder=settings_copy(&locale.get(),"pluginManager","installSpecPlaceholder") prop:value=move || state.plugins_install_spec.get() on:input=move |event| state.plugins_install_spec.set(event_target_value(&event))/>
+                                <div class="pg-installActions">
+                                    <button type="button" class="st-outlineButton" on:click=move |_| state.plugins_install_open.set(false)>{move || settings_copy(&locale.get(), "pluginManager", "cancel")}</button>
+                                    <button type="button" class="st-primaryButton" disabled=move || state.plugins_install_spec.get().trim().is_empty() || state.market_installing.get().is_some() on:click=move |_| {
+                                        let spec = state.plugins_install_spec.get_untracked().trim().to_owned();
+                                        if !spec.is_empty() {
+                                            state.plugins_install_open.set(false);
+                                            spawn_plugin_install(state, spec);
+                                        }
+                                    }>{move || settings_copy(&locale.get(), "pluginManager", "installRun")}</button>
+                                </div>
+                            </div>
+                        </section></div></Portal>
+                    }
+                })}
             </div>
         </section>
     }
@@ -14265,6 +14675,19 @@ fn BrowserApp() -> impl IntoView {
         plugins_management_available: RwSignal::new(None),
         plugins_loading: RwSignal::new(false),
         plugins_error: RwSignal::new(false),
+        plugins_action_pending: RwSignal::new(None),
+        plugins_notice: RwSignal::new(None),
+        market_indexes: RwSignal::new(None),
+        market_entries: RwSignal::new(Vec::new()),
+        market_loading: RwSignal::new(false),
+        market_error: RwSignal::new(false),
+        market_query: RwSignal::new(String::new()),
+        market_selected: RwSignal::new(None),
+        market_total: RwSignal::new(0),
+        market_next_offset: RwSignal::new(None),
+        market_installing: RwSignal::new(None),
+        plugins_install_open: RwSignal::new(false),
+        plugins_install_spec: RwSignal::new(String::new()),
         layout,
     };
     wasm_bindgen_futures::spawn_local(async move {
