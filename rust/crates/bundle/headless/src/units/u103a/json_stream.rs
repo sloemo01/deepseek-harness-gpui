@@ -269,11 +269,23 @@ fn result_text(content: &Value) -> String {
     }
 }
 
+/// Read the last usage chunk in one compact durable assistant stream.
+///
+/// The oracle uses `lastAssistantStreamChunk(stream, 'usage')`: compact
+/// streams are arrays whose usage record is a raw `chunk` envelope, not a
+/// top-level object. Scanning backwards preserves the terminal sample when a
+/// stream contains more than one usage record.
 fn stream_usage(stream: &Value) -> Option<UsageTotals> {
-    stream
-        .get("usage")
-        .and_then(UsageTotals::from_json)
-        .or_else(|| UsageTotals::from_json(stream))
+    stream.as_array()?.iter().rev().find_map(|record| {
+        if record.get("type").and_then(Value::as_str) != Some("chunk") {
+            return None;
+        }
+        let chunk = record.get("chunk")?;
+        if chunk.get("type").and_then(Value::as_str) != Some("usage") {
+            return None;
+        }
+        chunk.get("usage").and_then(UsageTotals::from_json)
+    })
 }
 
 /// Pure, ordered session-event projector. The integration layer feeds durable
@@ -539,6 +551,134 @@ mod tests {
         assert_eq!(
             dsh_prelude::serde_json::from_str::<Value>(&line).unwrap(),
             json!({"type":"tool_call","callId":"c","tool":"bash","truncated":true})
+        );
+    }
+
+    #[test]
+    fn step_usage_reads_last_usage_chunk_from_compact_attempt_streams() {
+        let usage = |input: u64, output: u64| {
+            json!({
+                "type":"chunk",
+                "time":1,
+                "chunk":{"type":"usage","usage":{"inputTokens":input,"outputTokens":output}}
+            })
+        };
+        let mut projection = JsonRunProjection::new("s", "/repo");
+        projection.apply_event(&json!({
+            "type":"assistant/attempt",
+            "data":{"turn":1,"step":1,"stream":[usage(3, 2)]}
+        }));
+        projection.apply_event(&json!({
+            "type":"assistant/message",
+            "data":{
+                "turn":1,"step":1,
+                "stream":[usage(5, 4)],
+                "message":{"content":[{"type":"text","text":"answer"}]}
+            }
+        }));
+        projection.apply_event(&json!({"type":"step/end","data":{"turn":1,"step":1}}));
+        let lines = projection
+            .buffered_output()
+            .lines()
+            .map(|line| dsh_prelude::serde_json::from_str::<Value>(line).unwrap())
+            .collect::<Vec<_>>();
+        let step_end = lines
+            .iter()
+            .find(|event| event.get("phase").and_then(Value::as_str) == Some("step_end"))
+            .expect("projected step_end");
+        assert_eq!(
+            step_end.get("usage").cloned(),
+            Some(json!({"inputTokens":8,"outputTokens":6}))
+        );
+    }
+
+    #[test]
+    fn tool_using_run_projects_oracle_event_order() {
+        let mut projection = JsonRunProjection::new("s", "/repo");
+        for event in [
+            json!({"type":"turn/start","data":{"turn":1}}),
+            json!({"type":"step/start","data":{"turn":1,"step":1}}),
+            json!({"type":"assistant/message","data":{"turn":1,"step":1,"message":{"content":[
+                {"type":"reasoning","text":"need tool"},
+                {"type":"text","text":"calling"}
+            ]}}}),
+            json!({"type":"tool/call","data":{"callId":"c1","name":"bash","arguments":"{\"command\":\"pwd\"}"}}),
+            json!({"type":"tool/result","surfaceOp":"append","data":{"message":{"toolCallId":"c1","isError":false,"content":[{"type":"text","text":"/repo"}]}}}),
+            json!({"type":"step/end","data":{"turn":1,"step":1}}),
+            json!({"type":"turn/end","data":{"turn":1,"reason":{"kind":"completed"}}}),
+        ] {
+            projection.apply_event(&event);
+        }
+        projection.finish("final answer", Some(&json!({"kind":"completed"})));
+        let types = projection
+            .buffered_output()
+            .lines()
+            .map(|line| {
+                dsh_prelude::serde_json::from_str::<Value>(line)
+                    .unwrap()
+                    .get("type")
+                    .and_then(Value::as_str)
+                    .unwrap()
+                    .to_string()
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            types,
+            [
+                "session",
+                "status",
+                "status",
+                "thinking",
+                "text",
+                "tool_call",
+                "tool_result",
+                "status",
+                "status",
+                "final"
+            ],
+            "output: {}",
+            projection.buffered_output()
+        );
+    }
+
+    #[test]
+    fn multi_turn_summary_returns_latest_owned_answer_and_terminal_reason() {
+        let message = |text: &str| json!({"type":"assistant/message","data":{"message":{"content":[{"type":"text","text":text}]}}});
+        let events = vec![
+            json!({"type":"turn/start","data":{"turn":1}}),
+            message("first answer"),
+            json!({"type":"turn/end","data":{"turn":1,"reason":{"kind":"completed"}}}),
+            json!({"type":"turn/start","data":{"turn":2}}),
+            message("final answer"),
+            json!({"type":"turn/end","data":{"turn":2,"reason":{"kind":"error","error":{"code":"SERVER","message":"provider unavailable"}}}}),
+        ];
+        let (text, reason) = summarize_events(&events);
+        assert_eq!(text, "final answer");
+        assert_eq!(
+            reason
+                .as_ref()
+                .and_then(|reason| reason.get("kind"))
+                .and_then(Value::as_str),
+            Some("error")
+        );
+    }
+
+    #[test]
+    fn compact_stream_scan_uses_the_last_usage_chunk() {
+        let stream = json!([
+            {"type":"chunk","time":1,"chunk":{"type":"usage","usage":{"inputTokens":1,"outputTokens":1}}},
+            {"type":"chunk","time":2,"chunk":{"type":"usage","usage":{"inputTokens":7,"outputTokens":9}}}
+        ]);
+        assert_eq!(
+            stream_usage(&stream),
+            Some(UsageTotals {
+                input_tokens: 7,
+                output_tokens: 9,
+                total_tokens: None,
+                cache_read_tokens: None,
+                cache_write_tokens: None,
+                reasoning_tokens: None,
+            })
         );
     }
 }
