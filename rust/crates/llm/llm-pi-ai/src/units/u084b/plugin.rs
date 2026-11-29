@@ -18,6 +18,7 @@ use crate::units::u084a::adapter::{
 use crate::units::u084a::compose::{CanonicalPiAiAdapter, adapter_profiles_from_config};
 use crate::units::u084a::model::PiAiModel;
 use crate::units::u084c::auth::PiAiAuthResolver;
+use crate::units::u084c::openai_completions::NativeOpenAiPiAiRuntime;
 use crate::units::u084c::pi::PiMessage;
 use crate::units::u084c::prefix_binding::PrefixBoundContext;
 
@@ -355,7 +356,7 @@ impl dsh_cordis::Plugin for PiAiPlugin {
             configurable_providers: Vec::new(),
             profiles,
             resolve_api_key,
-            runtime: Arc::new(OpenAiCompletionsPiAiRuntime::new(request_auth)),
+            runtime: Arc::new(NativeOpenAiPiAiRuntime::with_auth(request_auth)),
             prepare_headers: None,
             resolve_attachments: None,
             resolve_image_access: None,
