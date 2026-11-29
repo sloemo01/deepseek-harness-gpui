@@ -14,9 +14,10 @@ pub use activation::{
     create_goal_activation_source, same_snapshot,
 };
 pub use command_input::{
-    CommandRun, GoalCommandInputData, GoalCommandInputState, GoalCommandViewNode, NodeLocation,
-    build_view_node, goal_command_text, match_goal_command, start_command_input,
-    update_command_input,
+    CommandRun, GoalCommandInputData, GoalCommandInputGeometry, GoalCommandInputState,
+    GoalCommandViewNode, GoalNodeLocation, GoalUserTextFacts, GoalUserTextInput, NodeLocation,
+    build_view_node, goal_command_input_view, goal_command_text, goal_user_text_input,
+    match_goal_command, start_command_input, update_command_input,
 };
 pub use reference::{CommandMatch, CommandRange, GoalCommandReference, match_command_reference};
 pub use slots::{
@@ -24,7 +25,7 @@ pub use slots::{
     GoalBarInjected, GoalBarModel, SlotSnapshot, goal_dock_model,
 };
 pub use verbs::{ActionOutcome, GoalActions, GoalMutationHost, RemoteError};
-pub use view::GoalStrip;
+pub use view::{GoalStrip, GoalStripGeometry};
 
 use dsh_prelude::serde::{Deserialize, Serialize};
 
