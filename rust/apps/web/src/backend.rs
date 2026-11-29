@@ -1834,6 +1834,7 @@ pub struct BrowserBackendOptions {
     pub directory_picker: DirectoryPickerBackendKind,
     pub legacy_tools: Option<LegacyToolingConfig>,
     pub profile_tooling: Option<ProfileTooling>,
+    pub profile_llm: Option<Arc<LlmRuntime>>,
     pub command_runtime: Option<Arc<CommandRuntime>>,
     pub profile_settings: Option<(
         &'static [&'static str],
@@ -1854,6 +1855,7 @@ impl Default for BrowserBackendOptions {
             directory_picker: DirectoryPickerBackendKind::Browse,
             legacy_tools: None,
             profile_tooling: None,
+            profile_llm: None,
             command_runtime: None,
             profile_settings: None,
             compose_plugin_manager: true,
@@ -2664,12 +2666,15 @@ impl BrowserBackend {
             title_plane.service(),
             runtime.agents(),
         ));
+        let profile_llm = options
+            .profile_llm
+            .or_else(|| profile.as_ref().and_then(|(profile, _)| profile.get::<LlmRuntime>("llm")));
         let mut turn_composition = TurnCompositionServices::nvidia_nim_with_api_key_resolver(
             tool_registry,
             api_key_resolver.clone(),
+            profile_llm.clone(),
         );
         let profile_commands = profile.as_ref().and_then(|(profile, _)| profile.get("commands"));
-        let profile_llm = profile.as_ref().and_then(|(profile, _)| profile.get::<LlmRuntime>("llm"));
         let profile_plugin_manager = profile
             .as_ref()
             .and_then(|(profile, _)| profile.get::<PluginManager>("pluginManager"));

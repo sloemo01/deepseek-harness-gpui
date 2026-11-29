@@ -28,6 +28,7 @@ use dsh_core_agent_loop::{
 };
 use dsh_core_scope::units::u041a::{ScopeGraph, ScopeKey};
 use dsh_core_session::units::u023a::SessionEventInput;
+use dsh_core_session::units::u023b::RequestContext;
 use dsh_core_system_prompt::units::u042a::{
     AssembledSection, PromptAssembly, RenderedSection, SectionAdmissions, SystemAdmission,
     SystemMessageDraft, SystemPrompt, SystemPromptSectionState, assemble_system_admission,
@@ -43,6 +44,7 @@ use dsh_llm_llm::chat_completions::{
     ChatApiKey, ChatCompletions, ChatConfig, ChatEvent, FinishReason as ChatFinishReason,
     ProviderError, ProviderErrorKind, RetryPolicy,
 };
+use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
 use dsh_prelude::async_trait;
 use dsh_prelude::futures::channel::mpsc;
 use dsh_prelude::futures::{SinkExt, StreamExt, stream};
@@ -1399,6 +1401,27 @@ impl LiveAgentTurnSession {
 
 #[async_trait]
 impl TurnSession for LiveAgentTurnSession {
+    async fn record_request_context(
+        &self,
+        route: &ModelRoute,
+        context_window: Option<u64>,
+    ) -> Result<(), Failure> {
+        let context = RequestContext {
+            provider: route.provider.clone(),
+            model: route.model.clone(),
+            context_window,
+            system_prompt_update: None,
+        };
+        let session = self.agent.session();
+        if session.request_context().map_err(session_failure)?.as_ref() == Some(&context) {
+            return Ok(());
+        }
+        self.agent
+            .append_event("request/context", json!(context))
+            .map_err(session_failure)?;
+        Ok(())
+    }
+
     async fn commit(&self, event: TurnEvent) -> Result<SessionSeq, Failure> {
         let next_seq = self
             .agent
@@ -1633,6 +1656,7 @@ pub struct OpenAiCompletionsModelAdapter {
     base_url: String,
     api_key_env: String,
     api_key_resolver: Option<Arc<dyn ModelApiKeyResolver>>,
+    model_catalog: Option<Arc<LlmRuntime>>,
     retry: RetryPolicy,
     read_timeout: std::time::Duration,
 }
@@ -1648,6 +1672,7 @@ impl OpenAiCompletionsModelAdapter {
             base_url: base_url.into(),
             api_key_env: api_key_env.into(),
             api_key_resolver: None,
+            model_catalog: None,
             retry: RetryPolicy {
                 max_retries: 0,
                 ..RetryPolicy::default()
@@ -1661,6 +1686,46 @@ impl OpenAiCompletionsModelAdapter {
     pub fn with_api_key_resolver(mut self, resolver: Arc<dyn ModelApiKeyResolver>) -> Self {
         self.api_key_resolver = Some(resolver);
         self
+    }
+
+    pub fn with_model_catalog(mut self, catalog: Arc<LlmRuntime>) -> Self {
+        self.model_catalog = Some(catalog);
+        self
+    }
+
+    async fn resolve_context_window(
+        &self,
+        route: &ModelRoute,
+        signal: &Cancellation,
+    ) -> Result<Option<u64>, Failure> {
+        let Some(catalog) = &self.model_catalog else {
+            return Ok(None);
+        };
+        let providers = catalog.list_providers();
+        let provider = if providers.iter().any(|provider| provider.id == route.provider) {
+            route.provider.as_str()
+        } else if route.provider == "nvidia-nim"
+            && providers.iter().any(|provider| provider.id == "nvidia")
+        {
+            "nvidia"
+        } else {
+            return Ok(None);
+        };
+        let cancel = CancellationToken::new();
+        let resolve = catalog.resolve_model_info(provider, &route.model, Some(cancel.clone()));
+        tokio::pin!(resolve);
+        let info = tokio::select! {
+            info = &mut resolve => info,
+            _ = signal.cancelled() => {
+                cancel.cancel();
+                let _ = resolve.await;
+                return Err(failure("ABORTED", "model preparation was cancelled"));
+            }
+        };
+        Ok(info
+            .ok()
+            .and_then(|info| info.context)
+            .map(|context| context.context_window as u64))
     }
 
     /// The validated NVIDIA NIM fast-model route used by the end-to-end smoke.
@@ -1733,6 +1798,7 @@ impl ModelAdapter for OpenAiCompletionsModelAdapter {
         Ok(Box::new(OpenAiPreparedModel {
             route: route.clone(),
             client: Arc::new(client),
+            context_window: self.resolve_context_window(route, signal).await?,
         }))
     }
 }
@@ -1740,6 +1806,7 @@ impl ModelAdapter for OpenAiCompletionsModelAdapter {
 struct OpenAiPreparedModel {
     route: ModelRoute,
     client: Arc<ChatCompletions>,
+    context_window: Option<u64>,
 }
 
 fn block_text(block: &Value) -> Option<String> {
@@ -1835,6 +1902,10 @@ fn provider_failure_chunk(kind: ProviderErrorKind) -> dsh_core_agent_loop::Finis
 impl PreparedModel for OpenAiPreparedModel {
     fn route(&self) -> &ModelRoute {
         &self.route
+    }
+
+    fn context_window(&self) -> Option<u64> {
+        self.context_window
     }
 
     fn retry_policy(&self) -> Option<Value> {
@@ -1954,8 +2025,10 @@ impl PreparedModel for OpenAiPreparedModel {
                             input_tokens: usage.input_tokens,
                             output_tokens: usage.output_tokens,
                             total_tokens: usage.total_tokens,
-                            cache_read_tokens: None,
-                            cache_write_tokens: None,
+                            cache_read_tokens: (usage.cache_read_tokens > 0)
+                                .then_some(usage.cache_read_tokens),
+                            cache_write_tokens: (usage.cache_write_tokens > 0)
+                                .then_some(usage.cache_write_tokens),
                             reasoning_tokens: None,
                         },
                     })],
@@ -2404,11 +2477,13 @@ impl TurnCompositionServices {
     pub fn nvidia_nim_with_api_key_resolver(
         tool_registry: Arc<ToolRegistry>,
         resolver: Arc<dyn ModelApiKeyResolver>,
+        catalog: Option<Arc<LlmRuntime>>,
     ) -> Self {
-        Self::new(
-            Arc::new(OpenAiCompletionsModelAdapter::nvidia_nim().with_api_key_resolver(resolver)),
-            tool_registry,
-        )
+        let mut adapter = OpenAiCompletionsModelAdapter::nvidia_nim().with_api_key_resolver(resolver);
+        if let Some(catalog) = catalog {
+            adapter = adapter.with_model_catalog(catalog);
+        }
+        Self::new(Arc::new(adapter), tool_registry)
     }
 }
 
