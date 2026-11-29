@@ -2625,6 +2625,19 @@ function wireSessionEvent(event) {
   return sanitizeJson(wire);
 }
 
+function mirroredSessionHeader(id, facts, current) {
+  const published = facts.sessionHeader && typeof facts.sessionHeader === 'object'
+    ? facts.sessionHeader
+    : {};
+  return {
+    ...current,
+    ...published,
+    id: published.id ?? id,
+    parentSession: facts.parentSessionId,
+    cwd: facts.cwd,
+  };
+}
+
 function mirrorSessionFacts(agentId, invocation) {
   const agent = mirrorAgent(agentId);
   const session = agent.session;
@@ -2632,7 +2645,7 @@ function mirrorSessionFacts(agentId, invocation) {
     session.inheritedEventCount = invocation.inheritedEventCount;
   }
   const facts = agentFactsById.get(agentId) ?? {};
-  session.header = { ...session.header, parentSession: facts.parentSessionId, cwd: facts.cwd };
+  session.header = mirroredSessionHeader(agentId, facts, session.header);
   return { agent, session };
 }
 
@@ -2679,10 +2692,8 @@ function mirrorAgent(id) {
   const agent = {
     id,
     session: {
-      header: {
-        parentSession: facts.parentSessionId,
-        cwd: facts.cwd,
-      },
+      id,
+      header: mirroredSessionHeader(id, facts, {}),
       inheritedEventCount: 0,
       seq: 0,
       events: [],
@@ -2748,8 +2759,7 @@ function applyAgentFacts(facts) {
   agentFactsById.set(facts.id, facts);
   const agent = agentMirror.get(facts.id);
   if (agent !== undefined) {
-    agent.session.header.parentSession = facts.parentSessionId;
-    agent.session.header.cwd = facts.cwd;
+    agent.session.header = mirroredSessionHeader(facts.id, facts, agent.session.header);
   }
 }
 
@@ -5745,6 +5755,14 @@ function installBridgeProjections(scope, scopeServices) {
   if (names.includes('sessionProjections') && serviceRegistry.sessionProjections === undefined) {
     serviceRegistry.sessionProjections = makeSessionProjectionsProjection();
     serviceOwners.set('sessionProjections', 'bridge-projection');
+  }
+  if (names.includes('sessions') && serviceRegistry.sessions === undefined) {
+    serviceRegistry.sessions = makeSessionsProjection();
+    serviceOwners.set('sessions', 'bridge-projection');
+  }
+  if (names.includes('sessionPersistence') && serviceRegistry.sessionPersistence === undefined) {
+    serviceRegistry.sessionPersistence = makeSessionPersistenceProjection();
+    serviceOwners.set('sessionPersistence', 'bridge-projection');
   }
   if (names.includes('workingDirectory') && serviceRegistry.workingDirectory === undefined) {
     serviceRegistry.workingDirectory = makeWorkingDirectoryProjection(scope);

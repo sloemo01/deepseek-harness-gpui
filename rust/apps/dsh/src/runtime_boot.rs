@@ -1276,10 +1276,14 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
 /// session-header facts plugin code reads synchronously in the oracle.
 fn agent_facts(agent: &Arc<dsh_core_agent::Agent>) -> dsh_prelude::serde_json::Value {
     let header = agent.header();
+    let session_header =
+        dsh_prelude::serde_json::to_value(&header).unwrap_or(dsh_prelude::serde_json::Value::Null);
     dsh_prelude::serde_json::json!({
         "id": agent.id().to_string(),
-        "parentSessionId": header.parent_session.map(|id| id.to_string()),
+        "parentSessionId": header.parent_session.as_ref().map(|id| id.to_string()),
         "cwd": header.cwd,
+        "origin": header.origin,
+        "sessionHeader": session_header,
         "isSubagent": agent.is_subagent(),
     })
 }
@@ -1661,6 +1665,7 @@ fn live_session_facts(sessions: &SessionStore) -> dsh_prelude::serde_json::Value
             .collect(),
     )
 }
+
 
 async fn wait_for_service<T>(slot: &Arc<Mutex<Option<Arc<T>>>>) -> Option<Arc<T>> {
     for _ in 0..1000 {
