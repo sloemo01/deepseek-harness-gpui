@@ -722,10 +722,8 @@ fn launch_environment(options: &RuntimeBootOptions) -> Result<(LaunchEnvironment
     Ok((environment, warnings))
 }
 
-/// Generate the Node ESM resolution hook for the immutable runtime package
-/// table. Node cannot intercept ancestor `node_modules` lookup from inside the
-/// worker itself, so the worker is launched with this loader; oracle runtime
-/// interception then applies to nested bare imports as well as entrypoints.
+/// Install the managed package table before the worker evaluates either
+/// imports or profile expressions using `createRequire`.
 fn write_resolution_loader(
     home: &Path,
     resolution: &app_boot::RuntimeResolution,
@@ -754,7 +752,7 @@ fn write_resolution_loader(
             "realPath": root.real_path.to_string_lossy(),
         })).collect::<Vec<_>>(),
     }))?;
-    let source = r#"import { createRequire } from 'node:module';
+    let source = r#"import { createRequire, registerHooks } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join, sep } from 'node:path';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
@@ -764,6 +762,7 @@ const packages = new Map(Object.entries(runtimeResolution.entries));
 const localPackageNames = new Set(runtimeResolution.localPackageNames);
 const requires = new Map();
 const manifests = new Map();
+const resolving = new Set();
 
 function packageRoot(specifier) {
   if (specifier.startsWith('@')) {
@@ -929,12 +928,17 @@ function basenameIsNodeModules(path) {
   return path.split(sep).pop() === 'node_modules';
 }
 
-function interceptionResolution(specifier, entry) {
+function interceptionResolution(specifier, entry, commonJs) {
   const dir = entry.packageDir;
-  try {
-    const resolved = resolveAsEsm(specifier, dir);
-    if (resolved) return { url: pathToFileURL(resolved).href, shortCircuit: true };
-  } catch {}
+  if (!commonJs) {
+    try {
+      const resolved = resolveAsEsm(specifier, dir);
+      if (resolved) return { url: pathToFileURL(resolved).href, shortCircuit: true };
+    } catch {}
+  }
+  const key = JSON.stringify([dir, specifier]);
+  if (resolving.has(key)) return undefined;
+  resolving.add(key);
   try {
     let req = requires.get(dir);
     if (!req) {
@@ -943,11 +947,14 @@ function interceptionResolution(specifier, entry) {
     }
     const resolved = req.resolve(specifier);
     if (existsSync(resolved)) return { url: pathToFileURL(resolved).href, shortCircuit: true };
-  } catch {}
+  } catch {
+  } finally {
+    resolving.delete(key);
+  }
   return undefined;
 }
 
-function linkedRootInterception(specifier, parent) {
+function linkedRootInterception(specifier, parent, commonJs) {
   const root = runtimeResolution.linkedRoots.find((candidate) => canonical(parent).startsWith(trailing(canonical(candidate.realPath))));
   if (!root) return undefined;
   const name = packageRoot(specifier);
@@ -961,7 +968,7 @@ function linkedRootInterception(specifier, parent) {
       try {
         const packageManifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
         if (packageManifest.peerDependencies && Object.hasOwn(packageManifest.peerDependencies, name)) {
-          return interceptionResolution(specifier, entry);
+          return interceptionResolution(specifier, entry, commonJs);
         }
       } catch {}
     }
@@ -970,11 +977,12 @@ function linkedRootInterception(specifier, parent) {
   return undefined;
 }
 
-export async function resolve(specifier, context, nextResolve) {
+function resolve(specifier, context, nextResolve) {
   if (!isBare(specifier)) return nextResolve(specifier, context);
   const parent = parentFile(context.parentURL);
   if (!parent) return nextResolve(specifier, context);
   const name = packageRoot(specifier);
+  const commonJs = context.conditions.includes('require');
   const layer = profileLayer(parent);
   if (layer) {
     if (selfReferenceName(parent) === name) return nextResolve(specifier, context);
@@ -982,15 +990,16 @@ export async function resolve(specifier, context, nextResolve) {
     if (hasLocalProfileCandidate(specifier, parent, layer)) return nextResolve(specifier, context);
     const entry = packages.get(name);
     if (entry && (entry.scope === 'installation' || layer.active)) {
-      const resolved = interceptionResolution(specifier, entry);
+      const resolved = interceptionResolution(specifier, entry, commonJs);
       if (resolved) return resolved;
     }
     return nextResolve(specifier, context);
   }
-  const linked = linkedRootInterception(specifier, parent);
+  const linked = linkedRootInterception(specifier, parent, commonJs);
   if (linked) return linked;
   return nextResolve(specifier, context);
 }
+registerHooks({ resolve });
 "#.replace("__RUNTIME_RESOLUTION_JSON__", &resolution_json);
     let path = home.join("legacy-runtime-resolution-loader.mjs");
     std::fs::write(&path, source).with_context(|| format!("write {}", path.display()))?;
@@ -1003,7 +1012,7 @@ fn bridge_with_loader(loader: Option<&Path>) -> Arc<NodeJsBridge> {
         config.node_bin = PathBuf::from(node);
     }
     if let Some(loader) = loader {
-        config.node_args.push("--experimental-loader".into());
+        config.node_args.push("--import".into());
         config.node_args.push(loader.to_string_lossy().into_owned());
     }
     Arc::new(NodeJsBridge::new(config))
@@ -1587,6 +1596,56 @@ fn install_agent_plane_bridge(
 mod tests {
     use super::*;
     use dsh_cordis::js_bridge::JsServiceValue;
+
+    #[test]
+    fn managed_package_resolution_applies_to_profile_require_and_import() {
+        let root =
+            std::env::temp_dir().join(format!("dsh-runtime-resolve-test-{}", uuid::Uuid::new_v4()));
+        let profiles_dir = root.join("profiles");
+        let profile = profiles_dir.join("desktop");
+        let name = "@deepseek-ai/managed-fixture";
+        let package = root.join("payload/node_modules").join(name);
+        std::fs::create_dir_all(&profile).unwrap();
+        std::fs::create_dir_all(&package).unwrap();
+        std::fs::write(
+            package.join("package.json"),
+            r#"{"name":"@deepseek-ai/managed-fixture","exports":{"./package.json":"./package.json"}}"#,
+        )
+        .unwrap();
+        let mut resolution = app_boot::RuntimeResolution {
+            profiles_dir,
+            profile_dir: Some(profile.clone()),
+            local_package_names: vec![],
+            entries: vec![],
+            linked_roots: vec![],
+        };
+        overlay_materialized_payload(&mut resolution, &root, &[(name.into(), package, None)]);
+        let loader = write_resolution_loader(&root, &resolution).unwrap();
+        let output = std::process::Command::new("node")
+            .current_dir(profile)
+            .args(["--import"])
+            .arg(loader)
+            .args([
+                "--input-type=module",
+                "-e",
+                r#"import { createRequire } from 'node:module';
+                   import assert from 'node:assert/strict';
+                   import { realpathSync } from 'node:fs';
+                   import { fileURLToPath } from 'node:url';
+                   const name = '@deepseek-ai/managed-fixture/package.json';
+                   const resolved = createRequire(import.meta.url).resolve(name);
+                   assert.ok(resolved.endsWith('/payload/node_modules/' + name));
+                   assert.equal(realpathSync(fileURLToPath(import.meta.resolve(name))), realpathSync(resolved));"#,
+            ])
+            .output()
+            .unwrap();
+        std::fs::remove_dir_all(root).unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
 
     #[tokio::test]
     async fn profile_context_provider_publishes_oracle_json() {
