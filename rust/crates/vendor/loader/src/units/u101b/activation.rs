@@ -273,13 +273,9 @@ impl Row {
                 .filter_map(Value::as_str)
                 .map(str::to_owned)
                 .collect(),
-            Value::Object(names) => names
-                .iter()
-                .filter(|(_, declaration)| {
-                    declaration.as_bool() == Some(true) || declaration["required"] == true
-                })
-                .map(|(name, _)| name.to_owned())
-                .collect(),
+            // Oracle `Inject.resolve` treats every object key as a required
+            // service; the value is intercept metadata, not enablement.
+            Value::Object(names) => names.keys().map(|name| name.to_owned()).collect(),
             _ => Vec::new(),
         };
         let children = if value["group"] == true {
@@ -345,6 +341,9 @@ impl Resolved {
 struct Pending {
     row: Row,
     resolved: Option<Resolved>,
+    /// The entry's creation-time disabled decision. Cordis evaluates this
+    /// while creating the entry, not reactively whenever a service changes.
+    disabled: Option<bool>,
 }
 
 impl From<Row> for Pending {
@@ -352,6 +351,7 @@ impl From<Row> for Pending {
         Self {
             row,
             resolved: None,
+            disabled: None,
         }
     }
 }
@@ -494,12 +494,16 @@ async fn activate_with_bridge_provider(
     loop {
         let mut progress = false;
         let mut waiting = Vec::new();
-        let mut inactive = Vec::new();
-        for Pending { mut row, resolved } in pending {
+        for Pending {
+            mut row,
+            resolved,
+            mut disabled,
+        } in pending
+        {
             // Oracle `!!js` enablement expressions observe the entry list as it
             // existed before the row being evaluated. Keep that order snapshot
-            // before recording this row; retries still see previously inserted
-            // rows, just as re-evaluation against the loader tree does.
+            // before recording this row; the decision is then frozen even when
+            // dependency waiting retries construct a later activation scope.
             let visible_patch_ids = seen_ids.clone();
             seen_ids.insert(row.id.clone());
             let mut scope = base_scope.clone();
@@ -523,18 +527,19 @@ async fn activate_with_bridge_provider(
                         })).collect::<Vec<_>>(),
                 }),
             );
-            match facade.resolve_disabled(row.disabled.as_ref(), &scope).await {
-                Ok(true) => {
-                    loader_service.mark_disabled(&row.id);
-                    disabled_ids.insert(row.id.clone());
-                    inactive.push(Pending { row, resolved });
-                    continue;
+            if disabled.is_none() {
+                match facade.resolve_disabled(row.disabled.as_ref(), &scope).await {
+                    Ok(value) => disabled = Some(value),
+                    Err(error) => {
+                        warnings.push(row.diagnostic(error.to_string()));
+                        continue;
+                    }
                 }
-                Ok(false) => {}
-                Err(error) => {
-                    warnings.push(row.diagnostic(error.to_string()));
-                    continue;
-                }
+            }
+            if disabled == Some(true) {
+                loader_service.mark_disabled(&row.id);
+                disabled_ids.insert(row.id.clone());
+                continue;
             }
             let resolved = match resolved {
                 Some(resolved) => resolved,
@@ -555,6 +560,7 @@ async fn activate_with_bridge_provider(
                 waiting.push(Pending {
                     row,
                     resolved: Some(resolved),
+                    disabled,
                 });
                 continue;
             }
@@ -629,7 +635,6 @@ async fn activate_with_bridge_provider(
             }
             break;
         }
-        waiting.extend(inactive);
         pending = waiting;
     }
 
@@ -690,6 +695,29 @@ mod tests {
         }
     }
 
+    struct Consumer;
+
+    #[async_trait]
+    impl Plugin for Consumer {
+        fn name(&self) -> &'static str {
+            "consumer"
+        }
+        async fn apply(&self, _: &Context) -> Result<()> {
+            Ok(())
+        }
+    }
+
+    struct ConsumerFactory;
+
+    impl NativeFactory for ConsumerFactory {
+        fn required_services(&self) -> &[String] {
+            &[]
+        }
+        fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
+            Ok(Arc::new(Consumer))
+        }
+    }
+
     #[tokio::test]
     async fn absent_required_entries_are_ignored() {
         let boot = activate(
@@ -736,6 +764,54 @@ mod tests {
         .await
         .unwrap();
         assert!(boot.active.is_empty());
+        boot.runtime.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn object_inject_keys_are_dependencies_even_when_intercept_config_is_false() {
+        let mut registry = Registry::default();
+        registry.register("provide", Arc::new(Factory)).unwrap();
+        registry.register("use", Arc::new(ConsumerFactory)).unwrap();
+        let boot = activate(
+            vec![
+                json!({"id":"use", "name":"use", "inject":{"data":false}}),
+                json!({"id":"provide", "name":"provide"}),
+            ],
+            &registry,
+            Arc::new(DisabledJsBridge::default()),
+            EvalScope::default(),
+            &[],
+        )
+        .await
+        .unwrap();
+        assert_eq!(boot.active, ["provide", "use"]);
+        boot.runtime.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn disabled_expression_is_not_reevaluated_while_waiting_for_inject() {
+        let mut registry = Registry::default();
+        registry.register("provide", Arc::new(Factory)).unwrap();
+        registry.register("use", Arc::new(ConsumerFactory)).unwrap();
+        let bridge = Arc::new(dsh_cordis::js_bridge::NodeJsBridge::default());
+        let boot = activate(
+            vec![
+                json!({
+                    "id":"use",
+                    "name":"use",
+                    "disabled": dsh_cordis::js_bridge::js_expr_node("ctx.get('data')"),
+                    "inject":["data"],
+                }),
+                json!({"id":"provide", "name":"provide"}),
+            ],
+            &registry,
+            bridge,
+            EvalScope::default(),
+            &[],
+        )
+        .await
+        .unwrap();
+        assert_eq!(boot.active, ["provide", "use"]);
         boot.runtime.shutdown().await;
     }
 
