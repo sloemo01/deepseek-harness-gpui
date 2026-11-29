@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
+use dsh_cordis::js_bridge::{JsBridge, JsPreStepInvocation};
 use dsh_core::events::MessageRole;
 use dsh_core::{SessionSeq, events::Message as LoopMessage};
 use dsh_core_agent::{Agent, CancelCause, Cancellation, InboxTarget, UserMessage};
@@ -816,6 +817,110 @@ impl TurnHooks for AgentHookDispatcher {
             listener.call(input.clone()).await?;
         }
         Ok(())
+    }
+}
+
+/// Native waterfall adapter for oracle `agent/pre-step` listeners captured in
+/// the JavaScript compatibility worker. The worker is a listener host only:
+/// durable writes, fallback construction, and final decision validation stay
+/// in the native loop. The mirrored event suffix is reconciled by sequence;
+/// per-composer state is one cursor, not an unbounded duplicate cache.
+struct JsPreStepBridgeListener {
+    bridge: Arc<dyn JsBridge>,
+    agent: Arc<Agent>,
+    mirrored_len: Mutex<usize>,
+}
+
+#[async_trait]
+impl PreStepListener for JsPreStepBridgeListener {
+    async fn call(
+        &self,
+        input: PreStepHookInput,
+        next: PreStepNext,
+    ) -> Result<PreStepDecision, Failure> {
+        let downstream = next.run().await?;
+        let PreStepDecision::Enter {
+            messages: fallback_messages,
+            starts_request_series,
+        } = downstream
+        else {
+            return Ok(PreStepDecision::Reject);
+        };
+        let events = self.agent.events();
+        let mirrored = *self
+            .mirrored_len
+            .lock()
+            .expect("js pre-step cursor poisoned");
+        let start = mirrored.min(events.len());
+        let session_events = events[start..]
+            .iter()
+            .map(dsh_prelude::serde_json::to_value)
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|error| {
+                failure(
+                    "JS_PRE_STEP_SERIALIZATION_FAILED",
+                    format!("failed to serialize session event mirror suffix: {error}"),
+                )
+            })?;
+        let invocation = JsPreStepInvocation {
+            agent_id: self.agent.id().as_str().to_owned(),
+            turn: input.position.turn,
+            step: input.position.step,
+            model_selection: dsh_prelude::serde_json::to_value(&input.model_selection).map_err(
+                |error| {
+                    failure(
+                        "JS_PRE_STEP_SERIALIZATION_FAILED",
+                        format!("failed to serialize model selection: {error}"),
+                    )
+                },
+            )?,
+            messages: input.messages.iter().map(canonical_loop_message).collect(),
+            fallback_messages: fallback_messages
+                .iter()
+                .map(canonical_loop_message)
+                .collect(),
+            session_events,
+            inherited_event_count: Some(self.agent.inherited_event_count().get()),
+            routing_key: None,
+        };
+        let outcome = self
+            .bridge
+            .invoke_agent_pre_step(invocation)
+            .await
+            .map_err(|error| failure("JS_PRE_STEP_FAILED", error.to_string()))?;
+        *self
+            .mirrored_len
+            .lock()
+            .expect("js pre-step cursor poisoned") = events.len();
+        let decision = outcome.decision;
+        match decision.get("kind").and_then(Value::as_str) {
+            Some("reject") => Ok(PreStepDecision::Reject),
+            Some("enter") => {
+                let messages = decision
+                    .get("messages")
+                    .and_then(Value::as_array)
+                    .ok_or_else(|| {
+                        failure(
+                            "JS_PRE_STEP_INVALID_DECISION",
+                            "enter decision has no messages array",
+                        )
+                    })?
+                    .iter()
+                    .map(loop_message_from_user)
+                    .collect::<Result<Vec<_>, _>>()?;
+                Ok(PreStepDecision::Enter {
+                    messages,
+                    starts_request_series: decision
+                        .get("startsRequestSeries")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(starts_request_series),
+                })
+            }
+            other => Err(failure(
+                "JS_PRE_STEP_INVALID_DECISION",
+                format!("agent pre-step waterfall returned invalid kind {other:?}"),
+            )),
+        }
     }
 }
 
@@ -2070,6 +2175,7 @@ pub struct TurnCompositionServices {
     pub tool_registry: Arc<ToolRegistry>,
     pub system_prompt: Arc<SystemPrompt>,
     default_executor: Option<Arc<ToolExecutorRegistration>>,
+    js_bridge: Option<Arc<dyn JsBridge>>,
 }
 
 impl TurnCompositionServices {
@@ -2083,7 +2189,17 @@ impl TurnCompositionServices {
             tool_registry,
             system_prompt: Arc::new(SystemPrompt::new()),
             default_executor,
+            js_bridge: None,
         }
+    }
+
+    /// Attach the production JavaScript compatibility plane. Legacy oracle
+    /// plugins own context-injection listeners until their native factories
+    /// are complete; this seam invokes those listeners without letting the
+    /// worker own turn control or durable writes.
+    pub fn with_js_bridge(mut self, bridge: Arc<dyn JsBridge>) -> Self {
+        self.js_bridge = Some(bridge);
+        self
     }
 
     pub fn with_system_prompt(mut self, system_prompt: Arc<SystemPrompt>) -> Self {
@@ -2133,6 +2249,7 @@ pub struct AgentTurnComposer {
     session: Arc<LiveAgentTurnSession>,
     hooks: Arc<AgentHookDispatcher>,
     _retry_registration: HookRegistration,
+    _js_pre_step_registration: Option<HookRegistration>,
     _default_executor: Option<Arc<ToolExecutorRegistration>>,
     driving: AtomicBool,
     last_error: Mutex<Option<String>>,
@@ -2160,6 +2277,16 @@ impl AgentTurnComposer {
                 executor: dsh_llm_llm_retry::LlmRetryExecutor::new(agent.clone()),
             }),
         );
+        let js_pre_step_registration = services.js_bridge.as_ref().map(|bridge| {
+            hooks.register_pre_step(
+                Some(agent.scope_key()),
+                Arc::new(JsPreStepBridgeListener {
+                    bridge: bridge.clone(),
+                    agent: agent.clone(),
+                    mirrored_len: Mutex::new(0),
+                }),
+            )
+        });
         let last_turn = agent.turn_boundary().last_turn;
         let driver = Arc::new(AgentLoop::new_with_hooks(
             agent.id(),
@@ -2175,6 +2302,7 @@ impl AgentTurnComposer {
             session,
             hooks,
             _retry_registration: retry_registration,
+            _js_pre_step_registration: js_pre_step_registration,
             _default_executor: services.default_executor,
             driving: AtomicBool::new(false),
             last_error: Mutex::new(None),

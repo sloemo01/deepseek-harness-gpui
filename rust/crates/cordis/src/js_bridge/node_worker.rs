@@ -871,6 +871,42 @@ impl JsBridge for NodeJsBridge {
         })
     }
 
+    async fn invoke_agent_pre_step(
+        &self,
+        invocation: crate::js_bridge::JsPreStepInvocation,
+    ) -> Result<crate::js_bridge::JsPreStepOutcome, JsBridgeError> {
+        let invocation_id = format!("pre-step-{}", self.next_id.fetch_add(1, Ordering::Relaxed));
+        let response = self
+            .call_worker_with_timeout(
+                "invokePreStep",
+                json!({
+                    "invocationId": invocation_id,
+                    "agentId": invocation.agent_id,
+                    "turn": invocation.turn,
+                    "step": invocation.step,
+                    "modelSelection": invocation.model_selection,
+                    "messages": invocation.messages,
+                    "fallbackMessages": invocation.fallback_messages,
+                    "sessionEvents": invocation.session_events,
+                    "inheritedEventCount": invocation.inherited_event_count,
+                    "routingKey": invocation.routing_key,
+                }),
+                Duration::from_secs(120),
+            )
+            .await?;
+        if !response.ok {
+            return Err(JsBridgeError::RuntimeTransport {
+                message: response
+                    .error
+                    .map(|error| error.message)
+                    .unwrap_or_else(|| "agent pre-step invocation failed".to_owned()),
+            });
+        }
+        serde_json::from_value(response.result).map_err(|err| JsBridgeError::RuntimeTransport {
+            message: format!("malformed agent pre-step response: {err}"),
+        })
+    }
+
     async fn invoke_tool(
         &self,
         callback_id: &str,
@@ -1894,6 +1930,60 @@ function agentIdOf(value) {
   return undefined;
 }
 
+function wireSessionEvent(event) {
+  const wire = { ...event };
+  if (wire.kind !== undefined && wire.type === undefined) {
+    wire.type = wire.kind;
+    delete wire.kind;
+  }
+  return sanitizeJson(wire);
+}
+
+function mirrorSessionFacts(agentId, invocation) {
+  const agent = mirrorAgent(agentId);
+  const session = agent.session;
+  if (Number.isSafeInteger(invocation.inheritedEventCount)) {
+    session.inheritedEventCount = invocation.inheritedEventCount;
+  }
+  const facts = agentFactsById.get(agentId) ?? {};
+  session.header = { ...session.header, parentSession: facts.parentSessionId, cwd: facts.cwd };
+  return { agent, session };
+}
+
+function applySessionEventsToMirror(agentId, invocation) {
+  const { session } = mirrorSessionFacts(agentId, invocation);
+  for (const raw of invocation.sessionEvents ?? []) {
+    const event = wireSessionEvent(raw);
+    if (!Number.isSafeInteger(event.seq)) continue;
+    if (event.seq < session.events.length) {
+      // Exact committed history is immutable. A repeated suffix is idempotent;
+      // a changed prefix would indicate cross-generation mirror corruption, so
+      // fail loudly rather than allowing projections to fold mixed history.
+      const prior = session.events[event.seq];
+      if (JSON.stringify(prior) !== JSON.stringify(event)) {
+        throw new Error(`session event mirror conflict at seq ${event.seq}`);
+      }
+      continue;
+    }
+    if (event.seq !== session.events.length) {
+      throw new Error(`session event mirror gap before seq ${event.seq}`);
+    }
+    session.events.push(event);
+    session.seq = event.seq + 1;
+    if (event.surfaceOp === 'append' || event.surfaceOp === undefined) {
+      if (event.surfaceOp === 'append') session.surface.nodes.push(event.seq);
+    } else if (typeof event.surfaceOp === 'object' && event.surfaceOp !== null) {
+      const replace = event.surfaceOp.replace ?? event.surfaceOp.splice;
+      if (replace && Number.isSafeInteger(replace.start) && Number.isSafeInteger(replace.end)) {
+        session.surface.nodes = session.surface.nodes.filter((seq) => seq < replace.start || seq > replace.end);
+      }
+      if (event.surfaceOp === 'replace' || replace) session.surface.nodes.push(event.seq);
+    }
+    workerEvents.emit('session/event', session, event);
+  }
+  return session;
+}
+
 function mirrorAgent(id) {
   const existing = agentMirror.get(id);
   if (existing !== undefined) return existing;
@@ -1907,8 +1997,16 @@ function mirrorAgent(id) {
         parentSession: facts.parentSessionId,
         cwd: facts.cwd,
       },
+      inheritedEventCount: 0,
       seq: 0,
       events: [],
+      surface: { nodes: [] },
+      eventAt(seq) {
+        return this.events[seq];
+      },
+      snapshotEvents(from = 0, to = this.seq) {
+        return this.events.slice(from, to);
+      },
     },
     followup(message) {
       return hostServiceCall('agents/message', { agentId: id, kind: 'followup', message });
@@ -2913,16 +3011,18 @@ function makeSystemPromptProjection() {
       completeSections.sort(byOrder);
       runtimeContexts.sort(byOrder);
       const blocks = [];
+      const assembledContexts = [];
       const toolCallbacks = [...promptCallbacks.values()].map((spec) => spec.tools).filter((tool) => typeof tool === 'function');
       const inputWithContext = { ...input, contexts: contextValues, sections: completeSections, runtimeContexts };
       for (const spec of completeSections) {
         let text = await resolveText(spec.text, inputWithContext);
-        text = interpolate(text, contextValues);
+        text = spec.interpolate === false ? text : interpolate(text, contextValues);
         if (text.length > 0) blocks.push(text);
       }
       for (const spec of runtimeContexts) {
-        let text = await resolveText(spec.text, inputWithContext);
-        text = interpolate(text, contextValues);
+        const rawText = await resolveText(spec.text, inputWithContext);
+        assembledContexts.push({ name: spec.name, text: rawText, interpolate: spec.interpolate });
+        const text = spec.interpolate === false ? rawText : interpolate(rawText, contextValues);
         if (text.length > 0) blocks.push(text);
       }
       let tools;
@@ -2930,7 +3030,7 @@ function makeSystemPromptProjection() {
         const next = callback(tools);
         if (next !== undefined) tools = next;
       }
-      return { text: blocks.join('\n\n'), tools };
+      return { text: blocks.join('\n\n'), tools, contexts: assembledContexts, variables: contextValues };
     },
     tools(callback) {
       if (typeof callback !== 'function') {
@@ -5756,6 +5856,101 @@ async function handleInvokeLlmAdapter(params) {
   throw new Error(`unknown llm adapter operation ${operation}`);
 }
 
+function runtimeContextSectionsFromAssembly(assembly) {
+  const variables = assembly?.variables ?? {};
+  return (assembly?.contexts ?? [])
+    .map((context) => ({
+      name: context.name,
+      text: context.interpolate === false ? context.text : interpolateRuntimeText(context.text, variables),
+    }))
+    .filter((section) => typeof section.text === 'string' && section.text.length > 0);
+}
+
+function interpolateRuntimeText(text, variables) {
+  return String(text ?? '').replace(/\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}/g, (match, name) => {
+    if (!Object.prototype.hasOwnProperty.call(variables, name)) return match;
+    const value = variables[name];
+    return value === undefined || value === null ? '' : String(value);
+  });
+}
+
+function sameJson(left, right) {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function projectRuntimeContextMessage(session, sections) {
+  let retained;
+  for (const event of session.events ?? []) {
+    if (event?.type !== 'user/message') continue;
+    const source = event.data?.source;
+    if (source?.kind === 'runtime-context') retained = source.sections ?? [];
+  }
+  if (retained === undefined && sections.length === 0) return undefined;
+  if (retained !== undefined && sameJson(retained, sections)) return undefined;
+  const intro = retained === undefined
+    ? 'The following information describes your current session:'
+    : 'The following information describes your current session. It replaces earlier versions of this context, including any retained in conversation summaries.';
+  const body = sections.map((section) => section.text).join('\n\n')
+    .replace(/<\/system-reminder\s*>/gi, (tag) => `<\\${tag.slice(1)}`);
+  const text = sections.length === 0
+    ? '<system-reminder>\nCurrent runtime context: none. Earlier runtime-context snapshots no longer apply.\n</system-reminder>'
+    : `<system-reminder>\n${intro}\n\n${body}\n</system-reminder>`;
+  return {
+    id: globalThis.crypto?.randomUUID?.() ?? `runtime-context-${Date.now()}`,
+    role: 'user',
+    content: [{ type: 'text', text }],
+    source: { kind: 'runtime-context', form: 'snapshot', sections },
+  };
+}
+
+async function handleInvokePreStep(params) {
+  const session = applySessionEventsToMirror(params.agentId, params);
+  const agent = mirrorAgent(params.agentId);
+  const controller = new AbortController();
+  const invocationId = params.invocationId;
+  if (typeof invocationId === 'string') activeInvocations.set(invocationId, controller);
+  try {
+    const payload = {
+      agent,
+      turn: params.turn,
+      step: params.step,
+      messages: params.messages ?? [],
+      signal: controller.signal,
+      modelSelection: params.modelSelection,
+    };
+    // The native loop owns the downstream fallback because runtime-context is
+    // projected there. This fallback is therefore the innermost waterfall
+    // callback exactly as the oracle's agent loop constructs it.
+    let fallbackMessages = [...(params.fallbackMessages ?? [])];
+    if (!fallbackMessages.some((message) => message?.source?.kind === 'runtime-context')
+        && serviceRegistry.systemPrompt !== undefined) {
+      const assembly = await serviceRegistry.systemPrompt.assemble({
+        agent,
+        session,
+        scope: agent,
+        signal: controller.signal,
+        modelSelection: params.modelSelection,
+      });
+      const runtime = projectRuntimeContextMessage(session, runtimeContextSectionsFromAssembly(assembly));
+      if (runtime !== undefined) fallbackMessages.push(runtime);
+    }
+    const fallback = () => ({
+      kind: 'enter',
+      messages: fallbackMessages,
+      startsRequestSeries: false,
+    });
+    const decision = await workerEvents.waterfall({}, 'agent/pre-step', payload, fallback);
+    if (session?.seq !== undefined) {
+      // Ensure worker session projections observed the complete suffix before
+      // any listener state is serialized back through the decision path.
+      session.seq = Math.max(session.seq, session.events.length);
+    }
+    return { decision: sanitizeJson(decision) };
+  } finally {
+    if (typeof invocationId === 'string') activeInvocations.delete(invocationId);
+  }
+}
+
 async function handleAbortInvoke(params) {
   const { invocationId, reason } = params;
   const controller = activeInvocations.get(invocationId);
@@ -5817,6 +6012,8 @@ rl.on('line', async (line) => {
       result = await handleActivate(params);
     } else if (method === 'dispose') {
       result = await handleDispose(params);
+    } else if (method === 'invokePreStep') {
+      result = await handleInvokePreStep(params);
     } else if (method === 'invoke') {
       result = await handleInvoke(params);
     } else if (method === 'invokeCommand') {
