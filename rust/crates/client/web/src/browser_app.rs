@@ -8449,11 +8449,20 @@ fn BrowserChatRowView(
             // Oracle TurnProcessNodeView: full-width tertiary disclosure header with a
             // horizontal rule beneath and a collapse chevron; clicking or pressing
             // Enter/Space toggles every process row owned by the turn. Completed turns
-            // are collapsed by default (seeded in the render loop).
+            // are collapsed by default (seeded in the render loop), while live, stopped,
+            // and failed turns are always open and expose no collapse chevron.
             let turn_key = row.turn;
+            let always_open = matches!(
+                row.end_kind,
+                BrowserTurnEndKind::Error
+                    | BrowserTurnEndKind::Aborted
+                    | BrowserTurnEndKind::Interrupted
+            );
+            let has_content = row.message_count > 0 || row.tool_call_count > 0 || row.subagent_count > 0;
+            let can_collapse = !always_open && has_content;
             view! {
                 <div class="tproc-row" data-key=row.key data-turn=row.turn.to_string()
-                    data-open=move || !state.collapsed_turns.get().contains(&turn_key)>
+                    data-open=move || !can_collapse || !state.collapsed_turns.get().contains(&turn_key)>
                     <button
                         type="button"
                         class="tproc-button"
@@ -8461,9 +8470,13 @@ fn BrowserChatRowView(
                         data-turn-process-messages=row.message_count.to_string()
                         data-turn-process-tool-calls=row.tool_call_count.to_string()
                         data-turn-process-subagents=row.subagent_count.to_string()
+                        disabled=!can_collapse
                         aria-expanded=move || (!state.collapsed_turns.get().contains(&turn_key)).to_string()
                         aria-label=plain.clone()
                         on:click=move |_| {
+                            if !can_collapse {
+                                return;
+                            }
                             let collapsed_now = state.collapsed_turns.get().contains(&turn_key);
                             if collapsed_now {
                                 state.collapsed_turns.update(|collapsed| {
@@ -8496,7 +8509,7 @@ fn BrowserChatRowView(
                         } else {
                             view! { <span>{part.text}</span> }.into_any()
                         }).collect_view()}
-                        <span class="tproc-chevron">{chevron_down_icon(14)}</span>
+                        {can_collapse.then(|| view! { <span class="tproc-chevron">{chevron_down_icon(14)}</span> })}
                     </button>
 
                 </div>
@@ -16281,7 +16294,12 @@ fn BrowserApp() -> impl IntoView {
                                 let mut missing: Vec<u64> = Vec::new();
                                 for row in durable_rows.iter().chain(live_rows.iter()) {
                                     if let BrowserChatRow::Turn(turn) = row {
-                                        if !existing.contains(&turn.turn)
+                                        if !matches!(
+                                            turn.end_kind,
+                                            BrowserTurnEndKind::Error
+                                                | BrowserTurnEndKind::Aborted
+                                                | BrowserTurnEndKind::Interrupted
+                                        ) && !existing.contains(&turn.turn)
                                             && !expanded.contains(&turn.turn)
                                             && !missing.contains(&turn.turn)
                                         {
