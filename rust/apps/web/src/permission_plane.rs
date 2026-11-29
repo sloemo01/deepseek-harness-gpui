@@ -12,7 +12,7 @@ use dsh_interaction_permission_presets::units::u006b::types::{
     PERMISSIONS_STATE_VERSION,
 };
 use dsh_interaction_permission_presets::units::u006b::{
-    ApprovalPolicy, CommandOutcome, MemorySession, PermissionPresetService,
+    ApprovalPolicy, CommandOutcome, LiveSessions, MemorySession, PermissionPresetService,
     PermissionProjectionState, PermissionSession, SessionEventView, apply_permission_event,
     wire_view,
 };
@@ -23,6 +23,14 @@ use dsh_prelude::async_trait;
 use dsh_prelude::serde_json::{self, Value};
 use dsh_session_session_projection::integration::SessionProjectionRuntime;
 use dsh_session_session_projection::units::u038a::{ProjectionEvent, SessionProjection};
+
+pub(crate) struct BackendLiveSessions(pub std::sync::Weak<crate::backend::BrowserBackend>);
+
+impl LiveSessions for BackendLiveSessions {
+    fn get(&self, id: &SessionId) -> Option<Arc<dyn PermissionSession>> {
+        self.0.upgrade()?.live_permission_session(id)
+    }
+}
 
 pub(crate) struct LivePermissionSession {
     session: LiveSession,

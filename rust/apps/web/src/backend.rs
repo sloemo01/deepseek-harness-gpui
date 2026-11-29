@@ -5124,13 +5124,14 @@ pub async fn compose_dispatcher_for_host(
     bind_host: &str,
     allows_remote_authorities: bool,
 ) -> Result<(TypertGatewayDispatcher, Arc<BrowserBackend>), String> {
-    compose_dispatcher_for_profile_host(bind_host, allows_remote_authorities, None).await
+    compose_dispatcher_for_profile_host(bind_host, allows_remote_authorities, None, None).await
 }
 
 pub async fn compose_dispatcher_for_profile_host(
     bind_host: &str,
     allows_remote_authorities: bool,
     profile: Option<&dsh_cordis::Runtime>,
+    permissions: Option<dsh_interaction_permission_presets::units::u006b::service::PermissionPresetsConfigFile>,
 ) -> Result<(TypertGatewayDispatcher, Arc<BrowserBackend>), String> {
     let environment = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
     let facts = sample_host_facts(
@@ -5150,6 +5151,55 @@ pub async fn compose_dispatcher_for_profile_host(
         profile.map(|profile| (profile, &mut dispatcher)),
     )
     .await?;
+    if let Some(file) = permissions {
+        use dsh_cordis::js_bridge::JsServiceValue;
+        use dsh_interaction_permission_presets::units::u006b::{
+            PermissionPresetService, PermissionPresetsConfig, SandboxMode,
+        };
+        use dsh_interaction_user_approval::units::u009c::ApprovalService;
+
+        let profile = profile.ok_or("permission presets need a mounted profile")?;
+        let approval = profile
+            .get::<ApprovalService>("approval")
+            .ok_or("permission presets need native approval")?;
+        let sandbox = profile
+            .get::<JsServiceValue>("sandboxPolicyDefaults")
+            .ok_or("permission presets need native sandbox policy")?;
+        let mode: SandboxMode =
+            serde_json::from_value(sandbox.0["mode"].clone()).map_err(|error| error.to_string())?;
+        let policy = approval.config().policy
+            .map(serde_json::to_value)
+            .transpose()
+            .map_err(|error| error.to_string())?
+            .map(serde_json::from_value)
+            .transpose()
+            .map_err(|error| error.to_string())?;
+        let configured_default = file.default_preset.clone();
+        let live = Arc::downgrade(&backend);
+        let default_source = live.clone();
+        let config = PermissionPresetsConfig::from_file(file).with_volatile_default(Arc::new(move || {
+            default_source.upgrade()
+                .and_then(|backend| backend.permission_default_preset())
+                .or_else(|| configured_default.clone())
+        }));
+        let service = Arc::new(
+            PermissionPresetService::new(
+                config,
+                Some(mode),
+                policy,
+                Arc::new(crate::permission_plane::BackendLiveSessions(live)),
+            )
+            .map_err(|error| error.to_string())?,
+        );
+        backend.install_session_permissions(service.clone(), approval)?;
+        register_unary(&mut dispatcher, "permissionPresets", "catalog", vec![], Arc::new(move |_, _| {
+            let service = service.clone();
+            Box::pin(async move {
+                let catalog = service.catalog().map_err(|error| bad_request(error.to_string()))?;
+                serde_json::to_value(catalog).map_err(|error| failure("gateway/internal", error.to_string()))
+            })
+        }));
+    }
     let dispatcher = finish_dispatcher(dispatcher, backend.clone());
     Ok((dispatcher, backend))
 }
