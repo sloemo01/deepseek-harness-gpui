@@ -16,7 +16,7 @@ eventsource-stream = "0.2"
 futures.workspace = true
 reqwest.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }
 tokio.workspace = true
 tokio-util = "0.7"
 dsh-util-atomic-write = { path = "../../util/atomic-write" }
