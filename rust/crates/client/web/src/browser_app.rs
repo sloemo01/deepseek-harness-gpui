@@ -2252,6 +2252,30 @@ impl Drop for BrowserResizeObservation {
 
 type BrowserResizeSlot = StoredValue<Vec<BrowserResizeObservation>, LocalStorage>;
 
+// `NodeRef::on_load` cannot be used anywhere an element can re-render: tachys
+// consumes the `FnOnce` inside an effect that re-runs on every ref fill, so the
+// second fill — which any rebuild or remount of the element triggers — panics
+// on the already-taken closure. Browser surfaces rebuild these elements whenever
+// their enclosing reactive closure re-evaluates, so mount work must instead watch
+// the ref signal and rerun for every distinct element instance it observes.
+fn on_browser_element_mount(
+    node_ref: NodeRef<leptos::html::Div>,
+    mount: impl Fn(web_sys::HtmlElement) + 'static,
+) {
+    let mut last: Option<web_sys::HtmlElement> = None;
+    Effect::new(move |_| {
+        let Some(element) = node_ref.get() else {
+            return;
+        };
+        let element = element.unchecked_into::<web_sys::HtmlElement>();
+        if last.as_ref() == Some(&element) {
+            return;
+        }
+        last = Some(element.clone());
+        mount(element);
+    });
+}
+
 #[derive(Clone, Debug, PartialEq)]
 struct BrowserApprovalInteraction {
     event_id: String,
@@ -14258,56 +14282,48 @@ fn RightbarTerminal(state: ShellState, tab_id: String) -> impl IntoView {
             pre.set_scroll_top(pre.scroll_height());
         }
     });
-    let observer_started = RwSignal::new(false);
     let observer_tab_id = tab_id.clone();
-    Effect::new(move |_| {
-        let Some(element) = screen_ref.get() else {
-            return;
-        };
-        if observer_started.get_untracked() {
-            return;
-        }
-        observer_started.set(true);
-        let resize_tab_id = observer_tab_id.clone();
-        let observed = element.clone();
-        let callback = Closure::wrap(Box::new(move || {
-            let font_size = state.theme_settings.get_untracked().terminal_font_size;
-            let Some((max_cols, max_rows)) = state
-                .rightbar_tabs
-                .get_untracked()
-                .into_iter()
-                .find(|tab| tab.id == resize_tab_id)
-                .and_then(|tab| tab.terminal)
-                .map(|terminal| (terminal.max_cols, terminal.max_rows))
-            else {
-                return;
-            };
-            if let Some((cols, rows)) = terminal_grid_dimensions(
-                observed.unchecked_ref::<web_sys::HtmlElement>(),
-                f64::from(font_size),
-                max_cols,
-                max_rows,
-            ) {
-                if last_dimensions.get_untracked() != Some((cols, rows))
-                    && send_terminal_resize(
-                        state,
-                        resize_tab_id.clone(),
-                        sender_signal,
-                        input_sequence,
-                        input_inflight,
-                        cols,
-                        rows,
-                    )
+    on_browser_element_mount(screen_ref, {
+        let resize_slot = resize_slot;
+        move |element| {
+            let resize_tab_id = observer_tab_id.clone();
+            let observed = element.clone();
+            let callback = Closure::wrap(Box::new(move || {
+                let font_size = state.theme_settings.get_untracked().terminal_font_size;
+                let Some((max_cols, max_rows)) = state
+                    .rightbar_tabs
+                    .get_untracked()
+                    .into_iter()
+                    .find(|tab| tab.id == resize_tab_id)
+                    .and_then(|tab| tab.terminal)
+                    .map(|terminal| (terminal.max_cols, terminal.max_rows))
+                else {
+                    return;
+                };
+                if let Some((cols, rows)) =
+                    terminal_grid_dimensions(&observed, f64::from(font_size), max_cols, max_rows)
                 {
-                    last_dimensions.set(Some((cols, rows)));
+                    if last_dimensions.get_untracked() != Some((cols, rows))
+                        && send_terminal_resize(
+                            state,
+                            resize_tab_id.clone(),
+                            sender_signal,
+                            input_sequence,
+                            input_inflight,
+                            cols,
+                            rows,
+                        )
+                    {
+                        last_dimensions.set(Some((cols, rows)));
+                    }
                 }
+            }) as Box<dyn FnMut()>);
+            if let Ok(observer) = web_sys::ResizeObserver::new(callback.as_ref().unchecked_ref()) {
+                observer.observe(&element);
+                resize_slot.update_value(|rows| {
+                    rows.push(BrowserResizeObservation { observer, callback });
+                });
             }
-        }) as Box<dyn FnMut()>);
-        if let Ok(observer) = web_sys::ResizeObserver::new(callback.as_ref().unchecked_ref()) {
-            observer.observe(element.unchecked_ref::<web_sys::HtmlElement>());
-            resize_slot.update_value(|rows| {
-                rows.push(BrowserResizeObservation { observer, callback });
-            });
         }
     });
 
@@ -15888,7 +15904,7 @@ fn BrowserApp() -> impl IntoView {
             }
         })
     };
-    conversation_body_ref.on_load({
+    on_browser_element_mount(conversation_body_ref, {
         let resize_slot = resize_slot;
         let publish_measurements = Rc::clone(&publish_measurements);
         move |element| {
@@ -15920,7 +15936,7 @@ fn BrowserApp() -> impl IntoView {
             }
         }
     });
-    composer_seat_ref.on_load({
+    on_browser_element_mount(composer_seat_ref, {
         let resize_slot = resize_slot;
         let publish_measurements = Rc::clone(&publish_measurements);
         move |element| {
