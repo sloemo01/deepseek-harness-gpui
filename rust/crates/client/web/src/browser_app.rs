@@ -1223,6 +1223,7 @@ enum RightDockTabKind {
     Terminal,
     Browser,
     Plan,
+    ChangesReview,
 }
 
 impl RightDockTabKind {
@@ -1233,6 +1234,7 @@ impl RightDockTabKind {
             RightDockTabKind::Terminal => "terminal",
             RightDockTabKind::Browser => "browser",
             RightDockTabKind::Plan => "plan",
+            RightDockTabKind::ChangesReview => "changes-review",
         }
     }
 }
@@ -1260,6 +1262,15 @@ struct RightSidebarTab {
     terminal: Option<SidebarTerminalState>,
     browser: Option<SidebarBrowserState>,
     plan: Option<SidebarPlanState>,
+    changes_review: Option<SidebarChangesReview>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SidebarChangesReview {
+    session: String,
+    seq: i64,
+    summary: std::sync::Arc<Value>,
+    index: usize,
 }
 
 /// Pointer-opened tab menu state. The oracle context-menu service resolves the
@@ -7688,6 +7699,122 @@ fn bash_tool_row_view(state: ShellState, call: BrowserToolRow, locale: &str) -> 
 }
 
 #[component]
+fn WorkspaceFileDiff(session: String, seq: i64, index: usize, locale: Locale, preview: bool) -> impl IntoView {
+    let diff = LocalResource::new(move || {
+        let session = session.clone();
+        async move { unary_call("workspaceChanges/diff", json!({ "sessionId": session, "seq": seq, "index": index })).await }
+    });
+    let label = move |key| MessageCatalog::new(locale).text("deliverables", key);
+    move || {
+        let notice = |key| view! { <p class="tm-diffNotice">{label(key)}</p> }.into_any();
+        let data = match diff.get() {
+            None => return notice("diff.loading"),
+            Some(Err(_)) => return notice("diff.error"),
+            Some(Ok(data)) => data,
+        };
+        match data.get("kind").and_then(Value::as_str) {
+            Some("binary") => return notice("diff.binary"),
+            Some("oversized") => return notice("diff.oversized"),
+            Some("text") => {}
+            _ => return notice("diff.missing"),
+        }
+        let status = if data["before"] == false { Some("diff.created") }
+            else if data["after"] == false { Some("diff.deleted") }
+            else if data["coarse"] == true { Some("diff.coarse") }
+            else { None };
+        let mut rows = Vec::new();
+        let max_lines = if preview { 60 } else { 5_000 };
+        for hunk in data["hunks"].as_array().into_iter().flatten() {
+            let mut old = hunk["oldStart"].as_u64().unwrap_or_default();
+            let mut new = hunk["newStart"].as_u64().unwrap_or_default();
+            for line in hunk["lines"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+                if rows.len() > max_lines { break; }
+                let (left, right, kind) = match line.as_bytes().first() {
+                    Some(b'+') => { new += 1; (None, Some(new - 1), "added") }
+                    Some(b'-') => { old += 1; (Some(old - 1), None, "deleted") }
+                    _ => { old += 1; new += 1; (Some(old - 1), Some(new - 1), "context") }
+                };
+                rows.push(view! {
+                    <div class="tm-diffLine" data-diff-kind=kind>
+                        <span>{left}</span><span>{right}</span><code>{line.to_owned()}</code>
+                    </div>
+                });
+            }
+            if rows.len() > max_lines { break; }
+        }
+        let truncated = rows.len() > max_lines;
+        rows.truncate(max_lines);
+        view! {
+            {(!preview).then(|| status.map(notice)).flatten()}
+            {rows.is_empty().then(|| notice("diff.unchanged"))}
+            <div class="tm-diffLines">{rows}</div>
+            {truncated.then(|| view! { <p class="tm-diffNotice">{label("diff.truncated").replace("{count}", &max_lines.to_string())}</p> })}
+        }.into_any()
+    }
+}
+
+#[component]
+fn WorkspaceChangesTarget(
+    state: ShellState,
+    locale: Locale,
+    review: SidebarChangesReview,
+    title: String,
+    aria_label: String,
+    #[prop(optional)] header: bool,
+    preview_path: Option<String>,
+    children: Children,
+) -> impl IntoView {
+    let generation = RwSignal::new(0_u64);
+    let position = RwSignal::new(None::<(f64, f64, f64)>);
+    let dismiss = move || {
+        generation.update(|value| *value += 1);
+        position.set(None);
+    };
+    let session = review.session.clone();
+    let seq = review.seq;
+    let index = review.index;
+    let can_preview = preview_path.is_some();
+    view! {
+        <button
+            type="button"
+            class=if header { "tm-changesHeader" } else { "tm-changesRow" }
+            data-diff-previewable=can_preview.then_some("")
+            aria-label=aria_label
+            on:mouseenter=move |event: web_sys::MouseEvent| {
+                if !can_preview { return; }
+                let Some(anchor) = event.current_target().and_then(|target| target.dyn_into::<web_sys::Element>().ok()) else { return };
+                let token = generation.get_untracked().wrapping_add(1);
+                generation.set(token);
+                wasm_bindgen_futures::spawn_local(async move {
+                    gloo_timers::future::TimeoutFuture::new(500).await;
+                    if generation.try_get_untracked() != Some(token) { return; }
+                    let Some(window) = web_sys::window() else { return };
+                    let rect = anchor.get_bounding_client_rect();
+                    let width = window.inner_width().ok().and_then(|value| value.as_f64()).unwrap_or(0.0);
+                    let height = window.inner_height().ok().and_then(|value| value.as_f64()).unwrap_or(0.0);
+                    let below = rect.bottom() + 6.0;
+                    let top = if height - below < 265.0 && rect.top() > 271.0 { rect.top() - 271.0 } else { below.min((height - 265.0).max(8.0)) };
+                    position.set(Some((rect.left().max(8.0), top, rect.width().min((width - rect.left() - 8.0).max(0.0)))));
+                });
+            }
+            on:mouseleave=move |_| dismiss()
+            on:keydown=move |event: web_sys::KeyboardEvent| { if event.key() == "Escape" { dismiss(); } }
+            on:click=move |_| { dismiss(); open_changes_review(state, title.clone(), review.clone()); }
+        >{children()}</button>
+        {move || position.get().map(|(left, top, width)| {
+            let path = preview_path.clone();
+            let session = session.clone();
+            view! { <Portal>
+                <div class="tm-changesPreview" data-changes-diff-preview="" style:left=format!("{left}px") style:top=format!("{top}px") style:width=format!("{width}px")>
+                    <div class="tm-diffPath">{path.clone()}</div>
+                    <WorkspaceFileDiff session=session.clone() seq=seq index=index locale=locale preview=true/>
+                </div>
+            </Portal> }
+        })}
+    }
+}
+
+#[component]
 fn WorkspaceChangesCard(state: ShellState, turn: u64, sequence: i64, locale: Locale) -> impl IntoView {
     let coordinate = Memo::new(move |_| {
         let session = state.session_id.get()?;
@@ -7713,10 +7840,11 @@ fn WorkspaceChangesCard(state: ShellState, turn: u64, sequence: i64, locale: Loc
         }
     });
     move || {
-        coordinate.get()?;
+        let (session, seq) = coordinate.get()?;
         let summary = summary.get()?.filter(|summary| summary.get("total").and_then(Value::as_u64).is_some_and(|count| count > 0))?;
         let catalog = MessageCatalog::new(locale);
         let count = summary.get("total").and_then(Value::as_u64).unwrap_or_default();
+        let single = (count == 1).then(|| summary.pointer("/files/0/display").and_then(Value::as_str).map(str::to_owned)).flatten();
         let title = if count == 1 {
             let path = summary.pointer("/files/0/path").and_then(Value::as_str)?;
             let basename = path.rsplit(['/', '\\']).next().unwrap_or(path);
@@ -7728,13 +7856,39 @@ fn WorkspaceChangesCard(state: ShellState, turn: u64, sequence: i64, locale: Loc
         let deleted = summary.get("deleted").and_then(Value::as_u64).unwrap_or_default();
         let added = catalog.text("deliverables", "changes.added").replace("{count}", &added.to_string());
         let deleted = catalog.text("deliverables", "changes.deleted").replace("{count}", &deleted.to_string());
+        let review_title = catalog.text("deliverables", "review.title").replace("{turn}", &turn.to_string());
+        let aria_label = single.as_ref().map_or_else(
+            || catalog.text("deliverables", "changes.openReview"),
+            |display| catalog.text("deliverables", "changes.viewDiff").replace("{name}", display),
+        );
+        let preview_hint = catalog.text("deliverables", "presented.preview");
+        let review = SidebarChangesReview { session, seq, summary: std::sync::Arc::new(summary), index: 0 };
+        let header_review = review.clone();
+        let rows = if single.is_none() {
+            review.summary["files"].as_array().into_iter().flatten().enumerate().filter_map(|(index, file)| {
+                let display = file["display"].as_str()?.to_owned();
+                let aria_label = catalog.text("deliverables", "changes.viewDiff").replace("{name}", &display);
+                let review = SidebarChangesReview { index, ..review.clone() };
+                let plus = catalog.text("deliverables", "changes.added").replace("{count}", &file["added"].to_string());
+                let minus = catalog.text("deliverables", "changes.deleted").replace("{count}", &file["deleted"].to_string());
+                Some(view! {
+                    <WorkspaceChangesTarget state=state locale=locale review=review title=review_title.clone() aria_label=aria_label preview_path=Some(display.clone())>
+                        <span class="tm-changesTitle">{display}</span><span class="tm-changesCounts"><span>{plus}</span><span>{minus}</span></span>
+                    </WorkspaceChangesTarget>
+                })
+            }).collect::<Vec<_>>()
+        } else { Vec::new() };
         Some(view! {
             <div class="tm-changesCard" data-workspace-changes="">
-                <span class="tm-changesIcon" aria-hidden="true">{file_icon(18)}</span>
-                <span class="tm-changesText">
-                    <span class="tm-changesTitle">{title}</span>
-                    <span class="tm-changesCounts"><span>{added}</span><span>{deleted}</span></span>
-                </span>
+                <WorkspaceChangesTarget state=state locale=locale review=header_review title=review_title aria_label=aria_label header=true preview_path=single>
+                    <span class="tm-changesIcon" aria-hidden="true">{file_icon(18)}</span>
+                    <span class="tm-changesText">
+                        <span class="tm-changesTitle">{title}</span>
+                        <span class="tm-changesCounts"><span>{added}</span><span>{deleted}</span></span>
+                        <span class="tm-changesPreviewHint">{preview_hint}</span>
+                    </span>
+                </WorkspaceChangesTarget>
+                {rows}
             </div>
         })
     }
@@ -12135,6 +12289,7 @@ fn guide_sidebar_tab(locale: &str, pane: u8) -> RightSidebarTab {
         terminal: None,
         browser: None,
         plan: None,
+        changes_review: None,
     }
 }
 
@@ -13045,6 +13200,7 @@ fn open_sidebar_kind(state: ShellState, kind: RightDockTabKind) {
             ..SidebarBrowserState::default()
         }),
         plan: None,
+        changes_review: None,
     };
     let active = active_id_for_pane(state, pane);
     state.rightbar_tabs.update(|tabs| {
@@ -13106,6 +13262,7 @@ fn open_plan_preview(state: ShellState, identity: String, title: String, markdow
             title,
             markdown,
         }),
+        changes_review: None,
     };
     let pane = tab.pane;
     let active = active_id_for_pane(state, pane);
@@ -13122,6 +13279,76 @@ fn open_plan_preview(state: ShellState, identity: String, title: String, markdow
         }
     });
     set_active_tab(state, pane, Some(id));
+}
+
+fn open_changes_review(state: ShellState, title: String, review: SidebarChangesReview) {
+    expand_rightbar(state);
+    if let Some(existing) = state.rightbar_tabs.get_untracked().into_iter().find(|tab| {
+        tab.changes_review.as_ref().is_some_and(|open| open.session == review.session && open.seq == review.seq)
+    }) {
+        update_rightbar_tab(state, &existing.id, |tab| tab.changes_review = Some(review));
+        set_active_tab(state, existing.pane, Some(existing.id));
+        return;
+    }
+    let pane = if state.rightbar_split.get_untracked() { state.rightbar_focused_pane.get_untracked() } else { 0 };
+    let id = format!("changes-review-{}", Uuid::new_v4());
+    let tab = RightSidebarTab {
+        id: id.clone(),
+        kind: RightDockTabKind::ChangesReview,
+        pane,
+        title,
+        files: None,
+        terminal: None,
+        browser: None,
+        plan: None,
+        changes_review: Some(review),
+    };
+    let active = active_id_for_pane(state, pane);
+    state.rightbar_tabs.update(|tabs| {
+        let replacement = tabs.iter().position(|tab| {
+            active.as_ref() == Some(&tab.id) && tab.pane == pane && tab.kind == RightDockTabKind::Guide
+        });
+        if let Some(index) = replacement { tabs[index] = tab; }
+        else if tabs.len() < MAX_SIDEBAR_TABS { tabs.push(tab); }
+    });
+    if state.rightbar_tabs.with_untracked(|tabs| tabs.iter().any(|tab| tab.id == id)) {
+        set_active_tab(state, pane, Some(id));
+    }
+}
+
+#[component]
+fn RightbarChangesReview(state: ShellState, tab_id: String) -> impl IntoView {
+    let current_id = tab_id.clone();
+    let review = Memo::new(move |_| state.rightbar_tabs.with(|tabs| {
+        tabs.iter().find(|tab| tab.id == current_id)?.changes_review.clone()
+    }));
+    move || {
+        let review = review.get()?;
+        let locale = Locale::from_tag(&state.locale.get()).unwrap_or_default();
+        let label = MessageCatalog::new(locale).text("deliverables", "review.selectFile");
+        let entries = review.summary["files"].as_array()?;
+        let selected = review.index;
+        let select_id = tab_id.clone();
+        let options = entries.iter().enumerate().filter_map(|(index, file)| {
+            let display = file["display"].as_str()?.to_owned();
+            Some(view! { <option value=index.to_string() selected=index == selected>{display}</option> })
+        }).collect::<Vec<_>>();
+        Some(view! {
+            <div class="tm-changesReview" data-changes-review="">
+                <div class="tm-changesReviewHeader">
+                    {file_icon(16)}
+                    <select aria-label=label on:change=move |event| {
+                        if let Ok(index) = event_target_value(&event).parse() {
+                            update_rightbar_tab(state, &select_id, |tab| {
+                                if let Some(review) = &mut tab.changes_review { review.index = index; }
+                            });
+                        }
+                    }>{options}</select>
+                </div>
+                <WorkspaceFileDiff session=review.session seq=review.seq index=selected locale=locale preview=false/>
+            </div>
+        })
+    }
 }
 
 fn strip_terminal_ansi(input: &str) -> String {
@@ -14545,7 +14772,7 @@ fn RightSidebarTabButton(state: ShellState, tab: RightSidebarTab) -> impl IntoVi
           }
         }
       >
-        <div class="rs-tabTitle"><span class="rs-tabIcon">{match tab.kind { RightDockTabKind::Guide => compass_icon(15, "rs-tabCompass").into_any(), RightDockTabKind::Files => folder_icon(15).into_any(), RightDockTabKind::Terminal => api_variant_icon(16).into_any(), RightDockTabKind::Browser => guide_browser_artwork(15).into_any(), RightDockTabKind::Plan => plan_file_icon(15).into_any() }}</span>{move || {
+        <div class="rs-tabTitle"><span class="rs-tabIcon">{match tab.kind { RightDockTabKind::Guide => compass_icon(15, "rs-tabCompass").into_any(), RightDockTabKind::Files => folder_icon(15).into_any(), RightDockTabKind::Terminal => api_variant_icon(16).into_any(), RightDockTabKind::Browser => guide_browser_artwork(15).into_any(), RightDockTabKind::Plan => plan_file_icon(15).into_any(), RightDockTabKind::ChangesReview => file_icon(15).into_any() }}</span>{move || {
           let current = state.rightbar_tabs.get().into_iter().find(|candidate| candidate.id == title_tab_id).unwrap_or_else(|| title_tab.clone());
           if current.kind != RightDockTabKind::Terminal {
             return view! { <span class="rs-tabTitleText">{current.title.clone()}</span> }.into_any();
@@ -14624,6 +14851,7 @@ fn rightbar_body(state: ShellState, tab: RightSidebarTab) -> AnyView {
             view! { <RightbarBrowser state=state tab_id=tab.id.clone()/> }.into_any()
         }
         RightDockTabKind::Plan => view! { <RightbarPlan state=state tab=tab.clone()/> }.into_any(),
+        RightDockTabKind::ChangesReview => view! { <RightbarChangesReview state=state tab_id=tab.id/> }.into_any(),
     }
 }
 

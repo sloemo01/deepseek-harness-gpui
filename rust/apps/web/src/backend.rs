@@ -5231,9 +5231,9 @@ pub async fn compose_dispatcher_for_profile_host(
         }));
     }
     if let Some(changes) = &backend.workspace_changes {
-        let changes = changes.clone();
+        let summary_changes = changes.clone();
         register_unary(&mut dispatcher, "workspaceChanges", "summary", vec!["sessionId", "seq"], Arc::new(move |args, _| {
-            let changes = changes.clone();
+            let changes = summary_changes.clone();
             Box::pin(async move {
                 let session = args.first().and_then(Value::as_str).ok_or_else(|| bad_request("expected session id"))?;
                 let seq = args.get(1).and_then(Value::as_u64).ok_or_else(|| bad_request("expected workspace changes sequence"))?;
@@ -5243,6 +5243,18 @@ pub async fn compose_dispatcher_for_profile_host(
                     summary.snapshot = None;
                 }
                 encode(summary)
+            })
+        }));
+        let diff_changes = changes.clone();
+        register_unary(&mut dispatcher, "workspaceChanges", "diff", vec!["sessionId", "seq", "index"], Arc::new(move |args, _| {
+            let changes = diff_changes.clone();
+            Box::pin(async move {
+                let session = args.first().and_then(Value::as_str).ok_or_else(|| bad_request("expected session id"))?;
+                let seq = args.get(1).and_then(Value::as_u64).ok_or_else(|| bad_request("expected workspace changes sequence"))?;
+                let index = args.get(2).and_then(Value::as_u64).and_then(|index| usize::try_from(index).ok()).ok_or_else(|| bad_request("expected changed file index"))?;
+                let signal = dsh_deliverables_workspace_changes::units::u040a::Cancellation::default();
+                let diff = changes.diff(session, seq, index, &signal).await.map_err(|error| internal(error.to_string()))?;
+                encode(diff)
             })
         }));
     }
