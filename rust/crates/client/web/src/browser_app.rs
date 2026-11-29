@@ -7728,7 +7728,6 @@ enum GeneralSettingKind {
     PerformanceUsage,
     EnterBehavior,
     Language,
-    LinkOpening,
 }
 
 fn general_setting_spec(
@@ -7776,13 +7775,6 @@ fn general_setting_spec(
             "settings.enter.title",
             "settings.enter.description",
         ),
-        GeneralSettingKind::LinkOpening => (
-            "ui-chat",
-            "linkOpening",
-            "chat",
-            "settings.links.title",
-            "settings.links.description",
-        ),
         GeneralSettingKind::Language => (
             "locale",
             "preference",
@@ -7817,10 +7809,6 @@ fn general_setting_options(kind: GeneralSettingKind) -> Vec<(&'static str, &'sta
             ("queue", "settings.enter.queue"),
             ("steer", "settings.enter.steer"),
         ],
-        GeneralSettingKind::LinkOpening => vec![
-            ("sidebar", "settings.links.sidebar"),
-            ("new-tab", "settings.links.newTab"),
-        ],
         GeneralSettingKind::Language => vec![
             ("zh", "language.zh"),
             ("en", "language.en"),
@@ -7854,9 +7842,6 @@ fn general_setting_value(state: ShellState, kind: GeneralSettingKind) -> String 
         GeneralSettingKind::PerformanceUsage => state.performance_usage.get(),
         GeneralSettingKind::EnterBehavior => submit_mode_as_str(state.busy_enter.get()).to_owned(),
         GeneralSettingKind::Language => state.locale.get(),
-        GeneralSettingKind::LinkOpening => {
-            state.chat_settings.get().link_opening.as_str().to_owned()
-        }
     }
 }
 
@@ -7883,7 +7868,6 @@ fn general_setting_menu_id(kind: GeneralSettingKind) -> &'static str {
         GeneralSettingKind::PerformanceUsage => "settings-performance-usage",
         GeneralSettingKind::EnterBehavior => "settings-enter-behavior",
         GeneralSettingKind::Language => "settings-language",
-        GeneralSettingKind::LinkOpening => "settings-link-opening",
     }
 }
 
@@ -8142,6 +8126,27 @@ fn DeveloperToolsSettingsRow(state: ShellState) -> impl IntoView {
 }
 
 #[component]
+fn UnavailablePreferenceRow(
+    state: ShellState,
+    namespace: &'static str,
+    title: &'static str,
+    description: &'static str,
+) -> impl IntoView {
+    view! {
+        <div class="st-prefRow">
+            <div class="st-prefText">
+                <div class="st-prefTitle">{move || settings_copy(&state.locale.get(), namespace, title)}</div>
+                <div class="st-prefDescription">{move || settings_copy(&state.locale.get(), namespace, description)}</div>
+            </div>
+            <button type="button" class="st-switch" role="switch" aria-checked="false"
+                aria-label=move || settings_copy(&state.locale.get(), namespace, title) disabled=true>
+                <span class="st-switchThumb"></span>
+            </button>
+        </div>
+    }
+}
+
+#[component]
 fn ShortcutsSettingsRow(state: ShellState) -> impl IntoView {
     view! {
         <div class="st-prefRow" data-settings-row="shortcuts">
@@ -8171,6 +8176,7 @@ enum GeneralSettingsGroupKind {
     Preferences,
     Chat,
     Interaction,
+    Data,
     Updates,
 }
 
@@ -8191,6 +8197,16 @@ impl GeneralSettingsGroupKind {
             Self::Chat => 1,
             Self::Interaction => 2,
             Self::Updates => 3,
+            Self::Data => return match locale {
+                "zh" => "数据管理",
+                "ja" => "データ管理",
+                "es" => "Gestión de datos",
+                "fr" => "Gestion des données",
+                "de" => "Datenverwaltung",
+                "ru" => "Управление данными",
+                "pt" => "Gerenciamento de dados",
+                _ => "Data management",
+            },
         }]
     }
 }
@@ -8222,13 +8238,16 @@ fn GeneralSettingsSection(state: ShellState) -> impl IntoView {
                 <Show when=move || state.transcript_mode.get() != TranscriptViewMode::Verbose>
                     <GeneralSelectSettingRow state=state kind=GeneralSettingKind::FoldedReplies/>
                 </Show>
-                <GeneralSelectSettingRow state=state kind=GeneralSettingKind::LinkOpening/>
+                <UnavailablePreferenceRow state=state namespace="actionCards" title="settings.title" description="settings.description"/>
                 <DeveloperToolsSettingsRow state=state/>
                 <GeneralSelectSettingRow state=state kind=GeneralSettingKind::PerformanceUsage/>
             </GeneralSettingsGroup>
             <GeneralSettingsGroup state=state group=GeneralSettingsGroupKind::Interaction>
                 <GeneralSelectSettingRow state=state kind=GeneralSettingKind::EnterBehavior/>
                 <ShortcutsSettingsRow state=state/>
+            </GeneralSettingsGroup>
+            <GeneralSettingsGroup state=state group=GeneralSettingsGroupKind::Data>
+                <UnavailablePreferenceRow state=state namespace="settings.sessionLog" title="title" description="description"/>
             </GeneralSettingsGroup>
             <GeneralSettingsGroup state=state group=GeneralSettingsGroupKind::Updates>
                 <CurrentVersionSettingsRow state=state/>
