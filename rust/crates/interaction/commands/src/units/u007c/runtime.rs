@@ -316,6 +316,25 @@ pub trait CommandSessionLog: Send + Sync {
 pub trait CommandAgent: Send + Sync {
     fn scope_key(&self) -> ScopeKey;
     fn session_log(&self) -> Arc<dyn CommandSessionLog>;
+
+    /// Append one owning-plugin session event and return its durable sequence.
+    /// The command runtime itself only requires the run/done log above; command
+    /// implementations that own additional vocabulary use this narrow hook.
+    fn append_session_event(
+        &self,
+        _kind: &str,
+        _data: serde_json::Value,
+    ) -> Result<u64, CommandLogError> {
+        Err(CommandLogError(
+            "session event append is not composed for this command agent".to_owned(),
+        ))
+    }
+
+    /// Stable session identity for command plugins whose durable/user text is
+    /// session-scoped. Facades without session identity return `None`.
+    fn session_id(&self) -> Option<String> {
+        None
+    }
 }
 
 /// Host resolver for Session-scoped staged file-upload receipts.

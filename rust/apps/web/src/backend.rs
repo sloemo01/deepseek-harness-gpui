@@ -76,8 +76,21 @@ use dsh_core::session_header::{SessionHeader as CoreSessionHeader, find_inherite
 use dsh_core_agent_loop::{AssistantEventType, AssistantFrame, AssistantSettlement, AttemptId};
 use dsh_core_session::units::u023a::SessionEventInput;
 use dsh_core_tools::units::u022a::{ToolRegistration, ToolRegistry};
-use dsh_core_tools::units::u022b::{ContentBlock, DefineToolOptions, HarnessError, define_tool};
+use dsh_core_tools::units::u022b::{
+    ContentBlock, DefineToolOptions, HarnessError, ToolRunContext, define_tool,
+};
 use dsh_credentials_credentials::units::u007a::{CredentialProvider as _, CredentialRef};
+use dsh_fs_fs::units::u113a::tool_facade::{Tool as FsToolContract, ToolContext as FsToolContext};
+use dsh_fs_fs_local::LocalFileSystem;
+use dsh_fs_fs_observation_policy::units::u112a::Observations;
+use dsh_fs_tool_fs::units::u107a::{
+    FileReadOutcome, FileTextLine, FsTool, ObservationPolicy, Operation, ReadCaps as FsReadCaps,
+    format_edit_output, format_read_output, format_write_output,
+};
+use dsh_fs_tool_fs_search::units::u110a::{
+    SearchCaps, execute_glob, execute_grep, format_retained_grep, parse_glob_args, parse_grep_args,
+    render_glob_paths, retain_grep_matches,
+};
 use dsh_host_directory_picker_auto::units::u005b::{
     DirectoryPickerBackendKind, resolve_directory_picker_backend, sample_host_facts,
 };
@@ -89,9 +102,10 @@ use dsh_host_directory_picker_native::units::u008c::{
     DirectoryPickerNativeCapability, NativeDirectoryPicker,
 };
 use dsh_interaction_commands::units::u007c::{
-    CommandDefinition, CommandDefinitionId, CommandHandler, CommandInputDescriptor,
+    AbortController as CommandAbortController, CommandAgent, CommandDefinition,
+    CommandDefinitionId, CommandHandler, CommandInputDescriptor, CommandLogError,
     CommandRegistration as InteractionCommandRegistration, CommandResult, CommandRuntime,
-    ScopeKey as CommandScopeKey,
+    CommandSessionLog, CommandSubmitAttachment, ScopeKey as CommandScopeKey,
 };
 use dsh_llm_llm::units::u085b::types::LlmModelDiscoveryRequest;
 use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
@@ -611,6 +625,54 @@ fn register_commands_list(dispatcher: &mut TypertGatewayDispatcher, backend: Arc
                 Box::pin(async move {
                     let agent_id = decode(&args, 0, "commands/list agentId")?;
                     backend.commands_list(agent_id).await
+                })
+            }),
+        }),
+    });
+}
+
+fn register_commands_execute(
+    dispatcher: &mut TypertGatewayDispatcher,
+    backend: Arc<BrowserBackend>,
+) {
+    dispatcher
+        .providers
+        .register_lookup(Arc::new(CommandsAgentLookupProvider {
+            backend: backend.clone(),
+        }));
+    let mut descriptor = descriptor("commands", "execute", vec![], false);
+    descriptor.cancellation = true;
+    descriptor.parameters = vec![
+        InvocationParameterDescriptor {
+            name: "agent".to_owned(),
+            wire: "agentId".to_owned(),
+            source: InvocationParameterSource::Lookup,
+            lookup: Some("agent".to_owned()),
+            codec: TypertCodec::SrcJson,
+            accepts_undefined: false,
+        },
+        parameter("line"),
+        parameter("submittedAttachments"),
+    ];
+    dispatcher.register(RegisteredRemoteMethod {
+        descriptor,
+        resources: Vec::new(),
+        handler: Arc::new(UnaryHandler {
+            function: Arc::new(move |args, invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let agent_id = decode(&args, 0, "commands/execute agentId")?;
+                    let line = decode(&args, 1, "commands/execute line")?;
+                    let submitted_attachments =
+                        decode(&args, 2, "commands/execute submittedAttachments")?;
+                    backend
+                        .commands_execute(
+                            agent_id,
+                            line,
+                            submitted_attachments,
+                            invocation.signal.clone(),
+                        )
+                        .await
                 })
             }),
         }),
@@ -1611,7 +1673,6 @@ fn bash_result_text(value: &Value) -> String {
 }
 
 struct BashTempFiles {
-    script: PathBuf,
     stdout: PathBuf,
     stderr: PathBuf,
 }
@@ -1621,7 +1682,6 @@ impl BashTempFiles {
         let id = uuid::Uuid::new_v4();
         let root = std::env::temp_dir();
         let files = Self {
-            script: root.join(format!("dsh-bash-{id}.sh")),
             stdout: root.join(format!("dsh-bash-{id}.stdout")),
             stderr: root.join(format!("dsh-bash-{id}.stderr")),
         };
@@ -1638,8 +1698,9 @@ impl BashTempFiles {
         const CAP: usize = 64 * 1024;
         let bytes = std::fs::read(path).unwrap_or_default();
         let truncated = bytes.len() > CAP;
+        let start = bytes.len().saturating_sub(CAP);
         (
-            String::from_utf8_lossy(&bytes[..bytes.len().min(CAP)]).into_owned(),
+            String::from_utf8_lossy(&bytes[start..]).into_owned(),
             truncated,
         )
     }
@@ -1654,20 +1715,394 @@ impl BashTempFiles {
 
 impl Drop for BashTempFiles {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.script);
         let _ = std::fs::remove_file(&self.stdout);
         let _ = std::fs::remove_file(&self.stderr);
     }
 }
 
-fn register_native_bash_tool(registry: &ToolRegistry) -> Result<ToolRegistration, String> {
+type NativeObservations = Arc<SyncMutex<HashMap<String, Arc<Observations>>>>;
+
+fn native_tool_cwd(exec: &ToolRunContext, fallback: &str) -> PathBuf {
+    exec.agent
+        .as_ref()
+        .and_then(|agent| agent.header().cwd)
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(fallback))
+}
+
+fn native_fs_error(error: dsh_fs_fs::FsError) -> HarnessError {
+    HarnessError::named("FsError", error.to_string(), error.code.as_str())
+}
+
+fn native_fs_tool_error(error: dsh_fs_fs::units::u113a::tool_facade::ToolError) -> HarnessError {
+    HarnessError::named(error.name, error.message, error.code)
+}
+
+fn native_search_error(error: dsh_fs_tool_fs_search::units::u110a::SearchError) -> HarnessError {
+    HarnessError::named("SearchError", error.message, error.code)
+}
+
+fn native_args_error(error: dsh_fs_tool_fs_search::units::u110a::ToolArgsError) -> HarnessError {
+    HarnessError::named("ToolArgsError", error.to_string(), "INVALID_ARGS")
+}
+
+fn native_observations(
+    observations: &NativeObservations,
+    exec: &ToolRunContext,
+) -> Option<Arc<Observations>> {
+    let agent = exec.agent.as_ref()?;
+    let key = agent.id().as_str().to_owned();
+    Some(
+        observations
+            .lock()
+            .expect("native filesystem observations poisoned")
+            .entry(key)
+            .or_insert_with(|| Arc::new(Observations::default()))
+            .clone(),
+    )
+}
+
+fn fs_context(exec: &ToolRunContext, fallback: &str) -> FsToolContext {
+    let cancellation = tokio_util::sync::CancellationToken::new();
+    if exec.signal().aborted() {
+        cancellation.cancel();
+    } else {
+        let signal = exec.signal();
+        let forwarded = cancellation.clone();
+        tokio::spawn(async move {
+            signal.wait().await;
+            forwarded.cancel();
+        });
+    }
+    FsToolContext {
+        cwd: native_tool_cwd(exec, fallback),
+        cancellation,
+    }
+}
+
+fn native_fs_tool(
+    operation: Operation,
+    context: &FsToolContext,
+    observations: Option<Arc<Observations>>,
+) -> Result<FsTool, HarnessError> {
+    let provider =
+        Arc::new(LocalFileSystem::new(&context.cwd, 10 * 1024 * 1024).map_err(native_fs_error)?);
+    Ok(FsTool::new(
+        operation,
+        provider,
+        observations.map_or(ObservationPolicy::Agentless, ObservationPolicy::Session),
+    ))
+}
+
+fn register_fs_operation(
+    registry: &ToolRegistry,
+    operation: Operation,
+    fallback_cwd: &str,
+    observations: NativeObservations,
+) -> Result<ToolRegistration, String> {
+    let (name, description, parameters, output_schema, render): (
+        &'static str,
+        &'static str,
+        Value,
+        Value,
+        Arc<dsh_core_tools::units::u022b::RenderFn>,
+    ) = match operation {
+        Operation::Read(caps) => (
+            "read",
+            "Read a UTF-8 text file and return line-numbered content.",
+            json!({
+                "file_path": {"type":"string","required":true,"description":"Path to read, resolved by the filesystem backend."},
+                "offset": {"type":"number","description":"1-based first line to return. Defaults to 1."},
+                "limit": {"type":"number","description":format!("Maximum number of lines to return. Defaults to {}.", caps.limit)}
+            }),
+            json!({"type":"object","additionalProperties":false,"properties":{
+                "path":{"type":"string","required":true},
+                "offset":{"type":"integer","required":true},
+                "lines":{"type":"array","required":true,"items":{"type":"object","additionalProperties":false,"properties":{"number":{"type":"integer","required":true},"text":{"type":"string","required":true}}}},
+                "totalLines":{"type":"integer","required":true},
+                "truncatedByBytes":{"type":"boolean"}
+            }}),
+            Arc::new(|_args, value| {
+                let lines = serde_json::from_value::<Vec<FileTextLine>>(
+                    value.get("lines").cloned().unwrap_or_else(|| json!([])),
+                )
+                .map_err(|error| HarnessError::type_error(error.to_string()))?;
+                let outcome = FileReadOutcome {
+                    offset: value.get("offset").and_then(Value::as_u64).unwrap_or(1) as usize,
+                    lines,
+                    total_lines: value.get("totalLines").and_then(Value::as_u64).unwrap_or(0)
+                        as usize,
+                    truncated_by_bytes: value
+                        .get("truncatedByBytes")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false),
+                };
+                Ok(vec![ContentBlock::Text {
+                    text: format_read_output(
+                        value
+                            .get("path")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default(),
+                        &outcome,
+                    ),
+                    extra: Default::default(),
+                }])
+            }),
+        ),
+        Operation::Write => (
+            "write",
+            "Create or fully replace a UTF-8 text file.",
+            json!({
+                "file_path": {"type":"string","required":true,"description":"Path to write, resolved by the filesystem backend. Provide `file_path` before `content` in the arguments."},
+                "content": {"type":"string","required":true,"description":"Full UTF-8 text content to write."}
+            }),
+            json!({"type":"object","additionalProperties":false,"properties":{
+                "path":{"type":"string","required":true},
+                "operation":{"type":"string","required":true,"enum":["create","update"]},
+                "before":{"required":true,"oneOf":[{"type":"string"},{"type":"null"}]},
+                "after":{"type":"string","required":true}
+            }}),
+            Arc::new(|_args, value| {
+                Ok(vec![ContentBlock::Text {
+                    text: format_write_output(
+                        value
+                            .get("path")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default(),
+                        value.get("operation").and_then(Value::as_str) == Some("create"),
+                    ),
+                    extra: Default::default(),
+                }])
+            }),
+        ),
+        Operation::Edit => (
+            "edit",
+            "Edit an existing UTF-8 text file by replacing literal text.",
+            json!({
+                "file_path": {"type":"string","required":true,"description":"Path to edit, resolved by the filesystem backend. Provide `file_path` before `old_string` and `new_string` in the arguments."},
+                "old_string": {"type":"string","required":true,"description":"Literal text to replace."},
+                "new_string": {"type":"string","required":true,"description":"Literal replacement text. Use an empty string to delete the match."},
+                "replace_all": {"type":"boolean","description":"Replace all matches. Defaults to false; when false, old_string must appear exactly once."}
+            }),
+            json!({"type":"object","additionalProperties":false,"properties":{
+                "path":{"type":"string","required":true},
+                "before":{"type":"string","required":true},
+                "after":{"type":"string","required":true}
+            }}),
+            Arc::new(|args, value| {
+                Ok(vec![ContentBlock::Text {
+                    text: format_edit_output(
+                        value
+                            .get("path")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default(),
+                        args.get("replace_all")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(false),
+                    ),
+                    extra: Default::default(),
+                }])
+            }),
+        ),
+    };
+    let fallback = fallback_cwd.to_owned();
+    let definition = define_tool(DefineToolOptions {
+        name: name.into(),
+        description: description.into(),
+        parameters,
+        output_schema,
+        render,
+        presentation_meta: Some(Arc::new(|_args, value| {
+            let mut meta = serde_json::Map::new();
+            if let Some(path) = value.get("path").cloned() {
+                meta.insert("path".into(), path);
+            }
+            if let Some(operation) = value.get("operation").cloned() {
+                meta.insert("operation".into(), operation);
+            }
+            if let Some(offset) = value.get("offset").cloned() {
+                meta.insert("offset".into(), offset);
+            }
+            if let Some(lines) = value.get("lines").cloned() {
+                meta.insert("lines".into(), lines);
+            }
+            if let Some(total) = value.get("totalLines").cloned() {
+                meta.insert("totalLines".into(), total);
+            }
+            Ok(Value::Object(meta))
+        })),
+        defer_loading: None,
+        timeout_ms: Some(120_000.0),
+        is_concurrency_safe: Some(Arc::new(move |_| matches!(operation, Operation::Read(_)))),
+        execute: Arc::new(move |args, exec| {
+            let fallback = fallback.clone();
+            let observations = observations.clone();
+            Box::pin(async move {
+                let context = fs_context(&exec, &fallback);
+                let tool = native_fs_tool(
+                    operation,
+                    &context,
+                    native_observations(&observations, &exec),
+                )?;
+                let result = FsToolContract::execute(&tool, args, &context)
+                    .await
+                    .map_err(native_fs_tool_error);
+                context.cancellation.cancel();
+                result
+            })
+        }),
+        project_content: None,
+        finalize_content: None,
+        present_call: None,
+        present_result: None,
+    })
+    .map_err(|error| format!("native {name} tool definition failed: {error}"))?;
+    registry
+        .register(Arc::new(definition))
+        .map_err(|error| format!("native {name} tool registration failed: {error}"))
+}
+
+fn register_native_search_tools(
+    registry: &ToolRegistry,
+    fallback_cwd: &str,
+) -> Result<Vec<ToolRegistration>, String> {
+    let fallback_glob = fallback_cwd.to_owned();
+    let glob = define_tool(DefineToolOptions {
+        name: "glob".into(),
+        description: "Find files matching a glob pattern, sorted by modification time.".into(),
+        parameters: json!({
+            "pattern":{"type":"string","required":true,"description":"Glob pattern to match files."},
+            "path":{"type":"string","description":"Directory to search. Defaults to the session workspace."}
+        }),
+        output_schema: json!({"type":"object","additionalProperties":false,"properties":{
+            "root":{"type":"string","required":true},
+            "paths":{"type":"array","required":true,"items":{"type":"string"}}
+        }}),
+        render: Arc::new(|_args, value| {
+            let paths = value.get("paths").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect::<Vec<_>>();
+            let root = value.get("root").and_then(Value::as_str).unwrap_or(".");
+            Ok(vec![ContentBlock::Text { text: render_glob_paths(&paths, SearchCaps::default(), root, None), extra: Default::default() }])
+        }),
+        presentation_meta: None,
+        defer_loading: None,
+        timeout_ms: Some(30_000.0),
+        is_concurrency_safe: Some(Arc::new(|_| true)),
+        execute: Arc::new(move |args, exec| {
+            let fallback = fallback_glob.clone();
+            Box::pin(async move {
+                let input = parse_glob_args(
+                    args.get("pattern").and_then(Value::as_str).unwrap_or_default(),
+                    args.get("path").and_then(Value::as_str),
+                ).map_err(native_args_error)?;
+                if exec.signal().aborted() {
+                    return Err(HarnessError::abort("tool call aborted", "ABORTED"));
+                }
+                let cwd = native_tool_cwd(&exec, &fallback);
+                let value = tokio::task::spawn_blocking(move || execute_glob(&input, &cwd, SearchCaps::default()))
+                    .await
+                    .map_err(|error| HarnessError::named("SearchError", error.to_string(), "SEARCH_FAILED"))?
+                    .map_err(native_search_error)?;
+                Ok(json!({"root":value.root,"paths":value.paths}))
+            })
+        }),
+        project_content: None,
+        finalize_content: None,
+        present_call: None,
+        present_result: None,
+    }).map_err(|error| format!("native glob tool definition failed: {error}"))?;
+    let grep_fallback = fallback_cwd.to_owned();
+    let grep = define_tool(DefineToolOptions {
+        name: "grep".into(),
+        description: "Search file contents with a ripgrep regular expression.".into(),
+        parameters: json!({
+            "pattern":{"type":"string","required":true,"description":"Ripgrep regular expression to search for."},
+            "path":{"type":"string","description":"File or directory to search. Defaults to the session workspace."},
+            "include":{"type":"string","description":"One positive glob filter such as `*.rs` or `*.{ts,tsx}`."}
+        }),
+        output_schema: json!({"type":"object","additionalProperties":false,"properties":{
+            "matches":{"type":"array","required":true,"items":{"type":"object","additionalProperties":false,"properties":{
+                "path":{"type":"string","required":true},"lineNumber":{"type":"integer","required":true},"line":{"type":"string","required":true}}}}
+        }}),
+        render: Arc::new(|_args, value| {
+            let matches = serde_json::from_value::<Vec<dsh_fs_tool_fs_search::units::u110a::GrepMatch>>(value.get("matches").cloned().unwrap_or_else(|| json!([])))
+                .map_err(|error| HarnessError::type_error(error.to_string()))?;
+            let retained = retain_grep_matches(&matches, SearchCaps::default().grep_max_matches, SearchCaps::default().grep_max_line_bytes);
+            Ok(vec![ContentBlock::Text { text: format_retained_grep(&retained, None), extra: Default::default() }])
+        }),
+        presentation_meta: None,
+        defer_loading: None,
+        timeout_ms: Some(30_000.0),
+        is_concurrency_safe: Some(Arc::new(|_| true)),
+        execute: Arc::new(move |args, exec| {
+            let fallback = grep_fallback.clone();
+            Box::pin(async move {
+                let input = parse_grep_args(
+                    args.get("pattern").and_then(Value::as_str).unwrap_or_default(),
+                    args.get("path").and_then(Value::as_str),
+                    args.get("include").and_then(Value::as_str),
+                ).map_err(native_args_error)?;
+                if exec.signal().aborted() {
+                    return Err(HarnessError::abort("tool call aborted", "ABORTED"));
+                }
+                let cwd = native_tool_cwd(&exec, &fallback);
+                let value = tokio::task::spawn_blocking(move || execute_grep(&input, &cwd, SearchCaps::default()))
+                    .await
+                    .map_err(|error| HarnessError::named("SearchError", error.to_string(), "SEARCH_FAILED"))?
+                    .map_err(native_search_error)?;
+                Ok(json!({"matches":value.matches}))
+            })
+        }),
+        project_content: None,
+        finalize_content: None,
+        present_call: None,
+        present_result: None,
+    }).map_err(|error| format!("native grep tool definition failed: {error}"))?;
+    Ok(vec![
+        registry
+            .register(Arc::new(glob))
+            .map_err(|error| format!("native glob tool registration failed: {error}"))?,
+        registry
+            .register(Arc::new(grep))
+            .map_err(|error| format!("native grep tool registration failed: {error}"))?,
+    ])
+}
+
+fn register_native_file_tools(
+    registry: &ToolRegistry,
+    fallback_cwd: &str,
+) -> Result<Vec<ToolRegistration>, String> {
+    let observations: NativeObservations = Arc::new(SyncMutex::new(HashMap::new()));
+    let caps = FsReadCaps {
+        limit: 2_000,
+        max_line_length: 2_000,
+        max_bytes: 50 * 1024,
+        max_file_bytes: 10 * 1024 * 1024,
+    };
+    let mut registrations = Vec::new();
+    for operation in [Operation::Read(caps), Operation::Write, Operation::Edit] {
+        registrations.push(register_fs_operation(
+            registry,
+            operation,
+            fallback_cwd,
+            observations.clone(),
+        )?);
+    }
+    registrations.extend(register_native_search_tools(registry, fallback_cwd)?);
+    Ok(registrations)
+}
+
+fn register_native_bash_tool(
+    registry: &ToolRegistry,
+    fallback_cwd: &str,
+) -> Result<ToolRegistration, String> {
     let definition = define_tool(DefineToolOptions {
         name: "bash".into(),
-        description: "Run a bash command in the shell and return its output.".into(),
+        description: "Execute a bash command (`bash -c`) and return its stdout/stderr. Each call runs in a fresh shell; pass `workdir` instead of using `cd`. Managed `$DSH_*` variables expose current harness environment facts. Long output is truncated to its tail; the full output is saved to a file whose path is reported when available. Provide `description` before `command` in the arguments. Commands may run under a file sandbox; a blocked file operation is reported as `[sandbox: file access denied under <mode> mode]`, a policy denial: do not retry another way.".into(),
         parameters: json!({
             "description": {"type":"string","required":true,"description":"Clear, concise description of what this command does in active voice, 5-10 words."},
             "command": {"type":"string","required":true,"description":"The bash command to execute."},
-            "timeoutMs": {"type":"number","description":"Timeout in milliseconds."}
+            "timeoutMs": {"type":"number","description":"Timeout in milliseconds. Defaults to 120000 and is capped at 600000."},
+            "workdir": {"type":"string","description":"Working directory for the command. Relative paths resolve against the session workspace."}
         }),
         output_schema: json!({"type":"object","additionalProperties":true}),
         render: Arc::new(|_args, value| {
@@ -1680,37 +2115,73 @@ fn register_native_bash_tool(registry: &ToolRegistry) -> Result<ToolRegistration
         defer_loading: None,
         timeout_ms: Some(120_000.0),
         is_concurrency_safe: Some(Arc::new(|_| true)),
-        execute: Arc::new(|args, exec| {
+        execute: Arc::new({
+            let fallback_cwd = fallback_cwd.to_owned();
+            move |args, exec| {
+            let fallback_cwd = fallback_cwd.clone();
             Box::pin(async move {
                 let command = args
                     .get("command")
                     .and_then(Value::as_str)
                     .ok_or_else(|| HarnessError::type_error("bash command must be a string"))?
                     .to_owned();
+                if args.get("description").and_then(Value::as_str).is_some_and(str::is_empty) {
+                    return Err(HarnessError::type_error("bash description must not be empty"));
+                }
                 let timeout_ms = args
                     .get("timeoutMs")
                     .and_then(Value::as_f64)
                     .unwrap_or(120_000.0)
-                    .max(1.0);
+                    .max(1.0)
+                    .min(600_000.0);
                 if exec.signal().aborted() {
                     return Err(HarnessError::abort(
                         "tool call aborted before dispatch",
                         "ABORTED_BEFORE_DISPATCH",
                     ));
                 }
-                let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/"));
+                let session_cwd = native_tool_cwd(&exec, &fallback_cwd);
+                let cwd = match args.get("workdir").and_then(Value::as_str) {
+                    Some(workdir) if Path::new(workdir).is_absolute() => PathBuf::from(workdir),
+                    Some(workdir) => session_cwd.join(workdir),
+                    None => session_cwd,
+                };
+                if !cwd.is_dir() {
+                    return Err(HarnessError::named(
+                        "ShellExecutionError",
+                        format!("bash workdir does not exist or is not a directory: {}", cwd.display()),
+                        "WORKDIR_INVALID",
+                    ));
+                }
                 let (files, stdout_file, stderr_file) = BashTempFiles::create()?;
-                std::fs::write(&files.script, &command).map_err(|error| {
-                    HarnessError::type_error(format!("bash script file failed: {error}"))
-                })?;
                 let mut process = tokio::process::Command::new("/bin/bash");
                 process
-                    .arg(&files.script)
+                    .arg("-c")
+                    .arg(&command)
                     .current_dir(&cwd)
                     .stdin(std::process::Stdio::null())
                     .stdout(std::process::Stdio::from(stdout_file))
                     .stderr(std::process::Stdio::from(stderr_file))
                     .kill_on_drop(true);
+                let ambient_dsh = std::env::vars()
+                    .map(|(key, _)| key)
+                    .filter(|key| key.starts_with("DSH_"))
+                    .collect::<Vec<_>>();
+                for key in ambient_dsh {
+                    process.env_remove(key);
+                }
+                process
+                    .env("NO_COLOR", "1")
+                    .env("TERM", "dumb")
+                    .env("PAGER", "cat")
+                    .env("GIT_PAGER", "cat")
+                    .env("DSH_SHELL", "1");
+                if let Some(agent) = &exec.agent {
+                    process.env("DSH_SESSION_ID", agent.id().as_str());
+                }
+                if let Some(home) = std::env::var_os("HOME") {
+                    process.env("DSH_HOME", home);
+                }
                 let child = process.spawn().map_err(|error| {
                     HarnessError::named(
                         "ShellExecutionError",
@@ -1718,22 +2189,33 @@ fn register_native_bash_tool(registry: &ToolRegistry) -> Result<ToolRegistration
                         "SPAWN_FAILED",
                     )
                 })?;
+                enum BashWait {
+                    Output(std::io::Result<std::process::Output>),
+                    Aborted,
+                    TimedOut,
+                }
                 let wait = child.wait_with_output();
-                let output = match tokio::time::timeout(
-                    Duration::from_millis(timeout_ms as u64),
-                    wait,
-                )
-                .await
-                {
-                    Ok(Ok(output)) => output,
-                    Ok(Err(error)) => {
+                let signal = exec.signal();
+                let output = match tokio::select! {
+                    output = wait => BashWait::Output(output),
+                    _ = signal.wait() => BashWait::Aborted,
+                    _ = tokio::time::sleep(Duration::from_millis(timeout_ms as u64)) => BashWait::TimedOut,
+                } {
+                    BashWait::Output(Ok(output)) => output,
+                    BashWait::Output(Err(error)) => {
                         return Err(HarnessError::named(
                             "ShellExecutionError",
                             format!("bash execution failed: {error}"),
                             "EXECUTION_FAILED",
                         ));
                     }
-                    Err(_) => {
+                    BashWait::Aborted => {
+                        return Err(HarnessError::abort(
+                            signal.reason().map(|reason| reason.message).unwrap_or_else(|| "tool call aborted".into()),
+                            "ABORTED",
+                        ));
+                    }
+                    BashWait::TimedOut => {
                         return Ok(json!({
                             "kind":"foreground",
                             "cwd":cwd,
@@ -1767,7 +2249,7 @@ fn register_native_bash_tool(registry: &ToolRegistry) -> Result<ToolRegistration
                     "stderr":{"text":files.stderr().0,"truncated":files.stderr().1}
                 }))
             })
-        }),
+        }}),
         project_content: None,
         finalize_content: None,
         present_call: None,
@@ -1889,10 +2371,85 @@ async fn activate_legacy_tooling(
     })
 }
 
+struct BackendCommandSessionLog {
+    agent: Arc<dsh_core_agent::Agent>,
+}
+
+impl BackendCommandSessionLog {
+    fn append(&self, kind: &str, data: serde_json::Value) -> Result<u64, CommandLogError> {
+        self.agent
+            .append_event(kind, data)
+            .map(|event| event.seq.get())
+            .map_err(|error| CommandLogError(format!("command session append failed: {error}")))
+    }
+}
+
+impl CommandSessionLog for BackendCommandSessionLog {
+    fn append_command_run(
+        &self,
+        event: dsh_interaction_commands::units::u007c::CommandRunEvent,
+    ) -> Result<(), CommandLogError> {
+        self.append(
+            "command/run",
+            serde_json::to_value(event).unwrap_or(Value::Null),
+        )
+        .map(|_| ())
+    }
+
+    fn append_command_done(
+        &self,
+        event: dsh_interaction_commands::units::u007c::CommandDoneEvent,
+    ) -> Result<(), CommandLogError> {
+        self.append(
+            "command/done",
+            serde_json::to_value(event).unwrap_or(Value::Null),
+        )
+        .map(|_| ())
+    }
+}
+
+struct BackendCommandAgent {
+    agent: Arc<dsh_core_agent::Agent>,
+    log: Arc<BackendCommandSessionLog>,
+}
+
+impl BackendCommandAgent {
+    fn new(agent: Arc<dsh_core_agent::Agent>) -> Self {
+        let log = Arc::new(BackendCommandSessionLog {
+            agent: agent.clone(),
+        });
+        Self { agent, log }
+    }
+}
+
+impl CommandAgent for BackendCommandAgent {
+    fn scope_key(&self) -> CommandScopeKey {
+        CommandScopeKey::new(self.agent.scope_key().id().to_string())
+    }
+
+    fn session_log(&self) -> Arc<dyn CommandSessionLog> {
+        self.log.clone()
+    }
+
+    fn append_session_event(
+        &self,
+        kind: &str,
+        data: serde_json::Value,
+    ) -> Result<u64, CommandLogError> {
+        self.log.append(kind, data)
+    }
+
+    fn session_id(&self) -> Option<String> {
+        Some(self.agent.id().as_str().to_owned())
+    }
+}
+
 /// Catalog registrations are list-composed in this migration lane. Execution is
 /// deliberately loud rather than silently successful if a future caller reaches
 /// a handler before the owning command plugin lane binds its real behavior.
-struct CatalogCommandHandler;
+struct CatalogCommandHandler {
+    name: &'static str,
+}
 
 #[async_trait]
 impl CommandHandler for CatalogCommandHandler {
@@ -1900,11 +2457,44 @@ impl CommandHandler for CatalogCommandHandler {
         &self,
         invocation: dsh_interaction_commands::units::u007c::CommandInvocation,
     ) -> Result<CommandResult, Box<dyn std::error::Error + Send + Sync>> {
+        if self.name == "feedback" {
+            let session_id = invocation
+                .agent
+                .session_id()
+                .unwrap_or_else(|| invocation.agent.scope_key().as_str().to_owned());
+            return match dsh_feedback_command_feedback::units::u004c::execute_feedback_command(
+                &invocation.raw_input,
+                &session_id,
+                "anonymous",
+            ) {
+                dsh_feedback_command_feedback::units::u004c::FeedbackCommandResult::Error {
+                    text,
+                } => Ok(CommandResult::Error { text }),
+                dsh_feedback_command_feedback::units::u004c::FeedbackCommandResult::Success {
+                    text,
+                    event,
+                } => {
+                    let seq = invocation
+                        .agent
+                        .append_session_event(
+                            "feedback",
+                            serde_json::to_value(event).unwrap_or(Value::Null),
+                        )
+                        .map_err(|error| {
+                            Box::new(error) as Box<dyn std::error::Error + Send + Sync>
+                        })?;
+                    Ok(CommandResult::Success {
+                        text: Some(text),
+                        source_event_seq: Some(seq),
+                    })
+                }
+            };
+        }
         Err(Box::new(std::io::Error::new(
             std::io::ErrorKind::Unsupported,
             format!(
-                "command execution for \"{}\" is not composed in the Rust host",
-                invocation.command_id.as_str()
+                "command execution for \"/{}\" is not composed in the Rust host",
+                self.name
             ),
         )))
     }
@@ -1912,7 +2502,7 @@ impl CommandHandler for CatalogCommandHandler {
 
 fn catalog_definition(
     definition_id: &'static str,
-    name: &str,
+    name: &'static str,
     description: &str,
     input: Option<CommandInputDescriptor>,
     record_input: Option<bool>,
@@ -1923,7 +2513,7 @@ fn catalog_definition(
         description: description.to_owned(),
         input,
         record_input,
-        handler: Arc::new(CatalogCommandHandler),
+        handler: Arc::new(CatalogCommandHandler { name }),
     }
 }
 
@@ -2273,7 +2863,8 @@ impl BrowserBackend {
         ));
         let attachments = crate::command_plane::open_attachment_store(state_root);
         let tool_registry = Arc::new(ToolRegistry::new());
-        let bash_registration = register_native_bash_tool(&tool_registry)?;
+        let bash_registration = register_native_bash_tool(&tool_registry, &cwd)?;
+        let file_registrations = register_native_file_tools(&tool_registry, &cwd)?;
         let legacy_runtime = match &options.legacy_tools {
             Some(tooling) => {
                 Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
@@ -2340,7 +2931,11 @@ impl BrowserBackend {
             credentials,
             home,
             cwd,
-            _builtin_tool_registrations: vec![bash_registration],
+            _builtin_tool_registrations: {
+                let mut registrations = vec![bash_registration];
+                registrations.extend(file_registrations);
+                registrations
+            },
             _legacy_runtime: legacy_runtime,
         });
         backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
@@ -2416,6 +3011,47 @@ impl BrowserBackend {
             .get(&id)
             .map(|agent| CommandScopeKey::new(agent.scope_key().id().to_string()));
         encode(self.command_runtime.list(scope.as_ref()))
+    }
+
+    /// Execute one oracle slash command against the resolved live/cold-resumed
+    /// Agent. The interaction-command runtime owns parsing, durable run/done
+    /// pairing, attachment admission, and settlement; this host layer only
+    /// bridges identity, cancellation, and wire errors.
+    async fn commands_execute(
+        &self,
+        agent_id: String,
+        line: String,
+        submitted_attachments: Vec<CommandSubmitAttachment>,
+        cancellation: dsh_api_gateway::units::u001::types::CancelToken,
+    ) -> Result<Value, RemoteFailure> {
+        CommandAgentResolver::resolve_agent(&self.agent_host, &agent_id)
+            .await
+            .map_err(|error| failure_with_details(&error.code, error.message, error.details))?;
+        let id = CoreSessionId::from(agent_id.as_str());
+        let live_agent = self.agent_host.live_registry().get(&id).ok_or_else(|| {
+            failure(
+                "commands/agent-unavailable",
+                "activated agent missing from live registry",
+            )
+        })?;
+        let agent = Arc::new(BackendCommandAgent::new(live_agent));
+        let (controller, signal) = CommandAbortController::new();
+        tokio::spawn(async move {
+            cancellation.wait().await;
+            controller.abort(cancellation.reason());
+        });
+        let execution = self
+            .command_runtime
+            .execute(agent, &line, &submitted_attachments, &signal)
+            .await
+            .map_err(|error| {
+                if error.is_abort() {
+                    failure("commands/aborted", error.message)
+                } else {
+                    failure("commands/execute-failed", error.message)
+                }
+            })?;
+        encode(execution)
     }
 
     /// Stable runtime token for one session id. Tokens are never reused across
@@ -4377,6 +5013,7 @@ pub fn compose_dispatcher_with_backend_and_llm(
     });
 
     register_commands_list(&mut dispatcher, backend.clone());
+    register_commands_execute(&mut dispatcher, backend.clone());
 
     register_unary(&mut dispatcher, "session", "list", vec!["_request"], {
         let backend = backend.clone();
@@ -5438,10 +6075,10 @@ mod tests {
         }
     }
 
-    fn commands_request(args: Value) -> InvokeRemoteRequest {
+    fn commands_request(method: &str, args: Value) -> InvokeRemoteRequest {
         InvokeRemoteRequest {
             namespace: "commands".into(),
-            method: "list".into(),
+            method: method.into(),
             args: args.as_object().expect("object args").clone(),
             uplink_window: None,
             peer: PeerScope::owner(),
@@ -5455,7 +6092,7 @@ mod tests {
         let dispatcher = compose_dispatcher_with_backend(backend);
 
         let listed = dispatcher
-            .invoke(commands_request(json!({ "agentId": session_id })))
+            .invoke(commands_request("list", json!({ "agentId": session_id })))
             .await
             .expect("commands/list dispatches");
         assert_eq!(
@@ -5502,12 +6139,13 @@ mod tests {
         );
 
         let missing = dispatcher
-            .invoke(commands_request(json!({})))
+            .invoke(commands_request("list", json!({})))
             .await
             .expect_err("missing lookup identity is invalid at the gateway boundary");
         assert_eq!(missing.code, "gateway/arguments-invalid");
         let unknown = dispatcher
             .invoke(commands_request(
+                "list",
                 json!({ "agentId": "commands-list-missing-session" }),
             ))
             .await
@@ -7109,5 +7747,64 @@ mod tests {
             1
         );
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn commands_execute_feedback_logs_oracle_lifecycle_and_feedback_event() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let dispatcher = compose_dispatcher_with_backend(backend.clone());
+
+        let executed = dispatcher
+            .invoke(commands_request(
+                "execute",
+                json!({
+                    "agentId": session_id,
+                    "line": "/feedback focused lane proof",
+                    "submittedAttachments": [],
+                }),
+            ))
+            .await
+            .expect("commands/execute dispatches");
+        assert_eq!(executed["result"]["kind"], json!("success"));
+        assert_eq!(
+            executed["result"]["text"],
+            json!(format!(
+                "Feedback recorded for session {session_id}\nAnonymous user: anonymous."
+            ))
+        );
+        assert!(executed["result"]["sourceEventSeq"].is_number());
+
+        let (_header, events) = backend
+            .read_session(&session_id)
+            .await
+            .expect("read session");
+        let kinds = events
+            .iter()
+            .map(|event| event.kind.as_str())
+            .collect::<Vec<_>>();
+        assert!(
+            kinds.contains(&"command/run"),
+            "missing command/run: {kinds:?}"
+        );
+        assert!(
+            kinds.contains(&"command/done"),
+            "missing command/done: {kinds:?}"
+        );
+        assert!(
+            kinds.contains(&"feedback"),
+            "missing feedback event: {kinds:?}"
+        );
+        let feedback = events
+            .iter()
+            .find(|event| event.kind == "feedback")
+            .expect("feedback event");
+        assert_eq!(feedback.data["text"], json!("focused lane proof"));
+        let done = events
+            .iter()
+            .find(|event| event.kind == "command/done")
+            .expect("command done");
+        assert_eq!(done.data["kind"], json!("success"));
+
+        let _ = std::fs::remove_dir_all(root);
     }
 }

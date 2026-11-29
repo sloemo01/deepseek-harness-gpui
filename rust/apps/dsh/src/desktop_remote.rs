@@ -707,6 +707,7 @@ pub async fn install_desktop_remote(
 
     const ENDPOINTS: &[&str] = &[
         "commands/list",
+        "commands/execute",
         "workspace/initializeDefault",
         "workspace/create",
         "workspace/rename",
