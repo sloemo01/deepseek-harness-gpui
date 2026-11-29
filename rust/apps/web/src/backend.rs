@@ -2052,8 +2052,14 @@ fn session_event_search_text(event: &EventEnvelope) -> Option<String> {
 impl Drop for BrowserBackend {
     fn drop(&mut self) {
         let runtime = self.runtime.clone();
+        let terminals = Arc::clone(&self.terminals);
         if let Ok(handle) = tokio::runtime::Handle::try_current() {
             handle.spawn(async move {
+                // Terminal processes are owned provider children, not session
+                // projections. Join their cleanup before closing sessions so a
+                // backend drop cannot orphan a shell merely because session
+                // teardown won the shutdown race.
+                let _ = terminals.dispose().await;
                 let _ = runtime.close_all().await;
             });
         }
