@@ -39,8 +39,14 @@ pub const BACKOFF_LIMIT_MILLIS: u64 = 5_000;
 pub const RETRYABLE_STATUSES: [u16; 4] = [429, 502, 503, 504];
 
 /// Wire compression accepted by the collector.
+///
+/// `None` is an explicit uncompressed choice, not merely the absence of a
+/// choice: like the OTLP SDK's `CompressionAlgorithm::NONE`, it suppresses the
+/// compression environment fallback. `Option<Compression>::None` remains the
+/// unset value that permits that fallback.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Compression {
+    None,
     Gzip,
 }
 
@@ -93,7 +99,9 @@ pub struct LogExporterOptions {
     pub url: String,
     /// Explicit collector-local headers, static or asynchronously resolved per attempt.
     pub headers: Option<HeaderProvider>,
-    /// Optional gzip compression; overridden by `OTEL_EXPORTER_OTLP_*_COMPRESSION` only when unset.
+    /// Explicit compression choice; `Some(Compression::None)` is uncompressed
+    /// and suppresses the environment fallback. The outer `None` is unset and
+    /// permits `OTEL_EXPORTER_OTLP_*_COMPRESSION`.
     pub compression: Option<Compression>,
     /// Per-export deadline in milliseconds; env resolution below applies when unset.
     pub timeout_millis: Option<u64>,
@@ -119,6 +127,21 @@ impl LogExporterOptions {
 
 fn env_var(names: &[&str]) -> Option<String> {
     names.iter().find_map(|name| std::env::var(name).ok())
+}
+
+fn resolve_compression(
+    explicit: Option<Compression>,
+    lookup: impl Fn(&str) -> Option<String>,
+) -> Option<Compression> {
+    explicit.or_else(|| {
+        lookup("OTEL_EXPORTER_OTLP_LOGS_COMPRESSION")
+            .or_else(|| lookup("OTEL_EXPORTER_OTLP_COMPRESSION"))
+            .and_then(|raw| match raw.trim().to_ascii_lowercase().as_str() {
+                "none" => Some(Compression::None),
+                "gzip" => Some(Compression::Gzip),
+                _ => None,
+            })
+    })
 }
 
 /// Resolved transport settings (`logTransportOptions` in TypeScript), merging explicit
@@ -147,16 +170,7 @@ pub fn resolve_transport(options: &LogExporterOptions) -> ResolvedTransport {
             .and_then(|raw| raw.parse::<u64>().ok())
         })
         .unwrap_or(DEFAULT_TIMEOUT_MILLIS);
-    let compression = options.compression.or_else(|| {
-        env_var(&[
-            "OTEL_EXPORTER_OTLP_LOGS_COMPRESSION",
-            "OTEL_EXPORTER_OTLP_COMPRESSION",
-        ])
-        .and_then(|raw| match raw.trim().to_ascii_lowercase().as_str() {
-            "gzip" => Some(Compression::Gzip),
-            _ => None,
-        })
-    });
+    let compression = resolve_compression(options.compression, |name| std::env::var(name).ok());
     ResolvedTransport {
         url: options.url.clone(),
         headers: options.headers.clone(),
@@ -418,4 +432,27 @@ impl OtlpLogExporter {
 
 impl ExportError {
     // Retry metadata accessors are defined next to the constructor above.
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn explicit_compression_none_suppresses_the_environment_fallback() {
+        assert_eq!(
+            resolve_compression(Some(Compression::None), |_| Some("gzip".into())),
+            Some(Compression::None)
+        );
+        assert_eq!(
+            resolve_compression(None, |name| {
+                (name == "OTEL_EXPORTER_OTLP_COMPRESSION").then(|| "gzip".into())
+            }),
+            Some(Compression::Gzip)
+        );
+        assert_eq!(
+            resolve_compression(None, |_| Some("none".into())),
+            Some(Compression::None)
+        );
+    }
 }
