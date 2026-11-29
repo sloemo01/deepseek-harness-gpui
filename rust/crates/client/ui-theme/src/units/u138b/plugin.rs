@@ -84,7 +84,7 @@ impl ThemePlugin {
     /// and the snapshot mirror subscription (returned as a disposer).
     pub fn compose(
         runtime: Arc<ThemeRuntime>,
-        facades: &dyn ThemePluginFacades,
+        facades: &Arc<dyn ThemePluginFacades>,
         fallbacks: &std::collections::BTreeMap<String, String>,
     ) -> (Self, Box<dyn FnOnce() + Send>) {
         facades.register_locales();
@@ -95,23 +95,19 @@ impl ThemePlugin {
             icon_sprite: Arc::new(Mutex::new(IconSprite::new())),
             runtime: Arc::clone(&runtime),
         };
-        // Install the sprite with the active theme's replacements.
+        // Install the sprite with the active theme's replacements, then paint
+        // the initial snapshot before any later change event.
         {
             let snapshot = runtime.snapshot();
             if let Ok(mut sprite) = plugin.icon_sprite.lock() {
                 sprite.apply(fallbacks, Some(&snapshot.active.icons));
             }
+            facades.present(&snapshot);
         }
         let appearance = Arc::clone(&plugin.appearance_store);
         let font = Arc::clone(&plugin.font_store);
         let sprite = Arc::clone(&plugin.icon_sprite);
-        let facades_present = {
-            // The presenter hook is borrowed per event; the facade object is
-            // owned by the shell, so presentation is re-implemented as a
-            // snapshot mirror here and the shell binds its own listener.
-            ()
-        };
-        let _ = facades_present;
+        let presenter = Arc::clone(facades);
         let fallbacks = fallbacks.clone();
         let dispose = runtime.subscribe(move |snapshot| {
             if let Ok(mut store) = appearance.lock() {
@@ -123,6 +119,7 @@ impl ThemePlugin {
             if let Ok(mut sprite) = sprite.lock() {
                 sprite.apply(&fallbacks, Some(&snapshot.active.icons));
             }
+            presenter.present(&snapshot);
         });
         (plugin, dispose)
     }
@@ -198,12 +195,22 @@ mod tests {
     struct NoopFacades;
     impl ThemePluginFacades for NoopFacades {}
 
+    struct RecordingFacades {
+        preferences: Mutex<Vec<crate::units::u138a::ThemePreference>>,
+    }
+
+    impl ThemePluginFacades for RecordingFacades {
+        fn present(&self, snapshot: &ThemeSnapshot) {
+            self.preferences.lock().unwrap().push(snapshot.preference);
+        }
+    }
+
     #[test]
     fn compose_mirrors_snapshots_into_stores() {
         let runtime = ThemeRuntime::new(None, false, None);
         let fallbacks = std::collections::BTreeMap::new();
-        let (plugin, _dispose) =
-            ThemePlugin::compose(Arc::clone(&runtime), &NoopFacades, &fallbacks);
+        let facades: Arc<dyn ThemePluginFacades> = Arc::new(NoopFacades);
+        let (plugin, _dispose) = ThemePlugin::compose(Arc::clone(&runtime), &facades, &fallbacks);
         runtime.set_theme("dark").unwrap();
         let store = plugin.appearance_store.lock().unwrap();
         assert_eq!(
@@ -211,6 +218,28 @@ mod tests {
             crate::units::u138a::ThemePreference::Dark
         );
         assert!(store.state().revision >= 1);
+    }
+
+    #[test]
+    fn compose_presents_the_initial_snapshot_and_every_theme_change() {
+        let runtime = ThemeRuntime::new(None, false, None);
+        let fallbacks = std::collections::BTreeMap::new();
+        let recording = Arc::new(RecordingFacades {
+            preferences: Mutex::new(Vec::new()),
+        });
+        let facades: Arc<dyn ThemePluginFacades> = recording.clone();
+        let (plugin, _dispose) = ThemePlugin::compose(Arc::clone(&runtime), &facades, &fallbacks);
+        runtime.set_theme("dark").unwrap();
+        runtime.set_theme("light").unwrap();
+        assert_eq!(
+            *recording.preferences.lock().unwrap(),
+            vec![
+                crate::units::u138a::ThemePreference::System,
+                crate::units::u138a::ThemePreference::Dark,
+                crate::units::u138a::ThemePreference::Light,
+            ]
+        );
+        drop(plugin);
     }
 
     #[test]
