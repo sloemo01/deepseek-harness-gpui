@@ -19,6 +19,7 @@ mod presets;
 mod sandbox_factories;
 #[path = "boot.rs"]
 pub mod startup;
+pub mod subagent_service;
 
 pub use composition::{
     BundleAdmission, ComposeProfile, Composition, PATCH_FILENAME, Platform, ProfileLayer,
