@@ -4935,7 +4935,12 @@ impl HarnessShell {
             composer_upload_tx,
             _composer_upload_subscription: None,
             composer_upload_denied: false,
-            remote_access_state: dsh_api_remote_access::units::u009a::ClientAccessState::new(None),
+            remote_access_state: dsh_api_remote_access::units::u009a::ClientAccessState::new(Some(
+                dsh_api_remote_access::units::u009a::RemoteAccessFrame::Baseline {
+                    owner: true,
+                    grants: None,
+                },
+            )),
             remote_access_ready: false,
             remote_access_started: false,
             remote_access_uplink: None,
@@ -19177,7 +19182,15 @@ mod tests {
         runtime.session = Some(session.clone());
         runtime.session_generation = 1;
         let submission = runtime
-            .begin_text_submission("hello host".to_owned(), PromptMode::Queue, None)
+            .begin_text_submission(
+                "hello host".to_owned(),
+                vec![api::PromptContentPart::Text {
+                    text: "hello host".to_owned(),
+                }],
+                Vec::new(),
+                PromptMode::Queue,
+                None,
+            )
             .expect("connected runtime accepts a composer submission");
 
         let result = submit_composer_prompt(&submission)
