@@ -7619,13 +7619,31 @@ mod tests {
         let renamed = controller.mutate("llm-pi-ai".into(), rename, Some(added.revision)).await.unwrap();
         assert!(renamed.revision > added.revision);
         assert_eq!(llm.resolve_model_info("local-custom", "fixture-model", None).await.unwrap().name, "After");
+        let expanded = controller.mutate("llm-pi-ai".into(), serde_json::from_value(json!([
+            {"op":"set","path":["providers","local-custom","models"],"value":[
+                {"id":"second-model","name":"Second","contextWindow":32000,"maxTokens":4096},
+                {"id":"fixture-model","name":"After","input":["text","image"]},
+                {"id":"temporary-model","name":"Temporary"}
+            ]},
+            {"op":"set","path":["providers","local-custom","retryPolicy"],"value":{"mode":"normal","maxRetries":4}}
+        ])).unwrap(), Some(renamed.revision)).await.unwrap();
+        assert_eq!(llm.configured_models("local-custom").unwrap().iter().map(|model| model.id.as_str()).collect::<Vec<_>>(),
+            ["second-model", "fixture-model", "temporary-model"]);
+        let reduced = controller.mutate("llm-pi-ai".into(), serde_json::from_value(json!([
+            {"op":"unset","path":["providers","local-custom","models","2"]}
+        ])).unwrap(), Some(expanded.revision)).await.unwrap();
+        assert!(reduced.revision > expanded.revision);
+        assert_eq!(llm.configured_models("local-custom").unwrap().len(), 2);
         drop(controller);
         drop(backend);
         booted.runtime.shutdown().await;
         let restarted = boot().await;
         let llm = restarted.runtime.get::<LlmRuntime>("llm").unwrap();
         assert!(llm.list_configurable_providers().iter().any(|row| row.provider == "local-custom" && row.declared == Some(true)));
-        assert_eq!(llm.configured_models("local-custom").unwrap()[0].name, "After");
+        let models = llm.configured_models("local-custom").unwrap();
+        assert_eq!(models[0].name, "Second");
+        assert_eq!(models[1].name, "After");
+        assert_eq!(models.len(), 2);
         restarted.runtime.shutdown().await;
         std::fs::remove_dir_all(root).unwrap();
     }
