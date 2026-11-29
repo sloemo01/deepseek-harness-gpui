@@ -8923,8 +8923,8 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
   display: flex;
   flex-direction: column;
   border: 0;
-  border-radius: var(--dsw-radius-panel);
-  background: var(--dsw-specific-menu);
+  border-radius: var(--dsw-radius-lg);
+  --dsw-elevation-stroke-color: var(--dsw-alias-border-l1);
   box-shadow: var(--dsw-elevation-prominent);
   pointer-events: auto;
   --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
@@ -8932,6 +8932,15 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
   --dsh-scrollbar-width: 6px;
   --dsh-scrollbar-thumb-border: 2px;
   --dsh-scrollbar-track-margin: 12px;
+}
+.it-material {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--dsw-menu-surface-fill);
+  backdrop-filter: var(--dsw-menu-backdrop-filter);
+  pointer-events: none;
 }
 .it-viewport {
   display: flex;
@@ -8966,6 +8975,12 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
   line-height: 16px;
 }
 .it-sectionTitle:not(:first-child) { margin-top: 3px; }
+.it-groupTitle {
+  padding: 6px 8px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 15px;
+}
 .it-icon {
   display: inline-flex;
   flex: none;
