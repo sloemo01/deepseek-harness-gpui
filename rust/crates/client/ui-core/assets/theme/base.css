@@ -21,6 +21,17 @@
   --dsw-radius-lg: 16px;
   --dsw-radius-xl: 20px;
   --dsw-radius-panel: 28px;
+  /* oracle ui-theme hairline bootstrap at DPR 1; consumers with a runtime
+     theme bridge may overwrite this root variable for fractional ratios. */
+  --dsh-hairline-width: 1px;
+}
+
+@media (resolution: 1.5dppx) {
+  :root { --dsh-hairline-width: 0.666667px; }
+}
+
+@media (min-resolution: 2dppx) {
+  :root { --dsh-hairline-width: 0.5px; }
 }
 
 /* User font lists (--dsh-font-family-text/-code, written on body by the theme
