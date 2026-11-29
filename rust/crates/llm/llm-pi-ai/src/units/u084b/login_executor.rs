@@ -23,6 +23,14 @@ use crate::units::u084b::login::{
 /// Login executor implementing the provider login protocols.
 pub struct NativePiLoginExecutor {
     client: reqwest::Client,
+    /// Test-only endpoint override. Production construction leaves this `None`,
+    /// so the provider-owned OpenAI token endpoint below remains the only live
+    /// destination; the override exists because round-trip tests must verify
+    /// exact wire behavior without sending test codes to a real account issuer.
+    openai_token_endpoint: Option<String>,
+    /// Test-only Kimi issuer override; production resolution continues to use
+    /// the documented KIMI_* environment variables or the provider endpoint.
+    kimi_oauth_host: Option<String>,
 }
 
 impl Default for NativePiLoginExecutor {
@@ -38,7 +46,21 @@ impl NativePiLoginExecutor {
                 .timeout(Duration::from_secs(30))
                 .build()
                 .expect("a reqwest client with only a timeout is valid"),
+            openai_token_endpoint: None,
+            kimi_oauth_host: None,
         }
+    }
+
+    #[cfg(test)]
+    fn with_openai_token_endpoint(mut self, endpoint: impl Into<String>) -> Self {
+        self.openai_token_endpoint = Some(endpoint.into());
+        self
+    }
+
+    #[cfg(test)]
+    fn with_kimi_oauth_host(mut self, host: impl Into<String>) -> Self {
+        self.kimi_oauth_host = Some(host.into());
+        self
     }
 }
 
@@ -356,13 +378,11 @@ async fn login_xai(
     credential_from_token_json("xAI", &token, 0)
 }
 
-async fn login_kimi(
+async fn login_kimi_at(
     client: &reqwest::Client,
+    host: &str,
     interaction: &dyn PiLoginInteraction,
 ) -> Result<PiAiCredential, String> {
-    let host = std::env::var("KIMI_CODE_OAUTH_HOST")
-        .or_else(|_| std::env::var("KIMI_OAUTH_HOST"))
-        .unwrap_or_else(|_| "https://auth.kimi.com".into());
     let host = host.trim_end_matches('/');
     let token = device_token_json(
         client,
@@ -375,6 +395,16 @@ async fn login_kimi(
     )
     .await?;
     credential_from_token_json("Kimi Code", &token, 0)
+}
+
+async fn login_kimi(
+    client: &reqwest::Client,
+    interaction: &dyn PiLoginInteraction,
+) -> Result<PiAiCredential, String> {
+    let host = std::env::var("KIMI_CODE_OAUTH_HOST")
+        .or_else(|_| std::env::var("KIMI_OAUTH_HOST"))
+        .unwrap_or_else(|_| "https://auth.kimi.com".into());
+    login_kimi_at(client, &host, interaction).await
 }
 
 async fn login_meta(
@@ -860,10 +890,11 @@ async fn openai_token_exchange(
     code: String,
     verifier: String,
     redirect_uri: String,
+    token_endpoint: Option<&str>,
     interaction: &dyn PiLoginInteraction,
 ) -> Result<PiAiCredential, String> {
     let send = client
-        .post("https://auth.openai.com/oauth/token")
+        .post(token_endpoint.unwrap_or("https://auth.openai.com/oauth/token"))
         .header("content-type", "application/x-www-form-urlencoded")
         .form(&[
             ("grant_type", "authorization_code"),
@@ -890,6 +921,7 @@ async fn openai_token_exchange(
 
 async fn login_openai_codex_device(
     client: &reqwest::Client,
+    token_endpoint: Option<&str>,
     interaction: &dyn PiLoginInteraction,
 ) -> Result<PiAiCredential, String> {
     let send = client
@@ -954,6 +986,7 @@ async fn login_openai_codex_device(
                 code.to_owned(),
                 verifier.to_owned(),
                 "https://auth.openai.com/deviceauth/callback".into(),
+                token_endpoint,
                 interaction,
             )
             .await;
@@ -992,6 +1025,7 @@ async fn login_openai_codex_device(
 
 async fn login_openai_codex(
     client: &reqwest::Client,
+    token_endpoint: Option<&str>,
     interaction: &dyn PiLoginInteraction,
 ) -> Result<PiAiCredential, String> {
     let method = prompt(
@@ -1006,7 +1040,7 @@ async fn login_openai_codex(
     )
     .await?;
     if method == "device_code" {
-        return login_openai_codex_device(client, interaction).await;
+        return login_openai_codex_device(client, token_endpoint, interaction).await;
     }
     if method != "browser" {
         return Err(format!("Unknown OpenAI Codex login method: {method}"));
@@ -1027,7 +1061,15 @@ async fn login_openai_codex(
     interaction.notify(PiAuthEvent::Progress {
         message: "Exchanging authorization code for tokens...".into(),
     });
-    openai_token_exchange(client, code, verifier, redirect_uri, interaction).await
+    openai_token_exchange(
+        client,
+        code,
+        verifier,
+        redirect_uri,
+        token_endpoint,
+        interaction,
+    )
+    .await
 }
 
 async fn login_openrouter(
@@ -1306,9 +1348,19 @@ impl PiLoginExecutor for NativePiLoginExecutor {
                 match provider_id {
                     "anthropic" => login_anthropic(&self.client, interaction).await?,
                     "github-copilot" => login_github_copilot(&self.client, interaction).await?,
-                    "kimi-coding" => login_kimi(&self.client, interaction).await?,
+                    "kimi-coding" => match self.kimi_oauth_host.as_deref() {
+                        Some(host) => login_kimi_at(&self.client, host, interaction).await?,
+                        None => login_kimi(&self.client, interaction).await?,
+                    },
                     "meta" => login_meta(&self.client, interaction).await?,
-                    "openai-codex" => login_openai_codex(&self.client, interaction).await?,
+                    "openai-codex" => {
+                        login_openai_codex(
+                            &self.client,
+                            self.openai_token_endpoint.as_deref(),
+                            interaction,
+                        )
+                        .await?
+                    }
                     "openrouter" => login_openrouter(&self.client, interaction).await?,
                     "radius" => login_radius(&self.client, interaction).await?,
                     "xai" => login_xai(&self.client, interaction).await?,
@@ -1576,6 +1628,387 @@ mod tests {
         Arc::new(MemoryCredentials::default())
     }
 
+    #[derive(Clone, Debug)]
+    struct CapturedHttpRequest {
+        method: String,
+        path: String,
+        content_type: Option<String>,
+        body: String,
+    }
+
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum ProviderScript {
+        DeviceSuccess,
+        DeviceDenied,
+        DeviceSlowDown,
+        DeviceExpired,
+        OpenAiCode,
+    }
+
+    /// Bounded loopback provider double. Capture is capped, request bodies are
+    /// capped before allocation growth stops, and Drop aborts accept/connection
+    /// tasks so a failed test cannot leak listeners into the shared test host.
+    struct OAuthProviderDouble {
+        base_url: String,
+        requests: Arc<Mutex<Vec<CapturedHttpRequest>>>,
+        accept: tokio::task::JoinHandle<()>,
+        connections: Arc<Mutex<Vec<tokio::task::JoinHandle<()>>>>,
+    }
+
+    impl Drop for OAuthProviderDouble {
+        fn drop(&mut self) {
+            self.accept.abort();
+            for task in self.connections.lock().expect("connections").drain(..) {
+                task.abort();
+            }
+        }
+    }
+
+    impl OAuthProviderDouble {
+        async fn start(script: ProviderScript) -> Self {
+            let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+                .await
+                .expect("bind provider double");
+            let address = listener.local_addr().expect("provider double address");
+            let requests = Arc::new(Mutex::new(Vec::new()));
+            let token_posts = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let connections = Arc::new(Mutex::new(Vec::new()));
+            let accept = {
+                let requests = requests.clone();
+                let token_posts = token_posts.clone();
+                let connections = connections.clone();
+                tokio::spawn(async move {
+                    loop {
+                        let Ok((socket, _)) = listener.accept().await else {
+                            return;
+                        };
+                        let task = tokio::spawn(handle_provider_connection(
+                            socket,
+                            script,
+                            requests.clone(),
+                            token_posts.clone(),
+                        ));
+                        connections.lock().expect("connections").push(task);
+                    }
+                })
+            };
+            Self {
+                base_url: format!("http://{address}"),
+                requests,
+                accept,
+                connections,
+            }
+        }
+
+        fn url(&self, path: &str) -> String {
+            format!("{}{path}", self.base_url)
+        }
+
+        fn captured(&self) -> Vec<CapturedHttpRequest> {
+            self.requests.lock().expect("requests").clone()
+        }
+    }
+
+    async fn handle_provider_connection(
+        mut socket: tokio::net::TcpStream,
+        script: ProviderScript,
+        requests: Arc<Mutex<Vec<CapturedHttpRequest>>>,
+        token_posts: Arc<std::sync::atomic::AtomicUsize>,
+    ) {
+        const MAX_HTTP_MESSAGE: usize = 64 * 1024;
+        let mut bytes = Vec::new();
+        let mut chunk = [0_u8; 8192];
+        let header_end = loop {
+            if let Some(position) = bytes.windows(4).position(|part| part == b"\r\n\r\n") {
+                break position + 4;
+            }
+            if bytes.len() > MAX_HTTP_MESSAGE {
+                return;
+            }
+            let read = match socket.read(&mut chunk).await {
+                Ok(0) => return,
+                Ok(read) => read,
+                Err(_) => return,
+            };
+            if bytes.len() + read > MAX_HTTP_MESSAGE {
+                return;
+            }
+            bytes.extend_from_slice(&chunk[..read]);
+        };
+        let head = String::from_utf8_lossy(&bytes[..header_end]).to_string();
+        let mut parts = head.split_whitespace();
+        let method = parts.next().unwrap_or_default().to_owned();
+        let path = parts.next().unwrap_or_default().to_owned();
+        let mut content_type = None;
+        let mut content_length = 0_usize;
+        for line in head.lines().skip(1) {
+            let Some((name, value)) = line.split_once(':') else {
+                continue;
+            };
+            if name.eq_ignore_ascii_case("content-type") {
+                content_type = Some(value.trim().to_owned());
+            }
+            if name.eq_ignore_ascii_case("content-length") {
+                content_length = value.trim().parse().unwrap_or(0);
+            }
+        }
+        if header_end + content_length > MAX_HTTP_MESSAGE {
+            return;
+        }
+        while bytes.len() < header_end + content_length {
+            let read = match socket.read(&mut chunk).await {
+                Ok(0) => break,
+                Ok(read) => read,
+                Err(_) => return,
+            };
+            bytes.extend_from_slice(&chunk[..read]);
+        }
+        let body = String::from_utf8_lossy(
+            &bytes[header_end..bytes.len().min(header_end + content_length)],
+        )
+        .to_string();
+        {
+            let mut captured = requests.lock().expect("requests");
+            if captured.len() < 128 {
+                captured.push(CapturedHttpRequest {
+                    method,
+                    path: path.clone(),
+                    content_type,
+                    body: body.clone(),
+                });
+            }
+        }
+
+        let (status, response_body) = match (script, path.as_str()) {
+            (_, "/api/oauth/device_authorization") => (
+                "200 OK",
+                json!({
+                    "device_code":"device-secret",
+                    "user_code":"USER-CODE",
+                    "verification_uri":"https://example.test/device",
+                    "interval":1,
+                    "expires_in":30,
+                })
+                .to_string(),
+            ),
+            (ProviderScript::DeviceSuccess, "/api/oauth/token") => {
+                let post = token_posts.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+                if post == 1 {
+                    (
+                        "400 Bad Request",
+                        json!({"error":"authorization_pending"}).to_string(),
+                    )
+                } else {
+                    (
+                        "200 OK",
+                        json!({
+                            "access_token":"device-access",
+                            "refresh_token":"device-refresh",
+                            "expires_in":3600,
+                            "token_type":"Bearer",
+                        })
+                        .to_string(),
+                    )
+                }
+            }
+            (ProviderScript::DeviceDenied, "/api/oauth/token") => (
+                "400 Bad Request",
+                json!({"error":"access_denied","error_description":"denied by test double"})
+                    .to_string(),
+            ),
+            (ProviderScript::DeviceSlowDown, "/api/oauth/token") => {
+                let post = token_posts.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+                if post == 1 {
+                    (
+                        "400 Bad Request",
+                        json!({"error":"slow_down","interval":1}).to_string(),
+                    )
+                } else {
+                    (
+                        "200 OK",
+                        json!({
+                            "access_token":"slowed-access",
+                            "refresh_token":"slowed-refresh",
+                            "expires_in":3600,
+                            "token_type":"Bearer",
+                        })
+                        .to_string(),
+                    )
+                }
+            }
+            (ProviderScript::DeviceExpired, "/api/oauth/token") => (
+                "400 Bad Request",
+                json!({"error":"expired_token"}).to_string(),
+            ),
+            (ProviderScript::OpenAiCode, "/oauth/token") => (
+                "200 OK",
+                json!({
+                    "access_token":jwt_with_account("acct-roundtrip"),
+                    "refresh_token":"openai-refresh",
+                    "expires_in":3600,
+                    "token_type":"Bearer",
+                })
+                .to_string(),
+            ),
+            _ => ("404 Not Found", "{}".to_owned()),
+        };
+        let response = format!(
+            "HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncache-control: no-store\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{response_body}",
+            response_body.as_bytes().len()
+        );
+        let _ = socket.write_all(response.as_bytes()).await;
+    }
+
+    fn percent_decode(value: &str) -> String {
+        let bytes = value.as_bytes();
+        let mut out = Vec::with_capacity(bytes.len());
+        let mut index = 0;
+        while index < bytes.len() {
+            if bytes[index] == b'+' {
+                out.push(b' ');
+                index += 1;
+            } else if bytes[index] == b'%' && index + 2 < bytes.len() {
+                let hex = &value[index + 1..index + 3];
+                if let Ok(decoded) = u8::from_str_radix(hex, 16) {
+                    out.push(decoded);
+                    index += 3;
+                } else {
+                    out.push(bytes[index]);
+                    index += 1;
+                }
+            } else {
+                out.push(bytes[index]);
+                index += 1;
+            }
+        }
+        String::from_utf8_lossy(&out).into_owned()
+    }
+
+    fn form_fields(body: &str) -> HashMap<String, String> {
+        body.split('&')
+            .filter_map(|part| {
+                let (name, value) = part.split_once('=')?;
+                Some((percent_decode(name), percent_decode(value)))
+            })
+            .collect()
+    }
+
+    fn jwt_with_account(account_id: &str) -> String {
+        let encode = |value: Value| {
+            base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(value.to_string().as_bytes())
+        };
+        format!(
+            "{}.{}.test-signature",
+            encode(json!({"alg":"none","typ":"JWT"})),
+            encode(json!({"https://api.openai.com/auth":{"chatgpt_account_id":account_id}})),
+        )
+    }
+
+    struct BrowserDrivingInteraction {
+        prompts: Mutex<Vec<String>>,
+        events: Mutex<Vec<PiAuthEvent>>,
+        commits: Mutex<Vec<PiAiCredential>>,
+        cancellation: CancellationToken,
+    }
+
+    impl BrowserDrivingInteraction {
+        fn new() -> Self {
+            Self {
+                prompts: Mutex::new(Vec::new()),
+                events: Mutex::new(Vec::new()),
+                commits: Mutex::new(Vec::new()),
+                cancellation: CancellationToken::new(),
+            }
+        }
+    }
+
+    impl PiLoginInteraction for BrowserDrivingInteraction {
+        fn notify(&self, event: PiAuthEvent) {
+            if let PiAuthEvent::AuthUrl { url, .. } = &event {
+                let url = url.clone();
+                tokio::spawn(async move {
+                    let parsed = reqwest::Url::parse(&url).expect("authorization URL");
+                    let mut redirect_uri = None;
+                    let mut state = None;
+                    for (name, value) in parsed.query_pairs() {
+                        if name == "redirect_uri" {
+                            redirect_uri = Some(value.into_owned());
+                        }
+                        if name == "state" {
+                            state = Some(value.into_owned());
+                        }
+                    }
+                    let callback = format!(
+                        "{}?code=roundtrip-code&state={}",
+                        redirect_uri.expect("redirect_uri"),
+                        state.expect("state")
+                    );
+                    let response = reqwest::get(callback).await.expect("callback response");
+                    assert!(response.status().is_success());
+                });
+            }
+            self.events.lock().expect("events").push(event);
+        }
+
+        fn prompt(&self, prompt: PiAuthPrompt) -> BoxFuture<'_, Result<String, String>> {
+            let line = prompt_line(&prompt);
+            let is_select = matches!(prompt, PiAuthPrompt::Select { .. });
+            self.prompts.lock().expect("prompts").push(line);
+            Box::pin(async move {
+                if is_select {
+                    Ok("browser".to_owned())
+                } else {
+                    futures::future::pending::<Result<String, String>>().await
+                }
+            })
+        }
+
+        fn commit(&self, credential: PiAiCredential) -> BoxFuture<'_, Result<(), String>> {
+            self.commits.lock().expect("commits").push(credential);
+            Box::pin(async { Ok(()) })
+        }
+
+        fn cancellation(&self) -> CancellationToken {
+            self.cancellation.clone()
+        }
+    }
+
+    struct LiveHumanInteraction {
+        cancellation: CancellationToken,
+        commits: Mutex<Vec<PiAiCredential>>,
+    }
+
+    impl PiLoginInteraction for LiveHumanInteraction {
+        fn notify(&self, event: PiAuthEvent) {
+            eprintln!("live OAuth notice: {event:?}");
+        }
+
+        fn prompt(&self, prompt: PiAuthPrompt) -> BoxFuture<'_, Result<String, String>> {
+            let message = prompt_line(&prompt);
+            Box::pin(async move {
+                tokio::task::spawn_blocking(move || {
+                    eprintln!("{message}");
+                    let mut line = String::new();
+                    std::io::stdin()
+                        .read_line(&mut line)
+                        .map_err(|error| error.to_string())?;
+                    Ok(line.trim().to_owned())
+                })
+                .await
+                .map_err(|error| error.to_string())?
+            })
+        }
+
+        fn commit(&self, credential: PiAiCredential) -> BoxFuture<'_, Result<(), String>> {
+            self.commits.lock().expect("commits").push(credential);
+            Box::pin(async { Ok(()) })
+        }
+
+        fn cancellation(&self) -> CancellationToken {
+            self.cancellation.clone()
+        }
+    }
+
     #[tokio::test]
     async fn api_key_login_prompts_and_commits_the_record_models_login_would_write() {
         let credentials = memory();
@@ -1644,8 +2077,14 @@ mod tests {
         );
     }
 
+    fn openai_browser_port_lock() -> &'static tokio::sync::Mutex<()> {
+        static LOCK: std::sync::OnceLock<tokio::sync::Mutex<()>> = std::sync::OnceLock::new();
+        LOCK.get_or_init(|| tokio::sync::Mutex::new(()))
+    }
+
     #[tokio::test]
     async fn browser_oauth_emits_authorization_url_before_manual_prompt_without_network() {
+        let _port_guard = openai_browser_port_lock().lock().await;
         let executor = NativePiLoginExecutor::new();
         let interaction = ScriptedPiInteraction::answers(&["browser"]);
         interaction
@@ -1676,5 +2115,258 @@ mod tests {
             2,
             "the oracle first asks browser/device, then for the manual redirect fallback"
         );
+    }
+
+    #[tokio::test]
+    async fn kimi_device_flow_round_trips_through_provider_double_and_commits_token_shape() {
+        let server = OAuthProviderDouble::start(ProviderScript::DeviceSuccess).await;
+        let interaction = ScriptedPiInteraction::answers(&[]);
+        let executor = NativePiLoginExecutor::new().with_kimi_oauth_host(server.base_url.clone());
+
+        executor
+            .login("kimi-coding", "oauth", &interaction)
+            .await
+            .expect("device flow completes against the provider double");
+        let credential = interaction
+            .commits
+            .lock()
+            .expect("commits")
+            .first()
+            .expect("successful executor login commits its credential")
+            .clone();
+
+        assert_eq!(credential["type"], "oauth");
+        assert_eq!(credential["access"], "device-access");
+        assert_eq!(credential["refresh"], "device-refresh");
+        assert!(
+            credential["expires"].as_u64().expect("expiry") > now_ms() + 3_000_000,
+            "expires_in is converted to the provider credential's absolute millisecond deadline"
+        );
+        let device_notice = interaction
+            .events
+            .lock()
+            .expect("events")
+            .iter()
+            .find_map(|event| match event {
+                PiAuthEvent::DeviceCode {
+                    verification_uri,
+                    user_code,
+                } => Some((verification_uri.clone(), user_code.clone())),
+                _ => None,
+            })
+            .expect("device flow emits the verification URI and user code");
+        assert_eq!(
+            device_notice,
+            ("https://example.test/device".into(), "USER-CODE".into())
+        );
+
+        let captured = server.captured();
+        assert_eq!(
+            captured.len(),
+            3,
+            "device start, pending poll, successful poll"
+        );
+        assert_eq!(captured[0].method, "POST");
+        assert_eq!(captured[0].path, "/api/oauth/device_authorization");
+        let start_fields = form_fields(&captured[0].body);
+        assert_eq!(
+            start_fields.get("client_id").map(String::as_str),
+            Some("17e5f671-d194-4dfb-9706-5516cb48c098")
+        );
+        assert!(!start_fields.contains_key("scope"));
+        for request in &captured[1..] {
+            assert_eq!(request.path, "/api/oauth/token");
+            let fields = form_fields(&request.body);
+            assert_eq!(
+                fields.get("grant_type").map(String::as_str),
+                Some("urn:ietf:params:oauth:grant-type:device_code")
+            );
+            assert_eq!(
+                fields.get("device_code").map(String::as_str),
+                Some("device-secret")
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn kimi_device_access_denied_is_terminal_and_does_not_commit_or_retry_forever() {
+        let server = OAuthProviderDouble::start(ProviderScript::DeviceDenied).await;
+        let interaction = ScriptedPiInteraction::answers(&[]);
+        let executor = NativePiLoginExecutor::new().with_kimi_oauth_host(server.base_url.clone());
+
+        let error = executor
+            .login("kimi-coding", "oauth", &interaction)
+            .await
+            .expect_err("provider denial fails the login");
+
+        assert_eq!(error, "Kimi Code login was denied.");
+        assert_eq!(
+            server
+                .captured()
+                .iter()
+                .filter(|request| request.path == "/api/oauth/token")
+                .count(),
+            1,
+            "access_denied is terminal rather than a retryable pending response"
+        );
+        assert!(
+            interaction.commits.lock().expect("commits").is_empty(),
+            "a failed device login never commits a credential"
+        );
+    }
+
+    #[tokio::test]
+    async fn kimi_device_slow_down_remains_retryable_until_success() {
+        let server = OAuthProviderDouble::start(ProviderScript::DeviceSlowDown).await;
+        let interaction = ScriptedPiInteraction::answers(&[]);
+        let executor = NativePiLoginExecutor::new().with_kimi_oauth_host(server.base_url.clone());
+
+        executor
+            .login("kimi-coding", "oauth", &interaction)
+            .await
+            .expect("slow_down follows the provider-supplied interval and keeps polling");
+
+        assert_eq!(
+            interaction.commits.lock().expect("commits")[0]["access"],
+            "slowed-access"
+        );
+        assert_eq!(
+            server
+                .captured()
+                .iter()
+                .filter(|request| request.path == "/api/oauth/token")
+                .count(),
+            2,
+            "one slow_down response is not terminal"
+        );
+    }
+
+    #[tokio::test]
+    async fn kimi_device_expired_token_is_terminal_and_does_not_commit() {
+        let server = OAuthProviderDouble::start(ProviderScript::DeviceExpired).await;
+        let interaction = ScriptedPiInteraction::answers(&[]);
+        let executor = NativePiLoginExecutor::new().with_kimi_oauth_host(server.base_url.clone());
+
+        let error = executor
+            .login("kimi-coding", "oauth", &interaction)
+            .await
+            .expect_err("expired device authorization fails loudly");
+
+        assert_eq!(error, "Kimi Code device authorization expired.");
+        assert!(interaction.commits.lock().expect("commits").is_empty());
+    }
+
+    #[tokio::test]
+    async fn openai_browser_code_round_trip_verifies_pkce_state_redirect_and_token_commit() {
+        let _port_guard = openai_browser_port_lock().lock().await;
+        let server = OAuthProviderDouble::start(ProviderScript::OpenAiCode).await;
+        let executor =
+            NativePiLoginExecutor::new().with_openai_token_endpoint(server.url("/oauth/token"));
+        let interaction = BrowserDrivingInteraction::new();
+
+        executor
+            .login("openai-codex", "oauth", &interaction)
+            .await
+            .expect("browser authorization-code flow completes");
+
+        let events = interaction.events.lock().expect("events");
+        let auth_url = events
+            .iter()
+            .find_map(|event| match event {
+                PiAuthEvent::AuthUrl { url, .. } => Some(url.clone()),
+                _ => None,
+            })
+            .expect("authorization URL notice");
+        let parsed = reqwest::Url::parse(&auth_url).expect("authorization URL parses");
+        let query: HashMap<String, String> = parsed.query_pairs().into_owned().collect();
+        assert_eq!(
+            parsed.as_str().split('?').next(),
+            Some("https://auth.openai.com/oauth/authorize")
+        );
+        assert_eq!(
+            query.get("client_id").map(String::as_str),
+            Some("app_EMoamEEZ73f0CkXaXp7hrann")
+        );
+        assert_eq!(query.get("response_type").map(String::as_str), Some("code"));
+        assert_eq!(
+            query.get("code_challenge_method").map(String::as_str),
+            Some("S256")
+        );
+        assert!(query.get("state").is_some_and(|state| !state.is_empty()));
+        let redirect_uri = query
+            .get("redirect_uri")
+            .expect("loopback redirect URI")
+            .clone();
+        drop(events);
+
+        let captured = server.captured();
+        let token_request = captured
+            .iter()
+            .find(|request| request.path == "/oauth/token")
+            .expect("authorization code reached the provider token endpoint");
+        assert_eq!(token_request.method, "POST");
+        assert_eq!(
+            token_request.content_type.as_deref(),
+            Some("application/x-www-form-urlencoded")
+        );
+        let fields = form_fields(&token_request.body);
+        assert_eq!(
+            fields.get("grant_type").map(String::as_str),
+            Some("authorization_code")
+        );
+        assert_eq!(
+            fields.get("client_id").map(String::as_str),
+            Some("app_EMoamEEZ73f0CkXaXp7hrann")
+        );
+        assert_eq!(
+            fields.get("code").map(String::as_str),
+            Some("roundtrip-code")
+        );
+        assert_eq!(
+            fields.get("redirect_uri").map(String::as_str),
+            Some(redirect_uri.as_str())
+        );
+        let verifier = fields
+            .get("code_verifier")
+            .expect("PKCE verifier is sent only to the token endpoint");
+        let challenge = base64::engine::general_purpose::URL_SAFE_NO_PAD
+            .encode(sha2::Sha256::digest(verifier.as_bytes()));
+        assert_eq!(
+            query.get("code_challenge").map(String::as_str),
+            Some(challenge.as_str()),
+            "the public challenge is exactly S256 over the private verifier"
+        );
+        assert!(
+            !auth_url.contains(verifier),
+            "the verifier never appears in the browser authorization URL"
+        );
+
+        let commits = interaction.commits.lock().expect("commits");
+        assert_eq!(commits.len(), 1);
+        let credential = &commits[0];
+        assert_eq!(credential["type"], "oauth");
+        assert_eq!(credential["refresh"], "openai-refresh");
+        assert_eq!(credential["accountId"], "acct-roundtrip");
+        assert!(
+            credential["access"]
+                .as_str()
+                .is_some_and(|access| access.ends_with(".test-signature")),
+            "the committed access token is the provider-issued JWT"
+        );
+    }
+
+    #[tokio::test]
+    #[ignore = "live OAuth provider round trip requires human browser approval; run with cargo test -p dsh-llm-llm-pi-ai live_kimi_device_round_trip -- --ignored --nocapture"]
+    async fn live_kimi_device_round_trip() {
+        let executor = NativePiLoginExecutor::new();
+        let interaction = LiveHumanInteraction {
+            cancellation: CancellationToken::new(),
+            commits: Mutex::new(Vec::new()),
+        };
+        executor
+            .login("kimi-coding", "oauth", &interaction)
+            .await
+            .expect("live Kimi device login completes after human approval");
+        assert_eq!(interaction.commits.lock().expect("commits").len(), 1);
     }
 }

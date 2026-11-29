@@ -776,6 +776,40 @@ mod tests {
         path: String,
         authorization: Option<String>,
         body: Value,
+        form: HashMap<String, String>,
+    }
+
+    fn percent_decode(value: &str) -> String {
+        let bytes = value.as_bytes();
+        let mut out = Vec::with_capacity(bytes.len());
+        let mut index = 0;
+        while index < bytes.len() {
+            if bytes[index] == b'+' {
+                out.push(b' ');
+                index += 1;
+            } else if bytes[index] == b'%' && index + 2 < bytes.len() {
+                if let Ok(decoded) = u8::from_str_radix(&value[index + 1..index + 3], 16) {
+                    out.push(decoded);
+                    index += 3;
+                } else {
+                    out.push(bytes[index]);
+                    index += 1;
+                }
+            } else {
+                out.push(bytes[index]);
+                index += 1;
+            }
+        }
+        String::from_utf8_lossy(&out).into_owned()
+    }
+
+    fn form_fields(body: &str) -> HashMap<String, String> {
+        body.split('&')
+            .filter_map(|part| {
+                let (name, value) = part.split_once('=')?;
+                Some((percent_decode(name), percent_decode(value)))
+            })
+            .collect()
     }
 
     struct LocalServer {
@@ -839,14 +873,19 @@ mod tests {
                         name.eq_ignore_ascii_case("authorization")
                             .then(|| value.trim().to_owned())
                     });
-                    let content_length = head
-                        .lines()
-                        .find_map(|line| {
-                            let (name, value) = line.split_once(':')?;
-                            name.eq_ignore_ascii_case("content-length")
-                                .then(|| value.trim().parse::<usize>().unwrap_or(0))
-                        })
-                        .unwrap_or(0);
+                    let mut content_type = None;
+                    let mut content_length = 0_usize;
+                    for line in head.lines() {
+                        let Some((name, value)) = line.split_once(':') else {
+                            continue;
+                        };
+                        if name.eq_ignore_ascii_case("content-type") {
+                            content_type = Some(value.trim().to_ascii_lowercase());
+                        }
+                        if name.eq_ignore_ascii_case("content-length") {
+                            content_length = value.trim().parse().unwrap_or(0);
+                        }
+                    }
                     while bytes.len() < header_end + content_length {
                         let read = match socket.read(&mut chunk).await {
                             Ok(0) => break,
@@ -855,14 +894,24 @@ mod tests {
                         };
                         bytes.extend_from_slice(&chunk[..read]);
                     }
-                    let request_body = serde_json::from_slice(
+                    let raw_body = String::from_utf8_lossy(
                         &bytes[header_end..bytes.len().min(header_end + content_length)],
                     )
-                    .unwrap_or_default();
+                    .to_string();
+                    let request_body = serde_json::from_str(&raw_body).unwrap_or_default();
+                    let form = if content_type
+                        .as_deref()
+                        .is_some_and(|kind| kind.starts_with("application/x-www-form-urlencoded"))
+                    {
+                        form_fields(&raw_body)
+                    } else {
+                        HashMap::new()
+                    };
                     let _ = tx.send(CapturedRequest {
                         path: path.clone(),
                         authorization,
                         body: request_body,
+                        form,
                     });
                     if path == "/api/oauth/token" && refresh_delay_ms > 0 {
                         tokio::time::sleep(Duration::from_millis(refresh_delay_ms)).await;
@@ -974,6 +1023,21 @@ mod tests {
         }
     }
 
+    fn assert_kimi_refresh_form(request: &CapturedRequest, refresh_token: &str) {
+        assert_eq!(
+            request.form.get("client_id").map(String::as_str),
+            Some("17e5f671-d194-4dfb-9706-5516cb48c098")
+        );
+        assert_eq!(
+            request.form.get("grant_type").map(String::as_str),
+            Some("refresh_token")
+        );
+        assert_eq!(
+            request.form.get("refresh_token").map(String::as_str),
+            Some(refresh_token)
+        );
+    }
+
     async fn drain(
         stream: &mut futures::stream::BoxStream<'static, dsh_llm_llm::units::u085a::StreamChunk>,
     ) {
@@ -1069,6 +1133,7 @@ mod tests {
 
         let refresh_request = server.requests.recv().await.unwrap();
         assert_eq!(refresh_request.path, "/api/oauth/token");
+        assert_kimi_refresh_form(&refresh_request, "old-refresh");
         let inference = server.requests.recv().await.unwrap();
         assert_eq!(inference.path, "/chat/completions");
         assert_eq!(
@@ -1138,6 +1203,7 @@ mod tests {
 
         let refresh_request = server.requests.recv().await.unwrap();
         assert_eq!(refresh_request.path, "/api/oauth/token");
+        assert_kimi_refresh_form(&refresh_request, "revoked-refresh");
         assert!(
             server.requests.try_recv().is_err(),
             "no inference request may be sent"
