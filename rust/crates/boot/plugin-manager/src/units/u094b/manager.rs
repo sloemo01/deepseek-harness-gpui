@@ -12,7 +12,7 @@ use crate::units::u094b::official_install_target::official_bundle_install_target
 use crate::units::u094c::operations::{
     OperationCancellation, PackageOperationContext, PackageOperationOptions, PackageViewOptions,
     anchor_path_spec, direct_dependencies, read_profile_registry, registry_arguments,
-    run_plugin_command, view_profile_package,
+    run_plugin_command, run_profile_pnpm, view_profile_package,
 };
 use crate::units::u094c::patch::{PluginPatchContext, bundle_patch_rows, write_plugin_enabled};
 use crate::units::u094c::registry::{
@@ -23,10 +23,10 @@ use crate::units::u094c::versions::{
     VERSION_FIELDS, VERSION_LIST_FIELDS, newer_versions, version_facts,
 };
 use dsh_boot_app_boot::units::u093a::{
-    PATCH_FILENAME, assert_bundle_platform, bundle_patch_paths, compose_entries,
-    evaluate_plugin_compatibility, load_optional_patches, read_profile_compatibility,
-    read_profile_manifest, read_profile_version_exemptions, resolve_bundle_dir,
-    set_profile_version_exemption, write_profile_bundles,
+    PATCH_FILENAME, PROFILE_COMPATIBILITY_FILENAME, assert_bundle_platform, bundle_patch_paths,
+    compose_entries, evaluate_plugin_compatibility, load_optional_patches,
+    read_profile_compatibility, read_profile_manifest, read_profile_version_exemptions,
+    resolve_bundle_dir, set_profile_version_exemption, write_profile_bundles,
 };
 use dsh_cordis::events::{EVENT_PLANE_SERVICE_KEY, EventPlane};
 use dsh_cordis::js_bridge::JsServiceValue;
@@ -71,6 +71,9 @@ pub struct PluginManagerConfig {
     /// Whether the host HMR service is present. Without it every successful
     /// persistent change is restart-required, matching startup-only profiles.
     pub hmr: bool,
+    /// Bundle layers that were running when this process started. Startup-only
+    /// removal keeps their package payload available until restart.
+    pub started_bundles: Vec<String>,
     pub optional_bundles: BTreeSet<String>,
     pub protected_plugins: BTreeSet<String>,
     pub official_catalog: Vec<OfficialCatalogEntry>,
@@ -94,6 +97,7 @@ impl PluginManagerConfig {
             version_list_limit: 20,
             runtime_version: dsh_boot_app_boot::units::u093a::dsh_runtime_version(),
             hmr: false,
+            started_bundles: Vec::new(),
             optional_bundles: BTreeSet::new(),
             protected_plugins: BTreeSet::new(),
             official_catalog: Vec::new(),
@@ -214,6 +218,110 @@ impl PluginManager {
             runtime_version: self.config.runtime_version.clone(),
             ..PackageOperationOptions::default()
         }
+    }
+
+    /// Persist one bundle selection change. The caller holds the profile write
+    /// lock; validation is the same whether the gesture is direct enablement or
+    /// the deselection phase of removal.
+    fn persist_bundle_selection(&self, name: &str, enabled: bool) -> Result<bool, ManagementError> {
+        let mut manifest = read_profile_manifest("dsh", &self.config.profile_dir)
+            .map_err(ManagementError::operation)?;
+        let mut bundles = manifest.bundles();
+        let present = bundles.iter().position(|bundle| bundle == name);
+        if enabled || present.is_none() {
+            let package_dir = resolve_bundle_dir(
+                "dsh",
+                name,
+                &self.config.install_anchor,
+                &self.config.profile_dir,
+            )
+            .map_err(ManagementError::operation)?;
+            let bundle_manifest =
+                read_profile_manifest("dsh", &package_dir).map_err(ManagementError::operation)?;
+            if bundle_manifest
+                .bundle()
+                .and_then(|bundle| bundle.get("patch"))
+                .is_none()
+            {
+                return Err(ManagementError::new(ManagementErrorCode::NotBundle));
+            }
+        }
+        let changed = match (enabled, present) {
+            (true, Some(_)) | (false, None) => false,
+            (true, None) => {
+                bundles.push(name.to_owned());
+                true
+            }
+            (false, Some(index)) => {
+                bundles.remove(index);
+                true
+            }
+        };
+        if changed {
+            manifest = manifest.with_bundles(&bundles);
+            write_profile_bundles(&self.config.profile_dir, &manifest, &bundles)
+                .map_err(ManagementError::operation)?;
+        }
+        Ok(changed)
+    }
+
+    /// The exact persistent inputs whose before/after comparison defines
+    /// `ChangeResult.changed` in the oracle manager.
+    fn disk_state(&self) -> Result<String, String> {
+        let mut state = String::new();
+        for file in [
+            "package.json",
+            PATCH_FILENAME,
+            "pnpm-workspace.yaml",
+            PROFILE_COMPATIBILITY_FILENAME,
+        ] {
+            match fs::read_to_string(self.config.profile_dir.join(file)) {
+                Ok(text) => state.push_str(&text),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => return Err(error.to_string()),
+            }
+            state.push('\0');
+        }
+        Ok(state)
+    }
+
+    /// Whether any contributed row still has a live fiber. Inventory entry ids
+    /// are Loader-owned and may carry include prefixes, while bundle patches
+    /// address the raw row id; compare the final segment as the oracle's
+    /// `entry.options.id` projection does.
+    fn contributions_in_use(&self, rows: &[BundleRowInfo]) -> bool {
+        let inventory = self.inventory_entries();
+        rows.iter().any(|row| {
+            inventory.iter().any(|entry| {
+                entry.fiber_phase.is_some()
+                    && entry.module_name == row.module_name
+                    && (entry.entry_id == row.row_id
+                        || entry.entry_id.rsplit(':').next() == Some(row.row_id.as_str()))
+            })
+        })
+    }
+
+    /// Complete one removal result with the oracle's disk-state changed bit.
+    /// Event publication follows the same commit point as the result: no
+    /// removal event is synthesized before the persistent operation settles.
+    fn finish_remove_result(&self, before: String, mut result: ChangeResult) -> ChangeResult {
+        result.changed = self
+            .disk_state()
+            .map(|after| after != before)
+            .unwrap_or(false);
+        if result.application != ChangeApplication::RestartRequired {
+            result.restart_reason = None;
+        }
+        self.emit_event(
+            PLUGIN_MANAGER_CHANGED_EVENT,
+            serde_json::json!({"reason": PluginChangeReason::Remove}),
+        );
+        result
+    }
+
+    fn remove_failure(&self, before: String, name: &str, error: ManagementError) -> ChangeResult {
+        let result = self.failed_result(ChangeStage::Remove, name, error);
+        self.finish_remove_result(before, result)
     }
 
     fn success_result(
@@ -879,79 +987,12 @@ impl PluginManager {
         enabled: bool,
     ) -> Result<ChangeResult, String> {
         self.locked(|| async {
-            let mut manifest = match read_profile_manifest("dsh", &self.config.profile_dir) {
-                Ok(manifest) => manifest,
+            let changed = match self.persist_bundle_selection(name, enabled) {
+                Ok(changed) => changed,
                 Err(error) => {
-                    return Ok(self.failed_result(
-                        ChangeStage::Enable,
-                        name,
-                        ManagementError::operation(error),
-                    ));
+                    return Ok(self.failed_result(ChangeStage::Enable, name, error));
                 }
             };
-            let mut bundles = manifest.bundles();
-            let present = bundles.iter().position(|bundle| bundle == name);
-            if enabled || present.is_none() {
-                let package_dir = match resolve_bundle_dir(
-                    "dsh",
-                    name,
-                    &self.config.install_anchor,
-                    &self.config.profile_dir,
-                ) {
-                    Ok(dir) => dir,
-                    Err(error) => {
-                        return Ok(self.failed_result(
-                            ChangeStage::Enable,
-                            name,
-                            ManagementError::operation(error),
-                        ));
-                    }
-                };
-                match read_profile_manifest("dsh", &package_dir) {
-                    Ok(bundle_manifest)
-                        if bundle_manifest
-                            .bundle()
-                            .and_then(|bundle| bundle.get("patch"))
-                            .is_some() => {}
-                    Ok(_) => {
-                        return Ok(self.failed_result(
-                            ChangeStage::Enable,
-                            name,
-                            ManagementError::new(ManagementErrorCode::NotBundle),
-                        ));
-                    }
-                    Err(error) => {
-                        return Ok(self.failed_result(
-                            ChangeStage::Enable,
-                            name,
-                            ManagementError::operation(error),
-                        ));
-                    }
-                }
-            }
-            let changed = match (enabled, present) {
-                (true, Some(_)) | (false, None) => false,
-                (true, None) => {
-                    bundles.push(name.to_owned());
-                    true
-                }
-                (false, Some(index)) => {
-                    bundles.remove(index);
-                    true
-                }
-            };
-            if changed {
-                manifest = manifest.with_bundles(&bundles);
-                if let Err(error) =
-                    write_profile_bundles(&self.config.profile_dir, &manifest, &bundles)
-                {
-                    return Ok(self.failed_result(
-                        ChangeStage::Enable,
-                        name,
-                        ManagementError::operation(error),
-                    ));
-                }
-            }
             let mut result = self.success_result(ChangeStage::Enable, name, Some(enabled));
             result.changed = changed;
             let required = if enabled {
@@ -1304,67 +1345,142 @@ impl PluginManager {
         }
     }
 
-    /// Unselect and remove a profile-owned bundle dependency.
+    /// Unload, unselect, and remove a profile-owned bundle dependency.
+    ///
+    /// The oracle orders the resource lifecycle strictly: persistent selection
+    /// is removed and the live composition is reconciled first, retained rows
+    /// are re-checked before payload deletion, `pnpm remove` then deletes the
+    /// dependency payload, and a second reconciliation publishes the generation
+    /// whose package routes no longer contain the removed bundle. Both the file
+    /// mutation and package command run inside this method's single profile
+    /// write lock, so no second manager operation can observe the half-removed
+    /// state. No payload bytes, generations, or routes are cached here; HMR and
+    /// the Loader remain their owners.
     pub async fn remove_bundle(&self, name: &str) -> Result<ChangeResult, String> {
-        let bundles = self.list_bundles()?;
-        let Some(bundle) = bundles.iter().find(|bundle| bundle.name == name) else {
-            return Ok(self.failed_result(
-                ChangeStage::Remove,
-                name,
-                ManagementError::new(ManagementErrorCode::NotRemovable),
-            ));
-        };
-        if !bundle.removable {
-            return Ok(self.failed_result(
-                ChangeStage::Remove,
-                name,
-                ManagementError::new(ManagementErrorCode::NotRemovable),
-            ));
-        }
-        if bundle.enabled {
-            let change = self.set_bundle_enabled(name, false).await?;
-            if change.application == ChangeApplication::Failed {
-                return Ok(change);
-            }
-        }
-        if !bundle.installed {
-            return Ok(self.success_result(ChangeStage::Remove, name, None));
-        }
-        let mut package_options = self.operation_options();
-        package_options.activate_new_bundles = Some(false);
-        let registry = self
-            .installed_from
-            .lock()
-            .ok()
-            .and_then(|installed| installed.get(name).cloned())
-            .unwrap_or_else(|| self.config.registry.clone());
-        let mut args = vec!["remove".into(), name.to_owned()];
-        if let Some(registry) = registry {
-            args.push(format!("--config.registry={registry}"));
-        }
-        match run_plugin_command(&self.operation_context(), &args, &package_options).await {
-            Ok(package) if package.exit_code == 0 && package.timed_out != Some(true) => {
-                if let Ok(mut installed) = self.installed_from.lock() {
-                    installed.remove(name);
+        self.locked(|| async {
+            let before = match self.disk_state() {
+                Ok(before) => before,
+                Err(error) => {
+                    return Ok(self.failed_result(
+                        ChangeStage::Remove,
+                        name,
+                        ManagementError::operation(error),
+                    ));
                 }
-                let mut result = self.success_result(ChangeStage::Remove, name, None);
-                result.package_result = Some(package);
-                self.emit_changed(&result, PluginChangeReason::Remove);
-                Ok(result)
+            };
+            let bundle = match self.list_bundles() {
+                Ok(bundles) => bundles.into_iter().find(|bundle| bundle.name == name),
+                Err(error) => {
+                    return Ok(self.remove_failure(
+                        before,
+                        name,
+                        ManagementError::operation(error),
+                    ));
+                }
+            };
+            let Some(bundle) = bundle else {
+                return Ok(self.remove_failure(
+                    before,
+                    name,
+                    ManagementError::new(ManagementErrorCode::NotRemovable),
+                ));
+            };
+            if !bundle.removable {
+                return Ok(self.remove_failure(
+                    before,
+                    name,
+                    ManagementError::new(ManagementErrorCode::NotRemovable),
+                ));
             }
-            Ok(package) => {
-                let mut error = ManagementError::new(ManagementErrorCode::OperationError);
-                error.diagnostic = Some(package.output.clone());
-                let mut result = self.failed_result(ChangeStage::Remove, name, error);
-                result.package_result = Some(package);
-                Ok(result)
+
+            let contributions = if bundle.error.is_none() {
+                bundle.rows.clone()
+            } else {
+                Vec::new()
+            };
+            if !self.config.hmr
+                && (self
+                    .config
+                    .started_bundles
+                    .iter()
+                    .any(|bundle| bundle == name)
+                    || self.contributions_in_use(&contributions))
+            {
+                return Ok(self.remove_failure(
+                    before,
+                    name,
+                    ManagementError::new(ManagementErrorCode::StopProfile),
+                ));
             }
-            Err(error) => Ok(self.failed_result(
-                ChangeStage::Remove,
-                name,
-                ManagementError::operation(error),
-            )),
-        }
+
+            let mut result = ChangeResult::initial(ChangeStage::Remove, name, self.config.hmr);
+            if bundle.enabled {
+                if let Err(error) = self.persist_bundle_selection(name, false) {
+                    return Ok(self.remove_failure(before, name, error));
+                }
+                self.apply_reload(&mut result, &[]).await;
+                if result.application == ChangeApplication::Failed {
+                    return Ok(self.finish_remove_result(before, result));
+                }
+            }
+
+            // A higher-priority overlay can retain the same row after the
+            // bundle layer is gone. Its fiber still owns services and routes,
+            // so deleting the package payload would strand the running code.
+            if self.contributions_in_use(&contributions) {
+                return Ok(self.remove_failure(
+                    before,
+                    name,
+                    ManagementError::new(ManagementErrorCode::BundleInUse),
+                ));
+            }
+            if !bundle.installed {
+                return Ok(self.finish_remove_result(before, result));
+            }
+
+            let mut package_options = self.operation_options();
+            package_options.activate_new_bundles = Some(false);
+            let registry = self
+                .installed_from
+                .lock()
+                .ok()
+                .and_then(|installed| installed.get(name).cloned())
+                .unwrap_or_else(|| self.config.registry.clone());
+            let mut args = vec!["remove".into(), name.to_owned()];
+            if let Some(registry) = registry {
+                args.push(format!("--config.registry={registry}"));
+            }
+            match run_profile_pnpm(&self.operation_context(), &args, &package_options).await {
+                Ok(package) if package.exit_code == 0 && package.timed_out != Some(true) => {
+                    if let Ok(mut installed) = self.installed_from.lock() {
+                        installed.remove(name);
+                    }
+                    result.package_result = Some(package);
+                    // Dependency removal changes package resolution even when
+                    // no patch row remains. Reconcile again so the successor
+                    // generation revokes the removed package routes and the
+                    // retired generation can be collected by its owner.
+                    self.apply_reload(&mut result, &[]).await;
+                    Ok(self.finish_remove_result(before, result))
+                }
+                Ok(package) => {
+                    let mut error = ManagementError::new(ManagementErrorCode::OperationError);
+                    error.diagnostic = Some(package.output.clone());
+                    result.application = ChangeApplication::Failed;
+                    result.restart_reason = None;
+                    result.error = Some(error);
+                    result.package_result = Some(package);
+                    Ok(self.finish_remove_result(before, result))
+                }
+                Err(error) => {
+                    result.application = ChangeApplication::Failed;
+                    result.restart_reason = None;
+                    result.error = Some(ManagementError::operation(error));
+                    Ok(self.finish_remove_result(before, result))
+                }
+            }
+        })
+        .await
     }
 
     /// List newer versions of an installed registry bundle.
@@ -2124,6 +2240,7 @@ impl PluginManagerServiceConfig {
         config.version_list_limit = self.version_list_limit;
         config.runtime_version = self.runtime_version.clone();
         config.hmr = hmr;
+        config.started_bundles = profile.started_bundles.clone();
         config.optional_bundles = catalog.optional_bundles();
         config.protected_plugins = catalog.protected_plugins();
         config.official_catalog = catalog.entries();
@@ -2526,6 +2643,81 @@ mod tests {
         .expect("bundle patch");
     }
 
+    fn write_profile_payload(root: &tempfile::TempDir, name: &str) {
+        let source = root.path().join("node_modules").join(name);
+        let target = root.path().join("profile").join("node_modules").join(name);
+        fs::create_dir_all(&target).expect("profile bundle directory");
+        for file in ["package.json", "cordis.yml"] {
+            fs::copy(source.join(file), target.join(file)).expect("copy profile bundle payload");
+        }
+    }
+
+    fn select_bundle(root: &tempfile::TempDir, name: &str, installed: bool) {
+        let path = root.path().join("profile").join("package.json");
+        let mut manifest: Value =
+            serde_json::from_str(&fs::read_to_string(&path).expect("profile manifest text"))
+                .expect("profile manifest json");
+        if installed {
+            if manifest.get("dependencies").is_none() {
+                manifest["dependencies"] = Value::Object(Default::default());
+            }
+            manifest["dependencies"][name] = Value::String("0.1.0".into());
+        }
+        manifest["dsh"]["profile"]["bundles"] = Value::Array(vec![Value::String(name.into())]);
+        fs::write(
+            path,
+            serde_json::to_string(&manifest).expect("profile manifest serialization"),
+        )
+        .expect("write selected profile manifest");
+    }
+
+    #[cfg(unix)]
+    fn write_remove_pnpm(root: &tempfile::TempDir) -> PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+
+        let script = root.path().join("fake-pnpm");
+        let root_literal =
+            serde_json::to_string(&root.path().display().to_string()).expect("root path json");
+        fs::write(
+            &script,
+            format!(
+                r#"#!/usr/bin/env python3
+import json
+import os
+import shutil
+import sys
+
+if len(sys.argv) < 3 or sys.argv[1] != "remove":
+    sys.exit(2)
+name = sys.argv[2]
+with open("package.json", encoding="utf-8") as source:
+    manifest = json.load(source)
+for section in ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies"):
+    if isinstance(manifest.get(section), dict):
+        manifest[section].pop(name, None)
+with open("package.json", "w", encoding="utf-8") as target:
+    json.dump(manifest, target)
+shutil.rmtree(os.path.join({root_literal}, "profile", "node_modules", name), ignore_errors=True)
+print("removed")
+"#,
+            ),
+        )
+        .expect("fake pnpm");
+        let mut permissions = fs::metadata(&script)
+            .expect("fake pnpm metadata")
+            .permissions();
+        permissions.set_mode(0o755);
+        fs::set_permissions(&script, permissions).expect("fake pnpm executable");
+        script
+    }
+
+    fn recording_hmr(restart: bool) -> Arc<RecordingHmr> {
+        Arc::new(RecordingHmr {
+            calls: Mutex::new(Vec::new()),
+            restart,
+        })
+    }
+
     fn plugin_info() -> PluginInfo {
         PluginInfo {
             entry_id: "row".into(),
@@ -2659,6 +2851,206 @@ mod tests {
         assert_eq!(
             hmr.calls.lock().expect("hmr calls").as_slice(),
             &[vec!["bundle-row".to_owned()]]
+        );
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn removing_a_selected_uninstalled_bundle_only_deselects_it() {
+        let (root, mut config) = fixture();
+        write_bundle(&root, "extra");
+        select_bundle(&root, "extra", false);
+        config.hmr = true;
+        let hmr = recording_hmr(false);
+        let manager = PluginManager::new(config).with_hmr(hmr.clone());
+
+        let result = manager
+            .remove_bundle("extra")
+            .await
+            .expect("remove selected missing bundle");
+
+        assert_eq!(result.application, ChangeApplication::Applied);
+        assert!(result.changed);
+        assert!(result.package_result.is_none());
+        assert_eq!(hmr.calls.lock().expect("hmr calls").len(), 1);
+        let manifest: Value = serde_json::from_str(
+            &fs::read_to_string(root.path().join("profile").join("package.json"))
+                .expect("profile manifest text"),
+        )
+        .expect("profile manifest json");
+        assert_eq!(manifest["dsh"]["profile"]["bundles"], Value::Array(vec![]));
+        assert!(root.path().join("node_modules").join("extra").exists());
+    }
+
+    #[cfg(unix)]
+    #[dsh_prelude::tokio::test]
+    async fn installed_removal_deletes_payload_and_reconciles_successor_generation() {
+        let (root, mut config) = fixture();
+        write_bundle(&root, "extra");
+        write_profile_payload(&root, "extra");
+        select_bundle(&root, "extra", true);
+        config.hmr = true;
+        config.pnpm_command = write_remove_pnpm(&root).display().to_string();
+        let hmr = recording_hmr(false);
+        let manager = PluginManager::new(config).with_hmr(hmr.clone());
+
+        let result = manager
+            .remove_bundle("extra")
+            .await
+            .expect("remove installed bundle");
+
+        assert_eq!(result.application, ChangeApplication::Applied);
+        assert!(result.changed);
+        assert_eq!(
+            result
+                .package_result
+                .as_ref()
+                .map(|package| package.exit_code),
+            Some(0)
+        );
+        assert!(
+            !root
+                .path()
+                .join("profile")
+                .join("node_modules")
+                .join("extra")
+                .exists()
+        );
+        assert!(
+            !root
+                .path()
+                .join("profile")
+                .join("package.json.lock")
+                .exists()
+        );
+        assert!(
+            !root
+                .path()
+                .join("profile")
+                .join(".plugin-manager")
+                .join("run.json")
+                .exists()
+        );
+        let manifest: Value = serde_json::from_str(
+            &fs::read_to_string(root.path().join("profile").join("package.json"))
+                .expect("profile manifest text"),
+        )
+        .expect("profile manifest json");
+        assert_eq!(manifest["dsh"]["profile"]["bundles"], Value::Array(vec![]));
+        assert!(manifest["dependencies"].get("extra").is_none());
+        assert_eq!(hmr.calls.lock().expect("hmr calls").len(), 2);
+
+        let repeated = manager
+            .remove_bundle("extra")
+            .await
+            .expect("repeat removal result");
+        assert_eq!(repeated.application, ChangeApplication::Failed);
+        assert_eq!(
+            repeated.error.as_ref().map(|error| error.code),
+            Some(ManagementErrorCode::NotRemovable)
+        );
+        assert!(!repeated.changed);
+        assert_eq!(hmr.calls.lock().expect("hmr calls").len(), 2);
+    }
+
+    #[cfg(unix)]
+    #[dsh_prelude::tokio::test]
+    async fn retained_contribution_blocks_payload_removal_without_repeating_state_cleanup() {
+        let (root, mut config) = fixture();
+        write_bundle(&root, "extra");
+        write_profile_payload(&root, "extra");
+        select_bundle(&root, "extra", true);
+        config.hmr = true;
+        config.pnpm_command = write_remove_pnpm(&root).display().to_string();
+        let mut live = plugin_info();
+        live.entry_id = "include:bundle-row".into();
+        live.module_name = "bundle-module".into();
+        let inventory = Arc::new(DynamicInventory(Mutex::new(vec![live])));
+        let hmr = recording_hmr(false);
+        let manager = PluginManager::new(config)
+            .with_inventory_facade(inventory)
+            .with_hmr(hmr.clone());
+
+        let first = manager
+            .remove_bundle("extra")
+            .await
+            .expect("first retained removal result");
+        assert_eq!(first.application, ChangeApplication::Failed);
+        assert_eq!(
+            first.error.as_ref().map(|error| error.code),
+            Some(ManagementErrorCode::BundleInUse)
+        );
+        assert!(first.changed);
+        assert_eq!(hmr.calls.lock().expect("hmr calls").len(), 1);
+        assert!(
+            root.path()
+                .join("profile")
+                .join("node_modules")
+                .join("extra")
+                .exists()
+        );
+
+        let second = manager
+            .remove_bundle("extra")
+            .await
+            .expect("second retained removal result");
+        assert_eq!(second.application, ChangeApplication::Failed);
+        assert_eq!(
+            second.error.as_ref().map(|error| error.code),
+            Some(ManagementErrorCode::BundleInUse)
+        );
+        assert!(!second.changed);
+        assert_eq!(hmr.calls.lock().expect("hmr calls").len(), 1);
+        let manifest: Value = serde_json::from_str(
+            &fs::read_to_string(root.path().join("profile").join("package.json"))
+                .expect("profile manifest text"),
+        )
+        .expect("profile manifest json");
+        assert!(manifest["dependencies"].get("extra").is_some());
+        assert!(
+            root.path()
+                .join("profile")
+                .join("node_modules")
+                .join("extra")
+                .exists()
+        );
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn startup_profile_refuses_payload_removal_while_started_bundle_needs_it() {
+        let (root, mut config) = fixture();
+        write_bundle(&root, "extra");
+        write_profile_payload(&root, "extra");
+        select_bundle(&root, "extra", true);
+        config.started_bundles = vec!["extra".into()];
+        let manager = PluginManager::new(config);
+
+        let result = manager
+            .remove_bundle("extra")
+            .await
+            .expect("startup removal refusal");
+
+        assert_eq!(result.application, ChangeApplication::Failed);
+        assert_eq!(
+            result.error.as_ref().map(|error| error.code),
+            Some(ManagementErrorCode::StopProfile)
+        );
+        assert!(!result.changed);
+        let manifest: Value = serde_json::from_str(
+            &fs::read_to_string(root.path().join("profile").join("package.json"))
+                .expect("profile manifest text"),
+        )
+        .expect("profile manifest json");
+        assert_eq!(
+            manifest["dsh"]["profile"]["bundles"],
+            Value::Array(vec![Value::String("extra".into())])
+        );
+        assert!(manifest["dependencies"].get("extra").is_some());
+        assert!(
+            root.path()
+                .join("profile")
+                .join("node_modules")
+                .join("extra")
+                .exists()
         );
     }
 }
