@@ -13,6 +13,7 @@ use image::{
     codecs::{gif::GifDecoder, webp::WebPDecoder},
 };
 use smallvec::SmallVec;
+use crate::Instant;
 use std::{
     fs,
     io::{self, Cursor},
@@ -20,7 +21,7 @@ use std::{
     path::{Path, PathBuf},
     str::FromStr,
     sync::Arc,
-    time::{Duration, Instant},
+    time::Duration,
 };
 use thiserror::Error;
 use util::ResultExt;

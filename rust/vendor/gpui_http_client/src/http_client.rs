@@ -1,5 +1,6 @@
 mod async_body;
 pub mod github;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod github_download;
 
 pub use anyhow::{Result, anyhow};

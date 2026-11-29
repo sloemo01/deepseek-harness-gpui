@@ -91,7 +91,23 @@ pub use refineable::*;
 pub use scene::*;
 pub use shared_string::*;
 pub use shared_uri::*;
+#[cfg(not(target_arch = "wasm32"))]
 pub use smol::Timer;
+#[cfg(target_arch = "wasm32")]
+pub use platform::web::Timer;
+/// Browser embedding API for the wasm32 web backend.
+#[cfg(target_arch = "wasm32")]
+pub mod web {
+    pub use crate::platform::web::{
+        RendererStats, Timer, WebLaunchOptions, last_renderer_stats, set_launch_options,
+    };
+}
+/// Monotonic clock type used throughout gpui: `std::time::Instant` natively,
+/// `web_time::Instant` on wasm32, where `std::time::Instant::now` panics.
+#[cfg(not(target_arch = "wasm32"))]
+pub use std::time::Instant;
+#[cfg(target_arch = "wasm32")]
+pub use web_time::Instant;
 pub use style::*;
 pub use styled::*;
 pub use subscription::*;

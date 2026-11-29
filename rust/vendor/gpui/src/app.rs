@@ -1,3 +1,4 @@
+use crate::Instant;
 use std::{
     any::{TypeId, type_name},
     cell::{BorrowMutError, Ref, RefCell, RefMut},
@@ -7,7 +8,7 @@ use std::{
     path::{Path, PathBuf},
     rc::{Rc, Weak},
     sync::{Arc, atomic::Ordering::SeqCst},
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use anyhow::{Context as _, Result, anyhow};
@@ -177,6 +178,11 @@ impl Application {
     {
         let this = self.0.clone();
         let platform = self.0.borrow().platform.clone();
+        // The browser event loop cannot block, so the web `Platform::run`
+        // returns after launching. The page owns the application for its
+        // whole lifetime; nothing else holds a strong `AppCell` reference.
+        #[cfg(target_arch = "wasm32")]
+        std::mem::forget(self.0.clone());
         platform.run(Box::new(move || {
             let cx = &mut *this.borrow_mut();
             on_finish_launching(cx);

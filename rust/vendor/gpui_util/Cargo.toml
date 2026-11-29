@@ -43,13 +43,6 @@ version = "1.0.86"
 [dependencies.async-fs]
 version = "2.1"
 
-[dependencies.async_zip]
-version = "0.0.17"
-features = [
-    "deflate",
-    "deflate64",
-]
-
 [dependencies.collections]
 version = "0.2.2"
 package = "gpui_collections"
@@ -123,9 +116,6 @@ features = [
 [dependencies.shlex]
 version = "1.3.0"
 
-[dependencies.smol]
-version = "2.0"
-
 [dependencies.take-until]
 version = "0.2.0"
 
@@ -143,8 +133,18 @@ package = "gpui_util_macros"
 [dependencies.walkdir]
 version = "2.5"
 
-[dependencies.which]
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies.which]
 version = "6.0.0"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies.async_zip]
+version = "0.0.17"
+features = [
+    "deflate",
+    "deflate64",
+]
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies.smol]
+version = "2.0"
 
 [dev-dependencies.git2]
 version = "0.20.1"

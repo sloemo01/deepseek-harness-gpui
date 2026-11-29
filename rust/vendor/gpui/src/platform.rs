@@ -57,7 +57,8 @@ use std::borrow::Cow;
 use std::hash::{Hash, Hasher};
 use std::io::Cursor;
 use std::ops;
-use std::time::{Duration, Instant};
+use crate::Instant;
+use std::time::Duration;
 use std::{
     fmt::{self, Debug},
     ops::Range,
@@ -81,6 +82,10 @@ pub use semantic_version::SemanticVersion;
 pub(crate) use test::*;
 #[cfg(target_os = "windows")]
 pub(crate) use windows::*;
+#[cfg(target_arch = "wasm32")]
+pub(crate) mod web;
+#[cfg(target_arch = "wasm32")]
+pub(crate) use web::*;
 
 #[cfg(any(test, feature = "test-support"))]
 pub use test::{TestDispatcher, TestScreenCaptureSource, TestScreenCaptureStream};
@@ -88,6 +93,11 @@ pub use test::{TestDispatcher, TestScreenCaptureSource, TestScreenCaptureStream}
 /// Returns a background executor for the current platform.
 pub fn background_executor() -> BackgroundExecutor {
     current_platform(true).background_executor()
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn current_platform(_headless: bool) -> Rc<dyn Platform> {
+    Rc::new(WebPlatform::new())
 }
 
 #[cfg(target_os = "macos")]

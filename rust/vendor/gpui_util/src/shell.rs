@@ -43,6 +43,9 @@ pub fn get_default_system_shell_preferring_bash() -> String {
 pub fn get_windows_git_bash() -> Option<String> {
     static GIT_BASH: LazyLock<Option<String>> = LazyLock::new(|| {
         // /path/to/git/cmd/git.exe/../../bin/bash.exe
+        #[cfg(target_arch = "wasm32")]
+        let git: std::path::PathBuf = None?;
+        #[cfg(not(target_arch = "wasm32"))]
         let git = which::which("git").ok()?;
         let git_bash = git.parent()?.parent()?.join("bin").join("bash.exe");
         if git_bash.is_file() {
