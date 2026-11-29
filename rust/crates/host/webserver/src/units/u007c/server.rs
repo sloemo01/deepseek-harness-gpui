@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use dsh_prelude::serde::{Deserialize, Serialize};
-use tokio::sync::mpsc;
+use tokio::sync::{Notify, mpsc};
 use tokio_util::sync::CancellationToken;
 
 use super::injections::{IndexInjection, render_index_injections};
@@ -227,10 +227,20 @@ pub enum WebUpgradeSocketCommand {
 /// it must never grow an unbounded process-local queue.
 pub const WEB_UPGRADE_SOCKET_BUFFER_CHUNKS: usize = 64;
 
+/// Transport control state shared with the IO driver. This deliberately does
+/// not own either byte queue: when every protocol facade is dropped the queues
+/// must close instead of being kept alive by transport error bookkeeping.
+struct UpgradeSocketShared {
+    transport_error: Mutex<Option<String>>,
+    destroyed: AtomicBool,
+    read_paused: AtomicBool,
+    resume_read: Notify,
+}
+
 struct UpgradeSocketState {
     outbound: mpsc::Sender<WebUpgradeSocketCommand>,
     inbound: tokio::sync::Mutex<mpsc::Receiver<Vec<u8>>>,
-    destroyed: AtomicBool,
+    shared: Arc<UpgradeSocketShared>,
 }
 
 /// Transport endpoint owned by the socket integration. Dropping it closes the
@@ -241,6 +251,30 @@ pub struct WebUpgradeSocketIo {
     pub inbound: mpsc::Sender<Vec<u8>>,
     /// Protocol-to-transport command channel.
     pub outbound: mpsc::Receiver<WebUpgradeSocketCommand>,
+    /// Terminal transport-failure control owned by the IO driver.
+    pub control: WebUpgradeSocketTransportControl,
+}
+
+/// Transport-owner handle used to publish a terminal socket error out of band.
+/// The error is retained once per connection (one bounded diagnostic string);
+/// publishing also resumes a paused protocol reader so close cannot deadlock
+/// behind flow control.
+#[derive(Clone)]
+pub struct WebUpgradeSocketTransportControl {
+    shared: Arc<UpgradeSocketShared>,
+}
+
+impl WebUpgradeSocketTransportControl {
+    pub fn fail(&self, error: String) {
+        *self
+            .shared
+            .transport_error
+            .lock()
+            .expect("web upgrade transport error poisoned") = Some(error);
+        self.shared.destroyed.store(true, Ordering::SeqCst);
+        self.shared.read_paused.store(false, Ordering::SeqCst);
+        self.shared.resume_read.notify_waiters();
+    }
 }
 
 /// Protocol-owner facade of one upgraded byte stream.
@@ -272,10 +306,65 @@ impl WebUpgradeSocket {
         &self.id
     }
 
-    /// Read the next transport chunk, or `None` after transport close.
-    pub async fn read(&self) -> Option<Vec<u8>> {
+    /// Read the next transport chunk, `None` after peer EOF, or a terminal
+    /// transport error. EOF deliberately does not mark the socket destroyed:
+    /// oracle Duplex half-close leaves the write direction alive.
+    pub async fn read(&self) -> Result<Option<Vec<u8>>, String> {
         let mut inbound = self.state.inbound.lock().await;
-        inbound.recv().await
+        match inbound.recv().await {
+            Some(bytes) => Ok(Some(bytes)),
+            None => {
+                let error = self
+                    .state
+                    .shared
+                    .transport_error
+                    .lock()
+                    .expect("web upgrade transport error poisoned")
+                    .clone();
+                match error {
+                    Some(error) => {
+                        self.mark_destroyed();
+                        Err(error)
+                    }
+                    None => Ok(None),
+                }
+            }
+        }
+    }
+
+    /// Stop the mirrored consumer from taking inbound transport bytes. The
+    /// bounded channel and TCP receive window absorb the peer while paused.
+    pub fn pause_read(&self) {
+        self.state.shared.read_paused.store(true, Ordering::SeqCst);
+    }
+
+    /// Allow the mirrored consumer to take inbound transport bytes again.
+    pub fn resume_read(&self) {
+        self.state.shared.read_paused.store(false, Ordering::SeqCst);
+        self.state.shared.resume_read.notify_waiters();
+    }
+
+    /// Wait until the read side is flowing. The notification is enabled before
+    /// the second paused check so a resume racing the wait cannot be lost.
+    pub async fn wait_read_resumed(&self) {
+        loop {
+            let notified = self.state.shared.resume_read.notified();
+            tokio::pin!(notified);
+            notified.as_mut().enable();
+            if !self.state.shared.read_paused.load(Ordering::SeqCst) {
+                break;
+            }
+            notified.await;
+        }
+    }
+
+    /// Terminal transport errors are out-of-band so a full or paused byte
+    /// channel cannot prevent close propagation. Ordinary EOF remains ordered
+    /// after every queued byte because the sender simply closes.
+    pub fn transport_control(&self) -> WebUpgradeSocketTransportControl {
+        WebUpgradeSocketTransportControl {
+            shared: self.state.shared.clone(),
+        }
     }
 
     /// Queue bytes toward the transport. Awaiting the send is the bounded
@@ -308,6 +397,7 @@ impl WebUpgradeSocket {
     pub async fn destroy(&self) -> Result<(), String> {
         if self
             .state
+            .shared
             .destroyed
             .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
             .is_err()
@@ -323,13 +413,13 @@ impl WebUpgradeSocket {
 
     /// Whether destroy was requested or the transport has been marked dead.
     pub fn destroyed(&self) -> bool {
-        self.state.destroyed.load(Ordering::SeqCst)
+        self.state.shared.destroyed.load(Ordering::SeqCst)
     }
 
     /// Mark the transport dead after the IO owner exits. This is idempotent
     /// and lets writers fail fast instead of queueing bytes nobody can drain.
     pub fn mark_destroyed(&self) {
-        self.state.destroyed.store(true, Ordering::SeqCst);
+        self.state.shared.destroyed.store(true, Ordering::SeqCst);
     }
 }
 
@@ -338,19 +428,24 @@ pub fn web_upgrade_socket_pair() -> (WebUpgradeSocketIo, Arc<WebUpgradeSocket>) 
     let (inbound_tx, inbound_rx) = mpsc::channel(WEB_UPGRADE_SOCKET_BUFFER_CHUNKS);
     let (outbound_tx, outbound_rx) = mpsc::channel(WEB_UPGRADE_SOCKET_BUFFER_CHUNKS);
     let id = uuid::Uuid::new_v4().to_string();
+    let shared = Arc::new(UpgradeSocketShared {
+        transport_error: Mutex::new(None),
+        destroyed: AtomicBool::new(false),
+        read_paused: AtomicBool::new(false),
+        resume_read: Notify::new(),
+    });
+    let state = Arc::new(UpgradeSocketState {
+        outbound: outbound_tx,
+        inbound: tokio::sync::Mutex::new(inbound_rx),
+        shared: shared.clone(),
+    });
     (
         WebUpgradeSocketIo {
             inbound: inbound_tx,
             outbound: outbound_rx,
+            control: WebUpgradeSocketTransportControl { shared },
         },
-        Arc::new(WebUpgradeSocket {
-            id,
-            state: Arc::new(UpgradeSocketState {
-                outbound: outbound_tx,
-                inbound: tokio::sync::Mutex::new(inbound_rx),
-                destroyed: AtomicBool::new(false),
-            }),
-        }),
+        Arc::new(WebUpgradeSocket { id, state }),
     )
 }
 
@@ -1286,5 +1381,33 @@ mod tests {
                 .body,
             b"fallback"
         );
+    }
+
+    #[tokio::test]
+    async fn upgrade_socket_pause_is_transport_backpressure_and_error_wakes_reader() {
+        let (io, socket) = web_upgrade_socket_pair();
+        io.inbound.send(b"held".to_vec()).await.unwrap();
+        socket.pause_read();
+        let paused_socket = socket.clone();
+        let mut paused_read = tokio::spawn(async move {
+            paused_socket.wait_read_resumed().await;
+            paused_socket.read().await
+        });
+        assert!(
+            tokio::time::timeout(std::time::Duration::from_millis(20), &mut paused_read)
+                .await
+                .is_err(),
+            "paused transport read consumed bytes without flow-control demand"
+        );
+        socket.resume_read();
+        assert_eq!(paused_read.await.unwrap().unwrap(), Some(b"held".to_vec()));
+
+        let (io, socket) = web_upgrade_socket_pair();
+        let control = socket.transport_control();
+        socket.pause_read();
+        control.fail("peer reset".into());
+        drop(io.inbound);
+        socket.wait_read_resumed().await;
+        assert_eq!(socket.read().await.unwrap_err(), "peer reset");
     }
 }

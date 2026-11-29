@@ -658,13 +658,16 @@ pub struct JsWebUpgradeRequest {
 /// Native write-side owner of one upgraded byte stream.
 ///
 /// The worker calls these operations through service frames when the oracle
-/// handler writes, ends, or destroys its Duplex. Implementations are the live
-/// transport facade; all queueing bounds are owned there, not in the bridge.
+/// handler writes, ends, destroys, pauses, or resumes its Duplex.
+/// Implementations are the live transport facade; all queueing bounds are
+/// owned there, not in the bridge.
 #[async_trait]
 pub trait JsWebUpgradeSocketSink: Send + Sync {
     async fn write(&self, bytes: Vec<u8>) -> Result<(), String>;
     async fn end(&self) -> Result<(), String>;
     async fn destroy(&self) -> Result<(), String>;
+    async fn pause(&self) -> Result<(), String>;
+    async fn resume(&self) -> Result<(), String>;
 }
 
 /// Native mirror sink for captured JS web route registrations.
@@ -895,16 +898,17 @@ pub trait JsBridge: Send + Sync {
     }
 
     /// Push one transport-originated socket event into the worker. `event` is
-    /// `data` or `close`; data is base64 when present. Backends without a live
-    /// worker treat this as a no-op because socket close racing worker shutdown
-    /// must never resurrect the process.
+    /// `data` (base64 payload), `end` (peer EOF half-close), or `error`
+    /// (terminal diagnostic payload). Backends without a live worker treat
+    /// this as a no-op because socket close racing worker shutdown must never
+    /// resurrect the process.
     async fn push_web_upgrade_socket_event(
         &self,
         socket_id: &str,
         event: &str,
-        data_base64: Option<String>,
+        payload: Option<String>,
     ) -> Result<(), JsBridgeError> {
-        let _ = (socket_id, event, data_base64);
+        let _ = (socket_id, event, payload);
         Ok(())
     }
 

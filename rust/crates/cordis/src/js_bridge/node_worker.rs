@@ -661,14 +661,15 @@ impl JsBridge for NodeJsBridge {
         &self,
         socket_id: &str,
         event: &str,
-        data_base64: Option<String>,
+        payload: Option<String>,
     ) -> Result<(), JsBridgeError> {
         self.push_event(
             "webUpgradeSocket",
             json!({
                 "socketId": socket_id,
                 "event": event,
-                "dataBase64": data_base64,
+                "dataBase64": if event == "data" { payload.clone() } else { None },
+                "errorMessage": if event == "error" { payload } else { None },
             }),
         )
         .await;
@@ -1229,9 +1230,17 @@ async fn answer_service_call(
             }
             (Some(socket), "end") => socket.end().await,
             (Some(socket), "destroy") => socket.destroy().await,
+            (Some(socket), "pause") => socket.pause().await,
+            (Some(socket), "resume") => socket.resume().await,
             (None, _) => Err("web upgrade socket transport is closed".to_owned()),
             (Some(_), other) => Err(format!("unknown web upgrade socket operation {other}")),
         };
+        if operation == "destroy" && outcome.is_ok() {
+            upgrade_sockets
+                .lock()
+                .expect("js upgrade sockets poisoned")
+                .remove(socket_id);
+        }
         let response = match outcome {
             Ok(()) => json!({"serviceCall": call_id, "ok": true, "result": Value::Null}),
             Err(message) => {
@@ -1447,7 +1456,7 @@ fn map_import_error(specifier: &str, error: Option<WorkerError>) -> JsBridgeErro
 ///   the oracle callback closures stay live in this process.
 const WORKER_SCRIPT: &str = r#"
 import { createInterface } from 'node:readline';
-import { EventEmitter } from 'node:events';
+import { Duplex } from 'node:stream';
 import { createRequire, isBuiltin } from 'node:module';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import os from 'node:os';
@@ -4918,216 +4927,170 @@ async function handleInvokeWebIndexTap(params) {
 }
 
 const webUpgradeSockets = new Map();
-const UPGRADE_SOCKET_WRITE_HIGH_WATER_BYTES = 1024 * 1024;
+const UPGRADE_SOCKET_HIGH_WATER_BYTES = 16 * 1024;
 
 function deliverUpgradeSocketEvent(args) {
   const socketId = typeof args?.socketId === 'string' ? args.socketId : undefined;
-  const socket = socketId === undefined ? undefined : webUpgradeSockets.get(socketId);
-  if (!socket) return;
+  if (socketId === undefined) return;
+  // Data can race the invocation frame when a peer writes immediately after
+  // upgrade. Create the endpoint lazily so those bytes enter the same bounded
+  // Readable queue instead of being dropped; the invocation reuses it and
+  // installs its handshake projection before the handler can write.
+  const socket = webUpgradeSockets.get(socketId) ?? makeBridgeUpgradeSocket(socketId);
   if (args?.event === 'data' && typeof args?.dataBase64 === 'string') {
     socket.__receiveData(Buffer.from(args.dataBase64, 'base64'));
-  } else if (args?.event === 'close') {
-    socket.__transportClose();
+  } else if (args?.event === 'end') {
+    socket.__transportEnd();
+  } else if (args?.event === 'error') {
+    socket.__transportError(new Error(typeof args?.errorMessage === 'string' ? args.errorMessage : 'web upgrade transport failed'));
   }
 }
 
 function makeBridgeUpgradeSocket(socketId, options = {}) {
-  // Duplex projection of the native upgraded transport. Byte operations cross
-  // the bridge in order through a bounded promise queue. The high-water mark
-  // is memory policy, not a protocol constant: writers receive false and a
-  // later drain event rather than letting one peer grow worker memory without
-  // bound. Actual transport queues are bounded independently on the native side.
-  const emitter = new EventEmitter();
-  const pendingReads = [];
-  let writeChain = Promise.resolve();
-  let queuedWriteBytes = 0;
-  let writeEnded = false;
-  let closeEmitted = false;
+  const existing = webUpgradeSockets.get(socketId);
+  if (existing !== undefined) {
+    existing.__setSwallowHttpResponseHead(options.swallowHttpResponseHead === true);
+    return existing;
+  }
+
+  // Real node:stream.Duplex projection of the native upgraded transport. Using
+  // Node's stream machine is the oracle-faithful implementation: pipe/unpipe,
+  // cork/uncork, write ordering, unshift, pause/resume, read(), finish/end,
+  // error, and close semantics come from the same implementation the oracle
+  // handler program was written against. Only the byte transport crosses the
+  // bridge. Both Node queues use the normal 16 KiB stream high-water mark;
+  // native channels are independently bounded, and pause/resume operations
+  // propagate read backpressure instead of growing worker memory without limit.
   let swallowingHandshake = options.swallowHttpResponseHead === true;
   let handshakeBuffer = [];
+  let userPaused = false;
+  let transportPauseRequested = false;
+  let socket;
 
-  const flushReads = () => {
-    while (pendingReads.length > 0 && emitter.listenerCount('data') > 0) {
-      emitter.emit('data', pendingReads.shift());
-    }
+  const requestPause = () => {
+    if (transportPauseRequested || socket.destroyed) return;
+    transportPauseRequested = true;
+    void hostServiceCall('webUpgradeSocket/pause', { socketId }).catch(() => undefined);
   };
-  const emitClose = (hadError) => {
-    if (closeEmitted) return;
-    closeEmitted = true;
-    socket.destroyed = true;
-    socket.readable = false;
-    socket.writable = false;
-    webUpgradeSockets.delete(socketId);
-    queueMicrotask(() => emitter.emit('close', hadError === true));
+  const requestResume = () => {
+    if (!transportPauseRequested || userPaused || socket.destroyed) return;
+    transportPauseRequested = false;
+    void hostServiceCall('webUpgradeSocket/resume', { socketId }).catch(() => undefined);
   };
-  const listenerBindings = new Map();
-  const bindSocketListener = (listener) => {
-    if (typeof listener !== 'function') return listener;
-    if (!listenerBindings.has(listener)) listenerBindings.set(listener, listener.bind(socket));
-    return listenerBindings.get(listener);
-  };
-  const afterWrite = (chunk, callback, error) => {
-    queuedWriteBytes = Math.max(0, queuedWriteBytes - chunk.length);
-    socket._writableState.length = queuedWriteBytes;
-    socket.bytesWritten += chunk.length;
-    if (callback) callback(error ?? null);
-    if (queuedWriteBytes < UPGRADE_SOCKET_WRITE_HIGH_WATER_BYTES) emitter.emit('drain');
-  };
-  const enqueueWrite = (chunk, callback) => {
-    if (writeEnded || socket.destroyed) {
-      const error = new Error('web upgrade socket is destroyed');
-      if (callback) queueMicrotask(() => callback(error));
-      else queueMicrotask(() => emitter.emit('error', error));
-      return false;
-    }
-    queuedWriteBytes += chunk.length;
-    socket._writableState.length = queuedWriteBytes;
-    writeChain = writeChain.then(async () => {
-      try {
-        if (process.env.DSH_DEBUG_WEB_UPGRADE === '1') writeErr(`upgrade socket ${socketId} outbound ${chunk.length} ${chunk.subarray(0, 16).toString('hex')}`);
-        await hostServiceCall('webUpgradeSocket/write', {
-          socketId,
-          dataBase64: chunk.toString('base64'),
-        });
-        afterWrite(chunk, callback);
-      } catch (error) {
-        afterWrite(chunk, callback, error instanceof Error ? error : new Error(String(error)));
-        emitClose(true);
-      }
-    });
-    // Keep the chain observed even when every caller omits callbacks.
-    writeChain = writeChain.catch(() => undefined);
-    return queuedWriteBytes < UPGRADE_SOCKET_WRITE_HIGH_WATER_BYTES;
-  };
-  const enqueueEnd = (callback) => {
-    if (writeEnded) {
-      if (callback) queueMicrotask(callback);
-      return;
-    }
-    writeEnded = true;
-    writeChain = writeChain.then(async () => {
-      try {
-        await hostServiceCall('webUpgradeSocket/end', { socketId });
-      } catch {
-        // The close path is authoritative; end racing transport close is benign.
-      }
-      socket.writable = false;
-      emitter.emit('finish');
-      if (callback) callback();
-    });
-    writeChain = writeChain.catch(() => undefined);
-  };
-  const writeChunk = (chunk, callback) => {
-    let data = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
-    if (swallowingHandshake) {
-      // hyper/axum has already emitted the HTTP 101 response needed to enter
-      // the upgrade state. The oracle ws stack writes the same response into
-      // its Duplex; consume exactly that response head here and forward every
-      // byte after it, preserving raw post-upgrade protocol bytes end to end.
-      handshakeBuffer.push(data);
-      const joined = Buffer.concat(handshakeBuffer);
-      const end = joined.indexOf('\r\n\r\n');
-      if (end === -1) {
-        if (callback) queueMicrotask(callback);
-        return true;
-      }
-      data = joined.subarray(end + 4);
-      swallowingHandshake = false;
-      handshakeBuffer = [];
-      if (data.length === 0) {
-        if (callback) queueMicrotask(callback);
-        return true;
-      }
-    }
-    return enqueueWrite(Buffer.from(data), callback);
-  };
+  const asError = (error) => error instanceof Error ? error : new Error(String(error));
 
-  const socket = {
-    destroyed: false,
-    readable: true,
-    writable: true,
-    bytesRead: 0,
-    bytesWritten: 0,
-    _readableState: { endEmitted: false, length: 0 },
-    _writableState: { length: 0 },
-    on(event, listener) {
-      emitter.on(event, bindSocketListener(listener));
-      if (event === 'data') flushReads();
-      return socket;
-    },
-    once(event, listener) {
-      emitter.once(event, bindSocketListener(listener));
-      if (event === 'data') flushReads();
-      return socket;
-    },
-    off(event, listener) { emitter.off(event, bindSocketListener(listener)); return socket; },
-    addListener(event, listener) { return socket.on(event, listener); },
-    removeListener(event, listener) { emitter.removeListener(event, bindSocketListener(listener)); return socket; },
-    removeAllListeners(event) { emitter.removeAllListeners(event); return socket; },
-    listenerCount(event) { return emitter.listenerCount(event); },
-    emit(event, ...args) { return emitter.emit(event, ...args); },
-    write(chunk, encoding, callback) {
-      const cb = typeof encoding === 'function' ? encoding : callback;
-      return writeChunk(chunk, cb);
-    },
-    end(chunk, encoding, callback) {
-      const cb = typeof encoding === 'function' ? encoding : callback;
-      if (chunk !== undefined && typeof chunk !== 'function') writeChunk(chunk);
-      enqueueEnd(typeof chunk === 'function' ? chunk : cb);
-      return socket;
-    },
-    destroy(error) {
-      if (!socket.destroyed) {
-        socket.destroyed = true;
-        socket.readable = false;
-        socket.writable = false;
-        void hostServiceCall('webUpgradeSocket/destroy', { socketId }).catch(() => undefined);
-        if (error) queueMicrotask(() => emitter.emit('error', error));
-        emitClose(error !== undefined);
-      }
-      return socket;
-    },
-    pause() { return socket; },
-    resume() { flushReads(); return socket; },
+  socket = new Duplex({
+    allowHalfOpen: true,
+    autoDestroy: true,
+    emitClose: true,
+    readableHighWaterMark: UPGRADE_SOCKET_HIGH_WATER_BYTES,
+    writableHighWaterMark: UPGRADE_SOCKET_HIGH_WATER_BYTES,
     read() {
-      const chunk = pendingReads.shift() ?? null;
-      socket._readableState.length = pendingReads.reduce((total, part) => total + part.length, 0);
-      return chunk;
+      if (!userPaused) requestResume();
     },
-    unshift(chunk) {
-      if (chunk !== undefined && chunk !== null && chunk.length !== 0) pendingReads.unshift(Buffer.from(chunk));
-      socket._readableState.length = pendingReads.reduce((total, part) => total + part.length, 0);
-      return true;
+    write(chunk, encoding, callback) {
+      let data = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding);
+      if (swallowingHandshake) {
+        // hyper/axum has already emitted the HTTP 101 response needed to enter
+        // the upgrade state. The oracle ws stack writes the same response into
+        // its Duplex; consume exactly that response head here and forward every
+        // byte after it, preserving raw post-upgrade protocol bytes end to end.
+        handshakeBuffer.push(data);
+        const joined = Buffer.concat(handshakeBuffer);
+        const end = joined.indexOf('\r\n\r\n');
+        if (end === -1) {
+          callback();
+          return;
+        }
+        data = joined.subarray(end + 4);
+        swallowingHandshake = false;
+        handshakeBuffer = [];
+        if (data.length === 0) {
+          callback();
+          return;
+        }
+      }
+      if (process.env.DSH_DEBUG_WEB_UPGRADE === '1') writeErr(`upgrade socket ${socketId} outbound ${data.length} ${data.subarray(0, 16).toString('hex')}`);
+      hostServiceCall('webUpgradeSocket/write', {
+        socketId,
+        dataBase64: data.toString('base64'),
+      }).then(() => {
+        socket.bytesWritten += data.length;
+        callback();
+      }, (error) => {
+        callback(asError(error));
+      });
     },
-    pipe() { throw new Error('web upgrade socket pipe() is not supported by the compatibility bridge tunnel'); },
-    unpipe() { return socket; },
-    push() { throw new Error('web upgrade socket push() is not supported by the compatibility bridge tunnel'); },
-    cork() {},
-    uncork() {},
-    setTimeout() { return socket; },
-    setNoDelay() { return socket; },
-    setKeepAlive() { return socket; },
-    ref() { return socket; },
-    unref() { return socket; },
-    __receiveData(chunk) {
-      socket.bytesRead += chunk.length;
-      if (process.env.DSH_DEBUG_WEB_UPGRADE === '1') writeErr(`upgrade socket ${socketId} inbound ${chunk.length} ${chunk.subarray(0, 16).toString('hex')}`);
-      if (emitter.listenerCount('data') === 0) {
-        pendingReads.push(chunk);
-        socket._readableState.length = pendingReads.reduce((total, part) => total + part.length, 0);
-      } else emitter.emit('data', chunk);
+    final(callback) {
+      hostServiceCall('webUpgradeSocket/end', { socketId }).then(() => {
+        callback();
+      }, (error) => {
+        callback(asError(error));
+      });
     },
-    __transportClose() {
-      socket.readable = false;
-      socket._readableState.endEmitted = true;
-      emitter.emit('end');
-      emitClose(false);
+    destroy(error, callback) {
+      void hostServiceCall('webUpgradeSocket/destroy', { socketId })
+        .catch(() => undefined)
+        .finally(() => callback(error));
     },
+  });
+
+  socket.bytesRead = 0;
+  socket.bytesWritten = 0;
+  // net.Socket tuning/lifetime methods used by upgrade consumers. Socket IO is
+  // native-owned in this runtime, so these are chainable projections rather
+  // than transport controls; ws checks and invokes setTimeout/setNoDelay here.
+  socket.setTimeout = () => socket;
+  socket.setNoDelay = () => socket;
+  socket.setKeepAlive = () => socket;
+  socket.ref = () => socket;
+  socket.unref = () => socket;
+  const streamPause = socket.pause.bind(socket);
+  const streamResume = socket.resume.bind(socket);
+  socket.pause = () => {
+    userPaused = true;
+    requestPause();
+    streamPause();
+    return socket;
   };
-  webUpgradeSockets.set(socketId, socket);
+  socket.resume = () => {
+    userPaused = false;
+    streamResume();
+    requestResume();
+    return socket;
+  };
+  socket.__setSwallowHttpResponseHead = (value) => {
+    swallowingHandshake = value === true;
+    handshakeBuffer = [];
+  };
+  socket.__receiveData = (chunk) => {
+    if (socket.destroyed || socket.readableEnded) return;
+    socket.bytesRead += chunk.length;
+    if (process.env.DSH_DEBUG_WEB_UPGRADE === '1') writeErr(`upgrade socket ${socketId} inbound ${chunk.length} ${chunk.subarray(0, 16).toString('hex')}`);
+    try {
+      if (!socket.push(chunk)) requestPause();
+    } catch (error) {
+      socket.destroy(asError(error));
+    }
+  };
+  socket.__transportEnd = () => {
+    if (socket.destroyed || socket.readableEnded) return;
+    try {
+      socket.push(null);
+    } catch (error) {
+      socket.destroy(asError(error));
+    }
+  };
+  socket.__transportError = (error) => {
+    if (!socket.destroyed) socket.destroy(error);
+  };
   socket.__disposeBridgeSocket = () => {
     webUpgradeSockets.delete(socketId);
   };
+  socket.once('close', () => {
+    webUpgradeSockets.delete(socketId);
+  });
+  webUpgradeSockets.set(socketId, socket);
   return socket;
 }
 
