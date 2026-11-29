@@ -1781,4 +1781,50 @@ mod tests {
             "unexpected cancellation terminal: {cancelled_terminal:?}"
         );
     }
+
+    #[tokio::test]
+    #[ignore = "live NVIDIA NIM production-runtime validation; requires NVIDIA_NIM_API_KEY"]
+    async fn live_nvidia_production_runtime_requests_and_preserves_exact_usage() {
+        let Ok(key) = std::env::var("NVIDIA_NIM_API_KEY") else {
+            eprintln!("NVIDIA_NIM_API_KEY unavailable; live production validation skipped");
+            return;
+        };
+        let environment =
+            dsh_util_launch_environment::units::u078a::create_launch_environment_snapshot(&[]);
+        let resolver = crate::units::u084c::auth::PiAiAuthResolver::new(
+            crate::units::u084a::auth::PiAiCredentialStore::new(None),
+            crate::units::u084a::auth::PiAiAuthContext::new(None, environment),
+        );
+        let runtime = crate::units::u084b::plugin::OpenAiCompletionsPiAiRuntime::new(resolver);
+        let mut nim = model();
+        nim.id = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning".into();
+        let options = PiAiStreamOptions {
+            api_key: Some(key),
+            max_tokens: Some(32.0),
+            ..PiAiStreamOptions::default()
+        };
+        let mut stream = PiAiRuntime::stream_simple(&runtime, nim, live_context(), options)
+            .await
+            .expect("production NIM stream construction");
+        let mut final_usage = None;
+        while let Some(chunk) = stream.next().await {
+            if let StreamChunk::Usage { usage } = chunk {
+                final_usage = Some(usage);
+            }
+        }
+        let usage = final_usage.expect("production runtime must emit provider usage");
+        assert!(usage.input_tokens > 0.0, "prompt tokens missing: {usage:?}");
+        assert!(
+            usage.output_tokens > 0.0,
+            "output tokens missing: {usage:?}"
+        );
+        let prompt = usage.input_tokens
+            + usage.cache_read_tokens.unwrap_or(0.0)
+            + usage.cache_write_tokens.unwrap_or(0.0);
+        assert_eq!(
+            usage.total_tokens,
+            Some(prompt + usage.output_tokens),
+            "usage buckets must reconstruct the oracle exact total: {usage:?}"
+        );
+    }
 }
