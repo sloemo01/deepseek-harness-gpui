@@ -178,6 +178,13 @@ pub async fn run(
             .runtime
             .get::<dsh_preset_agent_preset_registry::units::u103b::Registry>("agentPresets");
     let permission_presets = runtime.permission_presets.clone();
+    // The pi-ai plugin publishes its volatile-settings control at activation;
+    // the composition root owns forwarding the settings document's `llm-pi-ai`
+    // section into it, exactly the oracle's settings-driven volatile pipeline.
+    let pi_ai_control = runtime
+        .booted
+        .runtime
+        .get::<dsh_llm_llm::units::u085c::runtime::VolatileSettingsSink>("llmPiAiControl");
     let gateway = match install_desktop_remote(
         &mut router,
         &backend_state_root,
@@ -185,6 +192,7 @@ pub async fn run(
         default_model,
         agent_presets,
         permission_presets,
+        pi_ai_control,
     )
     .await
     {

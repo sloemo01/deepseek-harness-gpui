@@ -87,7 +87,7 @@ use dsh_host_directory_picker_native::units::u008c::{
     DirectoryPickerNativeCapability, NativeDirectoryPicker,
 };
 use dsh_llm_llm::units::u085b::types::LlmModelDiscoveryRequest;
-use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
+use dsh_llm_llm::units::u085c::runtime::{LlmRuntime, VolatileSettingsSink};
 use dsh_session_session_persistence::{
     SessionPersistence, SessionPersistenceRuntime, SessionPersistenceRuntimeError,
 };
@@ -655,10 +655,11 @@ impl SettingsFileWatch {
         file: Arc<PathBuf>,
         state: Arc<SyncMutex<Value>>,
         events: Arc<SyncMutex<Option<RemoteEventBroker>>>,
+        sink: broadcast::Sender<(String, u64)>,
         io: Arc<AsyncMutex<()>>,
     ) -> Self {
         let task = tokio::spawn(async move {
-            watch_settings_file(file, state, events, io).await;
+            watch_settings_file(file, state, events, sink, io).await;
         });
         Self { task }
     }
@@ -675,6 +676,7 @@ pub(crate) struct SettingsBackend {
     file: Arc<PathBuf>,
     pub(crate) state: Arc<SyncMutex<Value>>,
     events: Arc<SyncMutex<Option<RemoteEventBroker>>>,
+    changes: broadcast::Sender<(String, u64)>,
     io: Arc<AsyncMutex<()>>,
     _watch: Arc<SettingsFileWatch>,
 }
@@ -831,8 +833,15 @@ fn apply_external_settings_rows(
 
 fn publish_settings_changes(
     events: &Arc<SyncMutex<Option<RemoteEventBroker>>>,
+    sink: &broadcast::Sender<(String, u64)>,
     changes: Vec<(String, u64)>,
 ) {
+    // Volatile-composition subscribers are level-triggered: they re-read the
+    // current section on any wake, so a lagged or absent receiver loses
+    // nothing and the bounded channel never backpressures a write.
+    for (ns, revision) in &changes {
+        let _ = sink.send((ns.clone(), *revision));
+    }
     let Some(broker) = events
         .lock()
         .expect("settings events poisoned")
@@ -864,6 +873,7 @@ async fn watch_settings_file(
     file: Arc<PathBuf>,
     state: Arc<SyncMutex<Value>>,
     events: Arc<SyncMutex<Option<RemoteEventBroker>>>,
+    sink: broadcast::Sender<(String, u64)>,
     io: Arc<AsyncMutex<()>>,
 ) {
     let mut interval = tokio::time::interval(SETTINGS_WATCH_INTERVAL);
@@ -893,7 +903,7 @@ async fn watch_settings_file(
             }
         };
         let changes = apply_external_settings_rows(&state, incoming, &mut retired);
-        publish_settings_changes(&events, changes);
+        publish_settings_changes(&events, &sink, changes);
         last_error = None;
     }
 }
@@ -918,17 +928,23 @@ impl SettingsBackend {
         let file = Arc::new(file);
         let state = Arc::new(SyncMutex::new(rows));
         let events = Arc::new(SyncMutex::new(None));
+        // Bounded committed-change fan-out: 64 namespace revisions covers a
+        // whole-document generation several times over, and level-triggered
+        // subscribers re-read current state after a lag rather than losing it.
+        let (changes, _) = broadcast::channel(64);
         let io = Arc::new(AsyncMutex::new(()));
         let watch = Arc::new(SettingsFileWatch::spawn(
             file.clone(),
             state.clone(),
             events.clone(),
+            changes.clone(),
             io.clone(),
         ));
         let backend = Self {
             file,
             state,
             events,
+            changes,
             io,
             _watch: watch,
         };
@@ -1029,7 +1045,11 @@ impl SettingsBackend {
                 row.get("revision").and_then(Value::as_u64).unwrap_or(0),
             )
         };
-        publish_settings_changes(&self.events, vec![(namespace.clone(), revision)]);
+        publish_settings_changes(
+            &self.events,
+            &self.changes,
+            vec![(namespace.clone(), revision)],
+        );
         Ok(Self::namespace_row(&namespace, &value, revision))
     }
 
@@ -1885,8 +1905,21 @@ pub struct BrowserBackend {
     credentials: CredentialsBackend,
     home: String,
     cwd: String,
+    volatile_bridges: SyncMutex<Vec<VolatileSettingsBridgeGuard>>,
     _builtin_tool_registrations: Vec<ToolRegistration>,
     _legacy_runtime: Option<LegacyToolingRuntime>,
+}
+
+/// RAII owner of one volatile settings bridge task. Aborts the task on drop,
+/// so a disposed backend never leaves a subscriber running.
+pub struct VolatileSettingsBridgeGuard {
+    task: tokio::task::JoinHandle<()>,
+}
+
+impl Drop for VolatileSettingsBridgeGuard {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
 }
 
 fn truncate_code_points(text: &str, limit: usize) -> String {
@@ -2156,6 +2189,7 @@ impl BrowserBackend {
             credentials,
             home,
             cwd,
+            volatile_bridges: SyncMutex::new(Vec::new()),
             _builtin_tool_registrations: vec![bash_registration],
             _legacy_runtime: legacy_runtime,
         });
@@ -2175,6 +2209,53 @@ impl BrowserBackend {
     /// Forward committed settings revisions through the Host's Remote event owner.
     pub fn install_settings_event_broker(&self, broker: RemoteEventBroker) {
         self.settings.set_event_broker(broker);
+    }
+
+    /// Bridge one settings namespace's committed generations into a
+    /// configurable provider plugin's volatile control sink. The oracle drives
+    /// these updates through the loader's volatile-config plane; the native
+    /// composition forwards them here, level-triggered so a lagging subscriber
+    /// re-reads the current section rather than losing a generation. The
+    /// initial generation applies immediately, matching the oracle whose
+    /// settings values are resolved before the plugin first serves.
+    pub fn install_volatile_settings_bridge(
+        &self,
+        namespace: &str,
+        sink: Arc<VolatileSettingsSink>,
+    ) {
+        let ns = namespace.to_owned();
+        let state = self.settings.state.clone();
+        let mut receiver = self.settings.changes.subscribe();
+        let read_section = move || {
+            let rows = state.lock().expect("settings state poisoned");
+            rows.get(ns.as_str())
+                .and_then(|row| row.get("value"))
+                .cloned()
+        };
+        let task = tokio::spawn(async move {
+            let mut pushed: Option<Option<Value>> = None;
+            let mut apply = |pushed: &mut Option<Option<Value>>| {
+                let section = read_section();
+                if pushed.as_ref() == Some(&section) {
+                    return;
+                }
+                *pushed = Some(section.clone());
+                sink.apply_section(section.as_ref());
+            };
+            apply(&mut pushed);
+            loop {
+                match receiver.recv().await {
+                    Ok((changed, _)) if changed == ns => apply(&mut pushed),
+                    Ok(_) => {}
+                    Err(broadcast::error::RecvError::Lagged(_)) => apply(&mut pushed),
+                    Err(broadcast::error::RecvError::Closed) => break,
+                }
+            }
+        });
+        self.volatile_bridges
+            .lock()
+            .expect("volatile bridges poisoned")
+            .push(VolatileSettingsBridgeGuard { task });
     }
 
     fn command_serving(&self) -> Option<Arc<SessionCommandServing>> {

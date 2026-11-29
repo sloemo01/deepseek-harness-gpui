@@ -1773,4 +1773,57 @@ mod core_chain_tests {
         );
         boot.runtime.shutdown().await;
     }
+
+    #[dsh_prelude::tokio::test]
+    async fn dormant_pi_ai_mount_enumerates_catalog_configurable_providers() {
+        // Production-posture boot: the base patch mounts llm-pi-ai with no
+        // config at all, and the oracle still enumerates every installed pi-ai
+        // catalog provider in the configurable directory so the Models page can
+        // offer them before any route exists.
+        let mut registry = Registry::default();
+        register_core_factories(&mut registry);
+        let root = tempfile::tempdir().unwrap();
+        let credentials_path = root.path().join(".credentials.yaml");
+        let boot = activate(
+            vec![
+                serde_json::json!({"id":"authorization","name":"@deepseek-ai/dsh-authorization"}),
+                serde_json::json!({"id":"credentials","name":"@deepseek-ai/dsh-credentials-local","config":{"path":credentials_path.to_string_lossy()}}),
+                serde_json::json!({"id":"llm","name":"@deepseek-ai/dsh-llm"}),
+                serde_json::json!({"id":"deepseek-auth","name":"@deepseek-ai/dsh-deepseek-auth"}),
+                serde_json::json!({"id":"llm-deepseek","name":"@deepseek-ai/dsh-llm-deepseek-api-key"}),
+                serde_json::json!({"id":"llm-deepseek-account","name":"@deepseek-ai/dsh-llm-deepseek-account"}),
+                serde_json::json!({"id":"llm-pi-ai","name":"@deepseek-ai/dsh-llm-pi-ai"}),
+            ],
+            &registry,
+            Arc::new(DisabledJsBridge::default()),
+            EvalScope::default(),
+            &[
+                "llm".into(),
+                "deepseek-auth".into(),
+                "llm-deepseek".into(),
+                "llm-deepseek-account".into(),
+                "llm-pi-ai".into(),
+            ],
+        )
+        .await
+        .expect("dormant llm provider chain boots");
+        let llm = boot
+            .runtime
+            .get::<LlmRuntime>("llm")
+            .expect("llm service mounted");
+        let configurable = llm.list_configurable_providers();
+        let ids: Vec<&str> = configurable
+            .iter()
+            .map(|provider| provider.provider.as_str())
+            .collect();
+        assert!(
+            ids.contains(&"nvidia"),
+            "dormant pi-ai mount must enumerate the nvidia catalog row: {ids:?}"
+        );
+        assert!(
+            ids.contains(&"deepseek-official"),
+            "deepseek api-key row must enumerate: {ids:?}"
+        );
+        boot.runtime.shutdown().await;
+    }
 }
