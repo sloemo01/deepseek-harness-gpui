@@ -370,7 +370,7 @@ impl WebRuntime {
      * committed registry mutation; consumers re-read `list_providers()` for the new
      * list. The returned closure unsubscribes.
      */
-    pub fn on_providers_changed(&self, listener: Arc<dyn Fn() + Send + Sync>) -> impl FnOnce() {
+    pub fn on_providers_changed(&self, listener: Arc<dyn Fn() + Send + Sync>) -> impl FnOnce() + 'static {
         let id = {
             let mut state = self.state.lock().expect("registry poisoned");
             let id = state.next_listener_id;

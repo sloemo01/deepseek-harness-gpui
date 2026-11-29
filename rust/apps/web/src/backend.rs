@@ -5027,28 +5027,6 @@ impl BrowserBackend {
         encode(value)
     }
 
-    /// `session/selectModel` through the production command plane. The
-    /// oracle endpoint is a direct command-controller delegation; availability,
-    /// exact route resolution, Agent-local installation, and background default
-    /// persistence all remain in that controller.
-    async fn session_select_model(
-        &self,
-        request: SessionSelectModelRequest,
-    ) -> Result<Value, RemoteFailure> {
-        let Some(serving) = self.command_serving() else {
-            return Err(failure(
-                "session/agent-unavailable",
-                "no production agent runtime is composed for browser model selection yet",
-            ));
-        };
-        let value = serving
-            .commands()
-            .select_model(request)
-            .await
-            .map_err(serving_failure)?;
-        encode(value)
-    }
-
     /// Oracle `session/initializeDefaultModel`: when no API-key provider is
     /// configured, persist the first advertised DeepSeek-account model as the
     /// default. The probe reads live settings and credentials on every call and
