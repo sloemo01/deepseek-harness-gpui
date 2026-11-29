@@ -11,7 +11,12 @@ use dsh_client_ui_input_trigger::units::u141b::{
 };
 use dsh_util_text_search::units::u078a::{SearchKeys, TextSearchIndex};
 
-use super::{CommandUiRegistry, CommandUiSpec, section_rows};
+use super::{
+    CommandUiRegistry, CommandUiSpec,
+    catalog::{BuiltinCommand, CommandLocale, SlashCommandIcon, builtin_face, section_labels},
+    directory::Descriptor,
+    section_rows,
+};
 
 /// The host input declaration of one effective command descriptor.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -25,12 +30,24 @@ pub struct HostInput {
 /// The effective Host command descriptor projection the decision surface reads.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct HostDescriptor {
+    /// Stable plugin-owned identity; absent for definitions without identity-based client behavior.
+    pub definition_id: Option<String>,
     /// Registered catalog name without the leading slash.
     pub name: String,
     /// Catalog description, kept for rows without a localized built-in face.
     pub description: Option<String>,
     /// Leading-input declaration; absent means a bare command.
     pub input: Option<HostInput>,
+}
+
+impl Descriptor for HostDescriptor {
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn definition_id(&self) -> Option<&str> {
+        self.definition_id.as_deref()
+    }
 }
 
 /// The localized client face of one built-in Host command row.
@@ -40,6 +57,76 @@ pub struct BuiltinFace {
     pub label: String,
     /// Localized menu row description.
     pub description: String,
+    /// Oracle menu glyph identity.
+    pub icon: SlashCommandIcon,
+}
+
+/// Identify a first-party definition after scoped shadowing. Identity comes
+/// from `definition_id`, never from the command's registered spelling.
+pub fn builtin_command_name(descriptor: &HostDescriptor) -> Option<BuiltinCommand> {
+    BuiltinCommand::ALL
+        .into_iter()
+        .find(|command| descriptor.definition_id.as_deref() == Some(command.definition_id()))
+}
+
+/// Resolve the menu spelling of a menu-picked command in one shipped locale.
+pub fn localized_claim_token(descriptor: &HostDescriptor, locale: CommandLocale) -> String {
+    builtin_command_name(descriptor).map_or_else(
+        || descriptor.name.clone(),
+        |builtin| builtin_face(builtin, locale).token.to_string(),
+    )
+}
+
+/// The shipped first-party host catalog in the oracle's Host registration
+/// order. Real sessions should prefer their effective `commands/list` catalog;
+/// this is the exact fallback/projection for composing and offline renderers.
+pub fn shipped_host_catalog() -> Vec<HostDescriptor> {
+    let input = |hint: &str, attachments: bool| {
+        Some(HostInput {
+            hint: Some(hint.to_string()),
+            attachments,
+        })
+    };
+    vec![
+        HostDescriptor {
+            definition_id: Some(BuiltinCommand::Compact.definition_id().to_string()),
+            name: "compact".to_string(),
+            description: Some("Compact older conversation history".to_string()),
+            input: None,
+        },
+        HostDescriptor {
+            definition_id: Some(BuiltinCommand::Export.definition_id().to_string()),
+            name: "export".to_string(),
+            description: Some("Download this Session log as a ZIP archive".to_string()),
+            input: None,
+        },
+        HostDescriptor {
+            definition_id: Some(BuiltinCommand::Feedback.definition_id().to_string()),
+            name: "feedback".to_string(),
+            description: Some("Record feedback about this session".to_string()),
+            input: input("<text>", false),
+        },
+        HostDescriptor {
+            definition_id: Some(BuiltinCommand::Goal.definition_id().to_string()),
+            name: "goal".to_string(),
+            description: Some("Set or view the goal for a long-running task".to_string()),
+            input: input("[<objective>|clear|edit <objective>|pause|resume]", true),
+        },
+        HostDescriptor {
+            definition_id: Some(BuiltinCommand::Permission.definition_id().to_string()),
+            name: "permission".to_string(),
+            description: Some(
+                "Switch the permission preset (sandbox mode + approval policy)".to_string(),
+            ),
+            input: input("<preset>", false),
+        },
+        HostDescriptor {
+            definition_id: Some(BuiltinCommand::Plan.definition_id().to_string()),
+            name: "plan".to_string(),
+            description: Some("Enter or leave plan mode".to_string()),
+            input: input("[off|message]", true),
+        },
+    ]
 }
 
 /// Candidate synthesis failure: a client contribution shadowed a host command.
@@ -59,7 +146,7 @@ pub fn candidates(
     session: &ClientSessionContext,
     query: &str,
     position: TriggerPosition,
-    face: &dyn Fn(&str) -> Option<BuiltinFace>,
+    face: &dyn Fn(&HostDescriptor) -> Option<BuiltinFace>,
     add_label: &str,
     commands_label: &str,
 ) -> Result<Vec<InputTriggerCandidate>, CandidateCollision> {
@@ -68,7 +155,7 @@ pub fn candidates(
     for descriptor in catalog {
         seen.insert(descriptor.name.clone());
         let mut row = InputTriggerCandidate::new(descriptor.name.clone());
-        if let Some(face) = face(&descriptor.name) {
+        if let Some(face) = face(descriptor) {
             row.label = Some(face.label);
             row.description = Some(face.description);
         } else {
@@ -103,6 +190,118 @@ pub fn candidates(
     }
     let index = TextSearchIndex::new(visible, |row: &InputTriggerCandidate| SearchKeys {
         fuzzy: vec![Some(row.name.clone()), row.label.clone()],
+        substring: Vec::new(),
+    });
+    Ok(index.search(query).into_iter().cloned().collect())
+}
+
+/// A menu row plus the render metadata the serializable input-trigger model
+/// cannot carry. Framework mounts render `icon` through their exact icon set.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CommandCandidate {
+    /// Oracle input-trigger candidate fields.
+    pub row: InputTriggerCandidate,
+    /// Oracle glyph identity for built-in rows and icon-bearing contributions.
+    pub icon: Option<SlashCommandIcon>,
+    /// First-party capability when this is a host row with a stable definition id.
+    pub builtin: Option<BuiltinCommand>,
+    /// Whether the row came from the Host catalog or a client contribution.
+    pub host: bool,
+}
+
+fn section_details(
+    rows: Vec<CommandCandidate>,
+    add_label: &str,
+    commands_label: &str,
+) -> Vec<CommandCandidate> {
+    let candidates = rows
+        .iter()
+        .map(|detail| detail.row.clone())
+        .collect::<Vec<_>>();
+    let sectioned = section_rows(&candidates, add_label, commands_label);
+    let mut remaining = rows;
+    sectioned
+        .into_iter()
+        .filter_map(|row| {
+            let index = remaining
+                .iter()
+                .position(|detail| detail.row.name == row.name)?;
+            let mut detail = remaining.remove(index);
+            detail.row = row;
+            Some(detail)
+        })
+        .collect()
+}
+
+/// Fully localized oracle menu candidates with icon metadata. This is the
+/// browser/GPUI mount-facing form of `candidates`: host rows use their
+/// definition-id face rather than their possibly shadowed spelling, available
+/// contributions follow registration order, leading-input rows are leading-only,
+/// an empty query receives Add/Commands sections in usage order, and a typed
+/// query is ranked flat by the shared text-search index over only name+label.
+pub fn candidates_detailed(
+    catalog: &[HostDescriptor],
+    registry: &CommandUiRegistry,
+    session: &ClientSessionContext,
+    query: &str,
+    position: TriggerPosition,
+    locale: CommandLocale,
+) -> Result<Vec<CommandCandidate>, CandidateCollision> {
+    let mut rows: Vec<CommandCandidate> = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for descriptor in catalog {
+        seen.insert(descriptor.name.clone());
+        let mut row = InputTriggerCandidate::new(descriptor.name.clone());
+        let builtin = builtin_command_name(descriptor);
+        let mut icon = None;
+        if let Some(builtin) = builtin {
+            let face = builtin_face(builtin, locale);
+            row.label = Some(face.label.to_string());
+            row.description = Some(face.description.to_string());
+            icon = Some(face.icon);
+        } else {
+            row.description = descriptor.description.clone();
+        }
+        if let Some(input) = &descriptor.input {
+            row.hint = input.hint.clone();
+        }
+        rows.push(CommandCandidate {
+            row,
+            icon,
+            builtin,
+            host: true,
+        });
+    }
+    for contribution in registry.contributions(session) {
+        if seen.contains(&contribution.name) {
+            return Err(CandidateCollision(format!(
+                "ui-commands: contribution /{} collides with a host command",
+                contribution.name
+            )));
+        }
+        let mut row = InputTriggerCandidate::new(contribution.name.clone());
+        row.label = contribution.label.as_ref().map(|label| label());
+        row.description = contribution
+            .description
+            .as_ref()
+            .map(|description| description());
+        rows.push(CommandCandidate {
+            row,
+            icon: contribution.icon,
+            builtin: None,
+            host: false,
+        });
+    }
+    let visible: Vec<CommandCandidate> = rows
+        .into_iter()
+        .filter(|detail| position == TriggerPosition::Leading || detail.row.hint.is_none())
+        .collect();
+    if query.is_empty() {
+        let (add, commands) = section_labels(locale);
+        return Ok(section_details(visible, add, commands));
+    }
+    let index = TextSearchIndex::new(visible, |detail: &CommandCandidate| SearchKeys {
+        fuzzy: vec![Some(detail.row.name.clone()), detail.row.label.clone()],
         substring: Vec::new(),
     });
     Ok(index.search(query).into_iter().cloned().collect())
@@ -426,10 +625,11 @@ pub fn admit_outcome(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::units::u144b::{CommandContribution, CommandDecoration};
+    use crate::units::u144b::{CommandContribution, CommandDecoration, directory::resolve_command};
 
     fn host(name: &str) -> HostDescriptor {
         HostDescriptor {
+            definition_id: None,
             name: name.into(),
             description: Some(format!("{name} description")),
             input: None,
@@ -458,12 +658,7 @@ mod tests {
 
     fn resolve_of(descriptors: Vec<HostDescriptor>) -> impl Fn(&str) -> Option<Rc<HostDescriptor>> {
         let descriptors: Vec<Rc<HostDescriptor>> = descriptors.into_iter().map(Rc::new).collect();
-        move |name| {
-            descriptors
-                .iter()
-                .find(|descriptor| descriptor.name == name)
-                .cloned()
-        }
+        move |name| resolve_command(name, &descriptors).cloned()
     }
 
     fn action_contribution(name: &str) -> CommandContribution {
@@ -471,6 +666,7 @@ mod tests {
             name: name.into(),
             label: None,
             description: None,
+            icon: None,
             available: Rc::new(|_| true),
             ui: CommandUiSpec::Action(Rc::new(|_| {})),
         }
@@ -505,9 +701,10 @@ mod tests {
             "download",
             TriggerPosition::Leading,
             &|name| {
-                (name == "export").then(|| BuiltinFace {
+                (name.name == "export").then(|| BuiltinFace {
                     label: "Download logs".into(),
                     description: "unrelated".into(),
+                    icon: SlashCommandIcon::DownloadOutline,
                 })
             },
             "Add",
@@ -755,6 +952,328 @@ mod tests {
         assert!(match_space("/review", &registry, &resolve).is_none());
         assert!(match_space("/compact", &registry, &resolve).is_none());
         assert!(match_space("/goal", &registry, &resolve).is_some());
+    }
+
+    fn icon_contribution(
+        name: &str,
+        label: &'static str,
+        description: Option<&'static str>,
+        icon: SlashCommandIcon,
+    ) -> CommandContribution {
+        CommandContribution {
+            name: name.into(),
+            label: Some(Rc::new(move || label.to_string())),
+            description: description
+                .map(|text| Rc::new(move || text.to_string()) as Rc<dyn Fn() -> String>),
+            icon: Some(icon),
+            available: Rc::new(|_| true),
+            ui: CommandUiSpec::Action(Rc::new(|_| {})),
+        }
+    }
+
+    #[test]
+    fn shipped_catalog_is_oracle_exact() {
+        let catalog = shipped_host_catalog();
+        assert_eq!(
+            catalog
+                .iter()
+                .map(|row| row.name.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "compact",
+                "export",
+                "feedback",
+                "goal",
+                "permission",
+                "plan"
+            ]
+        );
+        let goal = catalog.iter().find(|row| row.name == "goal").unwrap();
+        assert_eq!(
+            goal.definition_id.as_deref(),
+            Some("@deepseek-ai/dsh-command-goal")
+        );
+        assert_eq!(
+            goal.input.as_ref().unwrap().hint.as_deref(),
+            Some("[<objective>|clear|edit <objective>|pause|resume]")
+        );
+        assert!(goal.input.as_ref().unwrap().attachments);
+        let permission = catalog.iter().find(|row| row.name == "permission").unwrap();
+        assert_eq!(
+            permission.input.as_ref().unwrap().hint.as_deref(),
+            Some("<preset>")
+        );
+        assert!(!permission.input.as_ref().unwrap().attachments);
+        assert!(
+            catalog
+                .iter()
+                .find(|row| row.name == "compact")
+                .unwrap()
+                .input
+                .is_none()
+        );
+        assert!(
+            catalog
+                .iter()
+                .find(|row| row.name == "export")
+                .unwrap()
+                .input
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn detailed_empty_query_lists_oracle_sections_faces_and_icons() {
+        let mut catalog = shipped_host_catalog();
+        catalog.push(host("deploy"));
+        let mut registry = registry();
+        registry
+            .register(icon_contribution(
+                "model",
+                "模型",
+                Some("选择本会话使用的模型"),
+                SlashCommandIcon::DataOutline,
+            ))
+            .unwrap();
+        registry
+            .register(icon_contribution(
+                "file",
+                "File",
+                None,
+                SlashCommandIcon::PaperclipOutline,
+            ))
+            .unwrap();
+        let rows = candidates_detailed(
+            &catalog,
+            &registry,
+            &session(),
+            "",
+            TriggerPosition::Leading,
+            CommandLocale::En,
+        )
+        .unwrap();
+        assert_eq!(
+            rows.iter()
+                .map(|row| row.row.name.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "file",
+                "goal",
+                "plan",
+                "feedback",
+                "compact",
+                "permission",
+                "model",
+                "export",
+                "deploy",
+            ]
+        );
+        assert_eq!(
+            rows.iter()
+                .map(|row| row.row.section.as_deref())
+                .collect::<Vec<_>>(),
+            [
+                Some("Add"),
+                Some("Add"),
+                Some("Add"),
+                Some("Add"),
+                Some("Commands"),
+                Some("Commands"),
+                Some("Commands"),
+                Some("Commands"),
+                Some("Commands"),
+            ]
+        );
+        let goal = rows.iter().find(|row| row.row.name == "goal").unwrap();
+        assert_eq!(goal.row.label.as_deref(), Some("Goal"));
+        assert_eq!(
+            goal.row.description.as_deref(),
+            Some("Set or view the goal for a long-running task")
+        );
+        assert_eq!(goal.icon, Some(SlashCommandIcon::GoalOutline));
+        assert_eq!(goal.builtin, Some(BuiltinCommand::Goal));
+        assert_eq!(
+            goal.row.hint.as_deref(),
+            Some("[<objective>|clear|edit <objective>|pause|resume]")
+        );
+        let permission = rows
+            .iter()
+            .find(|row| row.row.name == "permission")
+            .unwrap();
+        assert_eq!(
+            permission.icon,
+            Some(SlashCommandIcon::PermissionFullAccess)
+        );
+        let model = rows.iter().find(|row| row.row.name == "model").unwrap();
+        assert_eq!(model.icon, Some(SlashCommandIcon::DataOutline));
+        let deploy = rows.iter().find(|row| row.row.name == "deploy").unwrap();
+        assert_eq!(deploy.row.label, None);
+        assert_eq!(
+            deploy.row.description.as_deref(),
+            Some("deploy description")
+        );
+        assert_eq!(deploy.icon, None);
+    }
+
+    #[test]
+    fn detailed_typed_query_is_flat_and_matches_only_name_or_label() {
+        let mut catalog = shipped_host_catalog();
+        catalog.push(host("deploy"));
+        let mut registry = registry();
+        registry
+            .register(icon_contribution(
+                "model",
+                "模型",
+                Some("选择本会话使用的模型"),
+                SlashCommandIcon::DataOutline,
+            ))
+            .unwrap();
+        let names = |query: &str| {
+            candidates_detailed(
+                &catalog,
+                &registry,
+                &session(),
+                query,
+                TriggerPosition::Leading,
+                CommandLocale::Zh,
+            )
+            .unwrap()
+            .into_iter()
+            .map(|detail| detail.row.name)
+            .collect::<Vec<_>>()
+        };
+        assert_eq!(names("模型"), ["model"]);
+        assert_eq!(names("ex"), ["export"]);
+        assert_eq!(names("pl"), ["plan", "deploy"]);
+        assert!(names("历史").is_empty(), "descriptions never match");
+        let rows = candidates_detailed(
+            &catalog,
+            &registry,
+            &session(),
+            "pl",
+            TriggerPosition::Leading,
+            CommandLocale::Zh,
+        )
+        .unwrap();
+        assert!(rows.iter().all(|detail| detail.row.section.is_none()));
+    }
+
+    #[test]
+    fn same_spelling_shadow_without_definition_id_keeps_plain_catalog_face() {
+        let shadow = HostDescriptor {
+            definition_id: None,
+            name: "goal".into(),
+            description: Some("scoped goal override".into()),
+            input: Some(HostInput {
+                hint: Some("x".into()),
+                attachments: false,
+            }),
+        };
+        let rows = candidates_detailed(
+            &[shadow],
+            &registry(),
+            &session(),
+            "",
+            TriggerPosition::Leading,
+            CommandLocale::En,
+        )
+        .unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].row.label, None);
+        assert_eq!(
+            rows[0].row.description.as_deref(),
+            Some("scoped goal override")
+        );
+        assert_eq!(rows[0].icon, None);
+        assert_eq!(rows[0].builtin, None);
+    }
+
+    #[test]
+    fn localized_claim_token_comes_from_definition_identity_not_spelling() {
+        let catalog = shipped_host_catalog();
+        let plan = catalog.iter().find(|row| row.name == "plan").unwrap();
+        assert_eq!(localized_claim_token(plan, CommandLocale::Zh), "计划");
+        assert_eq!(localized_claim_token(plan, CommandLocale::En), "plan");
+        let shadow = HostDescriptor {
+            name: "plan".into(),
+            ..HostDescriptor::default()
+        };
+        assert_eq!(localized_claim_token(&shadow, CommandLocale::Zh), "plan");
+    }
+
+    #[test]
+    fn localized_builtin_spellings_drive_space_and_enter_with_catalog_lines() {
+        let resolve = resolve_of(shipped_host_catalog());
+        let space = match_space("/计划", &registry(), &resolve).unwrap();
+        assert_eq!(space.0.name, "plan");
+        assert_eq!(space.0.token, "/计划 ");
+        assert_eq!(space.0.hint.as_deref(), Some("[off|message]"));
+        assert!(space.0.attachments);
+        assert_eq!(space.1, "/plan ");
+
+        let outcome = match_enter(
+            "/目标 ship it",
+            SubmitEnvelope::default(),
+            &registry(),
+            &session(),
+            &resolve,
+        )
+        .unwrap();
+        match outcome {
+            Some(EnterDecision::Claim { claim, line_prefix }) => {
+                assert_eq!(claim.name, "goal");
+                assert_eq!(claim.token, "/目标 ");
+                assert!(claim.attachments);
+                assert_eq!(line_prefix, "/goal ");
+            }
+            other => panic!("expected localized goal claim, got {other:?}"),
+        }
+
+        let compact = match_enter(
+            "/压缩",
+            SubmitEnvelope::default(),
+            &registry(),
+            &session(),
+            &resolve,
+        )
+        .unwrap();
+        assert_eq!(
+            compact,
+            Some(EnterDecision::DetachedExecute {
+                line: "/compact".into(),
+                token: "/压缩".into(),
+            })
+        );
+    }
+
+    #[test]
+    fn exact_scoped_shadowing_blocks_builtin_alias_resolution() {
+        let shadow = HostDescriptor {
+            definition_id: None,
+            name: "目标".into(),
+            description: Some("scoped".into()),
+            input: None,
+        };
+        let canonical = shipped_host_catalog()
+            .into_iter()
+            .find(|row| row.name == "goal")
+            .unwrap();
+        let resolve = resolve_of(vec![shadow, canonical]);
+        assert!(match_space("/目标", &registry(), &resolve).is_none());
+        assert_eq!(
+            match_enter(
+                "/目标",
+                SubmitEnvelope::default(),
+                &registry(),
+                &session(),
+                &resolve
+            )
+            .unwrap(),
+            Some(EnterDecision::DetachedExecute {
+                line: "/目标".into(),
+                token: "/目标".into(),
+            })
+        );
     }
 
     #[test]
