@@ -11,9 +11,11 @@ use std::fmt;
 use std::future::Future;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use dsh_prelude::serde::{Deserialize, Serialize};
+use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use super::injections::{IndexInjection, render_index_injections};
@@ -203,11 +205,170 @@ impl fmt::Debug for WebResourceRoute {
     }
 }
 
-/// One exact-path HTTP upgrade registration. The narrow facade is byte-stream
-/// ownership-neutral: integration adapts it to TCP/TLS/WebSocket transport.
+/// One command the upgrade protocol owner sends toward the transport.
+///
+/// `End` is the oracle Duplex half-close: no more protocol bytes are written,
+/// while transport bytes may still arrive. `Destroy` tears the transport down
+/// immediately. Commands are carried over bounded channels; a full channel
+/// applies backpressure to the protocol owner instead of buffering without
+/// limit.
+#[derive(Debug)]
+pub enum WebUpgradeSocketCommand {
+    Write(Vec<u8>),
+    End,
+    Destroy,
+}
+
+/// Number of read or write chunks one upgraded connection may queue in each
+/// direction. Socket reads are at most 16 KiB in the host integration, so the
+/// steady-state queue is bounded at roughly 1 MiB per direction per connection
+/// plus the chunks currently inside the two tasks. Memory decision: overload
+/// must slow the peer through TCP backpressure or wait in the protocol owner;
+/// it must never grow an unbounded process-local queue.
+pub const WEB_UPGRADE_SOCKET_BUFFER_CHUNKS: usize = 64;
+
+struct UpgradeSocketState {
+    outbound: mpsc::Sender<WebUpgradeSocketCommand>,
+    inbound: tokio::sync::Mutex<mpsc::Receiver<Vec<u8>>>,
+    destroyed: AtomicBool,
+}
+
+/// Transport endpoint owned by the socket integration. Dropping it closes the
+/// protocol owner's read side; dropping the command receiver closes writes.
+pub struct WebUpgradeSocketIo {
+    /// Transport-to-protocol byte channel. Sending awaits when the bounded
+    /// queue is full, which is the transport backpressure point.
+    pub inbound: mpsc::Sender<Vec<u8>>,
+    /// Protocol-to-transport command channel.
+    pub outbound: mpsc::Receiver<WebUpgradeSocketCommand>,
+}
+
+/// Protocol-owner facade of one upgraded byte stream.
+///
+/// The type is deliberately byte-stream oriented, matching the oracle's
+/// `node:stream.Duplex` contract rather than a WebSocket frame contract. The
+/// host integration owns actual socket IO; mirrored legacy handlers consume
+/// and produce exactly these bytes. `Clone` handles share command/write
+/// authority, while only one consumer can read because the receiver is mutex
+/// owned. RAII cleanup comes from dropping both halves: transport drop closes
+/// reads, and protocol facade drop eventually closes the command channel.
+pub struct WebUpgradeSocket {
+    id: String,
+    state: Arc<UpgradeSocketState>,
+}
+
+impl fmt::Debug for WebUpgradeSocket {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("WebUpgradeSocket")
+            .field("id", &self.id)
+            .field("destroyed", &self.destroyed())
+            .finish()
+    }
+}
+
+impl WebUpgradeSocket {
+    /// Stable per-connection id used by the compatibility bridge.
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    /// Read the next transport chunk, or `None` after transport close.
+    pub async fn read(&self) -> Option<Vec<u8>> {
+        let mut inbound = self.state.inbound.lock().await;
+        inbound.recv().await
+    }
+
+    /// Queue bytes toward the transport. Awaiting the send is the bounded
+    /// backpressure point; a failure means the transport half is gone.
+    pub async fn write(&self, bytes: Vec<u8>) -> Result<(), String> {
+        if self.destroyed() {
+            return Err("web upgrade socket is destroyed".to_owned());
+        }
+        self.state
+            .outbound
+            .send(WebUpgradeSocketCommand::Write(bytes))
+            .await
+            .map_err(|_| "web upgrade socket transport is closed".to_owned())
+    }
+
+    /// Half-close writes while keeping the read side alive, matching Duplex `end`.
+    pub async fn end(&self) -> Result<(), String> {
+        if self.destroyed() {
+            return Err("web upgrade socket is destroyed".to_owned());
+        }
+        self.state
+            .outbound
+            .send(WebUpgradeSocketCommand::End)
+            .await
+            .map_err(|_| "web upgrade socket transport is closed".to_owned())
+    }
+
+    /// Destroy the transport immediately. This is idempotent from the facade's
+    /// perspective; only the first command is meaningful to the transport.
+    pub async fn destroy(&self) -> Result<(), String> {
+        if self
+            .state
+            .destroyed
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+        {
+            return Ok(());
+        }
+        self.state
+            .outbound
+            .send(WebUpgradeSocketCommand::Destroy)
+            .await
+            .map_err(|_| "web upgrade socket transport is closed".to_owned())
+    }
+
+    /// Whether destroy was requested or the transport has been marked dead.
+    pub fn destroyed(&self) -> bool {
+        self.state.destroyed.load(Ordering::SeqCst)
+    }
+
+    /// Mark the transport dead after the IO owner exits. This is idempotent
+    /// and lets writers fail fast instead of queueing bytes nobody can drain.
+    pub fn mark_destroyed(&self) {
+        self.state.destroyed.store(true, Ordering::SeqCst);
+    }
+}
+
+/// Create the protocol facade and transport endpoint for one accepted upgrade.
+pub fn web_upgrade_socket_pair() -> (WebUpgradeSocketIo, Arc<WebUpgradeSocket>) {
+    let (inbound_tx, inbound_rx) = mpsc::channel(WEB_UPGRADE_SOCKET_BUFFER_CHUNKS);
+    let (outbound_tx, outbound_rx) = mpsc::channel(WEB_UPGRADE_SOCKET_BUFFER_CHUNKS);
+    let id = uuid::Uuid::new_v4().to_string();
+    (
+        WebUpgradeSocketIo {
+            inbound: inbound_tx,
+            outbound: outbound_rx,
+        },
+        Arc::new(WebUpgradeSocket {
+            id,
+            state: Arc::new(UpgradeSocketState {
+                outbound: outbound_tx,
+                inbound: tokio::sync::Mutex::new(inbound_rx),
+                destroyed: AtomicBool::new(false),
+            }),
+        }),
+    )
+}
+
+/// One admitted exact-path upgrade invocation: oracle request/admission facts
+/// plus the live byte-stream facade and bytes already read past the headers.
+pub struct WebUpgradeInvocation {
+    pub request: WebAuthRequest,
+    pub peer: Option<WebPeer>,
+    pub socket: Arc<WebUpgradeSocket>,
+    pub head: Vec<u8>,
+}
+
+/// One exact-path HTTP upgrade registration. The handler owns protocol
+/// negotiation and the byte stream after dispatch, exactly as the oracle's
+/// node `Duplex` handler does; host integration supplies the stream.
 pub struct WebUpgradeRoute {
     pub path: String,
-    pub handler: Arc<dyn Fn(WebAuthRequest, Option<WebPeer>) -> BoxedWebFuture<()> + Send + Sync>,
+    pub handler: Arc<dyn Fn(WebUpgradeInvocation) -> BoxedWebFuture<()> + Send + Sync>,
     pub auth: WebAuthenticationRule,
 }
 
@@ -605,6 +766,16 @@ impl WebServer {
         }))
     }
 
+    /// Exact upgrade route for one pathname, when registered.
+    pub fn upgrade_route(&self, pathname: &str) -> Option<Arc<WebUpgradeRoute>> {
+        self.tables
+            .lock()
+            .expect("webserver route mutex poisoned")
+            .upgrades
+            .get(pathname)
+            .cloned()
+    }
+
     /// Claim the fallback seat. Only one owner can compose.
     pub fn register_fallback(
         &self,
@@ -816,6 +987,19 @@ impl WebServer {
             }
         }
         best.cloned().or_else(|| tables.fallback.clone())
+    }
+
+    /// Whether an exact or prefix registration explicitly names this path.
+    /// The fallback seat is deliberately excluded: host-native `/api` dispatch
+    /// must be able to distinguish a real plugin/connection route from the
+    /// fallback owner without reimplementing the oracle's longest-prefix match.
+    pub fn has_named_route(&self, pathname: &str) -> bool {
+        let tables = self.tables.lock().expect("webserver route mutex poisoned");
+        tables.exact.contains_key(pathname)
+            || tables
+                .prefixes
+                .keys()
+                .any(|prefix| pathname == prefix || pathname.starts_with(&format!("{prefix}/")))
     }
 
     /// Read the response an HTTP request for the same URL would receive, as

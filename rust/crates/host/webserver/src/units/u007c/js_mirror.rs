@@ -11,17 +11,21 @@
 //! worker through the bridge, preserving the oracle's routing behavior
 //! because the same JavaScript closures perform it.
 
-use std::sync::{Arc, Mutex};
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex},
+};
 
 use base64::Engine as _;
 use dsh_cordis::js_bridge::{
-    JsBridge, JsWebIndexTapCapture, JsWebRouteCapture, JsWebRouteMirror, JsWebRouteRequest,
-    JsWebUpgradeCapture, JsWebUpgradeRequest,
+    JsBridge, JsWebIndexTapCapture, JsWebPeer, JsWebRouteCapture, JsWebRouteMirror,
+    JsWebRouteRequest, JsWebUpgradeCapture, JsWebUpgradeRequest, JsWebUpgradeSocketSink,
 };
+use dsh_prelude::async_trait;
 
 use super::server::{
     AsyncIndexTap, RegistrationGuard, WebAuthPolicy, WebAuthenticationRule, WebResourceRoute,
-    WebResponse, WebRouteKind, WebServer, WebUpgradeRoute, resource,
+    WebResponse, WebRouteKind, WebServer, WebUpgradeRoute, WebUpgradeSocket, resource,
 };
 
 /// Native mirror sink bound to one [`WebServer`].
@@ -33,14 +37,14 @@ use super::server::{
 /// stale behavior.
 pub struct WebServerRouteMirror {
     server: Arc<WebServer>,
-    registrations: Mutex<Vec<RegistrationGuard>>,
+    registrations: Mutex<HashMap<String, RegistrationGuard>>,
 }
 
 impl WebServerRouteMirror {
     pub fn new(server: Arc<WebServer>) -> Arc<Self> {
         Arc::new(Self {
             server,
-            registrations: Mutex::new(Vec::new()),
+            registrations: Mutex::new(HashMap::new()),
         })
     }
 
@@ -69,6 +73,32 @@ fn auth_rule(capture: &JsWebRouteCapture) -> Result<WebAuthenticationRule, Strin
     auth_rule_projection(capture.auth.as_deref())
 }
 
+fn peer_projection(peer: &Option<super::server::WebPeer>) -> Option<JsWebPeer> {
+    peer.as_ref().map(|peer| JsWebPeer {
+        id: peer.id.clone(),
+        signal_aborted: peer.signal.is_cancelled(),
+    })
+}
+
+struct MirroredUpgradeSocketSink {
+    socket: Arc<WebUpgradeSocket>,
+}
+
+#[async_trait]
+impl JsWebUpgradeSocketSink for MirroredUpgradeSocketSink {
+    async fn write(&self, bytes: Vec<u8>) -> Result<(), String> {
+        self.socket.write(bytes).await
+    }
+
+    async fn end(&self) -> Result<(), String> {
+        self.socket.end().await
+    }
+
+    async fn destroy(&self) -> Result<(), String> {
+        self.socket.destroy().await
+    }
+}
+
 impl JsWebRouteMirror for WebServerRouteMirror {
     fn mirror_route(
         &self,
@@ -77,7 +107,7 @@ impl JsWebRouteMirror for WebServerRouteMirror {
     ) -> Result<(), String> {
         let auth = auth_rule(capture)?;
         let callback_id = capture.callback_id.clone();
-        let resource = resource(move |request, _peer| {
+        let resource = resource(move |request, peer| {
             let bridge = bridge.clone();
             let callback_id = callback_id.clone();
             async move {
@@ -91,6 +121,7 @@ impl JsWebRouteMirror for WebServerRouteMirror {
                     url: request.url,
                     headers: request.headers,
                     body_base64,
+                    peer: peer_projection(&peer),
                 };
                 match bridge.invoke_web_route(&callback_id, wire).await {
                     Ok(response) => {
@@ -111,8 +142,12 @@ impl JsWebRouteMirror for WebServerRouteMirror {
                         }
                     }
                     // Oracle: a route failure before headers are written is
-                    // the last-resort 400 answer, never a process exit.
-                    Err(_) => WebResponse::empty(400),
+                    // the last-resort 400 answer, logged as a warning rather
+                    // than terminating the process.
+                    Err(error) => {
+                        dsh_prelude::tracing::warn!(%error, "mirrored web route resource failed");
+                        WebResponse::empty(400)
+                    }
                 }
             }
         });
@@ -147,10 +182,17 @@ impl JsWebRouteMirror for WebServerRouteMirror {
             }
         }
         .map_err(|error| error.to_string())?;
-        self.registrations
+        let mut registrations = self
+            .registrations
             .lock()
-            .expect("web route mirror poisoned")
-            .push(guard);
+            .expect("web route mirror poisoned");
+        if registrations.contains_key(&capture.callback_id) {
+            return Err(format!(
+                "duplicate web capture callback id {:?}",
+                capture.callback_id
+            ));
+        }
+        registrations.insert(capture.callback_id.clone(), guard);
         Ok(())
     }
 
@@ -161,27 +203,84 @@ impl JsWebRouteMirror for WebServerRouteMirror {
     ) -> Result<(), String> {
         let auth = auth_rule_projection(capture.auth.as_deref())?;
         let callback_id = capture.callback_id.clone();
-        let handler = Arc::new(
-            move |request: super::server::WebAuthRequest, _peer: Option<super::server::WebPeer>| {
-                let bridge = bridge.clone();
-                let callback_id = callback_id.clone();
-                Box::pin(async move {
-                    let wire = JsWebUpgradeRequest {
-                        method: request.method.unwrap_or_else(|| "GET".to_owned()),
-                        url: request.url,
-                        headers: request.headers,
-                        head_base64: None,
-                    };
-                    // Oracle: upgrade dispatch owns the socket after admission;
-                    // a handler failure ends the exchange rather than leaking
-                    // into other routes, and the byte-stream transport error
-                    // surfaces inside the worker closure itself.
-                    if let Err(error) = bridge.invoke_web_upgrade(&callback_id, wire).await {
-                        dsh_prelude::tracing::warn!(%error, "mirrored web upgrade handler failed");
+        let handler = Arc::new(move |invocation: super::server::WebUpgradeInvocation| {
+            let bridge = bridge.clone();
+            let callback_id = callback_id.clone();
+            Box::pin(async move {
+                let socket = invocation.socket.clone();
+                let socket_id = socket.id().to_owned();
+                let sink = Arc::new(MirroredUpgradeSocketSink {
+                    socket: socket.clone(),
+                });
+                if let Err(error) = bridge.attach_web_upgrade_socket(&socket_id, sink) {
+                    dsh_prelude::tracing::warn!(%error, "mirrored web upgrade socket attach failed");
+                    let _ = socket.destroy().await;
+                    return;
+                }
+
+                // Forward transport bytes into the worker for the socket's
+                // whole lifetime. The socket read channel itself is bounded;
+                // when full, the transport read task waits and TCP receive
+                // backpressure — not process memory — absorbs the peer's rate.
+                let forward_bridge = bridge.clone();
+                let forward_socket = socket.clone();
+                let forward_id = socket_id.clone();
+                tokio::spawn(async move {
+                    loop {
+                        match forward_socket.read().await {
+                            Some(chunk) => {
+                                let encoded =
+                                    base64::engine::general_purpose::STANDARD.encode(chunk);
+                                if forward_bridge
+                                    .push_web_upgrade_socket_event(
+                                        &forward_id,
+                                        "data",
+                                        Some(encoded),
+                                    )
+                                    .await
+                                    .is_err()
+                                {
+                                    break;
+                                }
+                            }
+                            None => {
+                                let _ = forward_bridge
+                                    .push_web_upgrade_socket_event(&forward_id, "close", None)
+                                    .await;
+                                break;
+                            }
+                        }
                     }
-                }) as super::server::BoxedWebFuture<()>
-            },
-        );
+                    forward_bridge.detach_web_upgrade_socket(&forward_id);
+                    forward_socket.mark_destroyed();
+                });
+
+                let head_base64 = if invocation.head.is_empty() {
+                    None
+                } else {
+                    Some(base64::engine::general_purpose::STANDARD.encode(&invocation.head))
+                };
+                let wire = JsWebUpgradeRequest {
+                    method: invocation
+                        .request
+                        .method
+                        .unwrap_or_else(|| "GET".to_owned()),
+                    url: invocation.request.url,
+                    headers: invocation.request.headers,
+                    head_base64,
+                    socket_id: Some(socket_id.clone()),
+                    peer: peer_projection(&invocation.peer),
+                };
+                // Oracle: upgrade dispatch owns the socket after admission;
+                // a handler failure ends the exchange rather than leaking
+                // into other routes.
+                if let Err(error) = bridge.invoke_web_upgrade(&callback_id, wire).await {
+                    dsh_prelude::tracing::warn!(%error, "mirrored web upgrade handler failed");
+                    bridge.detach_web_upgrade_socket(&socket_id);
+                    let _ = socket.destroy().await;
+                }
+            }) as super::server::BoxedWebFuture<()>
+        });
         let guard = self
             .server
             .register_upgrade(WebUpgradeRoute {
@@ -190,10 +289,17 @@ impl JsWebRouteMirror for WebServerRouteMirror {
                 auth,
             })
             .map_err(|error| error.to_string())?;
-        self.registrations
+        let mut registrations = self
+            .registrations
             .lock()
-            .expect("web route mirror poisoned")
-            .push(guard);
+            .expect("web route mirror poisoned");
+        if registrations.contains_key(&capture.callback_id) {
+            return Err(format!(
+                "duplicate web capture callback id {:?}",
+                capture.callback_id
+            ));
+        }
+        registrations.insert(capture.callback_id.clone(), guard);
         Ok(())
     }
 
@@ -214,11 +320,29 @@ impl JsWebRouteMirror for WebServerRouteMirror {
             })
         });
         let guard = self.server.tap_index_async(tap);
+        let mut registrations = self
+            .registrations
+            .lock()
+            .expect("web route mirror poisoned");
+        if registrations.contains_key(&capture.callback_id) {
+            return Err(format!(
+                "duplicate web capture callback id {:?}",
+                capture.callback_id
+            ));
+        }
+        registrations.insert(capture.callback_id.clone(), guard);
+        Ok(())
+    }
+
+    fn dispose_capture(&self, callback_id: &str) -> Result<(), String> {
         self.registrations
             .lock()
             .expect("web route mirror poisoned")
-            .push(guard);
-        Ok(())
+            .remove(callback_id)
+            .map(|guard| {
+                drop(guard);
+            })
+            .ok_or_else(|| format!("unknown web capture callback id {callback_id:?}"))
     }
 }
 
@@ -336,6 +460,21 @@ export function apply(ctx) {
     }));
     disposers.push(ctx.webServer.register({
       kind: 'exact',
+      path: '/hub/pocket-rpc',
+      auth: 'anonymous',
+      handler: async (request, response) => {
+        const wire = new Response(JSON.stringify({
+          type: 'server-response',
+          rpcId: 'probe',
+          result: { ok: true, value: { proxyRunning: true } },
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+        response.writeHead(wire.status, Object.fromEntries(wire.headers.entries()));
+        for await (const chunk of wire.body) response.write(chunk);
+        response.end();
+      },
+    }));
+    disposers.push(ctx.webServer.register({
+      kind: 'exact',
       path: '/hub/private',
       resource: async () => new Response('never-without-admission'),
     }));
@@ -370,7 +509,7 @@ export function apply(ctx) {
             .with_base_url(dir.to_string_lossy().into_owned());
         runtime.mount(&JsBridgePlugin::new(spec)).await.unwrap();
 
-        assert_eq!(mirror.mirrored_count(), 5);
+        assert_eq!(mirror.mirrored_count(), 6);
 
         // Exact resource route: the oracle JS closure computes the response.
         let response = server
@@ -404,6 +543,21 @@ export function apply(ctx) {
         let body: serde_json::Value = serde_json::from_slice(&response.body).unwrap();
         assert_eq!(body["method"], "POST");
         assert_eq!(body["echo"], "payload-bytes");
+
+        // Byte chunks written through a raw handler keep their binary value.
+        // dsh-pocket's reverse RPC route reaches this path because Fetch
+        // response streams yield Uint8Array chunks rather than strings.
+        let response = server
+            .serve_http(read("POST", "http://x/hub/pocket-rpc", b"{}"))
+            .await;
+        assert_eq!(response.status, 200);
+        let body_text = std::str::from_utf8(&response.body).unwrap();
+        assert!(body_text.starts_with("{\"type\":\"server-response\""));
+        let body: serde_json::Value = serde_json::from_str(&body_text).unwrap();
+        assert_eq!(body["type"], "server-response");
+        assert_eq!(body["rpcId"], "probe");
+        assert_eq!(body["result"]["ok"], true);
+        assert_eq!(body["result"]["value"]["proxyRunning"], true);
 
         // An omitted auth rule is the oracle default 'required'; with no
         // authorization listener composed, admission is unavailable.
@@ -450,7 +604,15 @@ export function apply(ctx) {
   ctx.webServer.register({
     kind: 'exact',
     path: '/hub/members',
-    resource: async () => new Response('members-only'),
+    resource: async (_request, peer) => new Response('members-only:' + (peer?.id ?? 'missing-peer')),
+  });
+  ctx.webServer.register({
+    kind: 'exact',
+    path: '/hub/member-raw',
+    auth: 'required',
+    handler: (_request, response, peer) => {
+      response.end('raw-members-only:' + (peer?.id ?? 'missing-peer') + ':' + String(peer?.signal?.aborted));
+    },
   });
 }
 "#,
@@ -492,14 +654,23 @@ export function apply(ctx) {
             .with_base_url(dir.to_string_lossy().into_owned());
         runtime.mount(&JsBridgePlugin::new(spec)).await.unwrap();
 
-        assert_eq!(mirror.mirrored_count(), 2);
+        assert_eq!(mirror.mirrored_count(), 3);
 
         // Required policy admitted with a live peer reaches the JS closure.
         let response = server
             .serve_http(read("GET", "http://x/hub/members", &[]))
             .await;
         assert_eq!(response.status, 200);
-        assert_eq!(response.body, b"members-only");
+        assert_eq!(response.body, b"members-only:peer-fixture");
+
+        // Raw node-style routes receive the same admitted peer as their third
+        // argument, matching the oracle webserver dispatch contract consumed by
+        // legacy plugin admission fences.
+        let response = server
+            .serve_http(read("GET", "http://x/hub/member-raw", &[]))
+            .await;
+        assert_eq!(response.status, 200);
+        assert_eq!(response.body, b"raw-members-only:peer-fixture:false");
 
         // Unmatched paths reach the fallback seat's JS resource.
         let response = server
@@ -507,6 +678,109 @@ export function apply(ctx) {
             .await;
         assert_eq!(response.status, 200);
         assert_eq!(response.body, b"fallback:/anything/else");
+
+        runtime.shutdown().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn injected_context_allows_oracle_service_shadowing_during_route_registration() {
+        let dir = temp_dir("inject-shadow");
+        std::fs::write(
+            dir.join("shadow-register.mjs"),
+            r#"
+export const name = 'shadow-register-fixture';
+export function apply(ctx) {
+  const scopeAndRegister = (childCtx, path, body, delayMs) => {
+    const own = Object.getOwnPropertyDescriptor(childCtx, 'webServer');
+    if (own && (!('value' in own) || (own.configurable === false && own.writable !== true))) {
+      throw new TypeError('fixture: cannot scope the injected webServer service safely');
+    }
+    const webServer = childCtx.webServer;
+    const originalRegister = webServer.register;
+    const scoped = new Proxy(webServer, {
+      get(target, property, receiver) {
+        if (property === 'register') {
+          return (route) => originalRegister.call(target, {
+            ...route,
+            handler: (req, res) => route.handler(req, res),
+          });
+        }
+        return Reflect.get(target, property, receiver);
+      },
+    });
+    Object.defineProperty(childCtx, 'webServer', own
+      ? { ...own, value: scoped }
+      : { value: scoped, configurable: true, enumerable: false, writable: true });
+    return (async () => {
+      try {
+        childCtx.webServer.register({
+          kind: 'exact',
+          path,
+          auth: 'anonymous',
+          handler: (_req, res) => res.end(body),
+        });
+        // Keep the scoped shadow installed across the yield. Registration has
+        // already committed, so this exercises concurrent fiber-child isolation
+        // without depending on post-activation route mirroring.
+        if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
+      } finally {
+        if (own) Object.defineProperty(childCtx, 'webServer', own);
+        else delete childCtx.webServer;
+      }
+    })();
+  };
+  // The first injection remains suspended while its scoped shadow is installed.
+  // A sibling injection must receive an independent oracle fiber child rather
+  // than observe that shadow on a shared parent context.
+  ctx.inject(['webServer'], (childCtx) => {
+    void scopeAndRegister(childCtx, '/hub/shadowed-a', 'shadowed-registration-a', 20);
+  });
+  ctx.inject(['webServer'], (childCtx) => {
+    void scopeAndRegister(childCtx, '/hub/shadowed-b', 'shadowed-registration-b', 0);
+  });
+}
+"#,
+        )
+        .unwrap();
+
+        let server = WebServer::new(config()).unwrap();
+        let mirror = WebServerRouteMirror::new(server.clone());
+        let mut runtime = Runtime::new();
+        let bridge = Arc::new(NodeJsBridge::default());
+        runtime
+            .mount(&JsBridgeProvider::new(bridge.clone()))
+            .await
+            .unwrap();
+        runtime
+            .mount(&MirrorProvider {
+                server: server.clone(),
+                mirror: mirror.clone(),
+            })
+            .await
+            .unwrap();
+
+        let spec = JsPluginSpec::new("shadow-register-fixture", "./shadow-register.mjs")
+            .with_base_url(dir.to_string_lossy().into_owned());
+        runtime.mount(&JsBridgePlugin::new(spec)).await.unwrap();
+
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        while mirror.mirrored_count() < 2 {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "timed out waiting for both overlapping scoped route registrations"
+            );
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        for (path, body) in [
+            ("/hub/shadowed-a", b"shadowed-registration-a" as &[u8]),
+            ("/hub/shadowed-b", b"shadowed-registration-b" as &[u8]),
+        ] {
+            let response = server
+                .serve_http(read("GET", &format!("http://x{path}"), &[]))
+                .await;
+            assert_eq!(response.status, 200);
+            assert_eq!(response.body, body);
+        }
 
         runtime.shutdown().await;
     }
@@ -583,7 +857,7 @@ export function apply(ctx) {
         // duplicate contract exactly as a second in-process registration would.
         let conflict = server.register_upgrade(WebUpgradeRoute {
             path: "/hub/ws".into(),
-            handler: Arc::new(|_request, _peer| Box::pin(async move {})),
+            handler: Arc::new(|_invocation| Box::pin(async move {})),
             auth: WebAuthenticationRule::Fixed(WebAuthPolicy::Anonymous),
         });
         assert!(matches!(
@@ -599,6 +873,147 @@ export function apply(ctx) {
         let outcome = runtime.mount(&JsBridgePlugin::new(duplicate)).await;
         assert!(outcome.is_err());
 
+        runtime.shutdown().await;
+    }
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn post_activation_web_registration_reaches_native_tables() {
+        let dir = temp_dir("dynamic");
+        std::fs::write(
+            dir.join("dynamic-route.mjs"),
+            r#"
+export const name = 'dynamic-route-fixture';
+export const inject = ['webServer'];
+export function apply(ctx) {
+  setTimeout(() => {
+    ctx.webServer.register({
+      kind: 'prefix',
+      path: '/hub/late',
+      auth: 'anonymous',
+      resource: async (request) => new Response('late:' + new URL(request.url).pathname),
+    });
+  }, 20);
+}
+"#,
+        )
+        .unwrap();
+
+        let server = WebServer::new(config()).unwrap();
+        let mirror = WebServerRouteMirror::new(server.clone());
+        let mut runtime = Runtime::new();
+        let bridge = Arc::new(NodeJsBridge::default());
+        runtime
+            .mount(&JsBridgeProvider::new(bridge.clone()))
+            .await
+            .unwrap();
+        runtime
+            .mount(&MirrorProvider {
+                server: server.clone(),
+                mirror: mirror.clone(),
+            })
+            .await
+            .unwrap();
+        runtime
+            .mount(&JsBridgePlugin::new(
+                JsPluginSpec::new("dynamic-route-fixture", "./dynamic-route.mjs")
+                    .with_base_url(dir.to_string_lossy().into_owned()),
+            ))
+            .await
+            .unwrap();
+
+        let mut response = server
+            .serve_http(read("GET", "http://x/hub/late/state", &[]))
+            .await;
+        for _ in 0..100 {
+            if response.status != 404 {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            response = server
+                .serve_http(read("GET", "http://x/hub/late/state", &[]))
+                .await;
+        }
+        assert_eq!(response.status, 200);
+        assert_eq!(response.body, b"late:/hub/late/state");
+        runtime.shutdown().await;
+    }
+
+    struct ConnectionPresence;
+    #[async_trait]
+    impl Plugin for ConnectionPresence {
+        fn name(&self) -> &'static str {
+            "connection-presence"
+        }
+
+        async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
+            ctx.provide("connection", Arc::new(()))?;
+            Ok(())
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn connection_fetch_register_reaches_fetch_closure_with_post_body() {
+        let dir = temp_dir("connection-fetch");
+        std::fs::write(
+            dir.join("fetch-route.mjs"),
+            r#"
+export const name = 'fetch-route-fixture';
+export const inject = ['connection'];
+export function apply(ctx) {
+  ctx.effect(() => ctx.connection.fetch.register({
+    path: '/api/fetch-echo',
+    methods: ['POST'],
+    requestBody: 'buffered',
+    async fetch(request) {
+      return new Response(JSON.stringify({ method: request.method, body: await request.text() }), {
+        status: 202,
+        headers: { 'content-type': 'application/json' },
+      });
+    },
+  }));
+}
+"#,
+        )
+        .unwrap();
+
+        let server = WebServer::new(config()).unwrap();
+        let _auth_seat = server.on_authorize(Arc::new(|_request: &WebAuthRequest, _policy| {
+            Some(crate::units::u007c::server::WebAdmission::allow(Some(
+                WebPeer {
+                    id: "owner-fixture".into(),
+                    signal: tokio_util::sync::CancellationToken::new(),
+                },
+            )))
+        }));
+        let mirror = WebServerRouteMirror::new(server.clone());
+        let mut runtime = Runtime::new();
+        let bridge = Arc::new(NodeJsBridge::default());
+        runtime
+            .mount(&JsBridgeProvider::new(bridge.clone()))
+            .await
+            .unwrap();
+        runtime
+            .mount(&MirrorProvider {
+                server: server.clone(),
+                mirror: mirror.clone(),
+            })
+            .await
+            .unwrap();
+        runtime.mount(&ConnectionPresence).await.unwrap();
+        runtime
+            .mount(&JsBridgePlugin::new(
+                JsPluginSpec::new("fetch-route-fixture", "./fetch-route.mjs")
+                    .with_base_url(dir.to_string_lossy().into_owned()),
+            ))
+            .await
+            .unwrap();
+
+        let response = server
+            .serve_http(read("POST", "http://x/api/fetch-echo", b"payload"))
+            .await;
+        assert_eq!(response.status, 202);
+        let body: serde_json::Value = serde_json::from_slice(&response.body).unwrap();
+        assert_eq!(body["method"], "POST");
+        assert_eq!(body["body"], "payload");
         runtime.shutdown().await;
     }
 }
