@@ -112,11 +112,15 @@ pub mod conversation {
     pub const HERO_TITLE_GAP: f32 = 7.0;
 
     /// `--dsh-chat-content-width-resolved`:
-    /// `clamp(680px, column * 0.64, 880px)`, never wider than the column minus gutters.
+    /// `clamp(680px, column * 0.64, 880px)`. The oracle applies it as the
+    /// transcript column's `max-width` with `width: 100%` (ChatView `.column`),
+    /// so the used width is the clamp capped by the column itself — never a
+    /// column-minus-gutters reduction; narrow columns run the transcript
+    /// edge-to-edge while the composer's own side clearance insets its card.
     pub fn chat_content_width(column: f32) -> f32 {
         (column * CHAT_CONTENT_RATIO)
             .clamp(CHAT_CONTENT_MIN, CHAT_CONTENT_MAX)
-            .min((column - 2.0 * super::composer::SIDE_CLEARANCE).max(0.0))
+            .min(column.max(0.0))
     }
 }
 
@@ -286,6 +290,6 @@ mod tests {
     fn chat_width_clamps() {
         assert_eq!(super::conversation::chat_content_width(1000.0), 680.0);
         assert_eq!(super::conversation::chat_content_width(2000.0), 880.0);
-        assert_eq!(super::conversation::chat_content_width(500.0), 468.0);
+        assert_eq!(super::conversation::chat_content_width(500.0), 500.0);
     }
 }
