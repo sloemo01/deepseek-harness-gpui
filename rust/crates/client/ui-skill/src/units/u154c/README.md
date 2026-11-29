@@ -45,12 +45,13 @@ catalog invalidation. The Node host entry was empty; no JS runtime is used here.
 ## Verification boundaries
 
 The shard does not mount in the product until the assembly adapters above
-exist. The native shimmer moves one timed tint over the title, separator and
-summary, but it does not apply the browser mask per glyph. The native text
-engine owns wrapping and ellipsis, the shared scrollbar owns thumb geometry,
-and native focus/tooltip presentation replaces the browser primitives. The
-interactive chip uses GPUI underline rather than the browser's dotted
-underline. The instructions title is uppercase but does not reproduce the
-CSS letter spacing, and Inspect uses GPUI hover/focus visibility without the
-CSS fade. These details and the inline baseline need an assembled light/dark
+exist. The native shimmer reproduces the browser timing, 105-degree mask axis,
+translucent overlay compositing and per-glyph horizontal positions, but GPUI
+cannot mask inside a glyph or use the DOM's live constrained width when the
+summary truncates. The instructions scrollbar reproduces the oracle's 5px
+hit width, 2px transparent border geometry, 1px visible thumb and 6px track
+inset; GPUI keeps it as an overlay rather than the browser scrollbar's layout
+width. Native focus/tooltip presentation replaces the browser primitives, and
+the interactive chip uses GPUI underline rather than the browser's dotted
+underline. These details and the inline baseline need an assembled light/dark
 capture before claiming pixel parity.
