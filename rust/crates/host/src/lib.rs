@@ -361,6 +361,22 @@ mod server {
                 headers,
                 body,
                 signal: None,
+                // The production listener owns the socket; once ready, its
+                // bound address is the exact local socket authority. A loopback
+                // listener can only receive loopback peers, which is the fact
+                // trusted-browser bridges (notably dsh-free-search) use in
+                // their node:http guard. In-process/non-ready callers
+                // conservatively omit both facts.
+                remote_addr: match state.lifecycle.phase() {
+                    crate::lifecycle::Phase::Ready(address) if address.ip().is_loopback() => {
+                        Some(address.ip().to_string())
+                    }
+                    _ => None,
+                },
+                local_addr: match state.lifecycle.phase() {
+                    crate::lifecycle::Phase::Ready(address) => Some(address.ip().to_string()),
+                    _ => None,
+                },
             })
             .await;
         let status = axum::http::StatusCode::from_u16(response.status)

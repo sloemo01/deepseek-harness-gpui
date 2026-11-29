@@ -4779,7 +4779,7 @@ async function serializeWebRouteResponse(response) {
   };
 }
 
-function makeSyntheticNodeExchange(method, target, headerList, bodyBytes) {
+function makeSyntheticNodeExchange(method, target, headerList, bodyBytes, socketFacts = {}) {
   // Minimal node:http IncomingMessage/ServerResponse pair. Handler routes in
   // the oracle own the raw exchange; across the bridge the exchange is
   // buffered, so the synthetic response collects written bytes and settles
@@ -4796,7 +4796,11 @@ function makeSyntheticNodeExchange(method, target, headerList, bodyBytes) {
     method,
     url: target,
     headers: headerObject,
-    socket: { destroyed: false },
+    socket: {
+      destroyed: false,
+      remoteAddress: typeof socketFacts.remoteAddr === 'string' ? socketFacts.remoteAddr : undefined,
+      localAddress: typeof socketFacts.localAddr === 'string' ? socketFacts.localAddr : undefined,
+    },
     on(event, listener) { return req; },
     once(event, listener) { return req; },
     off(event, listener) { return req; },
@@ -5239,7 +5243,7 @@ async function handleInvokeWebRoute(params) {
         return url;
       }
     })();
-    const { req, res, state, settled } = makeSyntheticNodeExchange(method, target, headerList, bodyBytes);
+    const { req, res, state, settled } = makeSyntheticNodeExchange(method, target, headerList, bodyBytes, facts);
     annotateWebPeer(req, peer);
     let thrown;
     try {

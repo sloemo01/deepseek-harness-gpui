@@ -88,7 +88,7 @@ use dsh_cordis::{
     js_bridge::{EvalScope, JsBridge},
 };
 use dsh_prelude::{anyhow::Result, serde_json::json};
-use std::{path::Path, sync::Arc};
+use std::{path::{Path, PathBuf}, sync::Arc};
 
 /// Register every factory shipped by the composition root. Registrations are
 /// defaults so an embedding launcher can install a narrower test double first.
@@ -101,6 +101,62 @@ pub fn register_builtin_factories(registry: &mut Registry) {
     dsh_bundle_acp_app::units::u103a::register_acp_startup(registry);
     dsh_bundle_sdk_app::units::u100b::register_sdk_app_startup(registry);
     dsh_bundle_web_app::units::u099c::register_web_startup(registry);
+}
+
+fn legacy_module_path(specifier: &str, base_url: Option<&str>) -> Option<PathBuf> {
+    if specifier.starts_with("file:") {
+        return url::Url::parse(specifier)
+            .ok()
+            .and_then(|url| url.to_file_path().ok());
+    }
+    let path = Path::new(specifier);
+    if path.is_absolute() {
+        return Some(path.to_path_buf());
+    }
+    if specifier.starts_with("./") || specifier.starts_with("../") {
+        return base_url.map(|base| Path::new(base).join(specifier));
+    }
+    None
+}
+
+/// Seed dynamic browser package discovery after activation.
+///
+/// Oracle `client/modules` synchronously scans `ctx.loader.entries()` when the
+/// service is constructed. In this hybrid runtime native construction happens
+/// before external legacy fibers exist, so boot reconciles the successful
+/// activation snapshot once instead. The snapshot is bounded by the composed
+/// profile entry count; the registry itself owns bounded package/chunk caches.
+fn activate_dynamic_client_entries(booted: &Booted, profile: &Composition) {
+    let Some(registry) = booted
+        .runtime
+        .get::<dsh_client_modules::units::u137b::ClientModuleRegistry>("clientModules")
+    else {
+        return;
+    };
+    let fallback_base = profile.directory.display().to_string();
+    let entries = booted
+        .activations
+        .iter()
+        .filter_map(|activation| {
+            let ActivationKind::Legacy { specifier, base_url } = &activation.kind else {
+                return None;
+            };
+            let base = base_url.clone().unwrap_or_else(|| fallback_base.clone());
+            Some(dsh_client_modules::units::u137b::LoaderEntrySnapshot {
+                name: activation.name.clone(),
+                base_url: base.clone(),
+                disabled: false,
+                has_fiber: true,
+                module_path: legacy_module_path(specifier, Some(&base)),
+            })
+        })
+        .collect::<Vec<_>>();
+    if entries.is_empty() {
+        return;
+    }
+    if let Err(error) = registry.activate_entries(&entries) {
+        dsh_prelude::tracing::warn!(%error, "client-modules dynamic activation scan failed");
+    }
 }
 
 /// Mount the composed profile using the product's native factory registry.
@@ -175,15 +231,17 @@ pub async fn boot_with(
     activation_providers.push(&event_plane);
     activation_providers.push(&authentication_process_owner);
     activation_providers.extend_from_slice(providers);
-    dsh_vendor_loader::units::u101b::activate_with(
-        profile.tree.entries,
+    let booted = dsh_vendor_loader::units::u101b::activate_with(
+        profile.tree.entries.clone(),
         &registry,
         bridge,
         scope,
         required,
         &activation_providers,
     )
-    .await
+    .await?;
+    activate_dynamic_client_entries(&booted, &profile);
+    Ok(booted)
 }
 
 #[cfg(test)]
