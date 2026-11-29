@@ -376,7 +376,21 @@ pub fn validate_config(config: &WebServerConfig) -> Result<(), WebServerError> {
 
 type AuthorizeHook =
     Arc<dyn Fn(&WebAuthRequest, WebAuthPolicy) -> Option<WebAdmission> + Send + Sync>;
+/// A pre-dispatch request listener. Returning a response completes the
+/// exchange; returning `None` delegates to the next listener and then routes.
+pub type WebRequestHook =
+    Arc<dyn Fn(WebResourceRequest) -> BoxedWebFuture<Option<WebResponse>> + Send + Sync>;
 type IndexInjectionHook = Arc<dyn Fn(&mut Vec<IndexInjection>, &WebPeer) + Send + Sync>;
+
+/// One externally openable application entry URL.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WebEntryUrl {
+    pub label: String,
+    pub url: String,
+    pub open: bool,
+}
+
+type EntryUrlHook = Arc<dyn Fn(&str, &mut Vec<WebEntryUrl>) + Send + Sync>;
 /// Synchronous native transform registered through the oracle-shaped `tapIndex` facade.
 type SyncIndexTap = Arc<dyn Fn(&str) -> String + Send + Sync>;
 
@@ -399,6 +413,8 @@ struct Tables {
     /// empty path it is stored under.
     handler_routes: HashSet<(WebRouteKind, String)>,
     authorize_hooks: Vec<AuthorizeHook>,
+    request_hooks: Vec<WebRequestHook>,
+    entry_url_hooks: Vec<EntryUrlHook>,
     injection_hooks: Vec<IndexInjectionHook>,
     index_taps: Vec<AsyncIndexTap>,
 }
@@ -662,6 +678,41 @@ impl WebServer {
         })
     }
 
+    /// Add a pre-dispatch HTTP request listener. The first returned response
+    /// completes the exchange, mirroring the oracle's `webserver/request` waterfall.
+    pub fn on_request(&self, hook: WebRequestHook) -> RegistrationGuard {
+        let weak = Arc::downgrade(&self.tables);
+        let mut tables = self.tables.lock().expect("webserver route mutex poisoned");
+        tables.request_hooks.push(hook.clone());
+        let index = tables.request_hooks.len() - 1;
+        drop(tables);
+        RegistrationGuard::new(move || {
+            if let Some(tables) = weak.upgrade()
+                && let Ok(mut tables) = tables.lock()
+                && index < tables.request_hooks.len()
+            {
+                tables.request_hooks.remove(index);
+            }
+        })
+    }
+
+    /// Add an entry-url collector. Rows append in listener order for the base URL.
+    pub fn on_entry_url(&self, hook: EntryUrlHook) -> RegistrationGuard {
+        let weak = Arc::downgrade(&self.tables);
+        let mut tables = self.tables.lock().expect("webserver route mutex poisoned");
+        tables.entry_url_hooks.push(hook.clone());
+        let index = tables.entry_url_hooks.len() - 1;
+        drop(tables);
+        RegistrationGuard::new(move || {
+            if let Some(tables) = weak.upgrade()
+                && let Ok(mut tables) = tables.lock()
+                && index < tables.entry_url_hooks.len()
+            {
+                tables.entry_url_hooks.remove(index);
+            }
+        })
+    }
+
     /// Add a structured-index row collector. Rows append in listener order.
     pub fn on_index_inject(&self, hook: IndexInjectionHook) -> RegistrationGuard {
         let weak = Arc::downgrade(&self.tables);
@@ -809,6 +860,17 @@ impl WebServer {
     /// owner. Oracle: the request listener in
     /// `packages/host/webserver/src/index.ts`.
     pub async fn serve_http(&self, request: WebResourceRequest) -> WebResponse {
+        let request_hooks = self
+            .tables
+            .lock()
+            .expect("webserver route mutex poisoned")
+            .request_hooks
+            .clone();
+        for hook in request_hooks {
+            if let Some(response) = hook(request.clone()).await {
+                return response;
+            }
+        }
         let pathname = url_pathname(&request.url);
         let Some(responder) = self.responder_for(&pathname) else {
             return WebResponse::empty(404);
@@ -848,6 +910,21 @@ impl WebServer {
                 response
             }
         }
+    }
+
+    /// Collect browser entry URLs contributed by host integrations.
+    pub fn collect_entry_urls(&self, base_url: &str) -> Vec<WebEntryUrl> {
+        let hooks = self
+            .tables
+            .lock()
+            .expect("webserver route mutex poisoned")
+            .entry_url_hooks
+            .clone();
+        let mut entries = Vec::new();
+        for hook in hooks {
+            hook(base_url, &mut entries);
+        }
+        entries
     }
 
     /// Gather the structured injection table for one Peer, fresh per call.
