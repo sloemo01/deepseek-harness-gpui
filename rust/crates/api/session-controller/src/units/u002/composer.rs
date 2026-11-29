@@ -1639,7 +1639,7 @@ impl PreparedModel for OpenAiPreparedModel {
         let (mut sender, receiver) = mpsc::channel::<Result<StreamChunk, Failure>>(64);
         let client = self.client.clone();
         let worker_token = token.clone();
-        tokio::spawn(async move {
+        let worker = tokio::spawn(async move {
             let mut tool_ids = BTreeMap::<u32, String>::new();
             let stream = client.stream(body, worker_token);
             tokio::pin!(stream);
@@ -1762,6 +1762,7 @@ impl PreparedModel for OpenAiPreparedModel {
         let guard = CompletionGuard {
             token,
             bridge: Some(bridge),
+            worker: Some(worker),
         };
         Ok(Box::pin(stream::unfold(
             (receiver, guard),
@@ -1775,6 +1776,7 @@ impl PreparedModel for OpenAiPreparedModel {
 struct CompletionGuard {
     token: CancellationToken,
     bridge: Option<tokio::task::JoinHandle<()>>,
+    worker: Option<tokio::task::JoinHandle<()>>,
 }
 
 impl Drop for CompletionGuard {
@@ -1782,6 +1784,9 @@ impl Drop for CompletionGuard {
         self.token.cancel();
         if let Some(bridge) = self.bridge.take() {
             bridge.abort();
+        }
+        if let Some(worker) = self.worker.take() {
+            worker.abort();
         }
     }
 }
