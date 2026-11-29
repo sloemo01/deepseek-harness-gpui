@@ -13976,7 +13976,7 @@ fn BrowserApp() -> impl IntoView {
     let conversation_body_ref = NodeRef::<leptos::html::Div>::new();
     let conversation_scroll_ref = NodeRef::<leptos::html::Div>::new();
     let composer_seat_ref = NodeRef::<leptos::html::Div>::new();
-    let resize_slot: BrowserResizeSlot = StoredValue::new_local(Vec::new());
+    let has_docked_composer = Memo::new(move |_| conversation_phase(state) != "hero");
 
     // Mirror the oracle's exact live measurements. These are CSSOM numeric custom
     // properties, never inline style text, preserving the strict CSP contract.
@@ -14030,11 +14030,11 @@ fn BrowserApp() -> impl IntoView {
             }
         })
     };
-    conversation_body_ref.on_load({
-        let resize_slot = resize_slot;
+    Effect::new({
         let publish_measurements = Rc::clone(&publish_measurements);
-        move |element| {
-            publish_measurements();
+        move |_| {
+            let element = conversation_body_ref.get()?;
+            untrack(|| publish_measurements());
             let scheduled = Rc::new(Cell::new(false));
             let callback = Closure::wrap(Box::new({
                 let publish_measurements = Rc::clone(&publish_measurements);
@@ -14054,28 +14054,27 @@ fn BrowserApp() -> impl IntoView {
                     }
                 }
             }) as Box<dyn FnMut()>);
-            if let Ok(observer) = web_sys::ResizeObserver::new(callback.as_ref().unchecked_ref()) {
-                observer.observe(&element);
-                resize_slot.update_value(|rows| {
-                    rows.push(BrowserResizeObservation { observer, callback });
-                });
-            }
+            let observer = web_sys::ResizeObserver::new(callback.as_ref().unchecked_ref()).ok()?;
+            observer.observe(&element);
+            Some(BrowserResizeObservation { observer, callback })
         }
     });
-    composer_seat_ref.on_load({
-        let resize_slot = resize_slot;
+    Effect::new({
         let publish_measurements = Rc::clone(&publish_measurements);
-        move |element| {
+        move |_| {
+            if !has_docked_composer.get() {
+                return None;
+            }
+            let element = composer_seat_ref
+                .get()
+                .filter(|element| element.is_connected())?;
             let callback = Closure::wrap(Box::new({
                 let publish_measurements = Rc::clone(&publish_measurements);
                 move || publish_measurements()
             }) as Box<dyn FnMut()>);
-            if let Ok(observer) = web_sys::ResizeObserver::new(callback.as_ref().unchecked_ref()) {
-                observer.observe(&element);
-                resize_slot.update_value(|rows| {
-                    rows.push(BrowserResizeObservation { observer, callback });
-                });
-            }
+            let observer = web_sys::ResizeObserver::new(callback.as_ref().unchecked_ref()).ok()?;
+            observer.observe(&element);
+            Some(BrowserResizeObservation { observer, callback })
         }
     });
     Effect::new(move |_| {
