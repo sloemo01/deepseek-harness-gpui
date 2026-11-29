@@ -6,14 +6,15 @@
 //! and exact InputBar/ConversationRoot geometry.
 
 use std::cell::Cell;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
 use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
 use dsh_ui_prelude::gpui::{
-    Animation, AnimationExt, AnyElement, App, Context, Div, EventEmitter, Focusable, KeyDownEvent,
-    Render, SharedString, Stateful, Subscription, Transformation, Window, div, prelude::*, px,
-    radians, svg,
+    Animation, AnimationExt, AnyElement, App, Context, Div, EventEmitter, ExternalPaths, Focusable,
+    KeyDownEvent, Render, SharedString, Stateful, Subscription, Transformation, Window, div,
+    prelude::*, px, radians, svg,
 };
 use dsh_ui_prelude::icons::icon_asset_path;
 use dsh_ui_prelude::metrics::{composer as composer_metrics, radius};
@@ -525,6 +526,7 @@ pub type InputBarSlotRenderer =
 #[derive(Clone, Debug, PartialEq)]
 pub enum InputBarEvent {
     DraftChanged(String),
+    ExternalFiles(Vec<PathBuf>),
     Submit {
         draft: String,
         mode: InputSubmitMode,
@@ -879,6 +881,12 @@ impl Render for InputBar {
             .when(decision.workspace_trigger, |card| {
                 card.on_click(cx.listener(|_, _, _, cx| {
                     cx.emit(InputBarEvent::RequestWorkspace);
+                }))
+            })
+            .when(decision.can_accept_drop, |card| {
+                card.on_drop(cx.listener(|_, paths: &ExternalPaths, _, cx| {
+                    cx.emit(InputBarEvent::ExternalFiles(paths.paths().to_vec()));
+                    cx.stop_propagation();
                 }))
             });
         if let Some(overlay) = overlay {
