@@ -196,6 +196,26 @@ impl NodeJsBridge {
             .stderr(Stdio::inherit())
             .kill_on_drop(true);
 
+        // Legacy plugin subprocesses re-enter the product CLI by resolving
+        // `dsh` from PATH when Node was launched through `-e` (as this worker
+        // is). The oracle resolves its JavaScript entry point from argv, but
+        // the hybrid host has a native CLI executable instead. Prepending only
+        // the current executable's directory preserves the caller's PATH
+        // precedence after the product CLI while making that same CLI
+        // discoverable. This is a one-time bounded allocation at worker spawn;
+        // no unbounded environment copy is retained by the bridge.
+        if let Ok(executable) = std::env::current_exe() {
+            if let Some(executable_dir) = executable.parent() {
+                let mut path_entries = vec![executable_dir.to_path_buf()];
+                if let Some(existing) = std::env::var_os("PATH") {
+                    path_entries.extend(std::env::split_paths(&existing));
+                }
+                if let Ok(path) = std::env::join_paths(path_entries) {
+                    cmd.env("PATH", path);
+                }
+            }
+        }
+
         let mut child = cmd
             .spawn()
             .map_err(|err| JsBridgeError::BridgeUnavailable {
