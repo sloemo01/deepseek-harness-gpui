@@ -1303,6 +1303,10 @@ struct ShellState {
     notice: RwSignal<Option<String>>,
     models: RwSignal<Vec<ModelRow>>,
     selected_model: RwSignal<Option<ModelRow>>,
+    /// Monotonic catalog generation. Refreshes are bounded to one retained
+    /// snapshot and stale overlapping responses are discarded, mirroring the
+    /// oracle's invalidate-then-reload behavior.
+    model_catalog_generation: RwSignal<u64>,
     conversation_view: RwSignal<String>,
     session_panel_open: RwSignal<bool>,
     session_panel_overlay: RwSignal<bool>,
@@ -3288,6 +3292,37 @@ fn update_question(
     });
 }
 
+async fn refresh_model_catalog(state: ShellState) {
+    state
+        .model_catalog_generation
+        .update(|generation| *generation += 1);
+    let generation = state.model_catalog_generation.get_untracked();
+    let Ok(value) = unary_call("session/modelCatalog", json!({})).await else {
+        return;
+    };
+    if state.model_catalog_generation.get_untracked() != generation {
+        return;
+    }
+    let rows = parse_model_catalog(&value);
+    if let Some(default) = value.get("default") {
+        let provider = default
+            .get("provider")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let model = default
+            .get("model")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        if let Some(row) = rows
+            .iter()
+            .find(|row| row.provider == provider && row.model == model)
+        {
+            state.selected_model.set(Some(row.clone()));
+        }
+    }
+    state.models.set(rows);
+}
+
 fn spawn_remote_event_listener(state: ShellState) {
     state
         .remote_event_generation
@@ -3356,7 +3391,23 @@ fn spawn_remote_event_listener(state: ShellState) {
                     Ok(dsh_client_ui_core::interaction::RemoteEventDownlink::Cancel {
                         event_id,
                     }) => remove_pending_interaction(state, &event_id),
-                    Ok(dsh_client_ui_core::interaction::RemoteEventDownlink::Emit { .. }) => {}
+                    Ok(dsh_client_ui_core::interaction::RemoteEventDownlink::Emit {
+                        event,
+                        ..
+                    }) => {
+                        if matches!(
+                            event.as_str(),
+                            "llm/adapters-updated"
+                                | "llm/models-updated"
+                                | "settings/document-updated"
+                                | "credentials/record-updated"
+                                | "credentials/reference-updated"
+                        ) {
+                            wasm_bindgen_futures::spawn_local(async move {
+                                refresh_model_catalog(state).await;
+                            });
+                        }
+                    }
                     Err(error) => state
                         .connection_error
                         .set(Some(format!("remote events: {error}"))),
@@ -8955,16 +9006,23 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
                         .is_some_and(|selected| selected.provider == row.provider && selected.model == row.model);
                     view! { <button type="button" role="menuitem" data-selected=selected.then_some("true") on:click=move |_| {
                       state.active_menu.set(None);
-                      state.selected_model.set(Some(row_select.clone()));
-                      state.optimistic_model_selection.set(Some(BrowserModelSelection {
+                      let requested = BrowserModelSelection {
                         provider: row_select.provider.clone(),
                         model: row_select.model.clone(),
                         effort: None,
-                      }));
+                      };
+                      state.optimistic_model_selection.set(Some(requested.clone()));
                       if let Some(session_id) = state.session_id.get_untracked() {
                         let provider = provider.clone(); let model = model.clone();
                         wasm_bindgen_futures::spawn_local(async move {
-                          let _ = unary_call("session/selectModel", json!({"request":{"sessionId":session_id,"provider":provider,"model":model}})).await;
+                          if unary_call("session/selectModel", json!({"request":{"sessionId":session_id,"provider":provider,"model":model}})).await.is_err()
+                            && state.optimistic_model_selection.get_untracked() == Some(requested)
+                          {
+                            // The oracle keeps the prior current selection when
+                            // selectModel fails; optimistic browser state must not
+                            // pin a route the Session never recorded.
+                            state.optimistic_model_selection.set(None);
+                          }
                         });
                       }
                     }><span><strong>{row.label}</strong><br/><small>{format!("{}{}", row.group, row.effort.as_ref().map(|effort| format!(" · {effort}")).unwrap_or_default())}</small></span></button> }
@@ -10999,6 +11057,7 @@ fn BrowserApp() -> impl IntoView {
         notice: RwSignal::new(None),
         models: RwSignal::new(Vec::new()),
         selected_model: RwSignal::new(None),
+        model_catalog_generation: RwSignal::new(0),
         conversation_view: RwSignal::new("chat".to_owned()),
         session_panel_open: RwSignal::new(true),
         session_panel_overlay: RwSignal::new(false),
@@ -11110,26 +11169,7 @@ fn BrowserApp() -> impl IntoView {
                 state.welcome_revision.set(revision);
             }
         }
-        if let Ok(value) = unary_call("session/modelCatalog", json!({})).await {
-            let rows = parse_model_catalog(&value);
-            if let Some(default) = value.get("default") {
-                let provider = default
-                    .get("provider")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default();
-                let model = default
-                    .get("model")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default();
-                if let Some(row) = rows
-                    .iter()
-                    .find(|row| row.provider == provider && row.model == model)
-                {
-                    state.selected_model.set(Some(row.clone()));
-                }
-            }
-            state.models.set(rows);
-        }
+        refresh_model_catalog(state).await;
         if let Ok(value) = unary_call("permissionPresets/catalog", json!({})).await {
             let rows = parse_permissions(&value, &state.locale.get_untracked());
             if let Some(default) = value.get("defaultPreset").and_then(Value::as_str) {

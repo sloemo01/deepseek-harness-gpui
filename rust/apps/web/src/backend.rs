@@ -44,7 +44,8 @@ use dsh_api_session_controller::units::u003::wire::{
     SessionProjectionBaseline, SessionProjectionChangeValue, SessionProjectionHints,
     SessionProjectionHintsKind, SessionProjectionsRequest, SessionProjectionsValue,
     SessionPromptRequest, SessionRenameRequest, SessionRenameValue, SessionSearchItem,
-    SessionSearchRequest, SessionSearchValue, SessionSummary, SessionWireEvent, SessionWireHeader,
+    SessionSearchRequest, SessionSearchValue, SessionSelectModelRequest, SessionSummary,
+    SessionWireEvent, SessionWireHeader,
 };
 use dsh_api_session_controller::units::u003::wire::{
     SessionAttachmentRequest, SessionForkRequest, SessionUpdateQueueRequest,
@@ -1976,6 +1977,7 @@ pub struct BrowserBackend {
     plugin_manager: SyncMutex<Option<Arc<PluginManager>>>,
     agent_host: LiveAgentHost,
     default_model: AgentModelSelection,
+    default_model_service: Arc<crate::command_plane::SettingsDefaultModel>,
     session_event_objects: SyncMutex<HashMap<String, u64>>,
     account: AccountBackend,
     settings: SettingsBackend,
@@ -2133,10 +2135,13 @@ impl BrowserBackend {
         {
             let control_sender = control_events.clone();
             let ids = Arc::clone(&projection_session_ids);
+            let projections_for_control = projections.clone();
             projections
                 .registry()
                 .on_event_change(Box::new(move |token, changes, seq| {
-                    let session_id = ids.lock().expect("poisoned").get(&token).cloned();
+                    let session_id = projections_for_control
+                        .session_id_for_token(token)
+                        .or_else(|| ids.lock().expect("poisoned").get(&token).cloned());
                     let Some(session_id) = session_id else {
                         return;
                     };
@@ -2224,6 +2229,7 @@ impl BrowserBackend {
         // The fork-query and upload facades late-bind exactly this one host;
         // composition is fully assembled before any command can execute.
         let _ = shared.host.set(composition.host.clone());
+        let default_model_service = shared.default_model.clone();
         let agent_host = composition.host.clone();
         let command_port = composition.command_port.clone();
         let plugin_manager = if options.compose_plugin_manager {
@@ -2255,6 +2261,7 @@ impl BrowserBackend {
             plugin_manager: SyncMutex::new(plugin_manager),
             agent_host,
             default_model,
+            default_model_service,
             session_event_objects: SyncMutex::new(HashMap::new()),
             account,
             settings,
@@ -2371,10 +2378,28 @@ impl BrowserBackend {
         }
     }
 
+    /// Exact projection baseline for one Session, preferring the live
+    /// attachment facade so baseline reads and event-driven updates share one
+    /// watermark cell. Cold Sessions keep the backend-owned stable facade;
+    /// live Sessions never duplicate projection state under a second token.
+    fn projection_baseline_for_session(
+        &self,
+        session_id: &str,
+        header: &CoreSessionHeader,
+        events: Arc<Vec<EventEnvelope>>,
+    ) -> SessionProjectionBaseline {
+        let id = CoreSessionId::from(session_id);
+        if let Some(facade) = self.projections.facade_of(&id) {
+            return self.projection_baseline(facade.as_ref());
+        }
+        let facade = self.projection_facade(session_id, header, events);
+        self.projection_baseline(&facade)
+    }
+
     /// Exact projection baseline at the session's current cursor. The
     /// registry's watermark cells advance incrementally across calls, so a
     /// repeated read folds only events committed since the previous read.
-    fn projection_baseline(&self, facade: &BackendProjectionSession) -> SessionProjectionBaseline {
+    fn projection_baseline(&self, facade: &dyn ProjectionSession) -> SessionProjectionBaseline {
         let snapshot = self.projections.registry().snapshot(facade, None);
         SessionProjectionBaseline {
             as_of_seq: snapshot.as_of_seq,
@@ -2382,14 +2407,28 @@ impl BrowserBackend {
         }
     }
 
+    /// Summary hints prefer the live facade for the same single-watermark
+    /// reason as exact baselines; cold Sessions retain the backend-owned
+    /// stable facade.
+    fn projection_hints_for_session(
+        &self,
+        session_id: &str,
+        header: &CoreSessionHeader,
+        events: Arc<Vec<EventEnvelope>>,
+    ) -> Option<SessionProjectionHints> {
+        let id = CoreSessionId::from(session_id);
+        if let Some(facade) = self.projections.facade_of(&id) {
+            return self.projection_hints(facade.as_ref());
+        }
+        let facade = self.projection_facade(session_id, header, events);
+        self.projection_hints(&facade)
+    }
+
     /// Summary-scoped projection hints for one list row, or `None` when no
     /// summary key carries a value — the oracle's `hintsOf` empty-block rule.
     /// The fold is exact rather than cache-served, so the watermark is in the
     /// session's own sequence space and the kind is `sequenced`.
-    fn projection_hints(
-        &self,
-        facade: &BackendProjectionSession,
-    ) -> Option<SessionProjectionHints> {
+    fn projection_hints(&self, facade: &dyn ProjectionSession) -> Option<SessionProjectionHints> {
         let keys = self.projections.registry().summary_keys();
         let snapshot = self.projections.registry().snapshot(facade, Some(&keys));
         if snapshot.values.is_empty() {
@@ -2540,11 +2579,21 @@ impl BrowserBackend {
         // rare host operations (rename today), so the re-read is bounded by
         // the session's own size.
         if let Ok((header, full)) = self.read_session(session_id).await {
-            let facade = self.projection_facade(session_id, &header, Arc::new(full));
-            for item in &committed {
-                self.projections
-                    .registry()
-                    .drive(&facade, &projection_event(item));
+            // A retained live attachment already observes `append_many` and
+            // drives its own facade synchronously. This manual drive is only
+            // for the un-attached stable facade; driving the live facade here
+            // would duplicate the observer's work.
+            if self
+                .projections
+                .facade_of(&CoreSessionId::from(session_id))
+                .is_none()
+            {
+                let facade = self.projection_facade(session_id, &header, Arc::new(full));
+                for item in &committed {
+                    self.projections
+                        .registry()
+                        .drive(&facade, &projection_event(item));
+                }
             }
         }
         for item in &events {
@@ -2585,8 +2634,7 @@ impl BrowserBackend {
     ) -> Result<Value, RemoteFailure> {
         let session_id = request.session_id.as_str().to_owned();
         let (header, events) = self.read_session(&session_id).await?;
-        let facade = self.projection_facade(&session_id, &header, Arc::new(events));
-        let baseline = self.projection_baseline(&facade);
+        let baseline = self.projection_baseline_for_session(&session_id, &header, Arc::new(events));
         encode(Some(SessionProjectionsValue::Sequenced {
             as_of_seq: baseline.as_of_seq,
             values: baseline.values,
@@ -2604,9 +2652,11 @@ impl BrowserBackend {
         let mut blocks = std::collections::BTreeMap::new();
         for session in self.runtime.sessions().list() {
             let session_id = session.id().as_str().to_owned();
-            let facade =
-                self.projection_facade(&session_id, &session.header(), Arc::new(session.events()));
-            let baseline = self.projection_baseline(&facade);
+            let baseline = self.projection_baseline_for_session(
+                &session_id,
+                &session.header(),
+                Arc::new(session.events()),
+            );
             blocks.insert(session_id.into(), baseline);
         }
         Ok(stream! {
@@ -3284,9 +3334,11 @@ impl BrowserBackend {
                     updated_at = last.time;
                 }
                 blank = !events.iter().any(|event| event.kind == "turn/start");
-                let facade =
-                    self.projection_facade(snapshot.header.id.as_str(), &header, Arc::new(events));
-                projections = self.projection_hints(&facade);
+                projections = self.projection_hints_for_session(
+                    snapshot.header.id.as_str(),
+                    &header,
+                    Arc::new(events),
+                );
             }
             items.push(SessionSummary {
                 agent_available: self
@@ -3633,6 +3685,29 @@ impl BrowserBackend {
         })
     }
 
+    /// `session/selectModel` through the oracle command plane. Validation,
+    /// durable `model/selection` admission, and background default persistence
+    /// all remain in the Session command controller; this adapter only carries
+    /// the committed result or typed refusal across the wire.
+    async fn session_select_model(
+        &self,
+        request: SessionSelectModelRequest,
+    ) -> Result<Value, RemoteFailure> {
+        let Some(serving) = self.command_serving() else {
+            return Err(failure(
+                "session/agent-unavailable",
+                "no production agent runtime is composed for browser model selection yet",
+            ));
+        };
+        let session_id = request.session_id.as_str().to_owned();
+        let value = serving
+            .select_model(request)
+            .await
+            .map_err(serving_failure)?;
+        self.forward_live_session_events(&session_id);
+        encode(value)
+    }
+
     async fn session_prompt(
         &self,
         request: SessionPromptRequest,
@@ -3832,8 +3907,8 @@ impl BrowserBackend {
             .map(|event| event.seq.get() as i64)
             .unwrap_or(-1);
         let events = Arc::new(events);
-        let facade = self.projection_facade(session_id.as_str(), &header, Arc::clone(&events));
-        let projections = self.projection_baseline(&facade);
+        let projections =
+            self.projection_baseline_for_session(session_id.as_str(), &header, Arc::clone(&events));
         let records = events
             .iter()
             .map(
@@ -4117,7 +4192,7 @@ pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGa
 pub fn compose_dispatcher_with_backend_and_llm(
     backend: Arc<BrowserBackend>,
     llm: Option<Arc<LlmRuntime>>,
-    default_model: Option<dsh_core_agent_default_model::units::u041a::ModelSelection>,
+    _default_model: Option<dsh_core_agent_default_model::units::u041a::ModelSelection>,
 ) -> TypertGatewayDispatcher {
     let mut dispatcher = TypertGatewayDispatcher::new();
     let settings_provider: Arc<dyn settings_controller::SettingsFormsPort> =
@@ -4422,6 +4497,22 @@ pub fn compose_dispatcher_with_backend_and_llm(
             })
         })
     });
+    register_unary(
+        &mut dispatcher,
+        "session",
+        "selectModel",
+        vec!["request"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let request = decode(&args, 0, "session/selectModel request")?;
+                    backend.session_select_model(request).await
+                })
+            })
+        },
+    );
     register_unary(&mut dispatcher, "session", "rename", vec!["request"], {
         let backend = backend.clone();
         Arc::new(move |args, _invocation| {
@@ -4944,18 +5035,17 @@ pub fn compose_dispatcher_with_backend_and_llm(
     );
     register_unary(&mut dispatcher, "session", "modelCatalog", vec![], {
         let llm = llm.clone();
-        let default_model = default_model.clone();
+        let default_model = backend.default_model_service.clone();
         Arc::new(move |_args, _invocation| {
             let llm = llm.clone();
             let default_model = default_model.clone();
             Box::pin(async move {
                 let llm = llm.ok_or_else(|| internal("llm runtime is unavailable"))?;
-                let default_model = default_model
-                    .ok_or_else(|| internal("agent default model service is unavailable"))?;
+                let current = default_model.current_model();
                 let default = ModelSelection {
-                    provider: default_model.provider,
-                    model: default_model.model,
-                    reasoning_effort: default_model.reasoning_effort,
+                    provider: current.provider,
+                    model: current.model,
+                    reasoning_effort: current.reasoning_effort,
                 };
                 let facade = RuntimeLlmRegistryFacade { runtime: llm };
                 encode(build_model_catalog(&facade, &default).await)
@@ -6384,6 +6474,84 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn live_model_selection_reaches_control_stream_and_exact_projection_read() {
+        let (backend, session_id, root) = backend_with_session().await;
+        assert!(
+            backend
+                .projections
+                .facade_of(&CoreSessionId::from(session_id.as_str()))
+                .is_some(),
+            "session creation retains the production live projection attachment"
+        );
+        let mut stream = backend
+            .session_control_stream()
+            .await
+            .expect("control stream");
+        let first = stream
+            .next()
+            .await
+            .expect("baseline frame")
+            .expect("frame ok")
+            .expect("frame value");
+        assert_eq!(first["type"], json!("baseline"));
+        assert_eq!(
+            first["value"]["projections"][&session_id]["values"]["modelSelection"],
+            json!({ "lastUsed": null, "next": null }),
+            "opening baseline uses the live facade's modelSelection wire view"
+        );
+
+        let selection = event(
+            "model/selection",
+            0,
+            json!({ "provider": "nvidia-nim", "model": "nemotron", "reasoningEffort": "high" }),
+        )
+        .expect("model selection event");
+        backend
+            .append_events(&session_id, vec![selection])
+            .await
+            .expect("append model selection");
+        let frame = tokio::time::timeout(std::time::Duration::from_secs(2), async {
+            loop {
+                let frame = stream
+                    .next()
+                    .await
+                    .expect("control stream remains open")
+                    .expect("frame ok")
+                    .expect("frame value");
+                if frame["type"] == json!("projection") {
+                    break frame;
+                }
+            }
+        })
+        .await
+        .expect("live projection frame arrives");
+        assert_eq!(frame["sessionId"], json!(session_id.as_str()));
+        assert_eq!(frame["seq"], json!(0));
+        let change = frame["changes"]
+            .as_array()
+            .expect("changes")
+            .iter()
+            .find(|change| change["key"] == json!("modelSelection"))
+            .expect("modelSelection change");
+        assert_eq!(
+            change["val"]["next"],
+            json!({ "provider": "nvidia-nim", "model": "nemotron", "reasoningEffort": "high" })
+        );
+
+        let exact = backend
+            .session_projections(SessionProjectionsRequest {
+                session_id: session_id.as_str().into(),
+            })
+            .await
+            .expect("exact projection read");
+        assert_eq!(
+            exact["values"]["modelSelection"]["next"]["model"],
+            json!("nemotron")
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
     async fn session_list_rows_carry_summary_projection_hints() {
         let (backend, session_id, root) = backend_with_session().await;
         let list = backend.session_list().await.expect("list");
@@ -6481,6 +6649,7 @@ mod tests {
 
     struct RecordingPort {
         prompts: SyncMutex<Vec<(String, String, Option<String>)>>,
+        selections: SyncMutex<Vec<(String, String, String)>>,
         forked: SyncMutex<Vec<String>>,
         cancelled: SyncMutex<Vec<String>>,
     }
@@ -6489,6 +6658,7 @@ mod tests {
         fn new() -> Self {
             Self {
                 prompts: SyncMutex::new(Vec::new()),
+                selections: SyncMutex::new(Vec::new()),
                 forked: SyncMutex::new(Vec::new()),
                 cancelled: SyncMutex::new(Vec::new()),
             }
@@ -6515,12 +6685,25 @@ mod tests {
 
         async fn select_model(
             &self,
-            _request: dsh_api_session_controller::units::u003::wire::SessionSelectModelRequest,
+            request: dsh_api_session_controller::units::u003::wire::SessionSelectModelRequest,
         ) -> Result<
             dsh_api_session_controller::units::u003::wire::SessionSelectModelValue,
             dsh_api_session_controller::units::u003::wire::RemoteFailure,
         > {
-            Err(unavailable("select_model"))
+            self.selections.lock().expect("poisoned").push((
+                request.session_id.as_str().to_owned(),
+                request.provider.clone(),
+                request.model.clone(),
+            ));
+            Ok(
+                dsh_api_session_controller::units::u003::wire::SessionSelectModelValue {
+                    selected: dsh_api_session_controller::units::u003::wire::ModelSelection {
+                        provider: request.provider,
+                        model: request.model,
+                        reasoning_effort: request.reasoning_effort,
+                    },
+                },
+            )
         }
 
         async fn rename(
@@ -6635,6 +6818,40 @@ mod tests {
             }
             dsh_api_gateway::units::u001::host_api::CarrierUnaryResult::Absent => Ok(Value::Null),
         }
+    }
+
+    #[tokio::test]
+    async fn carrier_routes_select_model_through_command_port() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let port = Arc::new(RecordingPort::new());
+        backend.install_command_serving(Arc::new(
+            dsh_api_session_controller::units::u003::host::SessionCommandServing::new(port.clone()),
+        ));
+        let value = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/selectModel",
+            json!({
+                "request": {
+                    "sessionId": session_id,
+                    "provider": "nvidia-nim",
+                    "model": "nemotron",
+                    "reasoningEffort": "high",
+                }
+            }),
+        )
+        .await
+        .expect("selectModel unary is registered");
+        assert_eq!(value["selected"]["model"], json!("nemotron"));
+        assert_eq!(value["selected"]["reasoningEffort"], json!("high"));
+        assert_eq!(
+            port.selections.lock().expect("poisoned").as_slice(),
+            &[(
+                session_id.clone(),
+                "nvidia-nim".to_owned(),
+                "nemotron".to_owned()
+            )]
+        );
+        let _ = std::fs::remove_dir_all(root);
     }
 
     /// The serving plane routes `session/prompt` through the installed command
