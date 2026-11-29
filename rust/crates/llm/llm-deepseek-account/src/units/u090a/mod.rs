@@ -372,11 +372,14 @@ impl DeepSeekAccountPlugin {
                                 let mapped = if revoked_now {
                                     signed_out_mid_request(error)
                                 } else if error.failure.code == QUOTA_EXCEEDED_CODE {
+                                    // The oracle spreads the whole failure, so
+                                    // retry hints and request identity survive.
                                     let mut quota = LlmError::new(
                                         error.failure.message.clone(),
                                         ACCOUNT_QUOTA_EXCEEDED_CODE,
                                     );
-                                    quota.failure.status = error.failure.status;
+                                    quota.failure = error.failure.clone();
+                                    quota.failure.code = ACCOUNT_QUOTA_EXCEEDED_CODE.into();
                                     quota.cause = Some(error.failure.message);
                                     quota
                                 } else if error.failure.status != Some(401.0) {
@@ -386,7 +389,8 @@ impl DeepSeekAccountPlugin {
                                         error.failure.message.clone(),
                                         "ACCOUNT_TOKEN_INVALID",
                                     );
-                                    rejected.failure.status = error.failure.status;
+                                    rejected.failure = error.failure.clone();
+                                    rejected.failure.code = "ACCOUNT_TOKEN_INVALID".into();
                                     rejected.cause = Some(error.failure.message);
                                     if let Some(reject) = &reject {
                                         (reject)().await;
