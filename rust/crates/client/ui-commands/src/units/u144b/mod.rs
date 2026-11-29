@@ -5,6 +5,10 @@
 //! shell owns filtering, grouping, highlight, confirmation, cancellation, token
 //! consumption ordering, and settlement single-flight semantics.
 
+pub mod directory;
+pub mod popup;
+pub mod surface;
+
 use std::any::Any;
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
@@ -13,6 +17,7 @@ use dsh_client_ui_input_trigger::units::u141b::{
     ClientSessionContext, InputTriggerCandidate, TokenSpan,
 };
 use dsh_ui_prelude::async_trait;
+use dsh_util_text_search::units::u078a::{SearchKeys, TextSearchIndex};
 
 /// Copy for an option that must be acknowledged before selection can run.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -215,141 +220,21 @@ pub fn group_options(options: &[SelectOption]) -> Vec<OptionGroup> {
         .collect()
 }
 
-fn strip_stroked(ch: char) -> char {
-    match ch {
-        'ø' => 'o',
-        'Ø' => 'O',
-        'ł' => 'l',
-        'Ł' => 'L',
-        'đ' | 'ð' => 'd',
-        'Đ' | 'Ð' => 'D',
-        'ı' => 'i',
-        'ħ' => 'h',
-        'Ħ' => 'H',
-        'ŧ' => 't',
-        'Ŧ' => 'T',
-        _ => ch,
-    }
-}
-
-/// Width/case/diacritic-insensitive comparison form. Full NFKC compatibility
-/// is supplied by the host text-search facade; Latin combining marks and the
-/// stroked letters called out by the TypeScript implementation are exact here.
-pub fn search_fold(value: &str) -> String {
-    value
-        .chars()
-        .map(strip_stroked)
-        .flat_map(char::to_lowercase)
-        .filter(|ch| !('\u{300}'..='\u{36f}').contains(ch))
-        .collect()
-}
-
-fn is_word_start(text: &str, byte_index: usize, ch: char) -> bool {
-    if byte_index == 0 {
-        return true;
-    }
-    let Some((_, previous)) = text
-        .get(..byte_index)
-        .and_then(|prefix| prefix.char_indices().next_back())
-    else {
-        return true;
-    };
-    let unspaced =
-        matches!(ch, '\u{3400}'..='\u{9fff}' | '\u{3040}'..='\u{30ff}' | '\u{ac00}'..='\u{d7af}');
-    !previous.is_alphanumeric() || unspaced || (ch.is_uppercase() && previous.is_lowercase())
-}
-
-fn in_order(term: &str, text: &str) -> bool {
-    let mut chars = text.chars();
-    term.chars()
-        .all(|needle| chars.by_ref().any(|ch| ch == needle))
-}
-
-fn fuzzy_score(term: &str, text: &str) -> Option<f32> {
-    let folded_term = search_fold(term);
-    let folded_text = search_fold(text);
-    if folded_term.is_empty() {
-        return Some(4.0);
-    }
-    if folded_text.starts_with(&folded_term) {
-        return Some(4.0);
-    }
-    if folded_text.contains(&folded_term) {
-        return Some(3.0);
-    }
-    if !in_order(&folded_term, &folded_text) {
-        return None;
-    }
-    // Approximate fuzzysort's word-start gate and prefer compact early matches.
-    let first = folded_term.chars().next()?;
-    let mut best: Option<f32> = None;
-    for (index, ch) in text.char_indices() {
-        if strip_stroked(ch).to_lowercase().next() != Some(first) || !is_word_start(text, index, ch)
-        {
-            continue;
-        }
-        let tail = search_fold(&text[index..]);
-        if !in_order(&folded_term, &tail) {
-            continue;
-        }
-        let span = folded_term
-            .chars()
-            .last()
-            .and_then(|last| {
-                tail.char_indices()
-                    .scan(0usize, |consumed, (at, ch)| {
-                        let _ = at;
-                        *consumed += 1;
-                        Some((*consumed, ch))
-                    })
-                    .find(|(_, ch)| *ch == last)
-                    .map(|(count, _)| count)
-            })
-            .unwrap_or(folded_term.chars().count());
-        let density = folded_term.chars().count() as f32 / span.max(1) as f32;
-        let score = 2.0 + density.min(0.99);
-        best = Some(best.map_or(score, |old: f32| old.max(score)));
-    }
-    best
-}
-
-fn row_matches(option: &SelectOption, term: &str) -> Option<f32> {
-    let mut best = fuzzy_score(term, &option.label);
-    if let Some(detail) = &option.detail
-        && search_fold(detail).contains(&search_fold(term))
-    {
-        best = Some(best.map_or(1.0, |score| score.max(1.0)));
-    }
-    best
-}
-
-/// Filter and rank rows within each group. Labels match fuzzily, details as
-/// substrings, blank search keeps every row, and groups keep first-occurrence order.
+/// Filter and rank rows within each group through the shared text-search
+/// index: labels are fuzzy keys, details substring keys, a blank search keeps
+/// every row in build order, and groups keep first-occurrence order.
 pub fn filter_options(options: &[SelectOption], search: &str) -> Vec<SelectOption> {
-    let terms: Vec<_> = search.split_whitespace().collect();
     group_options(options)
         .into_iter()
         .flat_map(|group| {
-            let mut scored: Vec<(usize, f32, SelectOption)> = group
-                .rows
-                .into_iter()
-                .enumerate()
-                .filter_map(|(index, option)| {
-                    let mut total = 0.0;
-                    for term in &terms {
-                        total += row_matches(&option, term)?;
-                    }
-                    Some((index, total, option))
-                })
-                .collect();
-            // Stable sort: equal scores keep product order.
-            scored.sort_by(|(ai, ascore, _), (bi, bscore, _)| {
-                bscore.total_cmp(ascore).then(ai.cmp(bi))
-            });
-            scored
-                .into_iter()
-                .map(|(_, _, option)| option)
-                .collect::<Vec<_>>()
+            TextSearchIndex::new(group.rows, |option: &SelectOption| SearchKeys {
+                fuzzy: vec![Some(option.label.clone())],
+                substring: vec![option.detail.clone()],
+            })
+            .search(search)
+            .into_iter()
+            .cloned()
+            .collect::<Vec<_>>()
         })
         .collect()
 }
@@ -680,6 +565,7 @@ pub struct CommandRegistrationError(pub String);
 #[derive(Default)]
 pub struct CommandUiRegistry {
     contributions: BTreeMap<String, CommandContribution>,
+    contribution_order: Vec<String>,
     decorations: BTreeMap<String, CommandDecoration>,
 }
 
@@ -695,6 +581,7 @@ impl CommandUiRegistry {
                 contribution.name
             )));
         }
+        self.contribution_order.push(contribution.name.clone());
         self.contributions
             .insert(contribution.name.clone(), contribution);
         Ok(())
@@ -702,7 +589,23 @@ impl CommandUiRegistry {
 
     /// Remove one contribution by name.
     pub fn unregister(&mut self, name: &str) -> bool {
-        self.contributions.remove(name).is_some()
+        let removed = self.contributions.remove(name).is_some();
+        if removed {
+            self.contribution_order.retain(|key| key != name);
+        }
+        removed
+    }
+
+    /// Available contributions in registration order, matching the oracle Map iteration.
+    pub fn contributions<'a>(
+        &'a self,
+        session: &'a ClientSessionContext,
+    ) -> impl Iterator<Item = &'a CommandContribution> {
+        self.contribution_order.iter().filter_map(move |name| {
+            self.contributions
+                .get(name)
+                .filter(|contribution| (contribution.available)(session))
+        })
     }
 
     /// Hang a decoration on a host command.
@@ -735,11 +638,10 @@ impl CommandUiRegistry {
         self.decorations.get(name)
     }
 
-    /// Rows for available client contributions in name order (BTreeMap order),
+    /// Rows for available client contributions in registration order,
     /// for composition after the host catalog.
     pub fn contribution_rows(&self, session: &ClientSessionContext) -> Vec<InputTriggerCandidate> {
-        self.contributions
-            .values()
+        self.contributions(session)
             .filter(|contribution| (contribution.available)(session))
             .map(|contribution| InputTriggerCandidate {
                 name: contribution.name.clone(),
