@@ -361,6 +361,26 @@ impl TypertGatewayDispatcher {
         self.withdrawn.insert(endpoint, descriptor);
     }
 
+    /// Canonical endpoints of every actively registered unary (non-stream)
+    /// method, sorted and deduplicated. Carriers that must expose the complete
+    /// implemented unary surface derive their route set from this inventory
+    /// instead of a second handwritten copy that can silently drift.
+    pub fn unary_endpoints(&self) -> Vec<String> {
+        let mut endpoints: Vec<String> = self
+            .methods
+            .iter()
+            .filter(|(_, methods)| {
+                methods
+                    .iter()
+                    .any(|method| method.descriptor.mode.is_none())
+            })
+            .map(|(endpoint, _)| endpoint.clone())
+            .collect();
+        endpoints.sort();
+        endpoints.dedup();
+        endpoints
+    }
+
     /// Whether this endpoint is claimed by an active or previously seen definition.
     pub fn claims_endpoint(&self, endpoint: &str) -> bool {
         endpoint == "$events/result"
