@@ -7,7 +7,6 @@ pub mod u132c;
 pub mod u135b;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod u135c;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod u136b;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod u140b;

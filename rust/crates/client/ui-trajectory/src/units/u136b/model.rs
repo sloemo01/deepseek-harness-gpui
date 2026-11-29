@@ -6,8 +6,8 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use dsh_prelude::chrono::{Local, TimeZone};
-use dsh_prelude::serde_json::{Map, Value as JsonValue};
+use crate::prelude::chrono::{Local, TimeZone};
+use crate::prelude::serde_json::{Map, Value as JsonValue};
 
 use crate::units::u132a::{
     COMPACTION_INTERRUPTED_ERROR, CollapsedSummaryKind, TrajectoryCellKind, TrajectoryCellProps,
@@ -1383,7 +1383,7 @@ pub fn prompt_diff_lines(before: &str, after: &str) -> Vec<PromptDiffLine> {
 }
 
 pub fn parse_tool_schema(value: &str) -> Option<ParsedToolSchema> {
-    let parsed = dsh_prelude::serde_json::from_str::<JsonValue>(value).ok()?;
+    let parsed = crate::prelude::serde_json::from_str::<JsonValue>(value).ok()?;
     let schema = parsed.as_object()?;
     let name = schema.get("name")?.as_str()?.to_string();
     let description = schema.get("description")?.as_str()?.to_string();
@@ -1396,7 +1396,7 @@ pub fn parse_tool_schema(value: &str) -> Option<ParsedToolSchema> {
 }
 
 pub fn parse_json_container(value: &str) -> Option<JsonValue> {
-    let parsed = dsh_prelude::serde_json::from_str::<JsonValue>(value).ok()?;
+    let parsed = crate::prelude::serde_json::from_str::<JsonValue>(value).ok()?;
     (parsed.is_object() || parsed.is_array()).then_some(parsed)
 }
 
