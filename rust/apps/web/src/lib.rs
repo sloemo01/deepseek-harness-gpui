@@ -9,5 +9,6 @@ pub mod backend;
 pub mod command_handlers;
 pub mod command_plane;
 pub mod terminal;
+pub mod title_plane;
 pub mod units;
 pub mod webhost;

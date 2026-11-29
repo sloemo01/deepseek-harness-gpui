@@ -775,6 +775,7 @@ mod tests {
     struct CapturedRequest {
         path: String,
         authorization: Option<String>,
+        body: Value,
     }
 
     struct LocalServer {
@@ -854,9 +855,14 @@ mod tests {
                         };
                         bytes.extend_from_slice(&chunk[..read]);
                     }
+                    let request_body = serde_json::from_slice(
+                        &bytes[header_end..bytes.len().min(header_end + content_length)],
+                    )
+                    .unwrap_or_default();
                     let _ = tx.send(CapturedRequest {
                         path: path.clone(),
                         authorization,
+                        body: request_body,
                     });
                     if path == "/api/oauth/token" && refresh_delay_ms > 0 {
                         tokio::time::sleep(Duration::from_millis(refresh_delay_ms)).await;
@@ -875,7 +881,7 @@ mod tests {
                     } else if path == "/chat/completions" {
                         ("200 OK", concat!(
                             "data: {\"id\":\"cmpl-test\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"ok\"},\"finish_reason\":null}]}\n\n",
-                            "data: {\"id\":\"cmpl-test\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":2,\"completion_tokens\":1}}\n\n",
+                            "data: {\"id\":\"cmpl-test\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":21,\"completion_tokens\":8,\"prompt_tokens_details\":{\"cached_tokens\":17,\"cache_write_tokens\":2}}}\n\n",
                             "data: [DONE]\n\n"
                         ).to_owned(), "text/event-stream")
                     } else {
@@ -1268,9 +1274,22 @@ mod tests {
         )
         .await
         .expect("production runtime consumes the stored credential");
-        drain(&mut stream).await;
+        let chunks = stream.collect::<Vec<_>>().await;
         let inference = server.requests.recv().await.unwrap();
         assert_eq!(inference.path, "/chat/completions");
+        assert_eq!(inference.body["stream_options"]["include_usage"], true);
+        assert!(
+            chunks.iter().any(|chunk| matches!(
+                chunk,
+                dsh_llm_llm::units::u085a::StreamChunk::Usage { usage }
+                    if usage.input_tokens == 2.0
+                        && usage.output_tokens == 8.0
+                        && usage.total_tokens == Some(29.0)
+                        && usage.cache_read_tokens == Some(17.0)
+                        && usage.cache_write_tokens == Some(2.0)
+            )),
+            "production runtime maps disjoint oracle usage buckets"
+        );
         assert_eq!(
             inference.authorization.as_deref(),
             Some("Bearer stored-access")
