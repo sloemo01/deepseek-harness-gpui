@@ -84,6 +84,87 @@ pub struct MessageFeedbackError {
 
 pub type MessageFeedbackActionResult = Result<(), MessageFeedbackError>;
 
+/// Human-readable text for one business failure code, verbatim from the
+/// browser controller's developer-facing failure branch.
+pub fn describe(code: &str) -> String {
+    match code {
+        "session-not-found" => "this session is no longer persisted",
+        "target-not-found" => "this message is not a persisted assistant message",
+        "version-conflict" => "feedback changed elsewhere",
+        "note-blank" => "a note must contain a non-whitespace character",
+        "note-too-large" => "the note is too long",
+        other => other,
+    }
+    .to_owned()
+}
+
+/// The generated Remote's two failure planes. A carrier failure keeps the
+/// transport-supplied message verbatim; a business failure is reduced to its
+/// stable code plus the browser controller's human description. The planes
+/// must stay distinct because only a business `version-conflict` carries an
+/// authoritative item for reconciliation.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FeedbackRemoteError {
+    Carrier { code: String, message: String },
+    Business(MessageFeedbackError),
+}
+
+impl FeedbackRemoteError {
+    pub fn carrier(code: impl Into<String>, message: impl Into<String>) -> Self {
+        Self::Carrier {
+            code: code.into(),
+            message: message.into(),
+        }
+    }
+
+    pub fn business(code: impl Into<String>) -> Self {
+        let code = code.into();
+        Self::Business(MessageFeedbackError {
+            message: describe(&code),
+            code,
+            current: None,
+        })
+    }
+
+    pub fn business_conflict(current: Option<MessageFeedbackItem>) -> Self {
+        Self::Business(MessageFeedbackError::conflict(current))
+    }
+
+    /// Authoritative item carried only by a business version conflict. The
+    /// nested item is optional because the conflict can report that feedback
+    /// is now absent; non-conflict failures carry no reconciliation at all.
+    pub fn conflict_current(&self) -> Option<Option<MessageFeedbackItem>> {
+        match self {
+            Self::Business(error) if error.code == "version-conflict" => {
+                Some(error.current.clone())
+            }
+            _ => None,
+        }
+    }
+
+    /// Settled action failure exposed to controls. The authoritative conflict
+    /// item is deliberately stripped after reconciliation, matching the
+    /// browser result object, which contains only `code` and `message`.
+    pub fn into_action_error(self) -> MessageFeedbackError {
+        match self {
+            Self::Carrier { code, message } => MessageFeedbackError::new(code, message),
+            Self::Business(error) => {
+                let message = describe(&error.code);
+                MessageFeedbackError::new(error.code, message)
+            }
+        }
+    }
+
+    /// Snapshot error text for the seeding read: carrier text verbatim,
+    /// business text through the browser `describe` mapping.
+    pub fn load_message(&self) -> String {
+        match self {
+            Self::Carrier { message, .. } => message.clone(),
+            Self::Business(error) => describe(&error.code),
+        }
+    }
+}
+
 impl MessageFeedbackError {
     pub fn new(code: impl Into<String>, message: impl Into<String>) -> Self {
         Self {
