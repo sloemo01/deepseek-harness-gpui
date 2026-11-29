@@ -43,6 +43,24 @@ pub fn prepare_profile_resolution(
     );
 
     let install_anchor = install_anchor(install_directory);
+    // Packaged oracle installations carry the product plugin closure inside the
+    // installation's own `node_modules` because the CLI is itself an npm
+    // package. A native binary distribution has no such closure, so admitted
+    // product plugins cannot resolve at all — the boot then either fails or
+    // composes a bare preset. The oracle-faithful fallback materializes the
+    // published npm closure once per closure version below the Harness home
+    // and resolves product plugins from it, mirroring how the oracle runs its
+    // package manager for registry plugins in the profile directory.
+    let npm_closure = if materialized.is_none()
+        && !install_directory
+            .join("node_modules/@deepseek-ai/dsh/package.json")
+            .is_file()
+        && !legacy_entries.is_empty()
+    {
+        ensure_npm_closure(home)?
+    } else {
+        None
+    };
     let resolution_profile = app_boot::profile::load_profile_directory(
         "dsh",
         &composition.directory,
@@ -58,6 +76,9 @@ pub fn prepare_profile_resolution(
     .map_err(|message| anyhow!(message))?;
     if let Some(materialized) = &materialized {
         overlay_materialized_payload(&mut resolution, &install_anchor, &materialized.packages);
+    }
+    if let Some(closure_root) = &npm_closure {
+        overlay_npm_closure(&mut resolution, closure_root)?;
     }
     let packages = resolution
         .entries
@@ -77,11 +98,17 @@ pub fn prepare_profile_resolution(
     bridge_config.config_eval_anchor = materialized
         .as_ref()
         .map(|payload| payload.root.join("package.json"))
+        .or_else(|| {
+            npm_closure
+                .as_ref()
+                .map(|root| root.join("node_modules/@deepseek-ai/dsh/package.json"))
+        })
         .or_else(|| Some(install_anchor.clone()));
     let bridge = Arc::new(NodeJsBridge::new(bridge_config));
     registry.set_legacy_resolver(Arc::new(RuntimeLegacyResolver {
         install_directory: install_directory.to_path_buf(),
         profile_directory: composition.directory.clone(),
+        extra_base: npm_closure.clone(),
         packages,
     }));
     Ok(ProfileResolution {
@@ -188,6 +215,7 @@ fn valid_package_root(name: &str) -> Option<String> {
 struct RuntimeLegacyResolver {
     install_directory: PathBuf,
     profile_directory: PathBuf,
+    extra_base: Option<PathBuf>,
     packages: HashMap<String, PathBuf>,
 }
 
@@ -219,11 +247,15 @@ impl LegacyResolver for RuntimeLegacyResolver {
             }));
         }
         let source_cli = self.install_directory.join("apps/cli");
-        for base in [
+        let mut bases = vec![
             self.profile_directory.clone(),
             self.install_directory.clone(),
             source_cli,
-        ] {
+        ];
+        if let Some(extra) = &self.extra_base {
+            bases.push(extra.clone());
+        }
+        for base in bases {
             if base
                 .join("node_modules")
                 .join(&package_root)
@@ -374,6 +406,119 @@ fn materialize_legacy_payload(
         root: PathBuf::from(root),
         packages,
     }))
+}
+
+/// Scan the materialized npm closure for product plugin packages and overlay
+/// them into the immutable runtime resolution as installation-scope entries.
+/// Only `@deepseek-ai/*` packages need resolution entries; transitive
+/// third-party dependencies resolve through Node's real package-local links.
+fn overlay_npm_closure(
+    resolution: &mut app_boot::RuntimeResolution,
+    closure_root: &Path,
+) -> Result<()> {
+    let scope_dir = closure_root.join("node_modules/@deepseek-ai");
+    let mut packages = Vec::new();
+    let entries = std::fs::read_dir(&scope_dir)
+        .with_context(|| format!("read {}", scope_dir.display()))?;
+    for entry in entries {
+        let entry = entry?;
+        let package_dir = entry.path();
+        let manifest_path = package_dir.join("package.json");
+        if !manifest_path.is_file() {
+            continue;
+        }
+        let manifest: serde_json::Value = serde_json::from_slice(
+            &std::fs::read(&manifest_path)
+                .with_context(|| format!("read {}", manifest_path.display()))?,
+        )
+        .with_context(|| format!("parse {}", manifest_path.display()))?;
+        let Some(name) = manifest.get("name").and_then(serde_json::Value::as_str) else {
+            continue;
+        };
+        let version = manifest
+            .get("version")
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_owned);
+        packages.push((name.to_owned(), package_dir, version));
+    }
+    let declarer = closure_root.join("node_modules/@deepseek-ai/dsh/package.json");
+    overlay_materialized_payload(resolution, &declarer, &packages);
+    Ok(())
+}
+
+/// Materialize the published npm product closure below the Harness home. The
+/// closure install runs once per recorded closure version; concurrent boots
+/// serialize on the payload lock and the final tree swaps in atomically.
+/// Returns the closure root when the product closure was materialized or
+/// already present, `None` when npm is unavailable and no closure exists yet —
+/// in which case resolution proceeds and unresolvable plugins fail loud at
+/// their own admission boundary with the oracle error.
+fn ensure_npm_closure(home: &Path) -> Result<Option<PathBuf>> {
+    let version = std::env::var("DSH_NPM_CLOSURE_VERSION")
+        .ok()
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "latest".to_owned());
+    let output_parent = home.join("legacy-plugin-payload");
+    std::fs::create_dir_all(&output_parent)
+        .with_context(|| format!("create {}", output_parent.display()))?;
+    let closure_root = output_parent.join(format!("npm-closure-{version}"));
+    let ready_marker = closure_root.join("node_modules/@deepseek-ai/dsh/package.json");
+    if ready_marker.is_file() {
+        return Ok(Some(closure_root));
+    }
+    let _lock = legacy_payload_lock(&output_parent)?;
+    if ready_marker.is_file() {
+        return Ok(Some(closure_root));
+    }
+    let npm = std::env::var_os("DSH_NPM_EXECUTABLE")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("npm"));
+    let staging = output_parent.join(format!(".npm-closure-staging-{version}"));
+    if staging.exists() {
+        std::fs::remove_dir_all(&staging)
+            .with_context(|| format!("remove stale {}", staging.display()))?;
+    }
+    std::fs::create_dir_all(&staging)
+        .with_context(|| format!("create {}", staging.display()))?;
+    tracing::info!(
+        version = version.as_str(),
+        "profile boot: materializing npm product closure"
+    );
+    let output = Command::new(&npm)
+        .arg("install")
+        .arg("--prefix")
+        .arg(&staging)
+        .arg(format!("@deepseek-ai/dsh@{version}"))
+        .arg("--no-audit")
+        .arg("--no-fund")
+        .arg("--loglevel=error")
+        .arg("--ignore-scripts")
+        .output()
+        .with_context(|| format!("spawn {}", npm.display()))?;
+    if !output.status.success() {
+        let _ = std::fs::remove_dir_all(&staging);
+        if closure_root.exists() {
+            return Ok(Some(closure_root));
+        }
+        return Err(anyhow!(
+            "npm product closure materialization failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        ));
+    }
+    if closure_root.exists() {
+        std::fs::remove_dir_all(&closure_root)
+            .with_context(|| format!("remove {}", closure_root.display()))?;
+    }
+    std::fs::rename(&staging, &closure_root).with_context(|| {
+        format!(
+            "rename {} to {}",
+            staging.display(),
+            closure_root.display()
+        )
+    })?;
+    tracing::info!("profile boot: npm product closure materialized");
+    Ok(Some(closure_root))
 }
 
 fn collect_admitted_legacy_names(values: &[serde_json::Value], output: &mut BTreeSet<String>) {
