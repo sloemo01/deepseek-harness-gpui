@@ -80,7 +80,7 @@ use uuid::Uuid;
 use wasm_bindgen::{JsCast, closure::Closure, prelude::wasm_bindgen};
 
 use crate::webclient::settings::{
-    BrowserSettingsSnapshot, SettingsSectionId, credential_refs_for_snapshot,
+    BrowserSettingsSnapshot, ModelCatalogModel, SettingsSectionId, credential_refs_for_snapshot,
 };
 use crate::webclient::settings_leptos::BrowserWebSettingsController;
 use crate::webclient::transport::websocket::BrowserWebSocketMux;
@@ -8547,12 +8547,35 @@ fn SettingsSectionHeading(title: String, intro: String) -> impl IntoView {
 }
 
 #[component]
+fn ModelsSettingsCatalog(models: Vec<ModelCatalogModel>) -> impl IntoView {
+    view! {
+        <ul class="st-modelCatalog">
+            {models.into_iter().map(|model| view! {
+                <li><code>{model.id}</code><span>{model.name}</span></li>
+            }).collect_view()}
+        </ul>
+    }
+}
+
+#[component]
 fn ModelsSettingsSection(state: ShellState) -> impl IntoView {
-    let customized_open = RwSignal::new(false);
     let editing = RwSignal::new(false);
     let saving = RwSignal::new(false);
     let key_value = RwSignal::new(String::new());
     let save_error = RwSignal::new(None::<String>);
+    let auth_help_open = RwSignal::new(false);
+    let copy = move |key: &str| settings_copy(&state.locale.get(), "settings.models", key);
+    let directory = LocalResource::new(move || async {
+        unary_call("llm/listConfigurableProviders", json!({})).await.ok()
+    });
+    let catalog = Memo::new(move |_| state.settings_snapshot.with(|snapshot| snapshot.catalog.clone()));
+    let official_models = move || catalog.with(|catalog| {
+        catalog.as_ref()?.groups.iter().find(|group| group.id == "deepseek-official").map(|group| group.models.clone())
+    });
+    let base_url = move || directory.get().flatten().and_then(|value| {
+        let provider = value.as_array()?.iter().find(|provider| provider["provider"] == "deepseek-official")?;
+        provider["defaultBaseURL"].as_str().map(str::to_owned)
+    });
     let credential = move || {
         state.settings_snapshot.with(|snapshot| {
             snapshot
@@ -8575,17 +8598,14 @@ fn ModelsSettingsSection(state: ShellState) -> impl IntoView {
                 .save_credential("DEEPSEEK_API_KEY", &value, &["DEEPSEEK_API_KEY".to_owned()])
                 .await;
             if result.is_ok() {
-                let _ = controller
-                    .load_credentials(&["DEEPSEEK_API_KEY".to_owned()])
-                    .await;
                 let _ = controller.load_model_catalog().await;
-                key_value.set(String::new());
-                editing.set(false);
+                let _ = key_value.try_set(String::new());
+                let _ = editing.try_set(false);
             }
             publish_settings_snapshot(state);
-            saving.set(false);
+            let _ = saving.try_set(false);
             if let Err(error) = result {
-                save_error.set(Some(error.message));
+                let _ = save_error.try_set(Some(error.message));
             }
         });
     };
@@ -8593,17 +8613,31 @@ fn ModelsSettingsSection(state: ShellState) -> impl IntoView {
         <div class="st-section st-models" data-settings-section-view="models">
             <SettingsSectionHeading title=settings_copy(&state.locale.get_untracked(), "settings.models", "title") intro=settings_copy(&state.locale.get_untracked(), "settings.models", "intro")/>
             <section class="st-modelCard" aria-label="DeepSeek API">
-                <header class="st-modelCardHeader"><div class="st-modelProviderHeading"><span class="st-modelProviderIcon">{fish(28, "st-modelFish")}</span><div><h3 class="st-modelProviderName">"DeepSeek API"</h3><span class="st-modelProviderId">"deepseek-official"</span></div></div></header>
-                <div class="st-modelField"><span class="st-modelFieldLabel">{move || settings_copy(&state.locale.get(), "settings.models", "keyInput")}<button type="button" class="st-helpButton" aria-label=move || settings_copy(&state.locale.get(), "settings.models", "authHelp")>"?"</button></span>
+                <header class="st-modelCardHeader"><div class="st-modelProviderHeading"><h3 class="st-modelProviderName">"DeepSeek API"</h3><span class="st-modelProviderId">"deepseek-official"</span></div></header>
+                <div class="st-modelField"><span class="st-modelFieldLabel">{move || copy("keyInput")}<button type="button" class="st-helpButton" aria-label=move || copy("authHelp") aria-expanded=move || auth_help_open.get().to_string() on:click=move |_| auth_help_open.update(|open| *open = !*open)>"?"</button></span>
+                    <Show when=move || auth_help_open.get()>
+                        <p class="st-modelHelp">{move || copy("keyHelp").replace("{env}", "DEEPSEEK_API_KEY")}</p>
+                    </Show>
                     <input class="st-modelInput" type="password" autocomplete="off" spellcheck="false" readonly=move || credential().configured && !editing.get() placeholder=move || settings_copy(&state.locale.get(), "settings.models", "keyPlaceholderFallback").replace("{hint}", "DEEPSEEK_API_KEY") aria-label=move || settings_copy(&state.locale.get(), "settings.models", "keyInput") prop:value=move || if credential().configured && !editing.get() { credential().masked.unwrap_or_default() } else { key_value.get() } on:input=move |event| key_value.set(event_target_value(&event))/>
                     <p class="st-modelNotice">{move || if credential().configured { settings_copy(&state.locale.get(), "settings.models", "keySaved") } else { settings_copy(&state.locale.get(), "settings.models", "keyFallbackMissing").replace("{hint}", "DEEPSEEK_API_KEY") }}</p>
                     {move || save_error.get().map(|error| view!{<div class="st-modelError" role="alert">{error}<button type="button" class="st-textButton" on:click=apply>{move || settings_copy(&state.locale.get(),"settings.models","retry")}</button></div>})}
                 </div>
-                <details class="st-modelCustomized" open=move || customized_open.get() on:toggle=move |event| customized_open.set(event_target::<web_sys::HtmlDetailsElement>(&event).open())>
-                    <summary>{move || settings_copy(&state.locale.get(), "settings.models", "customized")}</summary>
-                    <div class="st-modelField"><span class="st-modelFieldLabel">{move || settings_copy(&state.locale.get(), "settings.models", "baseUrl")}</span><input class="st-modelInput" placeholder="https://api.deepseek.com/v1" aria-label=move || settings_copy(&state.locale.get(), "settings.models", "baseUrl")/></div>
-                    <div class="st-modelField"><span class="st-modelFieldLabel">{move || settings_copy(&state.locale.get(), "settings.models", "retryPolicy")}</span><button type="button" class="st-selector st-modelSelect"><span class="st-selectorLabel">{move || settings_copy(&state.locale.get(), "settings.models", "retryModeAlways")}</span><span class="st-selectorChevron">{chevron_icon(14)}</span></button></div>
-                </details>
+                {move || official_models().map(|models| view! {
+                    <details class="st-modelCustomized" open>
+                        <summary>{move || copy("models")}</summary>
+                        <ModelsSettingsCatalog models/>
+                    </details>
+                })}
+                {move || base_url().map(|url| view! {
+                    <details class="st-modelCustomized">
+                        <summary>{move || copy("customized")}</summary>
+                        <div class="st-modelField">
+                            <label class="st-modelFieldLabel" for="st-official-endpoint">{move || copy("baseUrl")}</label>
+                            <input id="st-official-endpoint" class="st-modelInput" value=url readonly/>
+                            <p class="st-modelHelp">{move || copy("deepSeekEndpointHint")}</p>
+                        </div>
+                    </details>
+                })}
                 <footer class="st-modelActions">{move || if credential().configured && !editing.get() {
                     view!{<button type="button" class="st-outlineButton" on:click=move |_| {key_value.set(String::new());editing.set(true);save_error.set(None);}>{move || settings_copy(&state.locale.get(), "settings.models", "edit")}</button>}.into_any()
                 } else {
@@ -8613,7 +8647,18 @@ fn ModelsSettingsSection(state: ShellState) -> impl IntoView {
                     </>}.into_any()
                 }}</footer>
             </section>
-            <button type="button" class="st-addProvider" on:click=move |_| state.notice.set(Some("Configurable provider discovery is not exposed by the Rust backend".to_owned()))>{plus_icon(16)}<span>{move || settings_copy(&state.locale.get(), "settings.models", "add")}</span></button>
+            {move || catalog.with(|catalog| catalog.as_ref().map(|catalog| {
+                catalog.groups.iter().filter(|group| group.id != "deepseek-official").cloned().map(|group| view! {
+                    <details class="st-modelCard st-modelOtherProvider" data-provider=group.id>
+                        <summary>{group.name}</summary>
+                        <ModelsSettingsCatalog models=group.models/>
+                    </details>
+                }).collect_view()
+            }))}
+            {move || state.settings_snapshot.with(|snapshot| snapshot.catalog_error.as_ref().map(|_| view! {
+                <p class="st-error" role="alert">{move || copy("loadFailed")}</p>
+            }))}
+            <button type="button" class="st-addProvider" disabled>{plus_icon(16)}<span>{move || copy("add")}</span></button>
         </div>
     }
 }
