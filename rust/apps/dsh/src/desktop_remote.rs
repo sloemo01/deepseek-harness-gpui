@@ -2003,6 +2003,10 @@ mod tests {
             missing.is_empty(),
             "desktop router is missing dispatcher-implemented unary routes: {missing:?}"
         );
+        assert!(
+            !probe.has_endpoint("workspace/state"),
+            "workspace/state is not in the oracle workspace unary surface"
+        );
 
         // Oracle anchor: the desktop client names these unary endpoints
         // (oracle `packages/experimental/liveshare/src/endpoint-classification.ts`
@@ -2024,10 +2028,11 @@ mod tests {
             "session/modelCatalog",
             "session/updateQueue",
             "workspace/initializeDefault",
-            "workspace/state",
             "workspace/create",
             "workspace/rename",
             "workspace/delete",
+            "workspace/insertBefore",
+            "workspace/insertSessionBefore",
             "workspace/archiveSession",
             "workspace/unarchiveSession",
             "workspace/pinSession",
