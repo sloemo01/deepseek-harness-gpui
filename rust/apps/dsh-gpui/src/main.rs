@@ -1213,7 +1213,7 @@ fn install_session_runtime(
                         continue;
                     }
                     revision = window.revision;
-                    last_projections = Some(projections);
+                    last_projections = Some(projections.clone());
                     let entries = window.entries;
                     let keep_watching = entity
                         .update(cx, |runtime, cx| {
