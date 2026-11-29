@@ -1227,6 +1227,10 @@ impl ApprovalAgent for LiveApprovalAgent {
             .inject(message)
             .map_err(|error| anyhow!(error.to_string()))
     }
+
+    fn identity(&self) -> Option<String> {
+        Some(self.agent.id().to_string())
+    }
 }
 
 struct ComposedEscalationApprover {

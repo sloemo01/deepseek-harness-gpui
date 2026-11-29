@@ -207,6 +207,17 @@ impl PiAiRuntime for OpenAiCompletionsPiAiRuntime {
         if let Some(temperature) = stream_options.temperature {
             body.insert("temperature".into(), temperature.into());
         }
+        let include_usage = model
+            .compat()
+            .and_then(|compat| compat.get("supportsUsageInStreaming"))
+            .and_then(Value::as_bool)
+            .unwrap_or(true);
+        if include_usage {
+            body.insert(
+                "stream_options".into(),
+                serde_json::json!({"include_usage": true}),
+            );
+        }
         let cancel = tokio_util::sync::CancellationToken::new();
         let events = async_stream::stream! {
             let events = client.stream(body, cancel);
@@ -239,8 +250,10 @@ impl PiAiRuntime for OpenAiCompletionsPiAiRuntime {
                             input_tokens: usage.input_tokens as f64,
                             output_tokens: usage.output_tokens as f64,
                             total_tokens: usage.total_tokens.map(|value| value as f64),
-                            cache_read_tokens: None,
-                            cache_write_tokens: None,
+                            cache_read_tokens: (usage.cache_read_tokens > 0)
+                                .then_some(usage.cache_read_tokens as f64),
+                            cache_write_tokens: (usage.cache_write_tokens > 0)
+                                .then_some(usage.cache_write_tokens as f64),
                             reasoning_tokens: None,
                         },
                     },
