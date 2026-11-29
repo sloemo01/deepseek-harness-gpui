@@ -1734,6 +1734,15 @@ impl OpenAiCompletionsModelAdapter {
         route: &ModelRoute,
         signal: &Cancellation,
     ) -> Result<Option<u64>, Failure> {
+        // The endpoint's own published capacity for a validated harness route
+        // is a fact about the endpoint and wins over every catalog answer:
+        // the installed pi-ai catalog does not describe these models at all,
+        // so the catalog can only substitute its `defaultContextWindow` guess
+        // (1M against the endpoint's enforced 64K), and an explicit entry that
+        // contradicts the endpoint's enforced ceiling is a misconfiguration.
+        if let Some(endpoint) = nvidia_nim_endpoint_context_window(route) {
+            return Ok(Some(endpoint));
+        }
         if let Some(catalog) = &self.model_catalog {
             let providers = catalog.list_providers();
             let provider = if providers
@@ -1770,14 +1779,10 @@ impl OpenAiCompletionsModelAdapter {
                 }
             }
         }
-        // Catalog-composed deployments resolve capacity from provider metadata
-        // exactly as the oracle does. The NIM harness double additionally
-        // carries the endpoint's own published capacities for the routes it
-        // validates, because the endpoint neither lists them in `/models` nor
-        // the deployment composes a pi-ai provider profile for this route;
-        // without them the `request/context` projection can never carry
-        // `contextWindow` and the client gauge has no denominator.
-        Ok(nvidia_nim_endpoint_context_window(route))
+        // Routes the endpoint table does not describe keep truthful absence
+        // when no catalog resolves them: no denominator is better than an
+        // invented one.
+        Ok(None)
     }
 
     /// The validated NVIDIA NIM fast-model route used by the end-to-end smoke.
@@ -3087,20 +3092,22 @@ mod tests {
 
         /// The production NIM route is `nvidia-nim` while the catalog owns
         /// `nvidia`; the legacy adapter must resolve capacity through that
-        /// alias or the gauge never receives a denominator.
+        /// alias or the gauge never receives a denominator. This exercises a
+        /// model the endpoint table does not describe so the catalog path is
+        /// the one under test.
         #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
         async fn nvidia_nim_route_resolves_through_the_nvidia_catalog_alias() {
-            let catalog = catalog_with(&["nvidia"], Some(1_000_000.0));
+            let catalog = catalog_with(&["nvidia"], Some(262_144.0));
             let adapter = OpenAiCompletionsModelAdapter::nvidia_nim().with_model_catalog(catalog);
             let (_source, signal) = CancelSource::new();
             let resolved = adapter
                 .resolve_context_window(
-                    &route("nvidia-nim", "nvidia/nemotron-3.5-bolt-e4b"),
+                    &route("nvidia-nim", "nvidia/nemotron-3.5-lightning-30b-a3b"),
                     &signal,
                 )
                 .await
                 .expect("resolution succeeds");
-            assert_eq!(resolved, Some(1_000_000));
+            assert_eq!(resolved, Some(262_144));
         }
 
         #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -3158,10 +3165,13 @@ mod tests {
             assert_eq!(resolved, None);
         }
 
-        /// Catalog-composed metadata is deployment-explicit configuration and
-        /// wins over the endpoint table.
+        /// The endpoint's own published capacity wins over any catalog answer
+        /// for the validated routes the table describes: the installed pi-ai
+        /// catalog does not describe these models, so the catalog can only
+        /// substitute its `defaultContextWindow` guess — 1M against the
+        /// endpoint's enforced 64K ceiling.
         #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-        async fn catalog_metadata_wins_over_endpoint_table() {
+        async fn endpoint_published_capacity_wins_over_catalog_guess() {
             let catalog = catalog_with(&["nvidia"], Some(1_000_000.0));
             let adapter = OpenAiCompletionsModelAdapter::nvidia_nim().with_model_catalog(catalog);
             let (_source, signal) = CancelSource::new();
@@ -3172,7 +3182,7 @@ mod tests {
                 )
                 .await
                 .expect("resolution succeeds");
-            assert_eq!(resolved, Some(1_000_000));
+            assert_eq!(resolved, Some(64 * 1024));
         }
 
         /// A catalog hit whose metadata carries no context falls through to
