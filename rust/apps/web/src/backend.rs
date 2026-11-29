@@ -2354,7 +2354,7 @@ pub struct BrowserBackend {
     account: AccountBackend,
     settings: SettingsBackend,
     profile_settings: Option<(
-        &'static [&'static str],
+        Vec<String>,
         Arc<dyn settings_controller::SettingsFormsPort>,
     )>,
     shortcuts: BrowserShortcutsBackend,
@@ -2469,6 +2469,17 @@ impl BrowserBackend {
         options: BrowserBackendOptions,
         profile: Option<(&dsh_cordis::Runtime, &mut TypertGatewayDispatcher)>,
     ) -> Result<Arc<Self>, String> {
+        let profile_settings = options.profile_settings.map(|(namespaces, owner)| {
+            (namespaces.iter().map(|ns| (*ns).to_owned()).collect(), owner)
+        }).or_else(|| {
+            let (runtime, _) = profile.as_ref()?;
+            let settings = runtime.get::<crate::profile_settings::ProfileModelsSettings>(
+                crate::profile_settings::PROFILE_MODELS_SETTINGS,
+            )?;
+            let owner: Arc<dyn settings_controller::SettingsFormsPort> =
+                Arc::new(settings_controller::SettingsFormsAdapter::new(settings.forms.clone()));
+            Some((vec![settings.namespace.clone()], owner))
+        });
         if let Some(directory) = &options.documents_directory {
             dsh_api_workspace_controller::units::u005a::validate_documents_directory(directory)?;
         }
@@ -2763,7 +2774,7 @@ impl BrowserBackend {
             feedback_mutations: AsyncMutex::new(()),
             account,
             settings,
-            profile_settings: options.profile_settings,
+            profile_settings,
             shortcuts,
             credentials,
             home,
@@ -5129,14 +5140,14 @@ pub fn compose_dispatcher_with_backend_and_llm(
 }
 
 struct ProfileSettingsRouter {
-    namespaces: &'static [&'static str],
+    namespaces: Vec<String>,
     live: Arc<dyn settings_controller::SettingsFormsPort>,
     local: SettingsBackend,
 }
 
 impl ProfileSettingsRouter {
     fn owner(&self, ns: &str) -> &dyn settings_controller::SettingsFormsPort {
-        if self.namespaces.contains(&ns) {
+        if self.namespaces.iter().any(|namespace| namespace == ns) {
             self.live.as_ref()
         } else {
             &self.local
@@ -5152,7 +5163,7 @@ impl settings_controller::SettingsFormsPort for ProfileSettingsRouter {
 
     fn describe_redacted(&self) -> Result<Vec<settings_controller::SettingsDescriptor>, String> {
         let mut rows = self.local.describe_redacted()?;
-        rows.retain(|row| !self.namespaces.contains(&row.ns.as_str()));
+        rows.retain(|row| !self.namespaces.contains(&row.ns));
         rows.extend(self.live.describe_redacted()?);
         rows.sort_by(|left, right| left.ns.cmp(&right.ns));
         Ok(rows)
@@ -5199,7 +5210,7 @@ fn finish_dispatcher(
     let settings_provider: Arc<dyn settings_controller::SettingsFormsPort> =
         match &backend.profile_settings {
             Some((namespaces, live)) => Arc::new(ProfileSettingsRouter {
-                namespaces,
+                namespaces: namespaces.clone(),
                 live: live.clone(),
                 local: backend.settings.clone(),
             }),
@@ -7522,6 +7533,104 @@ mod tests {
                 "web:macos": {"code": "Slash", "modifiers": ["primary"]}
             }
         }])
+    }
+
+    #[tokio::test]
+    async fn profile_settings_add_and_rename_model_in_live_registry_and_after_restart() {
+        use dsh_boot_app_boot::units::u093a::{
+            Composition, ProfileLayer, register_core_factories,
+        };
+        use dsh_boot_plugin_manager::units::u094b::manager::PluginManagerProfileContext;
+        use dsh_cordis::js_bridge::{DisabledJsBridge, EvalScope};
+        use dsh_vendor_include::units::u102a::{compose, read_patch};
+        use dsh_vendor_loader::units::u101b::{Registry, activate};
+
+        let root = test_root();
+        let directory = root.join("profiles/web");
+        std::fs::create_dir_all(&directory).unwrap();
+        std::fs::write(directory.join("package.json"), "{}").unwrap();
+        let patch_path = directory.join("cordis.patch.yml");
+        let bundle = vec![json!({"insert":[
+            json!({"id":"llm","name":"@deepseek-ai/dsh-llm"}),
+            json!({"id":"llm-pi-ai","name":"@deepseek-ai/dsh-llm-pi-ai"}),
+        ]})];
+        let boot = || async {
+            let composition = Composition {
+                name: "web".into(),
+                directory: directory.clone(),
+                tree: compose(Vec::new(), bundle.clone().into_iter().chain(if patch_path.exists() {
+                    read_patch(&patch_path, false).unwrap()
+                } else { Vec::new() }), |_, _| {}).unwrap(),
+                layers: vec![ProfileLayer { label: "base".into(), paths: vec![], patches: bundle.clone() }],
+                warnings: vec![],
+                skipped_bundles: vec![],
+            };
+            let source = crate::profile_settings::ProfileModelsSource::new(
+                PluginManagerProfileContext {
+                    name: "web".into(), dir: directory.clone(), patch_path: patch_path.clone(),
+                    install_anchor: root.clone(), started_bundles: vec!["base".into()],
+                    cwd: root.clone(), home: root.clone(), overlay_paths: vec![],
+                    telemetry_disabled_env: None,
+                }, &composition,
+            );
+            let mut registry = Registry::default();
+            register_core_factories(&mut registry);
+            let mut booted = activate(
+                composition.tree.entries, &registry, Arc::new(DisabledJsBridge::default()),
+                EvalScope::default(), &["llm".into(), "llm-pi-ai".into()],
+            ).await.unwrap();
+            source.mount(&mut booted).await.unwrap();
+            booted
+        };
+        let booted = boot().await;
+        let llm = booted.runtime.get::<LlmRuntime>("llm").unwrap();
+        let mut dispatcher = TypertGatewayDispatcher::new();
+        let backend = BrowserBackend::open_with_profile(
+            &root.join("browser"),
+            BrowserBackendOptions { compose_plugin_manager: false, ..BrowserBackendOptions::default() },
+            Some((&booted.runtime, &mut dispatcher)),
+        ).await.unwrap();
+        let (namespaces, live) = backend.profile_settings.as_ref().unwrap();
+        let controller = SettingsController::new(Arc::new(StaticServiceLocator {
+            settings: Some(Arc::new(ProfileSettingsRouter {
+                namespaces: namespaces.clone(),
+                live: live.clone(),
+                local: backend.settings.clone(),
+            })),
+            credentials: None,
+        }));
+        let original = controller.describe().unwrap().namespaces.into_iter()
+            .find(|row| row.ns == "llm-pi-ai").unwrap();
+        let added = controller.mutate(
+            "llm-pi-ai".into(),
+            serde_json::from_value(json!([{"op":"set","path":["providers","local-custom"],"value":{
+                "displayName":"Local provider", "api":"openai-completions",
+                "baseURL":"http://127.0.0.1:9999/v1",
+                "headers":{"x-test-header":"fixture-value"},
+                "models":[{"id":"fixture-model","name":"Before","input":["text"]}]
+            }}])).unwrap(),
+            Some(original.revision),
+        ).await.unwrap();
+        assert!(added.revision > original.revision);
+        assert!(added.value["providers"]["local-custom"].get("headers").is_none());
+        assert!(llm.list_configurable_providers().iter().any(|row| row.provider == "local-custom" && row.declared == Some(true)));
+        assert_eq!(llm.configured_models("local-custom").unwrap()[0].name, "Before");
+        let rename: Vec<settings_controller::SettingsPathOpView> = serde_json::from_value(json!([
+            {"op":"set","path":["providers","local-custom","models","0","name"],"value":"After"}
+        ])).unwrap();
+        assert!(controller.mutate("llm-pi-ai".into(), rename.clone(), Some(original.revision)).await.is_err());
+        let renamed = controller.mutate("llm-pi-ai".into(), rename, Some(added.revision)).await.unwrap();
+        assert!(renamed.revision > added.revision);
+        assert_eq!(llm.resolve_model_info("local-custom", "fixture-model", None).await.unwrap().name, "After");
+        drop(controller);
+        drop(backend);
+        booted.runtime.shutdown().await;
+        let restarted = boot().await;
+        let llm = restarted.runtime.get::<LlmRuntime>("llm").unwrap();
+        assert!(llm.list_configurable_providers().iter().any(|row| row.provider == "local-custom" && row.declared == Some(true)));
+        assert_eq!(llm.configured_models("local-custom").unwrap()[0].name, "After");
+        restarted.runtime.shutdown().await;
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

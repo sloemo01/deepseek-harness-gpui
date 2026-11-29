@@ -80,7 +80,7 @@ use uuid::Uuid;
 use wasm_bindgen::{JsCast, closure::Closure, prelude::wasm_bindgen};
 
 use crate::webclient::settings::{
-    BrowserSettingsSnapshot, ModelCatalogModel, SettingsSectionId, credential_refs_for_snapshot,
+    BrowserSettingsSnapshot, ModelCatalogModel, SettingsPathOp, SettingsSectionId, credential_refs_for_snapshot,
 };
 use crate::webclient::settings_leptos::BrowserWebSettingsController;
 use crate::webclient::transport::websocket::BrowserWebSocketMux;
@@ -8648,12 +8648,159 @@ fn ModelsSettingsCatalog(models: Vec<ModelCatalogModel>) -> impl IntoView {
 }
 
 #[component]
+fn PiAiProviderEditor(
+    state: ShellState,
+    provider: Option<String>,
+    profile: Value,
+    revision: u64,
+    taken: Vec<String>,
+    finished: Callback<()>,
+) -> impl IntoView {
+    let creating = provider.is_none();
+    let id = RwSignal::new(provider.unwrap_or_default());
+    let display = RwSignal::new(profile["displayName"].as_str().unwrap_or("").to_owned());
+    let base_url = RwSignal::new(profile["baseURL"].as_str().unwrap_or("").to_owned());
+    let protocols = [
+        ("openai-completions", "protocolOpenAiCompletions"),
+        ("openai-responses", "protocolOpenAiResponses"),
+        ("anthropic-messages", "protocolAnthropicMessages"),
+        ("google-generative-ai", "protocolGemini"),
+    ];
+    let api = RwSignal::new(profile["api"].as_str().unwrap_or(if creating {
+        protocols[0].0
+    } else {
+        ""
+    }).to_owned());
+    let models = RwSignal::new(if creating {
+        vec![json!({"id":"","name":"","input":["text"]})]
+    } else {
+        profile["models"].as_array().cloned().unwrap_or_default()
+    });
+    let model_count = models.with_untracked(Vec::len);
+    let busy = RwSignal::new(false);
+    let error = RwSignal::new(None::<String>);
+    let copy = move |key: &str| settings_copy(&state.locale.get(), "settings.models", key);
+    let route_taken = move || creating && taken.contains(&id.get().trim().to_owned());
+    let invalid = move || creating && (id.get().trim().is_empty()
+        || base_url.get().trim().is_empty()
+        || models.with(|models| models[0]["id"].as_str().unwrap_or("").trim().is_empty()));
+    let api_options = profile["api"].as_str()
+        .filter(|api| !protocols.iter().any(|(standard, _)| standard == api))
+        .map(str::to_owned);
+    let submit = {
+        let route_taken = route_taken.clone();
+        move |event: web_sys::SubmitEvent| {
+            event.prevent_default();
+            if busy.get_untracked() || invalid() || route_taken() {
+                return;
+            }
+            let route = id.get_untracked().trim().to_owned();
+            let prefix = vec!["providers".into(), route];
+            let mut next_models = models.get_untracked();
+            let display_name = display.get_untracked().trim().to_owned();
+            let url = base_url.get_untracked().trim().to_owned();
+            let protocol = api.get_untracked();
+            let ops = if creating {
+                let model = &mut next_models[0];
+                let model_id = model["id"].as_str().unwrap_or("").trim().to_owned();
+                let name = model["name"].as_str().unwrap_or("").trim();
+                model["name"] = json!(if name.is_empty() { model_id.as_str() } else { name });
+                model["id"] = json!(model_id);
+                let mut value = json!({"api":protocol,"baseURL":url,"models":next_models});
+                if !display_name.is_empty() {
+                    value["displayName"] = json!(display_name);
+                }
+                vec![SettingsPathOp::Set { path: prefix, value }]
+            } else {
+                let mut ops = Vec::new();
+                for (field, candidate) in [("displayName", display_name), ("baseURL", url), ("api", protocol)] {
+                    if candidate != profile[field].as_str().unwrap_or("") {
+                        let mut path = prefix.clone();
+                        path.push(field.into());
+                        ops.push(if candidate.is_empty() {
+                            SettingsPathOp::Unset { path }
+                        } else {
+                            SettingsPathOp::Set { path, value: json!(candidate) }
+                        });
+                    }
+                }
+                if !next_models.is_empty() && profile["models"] != json!(next_models) {
+                    let mut path = prefix;
+                    path.push("models".into());
+                    ops.push(SettingsPathOp::Set { path, value: json!(next_models) });
+                }
+                ops
+            };
+            if ops.is_empty() {
+                finished.run(());
+                return;
+            }
+            busy.set(true);
+            error.set(None);
+            let controller = state.settings_controller.get_value();
+            wasm_bindgen_futures::spawn_local(async move {
+                let result = controller.mutate_settings_ops(
+                    "model-provider", "llm-pi-ai", ops, Some(revision),
+                ).await;
+                if result.is_ok() {
+                    let _ = controller.load_model_catalog().await;
+                }
+                publish_settings_snapshot(state);
+                if busy.try_set(false).is_some() {
+                    return;
+                }
+                match result {
+                    Ok(_) => finished.run(()),
+                    Err(failure) => { let _ = error.try_set(Some(failure.message)); }
+                }
+            });
+        }
+    };
+    view! {
+        <form class="st-modelCard" on:submit=submit>
+            <header class="st-modelCardHeader"><h3>{move || if creating { copy("addCustom") } else { copy("editProvider").replace("{provider}", &id.get()) }}</h3></header>
+            <label class="st-modelField"><span class="st-modelFieldLabel">{move || copy("customRoute")}</span><input class="st-modelInput" required readonly=!creating disabled=move || busy.get() prop:value=move || id.get() on:input=move |event| id.set(event_target_value(&event))/></label>
+            <label class="st-modelField"><span class="st-modelFieldLabel">{move || copy("customDisplayName")}</span><input class="st-modelInput" disabled=move || busy.get() prop:value=move || display.get() on:input=move |event| display.set(event_target_value(&event))/></label>
+            <label class="st-modelField"><span class="st-modelFieldLabel">{move || copy("customApi")}</span>
+                <select class="st-modelInput" disabled=move || busy.get() prop:value=move || api.get() on:change=move |event| api.set(event_target_value(&event))>
+                    <option value="" disabled=creating>{move || copy("customApiUnset")}</option>
+                    {protocols.into_iter().map(|(value, key)| view! { <option value=value>{move || copy(key)}</option> }).collect_view()}
+                    {api_options.map(|value| {
+                        let label = value.clone();
+                        view! { <option value=value>{label}</option> }
+                    })}
+                </select>
+            </label>
+            <label class="st-modelField"><span class="st-modelFieldLabel">{move || copy("baseUrl")}</span><input class="st-modelInput" type="url" required=creating disabled=move || busy.get() prop:value=move || base_url.get() on:input=move |event| base_url.set(event_target_value(&event))/></label>
+            {(0..model_count).map(|index| view! {
+                <div class="st-modelCustomized">
+                    <label class="st-modelField"><span class="st-modelFieldLabel">{move || copy("modelId")}</span><input class="st-modelInput" required readonly=!creating disabled=move || busy.get() prop:value=move || models.with(|rows| rows[index]["id"].as_str().unwrap_or("").to_owned()) on:input=move |event| models.update(|rows| rows[index]["id"] = json!(event_target_value(&event)))/></label>
+                    <label class="st-modelField"><span class="st-modelFieldLabel">{move || copy("modelName")}</span><input class="st-modelInput" disabled=move || busy.get() prop:value=move || models.with(|rows| rows[index]["name"].as_str().unwrap_or("").to_owned()) on:input=move |event| models.update(|rows| rows[index]["name"] = json!(event_target_value(&event)))/></label>
+                </div>
+            }).collect_view()}
+            <Show when=route_taken.clone()><p class="st-modelError" role="alert">{move || copy("customRouteTaken")}</p></Show>
+            {move || error.get().map(|message| view! { <p class="st-modelError" role="alert">{message}</p> })}
+            <footer class="st-modelActions">
+                <button type="button" class="st-outlineButton" disabled=move || busy.get() on:click=move |_| finished.run(())>{move || copy("cancel")}</button>
+                <button type="submit" class="st-primaryButton" disabled=move || busy.get() || invalid() || route_taken()>{move || match (creating, busy.get()) {
+                    (true, true) => copy("creating"),
+                    (true, false) => copy("create"),
+                    (false, true) => copy("applying"),
+                    (false, false) => copy("apply"),
+                }}</button>
+            </footer>
+        </form>
+    }
+}
+
+#[component]
 fn ModelsSettingsSection(state: ShellState) -> impl IntoView {
     let editing = RwSignal::new(false);
     let saving = RwSignal::new(false);
     let key_value = RwSignal::new(String::new());
     let save_error = RwSignal::new(None::<String>);
     let auth_help_open = RwSignal::new(false);
+    let provider_editor = RwSignal::new(None::<(Option<String>, Value, u64)>);
     let copy = move |key: &str| settings_copy(&state.locale.get(), "settings.models", key);
     let directory = LocalResource::new(move || async {
         unary_call("llm/listConfigurableProviders", json!({})).await.ok()
@@ -8666,6 +8813,11 @@ fn ModelsSettingsSection(state: ShellState) -> impl IntoView {
         serde_json::from_value::<Vec<ModelCatalogModel>>(value).ok().filter(|models| !models.is_empty())
     });
     let catalog = Memo::new(move |_| state.settings_snapshot.with(|snapshot| snapshot.catalog.clone()));
+    let pi_ai = Memo::new(move |_| state.settings_snapshot.with(|snapshot| {
+        let settings = snapshot.settings.as_ref()?;
+        let row = settings.namespaces.iter().find(|row| row.ns == "llm-pi-ai")?;
+        Some((settings.writable, row.revision, row.value["providers"].as_object().cloned().unwrap_or_default()))
+    }));
     let official_models = move || configured.get().flatten().or_else(|| catalog.with(|catalog| {
         catalog.as_ref()?.groups.iter().find(|group| group.id == "deepseek-official").map(|group| group.models.clone())
     }));
@@ -8745,7 +8897,8 @@ fn ModelsSettingsSection(state: ShellState) -> impl IntoView {
                 }}</footer>
             </section>
             {move || catalog.with(|catalog| catalog.as_ref().map(|catalog| {
-                catalog.groups.iter().filter(|group| group.id != "deepseek-official").cloned().map(|group| view! {
+                let configured = pi_ai.with(|row| row.as_ref().map(|(_, _, providers)| providers.keys().cloned().collect::<Vec<_>>()).unwrap_or_default());
+                catalog.groups.iter().filter(|group| group.id != "deepseek-official" && !configured.contains(&group.id)).cloned().map(|group| view! {
                     <details class="st-modelCard st-modelOtherProvider" data-provider=group.id>
                         <summary>{group.name}</summary>
                         <ModelsSettingsCatalog models=group.models/>
@@ -8755,7 +8908,30 @@ fn ModelsSettingsSection(state: ShellState) -> impl IntoView {
             {move || state.settings_snapshot.with(|snapshot| snapshot.catalog_error.as_ref().map(|_| view! {
                 <p class="st-error" role="alert">{move || copy("loadFailed")}</p>
             }))}
-            <button type="button" class="st-addProvider" disabled>{plus_icon(16)}<span>{move || copy("add")}</span></button>
+            {move || pi_ai.get().map(|(writable, revision, providers)| providers.into_iter().map(|(id, profile)| {
+                let name = profile["displayName"].as_str().unwrap_or(&id).to_owned();
+                let rows = profile["models"].as_array().into_iter().flatten()
+                    .filter_map(|model| serde_json::from_value::<ModelCatalogModel>(model.clone()).ok()).collect();
+                let edit = (Some(id.clone()), profile, revision);
+                let route = id.clone();
+                view! {
+                    <section class="st-modelCard" data-provider=route>
+                        <header class="st-modelCardHeader"><div class="st-modelProviderHeading"><h3>{name}</h3><span class="st-modelProviderId">{id}</span></div></header>
+                        <ModelsSettingsCatalog models=rows/>
+                        <footer class="st-modelActions"><button type="button" class="st-outlineButton" disabled=move || !writable || provider_editor.with(Option::is_some) on:click=move |_| provider_editor.set(Some(edit.clone()))>{move || copy("edit")}</button></footer>
+                    </section>
+                }
+            }).collect_view())}
+            {move || provider_editor.get().map(|(provider, profile, revision)| {
+                let taken = directory.get_untracked().flatten().and_then(|value| value.as_array().map(|rows| rows.iter()
+                    .filter_map(|row| row["provider"].as_str().map(str::to_owned)).collect())).unwrap_or_default();
+                view! { <PiAiProviderEditor state provider profile revision taken finished=Callback::new(move |_| provider_editor.set(None))/> }
+            })}
+            <button type="button" class="st-addProvider" disabled=move || provider_editor.with(Option::is_some) || !pi_ai.with(|row| row.as_ref().is_some_and(|(writable, _, _)| *writable)) on:click=move |_| {
+                if let Some((true, revision, _)) = pi_ai.get_untracked() {
+                    provider_editor.set(Some((None, Value::Null, revision)));
+                }
+            }>{plus_icon(16)}<span>{move || copy("add")}</span></button>
         </div>
     }
 }
