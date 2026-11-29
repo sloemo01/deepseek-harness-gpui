@@ -144,9 +144,10 @@ pub fn rrule_from_draft(draft: &TimingDraft, interval_from_now: bool) -> String 
     let time = if draft.frequency == FrequencyPreset::Daily {
         format!("{}:00", draft.daily_time)
     } else {
-        anchor[11..].to_owned()
+        anchor.get(11..).unwrap_or("00:00:00").to_owned()
     };
-    let mut start = strip_separators(&format!("{}T{}", &anchor[..10], time));
+    let date = anchor.get(..10).unwrap_or("0000-01-01");
+    let mut start = strip_separators(&format!("{date}T{time}"));
     let freq_text = match draft.frequency {
         FrequencyPreset::Minutely => "MINUTELY",
         FrequencyPreset::Hourly => "HOURLY",
@@ -161,8 +162,9 @@ pub fn rrule_from_draft(draft: &TimingDraft, interval_from_now: bool) -> String 
             format!("FREQ={freq_text};INTERVAL={}", draft.interval)
         }
         FrequencyPreset::Daily => {
-            let hour: u32 = draft.daily_time[..2].parse().unwrap_or(0);
-            let minute: u32 = draft.daily_time[3..5].parse().unwrap_or(0);
+            let mut parts = draft.daily_time.split(':');
+            let hour: u32 = parts.next().and_then(|part| part.parse().ok()).unwrap_or(0);
+            let minute: u32 = parts.next().and_then(|part| part.parse().ok()).unwrap_or(0);
             format!(
                 "FREQ=DAILY;INTERVAL={};BYHOUR={hour};BYMINUTE={minute}",
                 draft.interval
@@ -195,13 +197,18 @@ pub fn rrule_from_draft(draft: &TimingDraft, interval_from_now: bool) -> String 
         let clock = if draft.frequency == FrequencyPreset::Daily {
             String::new()
         } else {
-            let hour: u32 = time[..2].parse().unwrap_or(0);
-            let minute: u32 = time[3..5].parse().unwrap_or(0);
+            let mut parts = time.split(':');
+            let hour: u32 = parts.next().and_then(|part| part.parse().ok()).unwrap_or(0);
+            let minute: u32 = parts.next().and_then(|part| part.parse().ok()).unwrap_or(0);
             format!(";BYHOUR={hour};BYMINUTE={minute}")
         };
         // Anchor the interval grid to this period so an earlier edited clock
         // can still occur within it.
-        let second: u32 = time[6..8].parse().unwrap_or(0);
+        let second: u32 = time
+            .split(':')
+            .nth(2)
+            .and_then(|part| part.parse().ok())
+            .unwrap_or(0);
         let probe = format!(
             "DTSTART;TZID={}:{}\nRRULE:{rule}{clock};BYSECOND={second}",
             draft.time_zone,
@@ -322,7 +329,7 @@ pub fn timing_from_record_at(
                 if is_integral_clock(&daily.time) {
                     return TimingDraft {
                         frequency: FrequencyPreset::Daily,
-                        daily_time: daily.time[..5].to_owned(),
+                        daily_time: daily.time.get(..5).unwrap_or(&daily.time).to_owned(),
                         ..guided
                     };
                 }
@@ -331,7 +338,11 @@ pub fn timing_from_record_at(
                 if is_clock_with_seconds(&weekly.time) {
                     return TimingDraft {
                         frequency: FrequencyPreset::Weekly,
-                        start: format!("{}T{}", &start[..10], &weekly.time[..8]),
+                        start: format!(
+                            "{}T{}",
+                            start.get(..10).unwrap_or(&start),
+                            weekly.time.get(..8).unwrap_or(&weekly.time)
+                        ),
                         weekdays: weekly.weekdays.clone(),
                         ..guided
                     };
@@ -454,51 +465,39 @@ fn parse_dtstart(rrule_text: &str) -> Option<(Option<String>, String)> {
     None
 }
 
+fn clock_parts(time: &str) -> Option<(&str, &str, &str, Option<&str>)> {
+    let (hour, rest) = time.split_once(':')?;
+    let (minute, rest) = rest.split_once(':')?;
+    let (second, fraction) = rest
+        .split_once('.')
+        .map_or((rest, None), |(second, fraction)| (second, Some(fraction)));
+    (hour.len() == 2
+        && minute.len() == 2
+        && second.len() == 2
+        && hour.bytes().all(|byte| byte.is_ascii_digit())
+        && minute.bytes().all(|byte| byte.is_ascii_digit())
+        && second.bytes().all(|byte| byte.is_ascii_digit()))
+    .then_some((hour, minute, second, fraction))
+}
+
+fn zero_fraction(fraction: Option<&str>) -> bool {
+    fraction
+        .is_none_or(|fraction| !fraction.is_empty() && fraction.bytes().all(|byte| byte == b'0'))
+}
+
 /// `HH:MM:00` or with a zero fraction.
 fn is_integral_clock(time: &str) -> bool {
     // /^\d{2}:\d{2}:00(?:\.0+)?$/
-    let bytes = time.as_bytes();
-    if time.len() < 8 || bytes[2] != b':' || bytes[5] != b':' {
+    let Some((_, _, second, fraction)) = clock_parts(time) else {
         return false;
-    }
-    if !time[..2].bytes().all(|b| b.is_ascii_digit())
-        || !time[3..5].bytes().all(|b| b.is_ascii_digit())
-        || &time[6..8] != "00"
-    {
-        return false;
-    }
-    match time.get(8..) {
-        None => true,
-        Some(fraction) => {
-            fraction.starts_with('.')
-                && fraction[1..].chars().all(|c| c == '0')
-                && fraction.len() > 1
-        }
-    }
+    };
+    second == "00" && zero_fraction(fraction)
 }
 
 /// `HH:MM:SS` with optional zero fraction.
 fn is_clock_with_seconds(time: &str) -> bool {
     // /^\d{2}:\d{2}:\d{2}(?:\.0+)?$/
-    let bytes = time.as_bytes();
-    if time.len() < 8 || bytes[2] != b':' || bytes[5] != b':' {
-        return false;
-    }
-    if !time[..2].bytes().all(|b| b.is_ascii_digit())
-        || !time[3..5].bytes().all(|b| b.is_ascii_digit())
-        || !time[6..8].bytes().all(|b| b.is_ascii_digit())
-    {
-        return false;
-    }
-    match time.get(8..) {
-        None => true,
-        Some(fraction) => {
-            fraction.is_empty()
-                || fraction.starts_with('.')
-                    && fraction[1..].chars().all(|c| c == '0')
-                    && fraction.len() > 1
-        }
-    }
+    clock_parts(time).is_some_and(|(_, _, _, fraction)| zero_fraction(fraction))
 }
 
 /// Resolve `YYYY-MM-DDTHH:MM:SS` in one zone to epoch milliseconds.
@@ -592,6 +591,34 @@ mod tests {
                 }
             }
         );
+    }
+
+    #[test]
+    fn malformed_guided_clock_text_never_panics() {
+        let now = super::super::cron::parse_instant_ms("2026-07-01T08:00:00.000Z").unwrap();
+        let mut draft = default_timing_at(now, "UTC");
+        draft.frequency = FrequencyPreset::Daily;
+        draft.daily_time = "é".to_owned();
+        let text = rrule_from_draft(&draft, false);
+        assert!(text.contains("BYHOUR=0;BYMINUTE=0"), "{text}");
+
+        let mut weekly = default_timing_at(now, "UTC");
+        weekly.frequency = FrequencyPreset::Weekly;
+        weekly.start = "é".to_owned();
+        let text = rrule_from_draft(&weekly, false);
+        assert!(text.starts_with("DTSTART;TZID=UTC:"), "{text}");
+    }
+
+    #[test]
+    fn stored_clock_validation_matches_oracle_shapes() {
+        assert!(is_integral_clock("09:30:00"));
+        assert!(is_integral_clock("09:30:00.000"));
+        assert!(!is_integral_clock("09:30:01"));
+        assert!(!is_integral_clock("é9:30:00"));
+        assert!(is_clock_with_seconds("09:30:15"));
+        assert!(is_clock_with_seconds("09:30:15.000"));
+        assert!(!is_clock_with_seconds("09:30:15."));
+        assert!(!is_clock_with_seconds("09:30:15.010"));
     }
 
     #[test]
