@@ -20,9 +20,6 @@ use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use dsh_api_session_controller::units::u003::wire::{
-    ModelCatalog as SessionModelCatalog, ModelSelection as SessionModelSelection,
-};
 use dsh_api_session_controller::units::u003::{
     self as api, BeginSubmissionInput, ClientSessions, PromptMode, SessionReference, SessionTarget,
 };
@@ -937,7 +934,6 @@ struct ComposerProjectionValues {
     token_usage: Option<TokenUsageWireProjection>,
     context_pressure: Option<ContextPressureProjection>,
     context_breakdown: Option<ContextBreakdown>,
-    model_selection: Option<SessionModelSelection>,
 }
 
 fn composer_projection_values(session: &api::Session) -> ComposerProjectionValues {
@@ -955,40 +951,7 @@ fn composer_projection_values(session: &api::Session) -> ComposerProjectionValue
         context_breakdown: projections
             .get(CONTEXT_BREAKDOWN_KEY)
             .and_then(|value| decode_context_breakdown(&value)),
-        model_selection: projections
-            .get("modelSelection")
-            .and_then(|value| value.get("next").cloned())
-            .and_then(|value| serde_json::from_value(value).ok()),
     }
-}
-
-/// Resolve the composer selection exactly in the oracle's order: the Session
-/// projection first, then the host-generation catalog default. The returned
-/// label prefers the catalog row's display name and falls back to the model id
-/// when provider catalogs are partial.
-fn composer_model_label(
-    projections: &ComposerProjectionValues,
-    catalog: Option<&SessionModelCatalog>,
-) -> Option<String> {
-    let selection = projections
-        .model_selection
-        .clone()
-        .or_else(|| catalog.map(|catalog| catalog.default.clone()))?;
-    catalog
-        .and_then(|catalog| {
-            catalog.groups.iter().find_map(|group| {
-                (group.id == selection.provider)
-                    .then(|| {
-                        group
-                            .models
-                            .iter()
-                            .find(|model| model.id == selection.model)
-                            .map(|model| model.name.clone())
-                    })
-                    .flatten()
-            })
-        })
-        .or(Some(selection.model))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -4535,12 +4498,6 @@ struct HarnessShell {
     permission_invalidation_pending: Arc<AtomicBool>,
     settings_invalidation_pending: Arc<AtomicBool>,
     models_store: Arc<ModelsSettingsStore>,
-    /// One bounded host-generation catalog snapshot. The composer uses it only
-    /// for the oracle's `projected.next ?? catalog.default` fallback and for
-    /// display names; it is refreshed on backend readiness rather than retained
-    /// per Session.
-    composer_model_catalog: Option<SessionModelCatalog>,
-    composer_model_catalog_loading: bool,
     settings_account_section: Option<SettingsSectionRegistration>,
     _browser_settings_report: BrowserActivationReport,
     account_watch: Option<remote::NativeAccountWatch>,
@@ -6173,8 +6130,6 @@ impl HarnessShell {
             permission_invalidation_pending,
             settings_invalidation_pending,
             models_store,
-            composer_model_catalog: None,
-            composer_model_catalog_loading: false,
             settings_account_section: None,
             _browser_settings_report: browser_settings_report,
             models_section,
@@ -6465,32 +6420,6 @@ impl HarnessShell {
         this
     }
 
-    /// Load the host-generation model catalog once it has an endpoint. The
-    /// snapshot is one catalog per shell, not one per Session, and provider
-    /// catalog sizes are already host-bounded.
-    fn ensure_model_catalog(&mut self, cx: &mut Context<Self>) {
-        if self.composer_model_catalog.is_some() || self.composer_model_catalog_loading {
-            return;
-        }
-        self.composer_model_catalog_loading = true;
-        let bridge = self.host_bridge.clone();
-        cx.spawn(async move |entity, cx| {
-            let result = bridge
-                .rpc_local_object("session/modelCatalog", json!({}))
-                .await
-                .ok()
-                .and_then(|value| serde_json::from_value::<SessionModelCatalog>(value).ok());
-            let _ = entity.update(cx, |this, cx| {
-                this.composer_model_catalog_loading = false;
-                if let Some(catalog) = result {
-                    this.composer_model_catalog = Some(catalog);
-                    cx.notify();
-                }
-            });
-        })
-        .detach();
-    }
-
     /// Backend readiness owns the first RPC. The oracle connection layer does
     /// not probe services before its endpoint exists; doing so produced a sticky
     /// transport failure and a permanent red disconnected indicator here.
@@ -6507,8 +6436,7 @@ impl HarnessShell {
                 self.refresh_account_data(cx);
                 // A ready backend is a new Host generation; oracle clients
                 // clear Host-specific catalog state before loading its replacement.
-                self.composer_model_catalog = None;
-                self.ensure_model_catalog(cx);
+                self.refresh_model_catalog(cx);
             }
             Some(launch::BackendState::Error { message }) => {
                 self.settings_loading = false;
@@ -6944,8 +6872,14 @@ impl HarnessShell {
         });
     }
 
+    fn refresh_model_catalog(&mut self, cx: &mut Context<Self>) {
+        self.model_catalog = None;
+        self.model_catalog_status = ModelDirectoryStatus::Idle;
+        self.request_model_catalog(cx);
+    }
+
     fn request_model_catalog(&mut self, cx: &mut Context<Self>) {
-        if self.model_catalog_status == ModelDirectoryStatus::Loading {
+        if self.model_catalog.is_some() || self.model_catalog_status == ModelDirectoryStatus::Loading {
             return;
         }
         self.model_catalog_generation = self.model_catalog_generation.saturating_add(1);
@@ -7214,9 +7148,7 @@ impl HarnessShell {
                         | "credentials/record-updated"
                         | "credentials/reference-updated"
                 ) {
-                    self.model_catalog = None;
-                    self.composer_model_catalog = None;
-                    self.ensure_model_catalog(cx);
+                    self.refresh_model_catalog(cx);
                 }
                 if name == "goal/activation-changed" {
                     let event = args.as_array().and_then(|args| args.first());
@@ -19040,8 +18972,6 @@ impl HarnessShell {
             context_pressure: projections.context_pressure,
             context_breakdown: projections.context_breakdown,
         };
-        let model_label = composer_model_label(&projections, self.composer_model_catalog.as_ref())
-            .unwrap_or_else(|| cx.t("model", "trigger.fallback").to_string());
         let permission_current = self.permission_session_current(cx);
         self.project_permission_session_picker(derive_input_bar(&facts).locked, cx);
         self.project_model_picker(derive_input_bar(&facts).locked, cx);
@@ -21843,6 +21773,34 @@ mod tests {
             let short = fit_session_title(title, px(100.0), &style, window, cx);
             assert!(short.text.ends_with('…'));
             assert!(short.width <= px(100.0));
+        });
+    }
+
+    #[gpui::test]
+    async fn desktop_host_ready_loads_the_visible_model_picker_catalog(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
+        cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
+        let runtime = cx.update(|cx| cx.new(|_| ChatRuntime::default()));
+        let host_bridge = HostBridge {
+            backend: None,
+            backend_error: None,
+            runtime: tokio_runtime.handle().clone(),
+            http: reqwest::Client::new(),
+        };
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            HarnessShell::new(window, cx, runtime.clone(), host_bridge.clone())
+        });
+        view.update(cx, |this, cx| {
+            this.apply_backend_state(Some(launch::BackendState::Ready), cx);
+            assert_eq!(
+                this.model_directory_state(cx).status,
+                ModelDirectoryStatus::Loading
+            );
+            let generation = this.model_catalog_generation;
+            this.request_model_catalog(cx);
+            assert_eq!(this.model_catalog_generation, generation);
         });
     }
 
