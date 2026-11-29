@@ -5072,14 +5072,23 @@ function makeSyntheticNodeExchange(method, target, headerList, bodyBytes) {
   // has already bounded and buffered the body before crossing the bridge, so a
   // one-chunk Readable preserves `on('data')`/`on('end')`, async iteration, and
   // listener removal semantics without adding another unbounded copy.
+  const socket = { destroyed: false };
   const req = Readable.from(
     bodyBytes !== undefined && bodyBytes.length > 0 ? [bodyBytes] : [],
     { objectMode: false },
   );
+  // Readable.destroy is authoritative for the stream state and any supplied
+  // error; mirror that destruction onto the oracle-visible socket as
+  // IncomingMessage does for a destroyed raw request.
+  const destroyRequest = req.destroy.bind(req);
+  req.destroy = (error) => {
+    socket.destroyed = true;
+    return destroyRequest(error);
+  };
   req.method = method;
   req.url = target;
   req.headers = headerObject;
-  req.socket = { destroyed: false };
+  req.socket = socket;
   let resolveSettled;
   const settled = new Promise((resolve) => { resolveSettled = resolve; });
   const state = {
