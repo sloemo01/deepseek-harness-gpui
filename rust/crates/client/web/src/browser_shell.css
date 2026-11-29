@@ -8613,9 +8613,10 @@ body[data-ds-dark-theme] .dsh-workspace-menu {
    scrollport under the 22px disclosure indentation. */
 .ctx-body {
   box-sizing: border-box;
+  width: calc(100% - 22px - var(--dsh-content-font-delta, 0px));
   max-height: 141px;
   overflow: auto;
-  margin: 0;
+  margin: 4px 0 0 calc(22px + var(--dsh-content-font-delta, 0px));
   padding: 10px 16px 12px 12px;
   border: none;
   border-radius: var(--dsw-radius-md);
@@ -8623,6 +8624,7 @@ body[data-ds-dark-theme] .dsh-workspace-menu {
   color: var(--dsw-alias-label-tertiary);
   font: 400 11px/16px var(--ds-font-family-code, monospace);
 }
+.dsc-root:has(.ctx-body) { padding-bottom: 4px; }
 .ctx-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; color: inherit; }
 .ctx-source { color: var(--dsw-alias-label-tertiary); }
 
@@ -8717,7 +8719,7 @@ body[data-ds-dark-theme] .dsh-workspace-menu {
 .tproc-label { flex: none; }
 .tproc-number { font-variant-numeric: tabular-nums; }
 .tproc-chevron {
-  margin-left: 0;
+  margin-left: 4px;
   display: inline-flex;
   align-items: center;
   transition: transform 120ms ease;
