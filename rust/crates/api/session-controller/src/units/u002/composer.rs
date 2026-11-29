@@ -53,6 +53,8 @@ use dsh_prelude::tokio;
 use dsh_prelude::uuid::Uuid;
 use tokio_util::sync::CancellationToken;
 
+mod profile_model;
+
 fn failure(code: impl Into<String>, message: impl Into<String>) -> Failure {
     Failure::new(code, message)
 }
@@ -2428,6 +2430,20 @@ pub struct TurnCompositionServices {
 }
 
 impl TurnCompositionServices {
+    pub fn with_llm_runtime(
+        runtime: Arc<LlmRuntime>,
+        tool_registry: Arc<ToolRegistry>,
+        resolver: Arc<dyn ModelApiKeyResolver>,
+    ) -> Self {
+        let legacy_nim = OpenAiCompletionsModelAdapter::nvidia_nim()
+            .with_api_key_resolver(resolver)
+            .with_model_catalog(runtime.clone());
+        Self::new(
+            Arc::new(profile_model::ProfileModel { runtime, legacy_nim }),
+            tool_registry,
+        )
+    }
+
     pub fn new(model: Arc<dyn ModelAdapter>, tool_registry: Arc<ToolRegistry>) -> Self {
         let default_executor =
             dsh_core_tool_executor_native::units::u024a::apply(&tool_registry, None)
