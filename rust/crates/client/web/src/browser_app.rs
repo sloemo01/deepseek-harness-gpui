@@ -1090,6 +1090,9 @@ struct ShellState {
     /// eagerly; the session materializes on the first prompt. Bounded to one
     /// draft workspace at a time.
     draft_workspace: RwSignal<Option<String>>,
+    /// Workspace whose blank session connection is in flight; concurrent New
+    /// Session clicks join the same attempt instead of creating duplicates.
+    workspace_connecting: RwSignal<Option<String>>,
     active_menu: RwSignal<Option<&'static str>>,
     session_id: RwSignal<Option<String>>,
     sessions: RwSignal<Vec<SessionRow>>,
@@ -2397,8 +2400,9 @@ async fn acknowledge_welcome(state: ShellState) {
     state.welcome_saving.set(false);
 }
 
-/// Oracle useNewSession draft entry: expand the workspace, clear the session
-/// selection so the hero shows, and wait for the first prompt to materialize.
+/// Oracle `startSession`: expand the workspace and connect/reuse its blank
+/// session. The selection stays draft-like only while that connection is in
+/// flight; the created/reused blank then becomes the selected session.
 fn open_session_draft(state: ShellState, workspace_id: Option<String>) {
     let workspace_id = workspace_id
         .or_else(|| state.selected_workspace.get_untracked())
@@ -2412,10 +2416,20 @@ fn open_session_draft(state: ShellState, workspace_id: Option<String>) {
     let Some(workspace_id) = workspace_id else {
         return;
     };
+    if state.workspace_connecting.get_untracked().as_deref() == Some(workspace_id.as_str()) {
+        return;
+    }
     set_workspace_expanded(state, workspace_id.clone(), true);
-    state.draft_workspace.set(Some(workspace_id));
+    state.draft_workspace.set(Some(workspace_id.clone()));
     state.session_id.set(None);
     state.notice.set(None);
+    state.workspace_connecting.set(Some(workspace_id.clone()));
+    wasm_bindgen_futures::spawn_local(async move {
+        let _ = create_session_inner(state, Some(workspace_id.clone())).await;
+        if state.workspace_connecting.get_untracked().as_deref() == Some(workspace_id.as_str()) {
+            state.workspace_connecting.set(None);
+        }
+    });
 }
 
 async fn create_session_inner(state: ShellState, workspace_id: Option<String>) -> Option<String> {
@@ -3309,6 +3323,7 @@ fn select_session(state: ShellState, session_id: String) {
     state.conversation_view.set("chat".to_owned());
     state.session_panel_overlay.set(false);
     state.optimistic_model_selection.set(None);
+    state.draft_workspace.set(None);
     state.session_id.set(Some(session_id.clone()));
     ensure_command_catalog(state, session_id.clone());
     spawn_session_follow(state, session_id);
@@ -3444,16 +3459,29 @@ fn line_matches_claim(line: &str, token: &str) -> bool {
 
 async fn send_prompt(state: ShellState, gesture: ComposerSubmitGesture) {
     let text = state.draft.get_untracked().trim().to_owned();
-    // Oracle useNewSession: the first prompt materializes the draft session.
+    // Oracle startSession normally finishes connecting the reusable blank
+    // before input; when a very fast submit races that connection, join the
+    // in-flight attempt rather than creating a duplicate session.
     let session_id = match state.session_id.get_untracked() {
         Some(session_id) => Some(session_id),
         None => match state.draft_workspace.get_untracked() {
             Some(workspace) => {
-                let created = create_session_inner(state, Some(workspace)).await;
-                if created.is_some() {
-                    state.draft_workspace.set(None);
+                if state.workspace_connecting.get_untracked().as_deref() == Some(workspace.as_str())
+                {
+                    for _ in 0..100 {
+                        gloo_timers::future::TimeoutFuture::new(50).await;
+                        if state.workspace_connecting.get_untracked().as_deref()
+                            != Some(workspace.as_str())
+                        {
+                            break;
+                        }
+                    }
                 }
-                created
+                if let Some(session_id) = state.session_id.get_untracked() {
+                    Some(session_id)
+                } else {
+                    create_session_inner(state, Some(workspace)).await
+                }
             }
             None => None,
         },
@@ -4846,6 +4874,24 @@ fn open_menu(state: ShellState, menu: &'static str) {
     });
 }
 
+fn primary_modifier(event: &web_sys::KeyboardEvent) -> bool {
+    let macos = web_sys::window()
+        .map(|window| {
+            window
+                .navigator()
+                .platform()
+                .unwrap_or_default()
+                .to_ascii_lowercase()
+                .contains("mac")
+        })
+        .unwrap_or(false);
+    if macos {
+        event.meta_key()
+    } else {
+        event.ctrl_key()
+    }
+}
+
 fn menu_keydown(event: web_sys::KeyboardEvent) {
     let key = event.key();
     let printable =
@@ -4948,6 +4994,14 @@ fn install_menu_lifecycle(state: ShellState) {
             click_state.session_menu.set(None);
             click_state.workspace_menu.set(None);
         }
+        let inside_guide_more = event
+            .target()
+            .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
+            .and_then(|element| element.closest(".rs-guideMoreAnchor").ok().flatten())
+            .is_some();
+        if !inside_guide_more {
+            click_state.rightbar_more_open.set(false);
+        }
     });
     let _ = document.add_event_listener_with_callback("click", click.as_ref().unchecked_ref());
     click.forget();
@@ -4972,6 +5026,47 @@ fn install_menu_lifecycle(state: ShellState) {
     let last_escape = std::rc::Rc::new(std::cell::Cell::new(0.0_f64));
     let keydown =
         Closure::<dyn FnMut(web_sys::KeyboardEvent)>::new(move |event: web_sys::KeyboardEvent| {
+            let primary = primary_modifier(&event);
+            if event.ctrl_key()
+                && !event.meta_key()
+                && !event.alt_key()
+                && !event.shift_key()
+                && event.code() == "Backquote"
+            {
+                event.prevent_default();
+                open_sidebar_kind(key_state, RightDockTabKind::Terminal);
+                return;
+            }
+            if primary && !event.alt_key() && event.shift_key() && event.code() == "KeyB" {
+                event.prevent_default();
+                if key_state.rightbar_expanded.get_untracked() {
+                    key_state.rightbar_expanded.set(false);
+                } else {
+                    expand_rightbar(key_state);
+                }
+                return;
+            }
+            if primary && event.alt_key() && !event.shift_key() && event.code() == "KeyP" {
+                event.prevent_default();
+                open_sidebar_kind(key_state, RightDockTabKind::Files);
+                return;
+            }
+            if primary && !event.alt_key() && !event.shift_key() && event.code() == "Backslash" {
+                event.prevent_default();
+                if key_state.rightbar_expanded.get_untracked() {
+                    key_state.rightbar_split.set(true);
+                }
+                return;
+            }
+            if primary && event.alt_key() && !event.shift_key() && event.code() == "Enter" {
+                event.prevent_default();
+                if key_state.rightbar_expanded.get_untracked() {
+                    key_state
+                        .rightbar_fullscreen
+                        .update(|value| *value = !*value);
+                }
+                return;
+            }
             if event.key() == "Escape" {
                 let had_menu = key_state.active_menu.get_untracked().is_some()
                     || key_state.session_menu.get_untracked().is_some()
@@ -8805,7 +8900,8 @@ fn close_rightbar_tab(state: ShellState, tab_id: String) {
     });
     let remaining = state.rightbar_tabs.get_untracked();
     if remaining.is_empty() {
-        seed_rightbar_if_empty(state);
+        state.rightbar_active.set(None);
+        state.rightbar_expanded.set(false);
     } else if was_active {
         state
             .rightbar_active
@@ -8880,6 +8976,31 @@ fn replace_sidebar_level(
     files.entries.extend(entries);
 }
 
+fn workspace_file_scope(state: ShellState, session_id: &str) -> Option<Value> {
+    let workspace_root = state
+        .sessions
+        .get_untracked()
+        .into_iter()
+        .find(|session| session.id == session_id)
+        .and_then(|session| session.cwd)
+        .or_else(|| {
+            let workspace_id = state
+                .draft_workspace
+                .get_untracked()
+                .or_else(|| state.selected_workspace.get_untracked());
+            state
+                .workspaces
+                .get_untracked()
+                .into_iter()
+                .find(|workspace| Some(&workspace.id) == workspace_id.as_ref())
+                .map(|workspace| workspace.path)
+        })?;
+    Some(json!({
+        "sessionId": session_id,
+        "workspaceRoot": workspace_root,
+    }))
+}
+
 async fn load_sidebar_files(state: ShellState, tab_id: String, path: String) {
     let root = path.is_empty();
     update_rightbar_tab(state, &tab_id, |tab| {
@@ -8913,9 +9034,27 @@ async fn load_sidebar_files(state: ShellState, tab_id: String, path: String) {
         });
         return;
     };
+    let Some(scope) = workspace_file_scope(state, &session_id) else {
+        update_rightbar_tab(state, &tab_id, |tab| {
+            if let Some(files) = &mut tab.files {
+                files.loading.retain(|candidate| candidate != &path);
+                let message = copy_value(
+                    &state.locale.get_untracked(),
+                    "sidebarFiles:shortcut.noSession",
+                );
+                if root {
+                    files.status = "error".to_owned();
+                    files.error = Some(message);
+                } else {
+                    files.directory_errors.push((path.clone(), message));
+                }
+            }
+        });
+        return;
+    };
     let result = unary_call(
         "workspaceFiles/list",
-        json!({"workspaceFileScope": session_id, "path": path}),
+        json!({"workspaceFileScope": scope, "path": path}),
     )
     .await;
     update_rightbar_tab(state, &tab_id, |tab| {
@@ -9024,10 +9163,13 @@ async fn search_sidebar_files(state: ShellState, tab_id: String, generation: u64
     let Some(session_id) = state.session_id.get_untracked() else {
         return;
     };
+    let Some(scope) = workspace_file_scope(state, &session_id) else {
+        return;
+    };
     let result = unary_call(
         "workspaceFiles/search",
         json!({
-            "workspaceFileScope": session_id,
+            "workspaceFileScope": scope,
             "request": {
                 "query": query,
                 "excludedPaths": rules,
@@ -9724,13 +9866,13 @@ fn RightbarGuide(state: ShellState) -> impl IntoView {
         <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="files" aria-keyshortcuts="Alt+Meta+KeyP" on:click=move |_| open_sidebar_kind(state, RightDockTabKind::Files)>
           <span class="rs-guideEntryIcon">{guide_files_artwork(26)}</span>
           <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarFiles:guide.title")}</span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarFiles:guide.description")}</span></span>
-          <span class="rs-guideShortcut" aria-hidden="true">"⌥ ⌘ P"</span>
+          <span class="rs-guideShortcut" aria-hidden="true">"⌥⌘P"</span>
         </button></div>
         <div class="rs-guideEntryCell rs-terminalGuideCell" data-sidebar-right-guide-entry="terminal">
           <button type="button" class="rs-guideEntry rs-terminalMain" aria-label=move || format!("{} {}", copy_value(&locale.get(), "sidebarTerminal:new"), copy_value(&locale.get(), "sidebarTerminal:description")) on:click=move |_| open_sidebar_kind(state, RightDockTabKind::Terminal)></button>
           <span class="rs-guideEntryIcon">{guide_terminal_artwork(26)}</span>
           <span class="rs-guideEntryText"><span class="rs-terminalTitleRow"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarTerminal:new")}</span><span class="rs-terminalMenuAnchor" data-menu-root data-menu-anchor-for="guide-terminal-shell"><button type="button" class="rs-terminalShellTrigger" aria-label=move || copy_value(&locale.get(), "sidebarTerminal:shell") aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("guide-terminal-shell")).to_string() on:click=load_shells>{chevron_down_icon(14)}</button></span></span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarTerminal:description")}</span></span>
-          <span class="rs-guideShortcut" aria-hidden="true">"⌃ `"</span>
+          <span class="rs-guideShortcut" aria-hidden="true">"⌃`"</span>
         </div>
         <Show when=move || state.active_menu.get() == Some("guide-terminal-shell")><Portal><div class="st-menu rs-shellMenu" data-menu="guide-terminal-shell" role="menu" on:keydown=menu_keydown>
           {move || {
@@ -10203,13 +10345,14 @@ fn RightSidebar(state: ShellState) -> impl IntoView {
                 let Some(tab) = tabs.iter().find(|tab| Some(&tab.id) == active.as_ref()).or_else(|| tabs.first()).cloned() else {
                   return view! { <p class="rs-emptyPane">{copy_value(&locale.get(), "sidebarRight:dock.emptyPane")}</p> }.into_any();
                 };
-                match tab.kind {
+                let body = match tab.kind {
                   RightDockTabKind::Guide => view! { <RightbarGuide state=state/> }.into_any(),
                   RightDockTabKind::Files => view! { <RightbarFiles state=state tab_id=tab.id.clone()/> }.into_any(),
                   RightDockTabKind::Terminal => view! { <RightbarTerminal state=state tab_id=tab.id.clone()/> }.into_any(),
                   RightDockTabKind::Browser => view! { <RightbarBrowser state=state tab_id=tab.id.clone()/> }.into_any(),
                   RightDockTabKind::Plan => view! { <RightbarPlan state=state tab=tab.clone()/> }.into_any(),
-                }
+                };
+                view! { <div class="rs-tabBody" data-sidebar-right-tab=tab.id.clone()>{body}</div> }.into_any()
               }}
             </div>
           </div>
@@ -10635,6 +10778,7 @@ fn BrowserApp() -> impl IntoView {
         workspace_hover_card: RwSignal::new(None),
         workspace_hover_warm: RwSignal::new(false),
         draft_workspace: RwSignal::new(None),
+        workspace_connecting: RwSignal::new(None),
         workspace_hover_generation: RwSignal::new(0),
         active_menu: RwSignal::new(None),
         session_id: RwSignal::new(None),
