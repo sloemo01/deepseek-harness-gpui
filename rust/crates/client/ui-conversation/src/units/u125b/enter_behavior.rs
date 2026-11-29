@@ -2,11 +2,13 @@
 
 use std::rc::Rc;
 
+use dsh_client_store::units::u139b::ObservableSnapshot;
 use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{self, Context, FocusHandle, Render, Window, div, px};
 use dsh_ui_prelude::{ActiveTheme, FocusRing, Localize, icon, locale::ns, metrics::radius};
 
 use crate::units::u117a::input_machine::InputSubmitMode;
+use crate::units::u121c::input::ComposerSubmissionPolicy;
 
 /// Registration-side preference writer facade. The settings/service lane owns
 /// persistence; this row only needs the two oracle operations.
@@ -27,6 +29,19 @@ impl EnterBehaviorPreference for MemoryEnterBehaviorPreference {
     }
     fn set_busy_enter(&self, behavior: InputSubmitMode) {
         self.behavior.set(behavior);
+    }
+}
+
+/// The row and composer read/write the same policy store in the oracle. This
+/// implementation keeps the settings row from constructing a second durable
+/// preference path.
+impl EnterBehaviorPreference for ComposerSubmissionPolicy {
+    fn busy_enter(&self) -> InputSubmitMode {
+        self.busy_enter.get_snapshot()
+    }
+
+    fn set_busy_enter(&self, behavior: InputSubmitMode) {
+        ComposerSubmissionPolicy::set_busy_enter(self, behavior);
     }
 }
 
@@ -58,6 +73,16 @@ impl EnterBehaviorRow {
     ) -> Self {
         let behavior = preference.busy_enter();
         Self::new(behavior, move |next| preference.set_busy_enter(next), cx)
+    }
+
+    /// Bind the row to the same submission policy the composer uses. The
+    /// caller still owns the policy subscription and calls `sync` on change,
+    /// just as the browser renderer re-reads the observable hook.
+    pub fn from_submission_policy(
+        policy: Rc<ComposerSubmissionPolicy>,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        Self::from_preference(policy, cx)
     }
 
     /// Mirror a preference snapshot after the owning service notifies.
@@ -224,6 +249,17 @@ mod tests {
         assert_eq!(preference.busy_enter(), InputSubmitMode::Queue);
         preference.set_busy_enter(InputSubmitMode::Steer);
         assert_eq!(preference.busy_enter(), InputSubmitMode::Steer);
+    }
+
+    #[test]
+    fn submission_policy_is_the_rows_shared_preference() {
+        let policy = ComposerSubmissionPolicy::new(None);
+        assert_eq!(
+            EnterBehaviorPreference::busy_enter(&policy),
+            InputSubmitMode::Queue
+        );
+        EnterBehaviorPreference::set_busy_enter(&policy, InputSubmitMode::Steer);
+        assert_eq!(policy.busy_enter.get_snapshot(), InputSubmitMode::Steer);
     }
 
     #[test]

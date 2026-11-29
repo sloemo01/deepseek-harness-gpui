@@ -18,7 +18,7 @@ pub enum ConversationVariant {
 }
 
 /// Reason a plugin currently blocks composer input.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ComposerBlock {
     pub reason: String,
 }

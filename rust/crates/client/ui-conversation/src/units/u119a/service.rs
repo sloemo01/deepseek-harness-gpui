@@ -1066,6 +1066,104 @@ mod tests {
         assert_eq!(base64_encode(b"foobar"), "Zm9vYmFy");
     }
 
+    struct BlockingUploads {
+        active: AtomicUsize,
+    }
+
+    #[async_trait]
+    impl FileUploadProvider for BlockingUploads {
+        async fn upload(
+            &self,
+            _session_id: &str,
+            _file: DraftFile,
+            _name: Option<String>,
+            _cancellation: UploadCancellation,
+            _progress: UploadProgress,
+        ) -> UploadOutcome {
+            self.active.fetch_add(1, AtomicOrdering::SeqCst);
+            std::future::pending::<()>().await;
+            unreachable!()
+        }
+
+        async fn upload_image(
+            &self,
+            session_id: &str,
+            file: DraftFile,
+            _media_type: ImageMediaType,
+            name: Option<String>,
+            cancellation: UploadCancellation,
+            progress: UploadProgress,
+        ) -> UploadOutcome {
+            self.upload(session_id, file, name, cancellation, progress)
+                .await
+        }
+    }
+
+    #[test]
+    fn raising_upload_limit_starts_queued_uploads_and_lowering_keeps_active_work() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            let limit = SnapshotStore::new(Some(1usize));
+            let provider = Arc::new(BlockingUploads {
+                active: AtomicUsize::new(0),
+            });
+            let controller = ConversationController::new(limit.clone(), Some(provider.clone()));
+            for id in ["first", "second"] {
+                controller.begin_file_upload(
+                    "session",
+                    &ComposerAttachment::File(ComposerFileAttachment {
+                        id: id.into(),
+                        file: DraftFile::new(format!("{id}.txt"), "text/plain", b"x".to_vec()),
+                    }),
+                );
+            }
+            tokio::task::yield_now().await;
+            assert_eq!(provider.active.load(AtomicOrdering::SeqCst), 1);
+
+            limit.set(Some(2));
+            tokio::task::yield_now().await;
+            assert_eq!(provider.active.load(AtomicOrdering::SeqCst), 2);
+
+            limit.set(Some(1));
+            tokio::task::yield_now().await;
+            assert_eq!(provider.active.load(AtomicOrdering::SeqCst), 2);
+            controller.dispose();
+        });
+    }
+
+    #[test]
+    fn absent_upload_limit_uses_oracle_fallback_of_two() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            let provider = Arc::new(BlockingUploads {
+                active: AtomicUsize::new(0),
+            });
+            let controller =
+                ConversationController::new(SnapshotStore::new(None), Some(provider.clone()));
+            for id in ["one", "two", "three"] {
+                controller.begin_file_upload(
+                    "session",
+                    &ComposerAttachment::File(ComposerFileAttachment {
+                        id: id.into(),
+                        file: DraftFile::new(format!("{id}.txt"), "text/plain", b"x".to_vec()),
+                    }),
+                );
+            }
+            tokio::task::yield_now().await;
+            assert_eq!(
+                provider.active.load(AtomicOrdering::SeqCst),
+                ABSENT_UPLOAD_LIMIT
+            );
+            controller.dispose();
+        });
+    }
+
     #[test]
     fn probes_png_dimensions() {
         let mut file = DraftFile::new("a.png", "image/png", vec![0; 24]);
