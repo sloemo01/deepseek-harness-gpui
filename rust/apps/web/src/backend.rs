@@ -67,6 +67,14 @@ use dsh_api_workspace_controller::units::u005a::{
     WorkspaceUnarchiveSessionRequest, WorkspaceUnpinSessionRequest, WorkspaceValue, WorkspaceView,
     default_workspace_directory,
 };
+use dsh_boot_plugin_manager::units::u094b::manager::{
+    OfficialCatalogFacade, PluginManager, PluginManagerConfig, PluginManagerRemoteNamespace,
+    RustOfficialCatalog,
+};
+use dsh_boot_plugin_manager::units::u094c::types::PluginFiberPhase as ManagerFiberPhase;
+use dsh_client_shortcuts::units::u144a::{
+    ShortcutPlatform, parse_shortcut_definitions, parse_shortcut_edit,
+};
 use dsh_core::events::EventEnvelope;
 use dsh_core::ids::{SessionId as CoreSessionId, SessionSeq};
 use dsh_core::session_header::{SessionHeader as CoreSessionHeader, find_inherited_event_count};
@@ -112,6 +120,10 @@ use tokio::time::MissedTickBehavior;
 use tokio_util::sync::CancellationToken as TokioCancellationToken;
 
 use crate::account_backend::AccountBackend;
+use crate::shortcuts::{
+    BrowserShortcutsBackend, MAX_SHORTCUT_DEFINITIONS, MAX_SHORTCUT_DEFINITIONS_BYTES,
+    MAX_SHORTCUT_EDIT_BYTES,
+};
 use crate::terminal::{LocalTerminalRuntime, TerminalSessionCwdMap};
 
 fn failure(code: &str, message: impl Into<String>) -> RemoteFailure {
@@ -132,6 +144,65 @@ fn bad_request(message: impl Into<String>) -> RemoteFailure {
 
 fn internal(message: impl Into<String>) -> RemoteFailure {
     failure("gateway/internal", message)
+}
+
+fn plugin_manager_remote_failure(
+    error: dsh_boot_plugin_manager::units::u094b::manager::PluginManagerRemoteFailure,
+) -> RemoteFailure {
+    RemoteFailure::with_details(&error.code, error.message, error.details)
+}
+
+/// Rebuild the oracle service's named argument object from the Typert gateway's
+/// positional invocation vector. Missing trailing optional arguments stay absent;
+/// explicit null remains visible so required-argument validation stays owned by
+/// the plugin-manager namespace rather than this transport adapter.
+fn named_arguments(parameters: &[&str], args: Vec<Value>) -> Value {
+    let mut object = serde_json::Map::new();
+    for (index, value) in args.into_iter().enumerate() {
+        if let Some(name) = parameters.get(index) {
+            object.insert((*name).to_owned(), value);
+        }
+    }
+    Value::Object(object)
+}
+
+fn inventory_fiber_phase(
+    phase: Option<ManagerFiberPhase>,
+) -> Option<dsh_host_plugin_inventory::units::u008c::PluginFiberPhase> {
+    use dsh_host_plugin_inventory::units::u008c::PluginFiberPhase as InventoryPhase;
+    match phase {
+        Some(ManagerFiberPhase::Pending) => Some(InventoryPhase::Pending),
+        Some(ManagerFiberPhase::Loading) => Some(InventoryPhase::Loading),
+        Some(ManagerFiberPhase::Active) => Some(InventoryPhase::Active),
+        Some(ManagerFiberPhase::Failed) => Some(InventoryPhase::Failed),
+        Some(ManagerFiberPhase::Unloading) => Some(InventoryPhase::Unloading),
+        None => None,
+    }
+}
+
+/// Create the browser backend's persistent management profile. This is the web
+/// Host's real plugin-management root, not a fixture: when no profile exists the
+/// backend mints an empty manifest and every inventory/update decision derives
+/// from subsequent writes through the manager itself.
+fn open_web_plugin_manager(state_root: &Path) -> Result<Arc<PluginManager>, String> {
+    let profile_dir = state_root.join("plugin-profile");
+    let install_root = state_root.join("plugin-install");
+    let install_anchor = install_root.join("package.json");
+    std::fs::create_dir_all(&profile_dir).map_err(|error| error.to_string())?;
+    std::fs::create_dir_all(&install_root).map_err(|error| error.to_string())?;
+    let manifest = profile_dir.join("package.json");
+    if !manifest.exists() {
+        std::fs::write(&manifest, "{}\n").map_err(|error| error.to_string())?;
+    }
+    if !install_anchor.exists() {
+        std::fs::write(&install_anchor, "{}\n").map_err(|error| error.to_string())?;
+    }
+    let catalog = RustOfficialCatalog;
+    let mut config = PluginManagerConfig::new("web", profile_dir, install_anchor);
+    config.optional_bundles = catalog.optional_bundles();
+    config.protected_plugins = catalog.protected_plugins();
+    config.official_catalog = catalog.entries();
+    Ok(Arc::new(PluginManager::new(config)))
 }
 
 /// Convert one `u003` command-plane wire failure into the gateway failure
@@ -640,6 +711,25 @@ fn encode(value: impl Serialize) -> Result<Value, RemoteFailure> {
         .map_err(|error| internal(format!("result serialization failed: {error}")))
 }
 
+/// Measure one already-decoded JSON payload without retaining a serialized
+/// copy; ingress budgets reject the value before domain structures grow.
+fn json_wire_len(value: &Value) -> usize {
+    struct Len(usize);
+    impl std::io::Write for Len {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0 = self.0.saturating_add(bytes.len());
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut len = Len(0);
+    serde_json::to_writer(&mut len, value)
+        .map(|()| len.0)
+        .unwrap_or(usize::MAX)
+}
+
 const SETTINGS_DOCUMENT_MAX_BYTES: usize = 1024 * 1024;
 const SETTINGS_RETIRED_REVISION_LIMIT: usize = 1024;
 const SETTINGS_WATCH_INTERVAL: Duration = Duration::from_millis(100);
@@ -899,7 +989,7 @@ async fn watch_settings_file(
 }
 
 impl SettingsBackend {
-    async fn open(state_root: &Path) -> Result<Self, String> {
+    pub(crate) async fn open(state_root: &Path) -> Result<Self, String> {
         let file = state_root.join("settings.json");
         let mut rows = match read_settings_document_bytes(&file).await? {
             Some(bytes) => serde_json::from_slice::<Value>(&bytes)
@@ -1442,6 +1532,9 @@ pub struct BrowserBackendOptions {
     pub documents_lookup_timeout: Duration,
     pub directory_picker: DirectoryPickerBackendKind,
     pub legacy_tools: Option<LegacyToolingConfig>,
+    /// Compose the standalone Web profile's persistent manager. Desktop Hosts
+    /// set this false and inject the booted profile's manager instead.
+    pub compose_plugin_manager: bool,
 }
 
 impl Default for BrowserBackendOptions {
@@ -1451,6 +1544,7 @@ impl Default for BrowserBackendOptions {
             documents_lookup_timeout: Duration::from_secs(10),
             directory_picker: DirectoryPickerBackendKind::Browse,
             legacy_tools: None,
+            compose_plugin_manager: true,
         }
     }
 }
@@ -1877,11 +1971,15 @@ pub struct BrowserBackend {
     /// migration units land; the endpoint reads the live registry, so the
     /// catalog is never a second handwritten copy.
     command_runtime: Arc<CommandRuntime>,
+    /// Late-bound profile manager. One Arc cell only; inventory is read live on
+    /// every Remote call, never cached into a second growing authority.
+    plugin_manager: SyncMutex<Option<Arc<PluginManager>>>,
     agent_host: LiveAgentHost,
     default_model: AgentModelSelection,
     session_event_objects: SyncMutex<HashMap<String, u64>>,
     account: AccountBackend,
     settings: SettingsBackend,
+    shortcuts: BrowserShortcutsBackend,
     credentials: CredentialsBackend,
     home: String,
     cwd: String,
@@ -2071,6 +2169,7 @@ impl BrowserBackend {
             .map(|path| path.display().to_string())
             .unwrap_or_else(|_| "/".to_owned());
         let settings = SettingsBackend::open(state_root).await?;
+        let shortcuts = BrowserShortcutsBackend::new(settings.clone());
         let credentials = CredentialsBackend::open(state_root).await?;
         let runtime = SessionPersistenceRuntime::new(Arc::new(persistence.clone()));
         let terminals = TerminalController::new(
@@ -2144,6 +2243,11 @@ impl BrowserBackend {
         let _ = shared.host.set(composition.host.clone());
         let agent_host = composition.host.clone();
         let command_port = composition.command_port.clone();
+        let plugin_manager = if options.compose_plugin_manager {
+            Some(open_web_plugin_manager(state_root)?)
+        } else {
+            None
+        };
         let backend = Arc::new(Self {
             workspace,
             persistence,
@@ -2165,11 +2269,13 @@ impl BrowserBackend {
             session_create_lock: AsyncMutex::new(()),
             command_serving: SyncMutex::new(None),
             command_runtime: Arc::new(CommandRuntime::new()),
+            plugin_manager: SyncMutex::new(plugin_manager),
             agent_host,
             default_model,
             session_event_objects: SyncMutex::new(HashMap::new()),
             account,
             settings,
+            shortcuts,
             credentials,
             home,
             cwd,
@@ -2188,6 +2294,51 @@ impl BrowserBackend {
     /// update operations fail loudly rather than fabricating those writes.
     pub fn install_command_serving(&self, serving: Arc<SessionCommandServing>) {
         *self.command_serving.lock().expect("poisoned") = Some(serving);
+    }
+
+    /// Bind the authoritative profile plugin manager before dispatcher
+    /// composition. Replacing the cell is bounded to one Arc and is intended for
+    /// the desktop Host, whose booted Cordis profile owns the real manager.
+    pub fn install_plugin_manager(&self, manager: Arc<PluginManager>) {
+        *self.plugin_manager.lock().expect("poisoned") = Some(manager);
+    }
+
+    fn plugin_manager(&self) -> Option<Arc<PluginManager>> {
+        self.plugin_manager.lock().expect("poisoned").clone()
+    }
+
+    /// Oracle `pluginInventory/list`: project the manager's live Loader-derived
+    /// rows on every call. No inventory cache is retained by this backend.
+    async fn plugin_inventory_list(&self) -> Result<Value, RemoteFailure> {
+        let manager = self.plugin_manager().ok_or_else(|| {
+            failure(
+                "plugin-inventory/unavailable",
+                "plugin inventory is unavailable",
+            )
+        })?;
+        let entries = manager
+            .inventory_entries()
+            .into_iter()
+            .map(
+                |row| dsh_host_plugin_inventory::units::u008c::PluginInventoryEntry {
+                    entry_id: dsh_host_plugin_inventory::units::u008c::plugin_entry_id(
+                        row.entry_id,
+                    ),
+                    module_name: row.module_name,
+                    meta: row.meta,
+                    enabled: row.enabled,
+                    fiber_phase: inventory_fiber_phase(row.fiber_phase),
+                    diagnostic: row.diagnostic,
+                },
+            )
+            .collect();
+        encode(
+            dsh_host_plugin_inventory::units::u008c::PluginInventorySnapshot {
+                management_available: Some(true),
+                entries,
+                agent_presets: None,
+            },
+        )
     }
 
     /// Forward committed settings revisions through the Host's Remote event owner.
@@ -2494,11 +2645,34 @@ impl BrowserBackend {
         .boxed())
     }
 
+    /// Project the Session's committed working directory into the terminal
+    /// runtime's synchronous handoff map immediately before environment or
+    /// spawn resolution. Null projection state means the deployment fallback,
+    /// exactly as `workingDirectory.get` applies `defaultDirectory`.
+    async fn refresh_terminal_working_directory(&self, session: &str) -> Result<(), RemoteFailure> {
+        let (header, events) = self.read_session(session).await?;
+        let facade = self.projection_facade(session, &header, Arc::new(events));
+        let cwd = self
+            .projections
+            .registry()
+            .state_of("workingDirectory", &facade)
+            .as_ref()
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .unwrap_or_else(|| self.cwd.clone());
+        self.session_cwds
+            .lock()
+            .expect("terminal session cwd map poisoned")
+            .insert(session.to_owned(), cwd);
+        Ok(())
+    }
+
     async fn terminal_environment(
         &self,
         session: String,
         cancellation: ScopedTerminalCancellation,
     ) -> Result<Value, RemoteFailure> {
+        self.refresh_terminal_working_directory(&session).await?;
         self.terminals
             .environment(&session, &cancellation.token)
             .map_err(terminal_failure)
@@ -2526,6 +2700,7 @@ impl BrowserBackend {
         request: TerminalCreateRequest,
         cancellation: ScopedTerminalCancellation,
     ) -> Result<Value, RemoteFailure> {
+        self.refresh_terminal_working_directory(&session).await?;
         self.terminals
             .create(&session, request, &cancellation.token)
             .await
@@ -3941,8 +4116,9 @@ pub async fn compose_dispatcher_for_host(
         environment,
         environment,
     );
+    let state_root = state_root();
     let backend = BrowserBackend::open_with_options(
-        &state_root(),
+        &state_root,
         BrowserBackendOptions {
             directory_picker: resolve_directory_picker_backend(&facts),
             ..BrowserBackendOptions::default()
@@ -3970,6 +4146,66 @@ pub fn compose_dispatcher_with_backend_and_llm(
         settings: Some(settings_provider),
         credentials: Some(credential_provider),
     })));
+
+    // Oracle plugin management surface. Registration is conditional because an
+    // oracle profile without pluginManager has no Remote surface at all; when
+    // composed, every method is backed by the same live manager rather than a
+    // browser-specific fixture. The dispatcher inventory itself is bounded by
+    // this fixed 15-method oracle namespace.
+    if backend.plugin_manager().is_some() {
+        const PLUGIN_MANAGER_SIGNATURES: [(&str, &[&str]); 15] = [
+            ("readBundleDetail", &["name", "language", "options"]),
+            ("listVersionExemptions", &[]),
+            (
+                "setVersionExemption",
+                &["packageVersion", "runtimeVersion", "enabled", "acceptRisk"],
+            ),
+            ("listPlugins", &[]),
+            ("listBundles", &[]),
+            ("registries", &[]),
+            ("inspect", &["spec", "options"]),
+            ("listVersions", &["name", "options"]),
+            ("updateBundle", &["name", "version", "options"]),
+            ("setPluginEnabled", &["id", "enabled"]),
+            ("setBundleEnabled", &["name", "enabled"]),
+            ("installBundle", &["spec", "options"]),
+            ("waitForInstall", &["requestId"]),
+            ("cancelInstall", &["requestId"]),
+            ("removeBundle", &["name"]),
+        ];
+        for (method, parameters) in PLUGIN_MANAGER_SIGNATURES {
+            let backend = backend.clone();
+            register_unary(
+                &mut dispatcher,
+                "pluginManager",
+                method,
+                parameters.to_vec(),
+                Arc::new(move |args, _invocation| {
+                    let backend = backend.clone();
+                    Box::pin(async move {
+                        let manager = backend.plugin_manager().ok_or_else(|| {
+                            failure(
+                                "plugin-manager/unavailable",
+                                "plugin management is unavailable",
+                            )
+                        })?;
+                        let args = named_arguments(parameters, args);
+                        PluginManagerRemoteNamespace::new(manager)
+                            .invoke(method, args)
+                            .await
+                            .map_err(plugin_manager_remote_failure)
+                    })
+                }),
+            );
+        }
+        register_unary(&mut dispatcher, "pluginInventory", "list", vec![], {
+            let backend = backend.clone();
+            Arc::new(move |_args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move { backend.plugin_inventory_list().await })
+            })
+        });
+    }
 
     register_unary_cancellable(&mut dispatcher, "workspace", "initializeDefault", vec![], {
         let backend = backend.clone();
@@ -4402,6 +4638,55 @@ pub fn compose_dispatcher_with_backend_and_llm(
                             .open_settings_document(cancellation.token.clone())
                             .await,
                     )
+                })
+            })
+        },
+    );
+
+    register_unary(
+        &mut dispatcher,
+        "shortcuts",
+        "get",
+        vec!["definitions", "platform"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let definitions_value: Value = decode(&args, 0, "shortcut catalog")?;
+                    if json_wire_len(&definitions_value) > MAX_SHORTCUT_DEFINITIONS_BYTES
+                        || definitions_value
+                            .as_array()
+                            .is_some_and(|definitions| definitions.len() > MAX_SHORTCUT_DEFINITIONS)
+                    {
+                        return Err(bad_request("shortcut catalog exceeds the browser budget"));
+                    }
+                    let definitions =
+                        parse_shortcut_definitions(&definitions_value).map_err(bad_request)?;
+                    let platform: ShortcutPlatform = decode(&args, 1, "shortcut platform")?;
+                    encode(backend.shortcuts.get(definitions, platform).await)
+                })
+            })
+        },
+    );
+    register_unary(
+        &mut dispatcher,
+        "shortcuts",
+        "edit",
+        vec!["edit", "revision", "platform"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let edit_value: Value = decode(&args, 0, "shortcut edit")?;
+                    if json_wire_len(&edit_value) > MAX_SHORTCUT_EDIT_BYTES {
+                        return Err(bad_request("shortcut edit exceeds the browser budget"));
+                    }
+                    let edit = parse_shortcut_edit(&edit_value).map_err(bad_request)?;
+                    let revision: String = decode(&args, 1, "shortcut revision")?;
+                    let platform: ShortcutPlatform = decode(&args, 2, "shortcut platform")?;
+                    encode(backend.shortcuts.edit(edit, revision, platform).await)
                 })
             })
         },
@@ -5365,18 +5650,176 @@ mod tests {
         let _ = std::fs::remove_dir_all(work);
     }
 
-    fn remote_request(
+    fn remote_namespace_request(
+        namespace: &str,
         method: &str,
         args: Value,
     ) -> dsh_api_gateway::units::u001::types::InvokeRemoteRequest {
         dsh_api_gateway::units::u001::types::InvokeRemoteRequest {
-            namespace: "terminal".into(),
+            namespace: namespace.into(),
             method: method.into(),
             args: args.as_object().expect("object args").clone(),
             uplink_window: None,
             peer: dsh_api_gateway::units::u001::types::PeerScope::owner(),
             signal: None,
         }
+    }
+
+    fn remote_request(
+        method: &str,
+        args: Value,
+    ) -> dsh_api_gateway::units::u001::types::InvokeRemoteRequest {
+        remote_namespace_request("terminal", method, args)
+    }
+
+    fn shortcut_request(
+        method: &str,
+        args: Value,
+    ) -> dsh_api_gateway::units::u001::types::InvokeRemoteRequest {
+        remote_namespace_request("shortcuts", method, args)
+    }
+
+    fn shortcut_test_definitions() -> Value {
+        json!([{
+            "id": "shortcuts.open",
+            "defaults": {
+                "web:macos": {"code": "Slash", "modifiers": ["primary"]}
+            }
+        }])
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn shortcuts_dispatcher_round_trips_update_reset_and_reset_all_through_settings() {
+        let root = test_root();
+        let backend = BrowserBackend::open(&root).await.expect("open backend");
+        let dispatcher = compose_dispatcher_with_backend(backend);
+        let definitions = shortcut_test_definitions();
+
+        let initial = dispatcher
+            .invoke(shortcut_request(
+                "get",
+                json!({"definitions": definitions, "platform": "macos"}),
+            ))
+            .await
+            .expect("shortcuts/get dispatches");
+        assert_eq!(initial["status"], "ready");
+        assert_eq!(initial["usingDefaults"], true);
+        assert_eq!(initial["document"]["profiles"], json!({}));
+
+        let saved = dispatcher
+            .invoke(shortcut_request(
+                "edit",
+                json!({
+                    "edit": {
+                        "type": "set",
+                        "id": "shortcuts.open",
+                        "binding": {"code": "KeyK", "modifiers": ["primary", "shift"]}
+                    },
+                    "revision": initial["revision"],
+                    "platform": "macos"
+                }),
+            ))
+            .await
+            .expect("shortcuts/edit set dispatches");
+        assert_eq!(saved["status"], "saved");
+        assert!(
+            saved.get("issue").is_none() && saved.get("conflicts").is_none(),
+            "successful saves keep the oracle's optional fields absent: {saved}"
+        );
+        assert_eq!(
+            saved["snapshot"]["document"]["profiles"]["web:macos"]["shortcuts.open"]["code"],
+            "KeyK"
+        );
+
+        let settings_text = tokio::fs::read_to_string(root.join("settings.json"))
+            .await
+            .expect("settings document persisted");
+        let settings: Value = serde_json::from_str(&settings_text).expect("settings json");
+        assert_eq!(
+            settings["shortcuts"]["value"]["profiles"]["web:macos"]["shortcuts.open"]["code"],
+            "KeyK",
+            "shortcut write must be backed by settings storage: {settings_text}"
+        );
+
+        let reread = dispatcher
+            .invoke(shortcut_request(
+                "get",
+                json!({"definitions": shortcut_test_definitions(), "platform": "macos"}),
+            ))
+            .await
+            .expect("shortcut round-trip read dispatches");
+        assert_eq!(reread["usingDefaults"], false);
+        assert_eq!(
+            reread["document"]["profiles"]["web:macos"]["shortcuts.open"]["code"],
+            "KeyK"
+        );
+
+        let reset = dispatcher
+            .invoke(shortcut_request(
+                "edit",
+                json!({
+                    "edit": {"type": "reset", "id": "shortcuts.open"},
+                    "revision": reread["revision"],
+                    "platform": "macos"
+                }),
+            ))
+            .await
+            .expect("shortcut reset dispatches");
+        assert_eq!(reset["status"], "saved");
+        assert_eq!(
+            reset["snapshot"]["document"]["profiles"]["web:macos"],
+            json!({})
+        );
+
+        let stale = dispatcher
+            .invoke(shortcut_request(
+                "edit",
+                json!({
+                    "edit": {"type": "reset", "id": "shortcuts.open"},
+                    "revision": reread["revision"],
+                    "platform": "macos"
+                }),
+            ))
+            .await
+            .expect("stale shortcut edit still returns a business result");
+        assert_eq!(stale["status"], "stale");
+
+        let saved_again = dispatcher
+            .invoke(shortcut_request(
+                "edit",
+                json!({
+                    "edit": {
+                        "type": "set",
+                        "id": "shortcuts.open",
+                        "binding": {"code": "KeyK", "modifiers": ["primary", "shift"]}
+                    },
+                    "revision": reset["snapshot"]["revision"],
+                    "platform": "macos"
+                }),
+            ))
+            .await
+            .expect("shortcut second set dispatches");
+        assert_eq!(
+            saved_again["status"], "saved",
+            "a save revision must remain usable after the settings-backed reread"
+        );
+        let reset_all = dispatcher
+            .invoke(shortcut_request(
+                "edit",
+                json!({
+                    "edit": {"type": "reset-all"},
+                    "revision": saved_again["snapshot"]["revision"],
+                    "platform": "macos"
+                }),
+            ))
+            .await
+            .expect("shortcut reset-all dispatches");
+        assert_eq!(reset_all["status"], "saved");
+        assert_eq!(
+            reset_all["snapshot"]["document"]["profiles"]["web:macos"],
+            json!({})
+        );
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[tokio::test]
@@ -5611,6 +6054,7 @@ mod tests {
         assert_eq!(value["asOfSeq"], json!(0));
         let values = value["values"].as_object().expect("values object");
         for key in [
+            "workingDirectory",
             "todos",
             "turnOutline",
             "sessionStats",
@@ -5647,6 +6091,7 @@ mod tests {
         let projections = &frame["projections"];
         let values = projections["values"].as_object().expect("values object");
         for key in [
+            "workingDirectory",
             "todos",
             "turnOutline",
             "sessionStats",
@@ -6688,6 +7133,101 @@ mod tests {
         .unwrap()
     }
 
+    struct FixtureInventory;
+
+    impl dsh_boot_plugin_manager::units::u094b::manager::PluginInventoryFacade for FixtureInventory {
+        fn plugin_inventory(
+            &self,
+        ) -> Vec<dsh_boot_plugin_manager::units::u094c::types::PluginInfo> {
+            vec![dsh_boot_plugin_manager::units::u094c::types::PluginInfo {
+                entry_id: "fixture-entry".into(),
+                module_name: "@fixture/inventory-plugin".into(),
+                meta: Some(json!({"title":"Fixture inventory"})),
+                enabled: true,
+                fiber_phase: Some(
+                    dsh_boot_plugin_manager::units::u094c::types::PluginFiberPhase::Active,
+                ),
+                diagnostic: None,
+                patch_id: None,
+                read_only_reason: None,
+            }]
+        }
+    }
+
+    #[tokio::test]
+    async fn plugin_inventory_and_manager_endpoints_return_live_manager_inventory() {
+        let root = labeled_root("plugin-inventory");
+        let state = root.join("state");
+        let profile = root.join("profile");
+        std::fs::create_dir_all(&profile).unwrap();
+        std::fs::create_dir_all(root.join("install")).unwrap();
+        std::fs::write(profile.join("package.json"), "{}\n").unwrap();
+        std::fs::write(root.join("install/package.json"), "{}\n").unwrap();
+        let manager = Arc::new(
+            PluginManager::new(PluginManagerConfig::new(
+                "web",
+                profile,
+                root.join("install/package.json"),
+            ))
+            .with_inventory_facade(Arc::new(FixtureInventory)),
+        );
+        let backend = browse_backend(&state, None).await;
+        backend.install_plugin_manager(manager);
+        let dispatcher = compose_dispatcher_with_backend(backend);
+        let endpoints = dispatcher.unary_endpoints();
+        for endpoint in [
+            "pluginInventory/list",
+            "pluginManager/readBundleDetail",
+            "pluginManager/listVersionExemptions",
+            "pluginManager/setVersionExemption",
+            "pluginManager/listPlugins",
+            "pluginManager/listBundles",
+            "pluginManager/registries",
+            "pluginManager/inspect",
+            "pluginManager/listVersions",
+            "pluginManager/updateBundle",
+            "pluginManager/setPluginEnabled",
+            "pluginManager/setBundleEnabled",
+            "pluginManager/installBundle",
+            "pluginManager/waitForInstall",
+            "pluginManager/cancelInstall",
+            "pluginManager/removeBundle",
+        ] {
+            assert!(
+                endpoints.iter().any(|row| row.as_str() == endpoint),
+                "missing composed endpoint {endpoint}"
+            );
+        }
+
+        let inventory = invoke(&dispatcher, "pluginInventory", "list", json!({}))
+            .await
+            .expect("pluginInventory/list dispatches");
+        assert_eq!(inventory["managementAvailable"], json!(true));
+        assert_eq!(inventory["entries"].as_array().unwrap().len(), 1);
+        assert_eq!(inventory["entries"][0]["entryId"], json!("fixture-entry"));
+        assert_eq!(
+            inventory["entries"][0]["moduleName"],
+            json!("@fixture/inventory-plugin")
+        );
+        assert_eq!(inventory["entries"][0]["fiberPhase"], json!("active"));
+        assert!(inventory["entries"][0].get("patchId").is_none());
+
+        let plugins = invoke(&dispatcher, "pluginManager", "listPlugins", json!({}))
+            .await
+            .expect("pluginManager/listPlugins dispatches");
+        assert_eq!(plugins[0]["entryId"], json!("fixture-entry"));
+        assert_eq!(plugins[0]["fiberPhase"], json!("active"));
+        let bundles = invoke(&dispatcher, "pluginManager", "listBundles", json!({}))
+            .await
+            .expect("pluginManager/listBundles dispatches");
+        assert_eq!(bundles, json!([]));
+        let missing = invoke(&dispatcher, "pluginManager", "setBundleEnabled", json!({}))
+            .await
+            .expect_err("missing arguments fail through the oracle namespace");
+        assert_eq!(missing.code, "plugin-manager/arguments-invalid");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
     #[tokio::test]
     async fn initialize_default_uses_documents_workspace_and_oracle_shape() {
         let root = labeled_root("default");
@@ -6917,6 +7457,87 @@ mod tests {
             .await
             .unwrap_err();
         assert_eq!(unavailable.code, "directory-picker/unavailable");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn terminal_environment_and_session_list_use_projected_workspace_root() {
+        let root = labeled_root("projected-terminal-root");
+        let backend = browse_backend(&root.join("state"), None).await;
+        let workspace_path = root.join("workspace");
+        let moved_path = root.join("moved");
+        std::fs::create_dir_all(&workspace_path).unwrap();
+        std::fs::create_dir_all(&moved_path).unwrap();
+        let workspace = backend
+            .workspace_create(WorkspaceCreateRequest {
+                path: workspace_path.display().to_string(),
+            })
+            .await
+            .unwrap();
+        let workspace_id = workspace["workspace"]["workspaceId"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        backend
+            .session_create(SessionCreateRequest {
+                workspace_id: Some(workspace_id.into()),
+                cwd: None,
+                session_id: Some("session-projected-root".into()),
+                agent_preset: None,
+            })
+            .await
+            .unwrap();
+        let dispatcher = compose_dispatcher_with_backend(backend.clone());
+        let initial = invoke(
+            &dispatcher,
+            "terminal",
+            "environment",
+            json!({"agentId": "session-projected-root"}),
+        )
+        .await
+        .unwrap();
+        let initial_expected = std::fs::canonicalize(&workspace_path)
+            .unwrap()
+            .display()
+            .to_string();
+        assert_eq!(initial["cwd"], json!(initial_expected));
+
+        let moved = std::fs::canonicalize(&moved_path)
+            .unwrap()
+            .display()
+            .to_string();
+        backend
+            .append_events(
+                "session-projected-root",
+                vec![event("workspace-root/change", 0, json!({ "cwd": moved })).unwrap()],
+            )
+            .await
+            .unwrap();
+        let environment = invoke(
+            &dispatcher,
+            "terminal",
+            "environment",
+            json!({"agentId": "session-projected-root"}),
+        )
+        .await
+        .unwrap();
+        let expected = std::fs::canonicalize(&moved_path)
+            .unwrap()
+            .display()
+            .to_string();
+        assert_eq!(environment["cwd"], json!(expected));
+
+        let list = backend.session_list().await.unwrap();
+        let row = list["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["sessionId"] == json!("session-projected-root"))
+            .expect("session row");
+        assert_eq!(
+            row["projections"]["values"]["workingDirectory"],
+            json!(expected)
+        );
         std::fs::remove_dir_all(root).unwrap();
     }
 

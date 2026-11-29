@@ -12,10 +12,10 @@
 
 use crate::js_bridge::{
     EvalScope, EvalValue, JsActivation, JsApprovalHandler, JsApprovalRequest, JsBridge,
-    JsBridgeError, JsDisposeReport, JsHostServiceHandler, JsLlmTopologyHandler, JsLogLevel,
-    JsLogRecord, JsPluginMetadata, JsPluginSpec, JsToolExecFacts, JsToolInvocationHost,
-    JsToolInvokeOutcome, JsWebIndexTapCapture, JsWebRouteCapture, JsWebRouteMirror,
-    JsWebRouteRequest, JsWebRouteResponse, JsWebUpgradeSocketSink,
+    JsBridgeError, JsCommandInvocationFacts, JsDisposeReport, JsHostServiceHandler,
+    JsLlmTopologyHandler, JsLogLevel, JsLogRecord, JsPluginMetadata, JsPluginSpec, JsToolExecFacts,
+    JsToolInvocationHost, JsToolInvokeOutcome, JsWebIndexTapCapture, JsWebRouteCapture,
+    JsWebRouteMirror, JsWebRouteRequest, JsWebRouteResponse, JsWebUpgradeSocketSink,
 };
 use base64::Engine as _;
 use dsh_prelude::{
@@ -539,6 +539,8 @@ struct ActivateWireResult {
     #[serde(default)]
     tool_captures: Vec<crate::js_bridge::JsToolCapture>,
     #[serde(default)]
+    command_captures: Vec<crate::js_bridge::JsCommandCapture>,
+    #[serde(default)]
     prompt_section_captures: Vec<crate::js_bridge::JsPromptSectionCapture>,
     #[serde(default)]
     web_route_captures: Vec<crate::js_bridge::JsWebRouteCapture>,
@@ -813,6 +815,7 @@ impl JsBridge for NodeJsBridge {
             effect_count: parsed.effect_count,
             logs: convert_logs(parsed.logs),
             tool_captures: parsed.tool_captures,
+            command_captures: parsed.command_captures,
             prompt_section_captures: parsed.prompt_section_captures,
             web_route_captures: parsed.web_route_captures,
             web_index_tap_captures: parsed.web_index_tap_captures,
@@ -912,6 +915,40 @@ impl JsBridge for NodeJsBridge {
                 message: format!("malformed invoke response: {err}"),
             }
         })
+    }
+
+    async fn invoke_command(
+        &self,
+        callback_id: &str,
+        invocation_id: &str,
+        facts: JsCommandInvocationFacts,
+    ) -> Result<Value, JsBridgeError> {
+        // Command handlers can invoke the external history CLI; size them like
+        // tool executions rather than control-plane frames. Cancellation uses
+        // the same invocation correlation id as tool execution.
+        let response = self
+            .call_worker_with_timeout(
+                "invokeCommand",
+                json!({
+                    "callbackId": callback_id,
+                    "invocationId": invocation_id,
+                    "facts": facts,
+                }),
+                Duration::from_secs(300),
+            )
+            .await?;
+        if !response.ok {
+            let err = response.error.unwrap_or(WorkerError {
+                kind: "invokeCommand".to_owned(),
+                message: "unknown command invocation failure".to_owned(),
+                stack: None,
+                specifier: None,
+            });
+            return Err(JsBridgeError::RuntimeTransport {
+                message: format!("command invocation failed: {}", err.message),
+            });
+        }
+        Ok(response.result)
     }
 
     async fn abort_invocation(
@@ -1454,6 +1491,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { format as formatNode } from 'node:util';
+import { Readable } from 'node:stream';
 
 const writeRaw = process.stdout.write.bind(process.stdout);
 const writeErr = (...args) => {
@@ -1638,9 +1676,15 @@ serviceRegistry.events = workerEvents;
 serviceOwners.set('events', 'cordis-core');
 
 function servicePresent(name, scopeServices, serviceNames) {
+  // Injection is a live-service dependency, not topology knowledge. Native
+  // service names cross in serviceNames so `!!js` feature tests can observe
+  // the composition, but their objects do not exist inside this worker unless
+  // an explicit bridge projection was installed or a legacy plugin publishes
+  // the service here. Treating the bare name as present fired callbacks with
+  // the `{}` lookup placeholder before the real legacy provider activated.
+  void serviceNames;
   if (serviceRegistry[name] !== undefined) return true;
   if (scopeServices && Object.prototype.hasOwnProperty.call(scopeServices, name)) return true;
-  if (serviceNames && serviceNames.has(name)) return true;
   return false;
 }
 
@@ -2001,6 +2045,7 @@ function makeSubagentsProjection() {
 // ---------------------------------------------------------------------------
 
 const toolCallbacks = new Map();
+const commandCallbacks = new Map();
 const promptCallbacks = new Map();
 const webRouteCallbacks = new Map();
 const webIndexTapCallbacks = new Map();
@@ -2107,6 +2152,100 @@ function makeToolsProjection() {
       for (const [name, record] of registrations) {
         yield [name, record.definition];
       }
+    },
+  };
+}
+
+function makeCommandsProjection() {
+  const registrations = new Map();
+  let fileReceiptResolver;
+  const descriptor = (definition) => ({
+    ...(definition.definitionId === undefined ? {} : { definitionId: definition.definitionId }),
+    name: definition.name,
+    description: definition.description,
+    ...(definition.input === undefined ? {} : { input: sanitizeJson(definition.input) }),
+  });
+  return {
+    __bridgeProjection: 'commands',
+    register(definition) {
+      if (!definition || typeof definition !== 'object') {
+        throw new TypeError('commands.register expects a command definition object');
+      }
+      if (typeof definition.name !== 'string' || !/^[a-z][a-z0-9_-]*$/u.test(definition.name)) {
+        throw new TypeError(`command name "${String(definition.name)}" must match /^[a-z][a-z0-9_-]*$/u`);
+      }
+      if (typeof definition.description !== 'string') {
+        throw new TypeError(`command "${definition.name}" description must be a string`);
+      }
+      if (definition.description.trim().length === 0) {
+        throw new TypeError(`command "${definition.name}" description must not be empty`);
+      }
+      if (definition.input !== undefined) {
+        const input = definition.input;
+        if (typeof input !== 'object' || input === null || typeof input.hint !== 'string') {
+          throw new TypeError(`command "${definition.name}" input hint must be a string`);
+        }
+        if (input.hint.trim().length === 0) {
+          throw new TypeError(`command "${definition.name}" input hint must not be empty`);
+        }
+        if (input.attachments !== undefined && typeof input.attachments !== 'boolean') {
+          throw new TypeError(`command "${definition.name}" input attachments flag must be a boolean`);
+        }
+      }
+      if (typeof definition.handler !== 'function') {
+        throw new TypeError(`command "${definition.name}" handler must be a function`);
+      }
+      if (registrations.has(definition.name)) {
+        throw new Error(`command "${definition.name}" is already registered (for a per-agent variant, mount a command-injected plugin under that agent's \`agent.ctx\`)`);
+      }
+      const callbackId = `command-cb-${nextCallbackId++}`;
+      commandCallbacks.set(callbackId, definition);
+      registrations.set(definition.name, { definition, callbackId });
+      const activation = currentActivation;
+      if (activation) {
+        activation.commandCaptures.push({
+          callbackId,
+          definitionId: typeof definition.definitionId === 'string' ? definition.definitionId : undefined,
+          name: definition.name,
+          description: definition.description,
+          input: sanitizeJson(definition.input),
+          recordInput: definition.recordInput === false ? false : undefined,
+        });
+        activation.disposers.push(() => {
+          commandCallbacks.delete(callbackId);
+          registrations.delete(definition.name);
+        });
+      }
+      return () => {
+        commandCallbacks.delete(callbackId);
+        registrations.delete(definition.name);
+      };
+    },
+    registerFileReceiptResolver(resolver) {
+      if (typeof resolver !== 'function') {
+        throw new TypeError('commands.registerFileReceiptResolver expects a function');
+      }
+      if (fileReceiptResolver !== undefined) {
+        throw new Error('commands: a file receipt resolver is already registered');
+      }
+      fileReceiptResolver = resolver;
+      return () => {
+        if (fileReceiptResolver === resolver) fileReceiptResolver = undefined;
+      };
+    },
+    list(_agent) {
+      return Object.freeze([...registrations.values()]
+        .map((record) => Object.freeze(descriptor(record.definition)))
+        .sort((left, right) => left.name < right.name ? -1 : 1));
+    },
+    find(_agent, name) {
+      return registrations.get(name)?.definition;
+    },
+    // Execution enters through the native mirrored registry in production.
+    // The worker projection exposes registration/discovery during activation;
+    // it is never a second execution authority.
+    async execute() {
+      throw new Error('commands.execute is owned by the native mirrored command registry');
     },
   };
 }
@@ -3796,6 +3935,10 @@ function installBridgeProjections(scope, scopeServices) {
     serviceRegistry.systemPrompt = makeSystemPromptProjection();
     serviceOwners.set('systemPrompt', 'bridge-projection');
   }
+  if (names.includes('commands') && serviceRegistry.commands === undefined) {
+    serviceRegistry.commands = makeCommandsProjection();
+    serviceOwners.set('commands', 'bridge-projection');
+  }
   if (names.includes('sessionProjections') && serviceRegistry.sessionProjections === undefined) {
     serviceRegistry.sessionProjections = makeSessionProjectionsProjection();
     serviceOwners.set('sessionProjections', 'bridge-projection');
@@ -4199,6 +4342,7 @@ async function handleActivate(params) {
     logs: [],
     active: true,
     toolCaptures: [],
+    commandCaptures: [],
     promptSectionCaptures: [],
     webRouteCaptures: [],
     committed: false,
@@ -4334,6 +4478,7 @@ async function handleActivate(params) {
         disposers: [],
         logs: activation.logs,
         toolCaptures: activation.toolCaptures,
+        commandCaptures: activation.commandCaptures,
         promptSectionCaptures: activation.promptSectionCaptures,
         webRouteCaptures: activation.webRouteCaptures,
         webIndexTapCaptures: activation.webIndexTapCaptures,
@@ -4644,6 +4789,7 @@ async function handleActivate(params) {
     effectCount: activation.disposers.length,
     logs: activation.logs.splice(0),
     toolCaptures: activation.toolCaptures,
+    commandCaptures: activation.commandCaptures,
     promptSectionCaptures: activation.promptSectionCaptures,
     webRouteCaptures: activation.webRouteCaptures,
     webIndexTapCaptures: activation.webIndexTapCaptures,
@@ -4740,6 +4886,33 @@ async function handleInvoke(params) {
   return await invocationContext.run({ invocationId, exec: execShim }, invokeBody);
 }
 
+async function handleInvokeCommand(params) {
+  const { callbackId, invocationId, facts } = params;
+  const definition = commandCallbacks.get(callbackId);
+  if (!definition) {
+    throw new Error(`unknown command callback ${callbackId}: the registering plugin has been disposed or never mirrored`);
+  }
+  if (typeof definition.handler !== 'function') {
+    throw new Error(`command callback ${callbackId} has no handler`);
+  }
+  const controller = new AbortController();
+  if (invocationId) activeInvocations.set(invocationId, controller);
+  try {
+    const commandFacts = facts ?? {};
+    const invocation = {
+      commandId: commandFacts.commandId,
+      agent: commandFacts.agent,
+      rawInput: commandFacts.rawInput ?? '',
+      attachments: Object.freeze(Array.isArray(commandFacts.attachments) ? commandFacts.attachments : []),
+      signal: controller.signal,
+    };
+    const result = await definition.handler(invocation);
+    return sanitizeJson(result);
+  } finally {
+    if (invocationId) activeInvocations.delete(invocationId);
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Web route invocation (Rust -> JS direction).
 //
@@ -4791,22 +4964,18 @@ function makeSyntheticNodeExchange(method, target, headerList, bodyBytes) {
     else if (Array.isArray(headerObject[key])) headerObject[key].push(value);
     else headerObject[key] = [headerObject[key], value];
   }
-  const listeners = new Map();
-  const req = {
-    method,
-    url: target,
-    headers: headerObject,
-    socket: { destroyed: false },
-    on(event, listener) { return req; },
-    once(event, listener) { return req; },
-    off(event, listener) { return req; },
-    removeListener(event, listener) { return req; },
-    // Handlers read the request body as a stream in the oracle; the buffered
-    // exchange yields it as one chunk.
-    async *[Symbol.asyncIterator]() {
-      if (bodyBytes !== undefined && bodyBytes.length > 0) yield bodyBytes;
-    },
-  };
+  // Handlers consume the oracle's raw node request as a real stream. The host
+  // has already bounded and buffered the body before crossing the bridge, so a
+  // one-chunk Readable preserves `on('data')`/`on('end')`, async iteration, and
+  // listener removal semantics without adding another unbounded copy.
+  const req = Readable.from(
+    bodyBytes !== undefined && bodyBytes.length > 0 ? [bodyBytes] : [],
+    { objectMode: false },
+  );
+  req.method = method;
+  req.url = target;
+  req.headers = headerObject;
+  req.socket = { destroyed: false };
   let resolveSettled;
   const settled = new Promise((resolve) => { resolveSettled = resolve; });
   const state = {
@@ -4816,12 +4985,32 @@ function makeSyntheticNodeExchange(method, target, headerList, bodyBytes) {
     chunks: [],
     ended: false,
     headersSent: false,
+    destroyed: false,
+    finishEmitted: false,
+    closeEmitted: false,
+  };
+  const emitter = new EventEmitter();
+  const completeExchange = (closeOnly) => {
+    if (!state.finishEmitted && closeOnly !== true) {
+      state.finishEmitted = true;
+      emitter.emit('finish');
+    }
+    if (!state.closeEmitted) {
+      state.closeEmitted = true;
+      emitter.emit('close');
+    }
+    resolveSettled();
   };
   const res = {
     get statusCode() { return state.status; },
     set statusCode(value) { state.status = value; },
     get headersSent() { return state.headersSent; },
+    get writable() { return !state.destroyed && !state.ended; },
+    get destroyed() { return state.destroyed; },
     get writableEnded() { return state.ended; },
+    get writableFinished() { return state.finishEmitted; },
+    get writableLength() { return 0; },
+    get writableHighWaterMark() { return 16 * 1024; },
     setHeader(name, value) {
       const key = name.toLowerCase();
       const values = Array.isArray(value) ? value.map(String) : [String(value)];
@@ -4860,8 +5049,21 @@ function makeSyntheticNodeExchange(method, target, headerList, bodyBytes) {
     flushHeaders() {
       state.headersSent = true;
     },
-    write(chunk, encoding) {
-      if (chunk === undefined || chunk === null) return true;
+    write(chunk, encoding, callback) {
+      if (typeof encoding === 'function') {
+        callback = encoding;
+        encoding = undefined;
+      }
+      if (chunk === undefined || chunk === null) {
+        if (callback) queueMicrotask(callback);
+        return true;
+      }
+      if (state.ended || state.destroyed) {
+        const error = new Error('write after end');
+        if (callback) queueMicrotask(() => callback(error));
+        else queueMicrotask(() => emitter.emit('error', error));
+        return false;
+      }
       // node:http accepts strings, Buffer, every TypedArray, and DataView here.
       // Fetch response streams yield plain Uint8Array chunks rather than
       // Buffer; coercing those through String() would emit decimal byte lists.
@@ -4876,30 +5078,47 @@ function makeSyntheticNodeExchange(method, target, headerList, bodyBytes) {
       } else {
         throw new TypeError('The "chunk" argument must be of type string or an instance of Buffer, TypedArray, or DataView.');
       }
+      state.headersSent = true;
+      // The invocation protocol itself is a whole-response envelope, so this
+      // writable is the terminal sink rather than a proxy for a slower socket:
+      // accepting a chunk is instantaneous. Returning true therefore is the
+      // honest backpressure signal here; end-to-end streaming remains a mirror
+      // architecture limitation documented at the route invocation boundary.
+      if (callback) queueMicrotask(callback);
       return true;
     },
-    end(chunk) {
-      if (chunk !== undefined && chunk !== null) res.write(chunk);
+    end(chunk, encoding, callback) {
+      if (typeof chunk === 'function') {
+        callback = chunk;
+        chunk = undefined;
+      } else if (typeof encoding === 'function') {
+        callback = encoding;
+        encoding = undefined;
+      }
+      if (chunk !== undefined && chunk !== null) res.write(chunk, encoding);
       if (!state.ended) {
         state.ended = true;
-        resolveSettled();
+        state.headersSent = true;
+        queueMicrotask(() => completeExchange(false));
+      }
+      if (callback) queueMicrotask(callback);
+      return res;
+    },
+    destroy(error) {
+      if (!state.destroyed) {
+        state.destroyed = true;
+        state.ended = true;
+        if (error instanceof Error) queueMicrotask(() => emitter.emit('error', error));
+        queueMicrotask(() => completeExchange(true));
       }
       return res;
     },
-    destroy() {
-      if (!state.ended) {
-        state.ended = true;
-        resolveSettled();
-      }
-    },
-    on(event, listener) {
-      if (!listeners.has(event)) listeners.set(event, []);
-      listeners.get(event).push(listener);
-      return res;
-    },
-    once(event, listener) { return res.on(event, listener); },
-    off() { return res; },
-    removeListener() { return res; },
+    on(event, listener) { emitter.on(event, listener); return res; },
+    once(event, listener) { emitter.once(event, listener); return res; },
+    off(event, listener) { emitter.off(event, listener); return res; },
+    removeListener(event, listener) { emitter.removeListener(event, listener); return res; },
+    emit(event, ...args) { return emitter.emit(event, ...args); },
+    listenerCount(event) { return emitter.listenerCount(event); },
   };
   return { req, res, state, settled };
 }
@@ -5378,6 +5597,8 @@ rl.on('line', async (line) => {
       result = await handleDispose(params);
     } else if (method === 'invoke') {
       result = await handleInvoke(params);
+    } else if (method === 'invokeCommand') {
+      result = await handleInvokeCommand(params);
     } else if (method === 'invokeWebRoute') {
       result = await handleInvokeWebRoute(params);
     } else if (method === 'invokeWebUpgrade') {
