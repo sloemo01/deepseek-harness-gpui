@@ -372,6 +372,21 @@ export function apply(ctx) {
     }));
     disposers.push(ctx.webServer.register({
       kind: 'exact',
+      path: '/hub/pocket-rpc',
+      auth: 'anonymous',
+      handler: async (request, response) => {
+        const wire = new Response(JSON.stringify({
+          type: 'server-response',
+          rpcId: 'probe',
+          result: { ok: true, value: { proxyRunning: true } },
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+        response.writeHead(wire.status, Object.fromEntries(wire.headers.entries()));
+        for await (const chunk of wire.body) response.write(chunk);
+        response.end();
+      },
+    }));
+    disposers.push(ctx.webServer.register({
+      kind: 'exact',
       path: '/hub/private',
       resource: async () => new Response('never-without-admission'),
     }));
@@ -406,7 +421,7 @@ export function apply(ctx) {
             .with_base_url(dir.to_string_lossy().into_owned());
         runtime.mount(&JsBridgePlugin::new(spec)).await.unwrap();
 
-        assert_eq!(mirror.mirrored_count(), 5);
+        assert_eq!(mirror.mirrored_count(), 6);
 
         // Exact resource route: the oracle JS closure computes the response.
         let response = server
@@ -440,6 +455,21 @@ export function apply(ctx) {
         let body: serde_json::Value = serde_json::from_slice(&response.body).unwrap();
         assert_eq!(body["method"], "POST");
         assert_eq!(body["echo"], "payload-bytes");
+
+        // Byte chunks written through a raw handler keep their binary value.
+        // dsh-pocket's reverse RPC route reaches this path because Fetch
+        // response streams yield Uint8Array chunks rather than strings.
+        let response = server
+            .serve_http(read("POST", "http://x/hub/pocket-rpc", b"{}"))
+            .await;
+        assert_eq!(response.status, 200);
+        let body_text = std::str::from_utf8(&response.body).unwrap();
+        assert!(body_text.starts_with("{\"type\":\"server-response\""));
+        let body: serde_json::Value = serde_json::from_str(&body_text).unwrap();
+        assert_eq!(body["type"], "server-response");
+        assert_eq!(body["rpcId"], "probe");
+        assert_eq!(body["result"]["ok"], true);
+        assert_eq!(body["result"]["value"]["proxyRunning"], true);
 
         // An omitted auth rule is the oracle default 'required'; with no
         // authorization listener composed, admission is unavailable.

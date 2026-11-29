@@ -4730,9 +4730,22 @@ function makeSyntheticNodeExchange(method, target, headerList, bodyBytes) {
     flushHeaders() {
       state.headersSent = true;
     },
-    write(chunk) {
+    write(chunk, encoding) {
       if (chunk === undefined || chunk === null) return true;
-      state.chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+      // node:http accepts strings, Buffer, every TypedArray, and DataView here.
+      // Fetch response streams yield plain Uint8Array chunks rather than
+      // Buffer; coercing those through String() would emit decimal byte lists.
+      // Copy each chunk at the response boundary so retained wire bytes cannot
+      // pin a larger backing ArrayBuffer owned by the producer.
+      if (typeof chunk === 'string') {
+        state.chunks.push(Buffer.from(chunk, typeof encoding === 'string' ? encoding : 'utf8'));
+      } else if (chunk instanceof Uint8Array) {
+        state.chunks.push(Buffer.from(chunk));
+      } else if (ArrayBuffer.isView(chunk)) {
+        state.chunks.push(Buffer.from(new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength)));
+      } else {
+        throw new TypeError('The "chunk" argument must be of type string or an instance of Buffer, TypedArray, or DataView.');
+      }
       return true;
     },
     end(chunk) {
