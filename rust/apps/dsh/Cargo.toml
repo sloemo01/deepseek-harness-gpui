@@ -38,6 +38,7 @@ dsh-interaction-commands = { path = "../../crates/interaction/commands" }
 dsh-interaction-user-approval = { path = "../../crates/interaction/user-approval" }
 dsh-preset-agent-preset-registry = { path = "../../crates/preset/agent-preset-registry" }
 dsh-vendor-include = { path = "../../crates/vendor/include" }
+dsh-vendor-loader = { path = "../../crates/vendor/loader" }
 dsh-settings-settings = { path = "../../crates/settings/settings" }
 dsh-subprocess-subprocess = { path = "../../crates/subprocess/subprocess" }
 dsh-util-atomic-write = { path = "../../crates/util/atomic-write" }
@@ -50,7 +51,6 @@ tracing-subscriber = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
-dsh-vendor-loader = { path = "../../crates/vendor/loader" }
 uuid = { workspace = true, features = ["v4"] }
 tempfile = "3"
 axum = { workspace = true }

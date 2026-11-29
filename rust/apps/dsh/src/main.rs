@@ -3,6 +3,7 @@ mod config;
 mod desktop;
 mod desktop_remote;
 mod runtime_boot;
+mod settings_profile;
 mod startup_surface;
 
 use crate::runtime_boot::{

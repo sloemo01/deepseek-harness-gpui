@@ -761,6 +761,7 @@ pub(crate) struct DesktopProfileRuntime {
     pub commands: Arc<CommandRuntime>,
     pub approval: Option<Arc<ApprovalService>>,
     pub event_broker: Option<RemoteEventBroker>,
+    pub provider_settings: Option<dsh_api_settings_controller::units::u006b::SettingsFormsAdapter>,
 }
 
 /// Compose the native browser/desktop command plane and register its unary
@@ -794,6 +795,18 @@ pub async fn install_desktop_remote(
             compose_plugin_manager: false,
             profile_tooling,
             command_runtime: profile.as_ref().map(|profile| profile.commands.clone()),
+            profile_settings: profile
+                .as_ref()
+                .and_then(|profile| profile.provider_settings.clone())
+                .map(|forms| {
+                    (
+                        crate::settings_profile::PROVIDER_NAMESPACES,
+                        Arc::new(forms)
+                            as Arc<
+                                dyn dsh_api_settings_controller::units::u006b::SettingsFormsPort,
+                            >,
+                    )
+                }),
             ..dsh_app_web::backend::BrowserBackendOptions::default()
         },
     )
@@ -1020,7 +1033,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
-        from_slice(&to_bytes(response.into_body(), 16 * 1024).await.unwrap()).unwrap()
+        from_slice(&to_bytes(response.into_body(), 64 * 1024).await.unwrap()).unwrap()
     }
 
     #[tokio::test]
@@ -1129,6 +1142,148 @@ mod tests {
         assert_eq!(
             over_limit["result"]["error"]["code"], "gateway/bad-request",
             "the composed controller enforces its oracle batch bound: {over_limit}"
+        );
+    }
+
+    #[tokio::test]
+    async fn desktop_provider_settings_edit_replaces_live_model_catalog() {
+        use dsh_boot_app_boot::units::u093a::register_builtin_factories;
+        use dsh_cordis::{
+            EventPlane, EventPlaneProvider,
+            js_bridge::{DisabledJsBridge, EvalScope, JsCompatFacade},
+        };
+        use dsh_vendor_loader::units::u101b::activation::{Registry, activate_with};
+
+        let root = tempfile::tempdir().unwrap();
+        let document = root.path().join("profile").join("cordis.patch.yml");
+        std::fs::create_dir(document.parent().unwrap()).unwrap();
+        let provider_row = json!({
+            "id":"llm-pi-ai", "name":"@deepseek-ai/dsh-llm-pi-ai",
+            "config":{"providers":{"test-provider":{
+                "api":"openai-completions", "baseURL":"https://example.test/v1",
+                "models":[{"id":"m","name":"Before","contextWindow":1024,"maxTokens":128}]
+            }}}
+        });
+        let rows = vec![
+            json!({"id":"llm","name":"@deepseek-ai/dsh-llm"}),
+            json!({"id":"deepseek-auth","name":"@deepseek-ai/dsh-deepseek-auth"}),
+            json!({"id":"llm-deepseek","name":"@deepseek-ai/dsh-llm-deepseek-api-key"}),
+            json!({"id":"llm-deepseek-account","name":"@deepseek-ai/dsh-llm-deepseek-account"}),
+            provider_row,
+        ];
+        let mut registry = Registry::default();
+        register_builtin_factories(&mut registry);
+        let bridge = Arc::new(DisabledJsBridge::default());
+        let scope = EvalScope::default();
+        let plane = Arc::new(EventPlane::new());
+        let profile_gateway = Arc::new(dsh_api_gateway::TypertGateway::new(
+            dsh_api_gateway::GatewayConfig::resolve(None).unwrap(),
+            Arc::new(dsh_api_gateway::admission::OwnerOnlyAccess),
+        ));
+        let plane_provider = EventPlaneProvider::new(plane);
+        let remotes =
+            dsh_api_remotes::units::u010b::host::ApiRemotesPlugin::new(profile_gateway.clone());
+        let boot = activate_with(
+            rows.clone(),
+            &registry,
+            bridge.clone(),
+            scope.clone(),
+            &["llm-pi-ai".into()],
+            &[&plane_provider, &remotes],
+        )
+        .await
+        .unwrap();
+        let llm = boot.runtime.get::<LlmRuntime>("llm").unwrap();
+        let forms = crate::settings_profile::ProviderProfileSource {
+            document: document.clone(),
+            bundle_patches: vec![json!({"insert":rows})],
+            name: "desktop".into(),
+            home: root.path().into(),
+            overlays: Vec::new(),
+        }
+        .forms(&boot.runtime, &JsCompatFacade::new(bridge), &scope)
+        .await
+        .unwrap();
+        let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+            root.path(),
+            dsh_app_web::backend::BrowserBackendOptions {
+                profile_settings: Some((
+                    crate::settings_profile::PROVIDER_NAMESPACES,
+                    Arc::new(forms),
+                )),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+            backend,
+            Some(llm.clone()),
+            None,
+        );
+        let endpoints = dispatcher.unary_endpoints();
+        let gateway = Arc::new(TypertGatewayRuntime::new(
+            dispatcher,
+            profile_gateway.remote_event_broker(),
+        ));
+        let mut router = RpcRouter::new(Arc::new(Admit));
+        for endpoint in endpoints {
+            register(
+                &mut router,
+                &endpoint,
+                Arc::new(GatewayEndpoint {
+                    endpoint: endpoint.clone(),
+                    gateway: gateway.clone(),
+                }),
+            )
+            .unwrap();
+        }
+        let state = Arc::new(HostState::new(router.with_gateway(gateway)));
+
+        let described = unary(state.clone(), "settings/describe", json!({})).await;
+        let namespaces = described["result"]["value"]["namespaces"]
+            .as_array()
+            .unwrap();
+        for ns in crate::settings_profile::PROVIDER_NAMESPACES {
+            assert!(
+                namespaces.iter().any(|row| row["ns"] == *ns),
+                "missing {ns}"
+            );
+        }
+        let deepseek_edit = unary(state.clone(), "settings/mutate", json!({
+            "ns":"llm-deepseek-api-key", "ops":[{"op":"set","path":["baseURL"],"value":"https://api.example.test"}]
+        })).await;
+        assert_eq!(deepseek_edit["result"]["ok"], true, "{deepseek_edit}");
+        assert_eq!(
+            llm.resolve_model_info("test-provider", "m", None)
+                .await
+                .unwrap()
+                .name,
+            "Before"
+        );
+        let changed = unary(state.clone(), "settings/mutate", json!({
+            "ns":"llm-pi-ai", "ops":[{"op":"set","path":["providers","test-provider","models","0","name"], "value":"After"}]
+        })).await;
+        assert_eq!(changed["result"]["ok"], true, "{changed}");
+        assert_eq!(
+            llm.resolve_model_info("test-provider", "m", None)
+                .await
+                .unwrap()
+                .name,
+            "After"
+        );
+        let saved = std::fs::read_to_string(&document).unwrap();
+        assert!(saved.contains("After"));
+        let rejected = unary(state, "settings/mutate", json!({
+            "ns":"llm-pi-ai", "ops":[{"op":"set","path":["providers","test-provider","api"], "value":"unsupported"}]
+        })).await;
+        assert_eq!(rejected["result"]["ok"], false, "{rejected}");
+        assert_eq!(std::fs::read_to_string(&document).unwrap(), saved);
+        boot.runtime.shutdown().await;
+        assert!(
+            llm.resolve_model_info("test-provider", "m", None)
+                .await
+                .is_err()
         );
     }
 
@@ -1862,6 +2017,7 @@ mod tests {
                 commands: Arc::new(CommandRuntime::new()),
                 approval: None,
                 event_broker: Some(profile_gateway.remote_event_broker()),
+                provider_settings: None,
             }),
         )
         .await

@@ -217,6 +217,7 @@ pub async fn run(
                 commands,
                 approval,
                 event_broker,
+                provider_settings: runtime.provider_settings.clone(),
             }),
         )
         .await

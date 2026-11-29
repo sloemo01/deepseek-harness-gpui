@@ -8,7 +8,10 @@ use std::{
     future::Future,
     panic::AssertUnwindSafe,
     pin::Pin,
-    sync::{Arc, Mutex, Weak},
+    sync::{
+        Arc, Mutex, Weak,
+        atomic::{AtomicU64, Ordering},
+    },
 };
 
 pub mod events;
@@ -95,6 +98,7 @@ pub struct Context {
     effects: OwnedEffects,
     cancellation: Cancellation,
     scope: u64,
+    next_scope: Arc<AtomicU64>,
 }
 
 /// A weak live-service lookup surface for plugin-owned operation closures.
@@ -126,6 +130,16 @@ impl WeakServices {
 }
 
 impl Context {
+    /// Create an independently disposable activation group in this service realm.
+    /// The caller must shut it down before its parent activation ends.
+    pub fn child_runtime(&self) -> Runtime {
+        Runtime {
+            services: self.services.clone(),
+            activations: Vec::new(),
+            next_scope: self.next_scope.clone(),
+        }
+    }
+
     /// Downgrade the live service view for late dynamic lookups. The result is
     /// cheap to clone and intentionally cannot keep the activation alive.
     pub fn weak_services(&self) -> WeakServices {
@@ -311,7 +325,7 @@ impl Activation {
 pub struct Runtime {
     services: Arc<Services>,
     activations: Vec<Activation>,
-    next_scope: u64,
+    next_scope: Arc<AtomicU64>,
 }
 
 impl Default for Runtime {
@@ -320,7 +334,7 @@ impl Default for Runtime {
             services: Arc::new(Mutex::new(HashMap::new())),
             activations: Vec::new(),
             // Zero is reserved for the host/root fiber in the TypeScript runtime.
-            next_scope: 1,
+            next_scope: Arc::new(AtomicU64::new(1)),
         }
     }
 }
@@ -379,13 +393,13 @@ impl Runtime {
     pub async fn mount<P: Plugin + ?Sized>(&mut self, plugin: &P) -> anyhow::Result<()> {
         let (cancel, cancellation) = watch::channel(false);
         let effects = Arc::new(Mutex::new(Some(EffectBag::default())));
-        let scope = self.next_scope;
-        self.next_scope += 1;
+        let scope = self.next_scope.fetch_add(1, Ordering::Relaxed);
         let ctx = Context {
             services: self.services.clone(),
             effects: effects.clone(),
             cancellation: Cancellation(cancellation),
             scope,
+            next_scope: self.next_scope.clone(),
         };
         self.activations.push(Activation { effects, cancel });
         // Cordis isolates a throwing/rejecting plugin body to that fiber. A

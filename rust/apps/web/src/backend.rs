@@ -1835,6 +1835,10 @@ pub struct BrowserBackendOptions {
     pub legacy_tools: Option<LegacyToolingConfig>,
     pub profile_tooling: Option<ProfileTooling>,
     pub command_runtime: Option<Arc<CommandRuntime>>,
+    pub profile_settings: Option<(
+        &'static [&'static str],
+        Arc<dyn settings_controller::SettingsFormsPort>,
+    )>,
     /// Compose the standalone Web profile's persistent manager. Desktop Hosts
     /// set this false and inject the booted profile's manager instead.
     pub compose_plugin_manager: bool,
@@ -1851,6 +1855,7 @@ impl Default for BrowserBackendOptions {
             legacy_tools: None,
             profile_tooling: None,
             command_runtime: None,
+            profile_settings: None,
             compose_plugin_manager: true,
             workspace_file_max_entries: crate::workspace_files::DEFAULT_MAX_ENTRIES,
         }
@@ -2348,6 +2353,10 @@ pub struct BrowserBackend {
     feedback_mutations: AsyncMutex<()>,
     account: AccountBackend,
     settings: SettingsBackend,
+    profile_settings: Option<(
+        &'static [&'static str],
+        Arc<dyn settings_controller::SettingsFormsPort>,
+    )>,
     shortcuts: BrowserShortcutsBackend,
     credentials: CredentialsBackend,
     home: String,
@@ -2754,6 +2763,7 @@ impl BrowserBackend {
             feedback_mutations: AsyncMutex::new(()),
             account,
             settings,
+            profile_settings: options.profile_settings,
             shortcuts,
             credentials,
             home,
@@ -5118,6 +5128,68 @@ pub fn compose_dispatcher_with_backend_and_llm(
     finish_dispatcher(TypertGatewayDispatcher::new(), backend, llm, default_model)
 }
 
+struct ProfileSettingsRouter {
+    namespaces: &'static [&'static str],
+    live: Arc<dyn settings_controller::SettingsFormsPort>,
+    local: SettingsBackend,
+}
+
+impl ProfileSettingsRouter {
+    fn owner(&self, ns: &str) -> &dyn settings_controller::SettingsFormsPort {
+        if self.namespaces.contains(&ns) {
+            self.live.as_ref()
+        } else {
+            &self.local
+        }
+    }
+}
+
+#[async_trait]
+impl settings_controller::SettingsFormsPort for ProfileSettingsRouter {
+    fn writable(&self) -> bool {
+        self.live.writable()
+    }
+
+    fn describe_redacted(&self) -> Result<Vec<settings_controller::SettingsDescriptor>, String> {
+        let mut rows = self.local.describe_redacted()?;
+        rows.retain(|row| !self.namespaces.contains(&row.ns.as_str()));
+        rows.extend(self.live.describe_redacted()?);
+        rows.sort_by(|left, right| left.ns.cmp(&right.ns));
+        Ok(rows)
+    }
+
+    async fn update(
+        &self,
+        ns: &str,
+        patch: serde_json::Map<String, Value>,
+        expected_revision: Option<u64>,
+    ) -> Result<(), settings_controller::SettingsWriteError> {
+        self.owner(ns).update(ns, patch, expected_revision).await
+    }
+
+    async fn replace(
+        &self,
+        ns: &str,
+        section: serde_json::Map<String, Value>,
+        expected_revision: Option<u64>,
+    ) -> Result<(), settings_controller::SettingsWriteError> {
+        self.owner(ns).replace(ns, section, expected_revision).await
+    }
+
+    async fn mutate(
+        &self,
+        ns: &str,
+        ops: Vec<settings_controller::SettingsPathOpView>,
+        expected_revision: Option<u64>,
+    ) -> Result<(), settings_controller::SettingsWriteError> {
+        self.owner(ns).mutate(ns, ops, expected_revision).await
+    }
+
+    async fn prepare_document(&self) -> Result<String, String> {
+        self.live.prepare_document().await
+    }
+}
+
 fn finish_dispatcher(
     mut dispatcher: TypertGatewayDispatcher,
     backend: Arc<BrowserBackend>,
@@ -5125,7 +5197,14 @@ fn finish_dispatcher(
     default_model: Option<Arc<dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig>>,
 ) -> TypertGatewayDispatcher {
     let settings_provider: Arc<dyn settings_controller::SettingsFormsPort> =
-        Arc::new(backend.settings.clone());
+        match &backend.profile_settings {
+            Some((namespaces, live)) => Arc::new(ProfileSettingsRouter {
+                namespaces,
+                live: live.clone(),
+                local: backend.settings.clone(),
+            }),
+            None => Arc::new(backend.settings.clone()),
+        };
     let credential_provider: Arc<dyn settings_controller::CredentialProviderPort> =
         Arc::new(backend.credentials.clone());
     let controller = Arc::new(SettingsController::new(Arc::new(StaticServiceLocator {
