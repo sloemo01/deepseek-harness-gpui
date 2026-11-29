@@ -2193,6 +2193,7 @@ dependencies = [
  "dsh-api-settings-controller",
  "dsh-api-terminal-controller",
  "dsh-api-workspace-controller",
+ "dsh-api-workspace-files",
  "dsh-attachment-attachment",
  "dsh-attachment-attachment-local",
  "dsh-bundle-web-app",

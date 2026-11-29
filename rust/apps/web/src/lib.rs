@@ -10,3 +10,4 @@ pub mod command_plane;
 pub mod terminal;
 pub mod units;
 pub mod webhost;
+pub mod workspace_files;

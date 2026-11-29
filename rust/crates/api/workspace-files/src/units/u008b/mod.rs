@@ -95,6 +95,17 @@ pub struct WorkspaceFileBytes {
     pub eof: bool,
 }
 
+/// Header-derived file resolution context for one Session identity, mirroring
+/// the oracle `WorkspaceFileScope` host type. `workspaceRoot` is the root the
+/// Session's file listings are confined to; it is never parsed by the wire
+/// vocabulary itself.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceFileScope {
+    pub session_id: String,
+    pub workspace_root: String,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum WorkspaceEntryType {

@@ -17,12 +17,13 @@ use async_stream::stream;
 use async_trait::async_trait;
 use dsh_api_gateway::units::u001::error::RemoteFailure;
 use dsh_api_gateway::units::u001::gateway::{
-    GatewayInvocation, RegisteredRemoteMethod, RemoteMethodHandler, TypertGatewayDispatcher,
+    GatewayInvocation, LookupProvider, RegisteredRemoteMethod, RemoteMethodHandler,
+    TypertGatewayDispatcher,
 };
 use dsh_api_gateway::units::u001::host_events::RemoteEventBroker;
 use dsh_api_gateway::units::u001::types::{
     InvocationDescriptor, InvocationParameterDescriptor, InvocationParameterSource,
-    InvocationReceiver, RemoteMethodMode, TypertCodec, UplinkDescriptor,
+    InvocationReceiver, RemoteMethodMode, StrictCodec, TypertCodec, UplinkDescriptor,
 };
 use dsh_api_session_controller::units::u002::catalog::{
     LlmModelListEntry, LlmRegistryFacade, LlmResolvedModel, LlmResolvedReasoning,
@@ -59,7 +60,6 @@ use dsh_api_terminal_controller::units::u004b::signal::CancelToken as TerminalCa
 use dsh_api_terminal_controller::units::u004b::types::{
     TerminalCreateRequest, TerminalInput, TerminalRetentionFrame,
 };
-use dsh_interaction_commands::units::u007c::{CommandRuntime, ScopeKey};
 use dsh_api_workspace_controller::units::u005a::{
     WorkspaceArchiveSessionRequest, WorkspaceArchiveValue, WorkspaceBaseline,
     WorkspaceCreateRequest, WorkspaceCreateValue, WorkspaceDeleteRequest, WorkspaceDeleteValue,
@@ -68,6 +68,7 @@ use dsh_api_workspace_controller::units::u005a::{
     WorkspaceUnarchiveSessionRequest, WorkspaceUnpinSessionRequest, WorkspaceValue, WorkspaceView,
     default_workspace_directory,
 };
+use dsh_api_workspace_files::units::u008b::WorkspaceFileScope;
 use dsh_core::events::EventEnvelope;
 use dsh_core::ids::{SessionId as CoreSessionId, SessionSeq};
 use dsh_core::session_header::{SessionHeader as CoreSessionHeader, find_inherited_event_count};
@@ -86,6 +87,7 @@ use dsh_host_directory_picker_browse::units::u005c::{
 use dsh_host_directory_picker_native::units::u008c::{
     DirectoryPickerNativeCapability, NativeDirectoryPicker,
 };
+use dsh_interaction_commands::units::u007c::{CommandRuntime, ScopeKey};
 use dsh_llm_llm::units::u085b::types::LlmModelDiscoveryRequest;
 use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
 use dsh_session_session_persistence::{
@@ -1442,6 +1444,8 @@ pub struct BrowserBackendOptions {
     pub documents_lookup_timeout: Duration,
     pub directory_picker: DirectoryPickerBackendKind,
     pub legacy_tools: Option<LegacyToolingConfig>,
+    /// Deployment cap matching the oracle workspace-files `maxEntries` config.
+    pub workspace_file_max_entries: usize,
 }
 
 impl Default for BrowserBackendOptions {
@@ -1451,6 +1455,7 @@ impl Default for BrowserBackendOptions {
             documents_lookup_timeout: Duration::from_secs(10),
             directory_picker: DirectoryPickerBackendKind::Browse,
             legacy_tools: None,
+            workspace_file_max_entries: crate::workspace_files::DEFAULT_MAX_ENTRIES,
         }
     }
 }
@@ -1866,6 +1871,7 @@ pub struct BrowserBackend {
     directory_picker: ComposedDirectoryPicker,
     documents_directory: Option<String>,
     documents_lookup_timeout: Duration,
+    workspace_file_max_entries: usize,
     projections: Arc<SessionProjectionRuntime>,
     projection_tokens: SyncMutex<HashMap<String, u64>>,
     projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>>,
@@ -1982,6 +1988,9 @@ impl BrowserBackend {
         }
         if options.documents_lookup_timeout.is_zero() {
             return Err("documentsLookupTimeoutMs must be at least 1".into());
+        }
+        if options.workspace_file_max_entries == 0 {
+            return Err("workspaceFileMaxEntries must be at least 1".into());
         }
         let workspace_root = state_root.join("workspace");
         let session_root = state_root.join("sessions");
@@ -2141,6 +2150,7 @@ impl BrowserBackend {
             directory_picker,
             documents_directory: options.documents_directory,
             documents_lookup_timeout: options.documents_lookup_timeout,
+            workspace_file_max_entries: options.workspace_file_max_entries,
             projections,
             projection_tokens: SyncMutex::new(HashMap::new()),
             projection_session_ids,
@@ -2343,6 +2353,67 @@ impl BrowserBackend {
             .await
             .map_err(|error| failure("session/not-found", error.to_string()))?;
         Ok((inspection.meta, inspection.events))
+    }
+
+    /// Resolve the oracle `workspaceFileScope` lookup for one Session identity.
+    /// Live Sessions use the newest `workspace-root/change`, then their header
+    /// directory; stored Sessions use the oracle header/fallback chain without
+    /// loading their event body. No root cache is retained. With no recorded
+    /// directory, the Host process working directory is the oracle
+    /// `sandboxPolicy.workspaceRoot` fallback.
+    async fn workspace_file_scope(
+        &self,
+        session_id: &str,
+    ) -> Result<Option<WorkspaceFileScope>, RemoteFailure> {
+        const EVENT_SCAN_WINDOW: usize = 256;
+        fn valid_root(path: &str) -> bool {
+            !path.contains('\0') && Path::new(path).is_absolute()
+        }
+        fn finish(root: Option<String>, fallback: &str) -> String {
+            root.filter(|path| valid_root(path))
+                .unwrap_or_else(|| fallback.to_owned())
+        }
+        let id = CoreSessionId::from(session_id);
+        if let Some(session) = self.runtime.materialized_session(&id) {
+            let mut root = session.header().cwd.clone();
+            let mut end = session.len();
+            'scan: while end > 0 {
+                let start = end.saturating_sub(EVENT_SCAN_WINDOW);
+                for event in session.events_from(start, end - start).iter().rev() {
+                    if event.kind == "workspace-root/change" {
+                        if let Some(cwd) = event.data.get("cwd").and_then(Value::as_str) {
+                            root = Some(cwd.to_owned());
+                        }
+                        break 'scan;
+                    }
+                }
+                end = start;
+            }
+            return Ok(Some(WorkspaceFileScope {
+                session_id: session_id.to_owned(),
+                workspace_root: finish(root, &self.cwd),
+            }));
+        }
+
+        let snapshot = self
+            .persistence
+            .stat(&id)
+            .await
+            .map_err(|error| failure("workspace-file/scope-failed", error.to_string()))?;
+        let Some(snapshot) = snapshot else {
+            return Ok(None);
+        };
+        // The oracle lookup deliberately does not load a stored event body:
+        // with no session-projection cache service composed in this backend,
+        // its exact fallback chain is cached value (absent), header cwd, then
+        // the deployment workspace root. JSONL reads currently materialize a
+        // complete log internally, so scanning one here would violate that
+        // memory contract even if the scan window itself were bounded.
+        let root = snapshot.header.cwd.clone();
+        Ok(Some(WorkspaceFileScope {
+            session_id: session_id.to_owned(),
+            workspace_root: finish(root, &self.cwd),
+        }))
     }
 
     async fn append_events(
@@ -3816,6 +3887,113 @@ pub fn state_root() -> PathBuf {
     home.join(".dsh").join("web-backend")
 }
 
+/// Strict wire codec for the branded oracle SessionId lookup identity.
+#[derive(Debug)]
+struct SessionIdWireCodec;
+
+impl StrictCodec for SessionIdWireCodec {
+    fn parse(&self, value: Value) -> Result<Value, String> {
+        if value.is_string() {
+            Ok(value)
+        } else {
+            Err("SessionId must be a string".to_owned())
+        }
+    }
+
+    fn encode(&self, value: Value) -> Result<Value, String> {
+        self.parse(value)
+    }
+
+    fn type_symbol(&self) -> &str {
+        "@deepseek-ai/dsh-session/types#SessionId"
+    }
+}
+
+/// Typert lookup provider wired exactly like the oracle `workspaceFileScope`
+/// registration (`workspaceFileScopeId`, resource `session`).
+#[derive(Debug)]
+struct WorkspaceFileScopeLookup {
+    backend: Arc<BrowserBackend>,
+}
+
+#[async_trait]
+impl LookupProvider for WorkspaceFileScopeLookup {
+    fn key(&self) -> &str {
+        "workspaceFileScope"
+    }
+
+    fn wire(&self) -> &str {
+        "workspaceFileScopeId"
+    }
+
+    fn wire_type_symbol(&self) -> Option<&str> {
+        Some("@deepseek-ai/dsh-session/types#SessionId")
+    }
+
+    async fn resolve(&self, identity: Value) -> Result<Option<Value>, RemoteFailure> {
+        let Some(session_id) = identity.as_str() else {
+            return Ok(None);
+        };
+        Ok(self
+            .backend
+            .workspace_file_scope(session_id)
+            .await?
+            .map(|scope| serde_json::to_value(scope).unwrap_or(Value::Null)))
+    }
+}
+
+fn register_workspace_files_list(
+    dispatcher: &mut TypertGatewayDispatcher,
+    backend: Arc<BrowserBackend>,
+) {
+    let mut descriptor = descriptor("workspaceFiles", "list", vec!["path"], false);
+    descriptor.parameters.insert(
+        0,
+        InvocationParameterDescriptor {
+            name: "workspaceFileScope".to_owned(),
+            wire: "workspaceFileScopeId".to_owned(),
+            source: InvocationParameterSource::Lookup,
+            lookup: Some("workspaceFileScope".to_owned()),
+            codec: TypertCodec::Strict(Arc::new(SessionIdWireCodec)),
+            accepts_undefined: false,
+        },
+    );
+    descriptor.cancellation = true;
+    dispatcher.register(RegisteredRemoteMethod {
+        descriptor,
+        resources: Vec::new(),
+        handler: Arc::new(UnaryHandler {
+            function: Arc::new(move |args, invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    if invocation.signal.is_cancelled() {
+                        return Err(failure(
+                            "gateway/cancelled",
+                            "workspaceFiles/list cancelled",
+                        ));
+                    }
+                    let scope: WorkspaceFileScope =
+                        decode(&args, 0, "workspaceFiles/list workspaceFileScope")?;
+                    let path: String = decode(&args, 1, "workspaceFiles/list path")?;
+                    let listing = crate::workspace_files::list_workspace_directory(
+                        &scope,
+                        &path,
+                        backend.workspace_file_max_entries,
+                    )
+                    .await?;
+                    if invocation.signal.is_cancelled() {
+                        return Err(failure(
+                            "gateway/cancelled",
+                            "workspaceFiles/list cancelled",
+                        ));
+                    }
+                    encode(listing)
+                })
+            }),
+        }),
+    });
+}
+
 struct RuntimeLlmRegistryFacade {
     runtime: Arc<LlmRuntime>,
 }
@@ -3952,6 +4130,12 @@ pub fn compose_dispatcher_with_backend_and_llm(
         settings: Some(settings_provider),
         credentials: Some(credential_provider),
     })));
+    dispatcher
+        .providers
+        .register_lookup(Arc::new(WorkspaceFileScopeLookup {
+            backend: backend.clone(),
+        }));
+    register_workspace_files_list(&mut dispatcher, backend.clone());
 
     register_unary_cancellable(&mut dispatcher, "workspace", "initializeDefault", vec![], {
         let backend = backend.clone();
@@ -6514,6 +6698,97 @@ mod tests {
         )
         .await
         .unwrap()
+    }
+
+    #[tokio::test]
+    async fn workspace_files_list_uses_session_workspace_root_for_real_files() {
+        let root = labeled_root("files-list");
+        let workspace_path = root.join("workspace");
+        std::fs::create_dir_all(workspace_path.join("src")).unwrap();
+        std::fs::write(workspace_path.join("src").join("child.txt"), "child").unwrap();
+        std::fs::write(workspace_path.join("notes.txt"), "hello").unwrap();
+        std::fs::write(workspace_path.join(".hidden"), "").unwrap();
+        let backend = browse_backend(&root.join("state"), None).await;
+        let workspace = backend
+            .workspace_create(WorkspaceCreateRequest {
+                path: workspace_path.display().to_string(),
+            })
+            .await
+            .unwrap();
+        let workspace_id = workspace["workspace"]["workspaceId"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let created = backend
+            .session_create(SessionCreateRequest {
+                workspace_id: Some(workspace_id.into()),
+                cwd: None,
+                session_id: Some("workspace-files-session".into()),
+                agent_preset: None,
+            })
+            .await
+            .unwrap();
+        let session_id = created["sessionId"].as_str().unwrap().to_owned();
+        let dispatcher = compose_dispatcher_with_backend(backend);
+
+        let listing = invoke(
+            &dispatcher,
+            "workspaceFiles",
+            "list",
+            json!({"workspaceFileScopeId": session_id, "path": "."}),
+        )
+        .await
+        .expect("workspace root listing");
+        assert_eq!(listing["path"], json!(""));
+        assert_eq!(listing["truncated"], json!(false));
+        let names = listing["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["name"].as_str().unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(names, [".hidden", "notes.txt", "src"]);
+        assert_eq!(listing["entries"][1]["size"], json!(5));
+
+        let nested = invoke(
+            &dispatcher,
+            "workspaceFiles",
+            "list",
+            json!({"workspaceFileScopeId": session_id, "path": "src"}),
+        )
+        .await
+        .expect("nested workspace listing");
+        assert_eq!(nested["path"], json!("src"));
+        assert_eq!(nested["entries"][0]["name"], json!("child.txt"));
+        let absolute = invoke(
+            &dispatcher,
+            "workspaceFiles",
+            "list",
+            json!({"workspaceFileScopeId": session_id, "path": workspace_path.display().to_string()}),
+        )
+        .await
+        .expect("absolute in-workspace listing");
+        assert_eq!(absolute["path"], json!(""));
+
+        let outside = invoke(
+            &dispatcher,
+            "workspaceFiles",
+            "list",
+            json!({"workspaceFileScopeId": session_id, "path": ".."}),
+        )
+        .await
+        .expect_err("workspace escape rejected");
+        assert_eq!(outside.code, "workspace-file/outside-workspace");
+        let unknown = invoke(
+            &dispatcher,
+            "workspaceFiles",
+            "list",
+            json!({"workspaceFileScopeId": "missing-session", "path": "."}),
+        )
+        .await
+        .expect_err("unknown Session lookup rejected");
+        assert_eq!(unknown.code, "gateway/lookup-not-found");
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[tokio::test]
