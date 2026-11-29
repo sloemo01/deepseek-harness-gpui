@@ -134,10 +134,14 @@ fn device_pixel_ratio() -> f32 {
     web_sys::window().map_or(1.0, |window| window.device_pixel_ratio() as f32)
 }
 
-fn set_style(element: &web_sys::HtmlElement, css: &str) {
-    element
-        .set_attribute("style", css)
-        .expect("setting an inline style cannot fail");
+fn set_style(element: &web_sys::HtmlElement, properties: &[(&str, &str)]) {
+    // Set CSSOM properties individually so strict Host style-src rules apply.
+    let style = element.style();
+    for &(name, value) in properties {
+        style
+            .set_property(name, value)
+            .expect("invalid GPUI style property");
+    }
 }
 
 fn find_or_create_canvas(options: &LaunchOptionsSnapshot) -> web_sys::HtmlCanvasElement {
@@ -158,7 +162,15 @@ fn find_or_create_canvas(options: &LaunchOptionsSnapshot) -> web_sys::HtmlCanvas
         .expect("createElement(canvas) returned a non-canvas");
     set_style(
         &canvas,
-        "position:fixed;inset:0;width:100vw;height:100vh;display:block;outline:none;touch-action:none;",
+        &[
+            ("position", "fixed"),
+            ("inset", "0"),
+            ("width", "100vw"),
+            ("height", "100vh"),
+            ("display", "block"),
+            ("outline", "none"),
+            ("touch-action", "none"),
+        ],
     );
     if let Some(id) = &options.canvas_id {
         canvas.set_id(id);
@@ -180,9 +192,24 @@ fn create_ime_textarea() -> web_sys::HtmlTextAreaElement {
         .expect("createElement(textarea) returned a non-textarea");
     set_style(
         &textarea,
-        "position:fixed;left:0;top:0;width:1px;height:1px;padding:0;border:0;margin:0;\
-         opacity:0;resize:none;overflow:hidden;white-space:pre;pointer-events:none;\
-         caret-color:transparent;outline:none;z-index:-1;",
+        &[
+            ("position", "fixed"),
+            ("left", "0"),
+            ("top", "0"),
+            ("width", "1px"),
+            ("height", "1px"),
+            ("padding", "0"),
+            ("border", "0"),
+            ("margin", "0"),
+            ("opacity", "0"),
+            ("resize", "none"),
+            ("overflow", "hidden"),
+            ("white-space", "pre"),
+            ("pointer-events", "none"),
+            ("caret-color", "transparent"),
+            ("outline", "none"),
+            ("z-index", "-1"),
+        ],
     );
     for (name, value) in [
         ("autocomplete", "off"),

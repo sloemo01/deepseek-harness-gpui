@@ -31,6 +31,14 @@ Re-apply or retire these when re-vendoring.
 | gpui_util | `smol`, `async_zip`, `which` gated off wasm32; `archive`, `command`, `shell_env` modules gated; wasm32 branches in `paths::try_from_bytes`, `set_pre_exec_to_start_new_session`, `get_windows_git_bash` | process spawning, archives, and PATH lookup are host concerns |
 | gpui_http_client | `zed-async-tar` built without default features; `async-tar`, `async-compression`, `async-fs`, `tempfile`, `sha2` and module `github_download` gated off wasm32 | the `xattr` default feature of `zed-async-tar` no longer compiles against `libc 0.2.191` on Linux (pre-existing native breakage); the download helpers are unused by DSH |
 
+| gpui, dsh-gpui-web | Apply runtime canvas and IME layout through CSSOM properties and serve the GPUI shell stylesheet as a dist asset | preserve the Host Content Security Policy for scripts and styles |
+| dsh-gpui-web | Home hero composed from the shared GPUI foundation, workspace chip, preset seat, and Hero InputBar. Bundles Inter and JetBrains Mono | browser fonts require explicit registration, and the native shell owns host-only startup and session wiring |
+| dsh-gpui-web | Same-origin fetch and two logical mux subscriptions. Accepted JSON bodies and frames are capped at 1,048,576 bytes and messages are applied during dispatch | the Host login cookie authenticates unary, workspace and event requests without a second credential flow |
+| dsh-cordis | Spool the Node compatibility worker into a private temporary ESM module for the child's lifetime | its 238,185-byte source exceeds Linux's single-argument limit before substitutions |
+| dsh-host-frontend-static | Resolve the exact `/gpui/` URL to the sibling GPUI index asset | serve both UI entry points from one dist root |
+| dsh-client-ui-conversation | Native-only Cordis, token-meter projection and composer-meter paths. Minimal tokio features for wasm32 | the blank hero uses shared composer geometry, draft logic and chrome without loading host projection services |
+| dsh-client-ui-agent-preset | Make the GPUI presentation unit available to wasm32 behind `gpui-wasm` | the GPUI hero shares the seat view without linking Leptos. The default `leptos-browser` feature preserves the existing Leptos callers |
+
 ## Dependency-pruning map
 
 Legend: **client** compiles to wasm32 and ships in the browser artifact; **client (gated)** compiles to wasm32 after an additive `cfg(target_arch = "wasm32")` gate; **host** never compiles to wasm32 and is reached only over the wire.
@@ -58,10 +66,12 @@ The native app crate `apps/dsh-gpui` reaches 120 workspace crates. Its UI stack 
 | --- | --- | --- |
 | `dsh-prelude` | client (gated) | wasm32 `tokio` features `sync`, `macros`, `rt` |
 | `dsh-ui-prelude` (theme, metrics, components, composer, locale, icons, fonts) | client (gated) | depends on gpui + prelude only |
-| `dsh-client-ui-core`, `dsh-client-ui-trajectory`, `dsh-client-ui-approval`, `dsh-client-ui-agent-preset`, `dsh-client-ui-attachment`, `dsh-client-ui-open-in-app`, `dsh-client-connection-trust` | client | already wasm32-clean (built by the Leptos client today) |
+| `dsh-client-ui-core`, `dsh-client-ui-trajectory`, `dsh-client-ui-approval`, `dsh-client-ui-attachment`, `dsh-client-ui-open-in-app`, `dsh-client-connection-trust` | client | already wasm32-clean (built by the Leptos client today) |
+| `dsh-client-ui-agent-preset` | client (gated) | browser models and GPUI seat are shared. The GPUI view is enabled with `gpui-wasm` and the native controller stays host-only. The GPUI app disables the default `leptos-browser` feature to exclude the Leptos network stack. |
+| `dsh-client-ui-conversation` | client (gated) | wasm32 includes the GPUI hero, InputBar, and neutral conversation state. Cordis, the native context-meter renderer and its token-meter/LLM dependency chain stay on the host. |
 | `dsh-client-connection` | client (gated, existing) | `host.rs`/`http_rpc.rs` already gated off wasm32 |
 | `dsh-client-ui-*` presentation crates (theme, primitives, chat, conversation, sidebar, settings-*, workspace, model-selection, …) | client (gated) | reach `tokio` only through `dsh-prelude`; individual crates gain gates only where they name tokio's reactor/time APIs directly |
-| `dsh-client-ui-chat`, `-session`, `-session-status`, `-skill`, `-subagent`, `-workspace`, `-conversation`, `-file-actions` | client (gated) | also reach `reqwest`/`tokio-tungstenite` transitively through api crates; wasm32 build uses the browser transport and leaves those edges native-only |
+| `dsh-client-ui-chat`, `-session`, `-session-status`, `-skill`, `-subagent`, `-workspace`, `-file-actions` | client (gated) | also reach `reqwest`/`tokio-tungstenite` transitively through api crates; wasm32 build uses the browser transport and leaves those edges native-only |
 | `dsh-client-file-upload`, `dsh-client-remote-connection`, `dsh-client-shortcuts`, `dsh-client-store` | client (gated) | tokio channels only (`sync`) |
 | `dsh-host`, `dsh-host-*` (supervisor, webserver, open-in-app, frontend-static, directory pickers) | host | the native app supervises the backend process; the browser is served by it |
 | `dsh-api-*` controllers (session, workspace, terminal, workspace-files, gateway, remotes) | host | the GPUI app imports some of their pure type modules; the wasm client reads the same values as JSON from the wire |
@@ -104,9 +114,9 @@ The suggested first step was a canvas2d renderer. Canvas2d cannot reproduce gpui
 
 ## Milestones
 
-0. Vendored gpui + `[patch.crates-io]`; `cargo check -p gpui --target wasm32-unknown-unknown` green; this plan with the pruning map.
-1. Blank canvas window with the event loop running in the browser (wasm client crate, dispatcher, platform, window, rAF loop).
-2. First UI surface (home hero) rendered in the browser, driven by the real `dsh-web` backend.
+0. **Complete.** Vendored gpui + `[patch.crates-io]`; `cargo check -p gpui --target wasm32-unknown-unknown` green; this plan with the pruning map.
+1. **Complete.** Blank canvas window with the event loop running in the browser (wasm client crate, dispatcher, platform, window, rAF loop).
+2. **Complete.** The browser renders the home hero with the authenticated workspace stream and preset roster from `dsh-web`. Chromium completed 300 additional repaints with no linear-memory growth.
 3. Text rendering correct (shaping, raster, atlas eviction).
 4. Interactive composer turn end-to-end.
 

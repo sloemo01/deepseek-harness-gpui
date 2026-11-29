@@ -1,51 +1,504 @@
-//! Application entry point for the browser build.
+//! Application entry point and blank-session hero.
 
-use gpui::{
-    App, AppContext as _, Application, Context, IntoElement, ParentElement, Render, Styled, Window, WindowOptions,
-    div, px, rgb,
+use std::rc::Rc;
+
+use dsh_client_ui_agent_preset::browser_model::{
+    AGENT_PRESETS_LIST_ENDPOINT, BrowserAgentPresetRoster, MAX_AGENT_PRESETS,
 };
+use dsh_client_ui_agent_preset::units::u154a::{
+    AgentPresetCopy, AgentPresetOption, AgentPresetSeatState, AgentPresetSeatView, SeatActions,
+    SeatError,
+};
+use dsh_client_ui_conversation::units::u117c::{
+    render_workspace_chip, workspace_display_title, workspace_label,
+};
+use dsh_client_ui_conversation::units::u119c::{
+    InputBar, InputBarFacts, InputBarProps, InputBarVariant,
+};
+use dsh_ui_prelude::locale::ns;
+use dsh_ui_prelude::metrics::{composer as cm, conversation as conv, radius};
+use dsh_ui_prelude::{ActiveTheme, Appearance, DshAssets, FishLogo, Locale, Localize, Theme};
+use gpui::{
+    App, AppContext as _, Application, Context, Entity, FontWeight, IntoElement, ParentElement,
+    Render, SharedString, Styled, Window, WindowOptions, div, prelude::*, px,
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
 use wasm_bindgen::prelude::wasm_bindgen;
 
-/// Id of the canvas the host page provides; created when absent.
-const CANVAS_ID: &str = "dsh-gpui";
+use crate::transport::{self, Mux};
 
-/// Milestone-1 surface: proves the window, frame loop, and quad pipeline.
-///
-/// It requests a frame from every render and animates one quad's width, so
-/// every frame re-runs layout, paint, and instance upload. That makes it the
-/// steady-state workload for the linear-memory smoke test.
-struct BootSurface {
-    frame: u64,
+const CANVAS_ID: &str = "dsh-gpui";
+const EVENTS: &str = "$events";
+const WORKSPACES: &str = "workspace/follow";
+const MAX_WORKSPACES: usize = 256;
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Workspace {
+    workspace_id: String,
+    path: String,
+    #[serde(default)]
+    title: String,
 }
 
-impl Render for BootSurface {
-    fn render(&mut self, window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        self.frame += 1;
-        window.request_animation_frame();
-        let pulse = (self.frame % 120) as f32 / 120.0;
+impl Workspace {
+    fn display_title(&self, localized_default: &str) -> String {
+        if self.title.is_empty() {
+            workspace_label(&self.path)
+        } else {
+            workspace_display_title(&self.title, localized_default)
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct WorkspaceSnapshot {
+    items: Vec<Workspace>,
+}
+
+#[derive(Deserialize)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+enum WorkspaceFrame {
+    Baseline {
+        value: WorkspaceSnapshot,
+    },
+    Replace {
+        value: WorkspaceSnapshot,
+    },
+    Upsert {
+        workspace: Workspace,
+    },
+    Remove {
+        workspace_id: String,
+    },
+    Order {
+        workspace_ids: Vec<String>,
+    },
+    #[serde(other)]
+    Other,
+}
+
+struct Hero {
+    composer: Entity<InputBar>,
+    preset: Entity<AgentPresetSeatView>,
+    presets: AgentPresetSeatState,
+    preset_loading: bool,
+    workspaces: Vec<Workspace>,
+    selected_workspace: Option<String>,
+    workspace_open: bool,
+    host_error: Option<SharedString>,
+    _mux: Option<Mux>,
+}
+
+fn appearance(value: gpui::WindowAppearance) -> Appearance {
+    match value {
+        gpui::WindowAppearance::Dark | gpui::WindowAppearance::VibrantDark => Appearance::Dark,
+        _ => Appearance::Light,
+    }
+}
+
+fn column_width(window: &Window) -> f32 {
+    f32::from(window.viewport_size().width)
+}
+
+impl Hero {
+    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let composer =
+            cx.new(|cx| InputBar::new(Self::composer_props(column_width(window), cx), window, cx));
+        cx.observe_window_bounds(window, |this, window, cx| {
+            let props = Self::composer_props(column_width(window), cx);
+            this.composer
+                .update(cx, |input, cx| input.update(props, cx));
+            cx.notify();
+        })
+        .detach();
+
+        cx.observe_window_appearance(window, |_, window, cx| {
+            cx.update_global::<Theme, _>(|theme, _| {
+                theme.set_system_appearance(appearance(window.appearance()));
+            });
+            cx.notify();
+        })
+        .detach();
+
+        let select = cx.weak_entity();
+        let load = cx.weak_entity();
+        let preset = cx.new(|cx| {
+            AgentPresetSeatView::new(
+                AgentPresetCopy::new(Locale::En),
+                SeatActions {
+                    // The initial load starts after this entity is installed.
+                    load: Rc::new(move |window, cx| {
+                        let load = load.clone();
+                        window.defer(cx, move |window, cx| {
+                            let _ = load.update(cx, |this, cx| this.load_presets(window, cx));
+                        });
+                    }),
+                    select: Rc::new(move |id, window, cx| {
+                        let select = select.clone();
+                        let id = id.to_owned();
+                        window.defer(cx, move |window, cx| {
+                            let _ = select.update(cx, |this, cx| {
+                                this.presets.current = id;
+                                this.publish_presets(window, cx);
+                            });
+                        });
+                    }),
+                    dismiss_refusal: Rc::new(|_, _, _| {}),
+                    introduced: Rc::new(|_, _| {}),
+                },
+                window,
+                cx,
+            )
+        });
+
+        let item_owner = cx.weak_entity();
+        let error_owner = item_owner.clone();
+        let item_window = window.to_async(cx);
+        let error_app = cx.to_async();
+        let mux = Mux::open(
+            &[EVENTS, WORKSPACES],
+            move |endpoint, value| {
+                let _ = item_window.clone().update(|window, cx| {
+                    let _ = item_owner.update(cx, |this, cx| match endpoint {
+                        WORKSPACES => this.update_workspaces(value, cx),
+                        EVENTS => match value.get("type").and_then(Value::as_str) {
+                            Some("ready") => crate::diagnostics::mark_backend_ready(),
+                            Some("event")
+                                if value.get("event").and_then(Value::as_str)
+                                    == Some("plugin-manager/changed") =>
+                            {
+                                this.load_presets(window, cx);
+                            }
+                            _ => {}
+                        },
+                        _ => {}
+                    });
+                });
+            },
+            move |error| {
+                let _ = error_owner.update(&mut error_app.clone(), |this, cx| {
+                    this.host_failed(error, cx)
+                });
+            },
+        );
+        let (mux, host_error) = match mux {
+            Ok(mux) => (Some(mux), None),
+            Err(error) => {
+                log::warn!("{error}");
+                (None, Some(cx.t("settings", "connection.error")))
+            }
+        };
+        Self {
+            composer,
+            preset,
+            presets: AgentPresetSeatState::default(),
+            preset_loading: false,
+            workspaces: Vec::new(),
+            selected_workspace: None,
+            workspace_open: false,
+            host_error,
+            _mux: mux,
+        }
+    }
+
+    fn composer_props(column: f32, cx: &App) -> InputBarProps {
+        InputBarProps {
+            facts: InputBarFacts {
+                live_input: true,
+                live_keyboard: true,
+                owner_placeholder: Some(cx.t(ns::CONVERSATION, "placeholder.hero")),
+                uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+                column_width: column,
+                ..InputBarFacts::default()
+            },
+            variant: InputBarVariant::Hero,
+            language: Locale::En.code().into(),
+            render_slot: None,
+        }
+    }
+
+    fn load_presets(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.preset_loading {
+            return;
+        }
+        self.preset_loading = true;
+        cx.spawn_in(window, async move |this, cx| {
+            let result = transport::unary::<BrowserAgentPresetRoster>(
+                AGENT_PRESETS_LIST_ENDPOINT,
+                json!({}),
+            )
+            .await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.preset_loading = false;
+                match result {
+                    Ok(roster) if roster.presets.len() <= MAX_AGENT_PRESETS => {
+                        this.presets.options = roster
+                            .presets
+                            .into_iter()
+                            .filter(|row| !row.id.is_empty() && row.broken.is_none())
+                            .map(|row| {
+                                if row.is_default && this.presets.current.is_empty() {
+                                    this.presets.current.clone_from(&row.id);
+                                }
+                                AgentPresetOption {
+                                    id: row.id,
+                                    name: row.name,
+                                    description: row.description,
+                                }
+                            })
+                            .collect();
+                        if !this
+                            .presets
+                            .options
+                            .iter()
+                            .any(|row| row.id == this.presets.current)
+                        {
+                            this.presets.current = this
+                                .presets
+                                .options
+                                .first()
+                                .map(|row| row.id.clone())
+                                .unwrap_or_default();
+                        }
+                        this.presets.error = None;
+                        crate::diagnostics::mark_presets_loaded();
+                    }
+                    Ok(_) => {
+                        log::warn!("preset roster exceeded {MAX_AGENT_PRESETS} entries");
+                        this.presets.error = Some(SeatError::Message(
+                            AgentPresetCopy::new(Locale::En)
+                                .t("standardUnavailable")
+                                .to_string(),
+                        ));
+                    }
+                    Err(error) => {
+                        log::warn!("{error}");
+                        this.presets.error = Some(SeatError::Message(
+                            AgentPresetCopy::new(Locale::En)
+                                .t("standardUnavailable")
+                                .to_string(),
+                        ));
+                    }
+                }
+                this.publish_presets(window, cx);
+            });
+        })
+        .detach();
+    }
+
+    fn publish_presets(&self, window: &mut Window, cx: &mut Context<Self>) {
+        self.preset.update(cx, |preset, cx| {
+            preset.update(self.presets.clone(), true, window, cx);
+        });
+    }
+
+    fn workspace_menu(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let palette = cx.theme().palette;
+        let localized_default = cx.t(ns::COMMON, "workspace.defaultName");
+        let close = cx.weak_entity();
+        div()
+            .id("hero-workspaces")
+            .absolute()
+            .top(px(30.0))
+            .left(px(20.0))
+            .occlude()
+            .max_h(px(220.0))
+            .max_w(px(360.0))
+            .overflow_y_scroll()
+            .p(px(4.0))
+            .rounded(px(8.0))
+            .border_1()
+            .border_color(palette.alias_border_l2)
+            .bg(palette.alias_bg_layer_2)
+            .text_color(palette.alias_label_primary)
+            .shadow_lg()
+            .on_mouse_down_out(move |_, _, cx| {
+                let _ = close.update(cx, |this, cx| {
+                    this.workspace_open = false;
+                    cx.notify();
+                });
+            })
+            .children(self.workspaces.iter().map(|row| {
+                let owner = cx.weak_entity();
+                let id = row.workspace_id.clone();
+                div()
+                    .id(SharedString::from(id.clone()))
+                    .px(px(8.0))
+                    .py(px(4.0))
+                    .rounded(px(6.0))
+                    .cursor_pointer()
+                    .text_size(px(13.0))
+                    .hover(move |style| style.bg(palette.alias_interactive_bg_hover))
+                    .on_click(move |_, _, cx| {
+                        let _ = owner.update(cx, |this, cx| {
+                            this.selected_workspace = Some(id.clone());
+                            this.workspace_open = false;
+                            cx.notify();
+                        });
+                    })
+                    .child(row.display_title(&localized_default))
+            }))
+    }
+
+    fn host_failed(&mut self, error: String, cx: &mut Context<Self>) {
+        log::warn!("{error}");
+        self.host_error = Some(cx.t("settings", "connection.error"));
+        cx.notify();
+    }
+
+    fn update_workspaces(&mut self, value: Value, cx: &mut Context<Self>) {
+        let frame = match serde_json::from_value::<WorkspaceFrame>(value) {
+            Ok(frame) => frame,
+            Err(error) => {
+                self.host_failed(format!("{WORKSPACES}: {error}"), cx);
+                return;
+            }
+        };
+        match frame {
+            WorkspaceFrame::Baseline { value } | WorkspaceFrame::Replace { value } => {
+                self.workspaces = value.items.into_iter().take(MAX_WORKSPACES).collect();
+                crate::diagnostics::mark_workspaces_loaded();
+            }
+            WorkspaceFrame::Upsert { workspace } => {
+                if let Some(previous) = self
+                    .workspaces
+                    .iter_mut()
+                    .find(|row| row.workspace_id == workspace.workspace_id)
+                {
+                    *previous = workspace;
+                } else if self.workspaces.len() < MAX_WORKSPACES {
+                    self.workspaces.push(workspace);
+                }
+            }
+            WorkspaceFrame::Remove { workspace_id } => {
+                self.workspaces
+                    .retain(|row| row.workspace_id != workspace_id);
+            }
+            WorkspaceFrame::Order { workspace_ids } => {
+                self.workspaces
+                    .sort_by_key(|row| workspace_ids.iter().position(|id| *id == row.workspace_id));
+            }
+            WorkspaceFrame::Other => return,
+        }
+        if !self
+            .workspaces
+            .iter()
+            .any(|row| Some(&row.workspace_id) == self.selected_workspace.as_ref())
+        {
+            self.selected_workspace = self.workspaces.first().map(|row| row.workspace_id.clone());
+        }
+        cx.notify();
+    }
+}
+
+impl Render for Hero {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        let p = theme.palette;
+        let typography = theme.typography.clone();
+        let column = column_width(window);
+        let workspace = self
+            .workspaces
+            .iter()
+            .find(|row| Some(&row.workspace_id) == self.selected_workspace.as_ref());
+        let localized_default = cx.t(ns::COMMON, "workspace.defaultName");
+        let label = workspace.map(|row| row.display_title(&localized_default));
+        let toggle = cx.weak_entity();
+        let dispatch = Rc::new(move |_, _: &mut Window, cx: &mut App| {
+            let _ = toggle.update(cx, |this, cx| {
+                this.workspace_open = !this.workspace_open && !this.workspaces.is_empty();
+                cx.notify();
+            });
+        }) as dsh_client_ui_conversation::units::u117c::hero::HeroDispatch;
+        let workspace_chip = render_workspace_chip(
+            label.as_deref(),
+            self.workspace_open,
+            Locale::En.code(),
+            &dispatch,
+            cx,
+        );
+
         div()
             .size_full()
             .flex()
             .items_center()
             .justify_center()
-            .bg(rgb(0xf7f7f8))
+            .min_w_0()
+            .bg(p.alias_bg_base)
+            .font_family(typography.text_family.clone())
+            .px(px(conv::HERO_PADDING_X))
             .child(
                 div()
-                    .w(px(240.0))
-                    .h(px(120.0))
-                    .rounded(px(16.0))
-                    .border_1()
-                    .border_color(rgb(0xd0d0d6))
-                    .bg(rgb(0x4d6bfe))
-                    .shadow_lg(),
-            )
-            .child(
-                div()
-                    .ml(px(24.0))
-                    .w(px(40.0 + 160.0 * pulse))
-                    .h(px(12.0))
-                    .rounded(px(6.0))
-                    .bg(rgb(0x9aa5ff)),
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .gap(px(8.0))
+                    .pb(px(32.0))
+                    .w_full()
+                    .max_w(px(cm::card_max_width(column) + 2.0 * cm::SIDE_CLEARANCE))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .items_center()
+                            .justify_center()
+                            .gap(px(conv::HERO_HEADLINE_GAP))
+                            .text_size(px(conv::HERO_HEADLINE_SIZE))
+                            .line_height(px(conv::HERO_HEADLINE_LINE_HEIGHT))
+                            .font_weight(FontWeight(conv::HERO_HEADLINE_WEIGHT))
+                            .text_color(p.alias_label_primary)
+                            .child(FishLogo::new(34.0))
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(conv::HERO_TITLE_GAP))
+                                    .child(cx.t(ns::CONVERSATION, "hero.headline"))
+                                    .child(
+                                        div()
+                                            .mt(px(2.0))
+                                            .pt(px(1.0))
+                                            .px(px(7.0))
+                                            .border(px(0.5))
+                                            .border_color(p.alias_interactive_bg_hover)
+                                            .rounded(px(radius::PILL))
+                                            .bg(p.alias_state_business_tertiary)
+                                            .text_color(p.alias_label_primary_bluish)
+                                            .font_family(typography.code_family)
+                                            .text_size(px(12.0))
+                                            .line_height(px(18.0))
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .whitespace_nowrap()
+                                            .child(cx.t(ns::CONVERSATION, "hero.preview")),
+                                    ),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .relative()
+                            .flex()
+                            .items_center()
+                            .gap(px(2.0))
+                            .w_full()
+                            .mt(px(4.0))
+                            .pl(px(20.0))
+                            .pr(px(16.0))
+                            .child(workspace_chip)
+                            .child(self.preset.clone())
+                            .when(self.workspace_open, |row| {
+                                row.child(self.workspace_menu(cx))
+                            }),
+                    )
+                    .child(div().w_full().child(self.composer.clone()))
+                    .when_some(self.host_error.clone(), |root, error| {
+                        root.child(div().text_color(p.alias_state_error_primary).child(error))
+                    }),
             )
     }
 }
@@ -53,17 +506,23 @@ impl Render for BootSurface {
 #[wasm_bindgen(start)]
 pub fn start() {
     crate::diagnostics::init_logging();
-    crate::diagnostics::install_global_hook();
     gpui::web::set_launch_options(gpui::web::WebLaunchOptions {
         canvas_id: Some(CANVAS_ID.into()),
-        default_font_family: None,
+        default_font_family: Some(crate::fonts::TEXT_FAMILY.into()),
     });
-    Application::new().run(|cx: &mut App| {
-        cx.open_window(WindowOptions::default(), |_window, cx| cx.new(|_| BootSurface { frame: 0 }))
+    Application::new()
+        .with_assets(DshAssets::new())
+        .run(|cx: &mut App| {
+            crate::fonts::register(cx);
+            dsh_ui_prelude::init(cx, appearance(cx.window_appearance()), Locale::En);
+            cx.update_global::<Theme, _>(|theme, _| {
+                theme.typography.text_family = crate::fonts::TEXT_FAMILY.into();
+                theme.typography.code_family = crate::fonts::CODE_FAMILY.into();
+            });
+            cx.open_window(WindowOptions::default(), |window, cx| {
+                crate::diagnostics::install_global_hook(window.to_async(cx));
+                cx.new(|cx| Hero::new(window, cx))
+            })
             .expect("opening the browser window failed");
-        log::info!(
-            "dsh-gpui-web started; linear memory {} bytes",
-            crate::diagnostics::linear_memory_bytes()
-        );
-    });
+        });
 }

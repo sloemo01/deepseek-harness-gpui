@@ -6,7 +6,9 @@ pub mod u118b;
 pub mod u119a;
 pub mod u119b;
 pub mod u119c;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod u121a;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod u121b;
 pub mod u121c;
 pub mod u125a;

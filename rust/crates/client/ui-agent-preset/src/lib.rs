@@ -6,8 +6,8 @@
 
 pub mod browser_model;
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "leptos-browser"))]
 pub mod browser;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(any(not(target_arch = "wasm32"), feature = "gpui-wasm"))]
 pub mod units;

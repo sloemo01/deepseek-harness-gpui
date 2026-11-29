@@ -12,15 +12,33 @@ Requires the `wasm32-unknown-unknown` target and a `wasm-bindgen` CLI matching t
 cargo run -p dsh-gpui-web --bin dsh-gpui-web-build -- --profile dev
 ```
 
-The builder compiles into `rust/target/wasm` and writes `index.html`, the wasm-bindgen glue, and the wasm module to `<dist>/gpui/`, where `<dist>` defaults to `DSH_WEB_DIST` or `apps/web/dist`. The payload contains no handwritten JavaScript; the glue starts the module itself.
+The builder compiles into `rust/target/wasm` and writes `index.html`, `gpui.css`, the wasm-bindgen glue, and the wasm module to `<dist>/gpui/`, where `<dist>` defaults to `DSH_WEB_DIST` or `apps/web/dist`. The payload contains no handwritten JavaScript; the glue starts the module itself.
+
+The hero uses the shared GPUI theme, locale, workspace chip, agent-preset seat, and composer. The browser registers the bundled Inter Latin 400/500/600 and JetBrains Mono Latin 400 faces (Fontsource 5.2.8, OFL) alongside the shared Montserrat faces. The four compressed assets use 93,556 bytes.
+
+## Run against dsh-web
+
+Build both dist entry points and start the backend from the Rust workspace.
+
+```bash
+CARGO_TARGET_DIR="$PWD/target/wasm" cargo run -p dsh-app-web --bin dsh-web-build -- --profile dev
+cargo run -p dsh-gpui-web --bin dsh-gpui-web-build -- --profile dev
+cargo build -p dsh-app-web --bin dsh-web
+target/debug/dsh-web --port 3080
+```
+
+Open the token-bearing URL printed by `dsh-web` to establish the login cookie, then go to `http://127.0.0.1:3080/gpui/` on the same origin. The hero reads presets with `agentPresets/list` and follows `workspace/follow` and `$events` over the remote mux.
 
 ## Smoke test
 
+Put the launcher URL in a private file and pass it with `--entry-url-file`.
+
 ```bash
-node apps/dsh-gpui-web/smoke/smoke.mjs --dir apps/web/dist/gpui --frames 300 --screenshot /tmp/gpui.png
+node apps/dsh-gpui-web/smoke/smoke.mjs --url http://127.0.0.1:3080/gpui/ \
+  --entry-url-file /tmp/dsh-entry-url --frames 300 --screenshot /tmp/gpui.png
 ```
 
-The test serves the artifact directory (or loads `--url`), waits for the app's `window.dshGpui.report()` hook, and records wasm linear memory and renderer counters at boot, after first paint, and after `--frames` steady-state frames. It fails when the frame loop does not advance, when the page reports an error, or when steady-state growth exceeds `--max-growth-bytes`. It needs Playwright with Chromium; WebGL2 runs on SwiftShader in headless mode.
+The smoke test waits for the Host event stream, workspace baseline, preset roster, and first paint. It then drives the requested number of repaints and reports wasm linear memory and GPU counters at boot, after first paint, and after steady state. It fails on page errors, missed frames, or any linear-memory growth by default. Use `--chromium` to specify a Chromium executable when Playwright's bundled browser is unavailable.
 
 ## Measurements
 
@@ -36,4 +54,19 @@ Milestone 1 boot surface (animated quads requesting a frame on every render), he
 | Instance bytes uploaded per frame | 1,264 | 1,264 |
 | wasm module (no wasm-opt) | 4,135,874 | 47,867,598 |
 
-A native RSS comparison needs the same surface on both sides; it is recorded from milestone 2 (home hero), the first surface the native app also renders.
+Milestone 2 home hero, dev profile, 1280×800 at device pixel ratio 1. The browser used headless Chromium 156 with SwiftShader, an authenticated `dsh-web` connection, and a workspace created through the Host API. The Linux native comparison used `dsh-gpui` on Xvfb with lavapipe, displaying the blank-session hero in the desktop shell without a connected desktop Host.
+
+| Measure | Bytes |
+| --- | ---: |
+| Browser linear memory at boot | 16,908,288 |
+| Browser linear memory after the hero loads | 16,908,288 |
+| Browser linear memory after 300 more repaints | 16,908,288 |
+| Browser steady-state growth | 0 |
+| GPU instance buffers | 16,384 |
+| GPU atlas textures | 1,048,576 |
+| GPU intermediate path targets | 0 |
+| Browser linear memory plus tracked renderer GPU allocations | 17,973,248 |
+| Linux native process RSS | 190,824,448 |
+| GPUI wasm module (no wasm-opt) | 59,214,958 |
+
+GPU counters cover allocations tracked by the GPUI renderer. The browser figure excludes the Chromium process and compositor footprint. Native RSS is the `VmRSS` sample converted from KiB to bytes.

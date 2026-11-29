@@ -165,6 +165,29 @@ fn serves_assets_with_exact_mime_revalidation_and_head_semantics() {
 }
 
 #[test]
+fn gpui_directory_url_serves_the_gpui_index_as_a_dist_asset() {
+    let dist = Dist::new();
+    let resource = dist.resource();
+    let route = request("/gpui/");
+    assert_eq!(serve(&resource, &route).unwrap().status, 404);
+
+    fs::create_dir(dist.root.join("gpui")).unwrap();
+    fs::write(dist.root.join("gpui/index.html"), "<body>GPUI</body>").unwrap();
+    assert_eq!(
+        resource.authorization(&route.url).unwrap(),
+        AuthRequirement::Anonymous
+    );
+    let index = serve(&resource, &route).unwrap();
+    assert_eq!(index.status, 200);
+    assert_eq!(index.header("content-type"), Some(HTML_MIME));
+    assert_eq!(index.body, b"<body>GPUI</body>");
+
+    let mut head = route;
+    head.method = Method::Head;
+    assert!(serve(&resource, &head).unwrap().body.is_empty());
+}
+
+#[test]
 fn files_above_inline_cap_are_streamed_after_chunked_etag_validation() {
     let dist = Dist::new();
     let resource = dist.resource();

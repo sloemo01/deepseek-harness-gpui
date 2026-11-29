@@ -1,5 +1,6 @@
 //! Console logging and the `window.dshGpui` diagnostics hook.
 
+use std::cell::Cell;
 use std::fmt::Write as _;
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 
@@ -9,6 +10,24 @@ const WASM_PAGE_BYTES: usize = 65_536;
 /// Current wasm linear-memory size in bytes.
 pub(crate) fn linear_memory_bytes() -> usize {
     core::arch::wasm32::memory_size(0) * WASM_PAGE_BYTES
+}
+
+thread_local! {
+    static BACKEND_READY: Cell<bool> = const { Cell::new(false) };
+    static PRESETS_LOADED: Cell<bool> = const { Cell::new(false) };
+    static WORKSPACES_LOADED: Cell<bool> = const { Cell::new(false) };
+}
+
+pub(crate) fn mark_backend_ready() {
+    BACKEND_READY.set(true);
+}
+
+pub(crate) fn mark_presets_loaded() {
+    PRESETS_LOADED.set(true);
+}
+
+pub(crate) fn mark_workspaces_loaded() {
+    WORKSPACES_LOADED.set(true);
 }
 
 struct ConsoleLogger;
@@ -52,7 +71,7 @@ pub(crate) fn report() -> String {
         "{{\"linearMemoryBytes\":{},\"frames\":{},\"drawCalls\":{},\"uploadedBytes\":{},\
          \"gpuBufferBytes\":{},\"gpuAtlasTextureBytes\":{},\"gpuPathTargetBytes\":{},\
          \"scratchCapacityBytes\":{},\"atlasTextures\":[{},{}],\"atlasTiles\":{},\
-         \"atlasEvictedTiles\":{}}}",
+         \"atlasEvictedTiles\":{},\"backendReady\":{},\"presetsLoaded\":{},\"workspacesLoaded\":{}}}",
         linear_memory_bytes(),
         stats.frames,
         stats.draw_calls,
@@ -65,13 +84,16 @@ pub(crate) fn report() -> String {
         stats.atlas_textures[1],
         stats.atlas_tiles,
         stats.atlas_evicted_tiles,
+        BACKEND_READY.get(),
+        PRESETS_LOADED.get(),
+        WORKSPACES_LOADED.get(),
     )
     .expect("writing to a String cannot fail");
     json
 }
 
 /// Installs `window.dshGpui.report()`, which smoke tests poll.
-pub(crate) fn install_global_hook() {
+pub(crate) fn install_global_hook(window_handle: gpui::AsyncWindowContext) {
     let Some(window) = web_sys::window() else {
         return;
     };
@@ -79,8 +101,14 @@ pub(crate) fn install_global_hook() {
     let report = Closure::<dyn Fn() -> String>::new(report);
     js_sys::Reflect::set(&hook, &"report".into(), report.as_ref().unchecked_ref())
         .expect("setting a property on a fresh object cannot fail");
-    // The hook lives for the page.
+    let repaint = Closure::<dyn FnMut()>::new(move || {
+        let _ = window_handle.clone().update(|window, _| window.refresh());
+    });
+    js_sys::Reflect::set(&hook, &"repaint".into(), repaint.as_ref().unchecked_ref())
+        .expect("setting a property on a fresh object cannot fail");
+    // These two hooks live for the page.
     report.forget();
+    repaint.forget();
     js_sys::Reflect::set(&window, &"dshGpui".into(), &hook)
         .expect("setting window.dshGpui cannot fail");
 }

@@ -33,6 +33,7 @@ use dsh_prelude::{
 use std::{
     collections::BTreeMap,
     collections::HashMap,
+    io::Write as _,
     path::PathBuf,
     process::Stdio,
     sync::Arc,
@@ -91,6 +92,7 @@ struct WorkerProcess {
     stdin: Arc<Mutex<ChildStdin>>,
     pending: PendingMap,
     reader: JoinHandle<()>,
+    _script: tempfile::TempPath,
 }
 
 impl WorkerProcess {
@@ -98,6 +100,13 @@ impl WorkerProcess {
         self.reader.abort();
         let _ = self.child.kill().await;
         self.pending.lock().await.clear();
+    }
+}
+
+fn worker_script_error(error: std::io::Error) -> JsBridgeError {
+    JsBridgeError::BridgeUnavailable {
+        operation: "spawn_node_worker",
+        reason: format!("could not write the private worker module: {error}"),
     }
 }
 
@@ -220,8 +229,19 @@ impl NodeJsBridge {
         let worker_script = WORKER_SCRIPT
             .replace("__DSH_ELECTRON_SHIM_SOURCE_JSON__", &shim_json)
             .replace("__DSH_CONFIG_EVAL_ANCHOR_JSON__", &eval_anchor);
+        // Keep stdin available for NDJSON and avoid the OS limit on a single
+        // argument. The temporary .mjs file stays alive for this worker.
+        let mut script = tempfile::Builder::new()
+            .prefix("dsh-cordis-worker-")
+            .suffix(".mjs")
+            .tempfile()
+            .map_err(worker_script_error)?;
+        script
+            .write_all(worker_script.as_bytes())
+            .map_err(worker_script_error)?;
+        let script = script.into_temp_path();
         cmd.args(&self.config.node_args)
-            .args(["--input-type=module", "-e", &worker_script])
+            .arg(script.as_os_str())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             // Plugin console output is diagnostic product output in the oracle's
@@ -402,6 +422,7 @@ impl NodeJsBridge {
             stdin,
             pending,
             reader,
+            _script: script,
         })
     }
 

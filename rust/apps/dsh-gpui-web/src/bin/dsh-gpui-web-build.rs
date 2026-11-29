@@ -1,7 +1,7 @@
 //! Builds the GPUI browser client into `<dsh-web dist>/gpui/`.
 //!
 //! Build tooling only: the served payload is the Rust wasm module plus
-//! wasm-bindgen-generated glue and a static `index.html`; there is no
+//! wasm-bindgen-generated glue and a static `index.html` and stylesheet; there is no
 //! handwritten JavaScript.
 
 use std::env;
@@ -24,7 +24,7 @@ const CRATE: &str = "dsh-gpui-web";
 const ARTIFACT: &str = "dsh_gpui_web";
 const SUBDIRECTORY: &str = "gpui";
 
-const INDEX_HTML: &str = "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    <title>DSH</title>\n    <style>html,body{margin:0;height:100%;overflow:hidden;background:#000}#dsh-gpui{position:fixed;inset:0;width:100vw;height:100vh;display:block;outline:none;touch-action:none}</style>\n    <script type=\"module\" src=\"./dsh_gpui_web.js\"></script>\n  </head>\n  <body>\n    <canvas id=\"dsh-gpui\"></canvas>\n    <noscript>DeepSeek Harness requires WebAssembly.</noscript>\n  </body>\n</html>\n";
+const INDEX_HTML: &str = "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    <title>DSH</title>\n    <link rel=\"stylesheet\" href=\"./gpui.css\" />\n    <script type=\"module\" src=\"./dsh_gpui_web.js\"></script>\n  </head>\n  <body>\n    <canvas id=\"dsh-gpui\"></canvas>\n    <noscript>DeepSeek Harness requires WebAssembly.</noscript>\n  </body>\n</html>\n";
 
 struct Options {
     dist: PathBuf,
@@ -91,7 +91,14 @@ fn build(options: &Options) -> Result<(), String> {
         Command::new(cargo)
             .current_dir(&root)
             .env("CARGO_TARGET_DIR", &target_dir)
-            .args(["build", "--lib", "-p", CRATE, "--target", "wasm32-unknown-unknown"])
+            .args([
+                "build",
+                "--lib",
+                "-p",
+                CRATE,
+                "--target",
+                "wasm32-unknown-unknown",
+            ])
             .args(["--profile", &options.profile]),
         "cargo build",
     )?;
@@ -120,12 +127,20 @@ fn build(options: &Options) -> Result<(), String> {
         .map_err(|error| format!("cannot read {}: {error}", glue.display()))?;
     source.push_str("\n__wbg_init();\n");
     fs::write(&glue, source).map_err(|error| format!("cannot write glue: {error}"))?;
+    fs::write(
+        output.join("gpui.css"),
+        include_bytes!("../../assets/gpui.css"),
+    )
+    .map_err(|error| format!("cannot write gpui.css: {error}"))?;
     fs::write(output.join("index.html"), INDEX_HTML)
         .map_err(|error| format!("cannot write index.html: {error}"))?;
     let wasm_size = fs::metadata(output.join(format!("{ARTIFACT}_bg.wasm")))
         .map(|metadata| metadata.len())
         .unwrap_or(0);
-    println!("dsh-gpui-web: wrote {} ({wasm_size} wasm bytes)", output.display());
+    println!(
+        "dsh-gpui-web: wrote {} ({wasm_size} wasm bytes)",
+        output.display()
+    );
     Ok(())
 }
 

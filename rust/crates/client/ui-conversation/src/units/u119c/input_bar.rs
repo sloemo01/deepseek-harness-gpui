@@ -25,6 +25,7 @@ use super::super::u117a::input_machine::{
 use super::super::u117a::l10n;
 use super::layout::{ConversationPresentation, conversation_width_axis};
 use crate::units::u117c::PopoverViewport;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::units::u117c::context_meter::{
     ContextMeterDispatch, ContextMeterGesture, ContextMeterState, render_context_meter,
 };
@@ -86,8 +87,10 @@ pub struct InputBarFacts {
     pub user_width: Option<f32>,
     pub activity_expanded: bool,
     /// Canonical `contextPressure` projection consumed by the oracle meter.
+    #[cfg(not(target_arch = "wasm32"))]
     pub context_pressure: Option<crate::units::u117c::ContextPressureProjection>,
     /// Canonical `contextBreakdown` projection consumed by the oracle meter.
+    #[cfg(not(target_arch = "wasm32"))]
     pub context_breakdown: Option<crate::units::u117c::ContextBreakdown>,
 }
 
@@ -511,6 +514,7 @@ pub struct InputBar {
     editor: EntityInput,
     subscription: Subscription,
     applied_draft_rev: u64,
+    #[cfg(not(target_arch = "wasm32"))]
     context_meter: ContextMeterState,
     can_submit: Rc<Cell<bool>>,
     enter_claimed: Rc<Cell<bool>>,
@@ -581,13 +585,16 @@ impl InputBar {
                 }
             });
         let applied_draft_rev = props.facts.draft_rev;
+        #[cfg(not(target_arch = "wasm32"))]
         let mut context_meter = ContextMeterState::default();
+        #[cfg(not(target_arch = "wasm32"))]
         context_meter.update(props.facts.context_pressure, props.facts.context_breakdown);
         Self {
             props,
             editor,
             subscription,
             applied_draft_rev,
+            #[cfg(not(target_arch = "wasm32"))]
             context_meter,
             can_submit,
             enter_claimed,
@@ -627,6 +634,7 @@ impl InputBar {
             }
         });
         self.applied_draft_rev = props.facts.draft_rev;
+        #[cfg(not(target_arch = "wasm32"))]
         self.context_meter
             .update(props.facts.context_pressure, props.facts.context_breakdown);
         self.props = props;
@@ -1196,6 +1204,7 @@ impl Render for InputBar {
             dock_has_content = true;
             dock_row = dock_row.child(dock);
         }
+        #[cfg(not(target_arch = "wasm32"))]
         if !facts.activity_expanded {
             let entity = cx.entity();
             let dispatch: ContextMeterDispatch = Rc::new(move |gesture, _, cx| {
