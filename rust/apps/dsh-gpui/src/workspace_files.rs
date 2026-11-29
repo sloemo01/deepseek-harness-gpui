@@ -273,6 +273,8 @@ impl WorkspaceBackend {
         depth: usize,
         files: &mut Vec<String>,
         truncated: &mut bool,
+        excluded_paths: &[String],
+        include_hidden: bool,
     ) -> Result<(), String> {
         if depth > MAX_RECURSIVE_DEPTH || *truncated {
             return Ok(());
@@ -282,7 +284,15 @@ impl WorkspaceBackend {
                 *truncated = true;
                 return Ok(());
             }
-            let excluded = default_exclude_paths().iter().any(|rule| {
+            if !include_hidden
+                && entry
+                    .path
+                    .split('/')
+                    .any(|segment| segment.len() > 1 && segment.starts_with('.'))
+            {
+                continue;
+            }
+            let excluded = excluded_paths.iter().any(|rule| {
                 validate_search_rule(rule).is_ok() && matches_search_rule(rule, &entry.path)
             });
             if excluded {
@@ -291,7 +301,14 @@ impl WorkspaceBackend {
             match entry.kind {
                 NavigatorEntryKind::File => files.push(entry.path),
                 NavigatorEntryKind::Directory => {
-                    self.recursively_collect(&entry.path, depth + 1, files, truncated)?;
+                    self.recursively_collect(
+                        &entry.path,
+                        depth + 1,
+                        files,
+                        truncated,
+                        excluded_paths,
+                        include_hidden,
+                    )?;
                 }
             }
         }
@@ -301,13 +318,52 @@ impl WorkspaceBackend {
     /// Run the workspace-search API projection over a bounded recursive host
     /// listing and return entries in the navigator's shape.
     pub fn search_entries(&self, query: &str) -> Result<WorkspaceScan, String> {
-        let mut files = Vec::new();
-        let mut truncated = false;
-        self.recursively_collect("", 0, &mut files, &mut truncated)?;
         let excluded = default_exclude_paths()
             .iter()
             .map(|path| (*path).to_string())
             .collect::<Vec<_>>();
+        self.search_entries_with_options(query, &excluded, false, true)
+    }
+
+    /// Preference-aware variant of `search_entries`. Hidden-entry participation,
+    /// literal exclusion rules, and root `.gitignore` literals are oracle inputs.
+    /// Nested `.gitignore` files and negation/glob grammar remain backend work;
+    /// literal root entries are applied before the recursive scan so ignored
+    /// directories never contribute descendants to the bounded result.
+    pub fn search_entries_with_options(
+        &self,
+        query: &str,
+        excluded_paths: &[String],
+        include_hidden: bool,
+        respect_gitignore: bool,
+    ) -> Result<WorkspaceScan, String> {
+        let mut effective_excluded = excluded_paths.to_vec();
+        if respect_gitignore && let Ok(text) = fs::read_to_string(self.root.join(".gitignore")) {
+            for line in text.lines() {
+                let rule = line.trim().trim_end_matches('/');
+                if rule.is_empty()
+                    || rule.starts_with('#')
+                    || rule.starts_with('!')
+                    || validate_search_rule(rule).is_err()
+                {
+                    continue;
+                }
+                effective_excluded.push(rule.trim_start_matches('/').to_string());
+            }
+        }
+        effective_excluded.sort();
+        effective_excluded.dedup();
+        let mut files = Vec::new();
+        let mut truncated = false;
+        self.recursively_collect(
+            "",
+            0,
+            &mut files,
+            &mut truncated,
+            &effective_excluded,
+            include_hidden,
+        )?;
+        let excluded = effective_excluded;
         let result = search_listed_files(
             files,
             query,
