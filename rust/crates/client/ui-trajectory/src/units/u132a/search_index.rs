@@ -13,10 +13,10 @@ struct SearchEntry {
     text: String,
 }
 
-fn searchable_json(value: &Option<dsh_prelude::serde_json::Value>) -> String {
+fn searchable_json(value: &Option<crate::prelude::serde_json::Value>) -> String {
     match value {
         None => String::new(),
-        Some(value) => dsh_prelude::serde_json::to_string(value).unwrap_or_default(),
+        Some(value) => crate::prelude::serde_json::to_string(value).unwrap_or_default(),
     }
 }
 
