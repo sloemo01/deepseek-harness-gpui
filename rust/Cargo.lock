@@ -2827,6 +2827,7 @@ dependencies = [
  "dsh-client-ui-message-feedback",
  "dsh-client-ui-primitives",
  "dsh-client-ui-tool",
+ "dsh-client-ui-user-questions",
  "dsh-llm-token-meter",
  "dsh-prelude",
  "dsh-session-session-stats",
