@@ -8190,7 +8190,7 @@ body[data-ds-dark-theme] .dsh-workspace-menu {
 .st-navCell:hover { background-color: var(--dsw-alias-interactive-bg-hover, rgb(0 0 0 / 5%)); }
 .st-navCell.st-active { background: var(--dsw-specific-sidebar-nav-item-active, var(--dsw-alias-interactive-bg-active, rgb(0 0 0 / 6%))); }
 .st-header { align-items: flex-start; justify-content: space-between; height: 54px; min-height: 54px; padding: 20px 14px 8px 10px; box-sizing: border-box; }
-.st-actions { justify-content: flex-end; margin-left: auto; }
+.st-actions { justify-content: flex-end; margin: 0 0 0 auto; }
 .st-close { border-radius: var(--dsw-radius-sm, 6px); }
 .st-options { padding: 0 24px 24px; }
 .st-connectionIndicator { flex: none; display: inline-grid; grid-template-columns: 14px max-content; align-items: center; column-gap: 4px; height: 28px; padding: 0 8px; box-sizing: border-box; border: 1px solid transparent; border-radius: var(--dsw-radius-sm, 6px); font-family: inherit; font-size: 12px; font-weight: 500; line-height: 18px; white-space: nowrap; animation: st-indicator-enter 150ms ease-out; }
@@ -9222,12 +9222,17 @@ body[data-ds-dark-theme] .dsh-workspace-menu {
   opacity: 0.52;
 }
 
-.st-currentVersion {
-  padding: 16px 0 6px;
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 12px;
-  text-align: center;
-}
+.st-generalSection { gap: 28px; padding: 8px 0; }
+.st-generalTitle { margin: 0 0 -4px; font-size: 18px; line-height: 28px; font-weight: 500; }
+.st-generalGroup { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.st-generalGroupTitle { margin: 0; font-size: 13px; line-height: 22px; font-weight: 500; }
+.st-generalCard { min-width: 0; padding: 0 16px; border: .5px solid var(--dsw-alias-settings-card-stroke); border-radius: var(--dsw-radius-xl, 12px); background: var(--dsw-alias-settings-card-fill); }
+.st-generalCard .st-prefRow { box-sizing: border-box; }
+.st-generalCard .st-themeCube { flex: 1 1 0; min-width: 0; padding-inline: 6px; }
+.st-generalCard > .st-prefRow:last-child,
+.st-generalCard > .st-fontGroup:last-child > .st-prefRow:has(+ [hidden]),
+.st-generalCard > .st-fontGroup:last-child > div > .st-prefRow:last-child { border-bottom: 0; }
+.st-currentVersion { padding: 16px 0; font-size: 14px; line-height: 22px; }
 
 .st-addProvider,.st-presetCreate { min-height:44px; border:1px dashed var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-xl,10px); background:transparent; color:var(--dsw-alias-label-secondary); display:flex; align-items:center; justify-content:center; gap:6px; cursor:pointer; font-size:13px; }
 .st-presetGroupTitle { margin:12px 0 0; font-size:13px; line-height:20px; font-weight:500; color:var(--dsw-alias-label-secondary); }
