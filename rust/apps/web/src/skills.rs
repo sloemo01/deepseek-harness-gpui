@@ -5,6 +5,7 @@ use dsh_api_session_controller::units::u002::wire::{SkillEntry, SkillListValue};
 use dsh_prelude::async_trait;
 use dsh_skill_skill::units::u031c as registry;
 use dsh_skill_skill_filesystem::units::u040b as filesystem;
+use dsh_skill_skill_office::units::u028c as office;
 
 /// Oracle rank of bundled skill contributions (`BUNDLED_SKILL_RANK`).
 const BUNDLED_SKILL_RANK: i64 = 600;
@@ -23,6 +24,7 @@ pub(crate) struct RecommendationCatalogs {
 pub(crate) struct BrowserSkills {
     registry: Arc<registry::SkillRegistry>,
     filesystem: registry::SkillRegistrationDisposer,
+    office: registry::SkillRegistrationDisposer,
     official_plugins: registry::SkillRegistrationDisposer,
     personalized_pages: registry::SkillRegistrationDisposer,
 }
@@ -30,6 +32,7 @@ pub(crate) struct BrowserSkills {
 impl BrowserSkills {
     pub(crate) fn new(
         bundled_dir: &Path,
+        office_dir: &Path,
         catalogs: RecommendationCatalogs,
     ) -> Result<Self, String> {
         let registry =
@@ -57,6 +60,24 @@ impl BrowserSkills {
                 Arc::new(FilesystemProvider(provider))
             })
             .map_err(|error| error.to_string())?;
+        let office_config = office::Config {
+            asset_root: Some(office_dir.to_string_lossy().into_owned()),
+            python_environment: None,
+        }
+        .resolve()
+        .map_err(|error| error.message())?;
+        let office = registry
+            .register_provider(None, move |control| {
+                let control = control.clone();
+                let provider = office::OfficeSkillProvider::with_sinks(
+                    office_config,
+                    None,
+                    Some(Arc::new(move || control.invalidate())),
+                )
+                .expect("office skill provider configuration is valid");
+                Arc::new(OfficeProvider(provider))
+            })
+            .map_err(|error| error.to_string())?;
         let official_catalogs = catalogs.clone();
         let official_plugins = registry
             .register_provider(None, move |_control| {
@@ -77,6 +98,7 @@ impl BrowserSkills {
         Ok(Self {
             registry,
             filesystem,
+            office,
             official_plugins,
             personalized_pages,
         })
@@ -112,7 +134,110 @@ impl Drop for BrowserSkills {
     fn drop(&mut self) {
         self.personalized_pages.dispose();
         self.official_plugins.dispose();
+        self.office.dispose();
         self.filesystem.dispose();
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Composition office provider: the oracle publishes `office` through the
+// `skill-office` plug-in's `dsh-office` provider, so the summary carries no
+// filesystem `path` and the loaded body gains the Python-environment section.
+// ---------------------------------------------------------------------------
+
+struct OfficeProvider(office::OfficeSkillProvider);
+
+fn office_error(error: office::SkillOfficeError) -> registry::SkillError {
+    registry::SkillError::new(error.message(), registry::SkillErrorCode::SkillReadFailed)
+}
+
+#[async_trait]
+impl registry::SkillProvider for OfficeProvider {
+    fn name(&self) -> &str {
+        office::PROVIDER_NAME
+    }
+
+    async fn list(
+        &self,
+        _options: &registry::SkillLookupOptions,
+    ) -> Result<registry::SkillProviderObservation, registry::SkillError> {
+        let catalog = self
+            .0
+            .list(office::SkillLookupOptions { signal: None })
+            .await
+            .map_err(office_error)?;
+        Ok(registry::SkillProviderObservation {
+            complete: catalog.complete,
+            candidates: catalog
+                .candidates
+                .iter()
+                .map(|candidate| registry::SkillCandidate {
+                    summary: registry::SkillSummary {
+                        path: candidate.path.clone(),
+                        name: candidate.name.clone(),
+                        description: candidate.description.clone(),
+                        when_to_use: candidate.when_to_use.clone(),
+                        invocation: registry::SkillInvocationPolicy {
+                            model_invocable: candidate.invocation.model_invocable,
+                            user_invocable: candidate.invocation.user_invocable,
+                        },
+                        source: candidate.source.clone(),
+                        provider: candidate.provider.clone(),
+                        resource_base: candidate.resource_base.as_ref().map(|base| match base {
+                            office::SkillResourceBase::Directory { path } => {
+                                registry::SkillResourceBase::Directory { path: path.clone() }
+                            }
+                        }),
+                    },
+                    rank: i64::from(candidate.rank),
+                    locator: Arc::new(candidate.clone()),
+                    metadata: None,
+                })
+                .collect(),
+        })
+    }
+
+    async fn get(
+        &self,
+        candidate: &registry::SkillCandidate,
+        _options: &registry::SkillLookupOptions,
+    ) -> Result<Option<registry::SkillDefinition>, registry::SkillError> {
+        let candidate = candidate
+            .locator
+            .downcast_ref::<office::SkillCandidate>()
+            .ok_or_else(|| {
+                registry::SkillError::new(
+                    "invalid office skill locator",
+                    registry::SkillErrorCode::SkillInvalidDefinition,
+                )
+            })?;
+        self.0
+            .get(candidate, office::SkillLookupOptions { signal: None })
+            .await
+            .map_err(office_error)
+            .map(|loaded| {
+                loaded.map(|row| registry::SkillDefinition {
+                    summary: registry::SkillSummary {
+                        path: row.path,
+                        name: row.name,
+                        description: row.description,
+                        when_to_use: row.when_to_use,
+                        invocation: registry::SkillInvocationPolicy {
+                            model_invocable: row.invocation.model_invocable,
+                            user_invocable: row.invocation.user_invocable,
+                        },
+                        source: row.source,
+                        provider: row.provider,
+                        resource_base: row.resource_base.map(|base| match base {
+                            office::SkillResourceBase::Directory { path } => {
+                                registry::SkillResourceBase::Directory { path }
+                            }
+                        }),
+                    },
+                    content: row.content,
+                    metadata: None,
+                })
+            })
     }
 }
 
@@ -361,13 +486,20 @@ mod tests {
         let root = std::env::temp_dir().join(format!("dsh-skills-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).expect("root");
-        let dir = crate::skill_assets::materialize_skill_assets(&root).expect("materialize");
-        assert!(dir.join("dsh-doc/SKILL.md").is_file());
+        let materialized =
+            crate::skill_assets::materialize_skill_assets(&root).expect("materialize");
+        assert!(materialized.bundled.join("dsh-doc/SKILL.md").is_file());
+        assert!(materialized.office.join("office/SKILL.md").is_file());
+        assert!(
+            !materialized.bundled.join("office").exists(),
+            "office must stay out of the filesystem-scanned bundled root"
+        );
         let catalogs = RecommendationCatalogs {
             official_plugins: Arc::new(|| "[]".to_owned()),
             personalized_pages: Arc::new(|| "[]".to_owned()),
         };
-        let skills = BrowserSkills::new(&dir, catalogs).expect("browser skills");
+        let skills = BrowserSkills::new(&materialized.bundled, &materialized.office, catalogs)
+            .expect("browser skills");
         let catalog = skills
             .list(root.to_string_lossy().into_owned())
             .await
@@ -403,6 +535,44 @@ mod tests {
         assert!(loaded.summary.invocation.model_invocable);
         assert_eq!(loaded.summary.provider, "dsh-official-plugins");
         assert_eq!(loaded.summary.source, "bundled");
+        // The office skill publishes through the composition's `dsh-office`
+        // provider exactly like the oracle: no filesystem `path` on the
+        // summary, and the loaded body ends in the Python-environment section.
+        let office_row = catalog
+            .skills
+            .iter()
+            .find(|row| row.name == "office")
+            .expect("office row");
+        assert!(
+            office_row.path.is_none(),
+            "oracle office summaries carry no path: {:?}",
+            office_row.path
+        );
+        let office = skills
+            .registry()
+            .get(
+                "office",
+                &registry::SkillViewOptions {
+                    cwd: Some(root.to_string_lossy().into_owned()),
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("get office")
+            .expect("office definition");
+        assert_eq!(office.summary.provider, "dsh-office");
+        assert_eq!(office.summary.source, "bundled");
+        assert!(office.summary.path.is_none());
+        assert!(office.summary.invocation.user_invocable);
+        assert!(office.summary.invocation.model_invocable);
+        assert!(
+            office.content.contains("## Python environment"),
+            "office body must end in the Python-environment section"
+        );
+        assert!(
+            office.content.contains("load_workspace_dependencies"),
+            "default python environment is workspace-dependencies"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 }

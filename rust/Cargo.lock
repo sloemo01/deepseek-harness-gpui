@@ -2257,6 +2257,7 @@ dependencies = [
  "dsh-settings-settings",
  "dsh-skill-skill",
  "dsh-skill-skill-filesystem",
+ "dsh-skill-skill-office",
  "dsh-storage-storage",
  "dsh-storage-storage-domain",
  "dsh-storage-storage-json",

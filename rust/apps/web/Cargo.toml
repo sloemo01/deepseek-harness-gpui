@@ -65,6 +65,7 @@ dsh-session-session-persistence = { path = "../../crates/session/session-persist
 dsh-session-session-persistence-jsonl = { path = "../../crates/session/session-persistence-jsonl" }
 dsh-skill-skill = { path = "../../crates/skill/skill" }
 dsh-skill-skill-filesystem = { path = "../../crates/skill/skill-filesystem" }
+dsh-skill-skill-office = { path = "../../crates/skill/skill-office" }
 dsh-util-native-command = { path = "../../crates/util/native-command" }
 dsh-util-ripgrep = { path = "../../crates/util/ripgrep" }
 dsh-workspace-workspace = { path = "../../crates/workspace/workspace" }

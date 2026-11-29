@@ -194,14 +194,43 @@ pub static SKILL_ASSETS: &[(&str, &str)] = &[
     ),
 ];
 
+/// Materialized embedded skill assets: the filesystem-scanned bundled root
+/// mirroring the oracle's `agent-preset/skills` tree, and the separate office
+/// asset root the composition's `dsh-office` provider reads, mirroring the
+/// oracle's `skill-office/assets` tree.
+pub struct MaterializedSkills {
+    /// Filesystem-scanned bundled skill root (`dsh-doc`).
+    pub bundled: std::path::PathBuf,
+    /// Office-provider asset root (`office`), outside the scanned root.
+    pub office: std::path::PathBuf,
+}
+
 /// Write every embedded asset under `root`, creating parent directories and
 /// rewriting only files whose bytes differ so live watchers are not
-/// invalidated by an unchanged backend reopen. Returns the materialized
-/// skills directory.
-pub fn materialize_skill_assets(root: &std::path::Path) -> Result<std::path::PathBuf, String> {
-    let dir = root.join("bundled-skills");
+/// invalidated by an unchanged backend reopen. Office assets land in their own
+/// root because the oracle publishes `office` through the composition's
+/// `dsh-office` provider rather than the bundled filesystem scan.
+pub fn materialize_skill_assets(root: &std::path::Path) -> Result<MaterializedSkills, String> {
+    let bundled = root.join("bundled-skills");
+    let office = root.join("office-skill-assets");
+    // Releases that materialized `office` inside the scanned root leave a
+    // stale tree that would now duplicate the office provider's candidate.
+    let stale_office = bundled.join("office");
+    if stale_office.is_dir() {
+        std::fs::remove_dir_all(&stale_office).map_err(|error| {
+            format!(
+                "stale office skill tree {}: {error}",
+                stale_office.display()
+            )
+        })?;
+    }
     for (relative, content) in SKILL_ASSETS {
-        let path = dir.join(relative);
+        let base = if relative.starts_with("office/") {
+            &office
+        } else {
+            &bundled
+        };
+        let path = base.join(relative);
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)
                 .map_err(|error| format!("skill asset directory {}: {error}", parent.display()))?;
@@ -215,5 +244,5 @@ pub fn materialize_skill_assets(root: &std::path::Path) -> Result<std::path::Pat
         std::fs::write(&path, content)
             .map_err(|error| format!("skill asset {}: {error}", path.display()))?;
     }
-    Ok(dir)
+    Ok(MaterializedSkills { bundled, office })
 }
