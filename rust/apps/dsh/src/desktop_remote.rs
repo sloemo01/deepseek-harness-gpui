@@ -1946,8 +1946,8 @@ mod tests {
         let inventory_backend = dsh_app_web::backend::BrowserBackend::open(inventory_root.path())
             .await
             .expect("inventory backend opens");
-        let inventory =
-            dsh_app_web::backend::compose_dispatcher_with_backend(inventory_backend).unary_endpoints();
+        let inventory = dsh_app_web::backend::compose_dispatcher_with_backend(inventory_backend)
+            .unary_endpoints();
         assert!(
             !inventory.is_empty(),
             "the dispatcher implements a unary surface"
@@ -1980,6 +1980,9 @@ mod tests {
             "commands/list",
             "session/list",
             "session/create",
+            "session/selectModel",
+            "session/initializeDefaultModel",
+            "session/openWorkspacePath",
             "session/rename",
             "session/prompt",
             "session/cancel",
@@ -2095,6 +2098,5 @@ mod tests {
             listed["result"]["value"].is_array(),
             "commands/list returns the name-sorted descriptor array: {listed}"
         );
-
     }
 }

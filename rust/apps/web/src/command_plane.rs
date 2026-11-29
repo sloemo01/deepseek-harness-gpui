@@ -293,10 +293,13 @@ impl AgentDefaultModelFacade for SettingsDefaultModel {
         if let Some(effort) = &selection.reasoning_effort {
             patch["reasoningEffort"] = Value::String(effort.clone());
         }
+        // `defaultModel` is one oracle selection value, not a deep settings
+        // patch: replacing it prevents a previous reasoningEffort from leaking
+        // into a selection whose model has no reasoning default.
         self.settings
-            .update(
+            .mutate(
                 "llm".to_owned(),
-                serde_json::json!({ "defaultModel": patch }),
+                serde_json::json!([{ "op": "set", "path": ["defaultModel"], "value": patch }]),
                 None,
             )
             .await
@@ -788,9 +791,12 @@ pub fn open_attachment_store(state_root: &std::path::Path) -> Arc<dyn Attachment
 }
 
 /// Production services shared between the backend and the command plane: one
-/// late-bound host handle plus the composed model route.
+/// late-bound host handle plus the canonical default-model service. Sharing
+/// the service object keeps `selectModel` and `initializeDefaultModel` on one
+/// durable write path; neither endpoint retains per-request state.
 pub struct CommandPlaneShared {
     pub host: Arc<OnceLock<LiveAgentHost>>,
+    pub default_model: Arc<SettingsDefaultModel>,
 }
 
 /// Assemble the production command plane services over the backend's real
@@ -844,7 +850,7 @@ pub fn command_plane_services(
             },
             api_keys,
         )),
-        default_model,
+        default_model: default_model.clone(),
         logger: Arc::new(TracingCommandLogger),
         titles: None,
         attachments: Arc::new(StoreAttachments::new(attachments)),
@@ -857,5 +863,11 @@ pub fn command_plane_services(
         fork_seed: Arc::new(CoreForkSeed),
         default_cwd,
     };
-    (services, CommandPlaneShared { host })
+    (
+        services,
+        CommandPlaneShared {
+            host,
+            default_model,
+        },
+    )
 }

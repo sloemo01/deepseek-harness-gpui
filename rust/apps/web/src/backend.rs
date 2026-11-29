@@ -25,10 +25,13 @@ use dsh_api_gateway::units::u001::types::{
     InvocationReceiver, RemoteMethodMode, TypertCodec, UplinkDescriptor,
 };
 use dsh_api_session_controller::units::u002::catalog::{
-    LlmModelListEntry, LlmRegistryFacade, LlmResolvedModel, LlmResolvedReasoning,
-    build_model_catalog,
+    ConfigurableProviderSettings, CredentialsFacade, LlmModelListEntry, LlmRegistryFacade,
+    LlmResolvedModel, LlmResolvedReasoning, SettingsFacade, build_model_catalog,
+    has_provider_api_key,
 };
-use dsh_api_session_controller::units::u002::commands::CommandAgentResolver;
+use dsh_api_session_controller::units::u002::commands::{
+    AgentDefaultModelFacade, CommandAgentResolver,
+};
 use dsh_api_session_controller::units::u002::composer::{
     ModelApiKeyResolver, TurnCompositionServices,
 };
@@ -41,13 +44,15 @@ use dsh_api_session_controller::units::u003::wire::{
     SESSION_SEARCH_SNIPPET_MAX_CODE_POINTS, SessionAddress, SessionAssistantStreamFrame,
     SessionControlBaseline, SessionControlFrame, SessionCreateRequest, SessionCreateValue,
     SessionFollowFrame, SessionFollowRequest, SessionId as WireSessionId, SessionListValue,
-    SessionProjectionBaseline, SessionProjectionChangeValue, SessionProjectionHints,
-    SessionProjectionHintsKind, SessionProjectionsRequest, SessionProjectionsValue,
-    SessionPromptRequest, SessionRenameRequest, SessionRenameValue, SessionSearchItem,
-    SessionSearchRequest, SessionSearchValue, SessionSummary, SessionWireEvent, SessionWireHeader,
+    SessionOpenWorkspacePathRequest, SessionOpenWorkspacePathValue, SessionProjectionBaseline,
+    SessionProjectionChangeValue, SessionProjectionHints, SessionProjectionHintsKind,
+    SessionProjectionsRequest, SessionProjectionsValue, SessionPromptRequest, SessionRenameRequest,
+    SessionRenameValue, SessionSearchItem, SessionSearchRequest, SessionSearchValue,
+    SessionSelectModelRequest, SessionSummary, SessionWireEvent, SessionWireHeader,
 };
 use dsh_api_session_controller::units::u003::wire::{
-    SessionAttachmentRequest, SessionForkRequest, SessionUpdateQueueRequest,
+    OpenWorkspacePathAction, SessionAttachmentRequest, SessionForkRequest,
+    SessionUpdateQueueRequest,
 };
 use dsh_api_settings_controller::units::u006b::{
     self as settings_controller, SettingsController, StaticServiceLocator,
@@ -59,7 +64,6 @@ use dsh_api_terminal_controller::units::u004b::signal::CancelToken as TerminalCa
 use dsh_api_terminal_controller::units::u004b::types::{
     TerminalCreateRequest, TerminalInput, TerminalRetentionFrame,
 };
-use dsh_interaction_commands::units::u007c::{CommandRuntime, ScopeKey};
 use dsh_api_workspace_controller::units::u005a::{
     WorkspaceArchiveSessionRequest, WorkspaceArchiveValue, WorkspaceBaseline,
     WorkspaceCreateRequest, WorkspaceCreateValue, WorkspaceDeleteRequest, WorkspaceDeleteValue,
@@ -86,6 +90,7 @@ use dsh_host_directory_picker_browse::units::u005c::{
 use dsh_host_directory_picker_native::units::u008c::{
     DirectoryPickerNativeCapability, NativeDirectoryPicker,
 };
+use dsh_interaction_commands::units::u007c::{CommandRuntime, ScopeKey};
 use dsh_llm_llm::units::u085b::types::LlmModelDiscoveryRequest;
 use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
 use dsh_session_session_persistence::{
@@ -95,7 +100,10 @@ use dsh_session_session_persistence_jsonl::JsonlCompression;
 use dsh_session_session_persistence_jsonl::units::u020b::JsonlSessionPersistence;
 use dsh_session_session_projection::integration::{SessionProjectionRuntime, projection_event};
 use dsh_session_session_projection::units::u038a::{ProjectionEvent, ProjectionSession};
-use dsh_util_native_command::units::u082c::NativeCommandSignal;
+use dsh_util_native_command::units::u082c::{
+    NativeCommandSignal, PathOpenerInternals, open_native_associated_path,
+    open_native_file_application, reveal_native_path,
+};
 use dsh_workspace_workspace::units::u036b::{
     ArchiveSessionOptions, MemorySessionCatalog, SessionCatalog,
     SessionHeader as WorkspaceSessionHeader, SessionId as WorkspaceSessionId, WorkspaceDomainState,
@@ -140,6 +148,19 @@ fn internal(message: impl Into<String>) -> RemoteFailure {
 /// as the gateway's own input normalization does.
 fn serving_failure(
     error: dsh_api_session_controller::units::u003::wire::RemoteFailure,
+) -> RemoteFailure {
+    let details = match error.details {
+        Value::Object(map) => map,
+        _ => serde_json::Map::new(),
+    };
+    RemoteFailure::with_details(&error.code, error.message, details)
+}
+
+/// Convert one `u002` catalog/controller failure into the gateway failure
+/// shape. The details contract is the same object-only Remote wire shape as
+/// `serving_failure`.
+fn session_controller_failure(
+    error: dsh_api_session_controller::units::u002::error::RemoteError,
 ) -> RemoteFailure {
     let details = match error.details {
         Value::Object(map) => map,
@@ -1065,7 +1086,7 @@ impl SettingsBackend {
         .await
     }
 
-    async fn mutate(
+    pub(crate) async fn mutate(
         &self,
         ns: String,
         ops: Value,
@@ -1307,6 +1328,45 @@ impl settings_controller::CredentialProviderPort for CredentialsBackend {
     }
 }
 
+/// Redacted settings projection used by the oracle catalog credential probe.
+/// Values are read from the canonical settings rows; no namespace snapshots or
+/// probe results are cached.
+struct CatalogSettingsFacade {
+    settings: SettingsBackend,
+}
+
+impl SettingsFacade for CatalogSettingsFacade {
+    fn describe_redacted(&self) -> Vec<(String, Value)> {
+        self.settings
+            .state
+            .lock()
+            .expect("settings state poisoned")
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(ns, row)| (ns.clone(), row.get("value").cloned().unwrap_or(Value::Null)))
+            .collect()
+    }
+}
+
+/// Credential-existence projection used by the oracle catalog credential probe.
+struct CatalogCredentialsFacade {
+    credentials: CredentialsBackend,
+}
+
+#[async_trait]
+impl CredentialsFacade for CatalogCredentialsFacade {
+    async fn configured(&self, credential_ref: &str) -> Result<bool, String> {
+        let reference = CredentialRef::new(credential_ref).map_err(|error| error.to_string())?;
+        self.credentials
+            .provider
+            .describe(&reference)
+            .await
+            .map(|info| info.configured)
+            .map_err(|error| error.to_string())
+    }
+}
+
 struct ScopedSettingsCancellation {
     token: settings_controller::CancelToken,
     forward_task: tokio::task::JoinHandle<()>,
@@ -1516,6 +1576,121 @@ fn bridged_browse_cancellation(
         );
     });
     (local, bridge)
+}
+
+struct ScopedNativeCancellation {
+    token: NativeCommandSignal,
+    forward_task: tokio::task::JoinHandle<()>,
+}
+
+impl Drop for ScopedNativeCancellation {
+    fn drop(&mut self) {
+        self.forward_task.abort();
+        self.token.abort();
+    }
+}
+
+fn native_cancellation(
+    signal: &dsh_api_gateway::units::u001::types::CancelToken,
+) -> ScopedNativeCancellation {
+    let token = NativeCommandSignal::new();
+    if signal.is_cancelled() {
+        token.abort_with_reason(
+            signal
+                .reason()
+                .unwrap_or_else(|| "This operation was aborted".into()),
+        );
+    }
+    let forwarded = token.clone();
+    let gateway = signal.clone();
+    let forward_task = tokio::spawn(async move {
+        gateway.wait().await;
+        forwarded.abort_with_reason(
+            gateway
+                .reason()
+                .unwrap_or_else(|| "This operation was aborted".into()),
+        );
+    });
+    ScopedNativeCancellation {
+        token,
+        forward_task,
+    }
+}
+
+/// Lexically normalize one absolute Host path with `node:path.resolve`-style
+/// dot-segment behavior. Canonical identity is proved separately; this step
+/// deliberately does not resolve symlinks.
+fn lexical_absolute_path(path: &Path) -> PathBuf {
+    let mut normalized = PathBuf::new();
+    for component in path.components() {
+        match component {
+            std::path::Component::Prefix(prefix) => normalized.push(prefix.as_os_str()),
+            std::path::Component::RootDir => normalized.push(component.as_os_str()),
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                let _ = normalized.pop();
+            }
+            std::path::Component::Normal(part) => normalized.push(part),
+        }
+    }
+    normalized
+}
+
+/// Canonicalize the deepest existing ancestor and append missing trailing
+/// components, matching the local filesystem target-resolution contract for
+/// paths that may not exist yet.
+fn canonicalize_preserving_missing(path: &Path) -> std::io::Result<PathBuf> {
+    let mut missing = Vec::new();
+    let mut ancestor = path;
+    loop {
+        match std::fs::canonicalize(ancestor) {
+            Ok(mut canonical) => {
+                if !missing.is_empty() && !canonical.is_dir() {
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::NotADirectory,
+                        "missing path traverses a non-directory",
+                    ));
+                }
+                for part in missing.iter().rev() {
+                    canonical.push(part);
+                }
+                return Ok(canonical);
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                if ancestor.ends_with("..") {
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::NotFound,
+                        "parent traversal crosses a missing directory",
+                    ));
+                }
+                let Some((name, parent)) = ancestor.file_name().zip(ancestor.parent()) else {
+                    return Err(error);
+                };
+                missing.push(name.to_os_string());
+                ancestor = parent;
+            }
+            Err(error) => return Err(error),
+        }
+    }
+}
+
+/// Resolve and prove that one input denotes an unchanged Host path. The oracle
+/// compares the lexical `node:path.resolve` result against the canonical process
+/// path; symlinked or otherwise mapped paths are rejected.
+fn verify_workspace_host_path(cwd: &str, input: &str) -> Result<String, RemoteFailure> {
+    let input = Path::new(input);
+    let absolute = if input.is_absolute() {
+        input.to_path_buf()
+    } else {
+        Path::new(cwd).join(input)
+    };
+    let host_path = lexical_absolute_path(&absolute);
+    let process_path = canonicalize_preserving_missing(&host_path)
+        .map_err(|_error| internal("path open failed"))?;
+    if process_path != host_path {
+        return Err(bad_request("Path has no verified Host path"));
+    }
+    Ok(host_path.to_string_lossy().into_owned())
 }
 
 /// Oracle-faithful foreground `bash` tool surface used by the native browser
@@ -1879,6 +2054,7 @@ pub struct BrowserBackend {
     command_runtime: Arc<CommandRuntime>,
     agent_host: LiveAgentHost,
     default_model: AgentModelSelection,
+    default_model_service: Arc<crate::command_plane::SettingsDefaultModel>,
     session_event_objects: SyncMutex<HashMap<String, u64>>,
     account: AccountBackend,
     settings: SettingsBackend,
@@ -2127,6 +2303,7 @@ impl BrowserBackend {
         let _ = shared.host.set(composition.host.clone());
         let agent_host = composition.host.clone();
         let command_port = composition.command_port.clone();
+        let default_model_service = shared.default_model.clone();
         let backend = Arc::new(Self {
             workspace,
             persistence,
@@ -2150,6 +2327,7 @@ impl BrowserBackend {
             command_runtime: Arc::new(CommandRuntime::new()),
             agent_host,
             default_model,
+            default_model_service,
             session_event_objects: SyncMutex::new(HashMap::new()),
             account,
             settings,
@@ -3612,6 +3790,131 @@ impl BrowserBackend {
         encode(value)
     }
 
+    /// `session/selectModel` through the production command plane. The
+    /// oracle endpoint is a direct command-controller delegation; availability,
+    /// exact route resolution, Agent-local installation, and background default
+    /// persistence all remain in that controller.
+    async fn session_select_model(
+        &self,
+        request: SessionSelectModelRequest,
+    ) -> Result<Value, RemoteFailure> {
+        let Some(serving) = self.command_serving() else {
+            return Err(failure(
+                "session/agent-unavailable",
+                "no production agent runtime is composed for browser model selection yet",
+            ));
+        };
+        let value = serving
+            .commands()
+            .select_model(request)
+            .await
+            .map_err(serving_failure)?;
+        encode(value)
+    }
+
+    /// Oracle `session/initializeDefaultModel`: when no API-key provider is
+    /// configured, persist the first advertised DeepSeek-account model as the
+    /// default. The probe reads live settings and credentials on every call and
+    /// retains nothing.
+    async fn session_initialize_default_model(
+        &self,
+        llm: Option<Arc<LlmRuntime>>,
+    ) -> Result<Value, RemoteFailure> {
+        let llm = llm.ok_or_else(|| internal("llm runtime is unavailable"))?;
+        let settings = CatalogSettingsFacade {
+            settings: self.settings.clone(),
+        };
+        let credentials = CatalogCredentialsFacade {
+            credentials: self.credentials.clone(),
+        };
+        let configurable = llm
+            .list_configurable_providers()
+            .into_iter()
+            .map(|provider| ConfigurableProviderSettings {
+                provider: provider.provider,
+                settings_ns: provider.settings_ns,
+                settings_path: provider.settings_path,
+            })
+            .collect::<Vec<_>>();
+        if has_provider_api_key(Some(&settings), Some(&credentials), &configurable)
+            .await
+            .map_err(session_controller_failure)?
+        {
+            return encode(());
+        }
+        let facade = RuntimeLlmRegistryFacade { runtime: llm };
+        let catalog = build_model_catalog(&facade, &self.default_model).await;
+        let provider = "deepseek-account";
+        let model = catalog
+            .groups
+            .iter()
+            .find(|group| group.id == provider)
+            .and_then(|group| group.models.first())
+            .ok_or_else(|| {
+                RemoteFailure::with_details(
+                    "session/provider-models-unavailable",
+                    format!("provider \"{provider}\" has no available models"),
+                    json!({ "provider": provider })
+                        .as_object()
+                        .expect("details object")
+                        .clone(),
+                )
+            })?;
+        let selection = ModelSelection {
+            provider: provider.to_owned(),
+            model: model.id.clone(),
+            reasoning_effort: model
+                .reasoning
+                .as_ref()
+                .and_then(|reasoning| reasoning.default_effort.clone()),
+        };
+        self.default_model_service
+            .save_selection(selection)
+            .await
+            .map_err(internal)?;
+        encode(())
+    }
+
+    fn verify_workspace_host_path(&self, input: &str) -> Result<String, RemoteFailure> {
+        verify_workspace_host_path(&self.cwd, input)
+    }
+
+    /// Verify one Host-local path with the oracle's exact lexical-vs-canonical
+    /// identity check, then hand it to the native desktop. No paths or child
+    /// processes are cached; cancellation is RAII-scoped to this invocation.
+    async fn session_open_workspace_path(
+        &self,
+        request: SessionOpenWorkspacePathRequest,
+        signal: &dsh_api_gateway::units::u001::types::CancelToken,
+    ) -> Result<Value, RemoteFailure> {
+        if request.path.is_empty() {
+            return Err(bad_request("A non-empty file path is required"));
+        }
+        let cancellation = native_cancellation(signal);
+        if signal.is_cancelled() || cancellation.token.is_aborted() {
+            return Err(failure("gateway/cancelled", "path open was aborted"));
+        }
+        let path = self.verify_workspace_host_path(&request.path)?;
+        let internals = PathOpenerInternals::default();
+        let operation = match (request.action, request.application) {
+            (Some(OpenWorkspacePathAction::Reveal), _) => {
+                reveal_native_path(&path, &cancellation.token, &internals).await
+            }
+            (None, Some(application)) => {
+                open_native_file_application(&path, &application, &cancellation.token, &internals)
+                    .await
+            }
+            (None, None) => {
+                open_native_associated_path(&path, &cancellation.token, &internals).await
+            }
+        };
+        if signal.is_cancelled() || cancellation.token.is_aborted() {
+            return Err(failure("gateway/cancelled", "path open was aborted"));
+        }
+        operation.map_err(|_error| internal("path open failed"))?;
+        encode(SessionOpenWorkspacePathValue { opened: true })
+    }
+
     async fn session_follow_stream(
         &self,
         request: SessionFollowRequest,
@@ -4186,6 +4489,22 @@ pub fn compose_dispatcher_with_backend_and_llm(
             })
         })
     });
+    register_unary(
+        &mut dispatcher,
+        "session",
+        "selectModel",
+        vec!["request"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let request = decode(&args, 0, "session/selectModel request")?;
+                    backend.session_select_model(request).await
+                })
+            })
+        },
+    );
     register_unary(&mut dispatcher, "session", "rename", vec!["request"], {
         let backend = backend.clone();
         Arc::new(move |args, _invocation| {
@@ -4657,6 +4976,39 @@ pub fn compose_dispatcher_with_backend_and_llm(
             })
         },
     );
+    register_unary(
+        &mut dispatcher,
+        "session",
+        "initializeDefaultModel",
+        vec![],
+        {
+            let backend = backend.clone();
+            let llm = llm.clone();
+            Arc::new(move |_args, _invocation| {
+                let backend = backend.clone();
+                let llm = llm.clone();
+                Box::pin(async move { backend.session_initialize_default_model(llm).await })
+            })
+        },
+    );
+    register_unary_cancellable(
+        &mut dispatcher,
+        "session",
+        "openWorkspacePath",
+        vec!["request"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let request = decode(&args, 0, "session/openWorkspacePath request")?;
+                    backend
+                        .session_open_workspace_path(request, &invocation.signal)
+                        .await
+                })
+            })
+        },
+    );
     register_unary(&mut dispatcher, "session", "modelCatalog", vec![], {
         let llm = llm.clone();
         let default_model = default_model.clone();
@@ -4821,6 +5173,82 @@ mod tests {
             .expect("session id")
             .to_owned();
         (backend, session_id, root)
+    }
+
+    #[tokio::test]
+    async fn open_workspace_path_rejects_empty_and_pre_cancelled_requests() {
+        let root = test_root();
+        let backend = BrowserBackend::open(&root).await.expect("open backend");
+        let unary = compose_dispatcher_with_backend(backend.clone()).unary_endpoints();
+        for endpoint in [
+            "session/selectModel",
+            "session/initializeDefaultModel",
+            "session/openWorkspacePath",
+        ] {
+            assert!(unary.iter().any(|mounted| mounted == endpoint));
+        }
+        let live = dsh_api_gateway::units::u001::types::CancelToken::new();
+        let empty = backend
+            .session_open_workspace_path(
+                SessionOpenWorkspacePathRequest {
+                    path: String::new(),
+                    action: None,
+                    application: None,
+                },
+                &live,
+            )
+            .await
+            .expect_err("empty path is rejected before desktop execution");
+        assert_eq!(empty.code, "gateway/bad-request");
+        assert_eq!(empty.message, "A non-empty file path is required");
+
+        let cancelled = dsh_api_gateway::units::u001::types::CancelToken::cancelled("stop");
+        let error = backend
+            .session_open_workspace_path(
+                SessionOpenWorkspacePathRequest {
+                    path: "/tmp".into(),
+                    action: None,
+                    application: None,
+                },
+                &cancelled,
+            )
+            .await
+            .expect_err("cancelled invocation does not touch the desktop");
+        assert_eq!(error.code, "gateway/cancelled");
+        assert_eq!(error.message, "path open was aborted");
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn lexical_workspace_host_path_must_match_canonical_process_path() {
+        let unique = test_root();
+        let canonical_root = std::fs::canonicalize(std::env::temp_dir())
+            .expect("canonical temp")
+            .join(unique.file_name().expect("test root name"));
+        std::fs::create_dir_all(&canonical_root).expect("create canonical root");
+        let cwd = canonical_root.display().to_string();
+        let verified = verify_workspace_host_path(&cwd, "missing/leaf.txt")
+            .expect("missing leaf below a canonical directory is verifiable");
+        assert_eq!(
+            verified,
+            canonical_root
+                .join("missing/leaf.txt")
+                .to_string_lossy()
+                .into_owned()
+        );
+
+        #[cfg(unix)]
+        {
+            let target = canonical_root.join("target");
+            std::fs::create_dir_all(&target).expect("create symlink target");
+            let link = canonical_root.join("link");
+            std::os::unix::fs::symlink(&target, &link).expect("create symlink");
+            let error = verify_workspace_host_path(&cwd, &link.display().to_string())
+                .expect_err("symlinked input is not an unchanged Host path");
+            assert_eq!(error.code, "gateway/bad-request");
+            assert_eq!(error.message, "Path has no verified Host path");
+        }
+        let _ = std::fs::remove_dir_all(canonical_root);
     }
 
     async fn edit_settings_document(path: &Path, edit: impl FnOnce(&mut Value)) {

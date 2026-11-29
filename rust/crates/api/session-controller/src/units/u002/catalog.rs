@@ -65,7 +65,7 @@ pub trait SettingsFacade: Send + Sync {
 /// Credentials facade used only for provider credential discovery.
 #[async_trait]
 pub trait CredentialsFacade: Send + Sync {
-    async fn configured(&self, credential_ref: &str) -> bool;
+    async fn configured(&self, credential_ref: &str) -> Result<bool, String>;
 }
 
 /// Configurable provider credential path supplied by the LLM registry owner.
@@ -201,9 +201,98 @@ pub async fn has_provider_api_key(
         else {
             continue;
         };
-        if credentials.configured(reference).await {
+        if credentials
+            .configured(reference)
+            .await
+            .map_err(RemoteError::internal)?
+        {
             return Ok(true);
         }
     }
     Ok(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dsh_prelude::serde_json::json;
+    use std::sync::Mutex;
+
+    struct TestSettings;
+
+    impl SettingsFacade for TestSettings {
+        fn describe_redacted(&self) -> Vec<(String, Value)> {
+            vec![(
+                "profiles".into(),
+                json!({"providers": {"custom": {"apiKeyEnv": "CUSTOM_KEY"}}}),
+            )]
+        }
+    }
+
+    struct TestCredentials {
+        configured: bool,
+        error: Option<String>,
+        calls: Mutex<Vec<String>>,
+    }
+
+    #[async_trait]
+    impl CredentialsFacade for TestCredentials {
+        async fn configured(&self, credential_ref: &str) -> Result<bool, String> {
+            self.calls
+                .lock()
+                .expect("calls poisoned")
+                .push(credential_ref.to_owned());
+            if let Some(error) = &self.error {
+                return Err(error.clone());
+            }
+            Ok(self.configured)
+        }
+    }
+
+    fn providers() -> Vec<ConfigurableProviderSettings> {
+        vec![
+            ConfigurableProviderSettings {
+                provider: "deepseek-account".into(),
+                settings_ns: "profiles".into(),
+                settings_path: vec!["providers".into(), "custom".into()],
+            },
+            ConfigurableProviderSettings {
+                provider: "custom-provider".into(),
+                settings_ns: "profiles".into(),
+                settings_path: vec!["providers".into(), "custom".into()],
+            },
+        ]
+    }
+
+    #[tokio::test]
+    async fn provider_key_probe_skips_account_and_reads_configured_reference() {
+        let credentials = TestCredentials {
+            configured: true,
+            error: None,
+            calls: Mutex::new(Vec::new()),
+        };
+        assert!(
+            has_provider_api_key(Some(&TestSettings), Some(&credentials), &providers())
+                .await
+                .expect("credential probe succeeds")
+        );
+        assert_eq!(
+            credentials.calls.lock().expect("calls poisoned").as_slice(),
+            &["CUSTOM_KEY".to_owned()]
+        );
+    }
+
+    #[tokio::test]
+    async fn provider_key_probe_preserves_credential_read_failure() {
+        let credentials = TestCredentials {
+            configured: false,
+            error: Some("credential read failed".into()),
+            calls: Mutex::new(Vec::new()),
+        };
+        let error = has_provider_api_key(Some(&TestSettings), Some(&credentials), &providers())
+            .await
+            .expect_err("credential failure is not swallowed as absence");
+        assert_eq!(error.code, "gateway/internal");
+        assert_eq!(error.message, "credential read failed");
+    }
 }
