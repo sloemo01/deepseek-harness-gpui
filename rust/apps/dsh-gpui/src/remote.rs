@@ -240,6 +240,17 @@ impl SessionNamespace for NativeSessionNamespace {
         self.call("session/create", &request, None).await
     }
 
+    async fn model_catalog(&self) -> RemoteResult<ModelCatalog> {
+        self.client.unary_empty("session/modelCatalog").await
+    }
+
+    async fn select_model(
+        &self,
+        request: SessionSelectModelRequest,
+    ) -> RemoteResult<SessionSelectModelValue> {
+        self.call("session/selectModel", &request, None).await
+    }
+
     async fn fork(&self, request: SessionForkRequest) -> RemoteResult<SessionForkValue> {
         self.call("session/fork", &request, None).await
     }

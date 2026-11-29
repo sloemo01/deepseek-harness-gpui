@@ -2023,6 +2023,7 @@ mod tests {
             "session/search",
             "session/projections",
             "session/modelCatalog",
+            "session/selectModel",
             "session/updateQueue",
             "workspace/initializeDefault",
             "workspace/state",
