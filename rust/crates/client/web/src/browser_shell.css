@@ -9033,7 +9033,7 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
 .st-sectionHeader { margin-bottom:20px; }
 .st-sectionTitle { margin:0; font-size:16px; line-height:24px; font-weight:500; color:var(--dsw-alias-label-primary); }
 .st-sectionIntro { margin:4px 0 0; font-size:12px; line-height:18px; color:var(--dsw-alias-label-tertiary); }
-.st-models,.st-plugins,.st-remote { max-width:720px; display:flex; flex-direction:column; gap:12px; }
+.st-models,.st-remote { max-width:720px; display:flex; flex-direction:column; gap:12px; }
 .st-modelCard,.st-pluginEntryCard,.st-remoteCard { border:.5px solid var(--dsw-alias-settings-card-stroke,var(--dsw-alias-border-l2)); border-radius:var(--dsw-radius-xl,10px); background:var(--dsw-alias-settings-card-fill,var(--dsw-alias-bg-layer-1)); }
 .st-modelCard,.st-pluginEntryCard,.st-remoteCard { padding:14px 16px; display:flex; flex-direction:column; gap:14px; }
 .st-modelCardHeader h3,.st-remoteCard h3,.st-pluginEntryCard h3 { margin:0; font-size:14px; line-height:20px; font-weight:500; color:var(--dsw-alias-label-primary); }
@@ -9112,7 +9112,15 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
 
 .st-addProvider { min-height:44px; border:1px dashed var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-xl,10px); background:transparent; color:var(--dsw-alias-label-secondary); display:flex; align-items:center; justify-content:center; gap:6px; cursor:pointer; font-size:13px; }
 .st-textButton { border:0;background:transparent;color:var(--dsw-alias-label-secondary);font-size:12px;padding:4px 6px;cursor:pointer;border-radius:4px; }
-.st-pluginEntryCard { flex-direction:row; align-items:center; justify-content:space-between; }
+.st-pluginsPage { height:100%; overflow:auto; }
+.st-pluginsPageContents { max-width:960px; margin:0 auto; padding:28px 24px; }
+.st-pluginsHeading { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
+.st-pluginGroup { margin:16px 0 32px; }
+.st-pluginGroup h3 { margin:0; font-size:14px; line-height:20px; font-weight:500; }
+.st-pluginGroup ul { margin:8px 0 0; padding:0; list-style:none; }
+.st-pluginEntryCard { flex-direction:row; align-items:center; border:0; background:none; padding:8px 0; }
+.st-pluginRowIcon { display:grid; place-items:center; flex:none; width:48px; height:48px; border:.5px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-xl,10px); }
+.sb-panelRow[aria-current="page"] { background:var(--dsw-alias-bg-layer-2); }
 .st-pluginEntryText p,.st-remoteDescription,.st-remoteCaution p { margin:4px 0 0; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; }
 .st-remoteCaution { display:flex; gap:8px; padding:12px; border-radius:var(--dsw-radius-md); background:var(--dsw-alias-state-warning-bg,rgb(255 176 32/10%)); }
 .st-cautionIcon { flex:none;color:var(--dsw-alias-state-warning-primary,#a86000); }
