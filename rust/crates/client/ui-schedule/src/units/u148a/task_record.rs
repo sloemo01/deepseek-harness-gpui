@@ -142,11 +142,14 @@ fn dtstart_seconds(rrule_text: &str) -> Option<String> {
                 continue;
             };
             // \d{8}T\d{4}(\d{2})Z?
-            if value.len() >= 15
-                && value[..8].bytes().all(|b| b.is_ascii_digit())
-                && value.as_bytes().get(8) == Some(&b'T')
-                && value[9..15].bytes().all(|b| b.is_ascii_digit())
-                && (value.len() == 15 || value.len() == 16 && value.ends_with('Z'))
+            // Shape validation reads byte slices so multibyte text can never
+            // panic on a char boundary; a match is pure ASCII.
+            let bytes = value.as_bytes();
+            if bytes.len() >= 15
+                && bytes[..8].iter().all(|b| b.is_ascii_digit())
+                && bytes[8] == b'T'
+                && bytes[9..15].iter().all(|b| b.is_ascii_digit())
+                && (bytes.len() == 15 || bytes.len() == 16 && value.ends_with('Z'))
             {
                 return Some(value[13..15].to_owned());
             }
