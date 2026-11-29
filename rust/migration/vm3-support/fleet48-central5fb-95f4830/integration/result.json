@@ -1,0 +1,20 @@
+{
+  "central": "5fbcc5e8b9079460c0a6d3521b2fbdad21741dfd",
+  "central_at_runtime_copy": "cc9a3cf71",
+  "created_at": "2026-11-29T07:45:40.592144+00:00",
+  "merge_resolution": [
+    "kept validation oracle terminal attach ordering: snapshot first, broadcast control transfer, then insert new follower",
+    "unioned validation command catalog/tests with central workspace file scope/model catalog/backend additions",
+    "kept validation node-worker tests as tests plus central electron compatibility tests renamed electron_compat_tests",
+    "compile fixes: session-title crate imports, manual WorkspaceFileScopeLookup Debug, struct-variant ScriptPreload construction"
+  ],
+  "staleness_note": "central advanced 17 commits to cc9a3cf71 during the release build; fleet48 exactly validates 95f4830/5fbcc5e8 and must be treated as a timestamped snapshot, with cc9a3cf71 requiring the next integration pass",
+  "status": "integrated-validated-fleet48-running",
+  "validation": {
+    "cargo_check": "pass: cargo check --offline -p dsh -p dsh-gpui",
+    "cargo_fmt": "pass",
+    "release_build": "pass: cargo build --locked --release -p dsh -p dsh-gpui -j 2 in 10m52s"
+  },
+  "validation_head": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "workflow": "wfr-aa4cbb096b8e462c871a4eead7dc2d4a"
+}
