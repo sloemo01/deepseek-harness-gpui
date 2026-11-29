@@ -19812,6 +19812,12 @@ impl HarnessShell {
             .rounded(px(radius::SM))
             .cursor_pointer()
             .text_color(p.alias_label_secondary)
+            // `.viewsMore[aria-expanded='true']`: the open launcher keeps the
+            // hover fill so the menu's anchor reads pressed while it is open.
+            .when(
+                self.header_menu == Some(NativeHeaderMenu::Views),
+                |launcher| launcher.bg(p.alias_interactive_bg_hover),
+            )
             .hover(move |style| style.bg(p.alias_interactive_bg_hover))
             .on_click(cx.listener(|this, _, _, cx| {
                 this.header_menu = if this.header_menu == Some(NativeHeaderMenu::Views) {
@@ -19821,7 +19827,8 @@ impl HarnessShell {
                 };
                 cx.notify();
             }))
-            .child(icon("ellipsis-outline").size(14.0));
+            // `IconEllipsisOutlineRegular size={13}` in the oracle's ViewsMoreMenu.
+            .child(icon("ellipsis-outline").size(13.0));
         let make_tab = |id: &'static str,
                         label: SharedString,
                         active: bool,
@@ -19834,6 +19841,11 @@ impl HarnessShell {
                 .items_center()
                 .min_h(px(35.0))
                 .px(px(10.0))
+                // `.cr-tab` margin: -10px inline hit margins keep the layout
+                // box at text width while the press target reaches 10px past
+                // it on each side (and 10px above through `.mt`).
+                .ml(px(-10.0))
+                .mr(px(-10.0))
                 .mt(px(-10.0))
                 .pt(px(10.0))
                 .pb(px(9.0))
@@ -19871,9 +19883,11 @@ impl HarnessShell {
                     )
                 })
         };
-        // `.cr-tabs` column gap is 20px between margin boxes; each oracle tab
-        // carries -10px inline hit margins, so hitboxes touch (0px border-box
-        // gap) and the More launcher sits 10px past the last tab's hitbox.
+        // `.cr-tabs` gaps 20px between margin boxes and `.cr-viewTabs` 32px;
+        // with the tabs' -10px inline hit margins the drawn spacing is 12px
+        // between adjacent hit boxes and 10px from the last hit box to the
+        // More launcher, and the first hit box protrudes 10px into the
+        // strip's 8px left inset exactly as the oracle lays it out.
         let chat_view_label = cx.t(ns::CHAT, "view.chat");
         let trajectory_view_label = cx.t(ns::TRAJECTORY, "view.trajectory");
         let tabs = (!blank).then(|| {
@@ -19883,11 +19897,12 @@ impl HarnessShell {
                 .w_full()
                 .mt(px(10.0))
                 .pl(px(8.0))
-                .gap(px(10.0))
+                .gap(px(20.0))
                 .child(
                     div()
                         .flex()
                         .min_h(px(25.0))
+                        .gap(px(32.0))
                         .child(make_tab(
                             "conversation-view-chat",
                             chat_view_label,
