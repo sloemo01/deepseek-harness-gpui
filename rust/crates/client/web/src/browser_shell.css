@@ -10553,7 +10553,6 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
 .pg-cardOpen:focus-visible { outline:none; }
 .pg-cardOpen:focus-visible::after { outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary)); outline-offset:2px; }
 .pg-cardDescription,.pg-rowDescription { display:-webkit-box; overflow:hidden; -webkit-line-clamp:1; -webkit-box-orient:vertical; color:var(--dsw-alias-label-tertiary); font-size:13px; line-height:18px; }
-.pg-cardDescription { min-height:18px; }
 .pg-bundleToggle { display:inline-flex; align-items:center; gap:8px; width:58px; height:20px; }
 .pg-toggleProgress { flex:none; display:inline-flex; align-items:center; justify-content:center; width:14px; height:14px; }
 .pg-progressAnnouncement { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
