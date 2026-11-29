@@ -322,6 +322,10 @@ fn refresh_icon(size: u32) -> impl IntoView {
 fn external_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M6 3h7v7M13 3 7 9M4 6v7h7"/></svg> }
 }
+/// Exact ui-dockkit SplitGlyph: a pane frame divided down its centre.
+fn split_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M13.5 1.5H2.5C1.94772 1.5 1.5 1.94772 1.5 2.5V13.5C1.5 14.0523 1.94772 14.5 2.5 14.5H13.5C14.0523 14.5 14.5 14.0523 14.5 13.5V2.5C14.5 1.94772 14.0523 1.5 13.5 1.5Z"/><path vector-effect="non-scaling-stroke" d="M8 1.5V14.5"/></svg> }
+}
 fn link_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M6.5 9.5a3 3 0 0 0 4.2.2l2-2a3 3 0 1 0-4.2-4.2l-1 1M9.5 6.5a3 3 0 0 0-4.2-.2l-2 2a3 3 0 1 0 4.2 4.2l1-1"/></svg> }
 }
@@ -341,6 +345,185 @@ fn rs_close_icon(size: u32) -> impl IntoView {
 }
 fn file_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path d="M4 1.8H9.2L12.2 4.8V14.2H4V1.8Z"/><path d="M9 2V5H12"/></svg> }
+}
+
+/// Numeric-aware ordering approximating the oracle's `Intl.Collator` with
+/// `numeric: true, sensitivity: 'base'`: case-insensitive Unicode order with
+/// contiguous digit runs compared by value (`file2` before `file10`).
+fn natural_name_compare(left: &str, right: &str) -> std::cmp::Ordering {
+    let mut left_chars = left.chars().peekable();
+    let mut right_chars = right.chars().peekable();
+    loop {
+        match (left_chars.peek().copied(), right_chars.peek().copied()) {
+            (None, None) => return std::cmp::Ordering::Equal,
+            (None, Some(_)) => return std::cmp::Ordering::Less,
+            (Some(_), None) => return std::cmp::Ordering::Greater,
+            (Some(a), Some(b)) if a.is_ascii_digit() && b.is_ascii_digit() => {
+                let mut av = String::new();
+                let mut bv = String::new();
+                while left_chars.peek().is_some_and(|ch| ch.is_ascii_digit()) {
+                    av.push(left_chars.next().unwrap_or_default());
+                }
+                while right_chars.peek().is_some_and(|ch| ch.is_ascii_digit()) {
+                    bv.push(right_chars.next().unwrap_or_default());
+                }
+                let an = av.trim_start_matches('0');
+                let bn = bv.trim_start_matches('0');
+                let ordering = an
+                    .len()
+                    .cmp(&bn.len())
+                    .then_with(|| an.cmp(bn))
+                    .then_with(|| av.len().cmp(&bv.len()));
+                if ordering != std::cmp::Ordering::Equal {
+                    return ordering;
+                }
+            }
+            (Some(a), Some(b)) => {
+                let ordering = a.to_lowercase().cmp(b.to_lowercase());
+                if ordering != std::cmp::Ordering::Equal {
+                    return ordering;
+                }
+                left_chars.next();
+                right_chars.next();
+            }
+        }
+    }
+}
+
+/// FileTypeIcon's colored document sheet. The mark is the extension/type's
+/// initial rather than a hand-drawn per-format glyph, but geometry, color,
+/// fold, sizing, and fallback classification are oracle-derived and bounded.
+fn sidebar_file_type_icon(name: &str, size: u32) -> AnyView {
+    let lower = name
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or(name)
+        .to_ascii_lowercase();
+    let extension = lower
+        .rsplit_once('.')
+        .map(|(_, extension)| extension)
+        .unwrap_or("");
+    let kind = if matches!(lower.as_str(), "readme" | "changelog" | "contributing") {
+        "markdown"
+    } else if matches!(extension, "md" | "mdx" | "markdown") {
+        "markdown"
+    } else if matches!(
+        extension,
+        "png"
+            | "jpg"
+            | "jpeg"
+            | "gif"
+            | "svg"
+            | "webp"
+            | "avif"
+            | "bmp"
+            | "ico"
+            | "tif"
+            | "tiff"
+            | "heic"
+            | "heif"
+    ) {
+        "image"
+    } else if matches!(
+        extension,
+        "xls"
+            | "xlsx"
+            | "xlsm"
+            | "xlsb"
+            | "xlt"
+            | "xltx"
+            | "xltm"
+            | "ods"
+            | "ots"
+            | "fods"
+            | "numbers"
+            | "csv"
+            | "tsv"
+    ) {
+        "excel"
+    } else if matches!(extension, "doc" | "docx" | "rtf" | "odt" | "pages") {
+        "word"
+    } else if matches!(extension, "ppt" | "pptx" | "key") {
+        "ppt"
+    } else if extension == "pdf" {
+        "pdf"
+    } else if matches!(extension, "html" | "htm") {
+        "html"
+    } else if matches!(
+        extension,
+        "mp4" | "mov" | "m4v" | "webm" | "mkv" | "avi" | "mpg" | "mpeg"
+    ) {
+        "video"
+    } else if matches!(
+        extension,
+        "rs" | "ts"
+            | "tsx"
+            | "js"
+            | "jsx"
+            | "json"
+            | "css"
+            | "scss"
+            | "sass"
+            | "less"
+            | "vue"
+            | "svelte"
+            | "astro"
+            | "py"
+            | "sh"
+            | "bash"
+            | "zsh"
+            | "bat"
+            | "cmd"
+            | "toml"
+            | "yaml"
+            | "yml"
+            | "xml"
+            | "java"
+            | "go"
+            | "c"
+            | "cc"
+            | "cpp"
+            | "h"
+            | "hpp"
+            | "cs"
+            | "rb"
+            | "php"
+            | "swift"
+            | "kt"
+            | "sql"
+    ) {
+        "code"
+    } else {
+        "other"
+    };
+    let color = match kind {
+        "markdown" => "#4E88D7",
+        "image" => "#8B68D7",
+        "excel" => "#219653",
+        "word" => "#2B62C5",
+        "ppt" => "#D97938",
+        "pdf" => "#D84D4D",
+        "html" => "#E46A3C",
+        "video" => "#786DD8",
+        "code" => "#5B8DEF",
+        _ => "#8D98A9",
+    };
+    let mark = if kind == "other" {
+        String::new()
+    } else {
+        kind.chars()
+            .next()
+            .unwrap_or_default()
+            .to_ascii_uppercase()
+            .to_string()
+    };
+    view! {
+      <svg width=size height=size viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <path d="M8.48924 28H19.5108C21.6479 28 22.7165 28 23.5594 27.6509C24.6833 27.1853 25.5762 26.2924 26.0417 25.1685C26.3909 24.3256 26.3909 23.257 26.3909 21.1199V8.79443C26.3909 8.32877 26.3909 8.09593 26.3471 7.87507C26.2887 7.58058 26.173 7.30042 26.0067 7.05048C25.882 6.86303 25.7177 6.69799 25.3893 6.36792L20.0611 1.01354C19.7304 0.681235 19.5651 0.515081 19.3769 0.38885C19.126 0.220541 18.8443 0.103463 18.5481 0.0443412C18.3259 0 18.0915 0 17.6226 0H8.48924C6.35209 0 5.28351 0 4.4406 0.349145C3.31672 0.814671 2.4238 1.70759 1.95828 2.83147C1.60913 3.67438 1.60913 4.74296 1.60913 6.88011V21.1199C1.60913 23.257 1.60913 24.3256 1.95828 25.1685C2.4238 26.2924 3.31672 27.1853 4.4406 27.6509C5.28351 28 6.35209 28 8.48924 28Z" fill=color/>
+        <path d="M26.3909 7.37445L19.0525 0V3.77445C19.0525 4.89271 19.0525 5.45184 19.2352 5.89289C19.4788 6.48096 19.946 6.94818 20.5341 7.19176C20.9751 7.37445 21.5342 7.37445 22.6525 7.37445H26.3909Z" fill="var(--dsw-static-neutral-00)" fill-opacity=".7"/>
+        {(!mark.is_empty()).then(|| view! { <text x="14" y="18" text-anchor="middle" font-size="10" font-weight="700" fill="var(--dsw-static-neutral-00)">{mark}</text> })}
+      </svg>
+    }.into_any()
 }
 fn state_dot(state: &'static str) -> impl IntoView {
     if state == "ongoing" {
@@ -9248,16 +9431,15 @@ fn sidebar_tree_rows(
             .iter()
             .filter(|entry| sidebar_parent_path(&entry.path) == parent)
             .collect::<Vec<_>>();
+        // Oracle FileTree order: directories first, then files/others, each in
+        // natural case-insensitive name order (`Intl.Collator numeric:true`).
         rows.sort_by(|left, right| {
-            let directory =
-                (right.kind == "directory") as usize - (left.kind == "directory") as usize;
-            if directory != 0 {
-                return directory.cmp(&0).reverse();
-            }
-            left.name
-                .to_ascii_lowercase()
-                .cmp(&right.name.to_ascii_lowercase())
-                .then_with(|| left.name.cmp(&right.name))
+            (right.kind == "directory")
+                .cmp(&(left.kind == "directory"))
+                .then_with(|| {
+                    natural_name_compare(&left.name, &right.name)
+                        .then_with(|| left.name.cmp(&right.name))
+                })
         });
         rows
     }
@@ -9797,6 +9979,12 @@ fn commit_browser_address(state: ShellState, tab_id: String) {
     };
     match validate_browser_address(&browser.address) {
         Ok(url) => update_rightbar_tab(state, &tab_id, |tab| {
+            if let Some(host) = url::Url::parse(&url)
+                .ok()
+                .and_then(|parsed| parsed.host_str().map(str::to_owned))
+            {
+                tab.title = host;
+            }
             if let Some(browser) = &mut tab.browser {
                 browser.committed_url = Some(url.clone());
                 browser.address = url.clone();
@@ -9975,7 +10163,7 @@ fn RightbarFiles(state: ShellState, tab_id: String) -> impl IntoView {
           }>
             <div class="rs-filesHeader">
               <span class="rs-filesPath" data-files-path title=if current_path.is_empty() { "/".to_owned() } else { format!("/{current_path}") }>{if current_path.is_empty() { "/".to_owned() } else { format!("/{current_path}") }}</span>
-              <button type="button" class="rs-iconButton" aria-label=copy_value(&locale.get(), "sidebarFiles:reload") data-files-reload on:click=move |_| wasm_bindgen_futures::spawn_local(load_sidebar_files(state, active_rightbar_tab_id(state), String::new()))>{search_icon(15)}</button>
+              <button type="button" class="rs-iconButton" aria-label=copy_value(&locale.get(), "sidebarFiles:reload") data-files-reload on:click=move |_| wasm_bindgen_futures::spawn_local(load_sidebar_files(state, active_rightbar_tab_id(state), String::new()))>{refresh_icon(15)}</button>
               <button type="button" class="rs-iconButton" aria-label=copy_value(&locale.get(), "sidebarFiles:search.placeholder") aria-expanded=search_bar_open.to_string() data-files-search-toggle on:click=move |_| update_rightbar_tab(state, &active_rightbar_tab_id(state), |tab| {
                 if let Some(files) = &mut tab.files { files.search_bar_open = !files.search_bar_open; }
               })>{search_icon(15)}</button>
@@ -10027,8 +10215,7 @@ fn RightbarFiles(state: ShellState, tab_id: String) -> impl IntoView {
                           <button type="button" class="rs-fileAction" data-entry-kind=row.entry.kind.clone() aria-expanded=directory.then(|| row.expanded.to_string()) on:click=move |_| {
                             if directory { toggle_sidebar_directory(state, active_rightbar_tab_id(state), row_path.clone()); }
                           }>
-                            <span class="rs-fileChevron">{if directory { chevron_icon(12).into_any() } else { view!{<span></span>}.into_any() }}</span>
-                            <span class="rs-fileIcon">{if directory { folder_icon(16).into_any() } else { file_icon(16).into_any() }}</span>
+                            <span class="rs-fileIcon">{if directory { if row.expanded { folder_open_icon(16).into_any() } else { folder_icon(16).into_any() } } else { sidebar_file_type_icon(&row.entry.name, 16).into_any() }}</span>
                             <span class="rs-fileName">{row.entry.name.clone()}</span>
                           </button>
                         </div>
@@ -10180,6 +10367,12 @@ fn browser_history(state: ShellState, tab_id: String, delta: isize) {
         }
         browser.history_index = next;
         let url = browser.history[next].clone();
+        if let Some(host) = url::Url::parse(&url)
+            .ok()
+            .and_then(|parsed| parsed.host_str().map(str::to_owned))
+        {
+            tab.title = host;
+        }
         browser.committed_url = Some(url.clone());
         browser.address = url;
         browser.status = "loading".to_owned();
@@ -10325,8 +10518,8 @@ fn RightSidebar(state: ShellState) -> impl IntoView {
                 {move || state.rightbar_tabs.get().into_iter().map(|tab| view! { <RightSidebarTabButton state=state tab=tab/> }).collect_view()}
               </div>
               <div class="rs-stripFill"></div>
-              <button type="button" class="rs-iconButton" aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.addTab") on:click=move |_| add_or_focus_guide(state)>{external_icon(14)}</button>
-              <button type="button" class="rs-iconButton" aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.splitPane") disabled=move || state.rightbar_split.get() on:click=move |_| state.rightbar_split.set(true)>{external_icon(14)}</button>
+              <button type="button" class="rs-iconButton rs-addTab" aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.addTab") on:click=move |_| add_or_focus_guide(state)>{plus_icon(14)}</button>
+              <button type="button" class="rs-iconButton" aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.splitPane") aria-keyshortcuts="Meta+Backslash" disabled=move || state.rightbar_split.get() on:click=move |_| state.rightbar_split.set(true)>{split_icon(15)}</button>
               <div class="rs-stripChrome">
                 <button type="button" class="rs-iconButton" aria-label=move || copy_value(&locale.get(), if state.rightbar_fullscreen.get() { "sidebarRight:chrome.exitFullscreen" } else { "sidebarRight:chrome.toFullscreen" }) on:click=move |_| {
                   if state.layout.with_untracked(|layout| layout.viewport() < 768.0) {
