@@ -882,6 +882,35 @@ impl JsBridge for NodeJsBridge {
         })
     }
 
+    async fn unavailable_agent_tools(
+        &self,
+        agent_id: &str,
+        routing_key: Option<u64>,
+        model_selection: Value,
+    ) -> Result<Vec<String>, JsBridgeError> {
+        let response = self
+            .call_worker(
+                "resolveAgentTools",
+                json!({
+                    "agentId": agent_id,
+                    "routingKey": routing_key,
+                    "modelSelection": model_selection,
+                }),
+            )
+            .await?;
+        if !response.ok {
+            return Err(JsBridgeError::RuntimeTransport {
+                message: response.error.map_or_else(
+                    || "agent tool readiness check failed".to_owned(),
+                    |error| error.message,
+                ),
+            });
+        }
+        serde_json::from_value(response.result).map_err(|error| JsBridgeError::RuntimeTransport {
+            message: format!("malformed agent tool readiness response: {error}"),
+        })
+    }
+
     async fn invoke_agent_pre_step(
         &self,
         invocation: crate::js_bridge::JsPreStepInvocation,
@@ -2485,6 +2514,7 @@ function resolveServiceCall(frame) {
 // ---------------------------------------------------------------------------
 
 const agentMirror = new Map();
+const agentCreation = new WeakMap();
 const agentFactsById = new Map();
 const subagentMirror = {
   links: new Map(),
@@ -2569,6 +2599,7 @@ function mirrorAgent(id) {
     id,
     options: {},
     session: {
+      id,
       header: {
         parentSession: facts.parentSessionId,
         delegationDepth: facts.delegationDepth,
@@ -2624,6 +2655,9 @@ function mirrorAgent(id) {
       return () => listeners.get(event)?.delete(listener);
     },
     tools: {
+      get(name) {
+        return serviceRegistry.tools?.get(name, agent);
+      },
       restrict(filter) {
         const ask = hostServiceCall('agents/restrictTools', { agentId: id, filter }).catch(() => undefined);
         let revoked = false;
@@ -2639,6 +2673,40 @@ function mirrorAgent(id) {
         };
       },
     },
+    inject(names, apply) {
+      this.fiber.assertActive();
+      const effects = [];
+      const scope = Object.fromEntries(names.map((name) => {
+        if (name === 'systemPrompt' && serviceRegistry.systemPrompt !== undefined) {
+          const registry = serviceRegistry.systemPrompt;
+          return [name, {
+            getSectionOrder: registry.getSectionOrder,
+            section(spec) {
+              const dispose = registry.sectionForAgent(agent, spec);
+              effects.push(dispose);
+              return dispose;
+            },
+          }];
+        }
+        if (name === 'tools' && serviceRegistry.tools !== undefined) return [name, this.tools];
+        throw new Error(`agent scope cannot inject "${name}"`);
+      }));
+      const release = () => {
+        disposers.delete(release);
+        for (const effect of effects.splice(0).reverse()) effect();
+      };
+      disposers.add(release);
+      try {
+        const ready = Promise.resolve(apply(scope)).catch((error) => {
+          release();
+          throw error;
+        });
+        return Object.assign(ready, { async dispose() { release(); } });
+      } catch (error) {
+        release();
+        throw error;
+      }
+    },
     __dispose() {
       this.fiber.uid = null;
       for (const dispose of [...disposers]) {
@@ -2652,10 +2720,39 @@ function mirrorAgent(id) {
   return agent;
 }
 
+function agentEventReceiver(agent) {
+  return {
+    [CORDIS_FILTER_SYMBOL](ctx) {
+      const scope = presetScopeOf(ctx);
+      return scope === undefined || scope.key === agent.routingKey;
+    },
+  };
+}
+
+function announceAgent(agent) {
+  let ready = agentCreation.get(agent);
+  if (ready === undefined) {
+    ready = Promise.resolve().then(() =>
+      workerEvents.parallel(agentEventReceiver(agent), 'agent/created', { agent }));
+    agentCreation.set(agent, ready);
+    void ready.catch((error) => console.error('profile agent/created', error));
+  }
+  return ready;
+}
+
+function disposeMirroredAgent(agent) {
+  agent.ctx.__dispose();
+  if (agentCreation.has(agent)) {
+    void workerEvents.parallel(agentEventReceiver(agent), 'agent/disposed', { agent })
+      .catch((error) => console.error('profile agent/disposed', error));
+  }
+}
+
 function applyAgentFacts(facts) {
   const previous = agentFactsById.get(facts.id);
-  if (previous?.scopeKey !== facts.scopeKey) {
-    agentMirror.get(facts.id)?.ctx.__dispose();
+  if (previous !== undefined && previous.scopeKey !== facts.scopeKey) {
+    const agent = agentMirror.get(facts.id);
+    if (agent !== undefined) disposeMirroredAgent(agent);
     agentMirror.delete(facts.id);
   }
   agentFactsById.set(facts.id, facts);
@@ -2675,11 +2772,11 @@ function applyAgentSnapshot(roster) {
     if (!facts || typeof facts.id !== 'string') continue;
     seen.add(facts.id);
     applyAgentFacts(facts);
-    mirrorAgent(facts.id);
+    void announceAgent(mirrorAgent(facts.id));
   }
   for (const [id, agent] of [...agentMirror]) {
     if (seen.has(id)) continue;
-    agent.ctx.__dispose();
+    disposeMirroredAgent(agent);
     agentMirror.delete(id);
     agentFactsById.delete(id);
   }
@@ -2954,10 +3051,20 @@ function makeToolsProjection() {
   const global = new Map();
   const scoped = new Map();
   const executors = new Map();
+  const readyTools = new WeakMap();
+  const currentChecks = new WeakMap();
   const scopeOf = (scope) => scope?.routingKey ?? scope ?? activationContext.getStore()?.commandScope;
-  const definitions = (scope) => {
+  const registered = (scope) => {
     const layer = scoped.get(scopeOf(scope));
     return new Map([...global, ...(layer ?? [])]);
+  };
+  const definitions = (scope) => {
+    const entries = registered(scope);
+    const readiness = readyTools.get(scope);
+    for (const [name, record] of entries) {
+      if (record.when !== undefined && readiness?.get(record) !== true) entries.delete(name);
+    }
+    return entries;
   };
   const selectExecutor = (scope) => {
     const key = scopeOf(scope);
@@ -2967,6 +3074,23 @@ function makeToolsProjection() {
   };
   return {
     __bridgeProjection: 'tools',
+    async resolveRoute(agent, modelSelection) {
+      const readiness = new Map();
+      currentChecks.set(agent, readiness);
+      const conditional = [...registered(agent)].filter(([, record]) => record.when !== undefined);
+      const decisions = await Promise.all(conditional.map(async ([name, record]) => {
+        let available = false;
+        try {
+          available = await record.when({ agent, modelSelection }) === true;
+        } catch (error) {
+          console.error(`cannot resolve availability of ${name} on ${modelSelection.provider}`, error);
+        }
+        readiness.set(record, available);
+        return available ? undefined : name;
+      }));
+      if (currentChecks.get(agent) === readiness) readyTools.set(agent, readiness);
+      return decisions.filter((name) => name !== undefined);
+    },
     register(definition, options) {
       if (!definition || typeof definition !== 'object') {
         throw new TypeError('tools.register expects a tool definition object');
@@ -2982,7 +3106,7 @@ function makeToolsProjection() {
       }
       const callbackId = `tool-cb-${nextCallbackId++}`;
       toolCallbacks.set(callbackId, definition);
-      registrations.set(definition.name, { definition, callbackId });
+      registrations.set(definition.name, { definition, callbackId, when: options?.when });
       if (key !== undefined) scoped.set(key, registrations);
       const dispose = () => {
         if (registrations.get(definition.name)?.callbackId !== callbackId) return;
@@ -3555,6 +3679,7 @@ function makeSystemPromptProjection() {
   const visibleNamed = (layers, scope) => new Map([
     ...(layers.get(undefined) ?? []),
     ...(layers.get(scopeOf(scope)) ?? []),
+    ...(typeof scope === 'object' && scope !== null ? layers.get(scope) ?? [] : []),
   ]);
   const variables = new Map();
   const suppressed = new Set();
@@ -3564,7 +3689,7 @@ function makeSystemPromptProjection() {
     version += 1;
     for (const listener of [...listeners]) listener(version);
   };
-  const registerNamed = (layers, kind, item) => {
+  const registerNamed = (layers, kind, item, agent) => {
     if (!item || typeof item !== 'object') {
       throw new TypeError(`systemPrompt.${kind} expects an object`);
     }
@@ -3574,8 +3699,8 @@ function makeSystemPromptProjection() {
     if (!Number.isFinite(item.order)) {
       throw new TypeError(`prompt ${kind} "${item.name}" order must be a finite number`);
     }
-    const activation = activationContext.getStore();
-    const key = activation?.commandScope;
+    const activation = agent === undefined ? activationContext.getStore() : undefined;
+    const key = agent ?? activation?.commandScope;
     let map = layers.get(key);
     if (!map) {
       map = new Map();
@@ -3618,6 +3743,9 @@ function makeSystemPromptProjection() {
   });
   const registry = {
     __bridgeProjection: 'systemPrompt',
+    sectionForAgent(agent, spec) {
+      return registerNamed(sections, 'section', spec, agent);
+    },
     section(spec) {
       const dispose = registerNamed(sections, 'section', spec);
       const callbackId = `prompt-cb-${nextCallbackId++}`;
@@ -7012,6 +7140,7 @@ async function handleInvokePreStep(params) {
   const session = applySessionEventsToMirror(params.agentId, params);
   const agent = mirrorAgent(params.agentId);
   agent.routingKey = params.routingKey ?? undefined;
+  await announceAgent(agent);
   const controller = new AbortController();
   const invocationId = params.invocationId;
   let appends = Promise.resolve();
@@ -7066,14 +7195,8 @@ async function handleInvokePreStep(params) {
       messages: fallbackMessages,
       startsRequestSeries: false,
     });
-    const receiver = {
-      [CORDIS_FILTER_SYMBOL](ctx) {
-        const scope = presetScopeOf(ctx);
-        return scope === undefined || scope.key === agent.routingKey;
-      },
-    };
     const decision = await invocationContext.run(invocation, () =>
-      workerEvents.waterfall(receiver, 'agent/pre-step', payload, fallback));
+      workerEvents.waterfall(agentEventReceiver(agent), 'agent/pre-step', payload, fallback));
     if (session?.seq !== undefined) {
       // Ensure worker session projections observed the complete suffix before
       // any listener state is serialized back through the decision path.
@@ -7150,6 +7273,10 @@ rl.on('line', async (line) => {
       result = await handleActivate(params);
     } else if (method === 'dispose') {
       result = await handleDispose(params);
+    } else if (method === 'resolveAgentTools') {
+      const agent = mirrorAgent(params.agentId);
+      agent.routingKey = params.routingKey ?? undefined;
+      result = await serviceRegistry.tools?.resolveRoute(agent, params.modelSelection) ?? [];
     } else if (method === 'invokePreStep') {
       result = await handleInvokePreStep(params);
     } else if (method === 'setWebAppUrl') {
@@ -7624,7 +7751,46 @@ try {
     if (error.code !== 'INACTIVE_EFFECT') throw error;
   }
   if (commandCallbacks.has(callbackId) || presetScopes.has(1)) throw new Error('disposed preset leaked');
+  serviceRegistry.tools = makeToolsProjection();
+  serviceRegistry.systemPrompt = makeSystemPromptProjection();
+  let disposedAgent;
+  const stopCreated = registerEventListener('agent/created', ({ agent }) =>
+    agent.ctx.inject(['systemPrompt', 'tools'], ({ systemPrompt, tools }) => {
+      systemPrompt.section({
+        name: 'context:file-reference', order: 900,
+        text: () => tools.get('read') ? 'reference prompt' : '',
+        retirement: 'reference prompt retired',
+      });
+    }));
+  const stopDisposed = registerEventListener('agent/disposed', ({ agent }) => { disposedAgent = agent; });
   applyAgentSnapshot([{ id: 'agent-fiber-test' }]);
+  const announced = mirrorAgent('agent-fiber-test');
+  await announceAgent(announced);
+  const sectionsFor = async (scope) => (await serviceRegistry.systemPrompt.assemble({ scope })).sections;
+  if ((await sectionsFor(announced))[0]?.text !== '' || (await sectionsFor(2)).length !== 0) {
+    throw new Error('file-reference prompts must be local and require read');
+  }
+  const removeRead = serviceRegistry.tools.register({ name: 'read' });
+  const section = (await sectionsFor(announced))[0];
+  if (section?.text !== 'reference prompt' || section?.retire !== undefined) {
+    throw new Error('file-reference prompt did not follow read availability');
+  }
+  removeRead();
+  const removeSearch = serviceRegistry.tools.register({ name: 'web_search' }, {
+    when: async ({ modelSelection }) => modelSelection.provider === 'ready-route',
+  });
+  const tools = serviceRegistry.tools;
+  const other = mirrorAgent('other-readiness-test');
+  if (!sameJson(await tools.resolveRoute(announced, { provider: 'unready-route' }), ['web_search'])
+      || tools.has('web_search', announced)
+      || (await tools.resolveRoute(other, { provider: 'ready-route' })).length !== 0
+      || !tools.has('web_search', other)
+      || tools.has('web_search', announced)
+      || (await tools.resolveRoute(announced, { provider: 'ready-route' })).length !== 0
+      || !tools.has('web_search', announced)) {
+    throw new Error('conditional tools must follow each agent’s selected route');
+  }
+  removeSearch();
   const agentFiber = mirrorAgent('agent-fiber-test').ctx.fiber;
   agentFiber.assertActive();
   const session = applySessionEventsToMirror('agent-fiber-test', { sessionCwd: '/session/workspace' });
@@ -7654,6 +7820,11 @@ try {
   }
   applySubagentSnapshot({});
   applyAgentSnapshot([]);
+  if ((await sectionsFor(announced)).length !== 0 || disposedAgent === undefined) {
+    throw new Error('the removed agent must dispose its prompt and publish its disposal');
+  }
+  stopCreated();
+  stopDisposed();
   try {
     agentFiber.assertActive();
     throw new Error('removed agent fiber remained active');

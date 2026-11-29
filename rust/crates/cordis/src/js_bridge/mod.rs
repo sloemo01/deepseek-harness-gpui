@@ -888,6 +888,16 @@ pub trait JsBridge: Send + Sync {
     /// Dispose an active JS plugin, running its JS-side `ctx.effect` disposers LIFO.
     async fn dispose_plugin(&self, activation_id: &str) -> Result<JsDisposeReport, JsBridgeError>;
 
+    /// Resolve the tools hidden by route predicates for this agent's next step.
+    async fn unavailable_agent_tools(
+        &self,
+        _agent_id: &str,
+        _routing_key: Option<u64>,
+        _model_selection: Value,
+    ) -> Result<Vec<String>, JsBridgeError> {
+        Ok(Vec::new())
+    }
+
     /// Invoke the `agent/pre-step` waterfall listeners captured inside the
     /// bridge backend. Backends without an event bridge fail loud rather than
     /// silently dropping oracle context injections.
