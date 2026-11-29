@@ -5783,6 +5783,22 @@ pub fn compose_dispatcher_with_backend_and_llm(
             })
         })
     });
+    register_unary(
+        &mut dispatcher,
+        "session",
+        "selectModel",
+        vec!["request"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let request = decode(&args, 0, "session/selectModel request")?;
+                    backend.session_select_model(request).await
+                })
+            })
+        },
+    );
     register_unary(&mut dispatcher, "session", "prompt", vec!["request"], {
         let backend = backend.clone();
         Arc::new(move |args, invocation| {
