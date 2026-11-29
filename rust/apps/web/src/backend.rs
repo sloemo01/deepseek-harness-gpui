@@ -3575,38 +3575,30 @@ impl BrowserBackend {
         self.plugin_manager.lock().expect("poisoned").clone()
     }
 
-    /// Oracle `pluginInventory/list`: project the manager's live Loader-derived
-    /// rows on every call. No inventory cache is retained by this backend.
+    fn inventory_picker(&self) -> crate::plugin_inventory::DirectoryPickerInventoryKind {
+        match &self.directory_picker {
+            ComposedDirectoryPicker::Native(_) => {
+                crate::plugin_inventory::DirectoryPickerInventoryKind::Native
+            }
+            ComposedDirectoryPicker::Browse(_) => {
+                crate::plugin_inventory::DirectoryPickerInventoryKind::Browse
+            }
+        }
+    }
+
+    fn inventory_profile_dir(&self) -> std::path::PathBuf {
+        self.state_root.join("profile")
+    }
+
+    /// Oracle `pluginInventory/list`: project the same composed catalog the
+    /// manager read surface uses. Composition data is embedded, while profile
+    /// patch enablement is reread at this request boundary.
     async fn plugin_inventory_list(&self) -> Result<Value, RemoteFailure> {
-        let manager = self.plugin_manager().ok_or_else(|| {
-            failure(
-                "plugin-inventory/unavailable",
-                "plugin inventory is unavailable",
-            )
-        })?;
-        let entries = manager
-            .inventory_entries()
-            .into_iter()
-            .map(
-                |row| dsh_host_plugin_inventory::units::u008c::PluginInventoryEntry {
-                    entry_id: dsh_host_plugin_inventory::units::u008c::plugin_entry_id(
-                        row.entry_id,
-                    ),
-                    module_name: row.module_name,
-                    meta: row.meta,
-                    enabled: row.enabled,
-                    fiber_phase: inventory_fiber_phase(row.fiber_phase),
-                    diagnostic: row.diagnostic,
-                },
-            )
-            .collect();
-        encode(
-            dsh_host_plugin_inventory::units::u008c::PluginInventorySnapshot {
-                management_available: Some(true),
-                entries,
-                agent_presets: None,
-            },
+        crate::plugin_inventory::inventory_snapshot(
+            &self.inventory_profile_dir(),
+            self.inventory_picker(),
         )
+        .map_err(internal)
     }
 
     /// Forward committed settings and credential revisions through the Host's
@@ -6294,6 +6286,25 @@ fn finish_dispatcher(
                             )
                         })?;
                         let args = named_arguments(parameters, args);
+                        if let Some(management) = &backend.plugin_management {
+                            return match method {
+                                "listPlugins" => crate::plugin_inventory::list_plugins(
+                                    &backend.inventory_profile_dir(),
+                                    backend.inventory_picker(),
+                                )
+                                .map_err(internal),
+                                "listBundles" => crate::plugin_inventory::list_bundles(
+                                    &backend.inventory_profile_dir(),
+                                    backend.inventory_picker(),
+                                )
+                                .map_err(internal),
+                                _ => {
+                                    management
+                                        .invoke(backend.inventory_picker(), method, args)
+                                        .await
+                                }
+                            };
+                        }
                         PluginManagerRemoteNamespace::new(manager)
                             .invoke(method, args)
                             .await
@@ -6316,17 +6327,9 @@ fn finish_dispatcher(
                 if backend.plugin_manager().is_some() {
                     return backend.plugin_inventory_list().await;
                 }
-                let picker = match &backend.directory_picker {
-                    ComposedDirectoryPicker::Native(_) => {
-                        crate::plugin_inventory::DirectoryPickerInventoryKind::Native
-                    }
-                    ComposedDirectoryPicker::Browse(_) => {
-                        crate::plugin_inventory::DirectoryPickerInventoryKind::Browse
-                    }
-                };
                 crate::plugin_inventory::inventory_snapshot(
-                    &backend.state_root.join("profile"),
-                    picker,
+                    &backend.inventory_profile_dir(),
+                    backend.inventory_picker(),
                 )
                 .map_err(internal)
             })
@@ -11223,7 +11226,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn plugin_inventory_and_manager_endpoints_return_live_manager_inventory() {
+    async fn plugin_inventory_and_manager_endpoints_return_composed_catalog() {
         let root = labeled_root("plugin-inventory");
         let state = root.join("state");
         let profile = root.join("profile");
@@ -11271,24 +11274,40 @@ mod tests {
             .await
             .expect("pluginInventory/list dispatches");
         assert_eq!(inventory["managementAvailable"], json!(true));
-        assert_eq!(inventory["entries"].as_array().unwrap().len(), 1);
-        assert_eq!(inventory["entries"][0]["entryId"], json!("fixture-entry"));
+        assert_eq!(inventory["entries"].as_array().unwrap().len(), 220);
+        assert_eq!(inventory["entries"][0]["entryId"], json!("include"));
         assert_eq!(
             inventory["entries"][0]["moduleName"],
-            json!("@fixture/inventory-plugin")
+            json!("cordis:include")
         );
-        assert_eq!(inventory["entries"][0]["fiberPhase"], json!("active"));
-        assert!(inventory["entries"][0].get("patchId").is_none());
+        assert!(
+            inventory["entries"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|row| row["moduleName"] == json!("@deepseek-ai/dsh-plugin-market"))
+        );
+        assert!(inventory["entries"].as_array().unwrap().iter().any(|row| {
+            row["moduleName"]
+                .as_str()
+                .is_some_and(|name| name.contains("directory-picker"))
+        }));
+        assert_eq!(
+            inventory["agentPresets"].as_array().unwrap().len(),
+            4,
+            "composed preset inventory"
+        );
 
         let plugins = invoke(&dispatcher, "pluginManager", "listPlugins", json!({}))
             .await
             .expect("pluginManager/listPlugins dispatches");
-        assert_eq!(plugins[0]["entryId"], json!("fixture-entry"));
+        assert_eq!(plugins.as_array().unwrap().len(), 220);
+        assert_eq!(plugins[0]["entryId"], json!("include"));
         assert_eq!(plugins[0]["fiberPhase"], json!("active"));
         let bundles = invoke(&dispatcher, "pluginManager", "listBundles", json!({}))
             .await
             .expect("pluginManager/listBundles dispatches");
-        assert_eq!(bundles, json!([]));
+        assert_eq!(bundles.as_array().unwrap().len(), 25);
         let missing = invoke(&dispatcher, "pluginManager", "setBundleEnabled", json!({}))
             .await
             .expect_err("missing arguments fail through the oracle namespace");
