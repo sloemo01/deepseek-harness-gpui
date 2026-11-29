@@ -5,7 +5,7 @@ use std::rc::Rc;
 use dsh_ui_prelude::ActiveTheme;
 use dsh_ui_prelude::gpui::{App, SharedString, Window, div, prelude::*, px};
 
-use super::guide_icons::glyph_frame;
+use super::guide_icons::{compass_glyph, guide_entry_glyph, guide_more_glyph};
 use crate::units::u161b::registry::SidebarRightGuideBox;
 
 /// Entry count past which descriptions disappear.
@@ -41,7 +41,7 @@ pub fn guide_body_element_with_open(
                 .h(px(56.0))
                 .mb(px(16.0))
                 .text_color(p.alias_label_tertiary)
-                .child(glyph_frame(56.0)),
+                .child(compass_glyph(56.0)),
         );
 
     for entry in entries {
@@ -112,11 +112,14 @@ pub fn guide_body_element_with_open(
                         } else {
                             p.alias_label_tertiary
                         })
-                        .child(glyph_frame(if description_present(&entry, described) {
-                            26.0
-                        } else {
-                            22.0
-                        })),
+                        .child(guide_entry_glyph(
+                            entry.icon.as_deref(),
+                            if description_present(&entry, described) {
+                                26.0
+                            } else {
+                                22.0
+                            },
+                        )),
                 )
                 .child(text),
         );
@@ -144,7 +147,7 @@ pub fn guide_body_element_with_open(
                         .h(px(26.0))
                         .items_center()
                         .justify_center()
-                        .child(glyph_frame(22.0)),
+                        .child(guide_more_glyph()),
                 )
                 .child(div().text_size(px(14.0)).child(more_label)),
         );

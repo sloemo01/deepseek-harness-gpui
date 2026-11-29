@@ -305,7 +305,14 @@ impl SidebarRightView {
                             cx.notify();
                         }),
                     )
-                    .child(icon("fullscreen-outline").size(15.0)),
+                    .child(
+                        icon(if fullscreen_now {
+                            "sidebar-right-exit-fullscreen"
+                        } else {
+                            "sidebar-right-fullscreen"
+                        })
+                        .size(15.0),
+                    ),
             );
             let session_collapse = self.session_id.clone();
             strip = strip.child(
