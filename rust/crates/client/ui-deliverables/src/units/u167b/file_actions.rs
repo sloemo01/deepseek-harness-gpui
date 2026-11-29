@@ -11,7 +11,7 @@
 use crate::units::u167a::wire::PresentedAction;
 
 pub use crate::units::u167a::host::PresentedOpenOutcome;
-pub use crate::units::u167a::review::FileActionOwner;
+pub use crate::units::u167a::review::{FileActionOwner, OnFileAction};
 
 /// The slot names exactly as declared in the oracle's `SlotMap` augmentation.
 pub const FILE_ACTIONS_SLOT: &str = "deliverables.file.actions";
@@ -46,11 +46,17 @@ impl FileActionRequest {
 /// oracle passes to `renderSlot`: the authenticated document-relative action
 /// route carrying Session event coordinates, native availability, the
 /// in-flight derivation, and the action callback's inputs.
-pub fn file_action_owner(action_url: String, available: bool, pending: bool) -> FileActionOwner {
+pub fn file_action_owner(
+    action_url: String,
+    available: bool,
+    pending: bool,
+    on_action: OnFileAction,
+) -> FileActionOwner {
     FileActionOwner {
         action_url,
         available,
         pending,
+        on_action,
     }
 }
 
@@ -64,6 +70,7 @@ mod tests {
             "api/present.open?sessionId=s&seq=1&index=0".into(),
             true,
             false,
+            std::rc::Rc::new(|_, _| Box::pin(async { PresentedOpenOutcome::Skipped })),
         );
         assert_eq!(
             owner.action_url,
@@ -71,6 +78,11 @@ mod tests {
         );
         assert!(owner.available);
         assert!(!owner.pending);
+        let settlement = dsh_prelude::futures::executor::block_on((owner.on_action)(
+            PresentedAction::Open,
+            None,
+        ));
+        assert_eq!(settlement, PresentedOpenOutcome::Skipped);
     }
 
     #[test]
