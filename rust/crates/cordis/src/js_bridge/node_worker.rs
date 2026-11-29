@@ -12,9 +12,9 @@
 
 use crate::js_bridge::{
     EvalScope, EvalValue, JsActivation, JsApprovalHandler, JsApprovalRequest, JsBridge,
-    JsBridgeError, JsDisposeReport, JsLogLevel, JsLogRecord, JsPluginMetadata, JsPluginSpec,
-    JsToolExecFacts, JsToolInvocationHost, JsToolInvokeOutcome, JsWebIndexTapCapture,
-    JsWebRouteRequest, JsWebRouteResponse,
+    JsBridgeError, JsDisposeReport, JsLlmTopologyHandler, JsLogLevel, JsLogRecord,
+    JsPluginMetadata, JsPluginSpec, JsToolExecFacts, JsToolInvocationHost, JsToolInvokeOutcome,
+    JsWebIndexTapCapture, JsWebRouteRequest, JsWebRouteResponse,
 };
 use dsh_prelude::{
     async_trait,
@@ -95,6 +95,7 @@ pub struct NodeJsBridge {
     next_id: AtomicU64,
     invocation_hosts: Arc<Mutex<HashMap<String, Arc<dyn JsToolInvocationHost>>>>,
     approval_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsApprovalHandler>>>>,
+    llm_topology_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsLlmTopologyHandler>>>>,
 }
 
 impl Default for NodeJsBridge {
@@ -111,6 +112,7 @@ impl NodeJsBridge {
             next_id: AtomicU64::new(1),
             invocation_hosts: Arc::new(Mutex::new(HashMap::new())),
             approval_handler: Arc::new(std::sync::Mutex::new(None)),
+            llm_topology_handler: Arc::new(std::sync::Mutex::new(None)),
         }
     }
 
@@ -167,6 +169,7 @@ impl NodeJsBridge {
         let reader_stdin = stdin.clone();
         let reader_hosts = self.invocation_hosts.clone();
         let approval_handler = self.approval_handler.clone();
+        let llm_topology_handler = self.llm_topology_handler.clone();
         let reader = tokio::spawn(async move {
             // Frames are newline-delimited JSON. The worker bounds its own
             // serialized output, but the host must never buffer an unbounded
@@ -247,9 +250,13 @@ impl NodeJsBridge {
                         .lock()
                         .expect("js approval handler poisoned")
                         .clone();
+                    let llm_handler = llm_topology_handler
+                        .lock()
+                        .expect("js llm topology handler poisoned")
+                        .clone();
                     let stdin = reader_stdin.clone();
                     tokio::spawn(async move {
-                        answer_service_call(frame, handler, stdin).await;
+                        answer_service_call(frame, handler, llm_handler, stdin).await;
                     });
                     continue;
                 }
@@ -454,6 +461,10 @@ struct ActivateWireResult {
     web_route_captures: Vec<crate::js_bridge::JsWebRouteCapture>,
     #[serde(default)]
     web_index_tap_captures: Vec<JsWebIndexTapCapture>,
+    #[serde(default)]
+    llm_adapter_captures: Vec<crate::js_bridge::JsLlmAdapterCapture>,
+    #[serde(default)]
+    llm_directory_captures: Vec<crate::js_bridge::JsLlmDirectoryCapture>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -492,6 +503,13 @@ fn convert_logs(logs: Vec<WireLogRecord>) -> Vec<JsLogRecord> {
 impl JsBridge for NodeJsBridge {
     fn backend_name(&self) -> &'static str {
         "node-subprocess-v1"
+    }
+
+    fn set_llm_topology_handler(&self, handler: Option<Arc<dyn JsLlmTopologyHandler>>) {
+        *self
+            .llm_topology_handler
+            .lock()
+            .expect("js llm topology handler poisoned") = handler;
     }
 
     async fn eval_expression(
@@ -635,6 +653,8 @@ impl JsBridge for NodeJsBridge {
             prompt_section_captures: parsed.prompt_section_captures,
             web_route_captures: parsed.web_route_captures,
             web_index_tap_captures: parsed.web_index_tap_captures,
+            llm_adapter_captures: parsed.llm_adapter_captures,
+            llm_directory_captures: parsed.llm_directory_captures,
         })
     }
 
@@ -861,6 +881,43 @@ impl JsBridge for NodeJsBridge {
             .unwrap_or(Value::Null))
     }
 
+    async fn invoke_llm_adapter(
+        &self,
+        callback_id: &str,
+        operation: &str,
+        payload: Value,
+    ) -> Result<Value, JsBridgeError> {
+        let timeout = match operation {
+            "streamNext" => Duration::from_secs(24 * 60 * 60),
+            "streamClose" => Duration::from_secs(5),
+            _ => Duration::from_secs(300),
+        };
+        let response = self
+            .call_worker_with_timeout(
+                "invokeLlmAdapter",
+                json!({
+                    "callbackId": callback_id,
+                    "operation": operation,
+                    "payload": payload,
+                }),
+                timeout,
+            )
+            .await?;
+
+        if !response.ok {
+            let err = response.error.unwrap_or(WorkerError {
+                kind: "invokeLlmAdapter".to_owned(),
+                message: "unknown llm adapter invocation failure".to_owned(),
+                stack: None,
+                specifier: None,
+            });
+            return Err(JsBridgeError::RuntimeTransport {
+                message: format!("llm adapter {operation} failed: {}", err.message),
+            });
+        }
+        Ok(response.result)
+    }
+
     async fn shutdown(&self) -> Result<(), JsBridgeError> {
         let has_worker = self.worker.lock().await.is_some();
         if !has_worker {
@@ -933,6 +990,7 @@ async fn answer_host_invoke(
 async fn answer_service_call(
     frame: Value,
     handler: Option<Arc<dyn JsApprovalHandler>>,
+    llm_handler: Option<Arc<dyn JsLlmTopologyHandler>>,
     stdin: Arc<Mutex<ChildStdin>>,
 ) {
     let Some(call_id) = frame
@@ -975,6 +1033,40 @@ async fn answer_service_call(
                 handler.cancel(request_id);
             }
             json!({"serviceCall": call_id, "ok": true, "result": Value::Null})
+        }
+        Some("llm/replaceAdapter") => {
+            let parsed = serde_json::from_value::<crate::js_bridge::JsLlmAdapterCapture>(
+                frame.get("params").cloned().unwrap_or(Value::Null),
+            );
+            let outcome = match (llm_handler, parsed) {
+                (Some(handler), Ok(capture)) => handler.replace_adapter(&capture),
+                (_, Err(error)) => Err(format!("invalid llm adapter topology projection: {error}")),
+                (None, _) => Err("llm topology service is unavailable".to_owned()),
+            };
+            match outcome {
+                Ok(()) => json!({"serviceCall": call_id, "ok": true, "result": Value::Null}),
+                Err(message) => {
+                    json!({"serviceCall": call_id, "ok": false, "error": {"message": message}})
+                }
+            }
+        }
+        Some("llm/disposeAdapter") => {
+            let callback_id = frame
+                .get("params")
+                .and_then(|params| params.get("callbackId"))
+                .and_then(Value::as_str)
+                .map(str::to_owned);
+            let outcome = match (llm_handler, callback_id) {
+                (Some(handler), Some(callback_id)) => handler.dispose_adapter(&callback_id),
+                (_, None) => Err("invalid llm adapter disposal projection".to_owned()),
+                (None, _) => Err("llm topology service is unavailable".to_owned()),
+            };
+            match outcome {
+                Ok(()) => json!({"serviceCall": call_id, "ok": true, "result": Value::Null}),
+                Err(message) => {
+                    json!({"serviceCall": call_id, "ok": false, "error": {"message": message}})
+                }
+            }
         }
         _ => {
             json!({"serviceCall": call_id, "ok": false, "error": {"message": "unknown worker service call"}})
@@ -1292,7 +1384,10 @@ const toolCallbacks = new Map();
 const promptCallbacks = new Map();
 const webRouteCallbacks = new Map();
 const webIndexTapCallbacks = new Map();
+const llmAdapterCallbacks = new Map();
+const llmStreamStates = new Map();
 let nextCallbackId = 1;
+let nextLlmStreamId = 1;
 let currentActivation = null;
 const invocationContext = new AsyncLocalStorage();
 const pendingHostInvocations = new Map();
@@ -1981,6 +2076,569 @@ function applyCapturedIndexTaps(html) {
   return out;
 }
 
+function makeLlmProjection() {
+  // Worker-local port of packages/llm/llm's registry surface. Adapter objects
+  // and their closures stay in this realm exactly as oracle plugin objects do;
+  // only plain catalog facts ever leave the worker through other captures.
+  const adapters = new Map();
+  const directory = new Map();
+  const discoveries = new Map();
+  const defaultRetryableCodes = Object.freeze(['EMPTY_RESPONSE', 'RATE_LIMIT', 'SERVER', 'TIMEOUT', 'TRANSPORT']);
+  const maxTimerDelayMs = 2147483647;
+
+  const llmError = (message, code, facts = {}) => {
+    const error = new Error(message);
+    error.name = 'LlmError';
+    error.code = code;
+    error.failure = Object.freeze({ message, code, ...facts });
+    return error;
+  };
+
+  const resolveBackoff = (config, path) => {
+    if (config !== undefined) {
+      for (const key of Object.keys(config)) {
+        if (!['initialDelayMs', 'maxDelayMs', 'jitterRatio'].includes(key)) throw new Error(`${path}: unknown key "${key}"`);
+      }
+    }
+    const initialDelayMs = config?.initialDelayMs ?? 500;
+    const maxDelayMs = config?.maxDelayMs ?? 10000;
+    const jitterRatio = config?.jitterRatio ?? 0.1;
+    if (!Number.isFinite(initialDelayMs) || initialDelayMs <= 0 || initialDelayMs > maxTimerDelayMs) {
+      throw new Error(`${path}.initialDelayMs must be a positive finite number no greater than ${maxTimerDelayMs}`);
+    }
+    if (!Number.isFinite(maxDelayMs) || maxDelayMs <= 0 || maxDelayMs > maxTimerDelayMs) {
+      throw new Error(`${path}.maxDelayMs must be a positive finite number no greater than ${maxTimerDelayMs}`);
+    }
+    if (initialDelayMs > maxDelayMs) throw new Error(`${path}.initialDelayMs must be less than or equal to maxDelayMs`);
+    if (!Number.isFinite(jitterRatio) || jitterRatio < 0 || jitterRatio > 1) {
+      throw new Error(`${path}.jitterRatio must be between 0 and 1`);
+    }
+    return Object.freeze({ initialDelayMs, maxDelayMs, jitterRatio });
+  };
+
+  const resolveRetryPolicy = (config, path) => {
+    if (config === undefined) {
+      return Object.freeze({
+        mode: 'normal',
+        maxRetries: 5,
+        retryableCodes: defaultRetryableCodes,
+        ...resolveBackoff(undefined, `${path}.backoff`),
+      });
+    }
+    for (const key of Object.keys(config)) {
+      if (!['mode', 'maxRetries', 'retryableCodes', 'backoff'].includes(key)) throw new Error(`${path}: unknown key "${key}"`);
+    }
+    if (config.mode === 'normal') {
+      const maxRetries = config.maxRetries ?? 5;
+      const retryableCodes = config.retryableCodes ?? [...defaultRetryableCodes];
+      if (!Number.isSafeInteger(maxRetries) || maxRetries < 0) throw new Error(`${path}.maxRetries must be a non-negative safe integer`);
+      if (!Array.isArray(retryableCodes) || retryableCodes.length === 0) throw new Error(`${path}.retryableCodes must not be empty`);
+      if (retryableCodes.some((code) => typeof code !== 'string' || code.length === 0)) {
+        throw new Error(`${path}.retryableCodes must contain only non-empty strings`);
+      }
+      if (new Set(retryableCodes).size !== retryableCodes.length) throw new Error(`${path}.retryableCodes must not contain duplicates`);
+      return Object.freeze({
+        mode: 'normal',
+        maxRetries,
+        retryableCodes: Object.freeze([...retryableCodes]),
+        ...resolveBackoff(config.backoff, `${path}.backoff`),
+      });
+    }
+    if (config.mode === 'always') {
+      return Object.freeze({ mode: 'always', ...resolveBackoff(config.backoff, `${path}.backoff`) });
+    }
+    throw new Error(`${path}.mode must be "normal" or "always"`);
+  };
+
+  const warnAdaptersListenerFailure = (error) => {
+    writeErr('llm: an llm/adapters-updated listener failed');
+    writeErr(error);
+  };
+  const emitAdaptersUpdated = () => {
+    for (const listener of workerEvents.dispatch('emit', ['llm/adapters-updated'])) {
+      try {
+        const returned = listener();
+        if (returned != null && typeof returned.then === 'function') {
+          void Promise.resolve(returned).then(undefined, warnAdaptersListenerFailure);
+        }
+      } catch (error) {
+        warnAdaptersListenerFailure(error);
+      }
+    }
+  };
+
+  const prepareRoutes = (providers, adapter, owned) => {
+    const unique = new Set();
+    const registrations = [];
+    for (const provider of providers) {
+      if (typeof provider !== 'string' || provider.length === 0) {
+        throw llmError('adapter provider names must be non-empty', 'INVALID_ADAPTER');
+      }
+      if (unique.has(provider) || (adapters.has(provider) && !owned.has(provider))) {
+        throw llmError(`an adapter for provider "${provider}" is already registered`, 'DUPLICATE_ADAPTER');
+      }
+      const info = adapter.providerInfo(provider);
+      if (typeof info?.id !== 'string' || info.id !== provider || typeof info.name !== 'string' || info.name.length === 0) {
+        throw llmError(`adapter metadata for provider "${provider}" must preserve its id and have a non-empty name`, 'INVALID_ADAPTER');
+      }
+      unique.add(provider);
+      const retryPolicy = adapter.providerRetryPolicy?.(provider)
+        ?? resolveRetryPolicy(undefined, `llm: provider "${provider}" retryPolicy`);
+      registrations.push({ adapter, provider: { id: info.id, name: info.name }, retryPolicy });
+    }
+    return registrations;
+  };
+
+  const commitRoutes = (owned, registrations) => {
+    for (const provider of owned) adapters.delete(provider);
+    owned.clear();
+    for (const registration of registrations) {
+      adapters.set(registration.provider.id, registration);
+      owned.add(registration.provider.id);
+    }
+    emitAdaptersUpdated();
+  };
+
+  const registration = (provider) => {
+    const hit = adapters.get(provider);
+    if (!hit) throw llmError(`no adapter registered for provider "${provider}"`, 'NO_ADAPTER');
+    return hit;
+  };
+
+  const detachDirectoryEntry = (entry) => ({
+    ...entry,
+    settingsPath: [...entry.settingsPath],
+    ...(entry.baseURLEnv === undefined ? {} : { baseURLEnv: [...entry.baseURLEnv] }),
+    ...(entry.nativeAuth === undefined ? {} : { nativeAuth: { ...entry.nativeAuth, env: [...entry.nativeAuth.env] } }),
+  });
+
+  const detachedModalities = (modalities) => modalities === undefined ? undefined : [...modalities];
+  const validateInputModalityList = (value) => Array.isArray(value) && value.every((item) => typeof item === 'string' && item.length > 0);
+
+  const normalizeModelInfo = (route, model, resolved) => {
+    const provider = route.provider.id;
+    if (
+      typeof resolved?.provider !== 'string' || resolved.provider !== provider
+      || typeof resolved.id !== 'string' || resolved.id !== model
+      || typeof resolved.name !== 'string' || resolved.name.length === 0
+      || (resolved.description !== undefined && typeof resolved.description !== 'string')
+    ) {
+      throw llmError(`adapter returned invalid exact model metadata for provider "${provider}" model "${model}"`, 'INVALID_MODEL_INFO');
+    }
+    const context = resolved.context;
+    if (context !== undefined && (!Number.isInteger(context.contextWindow) || context.contextWindow <= 0)) {
+      throw llmError(`adapter returned invalid context metadata for provider "${provider}" model "${model}"`, 'INVALID_MODEL_CONTEXT');
+    }
+    if (resolved.inputModalities !== undefined && !validateInputModalityList(resolved.inputModalities)) {
+      throw llmError(`adapter returned invalid exact model metadata for provider "${provider}" model "${model}"`, 'INVALID_MODEL_INFO');
+    }
+    if (resolved.systemPromptUpdate !== undefined && resolved.systemPromptUpdate !== 'in-history') {
+      throw llmError(`adapter returned invalid system prompt update mode for provider "${provider}" model "${model}"`, 'INVALID_MODEL_INFO');
+    }
+    if (resolved.toolUpdate !== undefined && resolved.toolUpdate !== 'in-history' && resolved.toolUpdate !== 'addition-only') {
+      throw llmError(`adapter returned invalid tool update mode for provider "${provider}" model "${model}"`, 'INVALID_MODEL_INFO');
+    }
+    const defaultMaxTokens = resolved.defaultMaxTokens;
+    if (defaultMaxTokens !== undefined && (!Number.isSafeInteger(defaultMaxTokens) || defaultMaxTokens <= 0)) {
+      throw llmError(`adapter returned invalid default maxTokens for provider "${provider}" model "${model}"`, 'INVALID_MODEL_MAX_TOKENS');
+    }
+    const info = {
+      provider,
+      id: model,
+      name: resolved.name,
+      ...(resolved.description === undefined ? {} : { description: resolved.description }),
+      ...(resolved.inputModalities === undefined ? {} : { inputModalities: detachedModalities(resolved.inputModalities) }),
+      ...(context === undefined ? {} : { context: { contextWindow: context.contextWindow } }),
+      ...(defaultMaxTokens === undefined ? {} : { defaultMaxTokens }),
+      ...(resolved.systemPromptUpdate === undefined ? {} : { systemPromptUpdate: resolved.systemPromptUpdate }),
+      ...(resolved.toolUpdate === undefined ? {} : { toolUpdate: resolved.toolUpdate }),
+    };
+    const reasoning = resolved.reasoning;
+    if (reasoning === undefined) return info;
+    if (!Array.isArray(reasoning.efforts) || reasoning.efforts.length === 0) {
+      throw llmError(`adapter returned invalid reasoning metadata for provider "${provider}" model "${model}"`, 'INVALID_MODEL_REASONING');
+    }
+    const seen = new Set();
+    const efforts = reasoning.efforts.map((effort) => {
+      if (
+        typeof effort?.id !== 'string' || effort.id.length === 0
+        || typeof effort.name !== 'string' || effort.name.length === 0
+        || (effort.description !== undefined && typeof effort.description !== 'string')
+        || seen.has(effort.id)
+      ) {
+        throw llmError(`adapter returned invalid or duplicate reasoning effort metadata for provider "${provider}" model "${model}"`, 'INVALID_MODEL_REASONING');
+      }
+      seen.add(effort.id);
+      return { id: effort.id, name: effort.name, ...(effort.description === undefined ? {} : { description: effort.description }) };
+    });
+    if (reasoning.defaultEffort !== undefined && !seen.has(reasoning.defaultEffort)) {
+      throw llmError(`adapter returned an unknown default reasoning effort for provider "${provider}" model "${model}"`, 'INVALID_MODEL_REASONING');
+    }
+    return { ...info, reasoning: { efforts, ...(reasoning.defaultEffort === undefined ? {} : { defaultEffort: reasoning.defaultEffort }) } };
+  };
+
+  const resolveModelInfoFor = async (route, model, signal) => {
+    const resolved = await route.adapter.resolveModel(route.provider.id, model, signal);
+    return normalizeModelInfo(route, model, resolved);
+  };
+
+  const resolveCallWithInfo = (config, info) => {
+    const defaulted = config.maxTokens === undefined && info.defaultMaxTokens !== undefined
+      ? { ...config, maxTokens: info.defaultMaxTokens }
+      : config;
+    const reasoning = info.reasoning;
+    const requested = defaulted.reasoningEffort;
+    let resolvedConfig = defaulted;
+    if (reasoning === undefined) {
+      if (requested !== undefined) {
+        throw llmError(`provider "${config.provider}" model "${config.model}" does not support reasoning effort "${requested}"`, 'UNSUPPORTED_REASONING_EFFORT');
+      }
+    } else {
+      const effective = requested ?? reasoning.defaultEffort;
+      if (effective !== undefined) {
+        if (!reasoning.efforts.some((effort) => effort.id === effective)) {
+          throw llmError(`provider "${config.provider}" model "${config.model}" does not support reasoning effort "${effective}"`, 'UNSUPPORTED_REASONING_EFFORT');
+        }
+        if (requested !== effective) resolvedConfig = { ...defaulted, reasoningEffort: effective };
+      }
+    }
+    return { config: resolvedConfig, ...(info.context === undefined ? {} : { context: info.context }), modelInfo: info };
+  };
+
+  const callConfigEquals = (options, config) => options
+    && options.provider === config.provider
+    && options.model === config.model
+    && options.reasoningEffort === config.reasoningEffort
+    && options.temperature === config.temperature
+    && options.maxTokens === config.maxTokens
+    && JSON.stringify(options.stop ?? null) === JSON.stringify(config.stop ?? null);
+
+  const normalizeFailure = (error) => {
+    if (error?.failure && typeof error.failure.message === 'string' && typeof error.failure.code === 'string') return error.failure;
+    return { message: error?.message ?? String(error), code: error?.code ?? 'UNKNOWN' };
+  };
+  const adapterFailureChunk = (error, signal) => {
+    const failure = normalizeFailure(error);
+    return {
+      type: 'finish',
+      reason: signal?.aborted || failure.code === 'ABORTED' ? { kind: 'aborted', failure } : { kind: 'error', failure },
+    };
+  };
+
+  async function* adapterStream(options, prepared) {
+    let iterator;
+    try {
+      const route = prepared?.registration ?? registration(options.provider);
+      const adapter = route.adapter;
+      let modelInfo;
+      let resolvedConfig;
+      let dispatch;
+      if (prepared === undefined) {
+        const adapterCall = await adapter.prepareCall(options.provider, options.model, options.signal);
+        modelInfo = normalizeModelInfo(route, options.model, adapterCall.model);
+        resolvedConfig = resolveCallWithInfo(options, modelInfo).config;
+        dispatch = (nextOptions) => adapterCall.stream(nextOptions);
+      } else {
+        modelInfo = prepared.modelInfo;
+        resolvedConfig = prepared.config;
+        dispatch = prepared.dispatch;
+      }
+      if (prepared !== undefined && !callConfigEquals(options, resolvedConfig)) {
+        throw llmError('prepared LLM call config changed before adapter dispatch', 'INVALID_PREPARED_CALL');
+      }
+      const resolvedOptions = callConfigEquals(options, resolvedConfig) ? options : { ...options, ...resolvedConfig };
+      const stream = dispatch(resolvedOptions);
+      iterator = stream[Symbol.asyncIterator]();
+    } catch (error) {
+      yield adapterFailureChunk(error, options.signal);
+      return;
+    }
+
+    let completed = false;
+    try {
+      for (;;) {
+        let item;
+        try {
+          const next = await iterator.next();
+          item = next.done ? { done: true } : { done: false, value: next.value };
+        } catch (error) {
+          completed = true;
+          yield adapterFailureChunk(error, options.signal);
+          return;
+        }
+        if (item.done) {
+          completed = true;
+          return;
+        }
+        yield item.value;
+      }
+    } finally {
+      if (!completed) {
+        const close = iterator.return?.bind(iterator);
+        if (close) await close();
+      }
+    }
+  }
+
+  const streamWithRegistration = (options, prepared) => workerEvents.waterfall(
+    runtime,
+    'llm/stream',
+    options,
+    () => adapterStream(options, prepared),
+  );
+
+  const notifyAdapterTopology = (service, params) => {
+    void hostServiceCall(service, params).catch(() => {});
+  };
+
+  const runtime = {
+    __bridgeProjection: 'llm',
+    registerAdapter(providers, adapter) {
+      if (!Array.isArray(providers) || providers.length === 0) {
+        throw llmError('an adapter must register at least one provider', 'INVALID_ADAPTER');
+      }
+      const owned = new Set();
+      let released = false;
+      const callbackId = `llm-cb-${nextCallbackId++}`;
+      const record = { adapter, callbackId, capture: undefined };
+      const commit = (next) => {
+        const registrations = prepareRoutes(next, adapter, owned);
+        commitRoutes(owned, registrations);
+        if (record.capture) {
+          record.capture.providers = registrations.map((entry) => entry.provider.id);
+          record.capture.providerNames = Object.fromEntries(registrations.map((entry) => [entry.provider.id, entry.provider.name]));
+          record.capture.retryPolicies = Object.fromEntries(registrations.map((entry) => [entry.provider.id, sanitizeJson(entry.retryPolicy)]));
+          notifyAdapterTopology('llm/replaceAdapter', sanitizeJson(record.capture));
+        }
+      };
+      record.capture = {
+        callbackId,
+        providers: [],
+        providerNames: {},
+        retryPolicies: {},
+      };
+      llmAdapterCallbacks.set(callbackId, record);
+      try {
+        commit(providers);
+      } catch (error) {
+        llmAdapterCallbacks.delete(callbackId);
+        throw error;
+      }
+      const dispose = () => {
+        if (released) return;
+        released = true;
+        for (const provider of owned) adapters.delete(provider);
+        owned.clear();
+        llmAdapterCallbacks.delete(callbackId);
+        for (const [streamId, state] of llmStreamStates) {
+          if (state.callbackId === callbackId) {
+            state.controller.abort();
+            void state.iterator.return?.().catch?.(() => {});
+            llmStreamStates.delete(streamId);
+          }
+        }
+        notifyAdapterTopology('llm/disposeAdapter', { callbackId });
+        emitAdaptersUpdated();
+      };
+      const activation = currentActivation;
+      if (activation) {
+        activation.llmAdapterCaptures.push(record.capture);
+        activation.disposers.push(dispose);
+      }
+      const handle = () => dispose();
+      handle.replace = (next) => {
+        if (released) throw llmError('a disposed adapter registration cannot replace its routes', 'REGISTRATION_DISPOSED');
+        commit(next);
+      };
+      return handle;
+    },
+    registration,
+    listProviders() {
+      return [...adapters.values()].map(({ provider }) => ({ ...provider }));
+    },
+    registerConfigurableProviders(entries) {
+      if (!Array.isArray(entries) || entries.length === 0) {
+        throw llmError('a configurable-provider registration must declare at least one provider', 'INVALID_DIRECTORY');
+      }
+      let held = [];
+      let disposed = false;
+      const capture = { entries: [] };
+      const commit = (candidates) => {
+        const detached = [];
+        const own = new Set(held.map((entry) => entry.provider));
+        for (const entry of candidates) {
+          if (typeof entry?.provider !== 'string' || entry.provider.length === 0
+            || typeof entry.displayName !== 'string' || entry.displayName.length === 0
+            || typeof entry.settingsNs !== 'string' || entry.settingsNs.length === 0) {
+            throw llmError('configurable providers need a non-empty provider, displayName, and settingsNs', 'INVALID_DIRECTORY');
+          }
+          if (!Array.isArray(entry.settingsPath) || entry.settingsPath.some((segment) => typeof segment !== 'string' || segment.length === 0)) {
+            throw llmError(`configurable provider "${entry.provider}" has an empty settingsPath segment`, 'INVALID_DIRECTORY');
+          }
+          if ((directory.has(entry.provider) && !own.has(entry.provider)) || detached.some((seen) => seen.provider === entry.provider)) {
+            throw llmError(`configurable provider "${entry.provider}" is already declared`, 'DUPLICATE_DIRECTORY');
+          }
+          detached.push(detachDirectoryEntry(entry));
+        }
+        for (const entry of held) directory.delete(entry.provider);
+        held = detached;
+        for (const entry of detached) directory.set(entry.provider, entry);
+        capture.entries = sanitizeJson(detached);
+        emitAdaptersUpdated();
+      };
+      commit(entries);
+      const dispose = () => {
+        if (disposed) return;
+        disposed = true;
+        for (const entry of held) directory.delete(entry.provider);
+        held = [];
+        emitAdaptersUpdated();
+      };
+      if (currentActivation) {
+        currentActivation.llmDirectoryCaptures.push(capture);
+        currentActivation.disposers.push(dispose);
+      }
+      const handle = () => dispose();
+      handle.replace = (next) => {
+        if (disposed) throw llmError('this configurable-provider registration was disposed', 'REGISTRATION_DISPOSED');
+        commit(next);
+      };
+      return handle;
+    },
+    listConfigurableProviders() {
+      return [...directory.values()].map(detachDirectoryEntry);
+    },
+    registerModelDiscovery(settingsNs, discover) {
+      if (typeof settingsNs !== 'string' || settingsNs.length === 0) {
+        throw llmError('model discovery needs a non-empty settings namespace', 'INVALID_DISCOVERY');
+      }
+      if (discoveries.has(settingsNs)) {
+        throw llmError(`model discovery for "${settingsNs}" is already registered`, 'DUPLICATE_DISCOVERY');
+      }
+      discoveries.set(settingsNs, discover);
+      const dispose = () => {
+        if (discoveries.get(settingsNs) === discover) discoveries.delete(settingsNs);
+      };
+      if (currentActivation) currentActivation.disposers.push(dispose);
+      return dispose;
+    },
+    async discoverModels(settingsNs, request, signal) {
+      const discover = discoveries.get(settingsNs);
+      if (discover === undefined) throw llmError(`no model discovery is registered for "${settingsNs}"`, 'NO_DISCOVERY');
+      if ((request?.provider ?? '').length === 0 && (request?.baseURL ?? '').length === 0) {
+        throw llmError('model discovery needs a provider route or a baseURL', 'INVALID_DISCOVERY');
+      }
+      const discovered = await discover(request, signal);
+      const seen = new Set();
+      const models = [];
+      for (const model of discovered ?? []) {
+        if (typeof model?.id !== 'string' || model.id.length === 0 || seen.has(model.id)) continue;
+        seen.add(model.id);
+        models.push({
+          id: model.id,
+          ...(model.name === undefined ? {} : { name: model.name }),
+          ...(model.contextWindow === undefined ? {} : { contextWindow: model.contextWindow }),
+          ...(model.maxTokens === undefined ? {} : { maxTokens: model.maxTokens }),
+          ...(model.inputModalities === undefined ? {} : { inputModalities: [...model.inputModalities] }),
+        });
+      }
+      return models;
+    },
+    providerRetryPolicy(provider) {
+      return registration(provider).retryPolicy;
+    },
+    imageRequestPricing(provider, model) {
+      return adapters.get(provider)?.adapter.imageRequestPricing?.(provider, model);
+    },
+    imageRequestTarget(provider, model, image) {
+      const target = registration(provider).adapter.imageRequestTarget(provider, model, image);
+      return target === undefined ? target : { ...target };
+    },
+    fileRequestText(ref) {
+      const id = typeof ref?.id === 'string' ? ref.id : typeof ref?.attachmentId === 'string' ? ref.attachmentId : 'unknown';
+      return `[attached file: ${id}]`;
+    },
+    async listModels(provider) {
+      const adapter = registration(provider).adapter;
+      const models = await adapter.listModels(provider);
+      const seen = new Set();
+      return (models ?? []).map((model) => {
+        if (
+          typeof model?.provider !== 'string' || model.provider !== provider
+          || typeof model.id !== 'string' || model.id.length === 0
+          || typeof model.name !== 'string' || model.name.length === 0
+          || (model.description !== undefined && typeof model.description !== 'string')
+          || seen.has(model.id)
+        ) {
+          throw llmError(`adapter returned invalid or duplicate model metadata for provider "${provider}"`, 'INVALID_CATALOG');
+        }
+        seen.add(model.id);
+        const badge = model.badge;
+        return {
+          provider: model.provider,
+          id: model.id,
+          name: model.name,
+          ...(model.description === undefined ? {} : { description: model.description }),
+          ...(model.inputModalities === undefined ? {} : { inputModalities: detachedModalities(model.inputModalities) }),
+          ...(badge === undefined ? {} : { badge: { text: typeof badge.text === 'string' ? badge.text : { ...badge.text }, tone: badge.tone } }),
+        };
+      });
+    },
+    async resolveModelInfo(provider, model, signal) {
+      return resolveModelInfoFor(registration(provider), model, signal);
+    },
+    async resolveCallConfig(config, signal) {
+      const route = registration(config.provider);
+      const info = await resolveModelInfoFor(route, config.model, signal);
+      return resolveCallWithInfo(config, info).config;
+    },
+    async prepareCall(config, signal, configure) {
+      signal?.throwIfAborted?.();
+      const { provider, model, ...controls } = config;
+      const route = registration(provider);
+      const adapterCall = await route.adapter.prepareCall(provider, model, signal);
+      signal?.throwIfAborted?.();
+      const modelInfo = normalizeModelInfo(route, model, adapterCall.model);
+      const proposed = configure === undefined ? config : { ...configure(structuredClone(controls), structuredClone(modelInfo)), provider, model };
+      signal?.throwIfAborted?.();
+      const resolved = resolveCallWithInfo(proposed, modelInfo);
+      const resolvedConfig = Object.freeze(structuredClone(resolved.config));
+      const context = resolved.context === undefined ? undefined : Object.freeze(structuredClone(resolved.context));
+      const adapterDefaults = Object.freeze({
+        ...(proposed.reasoningEffort === undefined && resolvedConfig.reasoningEffort !== undefined ? { reasoningEffort: true } : {}),
+        ...(proposed.maxTokens === undefined && resolvedConfig.maxTokens !== undefined ? { maxTokens: true } : {}),
+      });
+      let dispatched = false;
+      return Object.freeze({
+        config: resolvedConfig,
+        retryPolicy: route.retryPolicy,
+        adapterDefaults,
+        ...(context === undefined ? {} : { context }),
+        ...(modelInfo.inputModalities === undefined ? {} : { inputModalities: Object.freeze([...modelInfo.inputModalities]) }),
+        ...(modelInfo.systemPromptUpdate === undefined ? {} : { systemPromptUpdate: modelInfo.systemPromptUpdate }),
+        ...(modelInfo.toolUpdate === undefined ? {} : { toolUpdate: modelInfo.toolUpdate }),
+        stream: (options) => {
+          if (dispatched) throw llmError('a prepared LLM call can only be dispatched once', 'INVALID_PREPARED_CALL');
+          if (!callConfigEquals(options, resolvedConfig)) {
+            throw llmError('prepared LLM call config changed before adapter dispatch', 'INVALID_PREPARED_CALL');
+          }
+          dispatched = true;
+          return streamWithRegistration(options, {
+            registration: route,
+            config: resolvedConfig,
+            modelInfo,
+            dispatch: (nextOptions) => adapterCall.stream(nextOptions),
+          });
+        },
+      });
+    },
+    stream(options) {
+      return streamWithRegistration(options);
+    },
+  };
+  return runtime;
+}
+
 function makeWebServerProjection(scope) {
   const startup = scope?.services?.webStartup ?? {};
   const configuredPort = typeof startup.port === 'number' ? startup.port : 3080;
@@ -2344,6 +3002,10 @@ function installBridgeProjections(scope, scopeServices) {
     serviceRegistry.webServer = makeWebServerProjection(scope);
     serviceOwners.set('webServer', 'bridge-projection');
   }
+  if (names.includes('llm') && serviceRegistry.llm === undefined) {
+    serviceRegistry.llm = makeLlmProjection();
+    serviceOwners.set('llm', 'bridge-projection');
+  }
   if (names.includes('approval') && serviceRegistry.approval === undefined) {
     serviceRegistry.approval = makeApprovalProjection();
     serviceOwners.set('approval', 'bridge-projection');
@@ -2612,6 +3274,8 @@ async function handleActivate(params) {
     promptSectionCaptures: [],
     webRouteCaptures: [],
     webIndexTapCaptures: [],
+    llmAdapterCaptures: [],
+    llmDirectoryCaptures: [],
   };
   const pendingEffects = [];
 
@@ -3053,6 +3717,8 @@ async function handleActivate(params) {
     promptSectionCaptures: activation.promptSectionCaptures,
     webRouteCaptures: activation.webRouteCaptures,
     webIndexTapCaptures: activation.webIndexTapCaptures,
+    llmAdapterCaptures: activation.llmAdapterCaptures,
+    llmDirectoryCaptures: activation.llmDirectoryCaptures,
   };
 }
 
@@ -3374,6 +4040,50 @@ async function handleInvokeWebRoute(params) {
   throw new Error(`web route callback ${callbackId} has neither a resource nor a handler`);
 }
 
+async function handleInvokeLlmAdapter(params) {
+  const { callbackId, operation, payload } = params;
+  const record = llmAdapterCallbacks.get(callbackId);
+  if (!record) {
+    throw new Error(`unknown llm adapter callback ${callbackId}: the registering plugin has been disposed or never mirrored`);
+  }
+  if (operation === 'listModels') {
+    return { models: sanitizeJson(await record.adapter.listModels(payload?.provider)) };
+  }
+  if (operation === 'resolveModel') {
+    return { model: sanitizeJson(await record.adapter.resolveModel(payload?.provider, payload?.model)) };
+  }
+  if (operation === 'streamStart') {
+    const streamId = `llm-stream-${nextLlmStreamId++}`;
+    const controller = new AbortController();
+    const options = { ...(payload?.options ?? {}), signal: controller.signal };
+    const stream = record.adapter.stream(options);
+    const iterator = stream[Symbol.asyncIterator]();
+    llmStreamStates.set(streamId, { callbackId, controller, iterator });
+    return { streamId };
+  }
+  if (operation === 'streamNext') {
+    const streamId = payload?.streamId;
+    const state = llmStreamStates.get(streamId);
+    if (!state) return { done: true };
+    const next = await state.iterator.next();
+    if (next.done) {
+      llmStreamStates.delete(streamId);
+      return { done: true };
+    }
+    return { done: false, chunk: sanitizeJson(next.value) };
+  }
+  if (operation === 'streamClose') {
+    const streamId = payload?.streamId;
+    const state = llmStreamStates.get(streamId);
+    if (!state) return {};
+    llmStreamStates.delete(streamId);
+    state.controller.abort();
+    await state.iterator.return?.();
+    return {};
+  }
+  throw new Error(`unknown llm adapter operation ${operation}`);
+}
+
 async function handleAbortInvoke(params) {
   const { invocationId, reason } = params;
   const controller = activeInvocations.get(invocationId);
@@ -3436,6 +4146,8 @@ rl.on('line', async (line) => {
       result = await handleInvokeWebRoute(params);
     } else if (method === 'invokeWebIndexTap') {
       result = await handleInvokeWebIndexTap(params);
+    } else if (method === 'invokeLlmAdapter') {
+      result = await handleInvokeLlmAdapter(params);
     } else if (method === 'abortInvoke') {
       result = await handleAbortInvoke(params);
     } else if (method === 'shutdown') {

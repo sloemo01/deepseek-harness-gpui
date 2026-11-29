@@ -511,6 +511,75 @@ pub struct JsWebIndexTapCapture {
     pub callback_id: String,
 }
 
+/// One LLM adapter registration captured from a JS plugin's
+/// `ctx.llm.registerAdapter` call. The adapter object and its closures remain
+/// live inside the bridge backend under `callback_id`; provider metadata and
+/// fully resolved retry policies are plain oracle facts safe to serialize.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsLlmAdapterCapture {
+    pub callback_id: String,
+    #[serde(default)]
+    pub providers: Vec<String>,
+    #[serde(default)]
+    pub provider_names: BTreeMap<String, String>,
+    #[serde(default)]
+    pub retry_policies: BTreeMap<String, Value>,
+}
+
+/// One configurable-provider directory registration captured from a JS
+/// plugin's `ctx.llm.registerConfigurableProviders` call.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsLlmDirectoryCapture {
+    #[serde(default)]
+    pub entries: Vec<Value>,
+}
+
+/// Native mirror sink for captured JS LLM adapter registrations.
+///
+/// Implemented by the canonical LLM runtime owner; the cordis crate cannot
+/// depend on that crate because the runtime already depends on cordis for its
+/// service plugin. This object-safe seam preserves the same dependency
+/// direction as the tool and web mirrors.
+pub trait JsLlmMirror: Send + Sync {
+    /// Mirror one captured adapter registration into the native LLM runtime.
+    /// The implementation retains route ownership for the native runtime
+    /// lifetime and dispatches adapter operations back through `bridge`.
+    fn mirror_adapter(
+        &self,
+        capture: &JsLlmAdapterCapture,
+        bridge: Arc<dyn JsBridge>,
+    ) -> Result<(), String>;
+
+    /// Mirror one captured configurable-provider directory registration.
+    fn mirror_directory(
+        &self,
+        capture: &JsLlmDirectoryCapture,
+        bridge: Arc<dyn JsBridge>,
+    ) -> Result<(), String> {
+        let _ = (capture, bridge);
+        Ok(())
+    }
+}
+
+/// Native owner receiving post-activation worker topology changes. Initial
+/// activation captures are mirrored atomically by [`JsLlmMirror`]; this handler
+/// keeps live handles synchronized when oracle registration handles invoke
+/// `replace` or disposal after activation.
+pub trait JsLlmTopologyHandler: Send + Sync {
+    fn replace_adapter(&self, capture: &JsLlmAdapterCapture) -> Result<(), String>;
+    fn dispose_adapter(&self, callback_id: &str) -> Result<(), String>;
+}
+
+/// Sized service wrapper publishing one [`JsLlmMirror`] on a native
+/// [`crate::Context`] (trait objects cannot be provided directly).
+pub struct JsLlmMirrorService(pub Arc<dyn JsLlmMirror>);
+
+/// Canonical Cordis service key under which a [`JsLlmMirror`] implementation
+/// is mounted by the owning native LLM runtime composition.
+pub const JS_LLM_MIRROR_SERVICE_KEY: &str = "cordis.jsLlmMirror";
+
 /// Native mirror sink for captured JS web route registrations.
 ///
 /// Implemented by the canonical host-webserver owner (see
@@ -565,6 +634,10 @@ pub struct JsActivation {
     pub web_route_captures: Vec<JsWebRouteCapture>,
     #[serde(default)]
     pub web_index_tap_captures: Vec<JsWebIndexTapCapture>,
+    #[serde(default)]
+    pub llm_adapter_captures: Vec<JsLlmAdapterCapture>,
+    #[serde(default)]
+    pub llm_directory_captures: Vec<JsLlmDirectoryCapture>,
 }
 
 /// Outcome of disposing one JS plugin activation.
@@ -703,6 +776,31 @@ pub trait JsBridge: Send + Sync {
             ),
         })
     }
+
+    /// Invoke one operation on a captured JS LLM adapter. `operation` is the
+    /// bridge wire verb (`listModels`, `resolveModel`, `streamStart`,
+    /// `streamNext`, or `streamClose`); payload and result use the exact
+    /// camelCase oracle JSON shapes.
+    async fn invoke_llm_adapter(
+        &self,
+        callback_id: &str,
+        operation: &str,
+        payload: Value,
+    ) -> Result<Value, JsBridgeError> {
+        let _ = (callback_id, operation, payload);
+        Err(JsBridgeError::BridgeUnavailable {
+            operation: "invoke_llm_adapter",
+            reason: format!(
+                "{} backend does not capture llm adapters",
+                self.backend_name()
+            ),
+        })
+    }
+
+    /// Install the native topology owner for post-activation LLM registration
+    /// updates. Backends without worker-originated service calls may leave this
+    /// as a no-op; the node backend implements it.
+    fn set_llm_topology_handler(&self, _handler: Option<Arc<dyn JsLlmTopologyHandler>>) {}
 
     /// Dispose any remaining activations and release backend resources.
     async fn shutdown(&self) -> Result<(), JsBridgeError>;
@@ -1070,6 +1168,23 @@ impl Plugin for JsBridgePlugin {
                 mirror
                     .0
                     .mirror_index_tap(capture, facade.bridge().clone())
+                    .map_err(anyhow::Error::msg)?;
+            }
+        }
+        if (!activation.llm_adapter_captures.is_empty()
+            || !activation.llm_directory_captures.is_empty())
+            && let Some(mirror) = ctx.get_str::<JsLlmMirrorService>(JS_LLM_MIRROR_SERVICE_KEY)
+        {
+            for capture in &activation.llm_adapter_captures {
+                mirror
+                    .0
+                    .mirror_adapter(capture, facade.bridge().clone())
+                    .map_err(anyhow::Error::msg)?;
+            }
+            for capture in &activation.llm_directory_captures {
+                mirror
+                    .0
+                    .mirror_directory(capture, facade.bridge().clone())
                     .map_err(anyhow::Error::msg)?;
             }
         }
