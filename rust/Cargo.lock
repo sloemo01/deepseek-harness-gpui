@@ -6068,6 +6068,7 @@ version = "0.0.0"
 dependencies = [
  "async-trait",
  "dsh-fs-fs",
+ "dsh-jobs-jobs",
  "dsh-prelude",
  "dsh-shell-bash-local",
  "dsh-shell-shell",
