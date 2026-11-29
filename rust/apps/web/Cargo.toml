@@ -43,6 +43,7 @@ dsh-session-session-projection = { path = "../../crates/session/session-projecti
 dsh-session-session-title = { path = "../../crates/session/session-title" }
 dsh-session-session-title-first-prompt-llm = { path = "../../crates/session/session-title-first-prompt-llm" }
 dsh-client-ui-model-selection = { path = "../../crates/client/ui-model-selection" }
+dsh-client-ui-session-status = { path = "../../crates/client/ui-session-status" }
 dsh-core-agent = { path = "../../crates/core/agent" }
 dsh-session-session-persistence = { path = "../../crates/session/session-persistence" }
 dsh-session-session-persistence-jsonl = { path = "../../crates/session/session-persistence-jsonl" }

@@ -2210,6 +2210,7 @@ dependencies = [
  "dsh-client-file-upload",
  "dsh-client-shortcuts",
  "dsh-client-ui-model-selection",
+ "dsh-client-ui-session-status",
  "dsh-client-web",
  "dsh-cordis",
  "dsh-core",

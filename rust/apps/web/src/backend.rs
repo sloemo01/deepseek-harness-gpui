@@ -82,7 +82,11 @@ use dsh_core::events::EventEnvelope;
 use dsh_core::ids::{SessionId as CoreSessionId, SessionSeq};
 use dsh_core::session_header::{SessionHeader as CoreSessionHeader, find_inherited_event_count};
 use dsh_core_agent_loop::{AssistantEventType, AssistantFrame, AssistantSettlement, AttemptId};
-use dsh_core_session::units::u023a::SessionEventInput;
+use dsh_client_ui_session_status::units::u145c::{
+    CoreSessionStatusConnector, SessionReadAction, SessionReadFollower, SessionReadFrame,
+    SessionStatusError, SessionStatusService,
+};
+use dsh_core_session::units::u023a::{LiveSession, SessionEventInput};
 use dsh_core_tools::units::u022a::{ToolRegistration, ToolRegistry};
 use dsh_core_tools::units::u022b::{ContentBlock, DefineToolOptions, HarnessError, define_tool};
 use dsh_credentials_credentials::units::u007a::{CredentialProvider as _, CredentialRef};
@@ -249,6 +253,25 @@ fn principal_of(
     match invocation.peer.principal.kind {
         dsh_api_gateway::units::u001::types::PrincipalKind::Owner => None,
         _ => invocation.peer.principal.id.clone(),
+    }
+}
+
+fn require_reading_owner(invocation: &GatewayInvocation) -> Result<(), RemoteFailure> {
+    if invocation.peer.principal.kind == dsh_api_gateway::units::u001::types::PrincipalKind::Owner {
+        Ok(())
+    } else {
+        Err(failure("remote-access/denied", "Session reading state requires owner access"))
+    }
+}
+
+fn session_status_failure(error: SessionStatusError) -> RemoteFailure {
+    match error {
+        SessionStatusError::NotFound { ref session_id } => RemoteFailure::with_details(
+            "session-status/not-found",
+            error.to_string(),
+            serde_json::Map::from_iter([("sessionId".into(), json!(session_id))]),
+        ),
+        SessionStatusError::Unavailable(_) => failure("session-status/unavailable", error.to_string()),
     }
 }
 
@@ -2229,7 +2252,8 @@ pub struct BrowserBackend {
     default_model: AgentModelSelection,
     default_model_service: Arc<crate::command_plane::SettingsDefaultModel>,
     model_registry: Arc<dyn LlmRegistryFacade>,
-    session_event_objects: SyncMutex<HashMap<String, u64>>,
+    session_event_objects: SyncMutex<HashMap<String, (u64, CoreSessionStatusConnector)>>,
+    reading: SessionStatusService,
     account: AccountBackend,
     settings: SettingsBackend,
     shortcuts: BrowserShortcutsBackend,
@@ -2299,6 +2323,7 @@ fn session_event_search_text(event: &EventEnvelope) -> Option<String> {
 
 impl Drop for BrowserBackend {
     fn drop(&mut self) {
+        self.reading.close();
         let runtime = self.runtime.clone();
         let terminals = Arc::clone(&self.terminals);
         if let Ok(handle) = tokio::runtime::Handle::try_current() {
@@ -2550,6 +2575,7 @@ impl BrowserBackend {
             default_model_service,
             model_registry,
             session_event_objects: SyncMutex::new(HashMap::new()),
+            reading: SessionStatusService::new(),
             account,
             settings,
             shortcuts,
@@ -2561,6 +2587,14 @@ impl BrowserBackend {
             _title_plane: title_plane,
         });
         backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
+        let weak = Arc::downgrade(&backend);
+        backend.agent_host.live_registry().observe_lifecycle(move |agent, edge| {
+            if edge == dsh_core_agent::AgentLifecycleEdge::Created
+                && let Some(backend) = weak.upgrade()
+            {
+                backend.observe_live_session(agent.session());
+            }
+        });
         Ok(backend)
     }
 
@@ -2791,9 +2825,14 @@ impl BrowserBackend {
         let Some(session) = self.runtime.materialized_session(&id) else {
             return;
         };
+        self.observe_live_session(session);
+    }
+
+    fn observe_live_session(&self, session: LiveSession) {
+        let session_id = session.id().to_string();
         let object_id = session.object_id();
         let mut forwarded = self.session_event_objects.lock().expect("poisoned");
-        if forwarded.get(session_id) == Some(&object_id) {
+        if forwarded.get(&session_id).is_some_and(|(id, _)| *id == object_id) {
             return;
         }
         let sender = self.session_events.clone();
@@ -2801,7 +2840,54 @@ impl BrowserBackend {
         let _observer = session.observe(Arc::new(move |event| {
             let _ = sender.send((key.clone(), wire_event(event)));
         }));
-        forwarded.insert(session_id.to_owned(), object_id);
+        let reading = CoreSessionStatusConnector::attach(self.reading.clone(), session);
+        forwarded.insert(session_id, (object_id, reading));
+    }
+
+    async fn mark_session_reading(
+        &self,
+        session_id: String,
+        action: SessionReadAction,
+    ) -> Result<Value, RemoteFailure> {
+        let id = CoreSessionId::from(session_id.as_str());
+        let exists = self.runtime.materialized_session(&id).is_some()
+            || self.runtime.backend().stat(&id).await
+                .map_err(|error| session_status_failure(SessionStatusError::Unavailable(error.to_string())))?
+                .is_some();
+        self.reading.mark(session_id, action, |_| exists)
+            .map_err(session_status_failure)?;
+        Ok(Value::Null)
+    }
+
+    fn session_reading_stream(
+        &self,
+    ) -> Result<BoxStream<'static, Result<Option<Value>, RemoteFailure>>, RemoteFailure> {
+        struct CloseFollower(SessionReadFollower);
+        impl Drop for CloseFollower {
+            fn drop(&mut self) {
+                self.0.close();
+            }
+        }
+        impl CloseFollower {
+            async fn read(&self) -> Result<Option<SessionReadFrame>, String> {
+                self.0.read().await
+            }
+        }
+        let follow = self.reading.follow(|_| true).map_err(session_status_failure)?;
+        let follower = CloseFollower(follow.follower);
+        Ok(stream! {
+            yield encode(SessionReadFrame::Baseline { items: follow.baseline }).map(Some);
+            loop {
+                match follower.read().await {
+                    Ok(Some(frame)) => yield encode(frame).map(Some),
+                    Ok(None) => break,
+                    Err(error) => {
+                        yield Err(session_status_failure(SessionStatusError::Unavailable(error)));
+                        break;
+                    }
+                }
+            }
+        }.boxed())
     }
 
     fn remember_stored_header(&self, header: &CoreSessionHeader) {
@@ -5059,6 +5145,29 @@ pub fn compose_dispatcher_with_backend_and_llm(
         })
     });
 
+    register_stream(&mut dispatcher, "sessionStatus", "follow", vec![], {
+        let backend = backend.clone();
+        Arc::new(move |_, invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                require_reading_owner(&invocation)?;
+                backend.session_reading_stream()
+            })
+        })
+    });
+    register_unary_void(&mut dispatcher, "sessionStatus", "mark", vec!["sessionId", "action"], {
+        let backend = backend.clone();
+        Arc::new(move |args, invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                require_reading_owner(&invocation)?;
+                backend.mark_session_reading(
+                    decode(&args, 0, "session id")?,
+                    decode(&args, 1, "reading action")?,
+                ).await
+            })
+        })
+    });
     register_unary(&mut dispatcher, "session", "list", vec!["_request"], {
         let backend = backend.clone();
         Arc::new(move |_args, _invocation| {
@@ -5890,6 +5999,47 @@ mod tests {
         }
         broadcast_seqs.sort_unstable();
         assert_eq!(broadcast_seqs, vec![base_len as i64, base_len as i64 + 1]);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn session_status_follow_publishes_unread_and_read_marks() {
+        let root = test_root();
+        let backend = BrowserBackend::open(&root).await.unwrap();
+        let created = backend.session_create(SessionCreateRequest {
+            workspace_id: None,
+            cwd: None,
+            session_id: None,
+            agent_preset: None,
+        }).await.unwrap();
+        let id = created["sessionId"].as_str().unwrap();
+        let dispatcher = compose_dispatcher_with_backend(backend);
+        let mut follow = dispatcher.stream(InvokeRemoteRequest {
+            namespace: "sessionStatus".into(),
+            method: "follow".into(),
+            args: object(json!({})),
+            uplink_window: None,
+            peer: PeerScope::owner(),
+            signal: None,
+        }, None).await.unwrap();
+        assert_eq!(follow.next().await.unwrap().unwrap(), Some(json!({"type": "baseline", "items": []})));
+        for (action, manual_unread) in [
+            (json!({"type": "unread"}), true),
+            (json!({"type": "read", "throughTurn": 0}), false),
+        ] {
+            invoke(&dispatcher, "sessionStatus", "mark", json!({"sessionId": id, "action": action})).await.unwrap();
+            let frame = tokio::time::timeout(Duration::from_secs(2), follow.next())
+                .await.unwrap().unwrap().unwrap();
+            assert_eq!(frame, Some(json!({
+                "type": "changed",
+                "state": {
+                    "sessionId": id, "completedTurn": 0, "failed": false,
+                    "readTurn": 0, "manualUnread": manual_unread,
+                },
+            })));
+        }
+        drop(follow);
+        drop(dispatcher);
         let _ = std::fs::remove_dir_all(root);
     }
 
