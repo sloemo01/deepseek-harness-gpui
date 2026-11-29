@@ -1,0 +1,688 @@
+//! Composition-derived plugin inventory projection for the browser host.
+//!
+//! The oracle inventory is a read-only projection of the composed Cordis Loader
+//! tree. This module keeps the same separation: bundle patch YAML and package
+//! display metadata are embedded migration data, while the effective rows,
+//! enablement, presets, bundle rows, and live dynamic picker entries are
+//! recomputed from the profile on every Remote call.
+
+use std::collections::{BTreeSet, HashMap};
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+
+use dsh_boot_app_boot::units::u093a::{compose_entries, load_optional_patches, parse_patch_list};
+use dsh_boot_plugin_manager::units::u094b::manager::{OfficialCatalogFacade, RustOfficialCatalog};
+use dsh_cordis::js_bridge::is_js_expr;
+use serde_json::{Map, Value, json};
+
+const EMBEDDED_DATA: &str = include_str!("plugin_inventory_data.json");
+const BASE_BUNDLE: &str = "@deepseek-ai/dsh-base";
+const WEB_BUNDLE: &str = "@deepseek-ai/dsh-web-app";
+const AGENT_PRESET_MODULE: &str = "@deepseek-ai/dsh-agent-preset";
+const DIRECTORY_PICKER_ROW: &str = "directory-picker";
+const DIRECTORY_PICKER_AUTO: &str = "@deepseek-ai/dsh-host-directory-picker-auto";
+
+/// Resolved directory-picker interaction kind, mirroring the chooser plugin's
+/// fixed backend/surface package pairs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DirectoryPickerInventoryKind {
+    Native,
+    Browse,
+}
+
+impl DirectoryPickerInventoryKind {
+    fn packages(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Native => (
+                "@deepseek-ai/dsh-host-directory-picker-native",
+                "@deepseek-ai/dsh-client-ui-directory-picker-native",
+            ),
+            Self::Browse => (
+                "@deepseek-ai/dsh-host-directory-picker-browse",
+                "@deepseek-ai/dsh-client-ui-directory-picker-browse",
+            ),
+        }
+    }
+}
+
+fn embedded_data() -> &'static Value {
+    static DATA: OnceLock<Value> = OnceLock::new();
+    DATA.get_or_init(|| {
+        serde_json::from_str(EMBEDDED_DATA).expect("embedded plugin inventory data is valid JSON")
+    })
+}
+
+fn embedded_at(path: &[&str]) -> Option<&'static Value> {
+    let mut value = embedded_data();
+    for key in path {
+        value = value.get(*key)?;
+    }
+    Some(value)
+}
+
+fn module_meta(module: &str) -> Option<Value> {
+    embedded_at(&["moduleMeta", module]).cloned()
+}
+
+fn bundle_order() -> Vec<String> {
+    embedded_at(&["bundleOrder"])
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::to_owned)
+        .collect()
+}
+
+fn bundle_fact(name: &str) -> Option<&'static Value> {
+    embedded_at(&["bundleFacts", name])
+}
+
+fn bundle_patch_files(name: &str) -> Vec<(String, String)> {
+    embedded_at(&["bundlePatches", name])
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|file| {
+            Some((
+                file.get("path")?.as_str()?.to_owned(),
+                file.get("content")?.as_str()?.to_owned(),
+            ))
+        })
+        .collect()
+}
+
+fn virtual_patch_file(bundle: &str, file: &str) -> PathBuf {
+    PathBuf::from("/embedded")
+        .join(bundle.trim_start_matches('@'))
+        .join(file)
+}
+
+fn parse_embedded_bundle(bundle: &str) -> Result<Vec<Vec<Value>>, String> {
+    bundle_patch_files(bundle)
+        .iter()
+        .map(|(file, content)| {
+            parse_patch_list(
+                "dsh",
+                &virtual_patch_file(bundle, file),
+                content,
+                "embedded bundle patch",
+            )
+        })
+        .collect()
+}
+
+fn profile_manifest(profile_dir: &Path) -> Value {
+    std::fs::read_to_string(profile_dir.join("package.json"))
+        .ok()
+        .and_then(|content| serde_json::from_str(&content).ok())
+        .unwrap_or(Value::Null)
+}
+
+fn selected_bundles(profile_dir: &Path) -> Vec<String> {
+    let selected = profile_manifest(profile_dir)
+        .pointer("/dsh/profile/bundles")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    if selected.is_empty() {
+        vec![BASE_BUNDLE.to_owned(), WEB_BUNDLE.to_owned()]
+    } else {
+        selected
+    }
+}
+
+fn profile_patch(profile_dir: &Path) -> Result<Vec<Value>, String> {
+    load_optional_patches("dsh", &profile_dir.join("cordis.patch.yml"))
+        .map(Option::unwrap_or_default)
+}
+
+fn composed_rows(profile_dir: &Path) -> Result<Vec<Value>, String> {
+    let mut layers = Vec::new();
+    for bundle in selected_bundles(profile_dir) {
+        layers.extend(parse_embedded_bundle(&bundle)?);
+    }
+    layers.push(profile_patch(profile_dir)?);
+    Ok(compose_entries(&layers))
+}
+
+fn env_present(name: &str) -> bool {
+    std::env::var_os(name).is_some_and(|value| !value.is_empty())
+}
+
+/// Evaluate the deployment-fixed disabled expressions used by the shipped
+/// composition. Literal values and unrecognized expressions keep conservative
+/// Loader semantics: an unknown truthy expression disables the row rather than
+/// fabricating activation.
+fn disabled_value(value: Option<&Value>, profile: &str) -> (bool, Option<String>) {
+    let Some(value) = value else {
+        return (false, None);
+    };
+    if value.is_null() {
+        return (false, None);
+    }
+    if let Some(disabled) = value.as_bool() {
+        return (disabled, None);
+    }
+    let Some(expression) = is_js_expr(value) else {
+        return (true, None);
+    };
+    let trimmed = expression.trim();
+    let source = if trimmed.len() >= 2
+        && ((trimmed.starts_with('"') && trimmed.ends_with('"'))
+            || (trimmed.starts_with('\'') && trimmed.ends_with('\'')))
+    {
+        &trimmed[1..trimmed.len() - 1]
+    } else {
+        trimmed
+    };
+    let disabled = if source == "!ctx.get('profileContext')" {
+        false
+    } else if source == "process.platform === 'win32'" {
+        cfg!(windows)
+    } else if source == "process.platform !== 'win32'" {
+        !cfg!(windows)
+    } else if source == "process.platform === 'darwin'" {
+        cfg!(target_os = "macos")
+    } else if source == "process.platform !== 'darwin'" {
+        !cfg!(target_os = "macos")
+    } else if source == "!process.env.DSH_PRIMARY_RUNTIME" {
+        !env_present("DSH_PRIMARY_RUNTIME")
+    } else if source
+        == "ctx.get('profileContext')?.name !== 'desktop' || !process.env.DSH_PRIMARY_RUNTIME"
+    {
+        profile != "desktop" || !env_present("DSH_PRIMARY_RUNTIME")
+    } else if source == "ctx.get('profileContext')?.name !== 'desktop'" {
+        profile != "desktop"
+    } else if source.starts_with("ctx.get('profileContext')?.name === 'desktop'") {
+        profile == "desktop"
+            && !source.contains("process.platform === 'darwin' &&")
+            && !source.contains("['darwin', 'win32'].includes(process.platform)")
+    } else {
+        true
+    };
+    (disabled, Some(source.to_owned()))
+}
+
+fn insert_if_some(object: &mut Map<String, Value>, key: &str, value: Option<Value>) {
+    if let Some(value) = value {
+        object.insert(key.to_owned(), value);
+    }
+}
+
+fn inventory_entry(entry_id: &str, module: &str, enabled: bool, meta: Option<Value>) -> Value {
+    let mut object = Map::new();
+    object.insert("entryId".into(), json!(entry_id));
+    object.insert("moduleName".into(), json!(module));
+    object.insert("enabled".into(), json!(enabled));
+    object.insert(
+        "fiberPhase".into(),
+        if enabled {
+            json!("active")
+        } else {
+            Value::Null
+        },
+    );
+    insert_if_some(&mut object, "meta", meta);
+    Value::Object(object)
+}
+
+fn dynamic_entry_ids() -> &'static (String, String) {
+    static IDS: OnceLock<(String, String)> = OnceLock::new();
+    IDS.get_or_init(|| {
+        let id = || uuid::Uuid::new_v4().simple().to_string()[..8].to_owned();
+        (id(), id())
+    })
+}
+
+#[derive(Debug)]
+struct InventoryProjection {
+    entries: Vec<Value>,
+    presets: Vec<Value>,
+    by_entry_id: HashMap<String, Value>,
+}
+
+fn flatten_preset_rows(rows: &[Value]) -> Vec<Value> {
+    let mut output = Vec::new();
+    let mut groups = Vec::new();
+    for row in rows {
+        if row.get("group").and_then(Value::as_bool) == Some(true) {
+            groups.push(row);
+        } else {
+            output.push(row.clone());
+        }
+    }
+    for group in groups {
+        if let Some(children) = group.get("config").and_then(Value::as_array) {
+            output.extend(flatten_preset_rows(children));
+        }
+    }
+    output
+}
+
+fn project_composition(
+    profile_dir: &Path,
+    picker: DirectoryPickerInventoryKind,
+) -> Result<InventoryProjection, String> {
+    let rows = composed_rows(profile_dir)?;
+    let mut entries = vec![inventory_entry("include", "cordis:include", true, None)];
+    let mut directory_picker_enabled = false;
+    for row in &rows {
+        if row.get("group").and_then(Value::as_bool) == Some(true) {
+            continue;
+        }
+        let Some(id) = row.get("id").and_then(Value::as_str) else {
+            continue;
+        };
+        let Some(module) = row.get("name").and_then(Value::as_str) else {
+            continue;
+        };
+        let (disabled, _) = disabled_value(row.get("disabled"), "web");
+        let enabled = !disabled;
+        if id == DIRECTORY_PICKER_ROW && module == DIRECTORY_PICKER_AUTO && enabled {
+            directory_picker_enabled = true;
+        }
+        entries.push(inventory_entry(
+            &format!("include:{id}"),
+            module,
+            enabled,
+            module_meta(module),
+        ));
+    }
+    if directory_picker_enabled {
+        let ids = dynamic_entry_ids();
+        let (backend, surface) = picker.packages();
+        entries.push(inventory_entry(&ids.0, backend, true, module_meta(backend)));
+        entries.push(inventory_entry(&ids.1, surface, true, module_meta(surface)));
+    }
+
+    let mut presets = Vec::new();
+    let preset_rows = rows
+        .iter()
+        .filter(|row| row.get("name").and_then(Value::as_str) == Some(AGENT_PRESET_MODULE))
+        .collect::<Vec<_>>();
+    let default_index = preset_rows
+        .iter()
+        .enumerate()
+        .min_by_key(|(_, row)| {
+            row.pointer("/config/order")
+                .and_then(Value::as_i64)
+                .unwrap_or(i64::MAX)
+        })
+        .map(|(index, _)| index);
+    for (index, row) in preset_rows.iter().enumerate() {
+        let Some(config) = row.get("config").and_then(Value::as_object) else {
+            continue;
+        };
+        let Some(id) = config.get("id").and_then(Value::as_str) else {
+            continue;
+        };
+        let plugin_rows = config
+            .get("plugins")
+            .and_then(Value::as_array)
+            .map(|rows| flatten_preset_rows(rows))
+            .unwrap_or_default();
+        let mut projected_rows = Vec::new();
+        for plugin in plugin_rows {
+            let module = plugin
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let (disabled, condition) = disabled_value(plugin.get("disabled"), "web");
+            let enabled = !disabled;
+            let mut object = Map::new();
+            object.insert(
+                "entryId".into(),
+                plugin
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .map_or(Value::Null, |id| json!(id)),
+            );
+            object.insert("moduleName".into(), json!(module));
+            insert_if_some(&mut object, "meta", module_meta(module));
+            object.insert("enabled".into(), json!(enabled));
+            insert_if_some(&mut object, "condition", condition.map(Value::String));
+            object.insert(
+                "fiberPhase".into(),
+                if enabled {
+                    json!("active")
+                } else {
+                    Value::Null
+                },
+            );
+            projected_rows.push(Value::Object(object));
+        }
+        let mut preset = Map::new();
+        preset.insert("id".into(), json!(id));
+        if let Some(name) = config.get("name").and_then(Value::as_str) {
+            preset.insert("name".into(), json!(name));
+        }
+        preset.insert("isDefault".into(), json!(Some(index) == default_index));
+        preset.insert("rows".into(), Value::Array(projected_rows));
+        presets.push(Value::Object(preset));
+    }
+
+    let by_entry_id = entries
+        .iter()
+        .filter_map(|entry| Some((entry.get("entryId")?.as_str()?.to_owned(), entry.clone())))
+        .collect();
+    Ok(InventoryProjection {
+        entries,
+        presets,
+        by_entry_id,
+    })
+}
+
+/// Oracle-shaped `pluginInventory/list` value for the current effective profile.
+pub fn inventory_snapshot(
+    profile_dir: &Path,
+    picker: DirectoryPickerInventoryKind,
+) -> Result<Value, String> {
+    let projection = project_composition(profile_dir, picker)?;
+    let mut object = Map::new();
+    object.insert("entries".into(), Value::Array(projection.entries));
+    object.insert("agentPresets".into(), Value::Array(projection.presets));
+    object.insert("managementAvailable".into(), json!(true));
+    Ok(Value::Object(object))
+}
+
+fn protected_plugins() -> BTreeSet<String> {
+    RustOfficialCatalog.protected_plugins()
+}
+
+/// Oracle-shaped `pluginManager/listPlugins` value, derived from the same
+/// inventory projection rather than a second static row table.
+pub fn list_plugins(
+    profile_dir: &Path,
+    picker: DirectoryPickerInventoryKind,
+) -> Result<Value, String> {
+    let projection = project_composition(profile_dir, picker)?;
+    let protected = protected_plugins();
+    let rows = projection
+        .entries
+        .iter()
+        .map(|entry| {
+            let entry_id = entry
+                .get("entryId")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let module = entry
+                .get("moduleName")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let mut object = Map::new();
+            object.insert("entryId".into(), json!(entry_id));
+            object.insert("moduleName".into(), json!(module));
+            object.insert(
+                "enabled".into(),
+                entry.get("enabled").cloned().unwrap_or(Value::Null),
+            );
+            object.insert(
+                "fiberPhase".into(),
+                entry.get("fiberPhase").cloned().unwrap_or(Value::Null),
+            );
+            if let Some(meta) = entry.get("meta") {
+                object.insert("meta".into(), meta.clone());
+            }
+            if protected.contains(module) {
+                object.insert("readOnlyReason".into(), json!("management-required"));
+            } else if let Some(patch_id) = entry_id.strip_prefix("include:") {
+                object.insert("patchId".into(), json!(patch_id));
+            } else {
+                object.insert("readOnlyReason".into(), json!("unaddressable"));
+            }
+            Value::Object(object)
+        })
+        .collect();
+    Ok(Value::Array(rows))
+}
+
+fn leaf_rows(rows: &[Value]) -> Vec<Value> {
+    let mut output = Vec::new();
+    for row in rows {
+        if row.get("group").and_then(Value::as_bool) == Some(true) {
+            if let Some(children) = row.get("config").and_then(Value::as_array) {
+                output.extend(leaf_rows(children));
+            }
+        } else {
+            output.push(row.clone());
+        }
+    }
+    output
+}
+
+fn bundle_declared_rows(bundle: &str, live: &HashMap<String, Value>) -> (Vec<Value>, Vec<Value>) {
+    let mut rows = Vec::new();
+    let mut overrides = Vec::new();
+    if bundle_fact(bundle)
+        .and_then(|fact| fact.get("availability"))
+        .and_then(Value::as_str)
+        == Some("missing")
+    {
+        return (rows, overrides);
+    }
+    let mut inserted = Vec::new();
+    let mut override_ids = Vec::new();
+    for patches in parse_embedded_bundle(bundle).unwrap_or_default() {
+        for patch in patches {
+            if let Some(insert) = patch.get("insert").and_then(Value::as_array) {
+                inserted.extend(leaf_rows(insert));
+            } else if let Some(id) = patch.get("id").and_then(Value::as_str) {
+                override_ids.push(id.to_owned());
+            }
+        }
+    }
+    let mut declared = BTreeSet::new();
+    for row in inserted {
+        let Some(row_id) = row.get("id").and_then(Value::as_str) else {
+            continue;
+        };
+        let Some(module) = row.get("name").and_then(Value::as_str) else {
+            continue;
+        };
+        declared.insert(row_id.to_owned());
+        let mut object = Map::new();
+        object.insert("rowId".into(), json!(row_id));
+        object.insert("moduleName".into(), json!(module));
+        let entry_id = format!("include:{row_id}");
+        if live.contains_key(&entry_id) {
+            object.insert("entryId".into(), json!(entry_id));
+        }
+        insert_if_some(&mut object, "meta", module_meta(module));
+        rows.push(Value::Object(object));
+    }
+    let mut seen = BTreeSet::new();
+    for id in override_ids {
+        if !declared.contains(&id) && seen.insert(id.clone()) {
+            overrides.push(json!(id));
+        }
+    }
+    (rows, overrides)
+}
+
+/// Oracle-shaped `pluginManager/listBundles` value. Bundle selection is read
+/// from the persistent profile manifest; package facts and patch declarations
+/// come from the embedded composition data.
+pub fn list_bundles(
+    profile_dir: &Path,
+    picker: DirectoryPickerInventoryKind,
+) -> Result<Value, String> {
+    let projection = project_composition(profile_dir, picker)?;
+    let selected = selected_bundles(profile_dir)
+        .into_iter()
+        .collect::<BTreeSet<_>>();
+    let mut output = Vec::new();
+    for name in bundle_order() {
+        let enabled = selected.contains(&name);
+        let fact = bundle_fact(&name).cloned().unwrap_or_else(|| json!({}));
+        let (rows, overrides) = bundle_declared_rows(&name, &projection.by_entry_id);
+        let missing = fact.get("availability").and_then(Value::as_str) == Some("missing");
+        let mut object = Map::new();
+        object.insert("name".into(), json!(name));
+        object.insert(
+            "official".into(),
+            fact.get("official").cloned().unwrap_or(Value::Bool(false)),
+        );
+        object.insert(
+            "availability".into(),
+            fact.get("availability")
+                .cloned()
+                .unwrap_or_else(|| json!("missing")),
+        );
+        if !missing {
+            object.insert(
+                "version".into(),
+                fact.get("version")
+                    .cloned()
+                    .unwrap_or_else(|| json!("0.2.3-alpha.2")),
+            );
+        }
+        if let Some(description) = fact.get("description") {
+            object.insert("description".into(), description.clone());
+        }
+        if let Some(meta) = fact.get("meta") {
+            object.insert("meta".into(), meta.clone());
+        }
+        if let Some(listed) = fact.get("listedByDefault") {
+            object.insert("listedByDefault".into(), listed.clone());
+        }
+        if let Some(target) = fact.get("installTarget") {
+            object.insert("installTarget".into(), target.clone());
+        }
+        object.insert("enabled".into(), json!(enabled));
+        object.insert("installed".into(), json!(false));
+        object.insert(
+            "optional".into(),
+            fact.get("optional").cloned().unwrap_or(Value::Bool(false)),
+        );
+        object.insert(
+            "removable".into(),
+            fact.get("removable").cloned().unwrap_or(Value::Bool(false)),
+        );
+        if let Some(reason) = fact.get("readOnlyReason") {
+            object.insert("readOnlyReason".into(), reason.clone());
+        }
+        object.insert("rows".into(), Value::Array(rows));
+        object.insert("overrides".into(), Value::Array(overrides));
+        output.push(Value::Object(object));
+    }
+    Ok(Value::Array(output))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_root() -> PathBuf {
+        let root = std::env::temp_dir().join(format!("dsh-pi-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&root).expect("create test root");
+        root
+    }
+
+    fn seed_profile(root: &Path) -> PathBuf {
+        let profile = root.join("profile");
+        std::fs::create_dir_all(&profile).expect("profile");
+        std::fs::write(
+            profile.join("package.json"),
+            r#"{
+  "name": "dsh-profile-web",
+  "private": true,
+  "dependencies": {},
+  "dsh": {"profile": {"bundles": [
+    "@deepseek-ai/dsh-base",
+    "@deepseek-ai/dsh-web-app",
+    "@deepseek-ai/dsh-experimental-plugin-market-bundle"
+  ]}}
+}
+"#,
+        )
+        .expect("manifest");
+        std::fs::write(profile.join("cordis.patch.yml"), "[]\n").expect("patch");
+        profile
+    }
+
+    #[test]
+    fn composition_inventory_matches_oracle_shape_counts() {
+        let root = test_root();
+        let profile = seed_profile(&root);
+        let snapshot =
+            inventory_snapshot(&profile, DirectoryPickerInventoryKind::Native).expect("inventory");
+        let raw_rows = composed_rows(&profile).expect("rows");
+        let entries = snapshot["entries"].as_array().expect("entries");
+        assert_eq!(entries.len(), 220, "{entries:#?}");
+        assert_eq!(
+            entries
+                .iter()
+                .filter(|entry| entry["enabled"] == json!(true))
+                .count(),
+            190
+        );
+        assert_eq!(
+            entries
+                .iter()
+                .filter(|entry| entry.get("meta").is_some())
+                .count(),
+            219
+        );
+        let presets = snapshot["agentPresets"].as_array().expect("presets");
+        assert_eq!(presets.len(), 4);
+        let standard_rows = presets[0]["rows"].as_array().expect("rows");
+        assert_eq!(standard_rows.len(), 30);
+        assert_eq!(standard_rows[20]["entryId"], json!("tool-plugin-market"));
+        assert_eq!(standard_rows[21]["entryId"], json!("plan-mode"));
+        let plugins =
+            list_plugins(&profile, DirectoryPickerInventoryKind::Native).expect("plugins");
+        let plugins = plugins.as_array().expect("plugin rows");
+        assert_eq!(plugins.len(), 220);
+        assert_eq!(
+            plugins
+                .iter()
+                .filter(|row| row.get("patchId").is_some())
+                .count(),
+            204
+        );
+        assert_eq!(
+            plugins
+                .iter()
+                .filter(|row| row["readOnlyReason"] == json!("management-required"))
+                .count(),
+            13
+        );
+        assert_eq!(
+            plugins
+                .iter()
+                .filter(|row| row["readOnlyReason"] == json!("unaddressable"))
+                .count(),
+            3
+        );
+        let bundles =
+            list_bundles(&profile, DirectoryPickerInventoryKind::Native).expect("bundles");
+        let bundles = bundles.as_array().expect("bundle rows");
+        assert_eq!(bundles.len(), 25);
+        assert_eq!(bundles[0]["rows"].as_array().expect("base rows").len(), 101);
+        assert_eq!(bundles[1]["rows"].as_array().expect("web rows").len(), 114);
+        assert_eq!(
+            bundles[1]["overrides"]
+                .as_array()
+                .expect("web overrides")
+                .len(),
+            24
+        );
+        assert_eq!(bundles[2]["rows"].as_array().expect("market rows").len(), 2);
+        let expected_rows = [
+            101, 114, 2, 2, 3, 2, 19, 37, 4, 1, 2, 1, 2, 1, 3, 1, 2, 2, 4, 26, 1, 7, 1, 0, 0,
+        ];
+        for (bundle, expected) in bundles.iter().zip(expected_rows) {
+            assert_eq!(
+                bundle["rows"].as_array().expect("rows").len(),
+                expected,
+                "{} row count",
+                bundle["name"]
+            );
+        }
+        std::fs::remove_dir_all(&root).ok();
+    }
+}
