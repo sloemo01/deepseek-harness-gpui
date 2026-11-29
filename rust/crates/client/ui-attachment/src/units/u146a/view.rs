@@ -1,15 +1,18 @@
-use std::{collections::HashMap, sync::Arc, time::Duration};
+use std::{cell::Cell, collections::HashMap, rc::Rc, sync::Arc, time::Duration};
 
 use dsh_ui_prelude::{
     ActiveTheme, FocusRing, Locale,
     components::truncated,
     gpui::{
-        App, Context, Div, ElementId, Entity, EventEmitter, FocusHandle, ImageSource, IntoElement,
+        self, Animation, AnimationExt, AnyElement, App, Context, Div, ElementId, Entity,
+        EventEmitter, FocusHandle, Hsla, Image, ImageFormat, ImageSource, IntoElement,
         KeyDownEvent, ObjectFit, Render, ScrollHandle, SharedString, Stateful, Subscription, Task,
-        Window, div, img, point, prelude::*, px, relative, rgb,
+        Window, canvas, div, img, point, prelude::*, px, relative, rgb,
     },
     icon,
 };
+
+use super::artwork::{UPLOAD_DISABLED_ILLUSTRATION, UPLOAD_ILLUSTRATION};
 
 use super::{
     Drag, Dropped, FileCardState, FileType, ImageLoader, ImageVariant, Intake, MessageImageModel,
@@ -482,14 +485,13 @@ impl AttachmentView {
                 && thumbnail_variant
                 && item.thumbnail.is_none()
             {
-                frame = frame.child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .text_color(p.alias_label_tertiary)
-                        .child(icon("loading-outline").size(16.)),
-                );
+                frame = frame.child(div().flex().items_center().justify_center().child(
+                    thumbnail_loading_spinner(
+                        ElementId::Name(format!("image-loading-{}", item.id).into()),
+                        !self.reduced_motion,
+                        Hsla::from(p.alias_label_tertiary),
+                    ),
+                ));
             }
             if failed && thumbnail_variant {
                 frame = frame.child(
@@ -544,8 +546,10 @@ impl AttachmentView {
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .text_color(p.alias_label_tertiary)
-                                .child(icon("loading-outline").size(20.))
+                                .child(file_card_spinner(
+                                    ElementId::Name(format!("upload-spinner-{}", item.id).into()),
+                                    Hsla::from(p.alias_label_primary),
+                                ))
                         } else {
                             let kind = classify_file_type(name);
                             let color = match kind {
@@ -617,6 +621,37 @@ impl AttachmentView {
         if let Upload::Loading(progress) = item.upload {
             let horizontal = if item.image { 8. } else { 12. };
             let bottom = if item.image { 6. } else { 5. };
+            // File cards are fixed at 240px and composer image tiles at 64px, so
+            // the track width is a constant of the variant (CSS `left`/`right`).
+            let track_width = if item.image {
+                64. - 2. * 8.
+            } else {
+                240. - 2. * 12.
+            };
+            let bar_color = p.alias_brand_primary;
+            let bar: AnyElement = match progress.filter(|value| value.is_finite()) {
+                // `progressBar[style]` disables the animation; the bar grows from
+                // the track's left edge clamped to [0, 100%].
+                Some(value) => div()
+                    .h_full()
+                    .w(relative(value.clamp(0., 1.)))
+                    .rounded(px(1.))
+                    .bg(bar_color)
+                    .into_any_element(),
+                None => {
+                    let id: ElementId =
+                        ElementId::Name(format!("upload-progress-{}", item.id).into());
+                    // FileCard has no reduced-motion rule for its progress bar;
+                    // the composer image rule stills the animation (`animation: none`).
+                    let animate = !item.image || !self.reduced_motion;
+                    indeterminate_progress_bar(
+                        id,
+                        progress_bar_spec(track_width),
+                        animate,
+                        bar_color.into(),
+                    )
+                }
+            };
             frame = frame.child(
                 div()
                     .absolute()
@@ -624,20 +659,11 @@ impl AttachmentView {
                     .right(px(horizontal))
                     .bottom(px(bottom))
                     .h(px(2.))
+                    .relative()
+                    .overflow_hidden()
                     .rounded(px(1.))
                     .bg(p.specific_file_upload_track)
-                    .child(
-                        div()
-                            .h_full()
-                            .w(relative(
-                                progress
-                                    .filter(|value| value.is_finite())
-                                    .unwrap_or(0.35)
-                                    .clamp(0., 1.),
-                            ))
-                            .rounded(px(1.))
-                            .bg(p.alias_brand_primary),
-                    ),
+                    .child(bar),
             );
         }
         if retry || open {
@@ -720,7 +746,7 @@ impl AttachmentView {
         container
     }
 
-    fn overlay(&self, cx: &App) -> Div {
+    fn overlay(&self, viewport_width: f32, cx: &App) -> Div {
         let p = cx.theme().palette;
         let description = self
             .limits
@@ -731,6 +757,15 @@ impl AttachmentView {
                     .replace("{count}", &count.to_string())
                     .replace("{size}", size)
             });
+        let illustration = if self.accepting {
+            UPLOAD_ILLUSTRATION
+        } else {
+            UPLOAD_DISABLED_ILLUSTRATION
+        };
+        let artwork = Arc::new(Image::from_bytes(
+            ImageFormat::Svg,
+            illustration.as_bytes().to_vec(),
+        ));
         div()
             .absolute()
             .inset_0()
@@ -743,21 +778,35 @@ impl AttachmentView {
                     .flex()
                     .flex_col()
                     .items_center()
+                    // `margin-top: -3%` resolves against the viewport width in CSS.
+                    .mt(px(-0.03 * viewport_width))
                     .px(px(40.))
                     .gap(px(16.))
                     .text_color(p.alias_label_primary)
-                    .child(icon("paperclip-outline").size(84.))
-                    .child(div().text_size(px(20.)).child(message(
-                        self.locale,
-                        if self.accepting {
-                            "attachment.dropTitle"
-                        } else {
-                            "attachment.dropBlocked"
-                        },
-                    )))
+                    .child(
+                        img(ImageSource::Image(artwork))
+                            .w(px(115.))
+                            .h(px(84.))
+                            .object_fit(ObjectFit::Fill),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(20.))
+                            .line_height(px(28.))
+                            .font_weight(gpui::FontWeight::MEDIUM)
+                            .child(message(
+                                self.locale,
+                                if self.accepting {
+                                    "attachment.dropTitle"
+                                } else {
+                                    "attachment.dropBlocked"
+                                },
+                            )),
+                    )
                     .children(description.map(|text| {
                         div()
                             .text_size(px(14.))
+                            .line_height(px(22.))
                             .text_color(p.alias_label_tertiary)
                             .child(text)
                     })),
@@ -971,6 +1020,183 @@ impl Render for MessageImageGallery {
     }
 }
 
+fn circle_point(
+    bounds: gpui::Bounds<gpui::Pixels>,
+    radius: f32,
+    degrees: f32,
+) -> gpui::Point<gpui::Pixels> {
+    let radians = degrees.to_radians();
+    point(
+        bounds.origin.x + bounds.size.width / 2.0 + px(radius * radians.cos()),
+        bounds.origin.y + bounds.size.height / 2.0 + px(radius * radians.sin()),
+    )
+}
+
+/// Paint one rotating ring arc. `gap_center`/`gap_degrees` locate the opening at
+/// rest; `turns` rotates the whole ring clockwise (matching CSS `rotate(360deg)`).
+fn paint_ring_spinner(
+    bounds: gpui::Bounds<gpui::Pixels>,
+    stroke: f32,
+    gap_center: f32,
+    gap_degrees: f32,
+    turns: f32,
+    color: Hsla,
+    window: &mut Window,
+) {
+    let width: f32 = bounds.size.width.into();
+    let radius = (width - stroke) / 2.0;
+    let rotation = turns * 360.0;
+    let start = gap_center + gap_degrees / 2.0 + rotation;
+    let arc_degrees = 360.0 - gap_degrees;
+    let end = (start + arc_degrees).min(start + 359.999);
+    let point_at = |degrees| circle_point(bounds, radius, degrees);
+    let mut arc = gpui::PathBuilder::stroke(px(stroke));
+    arc.move_to(point_at(start));
+    arc.arc_to(
+        point(px(radius), px(radius)),
+        px(0.0),
+        arc_degrees > 180.0,
+        true,
+        point_at(end),
+    );
+    if let Ok(path) = arc.build() {
+        window.paint_path(path, color);
+    }
+    // Round line caps; GPUI's stroke builder does not expose cap style.
+    for degrees in [start, end] {
+        let center = point_at(degrees);
+        let cap_radius = stroke / 2.0;
+        let mut cap = gpui::PathBuilder::fill();
+        cap.move_to(point(center.x + px(cap_radius), center.y));
+        cap.arc_to(
+            point(px(cap_radius), px(cap_radius)),
+            px(0.0),
+            true,
+            true,
+            point(center.x - px(cap_radius), center.y),
+        );
+        cap.arc_to(
+            point(px(cap_radius), px(cap_radius)),
+            px(0.0),
+            true,
+            true,
+            point(center.x + px(cap_radius), center.y),
+        );
+        if let Ok(path) = cap.build() {
+            window.paint_path(path, color);
+        }
+    }
+}
+
+/// One rotating ring spinner. CSS rings rotate linearly from document time zero;
+/// the animation delta is exactly that time fraction under linear easing.
+fn ring_spinner(
+    id: impl Into<ElementId>,
+    edge: f32,
+    stroke: f32,
+    gap_center: f32,
+    gap_degrees: f32,
+    period_ms: u64,
+    animate: bool,
+    color: Hsla,
+) -> AnyElement {
+    let progress = Rc::new(Cell::new(0.0_f32));
+    let paint_progress = progress.clone();
+    let element = canvas(
+        |_, _, _| (),
+        move |bounds, (), window, _| {
+            paint_ring_spinner(
+                bounds,
+                stroke,
+                gap_center,
+                gap_degrees,
+                paint_progress.get(),
+                color,
+                window,
+            );
+        },
+    )
+    .size(px(edge))
+    .flex_none();
+    if !animate {
+        return element.into_any_element();
+    }
+    element
+        .with_animation(
+            id.into(),
+            Animation::new(Duration::from_millis(period_ms)).repeat(),
+            move |element, delta| {
+                progress.set(delta);
+                element
+            },
+        )
+        .into_any_element()
+}
+
+/// The file-card upload ring: 20px with a 2px border whose top quadrant is
+/// transparent, rotating once per 0.8s (`FileCard.module.css .spinner`).
+fn file_card_spinner(id: impl Into<ElementId>, color: Hsla) -> AnyElement {
+    // Gap centered at the top (270° in screen degrees where 0° is east).
+    ring_spinner(id, 20., 2., 270., 90., 800, true, color)
+}
+
+/// The message-thumbnail loading glyph: `IconLoadingOutlineRegular` (a 300° arc
+/// opening at the right) under the `spinner-rotate` 0.9s linear animation.
+fn thumbnail_loading_spinner(id: impl Into<ElementId>, animate: bool, color: Hsla) -> AnyElement {
+    ring_spinner(id, 16., 1., 0., 60., 900, animate, color)
+}
+
+/// Oracle `progressBar` geometry: the bar is 35% of its track and the
+/// indeterminate animation translates it from -70% to +220% of its own width.
+struct ProgressBarSpec {
+    bar_width: f32,
+    travel_start: f32,
+    travel_end: f32,
+}
+
+fn progress_bar_spec(track_width: f32) -> ProgressBarSpec {
+    let bar_width = track_width * 0.35;
+    ProgressBarSpec {
+        bar_width,
+        travel_start: -0.7 * bar_width,
+        travel_end: 2.2 * bar_width,
+    }
+}
+
+/// The indeterminate progress bar: `1.2s ease-in-out infinite alternate` is one
+/// 2.4s eased bounce under GPUI's animation clock.
+fn indeterminate_progress_bar(
+    id: impl Into<ElementId>,
+    spec: ProgressBarSpec,
+    animate: bool,
+    color: gpui::Hsla,
+) -> AnyElement {
+    let bar = || {
+        div()
+            .absolute()
+            .top(px(0.))
+            .h_full()
+            .w(px(spec.bar_width))
+            .rounded(px(1.))
+            .bg(color)
+    };
+    if !animate {
+        return bar().left(px(0.)).into_any_element();
+    }
+    let start = spec.travel_start;
+    let end = spec.travel_end;
+    bar()
+        .left(px(start))
+        .with_animation(
+            id.into(),
+            Animation::new(Duration::from_millis(2400))
+                .repeat()
+                .with_easing(gpui::bounce(gpui::ease_in_out)),
+            move |element, delta| element.left(px(start + (end - start) * delta)),
+        )
+        .into_any_element()
+}
+
 struct Tooltip(SharedString);
 
 impl Render for Tooltip {
@@ -994,8 +1220,6 @@ fn interactive(button: Stateful<Div>, label: SharedString, cx: &App) -> Stateful
         .focus_ring_inset(cx)
         .focus(|button| button.opacity(1.))
         .cursor_pointer()
-        .hover(|button| button.opacity(0.9))
-        .active(|button| button.opacity(0.75))
         .tooltip(move |_, cx| cx.new(|_| Tooltip(label.clone())).into())
 }
 
@@ -1086,10 +1310,10 @@ impl Render for AttachmentView {
                         .items_center()
                         .justify_center()
                         .rounded_full()
-                        .border(px(0.5))
-                        .border_color(p.alias_border_l2_darkmode_thin)
                         .bg(p.specific_input_major)
                         .text_color(p.alias_label_secondary)
+                        .shadow(cx.theme().elevation_panel(p.alias_border_l2_darkmode_thin))
+                        .hover(|arrow| arrow.bg(p.alias_interactive_bg_hover_solid))
                         .child(icon("chevron-left-outline").size(16.)),
                     labels.scroll_left.clone().into(),
                     cx,
@@ -1110,10 +1334,10 @@ impl Render for AttachmentView {
                         .items_center()
                         .justify_center()
                         .rounded_full()
-                        .border(px(0.5))
-                        .border_color(p.alias_border_l2_darkmode_thin)
                         .bg(p.specific_input_major)
                         .text_color(p.alias_label_secondary)
+                        .shadow(cx.theme().elevation_panel(p.alias_border_l2_darkmode_thin))
+                        .hover(|arrow| arrow.bg(p.alias_interactive_bg_hover_solid))
                         .child(icon("chevron-right-outline").size(16.)),
                     labels.scroll_right.clone().into(),
                     cx,
@@ -1130,7 +1354,7 @@ impl Render for AttachmentView {
             root = root.child(
                 deferred(
                     anchored().position(point(px(0.), px(0.))).child(
-                        self.overlay(cx)
+                        self.overlay(viewport.width.into(), cx)
                             .relative()
                             .w(viewport.width)
                             .h(viewport.height),
@@ -1154,7 +1378,7 @@ impl Render for AttachmentView {
                 .items_center()
                 .justify_center()
                 .track_focus(&self.preview_focus)
-                .bg(p.alias_bg_mask_photo)
+                .bg(p.alias_bg_mask_1)
                 .block_mouse_except_scroll()
                 .on_click(cx.listener(|this, _, window, cx| this.close(window, cx)))
                 .on_key_down(cx.listener(|this, key: &KeyDownEvent, window, cx| {
@@ -1166,25 +1390,46 @@ impl Render for AttachmentView {
                 .child(
                     div()
                         .id("original-image")
-                        .w(relative(0.9))
-                        .h(relative(0.9))
+                        // The stage insets the preview by 40px a side; the image
+                        // letterboxes inside with `object-fit: contain`, capped at
+                        // the oracle's 1600px max width.
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .p(px(40.))
+                        .size_full()
                         .on_click(|_, _, cx| cx.stop_propagation())
-                        .child(img(source).size_full().object_fit(ObjectFit::Contain)),
+                        .child(
+                            img(source)
+                                // `max-width: min(100%, 1600px)` / `max-height: 100%`
+                                // inside the stage's 40px padding.
+                                .max_w(px((f32::from(viewport.width) - 80.).max(0.).min(1600.)))
+                                .max_h(px((f32::from(viewport.height) - 80.).max(0.)))
+                                .object_fit(ObjectFit::Contain)
+                                .rounded(px(12.))
+                                .bg(p.specific_input_major)
+                                .shadow(
+                                    cx.theme()
+                                        .elevation_prominent(p.alias_border_l2_darkmode_thin),
+                                ),
+                        ),
                 )
                 .child(
                     interactive(
                         div()
                             .id("close-attachment-preview")
                             .absolute()
-                            .top(px(16.))
-                            .right(px(16.))
-                            .size(px(32.))
+                            .top(px(20.))
+                            .right(px(20.))
+                            .size(px(36.))
                             .rounded_full()
                             .flex()
                             .items_center()
                             .justify_center()
-                            .bg(p.alias_button_contrast_fill)
-                            .text_color(p.alias_label_primary_inverted)
+                            .border(px(0.5))
+                            .border_color(p.alias_border_l2_darkmode_thin)
+                            .bg(p.specific_input_major)
+                            .text_color(p.alias_label_primary)
                             .child(icon("close-outline").size(16.)),
                         message(self.locale, "image.closePreview").into(),
                         cx,
