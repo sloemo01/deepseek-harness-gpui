@@ -191,6 +191,10 @@ mod boot_tests {
     use super::*;
     use axum::body::{Body, to_bytes};
     use axum::http::{HeaderMap, Method, Request, StatusCode, Uri, header};
+    use dsh_api_gateway::units::u001::host_events::{RemoteEventBroker, RemoteEventClientStream};
+    use dsh_api_gateway::units::u001::protocol::remote_event_stream_payload;
+    use dsh_api_gateway::units::u001::types::{CancelToken, PeerScope};
+    use dsh_api_remotes::units::u010b::host::ApiRemotesPlugin;
     use dsh_cordis::js_bridge::DisabledJsBridge;
     use dsh_core::PeerId;
     use dsh_core::ids::SessionId;
@@ -207,6 +211,7 @@ mod boot_tests {
     use dsh_interaction_user_approval::units::u009c::{
         ApprovalOutcome, ApprovalService as UserApprovalService, immediate_answerer,
     };
+    use dsh_prelude::futures::StreamExt;
     use dsh_prelude::serde_json::Value;
     use dsh_telemetry_otel::units::u040c as otel;
     use dsh_vendor_include::units::u102a::compose;
@@ -850,6 +855,263 @@ mod boot_tests {
             !second_target.exists(),
             "one-shot approval leaked into a later call"
         );
+        booted.runtime.shutdown().await;
+    }
+
+    async fn next_remote_waterfall(stream: &mut RemoteEventClientStream) -> Value {
+        loop {
+            let frame = tokio::time::timeout(std::time::Duration::from_secs(3), stream.next())
+                .await
+                .expect("timed out waiting for the approval waterfall frame")
+                .expect("remote event stream ended before the approval waterfall");
+            if frame.get("type").and_then(Value::as_str) == Some("waterfall") {
+                return frame;
+            }
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn remote_owner_decisions_drive_end_to_end_bash_escalation() {
+        let workspace = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
+        let mut booted = boot_shell_chain_inner(workspace.path(), "workspace-write", true).await;
+        let broker = Arc::new(RemoteEventBroker::new(None));
+        let remotes = ApiRemotesPlugin::with_home(
+            broker.clone(),
+            workspace.path().to_string_lossy().into_owned(),
+        );
+        booted
+            .runtime
+            .mount(&remotes)
+            .await
+            .expect("mount api-remotes");
+        let peer = PeerScope::owner();
+        let mut stream = broker
+            .open_remote_events(
+                &remote_event_stream_payload(),
+                peer.clone(),
+                CancelToken::new(),
+            )
+            .expect("owner event stream");
+        let ready = tokio::time::timeout(std::time::Duration::from_secs(3), stream.next())
+            .await
+            .expect("timed out waiting for event-stream ready frame")
+            .expect("event stream ended before ready");
+        assert_eq!(ready.get("type").and_then(Value::as_str), Some("ready"));
+        let client_id = ready
+            .get("clientId")
+            .and_then(Value::as_str)
+            .expect("ready clientId")
+            .to_owned();
+        let tools = booted
+            .runtime
+            .get::<ToolRegistry>("tools")
+            .expect("tools service");
+        let agent = live_agent(workspace.path(), "remote-approval-agent");
+        agent
+            .session()
+            .append(SessionEventInput {
+                kind: "turn/start".into(),
+                data: json!({"turn":1}),
+                surface_op: None,
+                source_event_seqs: None,
+                ignorable: None,
+                time: None,
+            })
+            .expect("turn start");
+
+        let approved_target = outside.path().join("remote-approved.txt");
+        let justification = "The test needs this exact file outside the workspace.";
+        let mut input = dsh_core_tools::units::u022b::ToolExecutionInput::root(
+            "remote-approved-call",
+            "bash",
+            json!({
+                "description":"Write outside workspace after owner approval",
+                "command":format!("printf remote-approved > {}", shell_quote(&approved_target)),
+                "timeoutMs":5000,
+                "sandbox_permissions":"danger-full-access",
+                "justification":justification
+            }),
+            dsh_core_tools::units::u022b::ToolSignal::new(),
+        );
+        input.agent = Some(agent.clone());
+        let executing = {
+            let tools = tools.clone();
+            tokio::spawn(async move { tools.execute_input(input).await })
+        };
+        let frame = next_remote_waterfall(&mut stream).await;
+        assert_eq!(
+            frame
+                .as_object()
+                .expect("waterfall frame object")
+                .keys()
+                .map(String::as_str)
+                .collect::<Vec<_>>(),
+            vec!["type", "event", "eventId", "agentId", "request"]
+        );
+        assert_eq!(frame["event"], "approval/request");
+        assert_eq!(frame["agentId"], Value::from(agent.id().to_string()));
+        let event_id = frame["eventId"].as_str().expect("eventId").to_owned();
+        let expected_reason = format!("escalate sandbox to danger-full-access: {justification}");
+        let expected_display = json!({
+            "en":format!("Allow this operation with danger-full-access permissions: {justification}"),
+            "zh":format!("允许本次操作使用 danger-full-access 权限：{justification}"),
+            "ja":format!("danger-full-access 権限でこの操作を許可します：{justification}"),
+            "es":format!("Permitir esta operación con permisos danger-full-access: {justification}"),
+            "fr":format!("Autoriser cette opération avec les permissions danger-full-access : {justification}"),
+            "de":format!("Diesen Vorgang mit danger-full-access-Berechtigungen zulassen: {justification}"),
+            "ru":format!("Разрешить эту операцию с правами danger-full-access: {justification}"),
+            "pt":format!("Permitir esta operação com permissões danger-full-access: {justification}"),
+        });
+        assert_eq!(
+            frame["request"],
+            json!({
+                "toolName":"bash",
+                "callId":"remote-approved-call",
+                "reason":expected_reason,
+                "displayReason":expected_display,
+            }),
+            "approval request wire shape must exactly match the oracle projection"
+        );
+        assert!(
+            !approved_target.exists(),
+            "command executed before the owner decision"
+        );
+        broker
+            .dispatch_event_result(
+                &json!({"args":{
+                    "clientId":client_id,
+                    "eventId":event_id,
+                    "outcome":{"kind":"result","value":"allowed-once"}
+                }}),
+                &peer,
+            )
+            .expect("dispatch owner approval");
+        let result = tokio::time::timeout(std::time::Duration::from_secs(3), executing)
+            .await
+            .expect("approved tool execution did not settle")
+            .expect("approved tool execution join");
+        assert!(
+            !result.is_error,
+            "approved execution failed: {:?}",
+            result.error
+        );
+        assert_eq!(
+            std::fs::read_to_string(&approved_target).unwrap(),
+            "remote-approved"
+        );
+
+        let rejected_target = outside.path().join("remote-rejected.txt");
+        let mut rejected_input = dsh_core_tools::units::u022b::ToolExecutionInput::root(
+            "remote-rejected-call",
+            "bash",
+            json!({
+                "description":"Write outside workspace after owner rejection",
+                "command":format!("printf remote-rejected > {}", shell_quote(&rejected_target)),
+                "timeoutMs":5000,
+                "sandbox_permissions":"danger-full-access",
+                "justification":justification
+            }),
+            dsh_core_tools::units::u022b::ToolSignal::new(),
+        );
+        rejected_input.agent = Some(agent.clone());
+        let rejected_execution = {
+            let tools = tools.clone();
+            tokio::spawn(async move { tools.execute_input(rejected_input).await })
+        };
+        let rejected_frame = next_remote_waterfall(&mut stream).await;
+        assert_eq!(rejected_frame["event"], "approval/request");
+        assert_eq!(rejected_frame["request"]["callId"], "remote-rejected-call");
+        assert!(
+            !rejected_target.exists(),
+            "rejected command executed before decision"
+        );
+        broker
+            .dispatch_event_result(
+                &json!({"args":{
+                    "clientId":client_id,
+                    "eventId":rejected_frame["eventId"],
+                    "outcome":{"kind":"result","value":"rejected"}
+                }}),
+                &peer,
+            )
+            .expect("dispatch owner rejection");
+        let rejected = tokio::time::timeout(std::time::Duration::from_secs(3), rejected_execution)
+            .await
+            .expect("rejected tool execution did not settle")
+            .expect("rejected tool execution join");
+        assert!(
+            rejected.is_error,
+            "rejected escalation unexpectedly succeeded"
+        );
+        assert_eq!(
+            rejected
+                .error
+                .as_ref()
+                .and_then(|error| error.info.as_ref())
+                .map(|info| info.code.as_str()),
+            Some("SANDBOX_ESCALATION_REJECTED")
+        );
+        assert!(
+            !rejected_target.exists(),
+            "rejected command executed after denial"
+        );
+
+        let leak_target = outside.path().join("remote-one-shot-leak.txt");
+        let mut leak_input = dsh_core_tools::units::u022b::ToolExecutionInput::root(
+            "remote-one-shot-leak",
+            "bash",
+            json!({
+                "description":"Verify the approved grant does not leak",
+                "command":format!("printf leak > {}", shell_quote(&leak_target)),
+                "timeoutMs":5000
+            }),
+            dsh_core_tools::units::u022b::ToolSignal::new(),
+        );
+        leak_input.agent = Some(agent.clone());
+        let leak = tools.execute_input(leak_input).await;
+        assert!(
+            !leak.is_error,
+            "ordinary sandbox denial became a tool failure"
+        );
+        assert_eq!(
+            leak.value
+                .as_ref()
+                .and_then(|value| value.get("sandbox"))
+                .and_then(|sandbox| sandbox.get("denied"))
+                .and_then(Value::as_bool),
+            Some(true)
+        );
+        assert!(
+            !leak_target.exists(),
+            "one-shot approval leaked into a later call"
+        );
+
+        let events = agent.session().events();
+        let asked = events
+            .iter()
+            .filter(|event| event.kind == "approval/asked")
+            .map(|event| event.data.clone())
+            .collect::<Vec<_>>();
+        let decided = events
+            .iter()
+            .filter(|event| event.kind == "approval/decided")
+            .map(|event| event.data.clone())
+            .collect::<Vec<_>>();
+        assert_eq!(asked.len(), 2, "unexpected approval asks: {asked:?}");
+        assert_eq!(
+            decided.len(),
+            2,
+            "unexpected approval decisions: {decided:?}"
+        );
+        assert_eq!(asked[0]["toolName"], "bash");
+        assert_eq!(asked[0]["callId"], "remote-approved-call");
+        assert_eq!(asked[1]["callId"], "remote-rejected-call");
+        assert_eq!(decided[0]["id"], asked[0]["id"]);
+        assert_eq!(decided[0]["outcome"], "allowed-once");
+        assert_eq!(decided[1]["id"], asked[1]["id"]);
+        assert_eq!(decided[1]["outcome"], "rejected");
         booted.runtime.shutdown().await;
     }
 

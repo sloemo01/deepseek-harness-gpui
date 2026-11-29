@@ -59,6 +59,7 @@ use dsh_api_terminal_controller::units::u004b::signal::CancelToken as TerminalCa
 use dsh_api_terminal_controller::units::u004b::types::{
     TerminalCreateRequest, TerminalInput, TerminalRetentionFrame,
 };
+use dsh_interaction_commands::units::u007c::{CommandRuntime, ScopeKey};
 use dsh_api_workspace_controller::units::u005a::{
     WorkspaceArchiveSessionRequest, WorkspaceArchiveValue, WorkspaceBaseline,
     WorkspaceCreateRequest, WorkspaceCreateValue, WorkspaceDeleteRequest, WorkspaceDeleteValue,
@@ -1871,6 +1872,11 @@ pub struct BrowserBackend {
     next_projection_token: AtomicU64,
     session_create_lock: AsyncMutex<()>,
     command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
+    /// Canonical slash-command registry owning the `commands/list` Remote
+    /// surface. Command plugins register into this one runtime as their
+    /// migration units land; the endpoint reads the live registry, so the
+    /// catalog is never a second handwritten copy.
+    command_runtime: Arc<CommandRuntime>,
     agent_host: LiveAgentHost,
     default_model: AgentModelSelection,
     session_event_objects: SyncMutex<HashMap<String, u64>>,
@@ -2141,6 +2147,7 @@ impl BrowserBackend {
             next_projection_token: AtomicU64::new(1),
             session_create_lock: AsyncMutex::new(()),
             command_serving: SyncMutex::new(None),
+            command_runtime: Arc::new(CommandRuntime::new()),
             agent_host,
             default_model,
             session_event_objects: SyncMutex::new(HashMap::new()),
@@ -2172,6 +2179,12 @@ impl BrowserBackend {
 
     fn command_serving(&self) -> Option<Arc<SessionCommandServing>> {
         self.command_serving.lock().expect("poisoned").clone()
+    }
+
+    /// The backend-owned slash-command registry. Mirrors the oracle
+    /// `commands` service: one runtime every command plugin registers into.
+    pub fn command_runtime(&self) -> Arc<CommandRuntime> {
+        self.command_runtime.clone()
     }
 
     /// Stable runtime token for one session id. Tokens are never reused across
@@ -4146,6 +4159,20 @@ pub fn compose_dispatcher_with_backend_and_llm(
             Box::pin(async move {
                 let request = decode(&args, 0, "session/search request")?;
                 backend.session_search(request).await
+            })
+        })
+    });
+    // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` —
+    // name-sorted effective descriptors of the receiving agent's scope after
+    // scoped shadowing, read live from the one backend-owned registry.
+    register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+                let scope = ScopeKey::new(agent_id);
+                encode(backend.command_runtime().list(Some(&scope)))
             })
         })
     });
