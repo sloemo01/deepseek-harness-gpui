@@ -122,6 +122,8 @@ impl JsWebRouteMirror for WebServerRouteMirror {
                     headers: request.headers,
                     body_base64,
                     peer: peer_projection(&peer),
+                    remote_addr: request.remote_addr,
+                    local_addr: request.local_addr,
                 };
                 match bridge.invoke_web_route(&callback_id, wire).await {
                     Ok(response) => {
@@ -416,6 +418,8 @@ mod tests {
             headers: vec![("host".into(), "127.0.0.1".into())],
             body: body.to_vec(),
             signal: None,
+            remote_addr: None,
+            local_addr: None,
         }
     }
 

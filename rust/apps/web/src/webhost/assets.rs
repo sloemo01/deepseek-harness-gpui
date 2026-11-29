@@ -252,6 +252,8 @@ pub async fn handle(
         headers: super::admission::headers_vec(&parts.headers),
         body: Vec::new(),
         signal: None,
+        remote_addr: None,
+        local_addr: None,
     };
     drop(body);
     match state.webserver().read_resource(web_request, peer.web).await {
