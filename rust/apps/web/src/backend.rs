@@ -2471,15 +2471,7 @@ impl BrowserBackend {
     ) -> Result<Arc<Self>, String> {
         let profile_settings = options.profile_settings.map(|(namespaces, owner)| {
             (namespaces.iter().map(|ns| (*ns).to_owned()).collect(), owner)
-        }).or_else(|| {
-            let (runtime, _) = profile.as_ref()?;
-            let settings = runtime.get::<crate::profile_settings::ProfileModelsSettings>(
-                crate::profile_settings::PROFILE_MODELS_SETTINGS,
-            )?;
-            let owner: Arc<dyn settings_controller::SettingsFormsPort> =
-                Arc::new(settings_controller::SettingsFormsAdapter::new(settings.forms.clone()));
-            Some((vec![settings.namespace.clone()], owner))
-        });
+        }).or_else(|| profile.as_ref().and_then(|(runtime, _)| native_models_settings(runtime)));
         if let Some(directory) = &options.documents_directory {
             dsh_api_workspace_controller::units::u005a::validate_documents_directory(directory)?;
         }
@@ -5139,6 +5131,16 @@ pub fn compose_dispatcher_with_backend_and_llm(
     finish_dispatcher(TypertGatewayDispatcher::new(), backend, llm, default_model)
 }
 
+fn native_models_settings(
+    runtime: &dsh_cordis::Runtime,
+) -> Option<(Vec<String>, Arc<dyn settings_controller::SettingsFormsPort>)> {
+    let settings = runtime.get::<crate::profile_settings::ProfileModelsSettings>(
+        crate::profile_settings::PROFILE_MODELS_SETTINGS,
+    )?;
+    let owner = settings_controller::SettingsFormsAdapter::new(settings.forms.clone());
+    Some((vec![settings.namespace.clone()], Arc::new(owner)))
+}
+
 struct ProfileSettingsRouter {
     namespaces: Vec<String>,
     live: Arc<dyn settings_controller::SettingsFormsPort>,
@@ -7584,17 +7586,12 @@ mod tests {
         };
         let booted = boot().await;
         let llm = booted.runtime.get::<LlmRuntime>("llm").unwrap();
-        let mut dispatcher = TypertGatewayDispatcher::new();
-        let backend = BrowserBackend::open_with_profile(
-            &root.join("browser"),
-            BrowserBackendOptions { compose_plugin_manager: false, ..BrowserBackendOptions::default() },
-            Some((&booted.runtime, &mut dispatcher)),
-        ).await.unwrap();
-        let (namespaces, live) = backend.profile_settings.as_ref().unwrap();
+        let backend = BrowserBackend::open(&root.join("browser")).await.unwrap();
+        let (namespaces, live) = native_models_settings(&booted.runtime).unwrap();
         let controller = SettingsController::new(Arc::new(StaticServiceLocator {
             settings: Some(Arc::new(ProfileSettingsRouter {
-                namespaces: namespaces.clone(),
-                live: live.clone(),
+                namespaces,
+                live,
                 local: backend.settings.clone(),
             })),
             credentials: None,
