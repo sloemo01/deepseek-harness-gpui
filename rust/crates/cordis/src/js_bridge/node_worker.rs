@@ -3505,6 +3505,37 @@ function makeWebServerProjection(scope) {
   };
 }
 
+function makeCredentialsProjection() {
+  const optional = (promise) => promise.then((value) => value === null ? undefined : value);
+  return {
+    __bridgeProjection: 'credentials',
+    resolve(ref) {
+      return optional(hostServiceCall('credentials/resolve', { ref }));
+    },
+    describe(ref) {
+      return hostServiceCall('credentials/describe', { ref });
+    },
+    async set(ref, value) {
+      await hostServiceCall('credentials/set', { ref, value });
+    },
+    async unset(ref) {
+      await hostServiceCall('credentials/unset', { ref });
+    },
+    readRecord(key) {
+      return optional(hostServiceCall('credentials/readRecord', { key }));
+    },
+    describeRecord(key) {
+      return hostServiceCall('credentials/describeRecord', { key });
+    },
+    listRecords() {
+      return hostServiceCall('credentials/listRecords', {});
+    },
+    async deleteRecord(key) {
+      await hostServiceCall('credentials/deleteRecord', { key });
+    },
+  };
+}
+
 function makeApprovalProjection() {
   return {
     __bridgeProjection: 'approval',
@@ -3827,6 +3858,10 @@ function installBridgeProjections(scope, scopeServices) {
   if (names.includes('approval') && serviceRegistry.approval === undefined) {
     serviceRegistry.approval = makeApprovalProjection();
     serviceOwners.set('approval', 'bridge-projection');
+  }
+  if (names.includes('credentials') && serviceRegistry.credentials === undefined) {
+    serviceRegistry.credentials = makeCredentialsProjection();
+    serviceOwners.set('credentials', 'bridge-projection');
   }
   if (names.includes('loader') && serviceRegistry.loader === undefined) {
     serviceRegistry.loader = getWorkerRootContext().loader;
