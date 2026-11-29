@@ -1,10 +1,13 @@
 //! Host-side Connection admission seam from `rpc-host.ts` and `authentication.ts`.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
-use dsh_client_connection_trust::{ConnectionTrustRequest, is_trusted_api_request_with_protocol};
+use dsh_client_connection_trust::{
+    ConnectionTrustRequest, assert_trusted_authority, is_remote_authority,
+    is_trusted_api_request_with_protocol,
+};
 use dsh_host_webserver::units::u007c::{
     WebAdmission, WebAuthPolicy, WebAuthRequest, WebPeer, WebServer,
 };
@@ -133,13 +136,14 @@ pub trait HostAuthenticationProvider: Send + Sync {
 }
 
 struct ProviderEntry {
+    id: u64,
     provider: Arc<dyn HostAuthenticationProvider>,
 }
 
 /// Registration withdrawal matching the oracle's effect-owned provider seat.
 pub struct HostAuthenticationRegistration {
     registry: Weak<Mutex<Vec<ProviderEntry>>>,
-    provider: Weak<dyn HostAuthenticationProvider>,
+    id: u64,
 }
 
 impl Drop for HostAuthenticationRegistration {
@@ -148,12 +152,7 @@ impl Drop for HostAuthenticationRegistration {
             return;
         };
         let mut entries = registry.lock().expect("connection authentication poisoned");
-        let withdrawn = self.provider.upgrade();
-        if let Some(index) = entries.iter().position(|entry| {
-            withdrawn
-                .as_ref()
-                .is_some_and(|provider| Arc::ptr_eq(&entry.provider, provider))
-        }) {
+        if let Some(index) = entries.iter().position(|entry| entry.id == self.id) {
             entries.remove(index);
         }
     }
@@ -162,6 +161,7 @@ impl Drop for HostAuthenticationRegistration {
 /// Credential verifier registry whose provider order is registration order.
 pub struct ConnectionAuthentication {
     providers: Arc<Mutex<Vec<ProviderEntry>>>,
+    next_registration: AtomicU64,
     disposed: AtomicBool,
 }
 
@@ -175,6 +175,7 @@ impl ConnectionAuthentication {
     pub fn new() -> Self {
         Self {
             providers: Arc::new(Mutex::new(Vec::new())),
+            next_registration: AtomicU64::new(1),
             disposed: AtomicBool::new(false),
         }
     }
@@ -186,14 +187,14 @@ impl ConnectionAuthentication {
         if self.disposed.load(Ordering::SeqCst) {
             panic!("connection: authentication registry is disposed");
         }
-        let weak_provider = Arc::downgrade(&provider);
+        let id = self.next_registration.fetch_add(1, Ordering::SeqCst);
         self.providers
             .lock()
             .expect("connection authentication poisoned")
-            .push(ProviderEntry { provider });
+            .push(ProviderEntry { id, provider });
         HostAuthenticationRegistration {
             registry: Arc::downgrade(&self.providers),
-            provider: weak_provider,
+            id,
         }
     }
 
@@ -205,6 +206,14 @@ impl ConnectionAuthentication {
             .clear();
     }
 
+    fn contains_provider(&self, id: u64) -> bool {
+        self.providers
+            .lock()
+            .expect("connection authentication poisoned")
+            .iter()
+            .any(|entry| entry.id == id)
+    }
+
     /// Verify credentials without applying a source policy. The first live
     /// Peer wins; provider failures are logged and produce 503 when no later
     /// provider succeeds.
@@ -213,12 +222,15 @@ impl ConnectionAuthentication {
             return HostPeerAdmission::Rejection(401);
         }
         let mut failed = false;
-        for entry in self
+        let entries = self
             .providers
             .lock()
             .expect("connection authentication poisoned")
-            .clone()
-        {
+            .clone();
+        for entry in entries {
+            if !self.contains_provider(entry.id) {
+                continue;
+            }
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 entry.provider.authenticate(request)
             }));
@@ -230,7 +242,9 @@ impl ConnectionAuthentication {
                 return HostPeerAdmission::Rejection(401);
             }
             match result {
-                Ok(Some(peer)) if peer.is_live() => return HostPeerAdmission::Peer(peer),
+                Ok(Some(peer)) if peer.is_live() && self.contains_provider(entry.id) => {
+                    return HostPeerAdmission::Peer(peer);
+                }
                 Ok(Some(_)) | Ok(None) => {}
                 Err(error) => {
                     tracing::warn!("Connection authentication provider failed: {error}");
@@ -247,6 +261,7 @@ impl ConnectionAuthentication {
 impl Clone for ProviderEntry {
     fn clone(&self) -> Self {
         Self {
+            id: self.id,
             provider: self.provider.clone(),
         }
     }
@@ -263,15 +278,32 @@ pub struct HostConnectionService {
 }
 
 impl HostConnectionService {
-    pub fn new(trusted_hosts: Vec<String>) -> Arc<Self> {
-        Arc::new(Self {
+    /// Construct after validating the oracle's trustedHosts config boundary.
+    pub fn try_new(trusted_hosts: Vec<String>) -> Result<Arc<Self>, String> {
+        for entry in &trusted_hosts {
+            assert_trusted_authority(entry)?;
+        }
+        Ok(Arc::new(Self {
             authentication: Arc::new(ConnectionAuthentication::new()),
             browser_peer: Arc::new(HostPeer::owner(
                 crate::units::u139b::ConnectionInteractions::Answer,
             )),
             trusted_hosts,
             disposed: AtomicBool::new(false),
-        })
+        }))
+    }
+
+    /// Construct a validated service. Invalid deployment configuration is a
+    /// load-time defect and must never degrade to silently broad or absent trust.
+    pub fn new(trusted_hosts: Vec<String>) -> Arc<Self> {
+        Self::try_new(trusted_hosts).expect("invalid client-connection trustedHosts entry")
+    }
+
+    /// Whether any validated authority names a non-loopback remote host.
+    pub fn allows_remote_authorities(&self) -> bool {
+        self.trusted_hosts
+            .iter()
+            .any(|entry| is_remote_authority(entry))
     }
 
     pub fn authentication(&self) -> Arc<ConnectionAuthentication> {
@@ -371,5 +403,98 @@ pub fn trust_request_from_web(request: &WebAuthRequest) -> ConnectionTrustReques
             .as_ref()
             .is_some_and(CancellationToken::is_cancelled),
         socket_destroyed: request.socket_destroyed,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct PeerProvider {
+        peer: Arc<HostPeer>,
+        calls: Mutex<usize>,
+    }
+
+    impl PeerProvider {
+        fn new() -> Self {
+            Self {
+                peer: Arc::new(HostPeer::owner(
+                    crate::units::u139b::ConnectionInteractions::Answer,
+                )),
+                calls: Mutex::new(0),
+            }
+        }
+    }
+
+    impl HostAuthenticationProvider for PeerProvider {
+        fn authenticate(
+            &self,
+            _request: &ConnectionTrustRequest,
+        ) -> Result<Option<Arc<HostPeer>>, String> {
+            *self.calls.lock().expect("provider calls poisoned") += 1;
+            Ok(Some(self.peer.clone()))
+        }
+    }
+
+    struct SelfWithdrawingProvider {
+        peer: Arc<HostPeer>,
+        registration: Mutex<Option<HostAuthenticationRegistration>>,
+    }
+
+    impl HostAuthenticationProvider for SelfWithdrawingProvider {
+        fn authenticate(
+            &self,
+            _request: &ConnectionTrustRequest,
+        ) -> Result<Option<Arc<HostPeer>>, String> {
+            let registration = self
+                .registration
+                .lock()
+                .expect("self-withdrawing registration poisoned")
+                .take();
+            drop(registration);
+            Ok(Some(self.peer.clone()))
+        }
+    }
+
+    #[test]
+    fn withdrawn_provider_is_skipped_before_invocation() {
+        let authentication = ConnectionAuthentication::new();
+        let provider = Arc::new(PeerProvider::new());
+        let registration = authentication.register(provider.clone());
+        drop(registration);
+        assert!(matches!(
+            authentication.authenticate(&ConnectionTrustRequest::default()),
+            HostPeerAdmission::Rejection(401)
+        ));
+        assert_eq!(*provider.calls.lock().expect("provider calls poisoned"), 0);
+    }
+
+    #[test]
+    fn provider_result_is_ignored_when_registration_withdraws_during_verification() {
+        let authentication = ConnectionAuthentication::new();
+        let provider = Arc::new(SelfWithdrawingProvider {
+            peer: Arc::new(HostPeer::owner(
+                crate::units::u139b::ConnectionInteractions::Answer,
+            )),
+            registration: Mutex::new(None),
+        });
+        let registration = authentication.register(provider.clone());
+        *provider
+            .registration
+            .lock()
+            .expect("self-withdrawing registration poisoned") = Some(registration);
+        assert!(matches!(
+            authentication.authenticate(&ConnectionTrustRequest::default()),
+            HostPeerAdmission::Rejection(401)
+        ));
+    }
+
+    #[test]
+    fn host_service_validates_authorities_and_reports_remote_allowance() {
+        assert!(HostConnectionService::try_new(vec!["bad host".to_owned()]).is_err());
+        let loopback = HostConnectionService::try_new(vec!["127.0.0.1:3080".to_owned()]).unwrap();
+        assert!(!loopback.allows_remote_authorities());
+        let remote = HostConnectionService::try_new(vec!["harness.internal".to_owned()]).unwrap();
+        assert!(remote.allows_remote_authorities());
     }
 }
