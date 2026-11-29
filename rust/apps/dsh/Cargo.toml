@@ -35,10 +35,12 @@ dsh-interaction-user-approval = { path = "../../crates/interaction/user-approval
 dsh-preset-agent-preset-registry = { path = "../../crates/preset/agent-preset-registry" }
 dsh-vendor-include = { path = "../../crates/vendor/include" }
 dsh-settings-settings = { path = "../../crates/settings/settings" }
+dsh-subprocess-subprocess = { path = "../../crates/subprocess/subprocess" }
 dsh-util-atomic-write = { path = "../../crates/util/atomic-write" }
 serde_json = { workspace = true }
 dsh-prelude = { path = "../../crates/prelude" }
 tokio = { workspace = true }
+tokio-util = { version = "0.7", features = ["rt"] }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 uuid = { workspace = true }

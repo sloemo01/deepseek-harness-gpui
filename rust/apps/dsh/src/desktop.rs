@@ -152,6 +152,7 @@ pub async fn run(
         .as_ref()
         .map(|directory| directory.join("desktop-backend"))
         .unwrap_or_else(|| options.home.join("desktop-backend"));
+    let launched_through_ssh = crate::startup_surface::process_launched_through_ssh();
     let boot = tokio::spawn(boot_profile(options));
     let mut runtime = match wait_for_boot(boot, &mut reader, &events, &mut signals).await? {
         Ok(runtime) => runtime,
@@ -249,7 +250,7 @@ pub async fn run(
         .booted
         .runtime
         .get::<dsh_host_webserver::units::u007c::WebServer>("webServer");
-    let state = Arc::new(match host_webserver {
+    let state = Arc::new(match host_webserver.clone() {
         Some(webserver) => HostState::new(router).with_webserver(webserver),
         None => HostState::new(router),
     });
@@ -263,12 +264,7 @@ pub async fn run(
     ));
     let address = match state.lifecycle().ready().await {
         Ok(address) => {
-            if let Some(webserver) =
-                runtime
-                    .booted
-                    .runtime
-                    .get::<dsh_host_webserver::units::u007c::WebServer>("webServer")
-            {
+            if let Some(webserver) = host_webserver.as_ref() {
                 webserver.set_listened_port(address.port());
             }
             address
@@ -290,6 +286,24 @@ pub async fn run(
         }
     };
     runtime.mark_transport_ready();
+    let web_app = runtime
+        .booted
+        .runtime
+        .get::<dsh_boot_app_boot::units::u093a::WebAppService>("webApp");
+    let startup_surface = if let (Some(webserver), Some(web_app)) = (host_webserver, web_app) {
+        let advertised = web_app
+            .advertised_url()
+            .expect("webserver origin is available after the desktop listener becomes ready");
+        let config = web_app.startup_config();
+        Some(crate::startup_surface::publish_startup_surface(
+            &config,
+            &advertised,
+            &webserver,
+            launched_through_ssh,
+        ))
+    } else {
+        None
+    };
     events
         .send(HostEvent::Ready {
             url: format!("http://{address}"),
@@ -316,6 +330,9 @@ pub async fn run(
     .await;
     // Plugin teardown is part of the acknowledged Host shutdown. The shell's
     // deadline therefore covers both HTTP drain and the Cordis effect stack.
+    // Cancel an unfinished browser launcher before that effect stack unwinds,
+    // matching the oracle web-runtime disposal ordering.
+    drop(startup_surface);
     runtime.shutdown().await;
     if let Trigger::Natural(0) = trigger {
         let _ = events.send(HostEvent::ShutdownComplete).await;
