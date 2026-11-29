@@ -92,15 +92,21 @@ impl DesktopUpdateSettings {
                         _ => unreachable!(),
                     };
                     let entry = json!({
-                        "time": Utc::now().to_rfc3339(),
+                        "time": Utc::now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string(),
                         "event": "settings-save-failed",
                         "effect": effect,
                         "path": self.path,
                         "reason": reason,
                     });
-                    if let Err(log_error) = fs::OpenOptions::new()
-                        .create(true)
-                        .append(true)
+                    let mut log_options = fs::OpenOptions::new();
+                    log_options.create(true).append(true);
+                    // The oracle appends diagnostics with mode 0o600.
+                    #[cfg(unix)]
+                    {
+                        use std::os::unix::fs::OpenOptionsExt;
+                        log_options.mode(0o600);
+                    }
+                    if let Err(log_error) = log_options
                         .open(format!("{}.save.jsonl", self.path.display()))
                         .and_then(|mut file| {
                             use std::io::Write;
