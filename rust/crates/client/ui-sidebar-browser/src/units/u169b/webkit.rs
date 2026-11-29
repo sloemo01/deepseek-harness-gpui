@@ -1,0 +1,456 @@
+#![allow(deprecated, unexpected_cfgs)]
+
+use std::ffi::{CStr, CString, c_char, c_void};
+use std::sync::OnceLock;
+
+use block::{Block, ConcreteBlock};
+use cocoa::base::{BOOL, NO, YES, id, nil};
+use cocoa::foundation::{NSPoint, NSRect, NSSize};
+use dsh_ui_prelude::gpui::{Bounds, Pixels, Window};
+use objc::declare::ClassDecl;
+use objc::runtime::{Class, Object, Sel};
+use objc::{class, msg_send, sel, sel_impl};
+use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+use url::Url;
+
+#[link(name = "WebKit", kind = "framework")]
+unsafe extern "C" {}
+
+use super::frame::{BrowserAddressState, BrowserFrameState, BrowserLoadError};
+use super::model::{BrowserAddressFailure, BrowserTarget, parse_browser_address};
+
+pub(super) enum Event {
+    Changed {
+        loading: bool,
+        error: Option<BrowserLoadError>,
+    },
+    Popup(String),
+    PolicyInstalled(bool),
+}
+
+struct Delegate {
+    events: async_channel::Sender<Event>,
+    host: Url,
+    navigation: id,
+}
+
+pub(super) struct WebKit {
+    view: id,
+    delegate: id,
+    visible: bool,
+    policy_ready: Option<bool>,
+    pending: Option<String>,
+}
+
+fn allowed(raw: &str, host: &Url) -> bool {
+    let Ok(url) = Url::parse(raw) else {
+        return false;
+    };
+    parse_browser_address(raw, Some(host.as_str())).is_ok()
+        && !(url.port() == host.port()
+            && (url.host_str() == host.host_str()
+                || matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))))
+}
+
+unsafe fn string(value: id) -> Option<String> {
+    if value == nil {
+        return None;
+    }
+    let bytes: *const c_char = unsafe { msg_send![value, UTF8String] };
+    (!bytes.is_null()).then(|| unsafe { CStr::from_ptr(bytes).to_string_lossy().into_owned() })
+}
+
+unsafe fn url(value: id) -> Option<String> {
+    if value == nil {
+        return None;
+    }
+    unsafe { string(msg_send![value, absoluteString]) }
+}
+
+unsafe fn delegate(this: &Object) -> *mut Delegate {
+    unsafe { (*this.get_ivar::<*mut c_void>("state")).cast() }
+}
+
+extern "C" fn policy(this: &Object, _: Sel, _: id, action: id, reply: *const c_void) {
+    unsafe {
+        let state = &*delegate(this);
+        let request: id = msg_send![action, request];
+        let frame: id = msg_send![action, targetFrame];
+        let main: BOOL = if frame == nil {
+            YES
+        } else {
+            msg_send![frame, isMainFrame]
+        };
+        let main = main == YES;
+        let destination = url(msg_send![request, URL]);
+        let permitted = !main
+            || destination
+                .as_deref()
+                .is_some_and(|url| allowed(url, &state.host));
+        let download: BOOL = msg_send![action, shouldPerformDownload];
+        (*(reply.cast::<Block<(isize,), ()>>())).call((isize::from(permitted && download == NO),));
+    }
+}
+
+extern "C" fn popup(this: &Object, _: Sel, _: id, _: id, action: id, _: id) -> id {
+    unsafe {
+        let state = &*delegate(this);
+        let request: id = msg_send![action, request];
+        let body: id = msg_send![request, HTTPBody];
+        let stream: id = msg_send![request, HTTPBodyStream];
+        let method = string(msg_send![request, HTTPMethod]);
+        if body == nil
+            && stream == nil
+            && method.as_deref() == Some("GET")
+            && let Some(url) = url(msg_send![request, URL])
+            && allowed(&url, &state.host)
+        {
+            let _ = state.events.try_send(Event::Popup(url));
+        }
+        nil
+    }
+}
+
+extern "C" fn started(this: &Object, _: Sel, _: id, navigation: id) {
+    unsafe {
+        let state = &mut *delegate(this);
+        state.navigation = navigation;
+        let _ = state.events.try_send(Event::Changed {
+            loading: true,
+            error: None,
+        });
+    }
+}
+
+extern "C" fn changed(this: &Object, selector: Sel, _: id, navigation: id) {
+    unsafe {
+        let state = &*delegate(this);
+        if state.navigation == navigation {
+            let _ = state.events.try_send(Event::Changed {
+                loading: selector != sel!(webView:didFinishNavigation:),
+                error: None,
+            });
+        }
+    }
+}
+
+extern "C" fn failed(this: &Object, _: Sel, _: id, navigation: id, error: id) {
+    unsafe {
+        let state = &*delegate(this);
+        let code: isize = msg_send![error, code];
+        if state.navigation == navigation && code != -999 {
+            let _ = state.events.try_send(Event::Changed {
+                loading: false,
+                error: Some(BrowserLoadError {
+                    code: i32::try_from(code).ok(),
+                    description: string(msg_send![error, localizedDescription]),
+                }),
+            });
+        }
+    }
+}
+
+extern "C" fn challenge(_: &Object, _: Sel, _: id, challenge: id, reply: *const c_void) {
+    unsafe {
+        let space: id = msg_send![challenge, protectionSpace];
+        let method = string(msg_send![space, authenticationMethod]);
+        let disposition = if method.as_deref() == Some("NSURLAuthenticationMethodServerTrust") {
+            1
+        } else {
+            2
+        };
+        (*(reply.cast::<Block<(isize, id), ()>>())).call((disposition, nil));
+    }
+}
+
+fn delegate_class() -> &'static Class {
+    static CLASS: OnceLock<&Class> = OnceLock::new();
+    CLASS.get_or_init(|| unsafe {
+        let mut decl = ClassDecl::new("DSHBrowserWebKitDelegate", class!(NSObject)).unwrap();
+        decl.add_ivar::<*mut c_void>("state");
+        decl.add_method(
+            sel!(webView:decidePolicyForNavigationAction:decisionHandler:),
+            policy as extern "C" fn(&Object, Sel, id, id, *const c_void),
+        );
+        decl.add_method(
+            sel!(webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:),
+            popup as extern "C" fn(&Object, Sel, id, id, id, id) -> id,
+        );
+        decl.add_method(
+            sel!(webView:didStartProvisionalNavigation:),
+            started as extern "C" fn(&Object, Sel, id, id),
+        );
+        for selector in [
+            sel!(webView:didReceiveServerRedirectForProvisionalNavigation:),
+            sel!(webView:didCommitNavigation:),
+            sel!(webView:didFinishNavigation:),
+        ] {
+            decl.add_method(selector, changed as extern "C" fn(&Object, Sel, id, id));
+        }
+        for selector in [
+            sel!(webView:didFailNavigation:withError:),
+            sel!(webView:didFailProvisionalNavigation:withError:),
+        ] {
+            decl.add_method(selector, failed as extern "C" fn(&Object, Sel, id, id, id));
+        }
+        decl.add_method(
+            sel!(webView:didReceiveAuthenticationChallenge:completionHandler:),
+            challenge as extern "C" fn(&Object, Sel, id, id, *const c_void),
+        );
+        decl.register()
+    })
+}
+
+impl WebKit {
+    pub(super) fn new(host: Url, events: async_channel::Sender<Event>) -> Self {
+        unsafe {
+            let configuration: id = msg_send![class!(WKWebViewConfiguration), new];
+            let controller: id = msg_send![configuration, userContentController];
+            let retained: id = msg_send![controller, retain];
+            let policy_events = events.clone();
+            let completion = ConcreteBlock::new(move |rules: id, _: id| {
+                if rules != nil {
+                    let _: () = msg_send![retained, addContentRuleList: rules];
+                }
+                let _: () = msg_send![retained, release];
+                let _ = policy_events.try_send(Event::PolicyInstalled(rules != nil));
+            })
+            .copy();
+            let port = host
+                .port()
+                .map_or_else(String::new, |port| format!(":{port}"));
+            let rules = [
+                host.host_str().unwrap_or_default(),
+                "localhost",
+                "127.0.0.1",
+                "[::1]",
+            ]
+            .into_iter()
+            .map(|host| {
+                host.replace('.', "\\.")
+                    .replace('[', "\\[")
+                    .replace(']', "\\]")
+            })
+            .map(|host| format!("^[a-z]+://{host}{port}/"))
+            .chain(std::iter::once("^[a-z]+://[^/]*@".to_owned()))
+            .map(|filter| {
+                serde_json::json!({
+                    "trigger": { "url-filter": filter },
+                    "action": { "type": "block" }
+                })
+            })
+            .collect::<Vec<_>>();
+            let rules = serde_json::to_string(&rules).unwrap();
+            let rules = CString::new(rules).unwrap();
+            let json: id = msg_send![class!(NSString), stringWithUTF8String: rules.as_ptr()];
+            let name = CString::new(format!("dsh-guest-host{port}")).unwrap();
+            let name: id = msg_send![class!(NSString), stringWithUTF8String: name.as_ptr()];
+            let list_store: id = msg_send![class!(WKContentRuleListStore), defaultStore];
+            let _: () = msg_send![list_store, compileContentRuleListForIdentifier: name encodedContentRuleList: json completionHandler: &*completion];
+            let store: id = msg_send![class!(WKWebsiteDataStore), nonPersistentDataStore];
+            let _: () = msg_send![configuration, setWebsiteDataStore: store];
+            let view: id = msg_send![class!(WKWebView), alloc];
+            let frame = NSRect::new(NSPoint::new(0., 0.), NSSize::new(0., 0.));
+            let view: id = msg_send![view, initWithFrame: frame configuration: configuration];
+            let _: () = msg_send![configuration, release];
+            let delegate: id = msg_send![delegate_class(), new];
+            (*delegate).set_ivar(
+                "state",
+                Box::into_raw(Box::new(Delegate {
+                    events,
+                    host,
+                    navigation: nil,
+                }))
+                .cast::<c_void>(),
+            );
+            let _: () = msg_send![view, setNavigationDelegate: delegate];
+            let _: () = msg_send![view, setUIDelegate: delegate];
+            let _: () = msg_send![view, setHidden: YES];
+            Self {
+                view,
+                delegate,
+                visible: false,
+                policy_ready: None,
+                pending: None,
+            }
+        }
+    }
+
+    pub(super) fn present(&mut self, bounds: Bounds<Pixels>, window: &Window) {
+        if f32::from(bounds.size.width) <= 0. || f32::from(bounds.size.height) <= 0. {
+            self.hide();
+            return;
+        }
+        let Ok(handle) = HasWindowHandle::window_handle(window) else {
+            return;
+        };
+        let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
+            return;
+        };
+        let parent = handle.ns_view.as_ptr().cast::<Object>();
+        unsafe {
+            let existing: id = msg_send![self.view, superview];
+            if existing != parent {
+                let _: () = msg_send![parent, addSubview: self.view];
+            }
+            let flipped: BOOL = msg_send![parent, isFlipped];
+            let parent_bounds: NSRect = msg_send![parent, bounds];
+            let x = f64::from(f32::from(bounds.left()));
+            let top = f64::from(f32::from(bounds.top()));
+            let width = f64::from(f32::from(bounds.size.width));
+            let height = f64::from(f32::from(bounds.size.height));
+            let y = if flipped == YES {
+                top
+            } else {
+                parent_bounds.size.height - top - height
+            };
+            let frame = NSRect::new(NSPoint::new(x, y), NSSize::new(width, height));
+            let _: () = msg_send![self.view, setFrame: frame];
+            let _: () = msg_send![self.view, setHidden: NO];
+            if !self.visible {
+                let native_window: id = msg_send![parent, window];
+                let _: BOOL = msg_send![native_window, makeFirstResponder: self.view];
+            }
+            self.visible = true;
+        }
+    }
+
+    pub(super) fn hide(&mut self) {
+        if self.visible {
+            unsafe {
+                let window: id = msg_send![self.view, window];
+                let parent: id = msg_send![self.view, superview];
+                let _: () = msg_send![self.view, setHidden: YES];
+                let _: BOOL = msg_send![window, makeFirstResponder: parent];
+                let _: () = msg_send![self.view, removeFromSuperview];
+            }
+            self.visible = false;
+        }
+    }
+
+    pub(super) fn load(&mut self, url: &str) -> bool {
+        match self.policy_ready {
+            None => {
+                self.pending = Some(url.to_owned());
+                return true;
+            }
+            Some(false) => return false,
+            Some(true) => {}
+        }
+        let Ok(value) = CString::new(url) else {
+            return false;
+        };
+        unsafe {
+            let state = &*delegate(&*self.delegate);
+            if !allowed(url, &state.host) {
+                return false;
+            }
+            let value: id = msg_send![class!(NSString), stringWithUTF8String: value.as_ptr()];
+            let url: id = msg_send![class!(NSURL), URLWithString: value];
+            let request: id = msg_send![class!(NSURLRequest), requestWithURL: url];
+            let navigation: id = msg_send![self.view, loadRequest: request];
+            navigation != nil
+        }
+    }
+
+    pub(super) fn install_policy(&mut self, installed: bool) {
+        self.policy_ready = Some(installed);
+        if installed && let Some(url) = self.pending.take() {
+            self.load(&url);
+        }
+    }
+
+    pub(super) fn parse_address(
+        &self,
+        value: &str,
+    ) -> Result<BrowserTarget, BrowserAddressFailure> {
+        let state = unsafe { &*delegate(&*self.delegate) };
+        let target = parse_browser_address(value, Some(state.host.as_str()))?;
+        if allowed(&target.url, &state.host) {
+            Ok(target)
+        } else {
+            Err(BrowserAddressFailure::ApplicationOrigin)
+        }
+    }
+
+    pub(super) fn back(&self) {
+        unsafe {
+            let _: id = msg_send![self.view, goBack];
+        }
+    }
+    pub(super) fn forward(&self) {
+        unsafe {
+            let _: id = msg_send![self.view, goForward];
+        }
+    }
+    pub(super) fn reload(&self) {
+        unsafe {
+            let _: id = msg_send![self.view, reload];
+        }
+    }
+
+    pub(super) fn state(
+        &self,
+        loading: bool,
+        error: Option<BrowserLoadError>,
+    ) -> BrowserFrameState {
+        unsafe {
+            let state = &*delegate(&*self.delegate);
+            let mut target = url(msg_send![self.view, URL]).and_then(|url| {
+                allowed(&url, &state.host)
+                    .then(|| parse_browser_address(&url, None).ok())
+                    .flatten()
+            });
+            if let Some(target) = &mut target
+                && let Some(title) = string(msg_send![self.view, title]).filter(|s| !s.is_empty())
+            {
+                target.title = title;
+            }
+            let back: BOOL = msg_send![self.view, canGoBack];
+            let forward: BOOL = msg_send![self.view, canGoForward];
+            BrowserFrameState {
+                address: if target.is_some() {
+                    BrowserAddressState::Observed
+                } else {
+                    BrowserAddressState::Empty
+                },
+                target,
+                loading,
+                can_go_back: back == YES,
+                can_go_forward: forward == YES,
+                error,
+                sandbox_enabled: None,
+            }
+        }
+    }
+}
+
+impl Drop for WebKit {
+    fn drop(&mut self) {
+        self.hide();
+        unsafe {
+            let _: () = msg_send![self.view, setNavigationDelegate: nil];
+            let _: () = msg_send![self.view, setUIDelegate: nil];
+            let _: () = msg_send![self.view, stopLoading];
+            let _: () = msg_send![self.view, release];
+            drop(Box::from_raw(delegate(&*self.delegate)));
+            let _: () = msg_send![self.delegate, release];
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn guest_navigation_blocks_host_aliases_and_credentials() {
+        let host = Url::parse("http://127.0.0.1:39847").unwrap();
+        assert!(!allowed("http://localhost:39847/settings", &host));
+        assert!(!allowed("http://[::1]:39847/", &host));
+        assert!(!allowed("https://user@example.com/", &host));
+        assert!(!allowed("file:///etc/hosts", &host));
+        assert!(allowed("https://example.com/", &host));
+        assert!(allowed("http://localhost:39848/", &host));
+    }
+}

@@ -11,3 +11,10 @@ dsh-ui-prelude = { path = "../../ui-prelude" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 url = "2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+async-channel = "2"
+block = "0.1"
+cocoa = "0.26.0"
+objc = "0.2"
+raw-window-handle = "0.6"

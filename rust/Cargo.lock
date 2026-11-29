@@ -3318,8 +3318,13 @@ dependencies = [
 name = "dsh-client-ui-sidebar-browser"
 version = "0.0.0"
 dependencies = [
+ "async-channel 2.5.0",
+ "block",
+ "cocoa 0.26.0",
  "dsh-prelude",
  "dsh-ui-prelude",
+ "objc",
+ "raw-window-handle",
  "serde",
  "serde_json",
  "url",

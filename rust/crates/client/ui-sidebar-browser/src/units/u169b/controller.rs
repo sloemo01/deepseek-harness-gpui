@@ -208,6 +208,12 @@ impl BrowserController {
         &self.tab_id
     }
 
+    #[cfg(target_os = "macos")]
+    pub(super) fn observe_native_target(&mut self, target: BrowserTarget) {
+        let snapshot = super::model::browser_address_checkpoint(target, self.address_revision);
+        self.store.borrow_mut().replace(&self.tab_id, snapshot);
+    }
+
     pub fn frame(&self) -> &MemoryBrowserFrame {
         &self.frame
     }

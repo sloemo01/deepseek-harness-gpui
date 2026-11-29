@@ -1,6 +1,8 @@
 //! GPUI browser chrome matching the sidebar Browser body.
 
 use std::process::Command;
+#[cfg(target_os = "macos")]
+use std::{cell::RefCell, rc::Rc};
 
 use dsh_ui_prelude::gpui::{
     self, App, Context, FocusHandle, KeyDownEvent, MouseButton, Render, SharedString, Window, div,
@@ -34,6 +36,17 @@ pub struct BrowserTabView {
     draft: String,
     draft_revision: u64,
     focus: FocusHandle,
+    select_all: bool,
+    #[cfg(target_os = "macos")]
+    native: Option<NativeTab>,
+}
+
+#[cfg(target_os = "macos")]
+struct NativeTab {
+    carrier: Rc<RefCell<super::webkit::WebKit>>,
+    state: super::frame::BrowserFrameState,
+    failure: Option<super::model::BrowserAddressFailure>,
+    visible: bool,
 }
 
 impl BrowserTabView {
@@ -52,7 +65,118 @@ impl BrowserTabView {
             draft,
             draft_revision: revision,
             focus: cx.focus_handle().tab_stop(true),
+            select_all: false,
+            #[cfg(target_os = "macos")]
+            native: None,
         }
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn attach_webkit(
+        &mut self,
+        host: url::Url,
+        open_popup: impl Fn(String, &mut App) + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        let (sender, receiver) = async_channel::unbounded();
+        self.native = Some(NativeTab {
+            carrier: Rc::new(RefCell::new(super::webkit::WebKit::new(host, sender))),
+            state: super::frame::empty_browser_frame(),
+            failure: None,
+            visible: true,
+        });
+        cx.spawn(async move |view, cx| {
+            while let Ok(event) = receiver.recv().await {
+                match event {
+                    super::webkit::Event::PolicyInstalled(installed) => {
+                        if view
+                            .update(cx, |this, cx| {
+                                if let Some(native) = &mut this.native {
+                                    native.carrier.borrow_mut().install_policy(installed);
+                                    if !installed {
+                                        native.state.error =
+                                            Some(super::frame::BrowserLoadError::default());
+                                        native.state.loading = false;
+                                        cx.notify();
+                                    }
+                                }
+                            })
+                            .is_err()
+                        {
+                            break;
+                        }
+                    }
+                    super::webkit::Event::Popup(url) => {
+                        if cx.update(|cx| open_popup(url, cx)).is_err() {
+                            break;
+                        }
+                    }
+                    super::webkit::Event::Changed { loading, error } => {
+                        if view
+                            .update(cx, |this, cx| {
+                                let Some(native) = &mut this.native else {
+                                    return;
+                                };
+                                let mut state = native.carrier.borrow().state(loading, error);
+                                if state.target.is_none() {
+                                    state.target = native.state.target.clone();
+                                }
+                                if let Some(target) = &state.target {
+                                    if native.state.target.as_ref().map(|old| &old.url)
+                                        != Some(&target.url)
+                                    {
+                                        this.draft = target.url.clone();
+                                        this.select_all = false;
+                                    }
+                                    if !state.loading && state.error.is_none() {
+                                        this.controller.observe_native_target(target.clone());
+                                    }
+                                }
+                                native.state = state;
+                                cx.notify();
+                            })
+                            .is_err()
+                        {
+                            break;
+                        }
+                    }
+                }
+            }
+        })
+        .detach();
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn set_webkit_visible(&mut self, visible: bool, cx: &mut Context<Self>) {
+        if let Some(native) = &mut self.native
+            && native.visible != visible
+        {
+            native.visible = visible;
+            if !visible {
+                native.carrier.borrow_mut().hide();
+            }
+            cx.notify();
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn load_webkit_url(&mut self, value: &str, cx: &mut Context<Self>) {
+        let Some(native) = &mut self.native else {
+            return;
+        };
+        let mut carrier = native.carrier.borrow_mut();
+        match carrier.parse_address(value) {
+            Ok(target) => {
+                let started = carrier.load(&target.url);
+                self.draft = target.url.clone();
+                native.failure = None;
+                native.state.target = Some(target);
+                native.state.loading = started;
+                native.state.error = (!started).then(super::frame::BrowserLoadError::default);
+            }
+            Err(reason) => native.failure = Some(reason),
+        }
+        cx.notify();
     }
 
     fn sync_draft(&mut self) {
@@ -70,6 +194,12 @@ impl BrowserTabView {
 
     fn submit(&mut self, cx: &mut Context<Self>) {
         let value = self.draft.clone();
+        self.select_all = false;
+        #[cfg(target_os = "macos")]
+        if self.native.is_some() {
+            self.load_webkit_url(&value, cx);
+            return;
+        }
         self.controller.load_url(&value);
         self.sync_draft();
         cx.notify();
@@ -81,26 +211,95 @@ impl BrowserTabView {
         if key == "enter" {
             self.submit(cx);
         } else if key == "escape" {
-            self.draft_revision = self.draft_revision.wrapping_sub(1);
-            self.sync_draft();
+            self.draft = self
+                .state()
+                .frame
+                .target
+                .map_or_else(String::new, |target| target.url);
+            self.select_all = false;
+            cx.notify();
+        } else if key == "a" && (modifiers.platform || modifiers.control) {
+            self.select_all = true;
             cx.notify();
         } else if key == "backspace" && !modifiers.platform && !modifiers.control {
-            self.draft.pop();
+            if std::mem::take(&mut self.select_all) {
+                self.draft.clear();
+            } else {
+                self.draft.pop();
+            }
             cx.notify();
         } else if key == "v" && (modifiers.platform || modifiers.control) {
             if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+                if std::mem::take(&mut self.select_all) {
+                    self.draft.clear();
+                }
                 self.draft.push_str(&text.replace(['\r', '\n'], ""));
                 cx.notify();
             }
         } else if modifiers.platform || modifiers.control || modifiers.alt {
             return;
         } else if let Some(ch) = &event.keystroke.key_char {
+            if std::mem::take(&mut self.select_all) {
+                self.draft.clear();
+            }
             self.draft.push_str(ch);
             cx.notify();
         } else {
             return;
         }
         cx.stop_propagation();
+    }
+
+    fn state(&self) -> super::controller::BrowserControllerState {
+        let state = self.controller.state();
+        #[cfg(target_os = "macos")]
+        if let Some(native) = &self.native {
+            return super::controller::BrowserControllerState {
+                frame: native.state.clone(),
+                address_failure: native.failure,
+                restore_target: state
+                    .restore_target
+                    .filter(|_| native.state.target.is_none()),
+                ..state
+            };
+        }
+        state
+    }
+
+    fn back(&mut self) {
+        #[cfg(target_os = "macos")]
+        if let Some(native) = &self.native {
+            native.carrier.borrow().back();
+            return;
+        }
+        self.controller.go_back();
+    }
+
+    fn forward(&mut self) {
+        #[cfg(target_os = "macos")]
+        if let Some(native) = &self.native {
+            native.carrier.borrow().forward();
+            return;
+        }
+        self.controller.go_forward();
+    }
+
+    fn reload(&mut self, cx: &mut Context<Self>) {
+        #[cfg(target_os = "macos")]
+        if let Some(native) = &self.native {
+            if let Some(target) = self
+                .state()
+                .restore_target
+                .or_else(|| native.state.error.as_ref().and(native.state.target.clone()))
+            {
+                self.load_webkit_url(&target.url, cx);
+            } else {
+                native.carrier.borrow().reload();
+            }
+            return;
+        }
+        let _ = cx;
+        self.controller.reload();
     }
 
     fn tool_button(
@@ -149,7 +348,7 @@ impl BrowserTabView {
 impl Render for BrowserTabView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_draft();
-        let state = self.controller.state();
+        let state = self.state();
         let frame = state.frame.clone();
         let target = frame.target.clone().or(state.restore_target.clone());
         let unknown = frame.address == BrowserAddressState::Unknown;
@@ -177,7 +376,7 @@ impl Render for BrowserTabView {
             cx,
         )
         .on_click(cx.listener(|this, _, _, cx| {
-            this.controller.go_back();
+            this.back();
             cx.notify();
         }));
         let forward = Self::tool_button(
@@ -187,13 +386,13 @@ impl Render for BrowserTabView {
             cx,
         )
         .on_click(cx.listener(|this, _, _, cx| {
-            this.controller.go_forward();
+            this.forward();
             cx.notify();
         }));
         let reload_enabled = target.is_some();
         let reload = Self::tool_button("browser-reload", "refresh-outline", reload_enabled, cx)
             .on_click(cx.listener(|this, _, _, cx| {
-                this.controller.reload();
+                this.reload(cx);
                 cx.notify();
             }));
         toolbar = toolbar.child(back).child(forward).child(reload);
@@ -220,6 +419,9 @@ impl Render for BrowserTabView {
                 p.alias_border_l3
             })
             .bg(p.alias_bg_layer_2)
+            .when(self.select_all, |element| {
+                element.bg(p.alias_state_business_tertiary)
+            })
             .text_color(if self.draft.is_empty() {
                 p.alias_label_tertiary
             } else {
@@ -277,29 +479,52 @@ impl Render for BrowserTabView {
             );
         }
 
+        let viewport = div()
+            .id("browser-native-viewport")
+            .size_full()
+            .bg(p.alias_bg_layer_1);
+        #[cfg(target_os = "macos")]
+        let viewport = if let Some(native) = &self.native
+            && native.visible
+            && frame.target.is_some()
+            && frame.error.is_none()
+        {
+            let carrier = native.carrier.clone();
+            viewport.child(
+                gpui::canvas(
+                    |_, _, _| (),
+                    move |bounds, (), window, _| {
+                        let bounds = bounds.intersect(&window.content_mask().bounds);
+                        carrier.borrow_mut().present(bounds, window);
+                    },
+                )
+                .size_full(),
+            )
+        } else {
+            if let Some(native) = &self.native {
+                native.carrier.borrow_mut().hide();
+            }
+            viewport
+        };
         let mut content = div()
             .relative()
             .flex_1()
             .min_h_0()
             .bg(p.alias_bg_base)
             .child(
-                div()
-                    .id("browser-native-viewport")
-                    .size_full()
-                    .bg(p.alias_bg_layer_1)
-                    .child(
-                        div()
-                            .flex()
-                            .size_full()
-                            .items_center()
-                            .justify_center()
-                            .text_color(p.alias_label_secondary)
-                            .child(if frame.loading {
-                                text(cx, "loading")
-                            } else {
-                                "".into()
-                            }),
-                    ),
+                viewport.child(
+                    div()
+                        .flex()
+                        .size_full()
+                        .items_center()
+                        .justify_center()
+                        .text_color(p.alias_label_secondary)
+                        .child(if frame.loading {
+                            text(cx, "loading")
+                        } else {
+                            "".into()
+                        }),
+                ),
             );
         if let Some(restore) = state.restore_target.clone() {
             content = content.child(
@@ -353,7 +578,7 @@ impl Render for BrowserTabView {
                                     .text_color(p.alias_label_on_color)
                                     .hover(move |style| style.bg(p.alias_button_primary_hover))
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        this.controller.restore();
+                                        this.reload(cx);
                                         cx.notify();
                                     }))
                                     .child(text(cx, "restore.action")),
