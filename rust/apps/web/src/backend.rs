@@ -1855,6 +1855,7 @@ impl Default for BrowserBackendOptions {
 pub struct ProfileTooling {
     pub tools: Arc<ToolRegistry>,
     pub presets: Arc<dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry>,
+    pub agents: dsh_core_agent::LiveAgentRegistry,
 }
 
 /// Oracle legacy-tooling composition for the command plane.
@@ -2516,6 +2517,12 @@ impl BrowserBackend {
             let sessions = profile.get::<SessionStore>("sessions").ok_or("web profile has no sessions service")?;
             let agents = profile.get::<dsh_core_agent::LiveAgentRegistry>("agents").ok_or("web profile has no agents service")?;
             SessionPersistenceRuntime::with_stores(Arc::new(persistence.clone()), (*sessions).clone(), (*agents).clone())
+        } else if let Some(tooling) = &options.profile_tooling {
+            SessionPersistenceRuntime::with_stores(
+                Arc::new(persistence.clone()),
+                SessionStore::new(),
+                tooling.agents.clone(),
+            )
         } else {
             SessionPersistenceRuntime::new(Arc::new(persistence.clone()))
         };
@@ -2546,6 +2553,7 @@ impl BrowserBackend {
             Ok::<_, String>(ProfileTooling {
                 tools: profile.get::<ToolRegistry>("tools").ok_or("web profile has no tools service")?,
                 presets: profile.get("agentPresets").ok_or("web profile has no agentPresets service")?,
+                agents: runtime.agents(),
             })
         }).transpose()?;
         let (tool_registry, live_presets, builtin_tool_registrations) =

@@ -20,6 +20,7 @@ use std::sync::{
 use dsh_cordis::js_bridge::{
     JsBridge, JsToolCapture, JsToolExecFacts, JsToolInvocationHost, JsToolMirror,
 };
+use dsh_core_agent::Agent;
 use dsh_prelude::{
     serde_json::{self, Value},
     tokio,
@@ -33,7 +34,15 @@ use dsh_session_working_directory::units::u030c::{
 
 use super::ToolRegistry;
 use dsh_core_scope::units::u041a::ScopeKey;
-use crate::units::u022b::{HarnessError, TOOL_ABORTED, ToolDefinition, ToolOutputDefinition};
+use crate::units::u022b::{
+    BoxFuture, HarnessError, TOOL_ABORTED, ToolDefinition, ToolOutputDefinition, ToolSignal,
+};
+
+pub type ToolEventHandler = Arc<
+    dyn Fn(Arc<Agent>, ToolSignal, String, Value) -> BoxFuture<'static, Result<Value, String>>
+        + Send
+        + Sync,
+>;
 
 /// Native mirror sink bound to one [`ToolRegistry`].
 pub struct ToolRegistryMirror {
@@ -74,6 +83,9 @@ impl ToolRegistryMirror {
 struct MirrorToolInvocationHost {
     working_directory: Arc<WorkingDirectoryService>,
     agent: Arc<dyn AgentFacade>,
+    live_agent: Arc<Agent>,
+    signal: ToolSignal,
+    events: Option<ToolEventHandler>,
 }
 
 #[async_trait]
@@ -84,6 +96,15 @@ impl JsToolInvocationHost for MirrorToolInvocationHost {
         method: &str,
         args: Value,
     ) -> Result<Value, String> {
+        if service == "waterfall" {
+            return match &self.events {
+                Some(handler) => {
+                    handler(self.live_agent.clone(), self.signal.clone(), method.to_owned(), args)
+                        .await
+                }
+                None => Ok(Value::Null),
+            };
+        }
         if service != "workingDirectory" {
             return Err(format!("unsupported native service projection {service}"));
         }
@@ -125,10 +146,12 @@ impl JsToolMirror for ToolRegistryMirror {
         let execute_bridge = bridge.clone();
         let execute_callback = callback_id.clone();
         let mirror_working_directory = self.working_directory.clone();
+        let event_handler = self.registry.mirrored_event_handler.clone();
         let execute = move |args: Value, exec: crate::units::u022b::ToolRunContext| {
             let bridge = execute_bridge.clone();
             let callback_id = execute_callback.clone();
             let mirror_working_directory = mirror_working_directory.clone();
+            let events = event_handler.read().expect("tool event handler lock poisoned").clone();
             Box::pin(async move {
                 if exec.signal().aborted() {
                     return Err(HarnessError::abort(
@@ -148,10 +171,14 @@ impl JsToolMirror for ToolRegistryMirror {
                     invocation_host = Some(Arc::new(MirrorToolInvocationHost {
                         working_directory: mirror_working_directory.clone(),
                         agent: facade_agent,
+                        live_agent: agent.clone(),
+                        signal: exec.signal().clone(),
+                        events,
                     }));
                     (
                         Some(serde_json::json!({
                             "id": agent.id().as_str(),
+                            "scopeKey": agent.scope_key().id().to_string(),
                             "session": {
                                 "id": session_id,
                                 "workingDirectory": projected_cwd,

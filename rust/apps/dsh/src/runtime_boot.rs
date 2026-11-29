@@ -601,6 +601,7 @@ fn agent_facts(agent: &Arc<dsh_core_agent::Agent>) -> dsh_prelude::serde_json::V
     let header = agent.header();
     dsh_prelude::serde_json::json!({
         "id": agent.id().to_string(),
+        "scopeKey": agent.scope_key().id().to_string(),
         "parentSessionId": header.parent_session.map(|id| id.to_string()),
         "cwd": header.cwd,
         "isSubagent": agent.is_subagent(),
@@ -858,6 +859,21 @@ impl JsAgentPlaneServiceHandler {
             return Ok(None);
         };
         match method {
+            "resolveToolAgent" => {
+                let Some(agent_id) = param_str(&params, "agentId") else {
+                    return Ok(Some(Value::Null));
+                };
+                let Some(scope_key) = param_str(&params, "scopeKey") else {
+                    return Ok(Some(Value::Null));
+                };
+                let agent = self
+                    .agents
+                    .get(&dsh_core::ids::SessionId::from(agent_id.to_owned()))
+                    .filter(|agent| {
+                        !agent.is_disposed() && agent.scope_key().id().to_string() == scope_key
+                    });
+                Ok(Some(agent.as_ref().map(agent_facts).unwrap_or(Value::Null)))
+            }
             "message" => {
                 let agent_id = param_str(&params, "agentId")
                     .ok_or_else(|| "agent message requires a live agent".to_owned())?;

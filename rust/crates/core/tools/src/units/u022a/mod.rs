@@ -268,6 +268,7 @@ pub struct ToolRegistry {
     scope_graph: ScopeGraph,
     root_executor: Arc<RwLock<Option<Arc<ExecutorRecord>>>>,
     scoped_executors: Arc<RwLock<HashMap<ScopeKey, Arc<ExecutorRecord>>>>,
+    mirrored_event_handler: Arc<RwLock<Option<js_mirror::ToolEventHandler>>>,
 }
 
 impl Default for ToolRegistry {
@@ -302,12 +303,19 @@ impl ToolRegistry {
             scope_graph,
             root_executor: Arc::new(RwLock::new(None)),
             scoped_executors: Arc::new(RwLock::new(HashMap::new())),
+            mirrored_event_handler: Arc::new(RwLock::new(None)),
         }
     }
 
     /// The scope graph backing scoped executor selection.
     pub fn scope_graph(&self) -> ScopeGraph {
         self.scope_graph.clone()
+    }
+
+    /// Install the application owner of Host events raised by mirrored tools.
+    pub fn install_mirrored_event_handler(&self, handler: js_mirror::ToolEventHandler) {
+        *self.mirrored_event_handler.write().expect("tool event handler lock poisoned") =
+            Some(handler);
     }
 
     /// Observe every authoritative final result from pipelines constructed by

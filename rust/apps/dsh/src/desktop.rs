@@ -189,6 +189,11 @@ pub async fn run(
             .runtime
             .get::<ToolRegistry>("tools")
             .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide tools"))?;
+        let agents = runtime
+            .booted
+            .runtime
+            .get::<dsh_core_agent::LiveAgentRegistry>("agents")
+            .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide agents"))?;
         install_desktop_remote(
             &mut router,
             &backend_state_root,
@@ -197,7 +202,7 @@ pub async fn run(
             agent_presets,
             permission_presets,
             plugin_manager,
-            Some(tools),
+            Some((tools, (*agents).clone())),
         )
         .await
     }
@@ -379,6 +384,17 @@ async fn compose_plugin_manager_surface(
             gateway.clone(),
         ))
         .await?;
+    let boot = &runtime.booted.runtime;
+    let tools = boot
+        .get::<ToolRegistry>("tools")
+        .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide tools"))?;
+    let agents = boot
+        .get::<dsh_core_agent::LiveAgentRegistry>("agents")
+        .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide agents"))?;
+    let plane = boot
+        .get::<dsh_cordis::EventPlane>(dsh_cordis::EVENT_PLANE_SERVICE_KEY)
+        .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide the event plane"))?;
+    crate::desktop_remote::install_desktop_tool_events(&tools, (*agents).clone(), plane);
     Ok(())
 }
 
