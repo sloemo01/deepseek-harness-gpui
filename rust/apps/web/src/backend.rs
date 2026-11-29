@@ -59,7 +59,6 @@ use dsh_api_terminal_controller::units::u004b::signal::CancelToken as TerminalCa
 use dsh_api_terminal_controller::units::u004b::types::{
     TerminalCreateRequest, TerminalInput, TerminalRetentionFrame,
 };
-use dsh_interaction_commands::units::u007c::{CommandRuntime, ScopeKey};
 use dsh_api_workspace_controller::units::u005a::{
     WorkspaceArchiveSessionRequest, WorkspaceArchiveValue, WorkspaceBaseline,
     WorkspaceCreateRequest, WorkspaceCreateValue, WorkspaceDeleteRequest, WorkspaceDeleteValue,
@@ -86,6 +85,7 @@ use dsh_host_directory_picker_browse::units::u005c::{
 use dsh_host_directory_picker_native::units::u008c::{
     DirectoryPickerNativeCapability, NativeDirectoryPicker,
 };
+use dsh_interaction_commands::units::u007c::{CommandRuntime, ScopeKey};
 use dsh_llm_llm::units::u085b::types::LlmModelDiscoveryRequest;
 use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
 use dsh_session_session_persistence::{
