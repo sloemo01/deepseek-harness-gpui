@@ -1671,6 +1671,21 @@ pub trait ModelApiKeyResolver: Send + Sync {
     async fn resolve_api_key(&self, reference: &str) -> Result<Option<String>, String>;
 }
 
+/// Endpoint-published context capacities for validated NVIDIA NIM harness
+/// routes the installed pi-ai catalog does not describe. Each value is the
+/// capacity the endpoint itself publishes, not a guess:
+/// `build.nvidia.com/nvidia/nemotron-3.5-bolt-e4b` documents "Maximum context
+/// length for this WCE endpoint: up to 64K tokens".
+fn nvidia_nim_endpoint_context_window(route: &ModelRoute) -> Option<u64> {
+    if route.provider != "nvidia-nim" {
+        return None;
+    }
+    match route.model.as_str() {
+        "nvidia/nemotron-3.5-bolt-e4b" => Some(64 * 1024),
+        _ => None,
+    }
+}
+
 /// Production model adapter over the validated OpenAI Chat Completions streaming client.
 pub struct OpenAiCompletionsModelAdapter {
     provider: String,
@@ -1719,37 +1734,50 @@ impl OpenAiCompletionsModelAdapter {
         route: &ModelRoute,
         signal: &Cancellation,
     ) -> Result<Option<u64>, Failure> {
-        let Some(catalog) = &self.model_catalog else {
-            return Ok(None);
-        };
-        let providers = catalog.list_providers();
-        let provider = if providers
-            .iter()
-            .any(|provider| provider.id == route.provider)
-        {
-            route.provider.as_str()
-        } else if route.provider == "nvidia-nim"
-            && providers.iter().any(|provider| provider.id == "nvidia")
-        {
-            "nvidia"
-        } else {
-            return Ok(None);
-        };
-        let cancel = CancellationToken::new();
-        let resolve = catalog.resolve_model_info(provider, &route.model, Some(cancel.clone()));
-        tokio::pin!(resolve);
-        let info = tokio::select! {
-            info = &mut resolve => info,
-            _ = signal.cancelled() => {
-                cancel.cancel();
-                let _ = resolve.await;
-                return Err(failure("ABORTED", "model preparation was cancelled"));
+        if let Some(catalog) = &self.model_catalog {
+            let providers = catalog.list_providers();
+            let provider = if providers
+                .iter()
+                .any(|provider| provider.id == route.provider)
+            {
+                Some(route.provider.as_str())
+            } else if route.provider == "nvidia-nim"
+                && providers.iter().any(|provider| provider.id == "nvidia")
+            {
+                Some("nvidia")
+            } else {
+                None
+            };
+            if let Some(provider) = provider {
+                let cancel = CancellationToken::new();
+                let resolve =
+                    catalog.resolve_model_info(provider, &route.model, Some(cancel.clone()));
+                tokio::pin!(resolve);
+                let info = tokio::select! {
+                    info = &mut resolve => info,
+                    _ = signal.cancelled() => {
+                        cancel.cancel();
+                        let _ = resolve.await;
+                        return Err(failure("ABORTED", "model preparation was cancelled"));
+                    }
+                };
+                if let Some(context_window) = info
+                    .ok()
+                    .and_then(|info| info.context)
+                    .map(|context| context.context_window as u64)
+                {
+                    return Ok(Some(context_window));
+                }
             }
-        };
-        Ok(info
-            .ok()
-            .and_then(|info| info.context)
-            .map(|context| context.context_window as u64))
+        }
+        // Catalog-composed deployments resolve capacity from provider metadata
+        // exactly as the oracle does. The NIM harness double additionally
+        // carries the endpoint's own published capacities for the routes it
+        // validates, because the endpoint neither lists them in `/models` nor
+        // the deployment composes a pi-ai provider profile for this route;
+        // without them the `request/context` projection can never carry
+        // `contextWindow` and the client gauge has no denominator.
+        Ok(nvidia_nim_endpoint_context_window(route))
     }
 
     /// The validated NVIDIA NIM fast-model route used by the end-to-end smoke.
@@ -2943,5 +2971,231 @@ mod tests {
                 }
             })
         );
+    }
+
+    /// `request/context` is the wire contract the browser pressure gauge reads:
+    /// the client folds `event.data.contextWindow` verbatim, so the projection
+    /// must serialize the capacity camelCase and omit it only when the route
+    /// advertises none.
+    #[test]
+    fn request_context_wire_shape_carries_camel_case_context_window() {
+        use dsh_core_session::units::u023b::RequestContext;
+
+        let with_window = RequestContext {
+            provider: "nvidia-nim".into(),
+            model: "nvidia/nemotron-3.5-bolt-e4b".into(),
+            context_window: Some(1_000_000),
+            system_prompt_update: None,
+        };
+        assert_eq!(
+            json!(with_window),
+            json!({
+                "provider": "nvidia-nim",
+                "model": "nvidia/nemotron-3.5-bolt-e4b",
+                "contextWindow": 1_000_000,
+            })
+        );
+
+        let without_window = RequestContext {
+            provider: "nvidia-nim".into(),
+            model: "nvidia/nemotron-3.5-bolt-e4b".into(),
+            context_window: None,
+            system_prompt_update: None,
+        };
+        let projected = json!(without_window);
+        assert!(
+            projected.get("contextWindow").is_none(),
+            "a missing capacity must omit the key, not null it: {projected}"
+        );
+    }
+
+    mod context_window_resolution {
+        use std::sync::Arc;
+
+        use dsh_core_agent::CancelSource;
+        use dsh_core_agent_loop::ModelRoute;
+        use dsh_llm_llm::units::u085b::types::{
+            GenerateOptions, LlmModelContext, LlmResolvedModelInfo, StreamChunk,
+        };
+        use dsh_llm_llm::units::u085c::error::LlmError;
+        use dsh_llm_llm::units::u085c::runtime::{LlmAdapter, LlmRuntime, LlmStream};
+        use dsh_prelude::async_trait;
+        use dsh_prelude::futures::StreamExt;
+        use tokio_util::sync::CancellationToken;
+
+        use crate::units::u002::composer::OpenAiCompletionsModelAdapter;
+
+        struct CatalogStub {
+            context_window: Option<f64>,
+        }
+
+        #[async_trait]
+        impl LlmAdapter for CatalogStub {
+            async fn resolve_model(
+                &self,
+                provider: &str,
+                model: &str,
+                _signal: Option<CancellationToken>,
+            ) -> Result<LlmResolvedModelInfo, LlmError> {
+                Ok(LlmResolvedModelInfo {
+                    provider: provider.to_owned(),
+                    id: model.to_owned(),
+                    name: model.to_owned(),
+                    description: None,
+                    input_modalities: None,
+                    badge: None,
+                    context: self
+                        .context_window
+                        .map(|context_window| LlmModelContext { context_window }),
+                    default_max_tokens: None,
+                    reasoning: None,
+                    system_prompt_update: None,
+                    tool_update: None,
+                })
+            }
+
+            fn stream(&self, _options: GenerateOptions) -> LlmStream {
+                dsh_prelude::futures::stream::empty::<Result<StreamChunk, LlmError>>().boxed()
+            }
+        }
+
+        fn route(provider: &str, model: &str) -> ModelRoute {
+            ModelRoute {
+                provider: provider.into(),
+                model: model.into(),
+                reasoning_effort: None,
+                max_tokens: None,
+            }
+        }
+
+        fn catalog_with(providers: &[&str], context_window: Option<f64>) -> Arc<LlmRuntime> {
+            let runtime = Arc::new(LlmRuntime::new());
+            let registration = runtime
+                .register_adapter(
+                    &providers
+                        .iter()
+                        .map(|provider| provider.to_string())
+                        .collect::<Vec<_>>(),
+                    Arc::new(CatalogStub { context_window }),
+                )
+                .expect("stub adapter registers");
+            // Registration is effect-scoped: dropping the handle unregisters
+            // the adapter. Tests keep it for the process lifetime.
+            std::mem::forget(registration);
+            runtime
+        }
+
+        /// The production NIM route is `nvidia-nim` while the catalog owns
+        /// `nvidia`; the legacy adapter must resolve capacity through that
+        /// alias or the gauge never receives a denominator.
+        #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+        async fn nvidia_nim_route_resolves_through_the_nvidia_catalog_alias() {
+            let catalog = catalog_with(&["nvidia"], Some(1_000_000.0));
+            let adapter = OpenAiCompletionsModelAdapter::nvidia_nim().with_model_catalog(catalog);
+            let (_source, signal) = CancelSource::new();
+            let resolved = adapter
+                .resolve_context_window(
+                    &route("nvidia-nim", "nvidia/nemotron-3.5-bolt-e4b"),
+                    &signal,
+                )
+                .await
+                .expect("resolution succeeds");
+            assert_eq!(resolved, Some(1_000_000));
+        }
+
+        #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+        async fn exact_provider_registration_resolves_without_aliasing() {
+            let catalog = catalog_with(&["acme"], Some(262_144.0));
+            let adapter = OpenAiCompletionsModelAdapter::nvidia_nim().with_model_catalog(catalog);
+            let (_source, signal) = CancelSource::new();
+            let resolved = adapter
+                .resolve_context_window(&route("acme", "acme/model"), &signal)
+                .await
+                .expect("resolution succeeds");
+            assert_eq!(resolved, Some(262_144));
+        }
+
+        #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+        async fn unregistered_route_yields_no_capacity() {
+            let catalog = catalog_with(&["nvidia"], Some(1_000_000.0));
+            let adapter = OpenAiCompletionsModelAdapter::nvidia_nim().with_model_catalog(catalog);
+            let (_source, signal) = CancelSource::new();
+            let resolved = adapter
+                .resolve_context_window(&route("elsewhere", "x/y"), &signal)
+                .await
+                .expect("resolution succeeds");
+            assert_eq!(resolved, None);
+        }
+
+        /// Without any catalog the harness still projects the capacity the
+        /// endpoint itself publishes for its validated route — this is the
+        /// standalone-deployment shape, where the gauge previously had no
+        /// denominator at all.
+        #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+        async fn missing_catalog_uses_endpoint_published_capacity() {
+            let adapter = OpenAiCompletionsModelAdapter::nvidia_nim();
+            let (_source, signal) = CancelSource::new();
+            let resolved = adapter
+                .resolve_context_window(
+                    &route("nvidia-nim", "nvidia/nemotron-3.5-bolt-e4b"),
+                    &signal,
+                )
+                .await
+                .expect("resolution succeeds");
+            assert_eq!(resolved, Some(64 * 1024));
+        }
+
+        /// Models the endpoint table does not describe keep truthful absence:
+        /// no denominator is better than an invented one.
+        #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+        async fn endpoint_undocumented_model_yields_no_capacity() {
+            let adapter = OpenAiCompletionsModelAdapter::nvidia_nim();
+            let (_source, signal) = CancelSource::new();
+            let resolved = adapter
+                .resolve_context_window(&route("nvidia-nim", "nvidia/other"), &signal)
+                .await
+                .expect("resolution succeeds");
+            assert_eq!(resolved, None);
+        }
+
+        /// Catalog-composed metadata is deployment-explicit configuration and
+        /// wins over the endpoint table.
+        #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+        async fn catalog_metadata_wins_over_endpoint_table() {
+            let catalog = catalog_with(&["nvidia"], Some(1_000_000.0));
+            let adapter = OpenAiCompletionsModelAdapter::nvidia_nim().with_model_catalog(catalog);
+            let (_source, signal) = CancelSource::new();
+            let resolved = adapter
+                .resolve_context_window(
+                    &route("nvidia-nim", "nvidia/nemotron-3.5-bolt-e4b"),
+                    &signal,
+                )
+                .await
+                .expect("resolution succeeds");
+            assert_eq!(resolved, Some(1_000_000));
+        }
+
+        /// A catalog hit whose metadata carries no context falls through to
+        /// the endpoint table for documented harness routes, and a model the
+        /// table does not describe stays absent rather than projecting zero.
+        #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+        async fn catalog_hit_without_context_metadata_falls_through() {
+            let catalog = catalog_with(&["nvidia"], None);
+            let adapter = OpenAiCompletionsModelAdapter::nvidia_nim().with_model_catalog(catalog);
+            let (_source, signal) = CancelSource::new();
+            let documented = adapter
+                .resolve_context_window(
+                    &route("nvidia-nim", "nvidia/nemotron-3.5-bolt-e4b"),
+                    &signal,
+                )
+                .await
+                .expect("resolution succeeds");
+            assert_eq!(documented, Some(64 * 1024));
+            let undocumented = adapter
+                .resolve_context_window(&route("nvidia-nim", "nvidia/other"), &signal)
+                .await
+                .expect("resolution succeeds");
+            assert_eq!(undocumented, None);
+        }
     }
 }
