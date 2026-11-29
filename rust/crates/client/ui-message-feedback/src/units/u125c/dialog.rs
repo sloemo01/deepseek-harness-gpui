@@ -61,6 +61,9 @@ struct Shared {
 }
 
 /// Per-session dialog controller; one instance backs overlay and message controls.
+/// Cloning shares the same per-session state, like the browser controller
+/// object handed to both slot entries.
+#[derive(Clone)]
 pub struct FeedbackDialogController {
     submit: Arc<dyn FeedbackSubmit>,
     shared: Arc<Mutex<Shared>>,
@@ -87,12 +90,24 @@ impl FeedbackDialogController {
             .clone()
     }
 
-    pub fn subscribe(&self, listener: Arc<dyn Fn() + Send + Sync>) {
+    pub fn subscribe(&self, listener: Arc<dyn Fn() + Send + Sync>) -> impl FnOnce() {
+        let weak = Arc::downgrade(&listener);
         self.shared
             .lock()
             .expect("feedback dialog lock poisoned")
             .listeners
-            .push(Arc::downgrade(&listener));
+            .push(weak.clone());
+        let shared = Arc::clone(&self.shared);
+        move || {
+            shared
+                .lock()
+                .expect("feedback dialog lock poisoned")
+                .listeners
+                .retain(|candidate| match (candidate.upgrade(), weak.upgrade()) {
+                    (Some(candidate), Some(target)) => !Arc::ptr_eq(&candidate, &target),
+                    _ => false,
+                });
+        }
     }
 
     /// Open with an empty draft, replacing any open draft.
@@ -232,7 +247,9 @@ impl FeedbackDialogController {
             .into_iter()
             .filter_map(|listener| listener.upgrade())
         {
-            listener();
+            if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| listener())).is_err() {
+                eprintln!("[ui-message-feedback] subscriber threw");
+            }
         }
     }
 }
