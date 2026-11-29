@@ -7877,6 +7877,7 @@ impl HarnessShell {
                 Vec::new()
             };
             view.controller.replace_entries(entries);
+            view.controller.set_truncated(truncated);
             for path in expand {
                 view.controller.expand(&path);
             }
@@ -13781,7 +13782,7 @@ impl HarnessShell {
                                         .line_height(px(19.6))
                                         .text_color(p.alias_label_primary)
                                         .truncate()
-                                        .child("Workspace files"),
+                                        .child(files_copy(cx, "guide.title", &[])),
                                 )
                                 .child(
                                     div()
@@ -13789,7 +13790,7 @@ impl HarnessShell {
                                         .line_height(px(15.4))
                                         .text_color(p.alias_label_tertiary)
                                         .truncate()
-                                        .child("Browse files in this session's workspace"),
+                                        .child(files_copy(cx, "guide.description", &[])),
                                 ),
                         )
                         .child(render_shortcut_keys(&files_shortcut_keys, false, cx)),

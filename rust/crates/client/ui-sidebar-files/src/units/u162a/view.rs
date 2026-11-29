@@ -11,7 +11,7 @@ use dsh_ui_prelude::{ActiveTheme, Locale, icon};
 
 use super::controller::FilesController;
 use super::locales;
-use super::model::EntryKind;
+use super::model::{EntryKind, match_ranges};
 
 fn locale(cx: &dsh_ui_prelude::gpui::App) -> Locale {
     cx.try_global::<Catalog>()
@@ -58,24 +58,55 @@ impl FilesNavigatorView {
     fn search_row(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let p = cx.theme().palette;
         let query = self.controller.state().query.clone();
-        div()
-            .flex()
+        let show_hidden = self.controller.state().show_hidden;
+        let settings_button = div()
+            .id("files-search-settings-toggle")
+            .flex_none()
+            .size(px(24.0))
+            .p(px(4.0))
             .items_center()
-            .h(px(28.0))
-            .mx(px(8.0))
-            .mt(px(8.0))
-            .px(px(6.0))
-            .gap(px(5.0))
-            .rounded(px(6.0))
-            .bg(p.alias_bg_layer_1)
-            .border_1()
-            .border_color(p.alias_border_l1)
+            .justify_center()
+            .rounded(px(radius::SM))
+            .cursor_pointer()
+            .text_color(p.alias_label_secondary)
+            .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+            .child(icon("search-outline").size(14.0));
+        let hidden_button = div()
+            .id("files-show-hidden")
+            .flex_none()
+            .size(px(24.0))
+            .p(px(4.0))
+            .items_center()
+            .justify_center()
+            .rounded(px(radius::SM))
+            .cursor_pointer()
+            .text_color(p.alias_label_secondary)
+            .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+            .on_click(cx.listener(|this, _, _, cx| {
+                cx.stop_propagation();
+                this.controller.toggle_show_hidden();
+                cx.notify();
+            }))
+            .child(
+                icon(if show_hidden {
+                    "eye-outline"
+                } else {
+                    "eye-off-outline"
+                })
+                .size(14.0),
+            );
+        let input = div()
+            .flex()
+            .flex_1()
+            .min_w_0()
+            .items_center()
+            .h_full()
+            .px(px(4.0))
             .track_focus(&self.focus)
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, _cx| {
                     this.editing_search = true;
-                    // Focus transfer is supplied by the window-level input carrier.
                 }),
             )
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
@@ -113,14 +144,62 @@ impl FilesNavigatorView {
                     }
                     _ => {}
                 }
+                cx.stop_propagation();
                 cx.notify();
             }))
-            .child(icon("search-outline").size(13.0))
-            .child(if query.is_empty() {
-                SharedString::from(files_copy(cx, "searchPlaceholder", &[]))
+            .text_color(if query.is_empty() {
+                p.alias_label_dimmed
             } else {
-                SharedString::from(query)
+                p.alias_label_primary
             })
+            .overflow_hidden()
+            .whitespace_nowrap()
+            .child(if query.is_empty() {
+                SharedString::from(files_copy(cx, "search.placeholder", &[]))
+            } else {
+                SharedString::from(query.clone())
+            });
+        let mut field = div()
+            .flex()
+            .items_center()
+            .gap(px(2.0))
+            .h_full()
+            .px(px(2.0))
+            .rounded(px(radius::MD))
+            .bg(p.alias_bg_layer_1)
+            .border(px(0.5))
+            .border_color(p.alias_border_l4)
+            .child(settings_button)
+            .child(input)
+            .child(hidden_button);
+        if !query.is_empty() {
+            field = field.child(
+                div()
+                    .id("files-search-clear")
+                    .flex_none()
+                    .size(px(24.0))
+                    .p(px(4.0))
+                    .items_center()
+                    .justify_center()
+                    .rounded(px(radius::SM))
+                    .cursor_pointer()
+                    .text_color(p.alias_label_secondary)
+                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        cx.stop_propagation();
+                        this.controller.set_query("");
+                        cx.notify();
+                    }))
+                    .child(icon("close-outline").size(14.0)),
+            );
+        }
+        div()
+            .flex_none()
+            .h(px(42.0))
+            .px(px(8.0))
+            .pt(px(8.0))
+            .pb(px(4.0))
+            .child(field)
     }
 }
 
@@ -147,15 +226,35 @@ impl Render for FilesNavigatorView {
         if !state_open {
             return root;
         }
-        if self.controller.state().search_visible || !self.controller.state().query.is_empty() {
+        let searching = !self.controller.state().query.is_empty();
+        if self.controller.state().search_visible || searching {
             root = root.child(self.search_row(cx));
         }
         let rows = self.controller.rows();
+        if searching {
+            let count = rows
+                .iter()
+                .filter(|row| row.kind == EntryKind::File)
+                .count()
+                .to_string();
+            root = root.child(
+                div()
+                    .flex_none()
+                    .min_h(px(18.0))
+                    .px(px(18.0))
+                    .pt(px(2.0))
+                    .text_size(px(12.0))
+                    .text_color(p.alias_label_tertiary)
+                    .child(files_copy(cx, "search.results", &[("count", &count)])),
+            );
+        }
         let mut list = div()
+            .id("files-body")
             .flex()
             .flex_col()
             .flex_1()
             .min_h_0()
+            .overflow_y_scroll()
             .pt(px(8.0))
             .pb(px(8.0))
             .pl(px(8.0))
@@ -181,12 +280,13 @@ impl Render for FilesNavigatorView {
                         if self.controller.state().query.is_empty() {
                             "empty"
                         } else {
-                            "searchEmpty"
+                            "search.empty"
                         },
                         &[],
                     )),
             );
         } else {
+            let row_count = rows.len();
             for row in rows {
                 let path = row.path.clone();
                 let selected = row.selected;
@@ -236,16 +336,55 @@ impl Render for FilesNavigatorView {
                     EntryKind::File => {
                         item.child(FileTypeIcon::path(row.name.clone()).size(16.0).render(cx))
                     }
+                };
+                let query = self.controller.state().query.clone();
+                let ranges = if searching {
+                    match_ranges(&row.name, &query)
+                } else {
+                    Vec::new()
+                };
+                let mut name = div()
+                    .flex()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap();
+                if ranges.is_empty() {
+                    name = name.child(row.name.clone());
+                } else {
+                    let mut at = 0usize;
+                    for range in ranges {
+                        if range.start > at {
+                            name = name.child(row.name[at..range.start].to_string());
+                        }
+                        let end = range.start + range.length;
+                        name = name.child(
+                            div()
+                                .text_color(p.alias_state_business_primary)
+                                .child(row.name[range.start..end].to_string()),
+                        );
+                        at = end;
+                    }
+                    if at < row.name.len() {
+                        name = name.child(row.name[at..].to_string());
+                    }
                 }
-                .child(
+                list = list.child(item.child(name));
+            }
+            if self.controller.state().truncated {
+                let count = row_count.to_string();
+                list = list.child(
                     div()
-                        .flex_1()
-                        .min_w_0()
-                        .overflow_hidden()
-                        .whitespace_nowrap()
-                        .child(row.name.clone()),
+                        .px(px(10.0))
+                        .py(px(3.0))
+                        .text_size(px(12.0))
+                        .text_color(p.alias_label_tertiary)
+                        .child(if searching {
+                            files_copy(cx, "search.truncated", &[("count", &count)])
+                        } else {
+                            files_copy(cx, "truncated", &[])
+                        }),
                 );
-                list = list.child(item);
             }
         }
         root.child(list)

@@ -21,6 +21,8 @@ pub struct FilesPaneState {
     pub search_case_sensitive: bool,
     pub search_whole_word: bool,
     pub search_regex: bool,
+    pub show_hidden: bool,
+    pub truncated: bool,
     pub root_loading: bool,
 }
 
@@ -38,6 +40,8 @@ impl Default for FilesPaneState {
             search_case_sensitive: false,
             search_whole_word: false,
             search_regex: false,
+            show_hidden: false,
+            truncated: false,
             root_loading: false,
         }
     }
@@ -135,14 +139,36 @@ impl FilesController {
         self.state.root_loading = loading;
     }
 
+    pub fn set_truncated(&mut self, truncated: bool) {
+        self.state.truncated = truncated;
+    }
+
+    pub fn toggle_show_hidden(&mut self) {
+        self.state.show_hidden = !self.state.show_hidden;
+    }
+
     pub fn set_query(&mut self, query: &str) {
         self.state.query = query.into();
         self.state.search_visible = !query.is_empty();
     }
 
     pub fn rows(&self) -> Vec<super::model::TreeRow> {
+        let visible: Vec<WorkspaceEntry> = if self.state.show_hidden {
+            self.entries.clone()
+        } else {
+            self.entries
+                .iter()
+                .filter(|entry| {
+                    !entry
+                        .path
+                        .split('/')
+                        .any(|segment| segment.len() > 1 && segment.starts_with('.'))
+                })
+                .cloned()
+                .collect()
+        };
         tree_rows(
-            &self.entries,
+            &visible,
             &self.state.expanded,
             self.state.selected.as_deref(),
         )
@@ -216,6 +242,48 @@ mod tests {
         assert!(controller.state().root_loading);
         controller.set_root_loading(false);
         assert!(!controller.state().root_loading);
+    }
+
+    #[test]
+    fn hidden_entries_follow_the_oracle_default_and_toggle() {
+        let entries = vec![
+            WorkspaceEntry {
+                path: ".hidden".into(),
+                name: ".hidden".into(),
+                kind: super::super::model::EntryKind::File,
+            },
+            WorkspaceEntry {
+                path: "visible.txt".into(),
+                name: "visible.txt".into(),
+                kind: super::super::model::EntryKind::File,
+            },
+        ];
+        let mut controller = FilesController::new(entries);
+        assert_eq!(
+            controller
+                .rows()
+                .iter()
+                .map(|row| row.path.as_str())
+                .collect::<Vec<_>>(),
+            ["visible.txt"]
+        );
+        controller.toggle_show_hidden();
+        assert_eq!(
+            controller
+                .rows()
+                .iter()
+                .map(|row| row.path.as_str())
+                .collect::<Vec<_>>(),
+            [".hidden", "visible.txt"]
+        );
+    }
+
+    #[test]
+    fn truncation_state_is_host_supplied() {
+        let mut controller = FilesController::new(Vec::new());
+        assert!(!controller.state().truncated);
+        controller.set_truncated(true);
+        assert!(controller.state().truncated);
     }
 
     #[test]
