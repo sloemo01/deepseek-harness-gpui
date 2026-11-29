@@ -881,6 +881,50 @@ mod server {
                 .to_owned()
         }
 
+        fn tls_connector(ca_pems: &[Vec<u8>]) -> tokio_rustls::TlsConnector {
+            let mut roots = rustls::RootCertStore::empty();
+            for pem in ca_pems {
+                for certificate in rustls_pemfile::certs(&mut pem.as_slice()) {
+                    roots.add(certificate.unwrap()).unwrap();
+                }
+            }
+            let client_config = rustls::ClientConfig::builder_with_provider(Arc::new(
+                rustls::crypto::ring::default_provider(),
+            ))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_root_certificates(roots)
+            .with_no_client_auth();
+            tokio_rustls::TlsConnector::from(Arc::new(client_config))
+        }
+
+        fn first_certificate_der(pem: &[u8]) -> Vec<u8> {
+            let mut cursor = pem;
+            rustls_pemfile::certs(&mut cursor)
+                .next()
+                .expect("fixture certificate")
+                .unwrap()
+                .as_ref()
+                .to_vec()
+        }
+
+        async fn tls_peer_certificate(address: SocketAddr, ca_pems: &[Vec<u8>]) -> Vec<u8> {
+            let connector = tls_connector(ca_pems);
+            let tcp = tokio::net::TcpStream::connect(address).await.unwrap();
+            let server_name = rustls::pki_types::ServerName::try_from("localhost")
+                .unwrap()
+                .to_owned();
+            let tls = connector.connect(server_name, tcp).await.unwrap();
+            let (_, session) = tls.get_ref();
+            session
+                .peer_certificates()
+                .expect("server certificate chain")
+                .first()
+                .expect("leaf certificate")
+                .as_ref()
+                .to_vec()
+        }
+
         #[tokio::test]
         async fn trusted_host_fence_is_enforced_before_rpc_admission() {
             let options = HostOptions {
@@ -912,7 +956,37 @@ mod server {
                 .await
                 .unwrap_err();
             assert_eq!(error.kind(), io::ErrorKind::NotFound);
+            assert!(
+                error.to_string().starts_with(
+                    "webserver: cannot read tls.certFile /definitely/missing/dsh-cert.pem: "
+                ),
+                "{}",
+                error
+            );
             assert_eq!(state.lifecycle().ready().await, Err(crate::NeverReady));
+
+            let relative_cert = format!(
+                "dsh-host-definitely-missing-cert-{}-{}.pem",
+                std::process::id(),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            );
+            let relative_error = load_tls_server_config(&TlsConfig {
+                cert_file: relative_cert.clone(),
+                key_file: "dsh-host-definitely-missing-key.pem".to_owned(),
+            })
+            .unwrap_err();
+            let resolved_relative = std::path::absolute(&relative_cert).unwrap();
+            assert!(
+                relative_error.to_string().contains(&format!(
+                    "webserver: cannot read tls.certFile {}:",
+                    resolved_relative.display()
+                )),
+                "{}",
+                relative_error
+            );
 
             let (_directory, cert, key) = openssl_fixture("empty");
             std::fs::write(&cert, " \n\t").unwrap();
@@ -922,6 +996,26 @@ mod server {
             })
             .unwrap_err();
             assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+            assert_eq!(
+                error.to_string(),
+                format!("webserver: tls.certFile {} is empty", cert.display())
+            );
+
+            std::fs::write(&cert, "not a PEM certificate").unwrap();
+            let invalid_error = load_tls_server_config(&TlsConfig {
+                cert_file: cert.to_string_lossy().into_owned(),
+                key_file: key.to_string_lossy().into_owned(),
+            })
+            .unwrap_err()
+            .to_string();
+            assert!(
+                invalid_error.starts_with(&format!(
+                    "webserver: tls.certFile {} and tls.keyFile {} are not a usable certificate and key pair: ",
+                    cert.display(),
+                    key.display()
+                )),
+                "{invalid_error}"
+            );
 
             let (_directory_a, cert_a, _key_a) = openssl_fixture("mismatch-a");
             let (_directory_b, _cert_b, key_b) = openssl_fixture("mismatch-b");
@@ -931,6 +1025,16 @@ mod server {
             })
             .unwrap_err();
             assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+            let message = error.to_string();
+            assert!(
+                message.starts_with(&format!(
+                    "webserver: tls.certFile {} and tls.keyFile {} are not a usable certificate and key pair: ",
+                    cert_a.display(),
+                    key_b.display()
+                )),
+                "{message}"
+            );
+            assert!(!message.contains("PRIVATE KEY"), "{message}");
         }
 
         #[tokio::test]
@@ -985,6 +1089,72 @@ mod server {
 
             stop.send(()).unwrap();
             host.await.unwrap().unwrap();
+        }
+
+        #[tokio::test]
+        async fn tls_material_is_read_once_until_listener_reload() {
+            let (directory_a, cert, key) = openssl_fixture("reload-a");
+            let (directory_b, replacement_cert, replacement_key) = openssl_fixture("reload-b");
+            let first_pem = std::fs::read(&cert).unwrap();
+            let second_pem = std::fs::read(&replacement_cert).unwrap();
+            let first_der = first_certificate_der(&first_pem);
+            let second_der = first_certificate_der(&second_pem);
+            assert_ne!(first_der, second_der);
+            let trust = vec![
+                std::fs::read(directory_a.join("ca.pem")).unwrap(),
+                std::fs::read(directory_b.join("ca.pem")).unwrap(),
+            ];
+            let options = HostOptions {
+                tls: Some(TlsConfig {
+                    cert_file: cert.to_string_lossy().into_owned(),
+                    key_file: key.to_string_lossy().into_owned(),
+                }),
+                ..HostOptions::desktop()
+            };
+
+            let (_state, address, stop, host) = start_host(options.clone()).await;
+            std::fs::copy(&replacement_cert, &cert).unwrap();
+            std::fs::copy(&replacement_key, &key).unwrap();
+            assert_eq!(tls_peer_certificate(address, &trust).await, first_der);
+            stop.send(()).unwrap();
+            host.await.unwrap().unwrap();
+
+            let (_state, address, stop, host) = start_host(options).await;
+            assert_eq!(tls_peer_certificate(address, &trust).await, second_der);
+            stop.send(()).unwrap();
+            host.await.unwrap().unwrap();
+        }
+
+        #[tokio::test]
+        async fn tls_handshake_timeout_closes_stalled_tcp_connection() {
+            use axum::serve::Listener as _;
+            use tokio::io::AsyncReadExt;
+
+            let (_directory, cert, key) = openssl_fixture("handshake-timeout");
+            let config = load_tls_server_config(&TlsConfig {
+                cert_file: cert.to_string_lossy().into_owned(),
+                key_file: key.to_string_lossy().into_owned(),
+            })
+            .unwrap();
+            let tcp = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
+                .await
+                .unwrap();
+            let address = tcp.local_addr().unwrap();
+            let mut listener = TlsListener::with_handshake_timeout(
+                tcp,
+                config,
+                std::time::Duration::from_millis(25),
+            );
+            let accepting = tokio::spawn(async move { listener.accept().await });
+            let mut stalled = tokio::net::TcpStream::connect(address).await.unwrap();
+            let mut byte = [0_u8; 1];
+            let read =
+                tokio::time::timeout(std::time::Duration::from_secs(2), stalled.read(&mut byte))
+                    .await
+                    .expect("stalled handshake was not timed out")
+                    .unwrap();
+            assert_eq!(read, 0);
+            accepting.abort();
         }
     }
 }
