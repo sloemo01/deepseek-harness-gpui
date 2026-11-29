@@ -739,6 +739,33 @@ impl ShellToolKind {
     }
 }
 
+/// JavaScript `trim` whitespace: the exact Unicode set `String.prototype.trim`
+/// strips, which excludes characters Rust's `char::is_whitespace` treats as
+/// whitespace (such as NEL U+0085). Mirrors the sandbox crate's crate-private
+/// helper for the bash escalation-argument normalization.
+fn is_javascript_trim_whitespace(c: char) -> bool {
+    matches!(
+        c,
+        '\t' | '\n' | '\u{000b}'
+            | '\u{000c}'
+            | '\r'
+            | '\u{0020}'
+            | '\u{00a0}'
+            | '\u{1680}'
+            | '\u{2000}'..='\u{200a}'
+            | '\u{2028}'
+            | '\u{2029}'
+            | '\u{202f}'
+            | '\u{205f}'
+            | '\u{3000}'
+            | '\u{feff}'
+    )
+}
+
+fn javascript_trim(value: &str) -> &str {
+    value.trim_matches(is_javascript_trim_whitespace)
+}
+
 fn shell_tool_description(kind: ShellToolKind) -> String {
     let shell = match kind {
         ShellToolKind::Bash => "bash",
@@ -1850,7 +1877,7 @@ async fn execute_composed_shell(
         .unwrap_or(false);
     if run_in_background && !tool_config.enable_run_in_background {
         return Err(shell_arg_error(
-            "invalid run_in_background: background execution is disabled by tool configuration",
+            "run_in_background is disabled for this deployment (enableRunInBackground: false)",
         ));
     }
     if kind == ShellToolKind::Bash && run_in_background && jobs.is_none() {
@@ -1871,7 +1898,18 @@ async fn execute_composed_shell(
     let bash_effective_mode_noop =
         kind == ShellToolKind::Bash && requested_mode == Some(policy.mode.as_str());
     if !bash_effective_mode_noop {
-        validate_escalation_args(requested_mode, justification)
+        // Oracle `validateBashArgs` normalization (bash only — pwsh validates
+        // the raw justification): a blank orphan justification is treated as
+        // absent before the pairing checks, so it neither errors nor forces one.
+        let validation_justification = if kind == ShellToolKind::Bash
+            && requested_mode.is_none()
+            && justification.is_some_and(|text| javascript_trim(text).is_empty())
+        {
+            None
+        } else {
+            justification
+        };
+        validate_escalation_args(requested_mode, validation_justification)
             .map_err(harness_from_sandbox_error)?;
     }
     if let Some(requested) = requested_mode {
