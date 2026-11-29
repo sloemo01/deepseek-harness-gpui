@@ -4141,6 +4141,23 @@ impl HarnessShell {
                 InputBarEvent::CommandMenuKey(key) => {
                     this.handle_command_menu_key(key, cx);
                 }
+                InputBarEvent::Escape(escape) => {
+                    let key_event = KeyDownEvent {
+                        keystroke: gpui::Keystroke {
+                            key: "escape".into(),
+                            key_char: None,
+                            modifiers: gpui::Modifiers {
+                                control: escape.control,
+                                alt: escape.alt,
+                                shift: escape.shift,
+                                platform: escape.platform,
+                                function: false,
+                            },
+                        },
+                        is_held: escape.held,
+                    };
+                    this.escape_key_down(&key_event, window, cx);
+                }
                 InputBarEvent::RequestWorkspace => this.toggle_workspace_picker(window, cx),
             },
         );

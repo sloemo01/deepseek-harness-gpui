@@ -131,6 +131,8 @@ impl GoalStrip {
                                         }
                                     }
                                     ComposerInputEvent::PasteImages(_) => {}
+                                    ComposerInputEvent::CommandKey(_)
+                                    | ComposerInputEvent::Escape(_) => {}
                                 }
                             });
                         window.focus(&input.read(cx).focus_handle(cx));

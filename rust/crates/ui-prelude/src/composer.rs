@@ -4,4 +4,4 @@
 mod view;
 
 pub use dsh_client_ui_core::composer::draft_state::{Draft, EnterAction, EnterGesture, Motion};
-pub use view::{ComposerClipboardImage, ComposerInput, ComposerInputEvent};
+pub use view::{ComposerClipboardImage, ComposerEscapeKey, ComposerInput, ComposerInputEvent};

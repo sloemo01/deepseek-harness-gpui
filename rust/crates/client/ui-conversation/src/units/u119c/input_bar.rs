@@ -10,7 +10,9 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
-use dsh_ui_prelude::composer::{ComposerClipboardImage, ComposerInput, ComposerInputEvent, Draft};
+use dsh_ui_prelude::composer::{
+    ComposerClipboardImage, ComposerEscapeKey, ComposerInput, ComposerInputEvent, Draft,
+};
 use dsh_ui_prelude::gpui::{
     Animation, AnimationExt, AnyElement, App, Context, Div, EventEmitter, ExternalPaths, Focusable,
     KeyDownEvent, Render, SharedString, Stateful, Subscription, Transformation, Window, div,
@@ -542,6 +544,8 @@ pub enum InputBarEvent {
     ToggleCommandMenu,
     /// Keyboard navigation while a trigger menu owns the composer.
     CommandMenuKey(String),
+    /// Escape reached the focused composer editor.
+    Escape(ComposerEscapeKey),
     RequestWorkspace,
 }
 
@@ -631,6 +635,12 @@ impl InputBar {
                 }
                 ComposerInputEvent::PasteImages(images) => {
                     cx.emit(InputBarEvent::PasteFiles(paste_image_files(images)));
+                }
+                ComposerInputEvent::CommandKey(key) => {
+                    cx.emit(InputBarEvent::CommandMenuKey(key.clone()));
+                }
+                ComposerInputEvent::Escape(escape) => {
+                    cx.emit(InputBarEvent::Escape(*escape));
                 }
             });
         let applied_draft_rev = props.facts.draft_rev;
