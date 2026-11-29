@@ -2788,12 +2788,14 @@ const llmStreamStates = new Map();
 const webUpgradeCallbacks = new Map();
 let nextCallbackId = 1;
 let nextLlmStreamId = 1;
-const activationContext = new AsyncLocalStorage();
 const invocationContext = new AsyncLocalStorage();
 // Activation ownership must survive await continuations: legacy Service.init
 // commonly registers effects after asynchronous credential setup. Node's
 // async context preserves that owner without widening worker-global state.
+// `currentActivation` remains the synchronous fallback for bridge callbacks
+// entered outside an ALS scope.
 const activationContext = new AsyncLocalStorage();
+let currentActivation;
 function owningBridgeActivation() {
   return activationContext.getStore() ?? currentActivation;
 }
@@ -4296,29 +4298,6 @@ function trackSurfaceRegistration(promise) {
   return promise;
 }
 
-function makeCredentialsProjection() {
-  return {
-    __bridgeProjection: 'credentials',
-    resolve(ref) { return hostServiceCall('credentials/resolve', { ref }); },
-    describe(ref) { return hostServiceCall('credentials/describe', { ref }); },
-    set(ref, value) { return hostServiceCall('credentials/set', { ref, value }); },
-    unset(ref) { return hostServiceCall('credentials/unset', { ref }); },
-    readRecord(key) { return hostServiceCall('credentials/readRecord', { key }); },
-    describeRecord(key) { return hostServiceCall('credentials/describeRecord', { key }); },
-    listRecords() { return hostServiceCall('credentials/listRecords', {}); },
-    async modifyRecord(key, mutate) {
-      if (typeof mutate !== 'function') throw new TypeError('credentials.modifyRecord requires a mutation callback');
-      const callbackId = registerServiceCallback((current) => mutate(current ?? undefined));
-      try {
-        return await hostServiceCall('credentials/modifyRecord', { key, callbackId });
-      } finally {
-        unregisterServiceCallback(callbackId);
-      }
-    },
-    deleteRecord(key) { return hostServiceCall('credentials/deleteRecord', { key }); },
-  };
-}
-
 function makePeerProjection(facts) {
   const controller = new AbortController();
   const listeners = new Set();
@@ -4623,6 +4602,15 @@ function makeCredentialsProjection() {
     },
     listRecords() {
       return hostServiceCall('credentials/listRecords', {});
+    },
+    async modifyRecord(key, mutate) {
+      if (typeof mutate !== 'function') throw new TypeError('credentials.modifyRecord requires a mutation callback');
+      const callbackId = registerServiceCallback((current) => mutate(current ?? undefined));
+      try {
+        return await hostServiceCall('credentials/modifyRecord', { key, callbackId });
+      } finally {
+        unregisterServiceCallback(callbackId);
+      }
     },
     async deleteRecord(key) {
       await hostServiceCall('credentials/deleteRecord', { key });
