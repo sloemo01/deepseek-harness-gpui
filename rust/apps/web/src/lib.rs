@@ -7,6 +7,7 @@
 pub mod account_backend;
 pub mod backend;
 pub mod command_plane;
+pub mod plugin_inventory;
 pub mod plugin_management;
 pub mod remote_connection;
 pub mod session_content;

@@ -4458,12 +4458,19 @@ pub fn compose_dispatcher_with_backend_and_llm(
         Arc::new(move |_args, _invocation| {
             let backend = backend.clone();
             Box::pin(async move {
-                Ok(match &backend.plugin_management {
-                    Some(management) => management.inventory_snapshot(),
-                    None => crate::plugin_management::plugin_inventory_snapshot(
-                        &backend.state_root.join("profile"),
-                    ),
-                })
+                let picker = match &backend.directory_picker {
+                    ComposedDirectoryPicker::Native(_) => {
+                        crate::plugin_inventory::DirectoryPickerInventoryKind::Native
+                    }
+                    ComposedDirectoryPicker::Browse(_) => {
+                        crate::plugin_inventory::DirectoryPickerInventoryKind::Browse
+                    }
+                };
+                crate::plugin_inventory::inventory_snapshot(
+                    &backend.state_root.join("profile"),
+                    picker,
+                )
+                .map_err(internal)
             })
         })
     });
@@ -4520,6 +4527,24 @@ pub fn compose_dispatcher_with_backend_and_llm(
                     let method = method.clone();
                     let parameters = parameters.clone();
                     Box::pin(async move {
+                        if matches!(&*method, "listPlugins" | "listBundles") {
+                            let picker = match &backend.directory_picker {
+                                ComposedDirectoryPicker::Native(_) => {
+                                    crate::plugin_inventory::DirectoryPickerInventoryKind::Native
+                                }
+                                ComposedDirectoryPicker::Browse(_) => {
+                                    crate::plugin_inventory::DirectoryPickerInventoryKind::Browse
+                                }
+                            };
+                            let profile = backend.state_root.join("profile");
+                            return if method == "listPlugins" {
+                                crate::plugin_inventory::list_plugins(&profile, picker)
+                                    .map_err(internal)
+                            } else {
+                                crate::plugin_inventory::list_bundles(&profile, picker)
+                                    .map_err(internal)
+                            };
+                        }
                         let Some(management) = backend.plugin_management.as_ref() else {
                             return Err(failure(
                                 "plugin-manager/operation-error",
