@@ -7,11 +7,13 @@
 //! caller-supplied commands.
 
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, BTreeSet, HashMap},
     fs,
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{Arc, Mutex},
 };
+
+use notify::{RecommendedWatcher, RecursiveMode, Watcher as _};
 
 use dsh_api_workspace_files::units::u008b::{
     WorkspaceDirectoryEntry, WorkspaceEntryType, cut_page_text, list_directory,
@@ -37,8 +39,254 @@ const SCAN_LISTING_CAP: usize = 4_096;
 const SEARCH_LISTING_CAP: usize = 20_000;
 const SEARCH_RESULT_CAP: usize = 500;
 const MAX_RECURSIVE_DEPTH: usize = 64;
+/// Memory-owner bound for per-directory/file watch targets. The oracle opens
+/// one watch per drawn directory; native keeps the same direct-entry behavior
+/// but refuses unbounded OS watcher growth when a restored expansion state is
+/// adversarially large. Targets beyond the cap still appear in scans and can be
+/// reloaded manually.
+const WORKSPACE_WATCH_TARGET_CAP: usize = 256;
+/// Raw paths are buffered only long enough to classify an already-signaled
+/// invalidation. Overflow conservatively invalidates every watched target
+/// instead of growing host memory or dropping the fact that something changed.
+const WORKSPACE_WATCH_EVENT_PATH_CAP: usize = 1_024;
 pub const TEXT_PREVIEW_BYTES: u64 = 1024 * 1024;
 pub const BINARY_PREVIEW_BYTES: u64 = 16 * 1024 * 1024;
+
+#[derive(Default)]
+struct WorkspaceWatchEventBuffer {
+    paths: BTreeSet<PathBuf>,
+    overflow: bool,
+    error: Option<String>,
+}
+
+#[derive(Clone, Copy, Default)]
+struct WorkspaceWatchRoles {
+    tree: bool,
+    document: bool,
+}
+
+struct WatchedWorkspaceTarget {
+    absolute: PathBuf,
+    directory: bool,
+    roles: WorkspaceWatchRoles,
+}
+
+impl WatchedWorkspaceTarget {
+    fn matches(&self, path: &Path) -> bool {
+        if self.directory {
+            path == self.absolute || path.parent() == Some(self.absolute.as_path())
+        } else {
+            path == self.absolute
+        }
+    }
+}
+
+/// Coalesced invalidation drained from the OS watcher. The oracle client does
+/// not act on every raw Chokidar event: `DirectoryNode` marks a node dirty and
+/// an active read coalesces following invalidations. This type is the native
+/// equivalent of that handoff, not a fixed-interval debounce.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WorkspaceWatchInvalidation {
+    pub tree: bool,
+    pub document: bool,
+    pub error: Option<String>,
+}
+
+/// RAII owner for one workspace's OS watches. Dropping it drops the notify
+/// watcher and closes the event channel, which ends the UI drain task. Watches
+/// are non-recursive exactly like the oracle's `depth: 0` Chokidar targets;
+/// recursion is never used as a shortcut around per-directory ownership.
+pub struct WorkspaceFileWatch {
+    backend: Arc<WorkspaceBackend>,
+    watcher: RecommendedWatcher,
+    events: Arc<Mutex<WorkspaceWatchEventBuffer>>,
+    bindings: BTreeMap<String, WatchedWorkspaceTarget>,
+    watch_roots: BTreeSet<PathBuf>,
+}
+
+impl WorkspaceFileWatch {
+    pub fn start(
+        backend: Arc<WorkspaceBackend>,
+    ) -> Result<(Self, tokio::sync::mpsc::Receiver<()>), String> {
+        let (sender, receiver) = tokio::sync::mpsc::channel(1);
+        let events = Arc::new(Mutex::new(WorkspaceWatchEventBuffer::default()));
+        let callback_events = Arc::clone(&events);
+        let watcher = notify::recommended_watcher(move |result: notify::Result<notify::Event>| {
+            match result {
+                Ok(event) => {
+                    let mut events = callback_events
+                        .lock()
+                        .unwrap_or_else(|poisoned| poisoned.into_inner());
+                    for path in event.paths {
+                        if events.paths.len() < WORKSPACE_WATCH_EVENT_PATH_CAP {
+                            events.paths.insert(path);
+                        } else {
+                            events.overflow = true;
+                        }
+                    }
+                }
+                Err(error) => {
+                    let mut events = callback_events
+                        .lock()
+                        .unwrap_or_else(|poisoned| poisoned.into_inner());
+                    events.overflow = true;
+                    if events.error.is_none() {
+                        events.error = Some(error.to_string());
+                    }
+                }
+            }
+            // Capacity one is sufficient: the shared buffer holds every path
+            // needed for classification, and a second notification while one is
+            // pending would represent the same drain.
+            let _ = sender.try_send(());
+        })
+        .map_err(|error| format!("workspace filesystem watch unavailable: {error}"))?;
+        Ok((
+            Self {
+                backend,
+                watcher,
+                events,
+                bindings: BTreeMap::new(),
+                watch_roots: BTreeSet::new(),
+            },
+            receiver,
+        ))
+    }
+
+    pub fn same_backend(&self, backend: &Arc<WorkspaceBackend>) -> bool {
+        Arc::ptr_eq(&self.backend, backend)
+    }
+
+    /// Replace the watched target set. Directory targets watch their direct
+    /// entries; absent and non-directory targets watch the parent and match only
+    /// the exact path, preserving oracle recreation behavior for missing files.
+    /// Returns whether expansion targets were omitted by the watcher cap.
+    pub fn sync(
+        &mut self,
+        tree_enabled: bool,
+        expanded_dirs: &BTreeSet<String>,
+        document: Option<&str>,
+    ) -> Result<bool, String> {
+        let mut desired = BTreeMap::<String, WorkspaceWatchRoles>::new();
+        let mut truncated = false;
+        if tree_enabled {
+            desired.entry(String::new()).or_default().tree = true;
+        }
+        if let Some(document) = document {
+            desired.entry(document.to_owned()).or_default().document = true;
+        }
+        if tree_enabled {
+            for directory in expanded_dirs {
+                if !desired.contains_key(directory) && desired.len() >= WORKSPACE_WATCH_TARGET_CAP {
+                    truncated = true;
+                    continue;
+                }
+                desired.entry(directory.clone()).or_default().tree = true;
+            }
+        }
+
+        let mut bindings = BTreeMap::new();
+        for (workspace_path, roles) in desired {
+            let absolute = self.backend.absolute_child(&workspace_path)?;
+            let directory = match fs::metadata(&absolute) {
+                Ok(metadata) => metadata.is_dir(),
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+                    ) =>
+                {
+                    false
+                }
+                Err(error) => {
+                    return Err(format!("stat watch target {}: {error}", absolute.display()));
+                }
+            };
+            bindings.insert(
+                workspace_path,
+                WatchedWorkspaceTarget {
+                    absolute,
+                    directory,
+                    roles,
+                },
+            );
+        }
+
+        let desired_roots: BTreeSet<PathBuf> = bindings
+            .values()
+            .filter_map(|target| {
+                if target.directory {
+                    Some(target.absolute.clone())
+                } else {
+                    target.absolute.parent().map(Path::to_path_buf)
+                }
+            })
+            .collect();
+        let additions: Vec<PathBuf> = desired_roots
+            .difference(&self.watch_roots)
+            .cloned()
+            .collect();
+        for root in additions {
+            self.watcher
+                .watch(&root, RecursiveMode::NonRecursive)
+                .map_err(|error| format!("watch workspace path {}: {error}", root.display()))?;
+            self.watch_roots.insert(root);
+        }
+        let removals: Vec<PathBuf> = self
+            .watch_roots
+            .difference(&desired_roots)
+            .cloned()
+            .collect();
+        for root in removals {
+            // `unwatch` failure is not actionable here: the target is already
+            // logically removed, and dropping the owner closes every handle.
+            let _ = self.watcher.unwatch(&root);
+            self.watch_roots.remove(&root);
+        }
+        self.bindings = bindings;
+        Ok(truncated)
+    }
+
+    /// Drain raw event paths into target roles. Overflow and watcher errors are
+    /// conservative invalidations, so no external change is silently forgotten
+    /// when the bounded raw-event buffer fills.
+    pub fn drain_invalidation(&mut self) -> WorkspaceWatchInvalidation {
+        let (paths, overflow, error) = {
+            let mut events = self
+                .events
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            (
+                std::mem::take(&mut events.paths),
+                std::mem::take(&mut events.overflow),
+                events.error.take(),
+            )
+        };
+        let mut invalidation = WorkspaceWatchInvalidation {
+            error,
+            ..WorkspaceWatchInvalidation::default()
+        };
+        if overflow {
+            invalidation.tree = self.bindings.values().any(|target| target.roles.tree);
+            invalidation.document = self.bindings.values().any(|target| target.roles.document);
+            return invalidation;
+        }
+        for path in &paths {
+            for target in self.bindings.values() {
+                if target.matches(path) {
+                    invalidation.tree |= target.roles.tree;
+                    invalidation.document |= target.roles.document;
+                }
+            }
+        }
+        invalidation
+    }
+
+    #[cfg(test)]
+    fn watched_target_count(&self) -> usize {
+        self.bindings.len()
+    }
+}
 
 #[derive(Clone, Debug)]
 pub struct WorkspaceScan {
@@ -669,5 +917,89 @@ pub async fn open_target_path(path: &str, operation: OpenTargetOperation) -> Ope
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod watch_tests {
+    use super::*;
+
+    fn fixture() -> (tempfile::TempDir, Arc<WorkspaceBackend>) {
+        let directory = tempfile::tempdir().expect("temporary workspace");
+        fs::create_dir(directory.path().join("src")).expect("src directory");
+        fs::write(directory.path().join("doc.txt"), "one").expect("document");
+        let backend = WorkspaceBackend::for_root(directory.path()).expect("workspace backend");
+        (directory, backend)
+    }
+
+    fn record(watch: &WorkspaceFileWatch, path: PathBuf) {
+        let mut events = watch.events.lock().expect("watch event buffer");
+        events.paths.insert(path);
+    }
+
+    #[test]
+    fn direct_entries_invalidate_tree_and_exact_file_invalidates_document() {
+        let (_directory, backend) = fixture();
+        let (mut watch, _receiver) = WorkspaceFileWatch::start(backend.clone()).unwrap();
+        let expanded = BTreeSet::from(["src".to_owned()]);
+        watch.sync(true, &expanded, Some("doc.txt")).unwrap();
+        assert_eq!(watch.watched_target_count(), 3);
+
+        record(&watch, backend.root().join("src/new.txt"));
+        let invalidation = watch.drain_invalidation();
+        assert!(invalidation.tree);
+        assert!(!invalidation.document);
+
+        record(&watch, backend.root().join("doc.txt"));
+        let invalidation = watch.drain_invalidation();
+        assert!(invalidation.tree);
+        assert!(invalidation.document);
+    }
+
+    #[test]
+    fn nested_events_do_not_match_nonrecursive_directory_targets() {
+        let (_directory, backend) = fixture();
+        let (mut watch, _receiver) = WorkspaceFileWatch::start(backend.clone()).unwrap();
+        let expanded = BTreeSet::from(["src".to_owned()]);
+        watch.sync(true, &expanded, None).unwrap();
+        record(&watch, backend.root().join("src/nested/new.txt"));
+        assert!(!watch.drain_invalidation().tree);
+    }
+
+    #[test]
+    fn missing_document_watches_for_exact_recreation_only() {
+        let (_directory, backend) = fixture();
+        let (mut watch, _receiver) = WorkspaceFileWatch::start(backend.clone()).unwrap();
+        watch
+            .sync(false, &BTreeSet::new(), Some("missing.txt"))
+            .unwrap();
+        record(&watch, backend.root().join("other.txt"));
+        assert!(!watch.drain_invalidation().document);
+        record(&watch, backend.root().join("missing.txt"));
+        assert!(watch.drain_invalidation().document);
+    }
+
+    #[test]
+    fn watcher_target_cap_is_bounded_and_reported() {
+        let (_directory, backend) = fixture();
+        let (mut watch, _receiver) = WorkspaceFileWatch::start(backend).unwrap();
+        let expanded: BTreeSet<String> = (0..300).map(|index| format!("d{index}")).collect();
+        assert!(watch.sync(true, &expanded, None).unwrap());
+        assert_eq!(watch.watched_target_count(), WORKSPACE_WATCH_TARGET_CAP);
+    }
+
+    #[tokio::test]
+    #[ignore = "platform watcher timing; run explicitly with --ignored"]
+    async fn os_watcher_delivers_external_direct_child_change() {
+        let (_directory, backend) = fixture();
+        let (mut watch, mut receiver) = WorkspaceFileWatch::start(backend.clone()).unwrap();
+        watch.sync(true, &BTreeSet::new(), None).unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+        fs::write(backend.root().join("outside-process.txt"), "changed").unwrap();
+        tokio::time::timeout(std::time::Duration::from_secs(5), receiver.recv())
+            .await
+            .expect("watch notification")
+            .expect("watch channel open");
+        assert!(watch.drain_invalidation().tree);
     }
 }
