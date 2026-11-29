@@ -1787,6 +1787,7 @@ fn native_tool_row(
         cx,
     );
     div()
+        .id(gpui::SharedString::from(format!("transcript-tool-{call_id}")))
         .pl(px((depth as f32) * 16.0))
         .child(row)
         .into_any_element()
@@ -1930,11 +1931,26 @@ fn render_row_impl(
             ..
         } => reasoning_row(*seq, text, language, process, cx),
         Row::Process {
+            seq,
             title,
             running,
             activity: process_activity,
             ..
         } => {
+            if let Some(state) = process {
+                return disclosure_process_row(
+                    format!("group-{seq}"),
+                    process_icon(*process_activity),
+                    running.as_ref().unwrap_or(title).clone(),
+                    String::new(),
+                    false,
+                    state.open,
+                    true,
+                    state.toggle.clone(),
+                    None,
+                    cx,
+                );
+            }
             let delta = cx.theme().typography.delta();
             div()
                 .flex()
@@ -2033,6 +2049,7 @@ fn render_row_impl(
             holding,
         } => render_running_status(*start_time_ms, *now_ms, *holding, render_locale(cx), cx),
         Row::TurnStatus {
+            seq,
             label,
             duration,
             message_count,
@@ -2077,7 +2094,7 @@ fn render_row_impl(
                 content = content.child(div().flex_none().ml(px(4.0)).child(chevron));
             }
             let mut root = div()
-                .id("turn-process-row")
+                .id(("turn-process-row", *seq))
                 .w_full()
                 .h(px(33. + delta))
                 .pb(px(8.))

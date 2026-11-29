@@ -96,6 +96,7 @@ use dsh_client_ui_chat::units::u115a::compaction::{
 };
 use dsh_client_ui_chat::units::u115a::format::format_run_duration;
 use dsh_client_ui_chat::units::u115a::locale::t as chat_t;
+use dsh_client_ui_chat::units::u115a::model::ProcessActivity;
 use dsh_client_ui_chat::units::u115a::settings::{
     CollapseTiming, FoldedReplies, LinkOpening, PerformanceUsageMode, TranscriptViewMode,
 };
@@ -1323,7 +1324,7 @@ fn completed_turn_rows(
             };
             let facts = facts.iter().find(|facts| facts.turn as u64 == turn.turn);
             Some(Row::TurnStatus {
-                seq: turn.process_seq.or(turn.start_seq).unwrap_or(turn.seq),
+                seq: turn.process_seq.unwrap_or(turn.seq),
                 label,
                 duration,
                 message_count: facts.map(|facts| facts.message_count),
@@ -1332,6 +1333,67 @@ fn completed_turn_rows(
             })
         })
         .collect()
+}
+
+fn completed_process_rows(
+    rows: Vec<Row>,
+    turns: &[CompletedTurnEvidence],
+    session: &str,
+    open: &VecDeque<String>,
+    locale: Locale,
+) -> Vec<Row> {
+    let mut visible = Vec::new();
+    let mut bash_group: Option<(u64, u64, usize)> = None;
+    for row in rows {
+        let seq = row.seq();
+        let turn = turns.iter().find(|turn| {
+            turn.start_seq.is_some_and(|start| seq >= start.saturating_mul(1024))
+                && seq < turn.seq.saturating_mul(1024)
+        });
+        let Some(turn) = turn else {
+            bash_group = None;
+            visible.push(row);
+            continue;
+        };
+        let control = turn.process_seq.unwrap_or(turn.seq).saturating_mul(1024).saturating_sub(1);
+        let always_open = matches!(
+            turn.reason,
+            Some(NativeTurnEndReason::Error | NativeTurnEndReason::Aborted | NativeTurnEndReason::Interrupted)
+        );
+        let turn_open = always_open || open.contains(&format!("{session}:turn:{control}"));
+        if matches!(&row, Row::Tool { name, .. } if name == "bash") {
+            if !turn_open {
+                continue;
+            }
+            let group = if let Some((turn_id, group, index)) = bash_group
+                && turn_id == turn.turn
+            {
+                if let Row::Process { calls, .. } = &mut visible[index] {
+                    *calls += 1;
+                }
+                group
+            } else {
+                bash_group = Some((turn.turn, seq, visible.len()));
+                visible.push(Row::Process {
+                    seq,
+                    title: chat_t(locale, "message.stepProcess.done.commands"),
+                    running: None,
+                    calls: 1,
+                    activity: ProcessActivity::Commands,
+                });
+                seq
+            };
+            if open.contains(&format!("{session}:group:{group}")) {
+                visible.push(row);
+            }
+        } else {
+            bash_group = None;
+            if turn_open || !matches!(row, Row::Reasoning { .. } | Row::Tool { .. } | Row::Process { .. }) {
+                visible.push(row);
+            }
+        }
+    }
+    visible
 }
 
 #[derive(Clone, Debug, serde::Deserialize)]
@@ -19529,25 +19591,9 @@ impl HarnessShell {
             let width = conv::chat_content_width(column);
             let mut terminal_rows =
                 completed_turn_rows(&turn_statuses, &snapshot.turn_facts, chat_locale);
-            let mut turn_ranges = Vec::new();
             for row in &mut terminal_rows {
                 if let Row::TurnStatus { seq, .. } = row {
                     *seq = seq.saturating_mul(1024).saturating_sub(1);
-                }
-            }
-            let latest_completed_turn_start = turn_statuses
-                .iter()
-                .filter_map(|turn| turn.process_seq.or(turn.start_seq))
-                .max()
-                .map(|start| start.saturating_mul(1024).saturating_sub(1));
-            for turn in &turn_statuses {
-                if let Some(start) = turn.start_seq {
-                    let control = turn.process_seq.unwrap_or(start);
-                    turn_ranges.push((
-                        start.saturating_mul(1024),
-                        turn.seq.saturating_mul(1024),
-                        control.saturating_mul(1024).saturating_sub(1),
-                    ));
                 }
             }
             let browser_rows = browser_rows_tail_within(
@@ -19560,37 +19606,17 @@ impl HarnessShell {
             let mut base_rows = browser_rows;
             base_rows.extend(terminal_rows);
             base_rows.sort_by_key(Row::seq);
-            if !turn_ranges.is_empty() {
-                let session_prefix = compaction_session
+            if !turn_statuses.is_empty() {
+                let session = compaction_session
                     .as_ref()
-                    .map(|session| session.as_str().to_owned())
-                    .unwrap_or_else(|| "offline".to_owned());
-                let open_rows = self.process_open_rows.borrow();
-                base_rows.retain(|row| {
-                    let process = matches!(
-                        row,
-                        Row::Reasoning { .. } | Row::Tool { .. } | Row::Process { .. }
-                    );
-                    if !process {
-                        return true;
-                    }
-                    let seq = row.seq();
-                    turn_ranges.iter().all(|(start, end, control)| {
-                        if seq < *start || seq >= *end {
-                            return true;
-                        }
-                        {
-                            let key = format!("{session_prefix}:turn:{control}");
-                            let manually_toggled = open_rows.contains(&key);
-                            let default_open = latest_completed_turn_start == Some(*control);
-                            if manually_toggled {
-                                !default_open
-                            } else {
-                                default_open
-                            }
-                        }
-                    })
-                });
+                    .map_or("offline", |session| session.as_str());
+                base_rows = completed_process_rows(
+                    base_rows,
+                    &turn_statuses,
+                    session,
+                    &self.process_open_rows.borrow(),
+                    chat_locale,
+                );
             }
             let mut transcript_rows = merge_turn_tail_rows(base_rows, turn_tail_rows);
             if live_open_state == Some(api::OpenState::Loading)
@@ -19831,26 +19857,17 @@ impl HarnessShell {
                     let process_key = match &transcript_rows[index] {
                         Row::Reasoning { seq, .. } => Some(format!("reasoning:{seq}")),
                         Row::Tool { seq, call_id, .. } => Some(format!("tool:{seq}:{call_id}")),
+                        Row::Process { seq, .. } => Some(format!("group:{seq}")),
                         Row::TurnStatus { seq, .. } => Some(format!("turn:{seq}")),
                         _ => None,
                     };
                     if let Some(identity) = process_key {
                         let key = format!("{transcript_session_key}:{identity}");
-                        let manually_toggled = shell_entity
+                        let open = shell_entity
                             .read(cx)
                             .process_open_rows
                             .borrow()
                             .contains(&key);
-                        let default_open = matches!(&transcript_rows[index], Row::TurnStatus { seq, .. } if latest_completed_turn_start == Some(*seq));
-                        let open = if matches!(&transcript_rows[index], Row::TurnStatus { .. }) {
-                            if manually_toggled {
-                                !default_open
-                            } else {
-                                default_open
-                            }
-                        } else {
-                            manually_toggled
-                        };
                         let entity = shell_entity.clone();
                         let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
                             let _ = entity.update(cx, |this, cx| {
@@ -22727,5 +22744,61 @@ mod transcript_turn_process_tests {
         );
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].seq(), 7);
+    }
+
+    #[test]
+    fn completed_bash_rows_require_both_disclosures() {
+        let turns = [CompletedTurnEvidence {
+            turn: 1,
+            seq: 12,
+            start_seq: Some(2),
+            process_seq: Some(5),
+            start_time_ms: Some(1_000),
+            end_time_ms: 2_000,
+            reason: Some(NativeTurnEndReason::Completed),
+        }];
+        let bash = |seq| Row::Tool {
+            seq,
+            call_id: seq.to_string(),
+            name: "bash".into(),
+            phase: "result".into(),
+            depth: 0,
+            args_raw: "{}".into(),
+            result_text: String::new(),
+            result_content: Vec::new(),
+            is_error: false,
+            metadata: None,
+        };
+        let rows = vec![
+            Row::User {
+                seq: 4 * 1024,
+                text: "Prompt".into(),
+                attachments: Vec::new(),
+                actions_visible: true,
+            },
+            bash(6 * 1024),
+            bash(7 * 1024),
+            Row::Assistant {
+                seq: 10 * 1024,
+                text: "Reply".into(),
+                streaming: false,
+            },
+        ];
+        let mut open = VecDeque::new();
+        let closed = completed_process_rows(rows.clone(), &turns, "session", &open, Locale::En);
+        assert!(matches!(&closed[..], [Row::User { .. }, Row::Assistant { .. }]));
+        open.push_back(format!("session:turn:{}", 5 * 1024 - 1));
+        let group_closed = completed_process_rows(rows.clone(), &turns, "session", &open, Locale::En);
+        assert!(matches!(
+            &group_closed[..],
+            [Row::User { .. }, Row::Process { title, calls: 2, .. }, Row::Assistant { .. }]
+                if title == "Ran commands"
+        ));
+        open.push_back(format!("session:group:{}", 6 * 1024));
+        let expanded = completed_process_rows(rows, &turns, "session", &open, Locale::En);
+        assert!(matches!(
+            &expanded[..],
+            [Row::User { .. }, Row::Process { .. }, Row::Tool { .. }, Row::Tool { .. }, Row::Assistant { .. }]
+        ));
     }
 }
