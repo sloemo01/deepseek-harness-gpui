@@ -19069,10 +19069,16 @@ impl HarnessShell {
                 .flex_1()
                 .min_w_0()
                 .items_center()
+                // `.cr-titleCluster` gap: title crumb to preset label spacing.
+                .gap(px(10.0))
                 .min_h(px(conv::TITLE_ROW_MIN_HEIGHT))
                 .child(
+                    // `.cr-crumb.crumbCurrent`: the 4px/8px padding insets the
+                    // title text inside the cluster's negative-margin box.
                     truncated(title)
                         .max_w(px(220.0))
+                        .px(px(8.0))
+                        .py(px(4.0))
                         .text_size(px(14.0))
                         .line_height(px(20.0))
                         .font_weight(FontWeight::MEDIUM)
@@ -19121,7 +19127,7 @@ impl HarnessShell {
             }))
             .child(icon("ellipsis-outline").size(14.0));
         let make_tab = |id: &'static str,
-                        label: &'static str,
+                        label: SharedString,
                         active: bool,
                         view: NativeSessionView,
                         cx: &mut Context<Self>| {
@@ -19148,20 +19154,29 @@ impl HarnessShell {
                     this.session_view = view;
                     cx.notify();
                 }))
-                .child(label)
+                // `.cr-tabLabel`: ellipsized at 88px so a long localized
+                // label cannot stretch the strip.
+                .child(truncated(label).max_w(px(88.0)))
                 .when(active, |tab| {
                     tab.child(
                         div()
                             .absolute()
                             .left(px(10.0))
                             .right(px(10.0))
-                            .bottom(px(0.0))
+                            // `.cr-tabActive::after` bottom: -1px, radius 2px: the bar
+                            // covers the header's bottom rule.
+                            .bottom(px(-1.0))
                             .h(px(2.0))
-                            .rounded(px(radius::PILL))
+                            .rounded(px(2.0))
                             .bg(p.alias_state_business_primary),
                     )
                 })
         };
+        // `.cr-tabs` column gap is 20px between margin boxes; each oracle tab
+        // carries -10px inline hit margins, so hitboxes touch (0px border-box
+        // gap) and the More launcher sits 10px past the last tab's hitbox.
+        let chat_view_label = cx.t(ns::CHAT, "view.chat");
+        let trajectory_view_label = cx.t(ns::TRAJECTORY, "view.trajectory");
         let tabs = (!blank).then(|| {
             div()
                 .flex()
@@ -19169,22 +19184,21 @@ impl HarnessShell {
                 .w_full()
                 .mt(px(10.0))
                 .pl(px(8.0))
-                .gap(px(20.0))
+                .gap(px(10.0))
                 .child(
                     div()
                         .flex()
-                        .gap(px(32.0))
                         .min_h(px(25.0))
                         .child(make_tab(
                             "conversation-view-chat",
-                            "Chat",
+                            chat_view_label,
                             self.session_view == NativeSessionView::Chat,
                             NativeSessionView::Chat,
                             cx,
                         ))
                         .child(make_tab(
                             "conversation-view-trajectory",
-                            "Trajectory",
+                            trajectory_view_label,
                             self.session_view == NativeSessionView::Trajectory,
                             NativeSessionView::Trajectory,
                             cx,
@@ -19280,6 +19294,9 @@ impl HarnessShell {
                         .flex()
                         .flex_col()
                         .items_center()
+                        // `.composerHero` gap 8px (the hero overrides the
+                        // composerStack's 6px); the workspace row's margin-top
+                        // restores the drawn 12px under the hero chrome.
                         .gap(px(8.0))
                         .pb(px(32.0))
                         .w_full()
@@ -19332,13 +19349,17 @@ impl HarnessShell {
                                 .pl(px(20.0))
                                 .pr(px(16.0))
                                 .child(workspace_chip)
+                                // `.heroWorkspaceRow` seats the preset chip on
+                                // the same row as the workspace chip
+                                // (`conversation.hero.agentPreset`), not on a
+                                // row of its own.
+                                .child(self.agent_preset_seat.clone())
                                 .when_some(self.workspace_picker.clone(), |row, picker| {
                                     row.child(
                                         div().absolute().top(px(30.0)).left(px(20.0)).child(picker),
                                     )
                                 }),
                         )
-                        .child(self.agent_preset_seat.clone())
                         .child({
                             let shell = cx.weak_entity();
                             div()
@@ -19868,11 +19889,17 @@ impl HarnessShell {
                             cx,
                         ))
                         .when(self.transcript_scrolled_up, |container| {
+                            // ChatView.module.css `.toBottomSlot` padding-right:
+                            // max(composer side clearance + 16px, (column - chat
+                            // content width) / 2), so the control tracks the
+                            // transcript column edge instead of a fixed inset.
+                            let chevron_right =
+                                (cm::SIDE_CLEARANCE + 16.0).max((column - width) / 2.0);
                             container.child(
                                 div()
                                     .id("conversation-scroll-to-bottom")
                                     .absolute()
-                                    .right(px(24.0))
+                                    .right(px(chevron_right))
                                     .bottom(px(16.0))
                                     .flex()
                                     .items_center()
