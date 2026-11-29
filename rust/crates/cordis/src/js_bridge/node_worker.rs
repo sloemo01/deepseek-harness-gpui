@@ -1253,6 +1253,28 @@ impl JsBridge for NodeJsBridge {
             .unwrap_or(Value::Null))
     }
 
+    async fn project_tool_meta(
+        &self,
+        callback_id: &str,
+        args: Value,
+        value: Value,
+    ) -> Result<Value, JsBridgeError> {
+        let response = self.call_worker("invoke", json!({
+            "callbackId": callback_id,
+            "kind": "presentationMeta",
+            "args": args,
+            "value": value,
+        })).await?;
+        if response.ok {
+            Ok(response.result)
+        } else {
+            Err(JsBridgeError::RuntimeTransport {
+                message: response.error.map(|error| error.message)
+                    .unwrap_or_else(|| "unknown tool metadata projection failure".to_owned()),
+            })
+        }
+    }
+
     async fn invoke_llm_adapter(
         &self,
         callback_id: &str,
@@ -3151,6 +3173,7 @@ function makeToolsProjection() {
           timeoutMs: typeof definition.timeoutMs === 'number' ? definition.timeoutMs : undefined,
           deferLoading: definition.deferLoading === true ? true : undefined,
           hasRender: typeof definition.output?.render === 'function',
+          hasPresentationMeta: typeof definition.output?.presentationMeta === 'function',
         });
         activation.disposers.push(dispose);
       }
@@ -6409,6 +6432,9 @@ async function handleInvoke(params) {
     const content = definition.output.render(args, value);
     return { content: sanitizeJson(content) };
   }
+  if (kind === 'presentationMeta') {
+    return sanitizeJson(definition.output?.presentationMeta?.(args, value)) ?? null;
+  }
   if (typeof definition.execute !== 'function') {
     throw new Error(`tool callback ${callbackId} has no execute body`);
   }
@@ -6471,6 +6497,11 @@ async function handleInvoke(params) {
         deferredContexts,
         concludesTurn,
       };
+    } catch (error) {
+      if (error?.name === 'SandboxEscalationError' && error.code === 'SANDBOX_ESCALATION_REJECTED') {
+        return { sandboxRejection: error.message };
+      }
+      throw error;
     } finally {
       if (invocationId) {
         activeInvocations.delete(invocationId);
