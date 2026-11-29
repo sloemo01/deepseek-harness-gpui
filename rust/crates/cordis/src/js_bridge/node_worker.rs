@@ -4844,6 +4844,201 @@ function makePeerProjection(facts) {
   return peer;
 }
 
+// Oracle packages/client/connection/src/rpc-host.ts CHANNEL_PATTERN and
+// ENDPOINT_SEGMENT_PATTERN: one leading slash, then a nonempty run of the
+// admitted channel alphabet; endpoint segments exclude '.' and '..' at the
+// use site exactly like the oracle endpointFromPath.
+const CONNECTION_RPC_CHANNEL_PATTERN = /^\/[A-Za-z0-9._~-]+$/;
+const CONNECTION_RPC_ENDPOINT_SEGMENT_PATTERN = /^[A-Za-z0-9_$.-]+$/;
+// Oracle packages/client/connection/src/http-bridge.ts
+// DEFAULT_MAX_REQUEST_BODY_BYTES: the aggregate image default after base64
+// expansion plus envelope headroom, and the per-request resident bound because
+// the carrier buffers every body in memory.
+const CONNECTION_RPC_MAX_REQUEST_BODY_BYTES = 300 * 1024 * 1024;
+
+function connectionRpcEndpointFromPath(channel, pathname) {
+  if (typeof pathname !== 'string' || !pathname.startsWith(`${channel}/`)) return undefined;
+  const endpoint = pathname.slice(channel.length + 1);
+  const segments = endpoint.split('/');
+  if (segments.some((segment) =>
+    segment === '' || segment === '.' || segment === '..' || !CONNECTION_RPC_ENDPOINT_SEGMENT_PATTERN.test(segment))) {
+    return undefined;
+  }
+  return endpoint;
+}
+
+function connectionRpcServerResponse(rpcId, result) {
+  // Oracle rpc-host.ts fullResponse: failures and attachment-free successes
+  // travel as one JSON server-response envelope; successes carrying binary
+  // attachments reframe as multipart/form-data with the metadata part.
+  // Oracle fullResponse reads result.ok unconditionally: a handler settling
+  // without a result is a plugin defect that surfaces as the enclosing
+  // handler-failure 500, never as a well-formed envelope.
+  if (!result.ok) {
+    return Response.json({ type: 'server-response', rpcId, result });
+  }
+  const { attachments, ...success } = result;
+  const body = { type: 'server-response', rpcId, result: success };
+  if (attachments === undefined || attachments.length === 0) return Response.json(body);
+  const parts = new FormData();
+  const attachmentMetadata = attachments.map((attachment, index) => {
+    const part = `bytes-${index}`;
+    parts.set(part, new Blob([new Uint8Array(attachment.bytes)]));
+    return { path: [...attachment.path], codec: 'bytes', part };
+  });
+  parts.set('metadata', JSON.stringify({ ...body, attachments: attachmentMetadata }));
+  return new Response(parts);
+}
+
+function connectionRpcErrorResponse(rpcId, error) {
+  return connectionRpcServerResponse(rpcId, { ok: false, error });
+}
+
+function connectionRpcClientRequestIssues(body) {
+  // Oracle clientRequestSchema (zod object, non-strict): the envelope type is
+  // the literal 'client-request', rpcId and method are required strings, the
+  // payload is unconstrained and may be absent, and unknown keys pass.
+  const issues = [];
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+    issues.push({ code: 'invalid_type', expected: 'object', path: [], message: 'expected object' });
+    return issues;
+  }
+  if (body.type !== 'client-request') {
+    issues.push({ code: 'invalid_literal', expected: 'client-request', path: ['type'], message: 'expected client-request' });
+  }
+  if (typeof body.rpcId !== 'string') {
+    issues.push({ code: 'invalid_type', expected: 'string', path: ['rpcId'], message: 'expected string' });
+  }
+  if (typeof body.method !== 'string') {
+    issues.push({ code: 'invalid_type', expected: 'string', path: ['method'], message: 'expected string' });
+  }
+  return issues;
+}
+
+function makeConnectionRpcFetchHandler(channel, handler) {
+  return {
+    requestBodyMode: () => 'buffered',
+    async fetch(request, peer) {
+      const endpoint = connectionRpcEndpointFromPath(channel, new URL(request.url).pathname);
+      if (request.method !== 'POST' || endpoint === undefined) {
+        return new Response('not found', { status: 404 });
+      }
+      const mediaType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();
+      if (mediaType !== 'application/json') {
+        return new Response('content type must be application/json', { status: 415 });
+      }
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return new Response('body is not JSON', { status: 400 });
+      }
+      const issues = connectionRpcClientRequestIssues(body);
+      if (issues.length > 0) {
+        const rawId = body && typeof body === 'object' ? body.rpcId : undefined;
+        const rpcId = typeof rawId === 'string' ? rawId : 'invalid-request';
+        return connectionRpcErrorResponse(rpcId, {
+          code: 'gateway/bad-request',
+          message: 'invalid client-request message',
+          details: { issues },
+        });
+      }
+      if (body.method !== endpoint) {
+        return connectionRpcErrorResponse(body.rpcId, {
+          code: 'gateway/bad-request',
+          message: `method ${JSON.stringify(body.method)} does not match endpoint ${JSON.stringify(endpoint)}`,
+          details: { issues: [] },
+        });
+      }
+      try {
+        const result = await handler(endpoint, body.payload, request.signal, peer);
+        return connectionRpcServerResponse(body.rpcId, result);
+      } catch (error) {
+        return new Response(`handler failure: ${String(error)}`, { status: 500 });
+      }
+    },
+  };
+}
+
+async function connectionRpcBridge(req, res, fetchHandler, peer) {
+  // Oracle packages/client/connection/src/http-bridge.ts bridge(): client
+  // close aborts through the response lifecycle, buffered bodies enforce the
+  // carrier cap before allocation, and response writes respect backpressure.
+  const abort = new AbortController();
+  res.on('close', () => {
+    if (!res.writableEnded) abort.abort();
+  });
+  const url = new URL(req.url ?? '/', 'http://dsh.internal');
+  const method = req.method ?? 'GET';
+  const headers = Object.fromEntries(
+    Object.entries(req.headers ?? {}).filter(([, value]) => typeof value === 'string'),
+  );
+  const bodyMode = fetchHandler.requestBodyMode({ method, url });
+  let request;
+  if (bodyMode === 'buffered') {
+    const declaredLength = (req.headers ?? {})['content-length'];
+    if (declaredLength !== undefined && Number(declaredLength) > CONNECTION_RPC_MAX_REQUEST_BODY_BYTES) {
+      res.writeHead(413, { connection: 'close' });
+      res.end();
+      req.destroy();
+      return;
+    }
+    const chunks = [];
+    let received = 0;
+    for await (const chunk of req) {
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      received += buffer.byteLength;
+      if (received > CONNECTION_RPC_MAX_REQUEST_BODY_BYTES) {
+        res.writeHead(413, { connection: 'close' });
+        res.end();
+        req.destroy();
+        return;
+      }
+      chunks.push(buffer);
+    }
+    request = new Request(url, {
+      method,
+      headers,
+      ...(chunks.length > 0 ? { body: Buffer.concat(chunks) } : {}),
+      signal: abort.signal,
+    });
+  } else {
+    request = new Request(url, {
+      method,
+      headers,
+      body: Readable.toWeb(req),
+      signal: abort.signal,
+      duplex: 'half',
+    });
+  }
+  annotateWebPeer(request, req?.[BRIDGE_WEB_PEER]);
+  const response = await fetchHandler.fetch(request, peer);
+  const requestUnread = bodyMode === 'streaming' && !req.readableEnded;
+  const responseHeaders = Object.fromEntries(response.headers.entries());
+  res.writeHead(response.status, requestUnread ? { ...responseHeaders, connection: 'close' } : responseHeaders);
+  if (response.body === null) {
+    res.end();
+    if (requestUnread) req.destroy();
+    return;
+  }
+  for await (const chunk of response.body) {
+    if (abort.signal.aborted) continue;
+    if (!res.write(chunk) && !res.destroyed) {
+      await new Promise((resolve) => {
+        const done = () => {
+          res.off('drain', done);
+          res.off('close', done);
+          resolve();
+        };
+        res.once('drain', done);
+        res.once('close', done);
+      });
+    }
+  }
+  res.end();
+  if (requestUnread) req.destroy();
+}
+
 function makeConnectionProjection() {
   const validEndpointSegment = (segment) => /^[A-Za-z0-9_$.-]+$/.test(segment) && segment !== '.' && segment !== '..';
   const endpointFromApiPath = (path) => {
