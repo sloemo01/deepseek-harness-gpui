@@ -1,6 +1,9 @@
 use std::time::{Duration, Instant};
 
-use std::rc::Rc;
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 use dsh_ui_prelude::{
     ActiveTheme, Locale,
@@ -33,11 +36,26 @@ struct Path {
     ids: Vec<String>,
 }
 
+type SharedPortalRect = Rc<RefCell<Option<geometry::Rect>>>;
+type SharedSubmenuLayout = Rc<Cell<geometry::SubmenuLayout>>;
+
 /// Fixed-position portal that evaluates the contextual menu's browser
 /// anchor-position fallback order after measuring its natural card size.
 struct ContextualPortal {
     child: AnyElement,
     anchor: Point<Pixels>,
+    placed: SharedPortalRect,
+}
+
+/// Fixed-position child menu portal. It reuses the parent's measured placement
+/// and its own measured natural size to choose the oracle's side-or-page layout.
+struct SubmenuPortal {
+    child: AnyElement,
+    fallback_anchor: Point<Pixels>,
+    parent: SharedPortalRect,
+    measured: SharedPortalRect,
+    row_offset: f32,
+    layout: SharedSubmenuLayout,
 }
 
 struct ContextualPortalLayout {
@@ -95,6 +113,12 @@ impl Element for ContextualPortal {
                 height: f32::from(viewport.height),
             },
         );
+        *self.placed.borrow_mut() = Some(geometry::Rect::new(
+            placed.left,
+            placed.top,
+            placed.left + width,
+            placed.top + height,
+        ));
         let desired = point(px(placed.left), px(placed.top));
         let offset = desired - bounds.origin;
         let offset = point(offset.x.round(), offset.y.round());
@@ -118,6 +142,100 @@ impl Element for ContextualPortal {
 }
 
 impl IntoElement for ContextualPortal {
+    type Element = Self;
+
+    fn into_element(self) -> Self::Element {
+        self
+    }
+}
+
+impl Element for SubmenuPortal {
+    type RequestLayoutState = ContextualPortalLayout;
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _id: Option<&GlobalElementId>,
+        _inspector: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, Self::RequestLayoutState) {
+        let child = self.child.request_layout(window, cx);
+        let style = Style {
+            position: Position::Absolute,
+            display: Display::Flex,
+            ..Style::default()
+        };
+        let layout = window.request_layout(style, [child], cx);
+        (layout, ContextualPortalLayout { child })
+    }
+
+    fn prepaint(
+        &mut self,
+        _id: Option<&GlobalElementId>,
+        _inspector: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        layout: &mut Self::RequestLayoutState,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Self::PrepaintState {
+        let child_bounds = window.layout_bounds(layout.child);
+        let width = f32::from(child_bounds.size.width);
+        let height = f32::from(child_bounds.size.height);
+        let viewport = window.viewport_size();
+        let parent = self.parent.borrow().unwrap_or_else(|| {
+            let x = f32::from(self.fallback_anchor.x);
+            let y = f32::from(self.fallback_anchor.y);
+            geometry::Rect::new(x, y, x + geometry::MIN_WIDTH, y + geometry::ROW_HEIGHT)
+        });
+        let placed = geometry::place_submenu(
+            parent,
+            self.row_offset,
+            width,
+            height,
+            geometry::Viewport {
+                width: f32::from(viewport.width),
+                height: f32::from(viewport.height),
+            },
+        );
+        self.layout.set(placed.layout);
+        *self.measured.borrow_mut() = Some(geometry::Rect::new(
+            placed.left,
+            placed.top,
+            placed.left + width,
+            placed.top + height,
+        ));
+        let desired = point(px(placed.left), px(placed.top));
+        let offset = desired - bounds.origin;
+        let offset = point(offset.x.round(), offset.y.round());
+        window.with_element_offset(offset, |window| {
+            self.child.prepaint(window, cx);
+        });
+    }
+
+    fn paint(
+        &mut self,
+        _id: Option<&GlobalElementId>,
+        _inspector: Option<&InspectorElementId>,
+        _bounds: Bounds<Pixels>,
+        _layout: &mut Self::RequestLayoutState,
+        _prepaint: &mut Self::PrepaintState,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.child.paint(window, cx);
+    }
+}
+
+impl IntoElement for SubmenuPortal {
     type Element = Self;
 
     fn into_element(self) -> Self::Element {
@@ -163,7 +281,11 @@ pub struct Menu<T, A> {
     focus: FocusHandle,
     return_focus: Option<FocusHandle>,
     submenu: Option<Path>,
+    submenu_keyboard: bool,
     highlight: Option<Path>,
+    portal_geometry: SharedPortalRect,
+    submenu_geometry: SharedPortalRect,
+    submenu_layout: SharedSubmenuLayout,
     locale: Locale,
     renderers: Renderers<T>,
     shown_at: Option<Instant>,
@@ -182,7 +304,11 @@ impl<T: 'static, A: 'static> Menu<T, A> {
             focus: cx.focus_handle(),
             return_focus: None,
             submenu: None,
+            submenu_keyboard: false,
             highlight: None,
+            portal_geometry: Rc::new(RefCell::new(None)),
+            submenu_geometry: Rc::new(RefCell::new(None)),
+            submenu_layout: Rc::new(Cell::new(geometry::SubmenuLayout::SideRight)),
             locale,
             renderers,
             shown_at: None,
@@ -204,7 +330,11 @@ impl<T: 'static, A: 'static> Menu<T, A> {
         self.occurrence = Some(occurrence);
         self.anchor = anchor;
         self.submenu = None;
+        self.submenu_keyboard = false;
         self.highlight = None;
+        *self.portal_geometry.borrow_mut() = None;
+        *self.submenu_geometry.borrow_mut() = None;
+        self.submenu_layout.set(geometry::SubmenuLayout::SideRight);
         self.highlight = self
             .rows()
             .into_iter()
@@ -253,6 +383,8 @@ impl<T: 'static, A: 'static> Menu<T, A> {
     fn dismiss_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let was_open = self.occurrence.take().is_some();
         self.submenu = None;
+        self.submenu_keyboard = false;
+        *self.submenu_geometry.borrow_mut() = None;
         self.highlight = None;
         self.shown_at = None;
         self.exiting = None;
@@ -310,21 +442,6 @@ impl<T: 'static, A: 'static> Menu<T, A> {
         let Some(occurrence) = &self.occurrence else {
             return Vec::new();
         };
-        if let Some(path) = &self.submenu
-            && let Some(children) = self
-                .action(path)
-                .filter(|action| !action.view.disabled)
-                .and_then(|action| action.children.as_deref())
-        {
-            return children
-                .iter()
-                .map(|action| {
-                    let mut path = path.clone();
-                    path.ids.push(action.view.id.clone());
-                    (path, action)
-                })
-                .collect();
-        }
         let mut rows: Vec<_> = occurrence
             .actions()
             .flat_map(|(provider, actions)| {
@@ -341,6 +458,49 @@ impl<T: 'static, A: 'static> Menu<T, A> {
             .collect();
         rows.sort_by_key(|(_, action)| action.view.after_content);
         rows
+    }
+
+    fn submenu_rows(&self) -> Vec<(Path, &Action<A>)> {
+        let Some(path) = &self.submenu else {
+            return Vec::new();
+        };
+        let Some(children) = self
+            .action(path)
+            .filter(|action| !action.view.disabled)
+            .and_then(|action| action.children.as_deref())
+        else {
+            return Vec::new();
+        };
+        children
+            .iter()
+            .map(|action| {
+                let mut path = path.clone();
+                path.ids.push(action.view.id.clone());
+                (path, action)
+            })
+            .collect()
+    }
+
+    fn keyboard_rows(&self) -> Vec<(Path, &Action<A>)> {
+        if self.submenu_keyboard && self.submenu.is_some() {
+            self.submenu_rows()
+        } else {
+            self.rows()
+        }
+    }
+
+    fn row_offset(&self, parent: &Path) -> f32 {
+        let mut offset = geometry::CARD_PADDING;
+        for (path, action) in self.rows() {
+            if path == *parent {
+                return offset;
+            }
+            if action.view.separator_before {
+                offset += geometry::SEPARATOR_MARGIN_Y * 2.0 + geometry::SEPARATOR_HEIGHT;
+            }
+            offset += geometry::ROW_HEIGHT;
+        }
+        geometry::CARD_PADDING
     }
 
     fn action(&self, path: &Path) -> Option<&Action<A>> {
@@ -372,8 +532,9 @@ impl<T: 'static, A: 'static> Menu<T, A> {
         };
         if action.children.is_some() {
             self.submenu = Some(path);
+            self.submenu_keyboard = true;
             self.highlight = self
-                .rows()
+                .submenu_rows()
                 .into_iter()
                 .find(|(_, action)| !action.view.disabled)
                 .map(|(path, _)| path);
@@ -398,11 +559,50 @@ impl<T: 'static, A: 'static> Menu<T, A> {
         let Some(path) = self.submenu.take() else {
             return;
         };
-        let mut parent = path.clone();
-        parent.ids.pop();
-        self.submenu = (!parent.ids.is_empty()).then_some(parent);
+        self.submenu_keyboard = false;
+        *self.submenu_geometry.borrow_mut() = None;
         self.highlight = Some(path);
         cx.notify();
+    }
+
+    fn preview_submenu(&mut self, path: Path, cx: &mut Context<Self>) {
+        if self.submenu.as_ref() == Some(&path) {
+            return;
+        }
+        self.submenu = Some(path);
+        self.submenu_keyboard = false;
+        cx.notify();
+    }
+
+    fn collapse_submenu(&mut self, cx: &mut Context<Self>) {
+        if self.submenu.take().is_some() {
+            self.submenu_keyboard = false;
+            *self.submenu_geometry.borrow_mut() = None;
+            cx.notify();
+        }
+    }
+
+    fn submenu_visible(&self) -> bool {
+        self.submenu.is_some()
+            && (self.submenu_layout.get() != geometry::SubmenuLayout::Page || self.submenu_keyboard)
+    }
+
+    fn focus_highlighted_submenu(&mut self, cx: &mut Context<Self>) {
+        if self.submenu_keyboard {
+            return;
+        }
+        let has_children = self
+            .highlight
+            .as_ref()
+            .and_then(|path| self.action(path))
+            .is_some_and(|action| !action.view.disabled && action.children.is_some());
+        if has_children {
+            if let Some(path) = self.highlight.clone() {
+                self.preview_submenu(path, cx);
+            }
+        } else {
+            self.collapse_submenu(cx);
+        }
     }
 
     fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -414,7 +614,7 @@ impl<T: 'static, A: 'static> Menu<T, A> {
         }
         match event.keystroke.key.as_str() {
             "escape" => {
-                if self.submenu.is_some() {
+                if self.submenu_visible() {
                     self.back(cx);
                 } else {
                     self.close(window, cx);
@@ -426,17 +626,17 @@ impl<T: 'static, A: 'static> Menu<T, A> {
                     self.invoke(path, false, window, cx);
                 } else {
                     self.highlight = self
-                        .rows()
+                        .keyboard_rows()
                         .into_iter()
                         .find(|(_, action)| !action.view.disabled)
                         .map(|(path, _)| path);
                     cx.notify();
                 }
             }
-            "left" if self.submenu.is_some() => self.back(cx),
+            "left" if self.submenu_visible() => self.back(cx),
             "up" | "down" | "home" | "end" => {
                 let rows: Vec<_> = self
-                    .rows()
+                    .keyboard_rows()
                     .into_iter()
                     .filter(|(_, action)| !action.view.disabled)
                     .map(|(path, _)| path)
@@ -455,6 +655,7 @@ impl<T: 'static, A: 'static> Menu<T, A> {
                     _ => current.map_or(0, |index| (index + 1) % len),
                 };
                 self.highlight = Some(rows[next].clone());
+                self.focus_highlighted_submenu(cx);
                 cx.notify();
             }
             "enter" | "space" | "right" if !event.is_held => {
@@ -499,16 +700,27 @@ impl<T: 'static, A: 'static> Render for Menu<T, A> {
             .as_ref()
             .and_then(|path| self.action(path))
             .is_some_and(|action| !action.view.disabled && action.children.is_some());
-        let content = (!nested)
-            .then(|| (self.renderers.content)(occurrence.target(), cx))
-            .flatten();
-        let footer = if nested {
-            rows.len()
-        } else {
-            rows.iter()
-                .position(|(_, action)| action.view.after_content)
-                .unwrap_or(rows.len())
-        };
+        let content = (self.renderers.content)(occurrence.target(), cx);
+        let footer = rows
+            .iter()
+            .position(|(_, action)| action.view.after_content)
+            .unwrap_or(rows.len());
+        let submenu_rows = self.submenu_rows();
+        let mut submenu_reserve_icon = vec![false; submenu_rows.len()];
+        let mut submenu_group_start = 0usize;
+        for index in 0..=submenu_rows.len() {
+            let boundary =
+                index == submenu_rows.len() || submenu_rows[index].1.view.separator_before;
+            if boundary {
+                if submenu_rows[submenu_group_start..index]
+                    .iter()
+                    .any(|(_, action)| action.view.icon.is_some())
+                {
+                    submenu_reserve_icon[submenu_group_start..index].fill(true);
+                }
+                submenu_group_start = index;
+            }
+        }
         let mut reserve_icon = vec![false; rows.len()];
         let mut group_start = 0usize;
         for index in 0..=rows.len() {
@@ -523,11 +735,17 @@ impl<T: 'static, A: 'static> Render for Menu<T, A> {
                 group_start = index;
             }
         }
-        let render_row = |(index, (path, action)): (usize, &(Path, &Action<A>))| {
+        let render_row = |(prefix, index, (path, action), reserve_icon, in_submenu): (
+            &'static str,
+            usize,
+            &(Path, &Action<A>),
+            bool,
+            bool,
+        )| {
             let view = &action.view;
             let click = path.clone();
             let row = div()
-                .id(("context-action", index))
+                .id((prefix, index))
                 .flex()
                 .items_center()
                 .gap(px(geometry::ITEM_GAP))
@@ -541,7 +759,7 @@ impl<T: 'static, A: 'static> Render for Menu<T, A> {
                 } else {
                     p.alias_label_primary
                 })
-                .when(view.icon.is_some() || reserve_icon[index], |row| {
+                .when(view.icon.is_some() || reserve_icon, |row| {
                     row.child(
                         div()
                             .w(px(geometry::ICON_SIZE))
@@ -588,6 +806,8 @@ impl<T: 'static, A: 'static> Render for Menu<T, A> {
                 .when(action.children.is_some(), |row| {
                     row.child(icon("chevron-right-outline").size(geometry::ICON_SIZE))
                 });
+            let hover_path = path.clone();
+            let has_children = action.children.is_some();
             let row = if view.disabled {
                 row.opacity(0.4).cursor_not_allowed()
             } else {
@@ -603,6 +823,16 @@ impl<T: 'static, A: 'static> Render for Menu<T, A> {
                         })
                     })
                     .active(move |style| style.bg(p.alias_interactive_bg_active))
+                    .on_hover(cx.listener(move |this, over: &bool, _, cx| {
+                        if !*over {
+                            return;
+                        }
+                        if has_children && !in_submenu {
+                            this.preview_submenu(hover_path.clone(), cx);
+                        } else if !in_submenu {
+                            this.collapse_submenu(cx);
+                        }
+                    }))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.invoke(click.clone(), false, window, cx)
                     }))
@@ -674,11 +904,24 @@ impl<T: 'static, A: 'static> Render for Menu<T, A> {
             .p(px(geometry::CARD_PADDING))
             .rounded(px(geometry::SURFACE_RADIUS))
             .bg(p.specific_menu)
-            .shadow(shadow)
-            .opacity(opacity)
+            .shadow(shadow.clone())
+            .opacity(
+                if self.submenu_layout.get() == geometry::SubmenuLayout::Page
+                    && self.submenu_keyboard
+                {
+                    0.0
+                } else {
+                    opacity
+                },
+            )
             .on_key_down(cx.listener(Self::key))
             .on_mouse_down_out(cx.listener(|this, event: &MouseDownEvent, window, cx| {
-                if event.button != MouseButton::Right {
+                let inside_submenu = this.submenu_geometry.borrow().is_some_and(|rect| {
+                    let x = f32::from(event.position.x);
+                    let y = f32::from(event.position.y);
+                    x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom
+                });
+                if event.button != MouseButton::Right && !inside_submenu {
                     this.close(window, cx);
                 }
             }))
@@ -689,8 +932,76 @@ impl<T: 'static, A: 'static> Render for Menu<T, A> {
                     this.close(window, cx);
                 }),
             )
-            .when(nested, |panel| {
-                panel
+            .child(
+                div()
+                    .id("context-menu-scroll")
+                    .flex_col()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .children(rows.iter().enumerate().take(footer).map(|entry| {
+                        render_row((
+                            "context-action",
+                            entry.0,
+                            entry.1,
+                            reserve_icon[entry.0],
+                            false,
+                        ))
+                    }))
+                    .children(content),
+            )
+            .when(footer < rows.len(), |panel| {
+                let first_footer_is_separator = rows
+                    .get(footer)
+                    .is_some_and(|(_, action)| action.view.separator_before);
+                panel.child(
+                    div()
+                        .flex_none()
+                        .flex_col()
+                        .when(!first_footer_is_separator, |footer_rows| {
+                            footer_rows
+                                .mt(px(geometry::SEPARATOR_MARGIN_Y))
+                                .pt(px(geometry::SEPARATOR_MARGIN_Y))
+                                .border_t(px(geometry::SEPARATOR_HEIGHT))
+                                .border_color(p.alias_border_l2)
+                        })
+                        .children(rows.iter().enumerate().skip(footer).map(|entry| {
+                            render_row((
+                                "context-action",
+                                entry.0,
+                                entry.1,
+                                reserve_icon[entry.0],
+                                false,
+                            ))
+                        })),
+                )
+            });
+        let parent_portal = deferred(ContextualPortal {
+            child: panel.into_any_element(),
+            anchor: self.anchor,
+            placed: self.portal_geometry.clone(),
+        });
+        let mut root = div().child(parent_portal);
+        if nested && !submenu_rows.is_empty() && self.submenu_visible() {
+            let row_offset = self
+                .submenu
+                .as_ref()
+                .map(|path| self.row_offset(path))
+                .unwrap_or(geometry::CARD_PADDING);
+            let mut child = div()
+                .id("context-submenu")
+                .min_w(px(geometry::SUBMENU_MIN_WIDTH
+                    .min(viewport_width - 24.0)
+                    .max(0.0)))
+                .max_w(px(geometry::MAX_WIDTH.min(viewport_width - 24.0).max(0.0)))
+                .max_h(px(geometry::context_max_height(viewport_height)))
+                .flex_col()
+                .p(px(geometry::CARD_PADDING))
+                .rounded(px(geometry::SURFACE_RADIUS))
+                .bg(p.specific_menu)
+                .shadow(shadow)
+                .opacity(opacity);
+            if self.submenu_layout.get() == geometry::SubmenuLayout::Page {
+                child = child
                     .child(
                         div()
                             .id("context-menu-back")
@@ -715,38 +1026,33 @@ impl<T: 'static, A: 'static> Render for Menu<T, A> {
                             .my(px(geometry::SEPARATOR_MARGIN_Y))
                             .h(px(geometry::SEPARATOR_HEIGHT))
                             .bg(p.alias_border_l2),
-                    )
-            })
-            .child(
+                    );
+            }
+            child = child.child(
                 div()
-                    .id("context-menu-scroll")
+                    .id("context-submenu-scroll")
                     .flex_col()
                     .min_h_0()
                     .overflow_y_scroll()
-                    .children(rows.iter().enumerate().take(footer).map(&render_row))
-                    .children(content),
-            )
-            .when(footer < rows.len(), |panel| {
-                let first_footer_is_separator = rows
-                    .get(footer)
-                    .is_some_and(|(_, action)| action.view.separator_before);
-                panel.child(
-                    div()
-                        .flex_none()
-                        .flex_col()
-                        .when(!first_footer_is_separator, |footer_rows| {
-                            footer_rows
-                                .mt(px(geometry::SEPARATOR_MARGIN_Y))
-                                .pt(px(geometry::SEPARATOR_MARGIN_Y))
-                                .border_t(px(geometry::SEPARATOR_HEIGHT))
-                                .border_color(p.alias_border_l2)
-                        })
-                        .children(rows.iter().enumerate().skip(footer).map(render_row)),
-                )
-            });
-        div().child(deferred(ContextualPortal {
-            child: panel.into_any_element(),
-            anchor: self.anchor,
-        }))
+                    .children(submenu_rows.iter().enumerate().map(|entry| {
+                        render_row((
+                            "context-submenu-action",
+                            entry.0,
+                            entry.1,
+                            submenu_reserve_icon[entry.0],
+                            true,
+                        ))
+                    })),
+            );
+            root = root.child(deferred(SubmenuPortal {
+                child: child.into_any_element(),
+                fallback_anchor: self.anchor,
+                parent: self.portal_geometry.clone(),
+                measured: self.submenu_geometry.clone(),
+                row_offset,
+                layout: self.submenu_layout.clone(),
+            }));
+        }
+        root
     }
 }

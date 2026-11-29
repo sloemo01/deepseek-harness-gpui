@@ -17,8 +17,8 @@ use dsh_ui_prelude::locale::Catalog;
 use dsh_ui_prelude::{ActiveTheme, FocusRing, Locale, div, gpui, icon, metrics::radius, px};
 
 use crate::browser::{
-    BrowserAssistantBlock, BrowserSurfaceRow, BrowserToolCall, BrowserTranscriptRow,
-    BrowserTranscriptSnapshot,
+    BrowserAssistantBlock, BrowserAssistantRow, BrowserSurfaceRow, BrowserToolCall,
+    BrowserTranscriptRow, BrowserTranscriptSnapshot,
 };
 use dsh_client_ui_core::locale::MessageCatalog;
 use dsh_client_ui_tool::units::u127a::{
@@ -39,6 +39,9 @@ use super::model::{
 use super::process::{activity, process_title, running_title, summarize};
 use crate::units::u115a::model::CompactionSummaryNode;
 use crate::units::u116b::controls::RowCallback;
+use crate::units::u116b::message_actions::{
+    BranchAction, MessageClockSide, MessageIconActionsModel, render_message_icon_actions,
+};
 use crate::units::u116b::reasoning::{reasoning_row_model, render_reasoning_row};
 use crate::units::u116b::turn_tail::{TurnTailViewModel, render_turn_tail_node};
 use crate::units::u126a::contracts::SystemPromptData;
@@ -78,6 +81,7 @@ pub enum Row {
         seq: u64,
         text: String,
         attachments: Vec<String>,
+        actions_visible: bool,
     },
     Assistant {
         seq: u64,
@@ -313,6 +317,7 @@ pub fn rows(snapshot: &ConversationSnapshot, lang: &str) -> Vec<Row> {
                         seq,
                         text: content_text(content),
                         attachments: Vec::new(),
+                        actions_visible: true,
                     }),
                     ConversationNode::Compaction {
                         summary_event_seq,
@@ -406,7 +411,21 @@ pub fn rows(snapshot: &ConversationSnapshot, lang: &str) -> Vec<Row> {
     if let Some(p) = &snapshot.streaming {
         push_blocks(&mut out, u64::MAX, &p.blocks, true, lang);
     }
+    mark_user_action_visibility(&mut out);
     out
+}
+
+fn mark_user_action_visibility(rows: &mut [Row]) {
+    let mut later_user = false;
+    for row in rows.iter_mut().rev() {
+        if let Row::User {
+            actions_visible, ..
+        } = row
+        {
+            *actions_visible = !later_user;
+            later_user = true;
+        }
+    }
 }
 
 fn browser_seq(seq: f64) -> u64 {
@@ -569,6 +588,7 @@ fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang:
                             format!("{} {}", label, compact_json(&attachment.raw))
                         })
                         .collect(),
+                    actions_visible: true,
                 }),
                 "context" => {
                     let source = row.source.clone().unwrap_or(serde_json::Value::Null);
@@ -749,6 +769,7 @@ fn browser_rows_uncapped(snapshot: &BrowserTranscriptSnapshot, lang: &str) -> Ve
     for row in &snapshot.rows {
         push_browser_row(&mut |row| out.push(row), row, lang);
     }
+    mark_user_action_visibility(&mut out);
     out
 }
 
@@ -1310,7 +1331,9 @@ pub fn browser_rows_tail_within(
         };
         push_browser_row(&mut emit, transcript_row, lang);
     }
-    out.into_iter().collect()
+    let mut rows: Vec<_> = out.into_iter().collect();
+    mark_user_action_visibility(&mut rows);
+    rows
 }
 
 /// Retain only the newest rows fitting count and total-byte residency budgets.
@@ -1346,6 +1369,25 @@ fn process_icon(activity_kind: ProcessActivity) -> &'static str {
         ProcessActivity::Questions => "question-outline",
         ProcessActivity::Context => "context-injection-outline",
         ProcessActivity::Tools => "sparkle",
+    }
+}
+
+fn process_icon_px(activity_kind: ProcessActivity) -> f32 {
+    match activity_kind {
+        ProcessActivity::Commands
+        | ProcessActivity::WebSearch
+        | ProcessActivity::Plan
+        | ProcessActivity::Questions => 16.0,
+        ProcessActivity::Read
+        | ProcessActivity::ReadImage
+        | ProcessActivity::Search
+        | ProcessActivity::Write
+        | ProcessActivity::Edit
+        | ProcessActivity::Code
+        | ProcessActivity::WebFetch
+        | ProcessActivity::Subagents
+        | ProcessActivity::Tools
+        | ProcessActivity::Context => 14.0,
     }
 }
 
@@ -1787,7 +1829,11 @@ fn render_row_impl(
             )
         }
         Row::User {
-            text, attachments, ..
+            seq,
+            text,
+            attachments,
+            actions_visible,
+            ..
         } => {
             let mut stack = div()
                 .flex()
@@ -1833,13 +1879,38 @@ fn render_row_impl(
                         .child(text.clone()),
                 );
             }
+            let copy_text = text.clone();
+            let copy_action: RowCallback = Rc::new(move |_window, cx| {
+                cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy_text.clone()));
+            });
+            let mut action_model =
+                MessageIconActionsModel::new(text.clone(), None, 0, MessageClockSide::Start);
+            action_model.branch = BranchAction::Hidden;
+            let actions = render_message_icon_actions(
+                &format!("transcript-user-{seq}"),
+                &action_model,
+                copy_action,
+                None,
+                Vec::new(),
+                None,
+                render_locale(cx),
+                cx,
+            );
+            let mut action_row = div().child(actions);
+            if !actions_visible {
+                action_row = action_row
+                    .opacity(0.0)
+                    .group_hover("user-message-row", |style| style.opacity(1.0));
+            }
             div()
+                .group("user-message-row")
                 .w_full()
                 .flex()
                 .flex_col()
                 .items_end()
                 .gap(px(6.0))
                 .child(stack)
+                .child(action_row)
                 .into_any_element()
         }
         Row::Assistant { text, .. } => div()
@@ -1863,29 +1934,43 @@ fn render_row_impl(
             running,
             activity: process_activity,
             ..
-        } => div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap(px(6.0))
-            .h(px(24.0))
-            .text_size(px(14.0))
-            .line_height(px(24.0))
-            .text_color(if running.is_some() {
-                c.alias_label_deep_diving
-            } else {
-                c.alias_label_tertiary
-            })
-            .child(icon(process_icon(*process_activity)).size(14.0))
-            .child(
-                div()
-                    .min_w_0()
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .text_ellipsis()
-                    .child(running.clone().unwrap_or_else(|| title.clone())),
-            )
-            .into_any_element(),
+        } => {
+            let delta = cx.theme().typography.delta();
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap(px(6.0))
+                .h(px(24.0 + delta))
+                .text_size(px(cx.theme().typography.content_font_size))
+                .line_height(px(24.0 + delta))
+                .text_color(if running.is_some() {
+                    c.alias_label_shimmer
+                } else {
+                    c.alias_label_tertiary
+                })
+                .child(
+                    div()
+                        .flex_none()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .size(px(16.0 + delta))
+                        .child(
+                            icon(process_icon(*process_activity))
+                                .size(process_icon_px(*process_activity) + delta),
+                        ),
+                )
+                .child(
+                    div()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(running.clone().unwrap_or_else(|| title.clone())),
+                )
+                .into_any_element()
+        }
         Row::Tool {
             seq,
             call_id,
@@ -1956,6 +2041,10 @@ fn render_row_impl(
             ..
         } => {
             let delta = cx.theme().typography.delta();
+            let locale = render_locale(cx);
+            let replacement_status = label == &locale_t(locale, "message.stopped")
+                || label == &locale_t(locale, "message.turnProcess.failed");
+            let disclosure = if replacement_status { None } else { process };
             let mut content = div()
                 .flex()
                 .flex_row()
@@ -1970,7 +2059,7 @@ fn render_row_impl(
                     c.alias_label_tertiary.into(),
                     cx,
                 ));
-            if let Some(state) = process {
+            if let Some(state) = disclosure {
                 let chevron = dsh_ui_prelude::gpui::svg()
                     .path(dsh_ui_prelude::icons::icon_asset_path(
                         "chevron-down-outline",
@@ -2008,7 +2097,7 @@ fn render_row_impl(
                     .into()
                 });
             }
-            if let Some(state) = process {
+            if let Some(state) = disclosure {
                 let toggle = state.toggle.clone();
                 root = root
                     .cursor_pointer()
@@ -2680,6 +2769,65 @@ mod tests {
             data: None,
             unknown_append_surface: false,
         })
+    }
+
+    #[test]
+    fn user_actions_follow_oracle_active_descendant_visibility() {
+        let snapshot = BrowserTranscriptSnapshot {
+            rows: vec![
+                browser_user_row(1.0, "first"),
+                BrowserTranscriptRow::Assistant(BrowserAssistantRow {
+                    key: "assistant:1".into(),
+                    anchor_seq: 2.0,
+                    time: 2.0,
+                    turn: 1,
+                    step: 1,
+                    status: "done".into(),
+                    blocks: vec![BrowserAssistantBlock::Text {
+                        text: "answer".into(),
+                    }],
+                    usage: None,
+                    provider_metadata: None,
+                    request_config: None,
+                    timing: None,
+                    interrupted: false,
+                }),
+                browser_user_row(3.0, "latest"),
+                BrowserTranscriptRow::Assistant(BrowserAssistantRow {
+                    key: "assistant:2".into(),
+                    anchor_seq: 4.0,
+                    time: 4.0,
+                    turn: 2,
+                    step: 1,
+                    status: "done".into(),
+                    blocks: vec![BrowserAssistantBlock::Text {
+                        text: "second answer".into(),
+                    }],
+                    usage: None,
+                    provider_metadata: None,
+                    request_config: None,
+                    timing: None,
+                    interrupted: false,
+                }),
+            ],
+            running: true,
+            revision: 3,
+            diagnostics: Vec::new(),
+            turn_facts: Vec::new(),
+        };
+        let rows = browser_rows(&snapshot, "en");
+        let visibility = rows
+            .iter()
+            .filter_map(|row| match row {
+                Row::User {
+                    text,
+                    actions_visible,
+                    ..
+                } => Some((text.as_str(), *actions_visible)),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(visibility, [("first", false), ("latest", true)]);
     }
 
     #[test]
