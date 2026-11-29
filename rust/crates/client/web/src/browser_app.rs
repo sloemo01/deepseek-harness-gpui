@@ -656,6 +656,14 @@ async fn unary_call_with_signal(
     args: Value,
     signal: Option<&web_sys::AbortSignal>,
 ) -> Result<Value, String> {
+    unary_call_detailed(endpoint, args, signal).await.map_err(|(_, message)| message)
+}
+
+async fn unary_call_detailed(
+    endpoint: &str,
+    args: Value,
+    signal: Option<&web_sys::AbortSignal>,
+) -> Result<Value, (Option<String>, String)> {
     let body = json!({
         "type": "client-request",
         "rpcId": format!("browser-{}", Uuid::new_v4()),
@@ -667,24 +675,23 @@ async fn unary_call_with_signal(
         .header("content-type", "application/json")
         .abort_signal(signal)
         .body(body)
-        .map_err(|error| error.to_string())?
+        .map_err(|error| (None, error.to_string()))?
         .send()
         .await
-        .map_err(|error| error.to_string())?;
-    let text = response.text().await.map_err(|error| error.to_string())?;
-    let envelope: Value = serde_json::from_str(&text).map_err(|error| error.to_string())?;
+        .map_err(|error| (None, error.to_string()))?;
+    let text = response.text().await.map_err(|error| (None, error.to_string()))?;
+    let envelope: Value = serde_json::from_str(&text).map_err(|error| (None, error.to_string()))?;
     let result = envelope
         .get("result")
-        .ok_or_else(|| "server response omitted result".to_owned())?;
+        .ok_or_else(|| (None, "server response omitted result".to_owned()))?;
     if result.get("ok").and_then(Value::as_bool) == Some(true) {
         Ok(result.get("value").cloned().unwrap_or(Value::Null))
     } else {
-        Err(result
-            .get("error")
-            .and_then(|error| error.get("message"))
-            .and_then(Value::as_str)
-            .unwrap_or("Remote invocation failed")
-            .to_owned())
+        let error = &result["error"];
+        Err((
+            error["code"].as_str().map(str::to_owned),
+            error["message"].as_str().unwrap_or("Remote invocation failed").to_owned(),
+        ))
     }
 }
 
@@ -1476,6 +1483,10 @@ struct ShellState {
     busy_enter: RwSignal<InputSubmitMode>,
     theme_settings: RwSignal<ThemeSettings>,
     settings_open: RwSignal<bool>,
+    shortcuts_open: RwSignal<bool>,
+    directory_browse: RwSignal<Option<DirectoryListing>>,
+    directory_browse_error: RwSignal<Option<String>>,
+    directory_opening: RwSignal<bool>,
     plugins_open: RwSignal<bool>,
     settings_snapshot: RwSignal<BrowserSettingsSnapshot>,
     shortcut_document: RwSignal<ShortcutDocument>,
@@ -4489,6 +4500,32 @@ fn spawn_workspace_adopt(state: ShellState, path: String) {
     state.active_menu.set(None);
 }
 
+fn open_workspace_picker(state: ShellState) {
+    if state.directory_opening.get_untracked() || state.directory_browse.get_untracked().is_some() {
+        return;
+    }
+    state.active_menu.set(None);
+    state.directory_opening.set(true);
+    state.directory_browse_error.set(None);
+    wasm_bindgen_futures::spawn_local(async move {
+        match unary_call_detailed("directoryPicker/list", json!({"path":null}), None).await {
+            Ok(value) => state.directory_browse.set(parse_directory_listing(&value)),
+            Err((Some(code), _)) if code == "directory-picker/unavailable" => {
+                match unary_call("directoryPicker/pick", json!({})).await {
+                    Ok(path) => {
+                        if let Some(path) = path.as_str() {
+                            spawn_workspace_adopt(state, path.to_owned());
+                        }
+                    }
+                    Err(error) => state.notice.set(Some(error)),
+                }
+            }
+            Err((_, error)) => state.notice.set(Some(error)),
+        }
+        state.directory_opening.set(false);
+    });
+}
+
 fn open_session_menu(state: ShellState, session_id: String, title: String, x: f64, y: f64) {
     state.session_menu.set(Some(SessionMenuState {
         session_id,
@@ -4628,69 +4665,18 @@ fn OpenInApplicationMenuItem(
     }
 }
 
-fn browser_is_macos() -> bool {
-    web_sys::window()
-        .map(|window| {
-            window
-                .navigator()
-                .platform()
-                .unwrap_or_default()
-                .to_ascii_lowercase()
-                .contains("mac")
-        })
-        .unwrap_or(true)
-}
-
-/// Oracle shortcut presentation for the Session menu commands
-/// (shortcuts/presentBinding): macOS keycaps are adjacent symbols in
-/// control/alt/shift/meta order; Windows separates modifiers with plus signs.
-/// The browser shell is the `web` runtime, so the web default bindings apply.
-fn session_menu_shortcut(command: &str) -> (Vec<String>, String) {
-    let macos = browser_is_macos();
-    let (mac_keys, win_keys, code) = match command {
-        "session.rename" => (vec!["\u{2325}", "\u{2318}"], vec!["Ctrl", "Alt"], "G"),
-        "session.toggleRead" => (vec!["\u{21E7}", "\u{2318}"], vec!["Ctrl", "Shift"], "U"),
-        "session.fork" => (vec!["\u{21E7}", "\u{2318}"], vec!["Ctrl", "Shift"], "F"),
-        "session.archive" => (vec!["\u{2325}", "\u{2318}"], vec!["Ctrl", "Alt"], "A"),
-        _ => (Vec::new(), Vec::new(), ""),
-    };
-    if macos {
-        let aria_modifiers = match command {
-            "session.rename" | "session.archive" => "Alt+Meta",
-            _ => "Shift+Meta",
-        };
-        (
-            mac_keys
-                .iter()
-                .map(|key| key.to_string())
-                .chain(std::iter::once(code.to_string()))
-                .collect(),
-            format!("{aria_modifiers}+{code}"),
-        )
-    } else {
-        let mut keys = Vec::new();
-        for (index, modifier) in win_keys.iter().enumerate() {
-            if index > 0 {
-                keys.push("+".to_string());
-            }
-            keys.push(modifier.to_string());
-        }
-        keys.push("+".to_string());
-        keys.push(code.to_string());
-        (keys, format!("{}+{code}", win_keys.join("+")))
-    }
-}
-
 /// Oracle MenuRow shortcut chrome: right-aligned keycaps hidden from assistive
 /// technology while the button carries `aria-keyshortcuts`.
-fn menu_shortcut_hint(command: &'static str) -> impl IntoView {
-    let (keys, aria) = session_menu_shortcut(command);
-    view! {
-        <span class="dsh-menuShortcut" aria-hidden="true" data-shortcut-aria=aria>
+fn menu_shortcut_hint(state: ShellState, command: &'static str) -> impl IntoView {
+    move || {
+        let hint = browser_shortcut_hint(state, command);
+        view! {
+          <span class="dsh-menuShortcut" aria-hidden="true" data-shortcut-aria=hint.aria>
             <span class="dsh-menuKeys">
-                {keys.into_iter().map(|key| view! { <kbd class="dsh-menuKey">{key}</kbd> }).collect_view()}
+                {hint.keys.into_iter().map(|key| view! { <kbd class="dsh-menuKey">{key}</kbd> }).collect_view()}
             </span>
-        </span>
+          </span>
+        }
     }
 }
 
@@ -4773,7 +4759,7 @@ fn SessionContextMenu(state: ShellState) -> impl IntoView {
                           wasm_bindgen_futures::spawn_local(toggle_pin_session(state, pin_id.clone(), pinned));
                         }
                       }>{pin_icon(14)}<span><strong>{move || copy_value(&locale.get(), if pinned { "workspace:menu.unpinSession" } else { "workspace:menu.pinSession" })}</strong></span></button>
-                      <button type="button" role="menuitem" disabled=archived aria-keyshortcuts=session_menu_shortcut("session.rename").1 on:click={
+                      <button type="button" role="menuitem" disabled=archived aria-keyshortcuts=move || browser_shortcut_hint(state, "session.rename").aria on:click={
                         let rename_id = rename_id.clone();
                         let rename_title = menu_title.clone();
                         move |_| {
@@ -4785,7 +4771,7 @@ fn SessionContextMenu(state: ShellState) -> impl IntoView {
                             error: None,
                           }));
                         }
-                      }>{edit_icon(14)}<span><strong>{move || copy_value(&locale.get(), "workspace:rename")}</strong></span>{menu_shortcut_hint("session.rename")}</button>
+                      }>{edit_icon(14)}<span><strong>{move || copy_value(&locale.get(), "workspace:rename")}</strong></span>{menu_shortcut_hint(state, "session.rename")}</button>
                       {move || {
                         // Oracle `session.read-state` at order 250: archived rows read as
                         // read and offer no mark; the entry stays visible but disabled
@@ -4800,22 +4786,22 @@ fn SessionContextMenu(state: ShellState) -> impl IntoView {
                         let ready = state.reading_ready.get();
                         let icon = if unread { mail_read_icon(14).into_any() } else { mail_unread_icon(14).into_any() };
                         view! {
-                          <button type="button" role="menuitem" disabled=!ready aria-keyshortcuts=session_menu_shortcut("session.toggleRead").1 on:click={
+                          <button type="button" role="menuitem" disabled=!ready aria-keyshortcuts=move || browser_shortcut_hint(state, "session.toggleRead").aria on:click={
                             let mark_id = mark_id.clone();
                             move |_| {
                               state.session_menu.set(None);
                               wasm_bindgen_futures::spawn_local(mark_session_reading(state, mark_id.clone(), !unread));
                             }
-                          }>{icon}<span><strong>{move || copy_value(&locale.get(), if unread { "workspace:menu.markRead" } else { "workspace:menu.markUnread" })}</strong></span>{menu_shortcut_hint("session.toggleRead")}</button>
+                          }>{icon}<span><strong>{move || copy_value(&locale.get(), if unread { "workspace:menu.markRead" } else { "workspace:menu.markUnread" })}</strong></span>{menu_shortcut_hint(state, "session.toggleRead")}</button>
                         }.into_any()
                       }}
-                      <button type="button" role="menuitem" aria-keyshortcuts=session_menu_shortcut("session.fork").1 on:click={
+                      <button type="button" role="menuitem" aria-keyshortcuts=move || browser_shortcut_hint(state, "session.fork").aria on:click={
                         let fork_id = fork_id.clone();
                         move |_| {
                           state.session_menu.set(None);
                           wasm_bindgen_futures::spawn_local(fork_session(state, fork_id.clone()));
                         }
-                      }>{fork_icon(14)}<span><strong>{move || copy_value(&locale.get(), "workspace:menu.fork")}</strong></span>{menu_shortcut_hint("session.fork")}</button>
+                      }>{fork_icon(14)}<span><strong>{move || copy_value(&locale.get(), "workspace:menu.fork")}</strong></span>{menu_shortcut_hint(state, "session.fork")}</button>
                       <button type="button" role="menuitem" class="dsh-menuSeparatorBefore" on:click={
                         let copy_id = copy_id.clone();
                         move |_| {
@@ -4829,13 +4815,13 @@ fn SessionContextMenu(state: ShellState) -> impl IntoView {
                           <OpenInMenu state=state session_id=session_id.clone()/>
                         </div>
                       </div>
-                      <button type="button" role="menuitem" class="dsh-menuSeparatorBefore" aria-keyshortcuts=session_menu_shortcut("session.archive").1 on:click={
+                      <button type="button" role="menuitem" class="dsh-menuSeparatorBefore" aria-keyshortcuts=move || browser_shortcut_hint(state, "session.archive").aria on:click={
                         let archive_id = archive_id.clone();
                         move |_| {
                           state.session_menu.set(None);
                           wasm_bindgen_futures::spawn_local(toggle_archive_session(state, archive_id.clone(), archived));
                         }
-                      }>{archive_icon(14)}<span><strong>{move || copy_value(&locale.get(), if archived { "workspace:menu.unarchiveSession" } else { "workspace:menu.archiveSession" })}</strong></span>{menu_shortcut_hint("session.archive")}</button>
+                      }>{archive_icon(14)}<span><strong>{move || copy_value(&locale.get(), if archived { "workspace:menu.unarchiveSession" } else { "workspace:menu.archiveSession" })}</strong></span>{menu_shortcut_hint(state, "session.archive")}</button>
                     </>
                   }
                 }}
@@ -5608,7 +5594,7 @@ fn Sidebar(collapsed: Signal<bool>, on_toggle: Callback<()>, state: ShellState) 
                 state.search_hits.set(Vec::new());
                 state.search_has_more.set(false);
                 state.search_expanded.set(false);
-              }>{close_icon(12)}</button></Show></div></div><div class=move || if state.search_expanded.get() { "wbb-headerActions wbb-headerActionsHidden" } else { "wbb-headerActions" }><button type="button" class="wbb-iconButton" aria-label=move || copy_value(&locale.get(), "sidebar:workspace.viewOptions")>{sliders_icon(16)}</button><button type="button" class="wbb-iconButton" aria-label=move || copy_value(&locale.get(), "workspace:menu.addWorkspace") on:click=move |_| open_menu(state, "workspace")>{project_add_icon(16)}</button></div></div>
+              }>{close_icon(12)}</button></Show></div></div><div class=move || if state.search_expanded.get() { "wbb-headerActions wbb-headerActionsHidden" } else { "wbb-headerActions" }><button type="button" class="wbb-iconButton" aria-label=move || copy_value(&locale.get(), "sidebar:workspace.viewOptions")>{sliders_icon(16)}</button><button type="button" class="wbb-iconButton" aria-label=move || copy_value(&locale.get(), "workspace:menu.addWorkspace") aria-keyshortcuts=move || browser_shortcut_hint(state, "workspace.add").aria on:click=move |_| open_workspace_picker(state)>{project_add_icon(16)}</button></div></div>
             <div class="wbb-listArea"><div class="wbb-list">
               {move || if state.search_query.get().trim().is_empty() {
                 view! { <div>{state.workspaces.get().into_iter().map(|row| view! { <WorkspaceSection row=row state=state/> }).collect_view()}</div> }.into_any()
@@ -5901,18 +5887,27 @@ fn open_menu(state: ShellState, menu: &'static str) {
     });
 }
 
-const BROWSER_SHORTCUTS: [(&str, &str, &str, &str, &[ShortcutModifier]); 9] = {
+const BROWSER_SHORTCUTS: [(&str, &str, &str, &str, &[ShortcutModifier]); 18] = {
     use ShortcutModifier::*;
     [
+        ("shortcuts.open", "shortcuts", "open", "Slash", &[Primary]),
         ("session.new", "workspace", "session.new", "KeyN", &[Primary, Alt]),
         ("sidebar.left.toggle", "shortcuts.layout", "toggle", "KeyB", &[Primary, Alt]),
         ("session.search", "workspace", "search.sessions.aria", "KeyK", &[Primary, Alt]),
+        ("workspace.add", "workspace", "workspace.add", "KeyO", &[Primary, Alt]),
+        ("session.rename", "workspace", "rename.session.title", "KeyG", &[Primary, Alt]),
+        ("session.fork", "workspace", "menu.fork", "KeyF", &[Primary, Shift]),
+        ("session.archive", "workspace", "menu.archiveSession", "KeyA", &[Primary, Alt]),
         ("settings.open", "settings", "shortcut.open", "Comma", &[Primary, Alt]),
-        ("terminal.new", "sidebarTerminal", "new", "Backquote", &[Control]),
+        ("workspace.openLocal", "open-in-app", "open.tooltip", "KeyO", &[Primary, Shift]),
         ("sidebar.right.toggle", "sidebarRight", "command.toggle", "KeyB", &[Primary, Shift]),
         ("workspace.files", "sidebarFiles", "guide.title", "KeyP", &[Primary, Alt]),
+        ("terminal.new", "sidebarTerminal", "new", "Backquote", &[Control]),
         ("pane.split", "sidebarRight", "dock.splitPane", "Backslash", &[Primary]),
         ("pane.fullscreen.toggle", "sidebarRight", "command.fullscreen", "Enter", &[Primary, Alt]),
+        ("page.refresh", "sidebarRight", "command.refresh", "KeyR", &[Primary, Alt]),
+        ("page.close", "sidebarRight", "command.close", "KeyW", &[Primary, Alt]),
+        ("session.toggleRead", "workspace", "shortcut.toggleRead", "KeyU", &[Primary, Shift]),
     ]
 };
 
@@ -5938,7 +5933,12 @@ fn browser_shortcut_platform() -> ShortcutPlatform {
 fn browser_shortcut_definitions() -> Vec<ShortcutDefinition> {
     BROWSER_SHORTCUTS.iter().map(|&(id, _, _, code, modifiers)| ShortcutDefinition {
         id: ShortcutCommandId(id.to_owned()),
-        defaults: [ShortcutPlatform::Macos, ShortcutPlatform::Windows].into_iter().map(|platform| (
+        defaults: [ShortcutPlatform::Macos, ShortcutPlatform::Windows, ShortcutPlatform::Linux].into_iter()
+            .filter(|platform| match platform {
+                ShortcutPlatform::Macos => id != "page.refresh",
+                ShortcutPlatform::Linux => id == "shortcuts.open",
+                ShortcutPlatform::Windows => true,
+            }).map(|platform| (
             shortcut_profile(ShortcutRuntime::Web, platform),
             ShortcutBinding {code: code.to_owned(), second_code: None, modifiers: modifiers.to_vec()},
         )).collect(),
@@ -6062,6 +6062,151 @@ fn menu_keydown(event: web_sys::KeyboardEvent) {
     }
 }
 
+fn run_browser_shortcut(state: ShellState, command: &str, target: Option<&web_sys::Element>) {
+    let notice = move |key: &str| state.notice.set(Some(copy_value(&state.locale.get_untracked(), key)));
+    let current_session = || {
+        let id = state.session_id.get_untracked()?;
+        state.sessions.get_untracked().into_iter().find(|row| row.id == id)
+    };
+    let in_rightbar = target.is_some_and(|element| element.closest("[data-dockkit-pane]").ok().flatten().is_some());
+    let settings = state.settings_open.get_untracked();
+    let shortcuts = state.shortcuts_open.get_untracked();
+    let other_modal = state.directory_browse.get_untracked().is_some()
+        || state.rename_dialog.get_untracked().is_some()
+        || state.workspace_dialog.get_untracked().is_some()
+        || target.is_some_and(|element| element.closest("[data-modal-root]:not([data-shortcut-modal])").ok().flatten().is_some());
+    if shortcuts {
+        if matches!(command, "shortcuts.open" | "page.close") {
+            close_shortcut_editor(state);
+        }
+        return;
+    }
+    if other_modal {
+        if command == "page.close" {
+            if state.directory_browse.get_untracked().is_some() {
+                state.directory_browse.set(None);
+            } else if let Some(dialog) = state.rename_dialog.get_untracked() {
+                if !dialog.busy { state.rename_dialog.set(None); }
+            } else if let Some(dialog) = state.workspace_dialog.get_untracked() {
+                if !dialog.busy { state.workspace_dialog.set(None); }
+            }
+        }
+        return;
+    }
+    if settings {
+        match command {
+            "shortcuts.open" => state.shortcuts_open.set(true),
+            "settings.open" | "page.close" => state.settings_open.set(false),
+            _ => {}
+        }
+        return;
+    }
+    if matches!(command, "session.new" | "session.search" | "workspace.add" | "session.rename"
+        | "session.fork" | "session.archive" | "session.toggleRead" | "workspace.openLocal" | "sidebar.left.toggle")
+        && target.is_some_and(|element| element.closest(".xterm").ok().flatten().is_some())
+    {
+        return;
+    }
+    match command {
+        "shortcuts.open" => state.shortcuts_open.set(true),
+        "workspace.add" => open_workspace_picker(state),
+        "session.new" => open_session_draft(state, None),
+        "session.search" => {
+            if state.layout.with_untracked(|layout| layout.frame().sidebar_collapsed) {
+                state.layout.update(|layout| layout.toggle_sidebar());
+            }
+            focus_session_search(state);
+        }
+        "session.rename" | "session.fork" | "session.archive" | "session.toggleRead" => {
+            let Some(row) = current_session() else {
+                notice("workspace:shortcut.noSession");
+                return;
+            };
+            let archived = state.archived_sessions.with_untracked(|ids| ids.contains(&row.id));
+            match command {
+                "session.rename" if !row.blank && !archived && !state.plugins_open.get_untracked() => {
+                    state.rename_dialog.set(Some(RenameDialogState {
+                        session_id: row.id, draft: row.title.trim().to_owned(), busy: false, error: None,
+                    }));
+                }
+                "session.fork" if !row.blank => wasm_bindgen_futures::spawn_local(fork_session(state, row.id)),
+                "session.fork" => notice("workspace:shortcut.noCompletedTurn"),
+                "session.archive" => wasm_bindgen_futures::spawn_local(toggle_archive_session(state, row.id, archived)),
+                "session.toggleRead" if archived => notice("workspace:shortcut.archivedReading"),
+                "session.toggleRead" if !state.reading_ready.get_untracked() => notice("workspace:shortcut.readingUnavailable"),
+                "session.toggleRead" if !row.blank && !state.plugins_open.get_untracked() => {
+                    let unread = reading_row_for(state, &row.id).is_some_and(|row| row.unread());
+                    wasm_bindgen_futures::spawn_local(mark_session_reading(state, row.id, !unread));
+                }
+                _ => notice("workspace:shortcut.noSession"),
+            }
+        }
+        "workspace.openLocal" => {
+            let path = (!state.plugins_open.get_untracked())
+                .then(|| current_session().and_then(|row| browser_session_working_directory(state).or(row.cwd)))
+                .flatten();
+            let Some(path) = path else {
+                notice("open-in-app:shortcut.unavailable");
+                return;
+            };
+            wasm_bindgen_futures::spawn_local(async move {
+                if unary_call("session/openWorkspacePath", json!({"request":{"path":path}})).await.is_err() {
+                    notice("open-in-app:shortcut.unavailable");
+                }
+            });
+        }
+        "settings.open" => {
+            state.settings_open.set(true);
+            select_settings_section(state, SettingsSectionId::General);
+            focus_settings_dialog();
+        }
+        "sidebar.left.toggle" => state.layout.update(|layout| layout.toggle_sidebar()),
+        "sidebar.right.toggle" | "workspace.files" | "terminal.new" => {
+            if state.session_id.get_untracked().is_none() || state.plugins_open.get_untracked() {
+                notice("sidebarRight:command.noSession");
+                return;
+            }
+            match command {
+                "sidebar.right.toggle" if state.rightbar_expanded.get_untracked() => state.rightbar_expanded.set(false),
+                "sidebar.right.toggle" => expand_rightbar(state),
+                "workspace.files" => open_sidebar_kind(state, RightDockTabKind::Files),
+                "terminal.new" => open_sidebar_kind(state, RightDockTabKind::Terminal),
+                _ => unreachable!(),
+            }
+        }
+        "pane.split" | "pane.fullscreen.toggle" | "page.close" | "page.refresh" => {
+            if !in_rightbar || !state.rightbar_expanded.get_untracked() {
+                notice(if command == "page.refresh" { "sidebarRight:command.noRefresh" } else { "sidebarRight:command.noFocus" });
+                return;
+            }
+            let id = active_rightbar_tab_id(state);
+            match command {
+                "pane.split" => split_rightbar(state),
+                "pane.fullscreen.toggle" => state.rightbar_fullscreen.update(|value| *value = !*value),
+                "page.close" => {
+                    if state.rightbar_tabs.with_untracked(|tabs| can_close_rightbar_tab(tabs, &id, state.rightbar_split.get_untracked())) {
+                        close_rightbar_tab(state, id);
+                    } else {
+                        notice("sidebarRight:command.noFocus");
+                    }
+                }
+                "page.refresh" => {
+                    let tab = state.rightbar_tabs.with_untracked(|tabs| tabs.iter().find(|tab| tab.id == id).cloned());
+                    match tab {
+                        Some(tab) if tab.kind == RightDockTabKind::Files => {
+                            wasm_bindgen_futures::spawn_local(load_sidebar_files(state, id, String::new()));
+                        }
+                        Some(tab) if tab.browser.as_ref().is_some_and(|browser| browser.committed_url.is_some()) => commit_browser_address(state, id),
+                        _ => notice("sidebarRight:command.noRefresh"),
+                    }
+                }
+                _ => unreachable!(),
+            }
+        }
+        _ => unreachable!(),
+    }
+}
+
 fn install_menu_lifecycle(state: ShellState) {
     let Some(document) = web_sys::window().and_then(|window| window.document()) else {
         return;
@@ -6123,68 +6268,19 @@ fn install_menu_lifecycle(state: ShellState) {
     wasm_bindgen_futures::spawn_local(async move { let _ = load_browser_shortcuts(key_state).await; });
     let keydown =
         Closure::<dyn FnMut(web_sys::KeyboardEvent)>::new(move |event: web_sys::KeyboardEvent| {
-            let command = (!key_state.settings_open.get_untracked() && !event.default_prevented() && !event.is_composing())
+            let command = (!event.default_prevented() && !event.is_composing() && !event.repeat())
                 .then(|| normalize_binding(&shortcut_event_binding(&event), shortcut_platform).ok())
                 .flatten().and_then(|binding| bindings.with_untracked(|rows| {
                     rows.iter().find(|row| row.issue.is_none() && row.conflicts.is_empty() && row.binding.as_ref() == Some(&binding))
                         .map(|row| row.id.0.clone())
                 }));
-            match command.as_deref() {
-                Some("session.new") => open_session_draft(key_state, None),
-                Some("sidebar.left.toggle") => key_state.layout.update(|layout| layout.toggle_sidebar()),
-                Some("session.search") => {
-                    if key_state.layout.with_untracked(|layout| layout.frame().sidebar_collapsed) {
-                        key_state.layout.update(|layout| layout.toggle_sidebar());
-                    }
-                    focus_session_search(key_state);
-                }
-                Some("settings.open") => {
-                    key_state.settings_open.set(true);
-                    select_settings_section(key_state, SettingsSectionId::General);
-                    focus_settings_dialog();
-                }
-                _ => {}
-            }
-            if matches!(command.as_deref(), Some("session.new" | "sidebar.left.toggle" | "session.search" | "settings.open")) {
+            if let Some(command) = command {
+                let target = event.target().and_then(|target| target.dyn_into::<web_sys::Element>().ok());
+                run_browser_shortcut(key_state, &command, target.as_ref());
                 event.prevent_default();
                 return;
             }
-            if command.as_deref() == Some("terminal.new") {
-                event.prevent_default();
-                open_sidebar_kind(key_state, RightDockTabKind::Terminal);
-                return;
-            }
-            if command.as_deref() == Some("sidebar.right.toggle") {
-                event.prevent_default();
-                if key_state.rightbar_expanded.get_untracked() {
-                    key_state.rightbar_expanded.set(false);
-                } else {
-                    expand_rightbar(key_state);
-                }
-                return;
-            }
-            if command.as_deref() == Some("workspace.files") {
-                event.prevent_default();
-                open_sidebar_kind(key_state, RightDockTabKind::Files);
-                return;
-            }
-            if command.as_deref() == Some("pane.split") {
-                event.prevent_default();
-                if key_state.rightbar_expanded.get_untracked() {
-                    split_rightbar(key_state);
-                }
-                return;
-            }
-            if command.as_deref() == Some("pane.fullscreen.toggle") {
-                event.prevent_default();
-                if key_state.rightbar_expanded.get_untracked() {
-                    key_state
-                        .rightbar_fullscreen
-                        .update(|value| *value = !*value);
-                }
-                return;
-            }
-            if event.key() == "Escape" {
+            if event.key() == "Escape" && !event.default_prevented() {
                 let had_menu = key_state.active_menu.get_untracked().is_some()
                     || key_state.session_menu.get_untracked().is_some()
                     || key_state.workspace_menu.get_untracked().is_some()
@@ -8260,20 +8356,25 @@ fn UnavailablePreferenceRow(
 
 #[component]
 fn ShortcutsSettingsRow(state: ShellState) -> impl IntoView {
-    let expanded = RwSignal::new(false);
-    let trigger = NodeRef::<leptos::html::Button>::new();
-    let close = Callback::new(move |_| {
-        expanded.set(false);
-        if let Some(button) = trigger.get_untracked() {
-            let _ = button.focus();
-        }
-    });
     view! {
         <div class="st-prefRow" data-settings-row="shortcuts">
             <div class="st-prefText"><div class="st-prefTitle">{move || settings_copy(&state.locale.get(),"shortcuts","settings")}</div><div class="st-prefDescription">{move || settings_copy(&state.locale.get(),"shortcuts","description")}</div></div>
-            <button node_ref=trigger type="button" class="st-outlineButton st-shortcutEdit" aria-haspopup="dialog" aria-expanded=move || expanded.get().to_string() on:click=move |_| expanded.set(true)>{move || settings_copy(&state.locale.get(),"shortcuts","view")}</button>
+            <button type="button" class="st-outlineButton st-shortcutEdit" aria-haspopup="dialog"
+                aria-keyshortcuts=move || browser_shortcut_hint(state, "shortcuts.open").aria
+                aria-expanded=move || state.shortcuts_open.get().to_string()
+                on:click=move |_| state.shortcuts_open.set(true)>{move || settings_copy(&state.locale.get(),"shortcuts","view")}</button>
         </div>
-        <Show when=move || expanded.get()><Portal><BrowserShortcutEditor state close/></Portal></Show>
+    }
+}
+
+fn close_shortcut_editor(state: ShellState) {
+    state.shortcuts_open.set(false);
+    if let Some(button) = web_sys::window()
+        .and_then(|window| window.document())
+        .and_then(|document| document.query_selector(".st-shortcutEdit").ok().flatten())
+        .and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok())
+    {
+        let _ = button.focus();
     }
 }
 
@@ -8380,7 +8481,7 @@ fn BrowserShortcutEditor(state: ShellState, close: Callback<()>) -> impl IntoVie
                         !label().to_lowercase().contains(&query) && !id.to_lowercase().contains(&query)
                             && !binding_label().to_lowercase().contains(&query)
                     }>
-                        <span>{label}</span>
+                        <span data-shortcut-id=id>{label}</span>
                         <Show when=move || active.get() == Some(id) fallback=move || view! {
                             <button type="button" class="st-outlineButton" disabled=move || !ready()
                                 aria-label=move || format!("{}: {}", label(), binding_label())
@@ -8413,13 +8514,33 @@ fn BrowserShortcutEditor(state: ShellState, close: Callback<()>) -> impl IntoVie
                 }
             }).collect_view()}
             {[
-                ("input", [("conversation", "input.send", "Enter"), ("conversation", "shortcut.newline", "Shift + Enter"), ("conversation", "input.stop", "Esc Esc")]),
-                ("menus", [("shortcuts", "move", "↑ ↓"), ("shortcuts", "select", "Enter"), ("shortcuts", "dismiss", "Esc")]),
+                ("input", &[
+                    ("fixed.complementary", "conversation", "shortcut.complementary", "Primary + Enter"),
+                    ("fixed.mention", "conversation", "shortcut.mention", "@"),
+                    ("fixed.newline", "conversation", "shortcut.newline", "Shift + Enter"),
+                    ("fixed.send", "conversation", "input.send", "Enter"),
+                    ("fixed.slash", "conversation", "shortcut.slash", "/"),
+                    ("response.stop", "conversation", "input.stop", "Esc Esc"),
+                ][..]),
+                ("menus", &[("fixed.dismiss", "shortcuts", "dismiss", "Esc"), ("fixed.move", "shortcuts", "move", "↑ ↓"), ("fixed.select", "shortcuts", "select", "Enter")]),
+                ("approval", &[("approval.allow", "approval", "allow", "Enter"), ("approval.reject", "approval", "reject", "Esc")]),
             ].into_iter().map(|(group, rows)| view! {
-                <section hidden=move || !search.with(|query| query.trim().is_empty())>
+                <section>
                     <h3>{move || copy(group)}</h3>
-                    {rows.into_iter().map(|(namespace, key, binding)| view! {
-                        <div class="st-prefRow"><span>{move || settings_copy(&state.locale.get(), namespace, key)}</span><kbd>{binding}</kbd></div>
+                    {rows.iter().map(|&(id, namespace, key, binding)| {
+                        let label = move || settings_copy(&state.locale.get(), namespace, key);
+                        let keys = if id == "fixed.complementary" || id == "fixed.newline" {
+                            let modifier = if id == "fixed.complementary" { ShortcutModifier::Primary } else { ShortcutModifier::Shift };
+                            let binding = ShortcutBinding { code: "Enter".to_owned(), second_code: None, modifiers: vec![modifier] };
+                            present_binding(normalize_binding(&binding, platform).ok().as_ref(), platform).keys.join(" ")
+                        } else { binding.to_owned() };
+                        let keys_query = keys.to_lowercase();
+                        view! {
+                            <div class="st-prefRow" hidden=move || {
+                                let query = search.get().trim().to_lowercase();
+                                !label().to_lowercase().contains(&query) && !id.contains(&query) && !keys_query.contains(&query)
+                            }><span data-shortcut-id=id>{label}</span><kbd>{keys}</kbd></div>
+                        }
                     }).collect_view()}
                 </section>
             }).collect_view()}
@@ -15019,8 +15140,6 @@ fn swim_motion_enabled() -> bool {
 
 #[component]
 fn Hero(state: ShellState) -> impl IntoView {
-    let browse = RwSignal::new(None::<DirectoryListing>);
-    let browse_error = RwSignal::new(None::<String>);
     let hovering = RwSignal::new(false);
     let locale = state.locale;
     view! {
@@ -15061,10 +15180,7 @@ fn Hero(state: ShellState) -> impl IntoView {
                 open_session_draft(state, Some(row.id.clone()));
               }><span class="dsh-menuItemIcon" aria-hidden="true">{folder_icon(16)}</span><span class="dsh-menuItemLabel">{workspace_label_copy(&row, &locale.get())}</span>{move || (state.selected_workspace.get().as_deref() == Some(id_check.as_str())).then(|| view! { <span class="dsh-menuItemCheck" aria-hidden="true">{check_icon(16)}</span> })}</button> }
             }).collect_view()}
-            <button type="button" role="menuitem" class="dsh-menuFooterItem" on:click=move |_| {
-              state.active_menu.set(None);
-              wasm_bindgen_futures::spawn_local(load_directory_signal(browse, browse_error, None));
-            }><span class="dsh-menuItemIcon" aria-hidden="true">{plus_icon(16)}</span><span class="dsh-menuItemLabel">{move || copy_value(&locale.get(), "workspace:menu.addWorkspace")}</span></button>
+            <button type="button" role="menuitem" class="dsh-menuFooterItem" on:click=move |_| open_workspace_picker(state)><span class="dsh-menuItemIcon" aria-hidden="true">{plus_icon(16)}</span><span class="dsh-menuItemLabel">{move || copy_value(&locale.get(), "workspace:menu.addWorkspace")}</span></button>
           </div></Show>
           </span>
           <span class="ap-menuAnchor" data-menu-root><button type="button" class="ap-seat" aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("preset")).to_string() title=move || copy_value(&locale.get(), "settings.agentPreset:seatHint") on:click=move |_| open_menu(state, "preset")><span class="ap-seatIcon">{agent_preset_icon(16)}</span><span class="ap-seatLabel">{move || {
@@ -15092,7 +15208,6 @@ fn Hero(state: ShellState) -> impl IntoView {
           {move || (state.session_id.get().is_some()).then(|| view! { <div class="cr-heroOptions"></div> })}
         </div>
         <Composer state=state hero=true/>
-        <DirectoryBrowserDialog state=state browse=browse browse_error=browse_error/>
       </div>
     }
 }
@@ -15179,6 +15294,10 @@ fn BrowserApp() -> impl IntoView {
         busy_enter: RwSignal::new(InputSubmitMode::Queue),
         theme_settings: RwSignal::new(ThemeSettings::default()),
         settings_open: RwSignal::new(false),
+        shortcuts_open: RwSignal::new(false),
+        directory_browse: RwSignal::new(None),
+        directory_browse_error: RwSignal::new(None),
+        directory_opening: RwSignal::new(false),
         plugins_open: RwSignal::new(false),
         settings_snapshot: RwSignal::new(BrowserSettingsSnapshot::default()),
         shortcut_document: RwSignal::new(ShortcutDocument::default()),
@@ -15554,7 +15673,13 @@ fn BrowserApp() -> impl IntoView {
             }}
           }.into_any())
           rightbar=std::sync::Arc::new(move || view! { <RightSidebar state=state/> }.into_any())
-          overlay=std::sync::Arc::new(move || view! { <WelcomeNotice state=state/><SessionContextMenu state=state/><WorkspaceContextMenu state=state/><WorkspaceHoverCard state=state/><SessionRenameDialog state=state/><WorkspaceActionDialog state=state/><SettingsModal state=state/> }.into_any())
+          overlay=std::sync::Arc::new(move || view! {
+            <WelcomeNotice state=state/><SessionContextMenu state=state/><WorkspaceContextMenu state=state/><WorkspaceHoverCard state=state/><SessionRenameDialog state=state/><WorkspaceActionDialog state=state/><SettingsModal state=state/>
+            <DirectoryBrowserDialog state=state browse=state.directory_browse browse_error=state.directory_browse_error/>
+            <Show when=move || state.shortcuts_open.get()>
+                <Portal><BrowserShortcutEditor state close=Callback::new(move |_| close_shortcut_editor(state))/></Portal>
+            </Show>
+          }.into_any())
           leading=std::sync::Arc::new(move || view! {
             <button type="button" class="sb-iconButton" aria-label=move || copy_value(&state.locale.get(), "sidebar:toggle.open") on:click=move |_| layout.update(|layout| layout.toggle_sidebar())>{panel_icon(16)}</button>
           }.into_any())
