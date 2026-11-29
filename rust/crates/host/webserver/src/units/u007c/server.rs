@@ -356,6 +356,7 @@ pub fn web_upgrade_socket_pair() -> (WebUpgradeSocketIo, Arc<WebUpgradeSocket>) 
 
 /// One admitted exact-path upgrade invocation: oracle request/admission facts
 /// plus the live byte-stream facade and bytes already read past the headers.
+#[derive(Clone)]
 pub struct WebUpgradeInvocation {
     pub request: WebAuthRequest,
     pub peer: Option<WebPeer>,
@@ -537,10 +538,102 @@ pub fn validate_config(config: &WebServerConfig) -> Result<(), WebServerError> {
 
 type AuthorizeHook =
     Arc<dyn Fn(&WebAuthRequest, WebAuthPolicy) -> Option<WebAdmission> + Send + Sync>;
-/// A pre-dispatch request listener. Returning a response completes the
-/// exchange; returning `None` delegates to the next listener and then routes.
+
+/// Fallible response produced by one request-waterfall listener or continuation.
+pub type WebRequestHookFuture = BoxedWebFuture<Result<WebResponse, anyhow::Error>>;
+type WebRequestFallback =
+    Arc<dyn Fn(Arc<WebResourceRequest>) -> BoxedWebFuture<WebResponse> + Send + Sync>;
+
+/// A pre-dispatch request listener in the oracle's `webserver/request`
+/// waterfall. Calling the consumed continuation delegates to the next listener
+/// or the route dispatch; dropping it vetoes downstream dispatch. The response
+/// value returned by the continuation can be inspected or rewritten before the
+/// listener returns, which is the response-value form of the oracle's mutable
+/// `ServerResponse` postprocessing. Rust's move semantics make the oracle's
+/// `next() called multiple times` misuse unrepresentable.
 pub type WebRequestHook =
-    Arc<dyn Fn(WebResourceRequest) -> BoxedWebFuture<Option<WebResponse>> + Send + Sync>;
+    Arc<dyn Fn(Arc<WebResourceRequest>, WebRequestNext) -> WebRequestHookFuture + Send + Sync>;
+
+/// One-shot continuation for the request waterfall. Ownership is moved on
+/// every dispatch step, so a chain retains one snapshot of the listener table
+/// and no intermediate listener list is copied again. The request itself is
+/// reference counted: middleware composition must not duplicate a large body
+/// once per listener, and the single innermost clone is the route resource's
+/// owned-input boundary.
+pub struct WebRequestNext {
+    hooks: Vec<WebRequestHook>,
+    index: usize,
+    request: Arc<WebResourceRequest>,
+    fallback: WebRequestFallback,
+}
+
+impl WebRequestNext {
+    /// Invoke the next listener, or route dispatch after the last listener.
+    pub fn run(self) -> WebRequestHookFuture {
+        let Self {
+            hooks,
+            index,
+            request,
+            fallback,
+        } = self;
+        if let Some(hook) = hooks.get(index).cloned() {
+            let next = Self {
+                hooks,
+                index: index + 1,
+                request: request.clone(),
+                fallback,
+            };
+            hook(request, next)
+        } else {
+            Box::pin(async move { Ok(fallback(request).await) })
+        }
+    }
+}
+
+/// Fallible result of one upgrade-waterfall listener or continuation.
+pub type WebUpgradeHookFuture = BoxedWebFuture<Result<(), anyhow::Error>>;
+type WebUpgradeFallback =
+    Arc<dyn Fn(Arc<WebUpgradeInvocation>) -> WebUpgradeHookFuture + Send + Sync>;
+
+/// A pre-dispatch upgrade listener in the oracle's `webserver/upgrade`
+/// waterfall. Dropping the continuation vetoes the protocol handler; moving it
+/// into `run` delegates exactly once.
+pub type WebUpgradeHook =
+    Arc<dyn Fn(Arc<WebUpgradeInvocation>, WebUpgradeNext) -> WebUpgradeHookFuture + Send + Sync>;
+
+/// One-shot continuation for the upgrade waterfall. The invocation is shared
+/// by reference-counted ownership so middleware composition does not duplicate
+/// the socket facade or the already-read head bytes.
+pub struct WebUpgradeNext {
+    hooks: Vec<WebUpgradeHook>,
+    index: usize,
+    invocation: Arc<WebUpgradeInvocation>,
+    fallback: WebUpgradeFallback,
+}
+
+impl WebUpgradeNext {
+    /// Invoke the next listener, or the upgrade protocol handler after the last listener.
+    pub fn run(self) -> WebUpgradeHookFuture {
+        let Self {
+            hooks,
+            index,
+            invocation,
+            fallback,
+        } = self;
+        if let Some(hook) = hooks.get(index).cloned() {
+            let next = Self {
+                hooks,
+                index: index + 1,
+                invocation: invocation.clone(),
+                fallback,
+            };
+            hook(invocation, next)
+        } else {
+            (fallback)(invocation)
+        }
+    }
+}
+
 type IndexInjectionHook = Arc<dyn Fn(&mut Vec<IndexInjection>, &WebPeer) + Send + Sync>;
 
 /// One externally openable application entry URL.
@@ -575,6 +668,7 @@ struct Tables {
     handler_routes: HashSet<(WebRouteKind, String)>,
     authorize_hooks: Vec<AuthorizeHook>,
     request_hooks: Vec<WebRequestHook>,
+    upgrade_hooks: Vec<WebUpgradeHook>,
     entry_url_hooks: Vec<EntryUrlHook>,
     injection_hooks: Vec<IndexInjectionHook>,
     index_taps: Vec<AsyncIndexTap>,
@@ -849,20 +943,40 @@ impl WebServer {
         })
     }
 
-    /// Add a pre-dispatch HTTP request listener. The first returned response
-    /// completes the exchange, mirroring the oracle's `webserver/request` waterfall.
+    /// Add a pre-dispatch HTTP request listener to the oracle-shaped
+    /// `webserver/request` waterfall. Listeners compose in registration order;
+    /// each receives a one-shot continuation rather than an implicit delegate.
     pub fn on_request(&self, hook: WebRequestHook) -> RegistrationGuard {
         let weak = Arc::downgrade(&self.tables);
         let mut tables = self.tables.lock().expect("webserver route mutex poisoned");
         tables.request_hooks.push(hook.clone());
-        let index = tables.request_hooks.len() - 1;
         drop(tables);
         RegistrationGuard::new(move || {
             if let Some(tables) = weak.upgrade()
                 && let Ok(mut tables) = tables.lock()
-                && index < tables.request_hooks.len()
             {
-                tables.request_hooks.remove(index);
+                tables
+                    .request_hooks
+                    .retain(|candidate| !Arc::ptr_eq(candidate, &hook));
+            }
+        })
+    }
+
+    /// Add a pre-dispatch upgrade listener to the oracle-shaped
+    /// `webserver/upgrade` waterfall. The innermost continuation is the exact
+    /// route's protocol handler.
+    pub fn on_upgrade(&self, hook: WebUpgradeHook) -> RegistrationGuard {
+        let weak = Arc::downgrade(&self.tables);
+        let mut tables = self.tables.lock().expect("webserver route mutex poisoned");
+        tables.upgrade_hooks.push(hook.clone());
+        drop(tables);
+        RegistrationGuard::new(move || {
+            if let Some(tables) = weak.upgrade()
+                && let Ok(mut tables) = tables.lock()
+            {
+                tables
+                    .upgrade_hooks
+                    .retain(|candidate| !Arc::ptr_eq(candidate, &hook));
             }
         })
     }
@@ -939,10 +1053,8 @@ impl WebServer {
         }
     }
 
-    /// Admit a request synchronously. A deny policy never reaches listeners;
-    /// required access with no live Peer is 503, and an aborted peer is 401.
-    pub fn authorize(
-        &self,
+    fn authorize_with_tables(
+        tables: &Arc<Mutex<Tables>>,
         request: &WebAuthRequest,
         auth: &WebAuthenticationRule,
     ) -> WebAdmission {
@@ -950,8 +1062,7 @@ impl WebServer {
         if policy == WebAuthPolicy::Deny {
             return WebAdmission::deny(403);
         }
-        let hooks = self
-            .tables
+        let hooks = tables
             .lock()
             .expect("webserver route mutex poisoned")
             .authorize_hooks
@@ -973,8 +1084,21 @@ impl WebServer {
         admission
     }
 
-    fn responder_for(&self, pathname: &str) -> Option<WebResourceRoute> {
-        let tables = self.tables.lock().expect("webserver route mutex poisoned");
+    /// Admit a request synchronously. A deny policy never reaches listeners;
+    /// required access with no live Peer is 503, and an aborted peer is 401.
+    pub fn authorize(
+        &self,
+        request: &WebAuthRequest,
+        auth: &WebAuthenticationRule,
+    ) -> WebAdmission {
+        Self::authorize_with_tables(&self.tables, request, auth)
+    }
+
+    fn responder_for_tables(
+        tables: &Arc<Mutex<Tables>>,
+        pathname: &str,
+    ) -> Option<WebResourceRoute> {
+        let tables = tables.lock().expect("webserver route mutex poisoned");
         if let Some(route) = tables.exact.get(pathname) {
             return Some(route.clone());
         }
@@ -987,6 +1111,10 @@ impl WebServer {
             }
         }
         best.cloned().or_else(|| tables.fallback.clone())
+    }
+
+    fn responder_for(&self, pathname: &str) -> Option<WebResourceRoute> {
+        Self::responder_for_tables(&self.tables, pathname)
     }
 
     /// Whether an exact or prefix registration explicitly names this path.
@@ -1036,27 +1164,12 @@ impl WebServer {
         Ok(response)
     }
 
-    /// Serve one socket-backed HTTP exchange through the oracle's dispatch
-    /// pipeline: exact then longest-prefix match, then the fallback seat,
-    /// admission through the authorization hooks, and method enforcement for
-    /// resource routes. The socket owner supplies the already-read body and
-    /// the connection's liveness facts; streaming and upgrades stay with that
-    /// owner. Oracle: the request listener in
-    /// `packages/host/webserver/src/index.ts`.
-    pub async fn serve_http(&self, request: WebResourceRequest) -> WebResponse {
-        let request_hooks = self
-            .tables
-            .lock()
-            .expect("webserver route mutex poisoned")
-            .request_hooks
-            .clone();
-        for hook in request_hooks {
-            if let Some(response) = hook(request.clone()).await {
-                return response;
-            }
-        }
+    async fn dispatch_route_with_tables(
+        tables: Arc<Mutex<Tables>>,
+        request: WebResourceRequest,
+    ) -> WebResponse {
         let pathname = url_pathname(&request.url);
-        let Some(responder) = self.responder_for(&pathname) else {
+        let Some(responder) = Self::responder_for_tables(&tables, &pathname) else {
             return WebResponse::empty(404);
         };
         let auth_request = WebAuthRequest {
@@ -1067,7 +1180,7 @@ impl WebServer {
             signal: request.signal.clone(),
             socket_destroyed: false,
         };
-        match self.authorize(&auth_request, &responder.auth) {
+        match Self::authorize_with_tables(&tables, &auth_request, &responder.auth) {
             WebAdmission::Deny { status } => {
                 let body = match status {
                     401 => "unauthorized",
@@ -1078,8 +1191,7 @@ impl WebServer {
                     .header("cache-control", "no-store")
             }
             WebAdmission::Allow { peer } => {
-                let handler_style = self
-                    .tables
+                let handler_style = tables
                     .lock()
                     .expect("webserver route mutex poisoned")
                     .handler_routes
@@ -1094,6 +1206,75 @@ impl WebServer {
                 response
             }
         }
+    }
+
+    /// Serve one socket-backed HTTP exchange through the oracle's dispatch
+    /// pipeline: `webserver/request` waterfall listeners compose around exact
+    /// then longest-prefix route matching, the fallback seat, admission through
+    /// the authorization hooks, and method enforcement for resource routes. A
+    /// listener error follows the oracle's last-resort containment: warn and
+    /// answer 400 rather than terminating the process. The response-value
+    /// facade has no partially written headers, so the oracle's headers-sent
+    /// branch is represented by the same empty 400 value before host transmission.
+    pub async fn serve_http(&self, request: WebResourceRequest) -> WebResponse {
+        let request_hooks = self
+            .tables
+            .lock()
+            .expect("webserver route mutex poisoned")
+            .request_hooks
+            .clone();
+        let tables = self.tables.clone();
+        let fallback: WebRequestFallback = Arc::new(move |request| {
+            let tables = tables.clone();
+            Box::pin(Self::dispatch_route_with_tables(tables, (*request).clone()))
+        });
+        let next = WebRequestNext {
+            hooks: request_hooks,
+            index: 0,
+            request: Arc::new(request),
+            fallback,
+        };
+        match next.run().await {
+            Ok(response) => response,
+            Err(error) => {
+                dsh_prelude::tracing::warn!(%error, "webserver request waterfall failed");
+                WebResponse::empty(400)
+            }
+        }
+    }
+
+    /// Serve one admitted exact-path upgrade through the oracle-shaped
+    /// `webserver/upgrade` waterfall. The listener table is snapshotted once;
+    /// the continuation owns that bounded snapshot for the life of the chain.
+    /// Errors propagate outward so the socket owner can destroy the transport,
+    /// exactly as the oracle's dispatch rejection does.
+    pub async fn serve_upgrade(
+        &self,
+        route: Arc<WebUpgradeRoute>,
+        invocation: WebUpgradeInvocation,
+    ) -> Result<(), anyhow::Error> {
+        let upgrade_hooks = self
+            .tables
+            .lock()
+            .expect("webserver route mutex poisoned")
+            .upgrade_hooks
+            .clone();
+        let invocation = Arc::new(invocation);
+        let fallback: WebUpgradeFallback = Arc::new(move |invocation| {
+            let handler = route.handler.clone();
+            Box::pin(async move {
+                handler((*invocation).clone()).await;
+                Ok(())
+            })
+        });
+        WebUpgradeNext {
+            hooks: upgrade_hooks,
+            index: 0,
+            invocation,
+            fallback,
+        }
+        .run()
+        .await
     }
 
     /// Collect browser entry URLs contributed by host integrations.
@@ -1286,5 +1467,242 @@ mod tests {
                 .body,
             b"fallback"
         );
+    }
+
+    fn exchange() -> WebResourceRequest {
+        WebResourceRequest {
+            method: "GET".into(),
+            url: "http://x/a".into(),
+            headers: vec![],
+            body: vec![],
+            signal: None,
+        }
+    }
+
+    fn anonymous_route(body: &'static [u8]) -> WebResourceRoute {
+        WebResourceRoute {
+            kind: WebRouteKind::Exact,
+            path: "/a".into(),
+            resource: resource(move |_, _| async move { WebResponse::new(200, body.to_vec()) }),
+            auth: WebAuthenticationRule::Fixed(WebAuthPolicy::Anonymous),
+        }
+    }
+
+    #[tokio::test]
+    async fn request_waterfall_composes_around_routes_in_registration_order() {
+        let server = WebServer::new(config()).unwrap();
+        let _route = server.register(anonymous_route(b"route")).unwrap();
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let outer_events = events.clone();
+        let outer: WebRequestHook = Arc::new(move |_request, next| {
+            let events = outer_events.clone();
+            Box::pin(async move {
+                events.lock().unwrap().push("outer-before");
+                let mut response = next.run().await?;
+                events.lock().unwrap().push("outer-after");
+                response.body.extend_from_slice(b"+outer");
+                Ok(response)
+            })
+        });
+        let inner_events = events.clone();
+        let inner: WebRequestHook = Arc::new(move |_request, next| {
+            let events = inner_events.clone();
+            Box::pin(async move {
+                events.lock().unwrap().push("inner-before");
+                let mut response = next.run().await?;
+                events.lock().unwrap().push("inner-after");
+                response.body.extend_from_slice(b"+inner");
+                Ok(response)
+            })
+        });
+        let _outer = server.on_request(outer);
+        let _inner = server.on_request(inner);
+
+        let response = server.serve_http(exchange()).await;
+        assert_eq!(response.status, 200);
+        assert_eq!(response.body, b"route+inner+outer");
+        assert_eq!(
+            *events.lock().unwrap(),
+            vec!["outer-before", "inner-before", "inner-after", "outer-after"]
+        );
+    }
+
+    #[tokio::test]
+    async fn request_waterfall_veto_skips_downstream_and_route() {
+        let server = WebServer::new(config()).unwrap();
+        let hits = Arc::new(Mutex::new(0usize));
+        let route_hits = hits.clone();
+        let route = WebResourceRoute {
+            kind: WebRouteKind::Exact,
+            path: "/a".into(),
+            resource: resource(move |_, _| {
+                let hits = route_hits.clone();
+                async move {
+                    *hits.lock().unwrap() += 1;
+                    WebResponse::new(200, b"route".to_vec())
+                }
+            }),
+            auth: WebAuthenticationRule::Fixed(WebAuthPolicy::Anonymous),
+        };
+        let _route = server.register(route).unwrap();
+        let veto: WebRequestHook = Arc::new(move |_request, _next| {
+            Box::pin(async move { Ok(WebResponse::new(418, b"veto".to_vec())) })
+        });
+        let _veto = server.on_request(veto);
+
+        let response = server.serve_http(exchange()).await;
+        assert_eq!(response.status, 418);
+        assert_eq!(*hits.lock().unwrap(), 0);
+    }
+
+    #[tokio::test]
+    async fn request_waterfall_errors_cross_async_next_and_answer_400() {
+        let server = WebServer::new(config()).unwrap();
+        let _route = server.register(anonymous_route(b"route")).unwrap();
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let outer_events = events.clone();
+        let outer: WebRequestHook = Arc::new(move |_request, next| {
+            let events = outer_events.clone();
+            Box::pin(async move {
+                events.lock().unwrap().push("outer-before");
+                let outcome = next.run().await;
+                events.lock().unwrap().push(if outcome.is_err() {
+                    "outer-error"
+                } else {
+                    "outer-ok"
+                });
+                outcome
+            })
+        });
+        let inner_events = events.clone();
+        let inner: WebRequestHook = Arc::new(move |_request, _next| {
+            let events = inner_events.clone();
+            Box::pin(async move {
+                events.lock().unwrap().push("inner");
+                Err(anyhow::anyhow!("inner failed"))
+            })
+        });
+        let _outer = server.on_request(outer);
+        let _inner = server.on_request(inner);
+
+        let response = server.serve_http(exchange()).await;
+        assert_eq!(response.status, 400);
+        assert!(response.body.is_empty());
+        assert_eq!(
+            *events.lock().unwrap(),
+            vec!["outer-before", "inner", "outer-error"]
+        );
+    }
+
+    #[tokio::test]
+    async fn request_next_may_outlive_the_listener_future() {
+        let server = WebServer::new(config()).unwrap();
+        let hits = Arc::new(Mutex::new(0usize));
+        let notify = Arc::new(tokio::sync::Notify::new());
+        let route_hits = hits.clone();
+        let route_notify = notify.clone();
+        let route = WebResourceRoute {
+            kind: WebRouteKind::Exact,
+            path: "/a".into(),
+            resource: resource(move |_, _| {
+                let hits = route_hits.clone();
+                let notify = route_notify.clone();
+                async move {
+                    *hits.lock().unwrap() += 1;
+                    notify.notify_one();
+                    WebResponse::new(200, b"late".to_vec())
+                }
+            }),
+            auth: WebAuthenticationRule::Fixed(WebAuthPolicy::Anonymous),
+        };
+        let _route = server.register(route).unwrap();
+        let detach: WebRequestHook = Arc::new(move |_request, next| {
+            Box::pin(async move {
+                tokio::spawn(async move {
+                    let _ = next.run().await;
+                });
+                Ok(WebResponse::new(202, b"early".to_vec()))
+            })
+        });
+        let _detach = server.on_request(detach);
+
+        let response = server.serve_http(exchange()).await;
+        assert_eq!(response.status, 202);
+        tokio::time::timeout(std::time::Duration::from_secs(2), notify.notified())
+            .await
+            .expect("detached continuation reaches the route");
+        assert_eq!(*hits.lock().unwrap(), 1);
+    }
+
+    fn upgrade_invocation() -> WebUpgradeInvocation {
+        let (_io, socket) = web_upgrade_socket_pair();
+        WebUpgradeInvocation {
+            request: WebAuthRequest {
+                headers: vec![],
+                method: Some("GET".into()),
+                url: "http://x/socket".into(),
+                transport: WebTransport::Upgrade,
+                signal: None,
+                socket_destroyed: false,
+            },
+            peer: None,
+            socket,
+            head: b"head".to_vec(),
+        }
+    }
+
+    #[tokio::test]
+    async fn upgrade_waterfall_composes_and_propagates_errors() {
+        let server = WebServer::new(config()).unwrap();
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let handler_events = events.clone();
+        let route = Arc::new(WebUpgradeRoute {
+            path: "/socket".into(),
+            handler: Arc::new(move |invocation| {
+                let events = handler_events.clone();
+                Box::pin(async move {
+                    assert_eq!(invocation.head, b"head");
+                    events.lock().unwrap().push("handler");
+                })
+            }),
+            auth: WebAuthenticationRule::Fixed(WebAuthPolicy::Anonymous),
+        });
+        let hook_events = events.clone();
+        let hook: WebUpgradeHook = Arc::new(move |_invocation, next| {
+            let events = hook_events.clone();
+            Box::pin(async move {
+                events.lock().unwrap().push("middleware-before");
+                next.run().await?;
+                events.lock().unwrap().push("middleware-after");
+                Ok(())
+            })
+        });
+        let _hook = server.on_upgrade(hook);
+        server
+            .serve_upgrade(route, upgrade_invocation())
+            .await
+            .unwrap();
+        assert_eq!(
+            *events.lock().unwrap(),
+            vec!["middleware-before", "handler", "middleware-after"]
+        );
+
+        let failing_server = WebServer::new(config()).unwrap();
+        let failing: WebUpgradeHook = Arc::new(move |_invocation, _next| {
+            Box::pin(async move { Err(anyhow::anyhow!("upgrade middleware failed")) })
+        });
+        let _failing = failing_server.on_upgrade(failing);
+        let error = failing_server
+            .serve_upgrade(
+                Arc::new(WebUpgradeRoute {
+                    path: "/socket".into(),
+                    handler: Arc::new(|_invocation| Box::pin(async move {})),
+                    auth: WebAuthenticationRule::Fixed(WebAuthPolicy::Anonymous),
+                }),
+                upgrade_invocation(),
+            )
+            .await
+            .expect_err("listener failure rejects the upgrade waterfall");
+        assert!(error.to_string().contains("upgrade middleware failed"));
     }
 }
