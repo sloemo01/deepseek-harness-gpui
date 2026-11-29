@@ -1718,6 +1718,80 @@ mod tests {
         assert!(Arc::ptr_eq(&created.agent, &reused.agent));
     }
 
+    struct RaceResumeHost {
+        inner: LiveAgentHost,
+        entered: dsh_prelude::tokio::sync::Notify,
+        release: dsh_prelude::tokio::sync::Notify,
+    }
+
+    #[async_trait]
+    impl AgentHostFacade for RaceResumeHost {
+        fn live_agent(&self, session_id: &str) -> Option<Arc<dyn AgentFacade>> {
+            AgentHostFacade::live_agent(&self.inner, session_id)
+        }
+
+        fn attached_header(&self, session_id: &str) -> Option<SessionWireHeader> {
+            AgentHostFacade::attached_header(&self.inner, session_id)
+        }
+
+        async fn observe_session(
+            &self,
+            session_id: &str,
+        ) -> Result<SessionObservation, ObserveFailure> {
+            AgentHostFacade::observe_session(&self.inner, session_id).await
+        }
+
+        async fn create_agent(
+            &self,
+            request: AgentCompositionRequest,
+        ) -> Result<Arc<dyn AgentFacade>, AgentServiceFailure> {
+            AgentHostFacade::create_agent(&self.inner, request).await
+        }
+
+        async fn resume_agent(
+            &self,
+            request: AgentCompositionRequest,
+        ) -> Result<Arc<dyn AgentFacade>, AgentServiceFailure> {
+            self.entered.notify_one();
+            self.release.notified().await;
+            AgentHostFacade::resume_agent(&self.inner, request).await
+        }
+
+        fn current_default_model(&self) -> ModelSelection {
+            AgentHostFacade::current_default_model(&self.inner)
+        }
+
+        fn is_blank(&self, agent: &Arc<dyn AgentFacade>) -> bool {
+            self.inner.is_blank(agent)
+        }
+
+        async fn canonical_path(&self, path: &str) -> Result<String, String> {
+            AgentHostFacade::canonical_path(&self.inner, path).await
+        }
+    }
+
+    #[tokio::test]
+    async fn resolve_returns_the_agent_that_won_a_resume_write_race() {
+        let (host, sessions) = harness();
+        sessions.insert(LiveSession::new(core_header("raced"), vec![]).unwrap());
+        let race = Arc::new(RaceResumeHost {
+            inner: host,
+            entered: dsh_prelude::tokio::sync::Notify::new(),
+            release: dsh_prelude::tokio::sync::Notify::new(),
+        });
+        let controller = ApiSessionAgentController::new(race.clone(), None);
+        let resolving = tokio::spawn(async move { controller.resolve_agent("raced").await });
+
+        race.entered.notified().await;
+        let winner = AgentHostFacade::resume_agent(&race.inner, composition("raced"))
+            .await
+            .unwrap();
+        race.release.notify_one();
+
+        let resolved = resolving.await.unwrap().unwrap();
+        assert!(Arc::ptr_eq(&winner, &resolved));
+    }
+
     struct CaptureContext {
         captured: Arc<Mutex<Option<dsh_cordis::Context>>>,
     }

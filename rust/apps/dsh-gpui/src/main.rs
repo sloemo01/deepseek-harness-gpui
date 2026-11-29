@@ -32,6 +32,7 @@ use dsh_api_terminal_controller::units::u004b::types::{
 use dsh_api_terminal_controller::units::u004c::client::{ClientTerminals, TerminalOpenTab};
 use dsh_api_terminal_controller::units::u004c::model::TerminalView;
 use dsh_api_terminal_controller::units::u004c::roster::TerminalRosterWatch;
+use dsh_api_terminal_controller::units::u004c::storage::KeyValueStorage as TerminalKeyValueStorage;
 use dsh_api_workspace_controller::units::u005a::{
     self as workspace_api, ClientWorkspaceModel, WorkspaceListPhase,
 };
@@ -54,7 +55,10 @@ use dsh_client_shortcuts::units::u144a::{
     ShortcutCommandId, ShortcutContext, ShortcutDispatch, ShortcutRegion, ShortcutSource,
     gesture_from_native_input,
 };
-use dsh_client_store::units::u139b::ObservableSnapshot;
+use dsh_client_store::units::u139b::{
+    FlushMode, KeyValueStorage as StoreKeyValueStorage, ObservableSnapshot, Persistence,
+    SnapshotStore,
+};
 use dsh_client_ui_account_notifications::units::u140a::{
     self as account_notifications, ABSENT_POLL_INTERVAL_MS, AccountNotificationBatch,
     AccountNotificationEvent, AccountNotificationId, NoticeStack, NoticeSubscription,
@@ -1033,6 +1037,56 @@ struct NativeReferenceMenu {
     rows: Vec<ReferenceCandidateRow>,
 }
 
+/// Browser-localStorage equivalent backed by the shell's shared JSON file.
+struct NavigationFileStorage {
+    inner: Arc<terminal::FileKeyValueStorage>,
+}
+
+impl StoreKeyValueStorage for NavigationFileStorage {
+    fn get(&self, key: &str) -> Result<Option<String>, dsh_client_store::units::u139b::StoreError> {
+        Ok(TerminalKeyValueStorage::get(&*self.inner, key))
+    }
+
+    fn set(
+        &self,
+        key: &str,
+        value: &str,
+    ) -> Result<(), dsh_client_store::units::u139b::StoreError> {
+        TerminalKeyValueStorage::set(&*self.inner, key, value)
+            .map_err(dsh_client_store::units::u139b::StoreError::new)
+    }
+
+    fn remove(&self, key: &str) -> Result<(), dsh_client_store::units::u139b::StoreError> {
+        TerminalKeyValueStorage::remove(&*self.inner, key)
+            .map_err(dsh_client_store::units::u139b::StoreError::new)
+    }
+}
+
+/// Durable main-view selection mirrored from the oracle's
+/// `dsh.sessions.current` snapshot. Subagent identity is retained in the
+/// schema even though ordinary Workspace rows select ordinary Sessions.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct MainSelection {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    session_id: Option<api::SessionId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    subagent_address: Option<api::SubagentAddress>,
+}
+
+type MainSelectionStore = SnapshotStore<MainSelection>;
+
+fn main_selection_store(storage: Arc<terminal::FileKeyValueStorage>) -> Arc<MainSelectionStore> {
+    Arc::new(SnapshotStore::new(
+        MainSelection::default(),
+        FlushMode::Sync,
+        Some(Persistence {
+            name: "dsh.sessions.current".to_owned(),
+            storage: Arc::new(NavigationFileStorage { inner: storage }),
+        }),
+    ))
+}
+
 #[derive(Default)]
 struct ChatRuntime {
     assembler: BrowserTranscriptAssembler,
@@ -1076,6 +1130,7 @@ struct ChatRuntime {
     backend_state: Option<launch::BackendState>,
     backend_revision: u64,
     revision: u64,
+    main_selection: Option<Arc<MainSelectionStore>>,
 }
 
 fn runtime_event(entry: &api::SessionEventLikeEntry) -> BrowserEvent {
@@ -1509,6 +1564,12 @@ fn install_session_runtime(
                 != Some(&session_id);
         if replace_hint {
             runtime.active_workspace_hint = workspace_hint;
+        }
+        if let Some(selection) = &runtime.main_selection {
+            selection.set(MainSelection {
+                session_id: Some(session_id.clone()),
+                subagent_address: sessions.subagent_address(&session_id),
+            });
         }
         runtime.error = None;
         runtime.running_turn_id = None;
@@ -1968,6 +2029,119 @@ fn recent_workspace_id(
         }
     }
     selected
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum StartupSavedSelection {
+    Session(api::SessionId),
+    WorkspaceBlank {
+        workspace_id: String,
+        session_id: api::SessionId,
+    },
+}
+
+/// Oracle `restoreSelection` treats a saved nonblank Session, and every saved
+/// ungrouped blank, as directly selectable. A saved Workspace member blank is
+/// reusable only while membership, exact cwd, and archive state still agree;
+/// otherwise startup falls through to the ordinary recent-Workspace blank flow.
+fn startup_saved_selection(
+    saved: &MainSelection,
+    workspaces: &workspace_api::WorkspaceSnapshot,
+    sessions: &api::SessionListState,
+) -> Option<StartupSavedSelection> {
+    let session_id = saved.session_id.as_ref()?;
+    let summary = sessions.by_id.get(session_id)?;
+    let workspace = workspaces.items.iter().find(|workspace| {
+        workspace
+            .session_ids
+            .iter()
+            .any(|member| member == session_id.as_str())
+    });
+    if !summary.blank || workspace.is_none() {
+        return Some(StartupSavedSelection::Session(session_id.clone()));
+    }
+    let workspace = workspace.expect("checked above");
+    if summary.cwd.as_deref() == Some(workspace.path.as_str())
+        && !workspaces
+            .archived_session_ids
+            .iter()
+            .any(|archived| archived == session_id.as_str())
+    {
+        return Some(StartupSavedSelection::WorkspaceBlank {
+            workspace_id: workspace.workspace_id.clone(),
+            session_id: session_id.clone(),
+        });
+    }
+    None
+}
+
+fn hint_for_workspace_session(
+    workspaces: &workspace_api::WorkspaceSnapshot,
+    sessions: &api::SessionListState,
+    session_id: &api::SessionId,
+) -> Option<WorkspaceSessionHint> {
+    workspace_location_for_session(workspaces, sessions, session_id).map(|(workspace_id, path)| {
+        WorkspaceSessionHint {
+            session_id: session_id.clone(),
+            workspace_id,
+            path,
+        }
+    })
+}
+
+/// Reopen a saved Workspace blank under the preset its projections recorded,
+/// falling back to the Host default only when that preset no longer resolves.
+/// This is the oracle's `restoreBlank`; ordinary New Session flows use
+/// `connect_workspace_session` instead.
+async fn restore_workspace_blank_session(
+    sessions: Arc<ClientSessions>,
+    workspaces: Arc<ClientWorkspaceModel>,
+    workspace_id: String,
+    session_id: api::SessionId,
+) -> Result<WorkspaceSessionHint, String> {
+    let workspace = workspaces
+        .snapshot()
+        .items
+        .iter()
+        .find(|workspace| workspace.workspace_id == workspace_id)
+        .cloned()
+        .ok_or_else(|| format!("unknown workspace {workspace_id}"))?;
+    sessions.refresh_projections(session_id.clone()).await;
+    let recorded = sessions
+        .list_snapshot()
+        .by_id
+        .get(&session_id)
+        .and_then(|summary| summary.projection_values.as_ref())
+        .and_then(|values| values.get("agentPreset"))
+        .and_then(Value::as_str)
+        .map(str::to_owned);
+    let request = |agent_preset: Option<String>| api::SessionCreateRequest {
+        workspace_id: Some(api::WorkspaceId::new(workspace.workspace_id.clone())),
+        cwd: None,
+        session_id: Some(session_id.clone()),
+        agent_preset,
+    };
+    let created = match recorded {
+        Some(preset) => match sessions.create(request(Some(preset))).await {
+            Ok(session_id) => Ok(session_id),
+            Err(error)
+                if matches!(
+                    error.rpc_error.code.as_str(),
+                    "agent-preset/not-found" | "agent-preset/invalid"
+                ) =>
+            {
+                sessions.create(request(None)).await
+            }
+            Err(error) => Err(error),
+        },
+        None => sessions.create(request(None)).await,
+    }
+    .map_err(|error| error.to_string())?;
+    Ok(WorkspaceSessionHint {
+        session_id: created,
+        workspace_id: workspace.workspace_id,
+        path: workspace.path,
+    })
 }
 
 async fn connect_workspace_session(
@@ -19453,6 +19627,10 @@ fn main() {
     let _runtime_context = host_bridge.runtime.enter();
     let runtime_slot: Rc<RefCell<Option<Entity<ChatRuntime>>>> = Rc::new(RefCell::new(None));
     let application = Application::new().with_assets(DshAssets::new());
+    let client_storage = terminal::FileKeyValueStorage::new(
+        launch::instance_directory().join("client-local-storage.json"),
+    );
+    let main_selection = main_selection_store(client_storage.clone());
     {
         let launch = launch.clone();
         application.on_open_urls(move |urls| launch.open_urls(urls));
@@ -19470,7 +19648,11 @@ fn main() {
         });
     }
     application.run(move |cx: &mut App| {
-        let runtime = cx.new(|_| ChatRuntime::default());
+        let runtime_selection = main_selection.clone();
+        let runtime = cx.new(move |_| ChatRuntime {
+            main_selection: Some(runtime_selection),
+            ..ChatRuntime::default()
+        });
         *runtime_slot.borrow_mut() = Some(runtime.clone());
         let system = appearance_from_window(cx.window_appearance());
         dsh_ui_prelude::init(cx, system, Locale::detect());
@@ -19535,6 +19717,8 @@ fn main() {
                             if state == launch::BackendState::Ready && !connecting {
                                 connecting = true;
                                 let Some(backend) = backend.clone() else { continue };
+                                let client_storage = client_storage.clone();
+                                let main_selection = main_selection.clone();
                                 let tx = created_tx.clone();
                                 let workspace_changed_tx = workspace_changed_tx.clone();
                                 handle.spawn(async move {
@@ -19560,9 +19744,7 @@ fn main() {
                                             workspaces.clone(),
                                         );
                                         let terminal_remote = Arc::new(remote::NativeTerminalRemote::new(client.clone()));
-                                        let terminal_storage = terminal::FileKeyValueStorage::new(
-                                            launch::instance_directory().join("terminal-client.json"),
-                                        );
+                                        let terminal_storage = client_storage;
                                         let terminals = ClientTerminals::start(terminal_remote, terminal_storage);
                                         let remotes = remote::native_session_remotes(client.base_url(), client.cookie());
                                         let sessions = ClientSessions::new(remotes);
@@ -19610,37 +19792,68 @@ fn main() {
                                         drop(startup_session_list_subscription);
                                         let mut snapshot = workspaces.snapshot();
                                         let session_list = sessions.list_snapshot();
-                                        if snapshot.items.is_empty() && session_list.ids.is_empty() {
-                                            let initialized = workspaces.initialize_default(None).await;
-                                            if let workspace_api::RemoteResult::Err(error) = initialized {
-                                                Err(format!("{}: {}", error.code, error.message))?
+                                        let saved_selection = startup_saved_selection(
+                                            &main_selection.get_snapshot(),
+                                            &snapshot,
+                                            &session_list,
+                                        );
+                                        let (id, hint) = if let Some(saved) = saved_selection {
+                                            match saved {
+                                                StartupSavedSelection::Session(session_id) => {
+                                                    let hint = hint_for_workspace_session(
+                                                        &snapshot,
+                                                        &session_list,
+                                                        &session_id,
+                                                    );
+                                                    (session_id, hint)
+                                                }
+                                                StartupSavedSelection::WorkspaceBlank {
+                                                    workspace_id,
+                                                    session_id,
+                                                } => {
+                                                    let hint = restore_workspace_blank_session(
+                                                        sessions.clone(),
+                                                        workspaces.clone(),
+                                                        workspace_id,
+                                                        session_id,
+                                                    )
+                                                    .await?;
+                                                    (hint.session_id.clone(), Some(hint))
+                                                }
                                             }
-                                            snapshot = workspaces.snapshot();
-                                        }
-                                        let target = recent_workspace_id(&snapshot.items, &session_list);
-                                        let (id, hint) = if let Some(target) = target {
-                                            let hint = connect_workspace_session(
-                                                sessions.clone(),
-                                                workspaces.clone(),
-                                                target,
-                                                None,
-                                            )
-                                            .await?;
-                                            (hint.session_id.clone(), Some(hint))
                                         } else {
-                                            let cwd = std::env::current_dir()
-                                                .ok()
-                                                .map(|path| path.display().to_string());
-                                            let id = sessions
-                                                .create(api::SessionCreateRequest {
-                                                    workspace_id: None,
-                                                    cwd,
-                                                    session_id: None,
-                                                    agent_preset: None,
-                                                })
-                                                .await
-                                                .map_err(|error| error.to_string())?;
-                                            (id, None)
+                                            if snapshot.items.is_empty() && session_list.ids.is_empty() {
+                                                let initialized = workspaces.initialize_default(None).await;
+                                                if let workspace_api::RemoteResult::Err(error) = initialized {
+                                                    Err(format!("{}: {}", error.code, error.message))?
+                                                }
+                                                snapshot = workspaces.snapshot();
+                                            }
+                                            let target = recent_workspace_id(&snapshot.items, &session_list);
+                                            if let Some(target) = target {
+                                                let hint = connect_workspace_session(
+                                                    sessions.clone(),
+                                                    workspaces.clone(),
+                                                    target,
+                                                    None,
+                                                )
+                                                .await?;
+                                                (hint.session_id.clone(), Some(hint))
+                                            } else {
+                                                let cwd = std::env::current_dir()
+                                                    .ok()
+                                                    .map(|path| path.display().to_string());
+                                                let id = sessions
+                                                    .create(api::SessionCreateRequest {
+                                                        workspace_id: None,
+                                                        cwd,
+                                                        session_id: None,
+                                                        agent_preset: None,
+                                                    })
+                                                    .await
+                                                    .map_err(|error| error.to_string())?;
+                                                (id, None)
+                                            }
                                         };
                                         Ok::<_, String>((
                                             sessions,
@@ -20132,6 +20345,83 @@ mod tests {
             phase: workspace_api::WorkspaceListPhase::Ready,
             error: None,
         }
+    }
+
+    fn saved_selection(id: &str) -> MainSelection {
+        MainSelection {
+            session_id: Some(api::SessionId::new(id)),
+            subagent_address: None,
+        }
+    }
+
+    #[test]
+    fn startup_saved_nonblank_session_selects_before_workspace_blank_creation() {
+        let mut summary = session_summary("prior", Some("/workspace-a"));
+        summary.blank = false;
+        let sessions = session_list(vec![summary]);
+        let workspaces =
+            workspace_snapshot(vec![workspace("workspace-a", "/workspace-a", &["prior"])]);
+
+        assert_eq!(
+            startup_saved_selection(&saved_selection("prior"), &workspaces, &sessions),
+            Some(StartupSavedSelection::Session(api::SessionId::new("prior")))
+        );
+    }
+
+    #[test]
+    fn startup_saved_workspace_blank_restores_through_named_blank_claim() {
+        let mut summary = session_summary("blank", Some("/workspace-a"));
+        summary.blank = true;
+        let sessions = session_list(vec![summary]);
+        let workspaces =
+            workspace_snapshot(vec![workspace("workspace-a", "/workspace-a", &["blank"])]);
+
+        assert_eq!(
+            startup_saved_selection(&saved_selection("blank"), &workspaces, &sessions),
+            Some(StartupSavedSelection::WorkspaceBlank {
+                workspace_id: "workspace-a".to_owned(),
+                session_id: api::SessionId::new("blank"),
+            })
+        );
+    }
+
+    #[test]
+    fn startup_saved_ungrouped_blank_selects_directly() {
+        let mut summary = session_summary("ungrouped-blank", Some("/elsewhere"));
+        summary.blank = true;
+        let sessions = session_list(vec![summary]);
+        let workspaces = workspace_snapshot(vec![workspace("workspace-a", "/workspace-a", &[])]);
+
+        assert_eq!(
+            startup_saved_selection(&saved_selection("ungrouped-blank"), &workspaces, &sessions),
+            Some(StartupSavedSelection::Session(api::SessionId::new(
+                "ungrouped-blank"
+            )))
+        );
+    }
+
+    #[test]
+    fn startup_saved_workspace_blank_falls_back_when_archived_or_moved() {
+        let mut summary = session_summary("blank", Some("/elsewhere"));
+        summary.blank = true;
+        let sessions = session_list(vec![summary]);
+        let mut workspaces =
+            workspace_snapshot(vec![workspace("workspace-a", "/workspace-a", &["blank"])]);
+        assert_eq!(
+            startup_saved_selection(&saved_selection("blank"), &workspaces, &sessions),
+            None,
+            "a cwd mismatch is no longer the Workspace blank"
+        );
+
+        let mut summary = session_summary("blank", Some("/workspace-a"));
+        summary.blank = true;
+        let sessions = session_list(vec![summary]);
+        workspaces.archived_session_ids.push("blank".to_owned());
+        assert_eq!(
+            startup_saved_selection(&saved_selection("blank"), &workspaces, &sessions),
+            None,
+            "an archived row is not openable as the Workspace blank"
+        );
     }
 
     #[test]

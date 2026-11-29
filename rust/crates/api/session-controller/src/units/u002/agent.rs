@@ -303,7 +303,10 @@ impl ApiSessionAgentController {
                     Ok(agent)
                 }
             }
-            Err(error) => Err(self.map_resume_error(session_id, error)),
+            Err(error) => match self.raced_agent_result(session_id) {
+                Some(result) => result,
+                None => Err(self.map_resume_error(session_id, error)),
+            },
         }
     }
 
@@ -319,8 +322,14 @@ impl ApiSessionAgentController {
         let lock = self.claim_lock(&session_id).await;
         let _guard = lock.lock().await;
         match self.resume(&session_id, Some(observation)).await {
-            Ok(agent) => Ok(agent),
-            Err(error) => Err(self.map_resume_error(&session_id, error)),
+            Ok(agent) => match self.raced_agent_result(&session_id) {
+                Some(result) => result,
+                None => Ok(agent),
+            },
+            Err(error) => match self.raced_agent_result(&session_id) {
+                Some(result) => result,
+                None => Err(self.map_resume_error(&session_id, error)),
+            },
         }
     }
 
@@ -448,6 +457,26 @@ impl ApiSessionAgentController {
         } else {
             Some(Ok(agent))
         }
+    }
+
+    /// Re-read ownership after an activation failure. The oracle treats a
+    /// concurrently published live Agent as the winner of the resume race;
+    /// only a writer with no published Agent remains `session/writer-held`.
+    fn raced_agent_result(
+        &self,
+        session_id: &str,
+    ) -> Option<Result<Arc<dyn AgentFacade>, RemoteError>> {
+        if let Some(result) = self.live_agent_result(session_id) {
+            return Some(result);
+        }
+        if self
+            .host
+            .attached_header(session_id)
+            .is_some_and(|header| has_api_session_subagent_owner(&header))
+        {
+            return Some(Err(api_session_subagent_ownership_error(session_id)));
+        }
+        None
     }
 
     async fn resume(
