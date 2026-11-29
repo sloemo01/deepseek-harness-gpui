@@ -9,6 +9,7 @@ use std::sync::Arc;
 use dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime;
 use dsh_api_gateway::units::u001::host_events::RemoteEventBroker;
 use dsh_app_web::webhost::admission::AdmissionController;
+use dsh_app_web::webhost::remote_events::activate_forwarded_remote_events;
 use dsh_app_web::webhost::{
     WebHostConfig, WebHostState, init_tracing, load_web_assets, serve_until,
     validate_index_asset_links, validate_shell_html,
@@ -310,7 +311,7 @@ async fn run(options: LauncherOptions) -> Result<(), String> {
         .ok_or_else(|| "authentication runtime did not produce a launch token".to_owned())?;
     let tls_enabled = config.tls.is_some();
     let admission = AdmissionController::from_runtime(&config, authentication);
-    let (dispatcher, _backend) = dsh_app_web::backend::compose_dispatcher_for_host(
+    let (dispatcher, backend) = dsh_app_web::backend::compose_dispatcher_for_host(
         &config.bind.ip().to_string(),
         config
             .trusted_hosts
@@ -318,33 +319,37 @@ async fn run(options: LauncherOptions) -> Result<(), String> {
             .any(|entry| dsh_client_connection::units::u139a::trust::is_remote_authority(entry)),
     )
     .await?;
-    let gateway = Arc::new(TypertGatewayRuntime::new(
-        dispatcher,
-        RemoteEventBroker::new(None),
-    ));
-    let state = WebHostState::with_admission(config, Some(gateway), Some(admission))
+    let events = RemoteEventBroker::new(None);
+    backend.install_settings_event_broker(events.clone());
+    let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
+    let state = WebHostState::with_admission(config, Some(gateway.clone()), Some(admission))
         .map_err(|error| error.to_string())?;
+    let forwarded_events = activate_forwarded_remote_events(gateway).await?;
 
     let server_state = state.clone();
     let server = tokio::spawn(serve_until(server_state, async move {
         wait_for_shutdown().await;
     }));
-    let address = state
-        .lifecycle()
-        .ready()
-        .await
-        .map_err(|_| "web host stopped before publishing readiness".to_owned())?;
+    let address = match state.lifecycle().ready().await {
+        Ok(address) => address,
+        Err(_) => {
+            forwarded_events.shutdown().await;
+            return Err("web host stopped before publishing readiness".to_owned());
+        }
+    };
     let advertised = options.public_url.unwrap_or_else(|| {
         let protocol = if tls_enabled { "https:" } else { "http:" };
         format!("{protocol}//{address}/")
     });
     println!("dsh web: {advertised}?{query}");
     println!("dsh web: press Ctrl+C to stop");
-    match server.await {
+    let result = match server.await {
         Ok(Ok(())) => Ok(()),
         Ok(Err(error)) => Err(format!("web host failed: {error}")),
         Err(error) => Err(format!("web host task failed to join: {error}")),
-    }
+    };
+    forwarded_events.shutdown().await;
+    result
 }
 
 #[tokio::main]
