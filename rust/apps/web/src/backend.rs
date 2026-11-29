@@ -6591,8 +6591,8 @@ mod tests {
     #[tokio::test]
     async fn concurrent_session_renames_are_last_write_wins_with_committed_seqs() {
         let (backend, session_id, root) = backend_with_session().await;
-        let mut broadcasts = backend.session_events.subscribe();
-        while broadcasts.try_recv().is_ok() {}
+        let mut broadcasts = backend.session_events.subscribe(&session_id);
+        while broadcasts.receiver_mut().try_recv().is_ok() {}
         let (_header, before) = backend
             .read_session(&session_id)
             .await
@@ -6648,8 +6648,10 @@ mod tests {
         // authoritative committed seqs, never the caller's provisional values.
         let mut broadcast_seqs = Vec::new();
         for _ in 0..2 {
-            let (id, item) = broadcasts.recv().await.expect("title broadcast");
-            assert_eq!(id, session_id);
+            let item = broadcasts.receiver_mut().recv().await.expect("title broadcast");
+            let SessionFanoutItem::Event(item) = item else {
+                panic!("expected title event broadcast");
+            };
             assert_eq!(item.event_type, "session/title");
             broadcast_seqs.push(item.seq);
         }
