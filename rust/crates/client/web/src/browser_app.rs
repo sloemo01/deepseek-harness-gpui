@@ -8648,15 +8648,169 @@ fn ModelsSettingsCatalog(models: Vec<ModelCatalogModel>) -> impl IntoView {
 }
 
 #[component]
+fn PiAiModelEditorRow(
+    state: ShellState,
+    row: (u32, RwSignal<Value>),
+    models: RwSignal<Vec<(u32, RwSignal<Value>)>>,
+    dragged: RwSignal<Option<u32>>,
+    busy: RwSignal<bool>,
+    committed: RwSignal<bool>,
+) -> impl IntoView {
+    let (key, draft) = row;
+    let expanded = RwSignal::new(draft.with_untracked(|value| value["id"].as_str() == Some("")));
+    let copy = move |key: &str| settings_copy(&state.locale.get(), "settings.models", key);
+    let text = move |field: &str| draft.with(|value| value[field].as_str().unwrap_or_default().to_owned());
+    let disabled = move || busy.get() || committed.get();
+    view! {
+        <div class="st-editModel" draggable=move || (!expanded.get() && !disabled()).to_string()
+            on:dragstart=move |event| {
+                if let Some(data) = event.data_transfer() {
+                    let _ = data.set_data("text/plain", &key.to_string());
+                }
+                dragged.set(Some(key));
+            }
+            on:dragend=move |_| dragged.set(None)
+            on:dragover=move |event| { if dragged.get_untracked().is_some() { event.prevent_default(); } }
+            on:drop=move |event| {
+                event.prevent_default();
+                if let Some(source) = dragged.get_untracked().filter(|source| *source != key) {
+                    models.update(|rows| {
+                        let Some(from) = rows.iter().position(|row| row.0 == source) else { return };
+                        let Some(to) = rows.iter().position(|row| row.0 == key) else { return };
+                        let moved = rows.remove(from);
+                        rows.insert(to, moved);
+                    });
+                }
+                dragged.set(None);
+            }>
+            <div class="st-editModelHeader">
+                <button type="button" class="st-editModelSummary"
+                    aria-expanded=move || expanded.get().to_string()
+                    on:click=move |_| expanded.update(|open| *open = !*open)>
+                    <span>{move || { let id = text("id"); if id.is_empty() { copy("modelId") } else { id } }}</span>
+                    <span>{move || text("name")}</span>
+                    <span aria-hidden="true">{move || if expanded.get() { chevron_down_icon(14).into_any() } else { chevron_right_icon(14).into_any() }}</span>
+                </button>
+                <button type="button" class="st-outlineButton" disabled=disabled
+                    aria-label=move || copy("removeModel")
+                    on:click=move |_| models.update(|values| values.retain(|row| row.0 != key))>
+                    {trash_icon(14)}
+                </button>
+            </div>
+            <div class="st-editModelBody" hidden=move || !expanded.get()>
+                <div class="st-modelFieldPair">
+                    {[("id", "modelId"), ("name", "modelName")].into_iter().map(|(field, label)| view! {
+                        <label class="st-modelField">
+                            <span class="st-modelFieldLabel">{move || copy(label)}</span>
+                            <input class="st-modelInput" disabled=disabled prop:value=move || text(field)
+                                on:input=move |event| draft.update(|value| value[field] = json!(event_target_value(&event)))/>
+                        </label>
+                    }).collect_view()}
+                </div>
+                <div class="st-modelFieldPair">
+                    {[("contextWindow", "contextWindowPlaceholder"), ("maxTokens", "maxTokensPlaceholder")].into_iter().map(|(field, placeholder)| view! {
+                        <label class="st-modelField">
+                            <span class="st-modelFieldLabel">{move || copy(field)}</span>
+                            <input class="st-modelInput" inputmode="numeric" placeholder=move || copy(placeholder)
+                                disabled=disabled
+                                prop:value=move || draft.with(|value| match &value[field] {
+                                    Value::Number(number) => number.to_string(),
+                                    Value::String(value) => value.clone(),
+                                    _ => String::new(),
+                                })
+                                on:input=move |event| draft.update(|value| value[field] = json!(event_target_value(&event)))/>
+                        </label>
+                    }).collect_view()}
+                </div>
+                <div class="st-modelField">
+                    <span class="st-modelFieldLabel">{move || copy("modelInputTypes")}</span>
+                    <div class="st-modelInputTypes">
+                        {[("text", "modelInputText"), ("image", "modelInputImage")].into_iter().map(|(input, label)| view! {
+                            <label>
+                                <input type="checkbox" disabled=disabled
+                                    prop:checked=move || draft.with(|value| value["input"].as_array()
+                                        .map_or(input == "text", |values| values.iter().any(|value| value.as_str() == Some(input))))
+                                    on:change=move |event| draft.update(|value| {
+                                        let mut kinds = value["input"].as_array().cloned().unwrap_or_else(|| vec![json!("text")]);
+                                        if event_target_checked(&event) { kinds.push(json!(input)); }
+                                        else { kinds.retain(|kind| kind.as_str() != Some(input)); }
+                                        value["input"] = json!(kinds);
+                                    })/>
+                                {move || copy(label)}
+                            </label>
+                        }).collect_view()}
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+fn pi_ai_model_drafts(rows: &[(u32, RwSignal<Value>)]) -> Option<Vec<Value>> {
+    let mut seen = std::collections::HashSet::new();
+    rows.iter().map(|(_, draft)| {
+        let mut model = draft.get_untracked();
+        let fields = model.as_object_mut()?;
+        let id = fields.get("id")?.as_str()?.trim().to_owned();
+        if id.is_empty() || !seen.insert(id.clone()) || fields.get("input").and_then(Value::as_array).is_some_and(Vec::is_empty) {
+            return None;
+        }
+        fields.insert("id".into(), json!(id));
+        let name = fields.get("name").and_then(Value::as_str).unwrap_or_default().trim().to_owned();
+        if name.is_empty() {
+            fields.remove("name");
+        } else {
+            fields.insert("name".into(), json!(name));
+        }
+        for field in ["contextWindow", "maxTokens"] {
+            if let Some(Value::String(raw)) = fields.get(field) {
+                if raw.trim().is_empty() {
+                    fields.remove(field);
+                } else {
+                    let number = raw.trim().parse::<u64>().ok().filter(|value| *value > 0)?;
+                    fields.insert(field.into(), json!(number));
+                }
+            }
+        }
+        Some(model)
+    }).collect()
+}
+
+fn valid_pi_ai_route(route: &str) -> bool {
+    route.as_bytes().first().is_some_and(u8::is_ascii_lowercase)
+        && route.split('-').all(|part| !part.is_empty()
+            && part.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit()))
+}
+
+fn pi_ai_credential_ref(provider: &str) -> String {
+    let mut result = String::new();
+    let mut separated = false;
+    for character in provider.to_uppercase().chars() {
+        if character.is_ascii_alphanumeric() {
+            result.push(character);
+            separated = false;
+        } else if !separated {
+            result.push('_');
+            separated = true;
+        }
+    }
+    result.push_str("_API_KEY");
+    result
+}
+
+#[component]
 fn PiAiProviderEditor(
     state: ShellState,
     provider: Option<String>,
     profile: Value,
     revision: u64,
     taken: Vec<String>,
+    #[prop(default = false)] catalog: bool,
+    #[prop(default = RwSignal::new(false))] busy: RwSignal<bool>,
     finished: Callback<()>,
 ) -> impl IntoView {
     let creating = provider.is_none();
+    let new_profile = creating || catalog;
     let id = RwSignal::new(provider.unwrap_or_default());
     let display = RwSignal::new(profile["displayName"].as_str().unwrap_or("").to_owned());
     let base_url = RwSignal::new(profile["baseURL"].as_str().unwrap_or("").to_owned());
@@ -8671,22 +8825,46 @@ fn PiAiProviderEditor(
     } else {
         ""
     }).to_owned());
-    let models = RwSignal::new(if creating {
-        vec![json!({"id":"","name":"","input":["text"]})]
-    } else {
-        profile["models"].as_array().cloned().unwrap_or_default()
-    });
-    let model_count = models.with_untracked(Vec::len);
-    let busy = RwSignal::new(false);
+    let models = RwSignal::new(profile["models"].as_array().into_iter().flatten().enumerate()
+        .map(|(index, row)| (index as u32, RwSignal::new(row.clone())))
+        .collect::<Vec<_>>());
+    let next_row = RwSignal::new(models.with_untracked(Vec::len) as u32);
+    let dragged = RwSignal::new(None);
+    let retry_policy = RwSignal::new(profile["retryPolicy"].clone());
+    let key_draft = RwSignal::new(String::new());
+    let committed = RwSignal::new(false);
     let error = RwSignal::new(None::<String>);
     let copy = move |key: &str| settings_copy(&state.locale.get(), "settings.models", key);
-    let route_taken = move || creating && taken.contains(&id.get().trim().to_owned());
-    let invalid = move || creating && (id.get().trim().is_empty()
+    let route_taken = move || creating && !committed.get() && taken.contains(&id.get().trim().to_owned());
+    let route_invalid = move || creating && !valid_pi_ai_route(&id.get());
+    let invalid = move || creating && (route_invalid()
         || base_url.get().trim().is_empty()
-        || models.with(|models| models[0]["id"].as_str().unwrap_or("").trim().is_empty()));
-    let api_options = profile["api"].as_str()
+        || models.with(Vec::is_empty)
+        || (api.get() == "google-generative-ai" && key_draft.with(|value| value.trim().is_empty())));
+    let api_options = StoredValue::new(profile["api"].as_str()
         .filter(|api| !protocols.iter().any(|(standard, _)| standard == api))
-        .map(str::to_owned);
+        .map(str::to_owned));
+    let protocol_control = move || {
+        let api_options = api_options.get_value();
+        view! {
+            <label class="st-modelField"><span class="st-modelFieldLabel">{move || copy("customApi")}</span>
+                <select class="st-modelInput" aria-label=move || copy("customApi") disabled=move || busy.get() || committed.get() prop:value=move || api.get() on:change=move |event| api.set(event_target_value(&event))>
+                    <option value="" disabled=creating>{move || copy("customApiUnset")}</option>
+                    {protocols.into_iter().map(|(value, key)| view! { <option value=value>{move || copy(key)}</option> }).collect_view()}
+                    {api_options.map(|value| {
+                        let label = value.clone();
+                        view! { <option value=value>{label}</option> }
+                    })}
+                </select>
+            </label>
+        }
+    };
+    let create_protocol_control = protocol_control;
+    let base_url_placeholder = move || copy(match api.get().as_str() {
+        "anthropic-messages" => "customAnthropicBaseUrlPlaceholder",
+        "google-generative-ai" => "customGeminiBaseUrlPlaceholder",
+        _ => "customBaseUrlPlaceholder",
+    });
     let submit = {
         let route_taken = route_taken.clone();
         move |event: web_sys::SubmitEvent| {
@@ -8696,42 +8874,44 @@ fn PiAiProviderEditor(
             }
             let route = id.get_untracked().trim().to_owned();
             let prefix = vec!["providers".into(), route];
-            let mut next_models = models.get_untracked();
+            let Some(next_models) = models.with_untracked(|rows| pi_ai_model_drafts(rows)) else {
+                error.set(Some(copy("modelIdRequired")));
+                return;
+            };
             let display_name = display.get_untracked().trim().to_owned();
             let url = base_url.get_untracked().trim().to_owned();
             let protocol = api.get_untracked();
-            let ops = if creating {
-                let model = &mut next_models[0];
-                let model_id = model["id"].as_str().unwrap_or("").trim().to_owned();
-                let name = model["name"].as_str().unwrap_or("").trim();
-                model["name"] = json!(if name.is_empty() { model_id.as_str() } else { name });
-                model["id"] = json!(model_id);
-                let mut value = json!({"api":protocol,"baseURL":url,"models":next_models});
-                if !display_name.is_empty() {
-                    value["displayName"] = json!(display_name);
-                }
+            let key = key_draft.get_untracked().trim().to_owned();
+            let reference = profile["apiKeyEnv"].as_str().map(str::to_owned)
+                .unwrap_or_else(|| pi_ai_credential_ref(&id.get_untracked()));
+            let policy = retry_policy.get_untracked();
+            let fields = [
+                ("displayName", (!display_name.is_empty()).then(|| json!(display_name))),
+                ("baseURL", (!url.is_empty()).then(|| json!(url))),
+                ("api", (!protocol.is_empty()).then(|| json!(protocol))),
+                ("models", (!next_models.is_empty() || profile["models"].is_array()).then(|| json!(next_models))),
+                ("retryPolicy", (!policy.is_null()).then_some(policy)),
+                ("apiKeyEnv", (!key.is_empty() || profile["apiKeyEnv"].is_string()).then(|| json!(reference))),
+            ].into_iter();
+            let ops = if committed.get_untracked() {
+                Vec::new()
+            } else if new_profile {
+                let value = Value::Object(fields.filter_map(|(field, value)| value.map(|value| (field.into(), value))).collect());
                 vec![SettingsPathOp::Set { path: prefix, value }]
             } else {
-                let mut ops = Vec::new();
-                for (field, candidate) in [("displayName", display_name), ("baseURL", url), ("api", protocol)] {
-                    if candidate != profile[field].as_str().unwrap_or("") {
-                        let mut path = prefix.clone();
-                        path.push(field.into());
-                        ops.push(if candidate.is_empty() {
-                            SettingsPathOp::Unset { path }
-                        } else {
-                            SettingsPathOp::Set { path, value: json!(candidate) }
-                        });
+                fields.filter_map(|(field, candidate)| {
+                    if profile.get(field) == candidate.as_ref() {
+                        return None;
                     }
-                }
-                if !next_models.is_empty() && profile["models"] != json!(next_models) {
-                    let mut path = prefix;
-                    path.push("models".into());
-                    ops.push(SettingsPathOp::Set { path, value: json!(next_models) });
-                }
-                ops
+                    let mut path = prefix.clone();
+                    path.push(field.into());
+                    Some(match candidate {
+                        Some(value) => SettingsPathOp::Set { path, value },
+                        None => SettingsPathOp::Unset { path },
+                    })
+                }).collect()
             };
-            if ops.is_empty() {
+            if ops.is_empty() && key.is_empty() {
                 finished.run(());
                 return;
             }
@@ -8739,9 +8919,16 @@ fn PiAiProviderEditor(
             error.set(None);
             let controller = state.settings_controller.get_value();
             wasm_bindgen_futures::spawn_local(async move {
-                let result = controller.mutate_settings_ops(
-                    "model-provider", "llm-pi-ai", ops, Some(revision),
-                ).await;
+                let result = async {
+                    if !ops.is_empty() {
+                        controller.mutate_settings_ops("model-provider", "llm-pi-ai", ops, Some(revision)).await?;
+                        let _ = committed.try_set(true);
+                    }
+                    if !key.is_empty() {
+                        controller.save_credential(&reference, &key, &[reference.clone()]).await?;
+                    }
+                    Ok::<_, crate::webclient::settings::SettingsPanelError>(())
+                }.await;
                 if result.is_ok() {
                     let _ = controller.load_model_catalog().await;
                 }
@@ -8757,28 +8944,112 @@ fn PiAiProviderEditor(
         }
     };
     view! {
-        <form class="st-modelCard" on:submit=submit>
-            <header class="st-modelCardHeader"><h3>{move || if creating { copy("addCustom") } else { copy("editProvider").replace("{provider}", &id.get()) }}</h3></header>
-            <label class="st-modelField"><span class="st-modelFieldLabel">{move || copy("customRoute")}</span><input class="st-modelInput" required readonly=!creating disabled=move || busy.get() prop:value=move || id.get() on:input=move |event| id.set(event_target_value(&event))/></label>
-            <label class="st-modelField"><span class="st-modelFieldLabel">{move || copy("customDisplayName")}</span><input class="st-modelInput" disabled=move || busy.get() prop:value=move || display.get() on:input=move |event| display.set(event_target_value(&event))/></label>
-            <label class="st-modelField"><span class="st-modelFieldLabel">{move || copy("customApi")}</span>
-                <select class="st-modelInput" disabled=move || busy.get() prop:value=move || api.get() on:change=move |event| api.set(event_target_value(&event))>
-                    <option value="" disabled=creating>{move || copy("customApiUnset")}</option>
-                    {protocols.into_iter().map(|(value, key)| view! { <option value=value>{move || copy(key)}</option> }).collect_view()}
-                    {api_options.map(|value| {
-                        let label = value.clone();
-                        view! { <option value=value>{label}</option> }
-                    })}
-                </select>
-            </label>
-            <label class="st-modelField"><span class="st-modelFieldLabel">{move || copy("baseUrl")}</span><input class="st-modelInput" type="url" required=creating disabled=move || busy.get() prop:value=move || base_url.get() on:input=move |event| base_url.set(event_target_value(&event))/></label>
-            {(0..model_count).map(|index| view! {
-                <div class="st-modelCustomized">
-                    <label class="st-modelField"><span class="st-modelFieldLabel">{move || copy("modelId")}</span><input class="st-modelInput" required readonly=!creating disabled=move || busy.get() prop:value=move || models.with(|rows| rows[index]["id"].as_str().unwrap_or("").to_owned()) on:input=move |event| models.update(|rows| rows[index]["id"] = json!(event_target_value(&event)))/></label>
-                    <label class="st-modelField"><span class="st-modelFieldLabel">{move || copy("modelName")}</span><input class="st-modelInput" disabled=move || busy.get() prop:value=move || models.with(|rows| rows[index]["name"].as_str().unwrap_or("").to_owned()) on:input=move |event| models.update(|rows| rows[index]["name"] = json!(event_target_value(&event)))/></label>
+        <form class="st-modelEditor" on:submit=submit>
+            <Show when=move || creating>
+                <div class="st-modelFieldPair">
+                    <label class="st-modelField"><span class="st-modelFieldLabel">{move || copy("customRoute")}</span><input class="st-modelInput" required aria-label=move || copy("customRoute") disabled=move || busy.get() || committed.get() prop:value=move || id.get() on:input=move |event| id.set(event_target_value(&event))/><span class="st-modelHelp">{move || copy("customRouteHint")}</span></label>
+                    <label class="st-modelField"><span class="st-modelFieldLabel">{move || copy("customDisplayName")}</span><input class="st-modelInput" disabled=move || busy.get() || committed.get() placeholder=move || if id.with(String::is_empty) { copy("customDisplayName") } else { id.get() } prop:value=move || display.get() on:input=move |event| display.set(event_target_value(&event))/></label>
                 </div>
-            }).collect_view()}
+                <div class="st-modelFieldPair">
+                    {create_protocol_control()}
+                    <label class="st-modelField"><span class="st-modelFieldLabel">{move || copy("baseUrl")}</span><input class="st-modelInput" type="url" required disabled=move || busy.get() || committed.get() placeholder=base_url_placeholder prop:value=move || base_url.get() on:input=move |event| base_url.set(event_target_value(&event))/></label>
+                </div>
+            </Show>
+            <label class="st-modelField">
+                <span class="st-modelFieldLabel">{move || copy("keyInput")}</span>
+                <input class="st-modelInput" type="password" autocomplete="off" spellcheck="false" disabled=move || busy.get()
+                    placeholder=move || copy("keyPlaceholder") prop:value=move || key_draft.get()
+                    on:input=move |event| key_draft.set(event_target_value(&event))/>
+            </label>
+            <details class="st-modelCustomized" open>
+                <summary>{move || copy("models")}</summary>
+                <div class="st-editModelList">
+                    <For each=move || models.get() key=|(key, _)| *key
+                        children=move |row| view! { <PiAiModelEditorRow state row models dragged busy committed/> }/>
+                    <button type="button" class="st-outlineButton st-editModelAdd" disabled=move || busy.get() || committed.get()
+                        on:click=move |_| {
+                            let key = next_row.get_untracked();
+                            next_row.set(key + 1);
+                            models.update(|rows| rows.push((key, RwSignal::new(json!({"id":""})))));
+                        }>
+                        {plus_icon(14)}{move || copy("addModel")}
+                    </button>
+                </div>
+            </details>
+            <details class="st-modelCustomized">
+                <summary>{move || copy("customized")}</summary>
+                <div class="st-modelAdvancedFields">
+                    <Show when=move || !creating>
+                        <Show when=move || !catalog>
+                            <label class="st-modelField"><span class="st-modelFieldLabel">{move || copy("customDisplayName")}</span><input class="st-modelInput" disabled=move || busy.get() || committed.get() prop:value=move || display.get() on:input=move |event| display.set(event_target_value(&event))/></label>
+                            {protocol_control()}
+                        </Show>
+                        <label class="st-modelField"><span class="st-modelFieldLabel">{move || copy("baseUrl")}</span><input class="st-modelInput" type="url" disabled=move || busy.get() || committed.get() prop:value=move || base_url.get() on:input=move |event| base_url.set(event_target_value(&event))/></label>
+                    </Show>
+                    <Show when=move || retry_policy.with(Value::is_object)>
+                        <details class="st-modelCustomized">
+                            <summary>{move || copy("retryBackoff")}</summary>
+                            <div class="st-modelFieldPair">
+                                {[("initialDelayMs", "retryInitialDelay", "2147483647"), ("maxDelayMs", "retryMaxDelay", "2147483647"), ("jitterRatio", "retryJitter", "1")].into_iter().map(|(field, label, max)| view! {
+                                    <label class="st-modelField">
+                                        <span class="st-modelFieldLabel">{move || copy(label)}</span>
+                                        <input class="st-modelInput" type="number" min="0" max=max step="any" disabled=move || busy.get() || committed.get()
+                                            prop:value=move || retry_policy.with(|policy| policy["backoff"][field].as_f64().map(|value| value.to_string()).unwrap_or_default())
+                                            on:input=move |event| retry_policy.update(|policy| {
+                                                if let Ok(value) = event_target_value(&event).parse::<f64>() {
+                                                    if !policy["backoff"].is_object() { policy["backoff"] = json!({}); }
+                                                    policy["backoff"][field] = json!(value);
+                                                } else if let Some(backoff) = policy["backoff"].as_object_mut() {
+                                                    backoff.remove(field);
+                                                }
+                                            })/>
+                                    </label>
+                                }).collect_view()}
+                            </div>
+                        </details>
+                    </Show>
+                    <label class="st-modelField">
+                        <span class="st-modelFieldLabel">{move || copy("retryPolicy")}</span>
+                        <select class="st-modelInput" aria-label=move || copy("retryPolicy") disabled=move || busy.get() || committed.get()
+                            prop:value=move || retry_policy.with(|policy| policy["mode"].as_str().unwrap_or_default().to_owned())
+                            on:change=move |event| match event_target_value(&event).as_str() {
+                                "" => retry_policy.set(Value::Null),
+                                mode => retry_policy.update(|policy| {
+                                    if !policy.is_object() { *policy = json!({}); }
+                                    policy["mode"] = json!(mode);
+                                    if mode == "always" {
+                                        if let Some(fields) = policy.as_object_mut() {
+                                            fields.remove("maxRetries");
+                                            fields.remove("retryableCodes");
+                                        }
+                                    }
+                                }),
+                            }>
+                            <option value="">{move || copy("retryModeDefault").replace("{mode}", &copy("retryModeNormal"))}</option>
+                            <option value="normal">{move || copy("retryModeNormal")}</option>
+                            <option value="always">{move || copy("retryModeAlways")}</option>
+                        </select>
+                    </label>
+                    <Show when=move || retry_policy.with(|policy| policy["mode"] == "normal")>
+                        <label class="st-modelField">
+                            <span class="st-modelFieldLabel">{move || copy("retryMaxRetries")}</span>
+                            <input class="st-modelInput" type="number" min="0" disabled=move || busy.get() || committed.get()
+                                prop:value=move || retry_policy.with(|policy| policy["maxRetries"].as_u64().map(|count| count.to_string()).unwrap_or_default())
+                                on:input=move |event| retry_policy.update(|policy| {
+                                    if let Some(fields) = policy.as_object_mut() {
+                                        if let Ok(count) = event_target_value(&event).parse::<u64>() {
+                                            fields.insert("maxRetries".into(), json!(count));
+                                        } else {
+                                            fields.remove("maxRetries");
+                                        }
+                                    }
+                                })/>
+                        </label>
+                    </Show>
+                </div>
+            </details>
             <Show when=route_taken.clone()><p class="st-modelError" role="alert">{move || copy("customRouteTaken")}</p></Show>
+            <Show when=move || route_invalid() && !id.with(String::is_empty)><p class="st-modelError" role="alert">{move || copy("customRouteInvalid")}</p></Show>
             {move || error.get().map(|message| view! { <p class="st-modelError" role="alert">{message}</p> })}
             <footer class="st-modelActions">
                 <button type="button" class="st-outlineButton" disabled=move || busy.get() on:click=move |_| finished.run(())>{move || copy("cancel")}</button>
@@ -8790,6 +9061,61 @@ fn PiAiProviderEditor(
                 }}</button>
             </footer>
         </form>
+    }
+}
+
+#[component]
+fn PiAiAddProviderCard(
+    state: ShellState,
+    revision: u64,
+    taken: Vec<String>,
+    catalog_offered: bool,
+    catalog: Vec<(String, String)>,
+    finished: Callback<()>,
+) -> impl IntoView {
+    let use_custom = RwSignal::new(catalog.is_empty());
+    let custom_visited = RwSignal::new(catalog.is_empty());
+    let selected = RwSignal::new(catalog.first().map(|choice| choice.0.clone()));
+    let catalog_busy = RwSignal::new(false);
+    let custom_busy = RwSignal::new(false);
+    let copy = move |key: &str| settings_copy(&state.locale.get(), "settings.models", key);
+    let taken = StoredValue::new(taken);
+    view! {
+        <section class="st-modelCard st-addModelCard">
+            <Show when=move || catalog_offered fallback=move || view! {
+                <header class="st-modelCardHeader"><h3>{move || copy("addCustom")}</h3></header>
+            }>
+                <div class="st-modelTypes" role="group" aria-label=move || copy("addMode")>
+                    <button type="button" aria-pressed=move || (!use_custom.get()).to_string()
+                        disabled=move || selected.with(Option::is_none) || catalog_busy.get() || custom_busy.get()
+                        on:click=move |_| use_custom.set(false)>{move || copy("addCatalog")}</button>
+                    <button type="button" aria-pressed=move || use_custom.get().to_string()
+                        disabled=move || catalog_busy.get() || custom_busy.get()
+                        on:click=move |_| { custom_visited.set(true); use_custom.set(true); }>{move || copy("addCustom")}</button>
+                </div>
+            </Show>
+            <p class="st-modelHelp">{move || copy(if use_custom.get() { "addCustomHint" } else { "addCatalogHint" })}</p>
+            <div class="st-modelEditor" hidden=move || use_custom.get()>
+                <label class="st-modelField">
+                    <span class="st-modelFieldLabel">{move || copy("provider")}</span>
+                    <select class="st-modelInput" aria-label=move || copy("provider") disabled=move || catalog_busy.get()
+                        prop:value=move || selected.get().unwrap_or_default()
+                        on:change=move |event| selected.set(Some(event_target_value(&event)))>
+                        {catalog.into_iter().map(|(value, name)| view! { <option value=value>{name}</option> }).collect_view()}
+                    </select>
+                </label>
+                {move || selected.get().map(|provider| view! {
+                    <PiAiProviderEditor state provider=Some(provider) profile=Value::Null revision
+                        taken=Vec::new() catalog=true busy=catalog_busy finished/>
+                })}
+            </div>
+            <div hidden=move || !use_custom.get()>
+                <Show when=move || custom_visited.get()>
+                    <PiAiProviderEditor state provider=None profile=Value::Null revision taken=taken.get_value()
+                        busy=custom_busy finished/>
+                </Show>
+            </div>
+        </section>
     }
 }
 
@@ -8923,9 +9249,27 @@ fn ModelsSettingsSection(state: ShellState) -> impl IntoView {
                 }
             }).collect_view())}
             {move || provider_editor.get().map(|(provider, profile, revision)| {
-                let taken = directory.get_untracked().flatten().and_then(|value| value.as_array().map(|rows| rows.iter()
-                    .filter_map(|row| row["provider"].as_str().map(str::to_owned)).collect())).unwrap_or_default();
-                view! { <PiAiProviderEditor state provider profile revision taken finished=Callback::new(move |_| provider_editor.set(None))/> }
+                let finished = Callback::new(move |_| provider_editor.set(None));
+                if provider.is_some() {
+                    return view! {
+                        <section class="st-modelCard st-addModelCard">
+                            <header class="st-modelCardHeader"><h3>{copy("editProvider").replace("{provider}", provider.as_deref().unwrap_or_default())}</h3></header>
+                            <PiAiProviderEditor state provider profile revision taken=Vec::new() finished/>
+                        </section>
+                    }.into_any();
+                }
+                let rows = directory.get_untracked().flatten().and_then(|value| value.as_array().cloned()).unwrap_or_default();
+                let taken = rows.iter().filter_map(|row| row["provider"].as_str().map(str::to_owned)).collect();
+                let configured = pi_ai.get_untracked().map(|(_, _, profiles)| profiles).unwrap_or_default();
+                let catalog_offered = rows.iter().any(|row| row["settingsNs"] == "llm-pi-ai");
+                let choices = rows.iter().filter_map(|row| {
+                    let id = row["provider"].as_str()?;
+                    if row["settingsNs"] != "llm-pi-ai" || configured.contains_key(id) || row["declared"] == true {
+                        return None;
+                    }
+                    Some((id.to_owned(), row["displayName"].as_str().unwrap_or(id).to_owned()))
+                }).collect();
+                view! { <PiAiAddProviderCard state revision taken catalog_offered catalog=choices finished/> }.into_any()
             })}
             <button type="button" class="st-addProvider" disabled=move || provider_editor.with(Option::is_some) || !pi_ai.with(|row| row.as_ref().is_some_and(|(writable, _, _)| *writable)) on:click=move |_| {
                 if let Some((true, revision, _)) = pi_ai.get_untracked() {
