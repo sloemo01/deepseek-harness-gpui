@@ -70,3 +70,26 @@ Milestone 2 home hero, dev profile, 1280×800 at device pixel ratio 1. The brows
 | GPUI wasm module (no wasm-opt) | 59,214,958 |
 
 GPU counters cover allocations tracked by the GPUI renderer. The browser figure excludes the Chromium process and compositor footprint. Native RSS is the `VmRSS` sample converted from KiB to bytes.
+
+### Text and atlas verification
+
+Add `--text true` to the authenticated smoke command to render the text fixture, churn the glyph atlas, compare the restored text pixels, and repaint a 32-line surface for 300 frames. The Linux reference uses the same text and font files.
+
+```bash
+cargo build -p dsh-gpui-web --features native-text-fixture --bin dsh-gpui-web-text-native
+target/debug/dsh-gpui-web-text-native
+```
+
+At 1280×800 and device pixel ratio 1 the reference exercised Latin kerning, ligatures, an explicitly decomposed acute accent, and fractional positions at three font weights. The five ink rectangles measured at 50% luminance matched within one pixel per edge. All five bottom edges matched. The two rasterizers produce slightly different antialiasing coverage.
+
+| Measure | Bytes |
+| --- | ---: |
+| Browser linear memory before atlas pressure | 16,908,288 |
+| Browser linear memory after atlas pressure | 19,070,976 |
+| Browser linear memory after 300 text-heavy repaints | 19,070,976 |
+| Text-heavy steady-state growth | 0 |
+| Monochrome GPU atlas after pressure | 4,194,304 |
+| GPU instance buffers during text-heavy repaints | 266,240 |
+| Renderer instance and path scratch capacity | 5,896 |
+
+The test evicted 5,138 tiles. After repacking, five pixels in the reference crop changed by one level in one 8-bit channel. The steady-state GPU and renderer scratch allocations stayed constant.

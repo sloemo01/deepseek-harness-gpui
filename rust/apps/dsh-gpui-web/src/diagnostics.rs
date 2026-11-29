@@ -15,6 +15,7 @@ pub(crate) fn linear_memory_bytes() -> usize {
 thread_local! {
     static BACKEND_READY: Cell<bool> = const { Cell::new(false) };
     static PRESETS_LOADED: Cell<bool> = const { Cell::new(false) };
+    pub(crate) static TEXT_PAGE: Cell<u32> = const { Cell::new(0) };
     static WORKSPACES_LOADED: Cell<bool> = const { Cell::new(false) };
 }
 
@@ -106,9 +107,17 @@ pub(crate) fn install_global_hook(window_handle: gpui::AsyncWindowContext) {
     });
     js_sys::Reflect::set(&hook, &"repaint".into(), repaint.as_ref().unchecked_ref())
         .expect("setting a property on a fresh object cannot fail");
-    // These two hooks live for the page.
+    let text_page = Closure::<dyn Fn(u32)>::new(|page| TEXT_PAGE.set(page));
+    js_sys::Reflect::set(
+        &hook,
+        &"setTextPage".into(),
+        text_page.as_ref().unchecked_ref(),
+    )
+    .expect("setting a property on a fresh object cannot fail");
+    // The diagnostics hooks live for the page.
     report.forget();
     repaint.forget();
+    text_page.forget();
     js_sys::Reflect::set(&window, &"dshGpui".into(), &hook)
         .expect("setting window.dshGpui cannot fail");
 }
