@@ -4116,9 +4116,14 @@ impl StrictCodec for SessionIdWireCodec {
 
 /// Typert lookup provider wired exactly like the oracle `workspaceFileScope`
 /// registration (`workspaceFileScopeId`, resource `session`).
-#[derive(Debug)]
 struct WorkspaceFileScopeLookup {
     backend: Arc<BrowserBackend>,
+}
+
+impl std::fmt::Debug for WorkspaceFileScopeLookup {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("WorkspaceFileScopeLookup")
+    }
 }
 
 #[async_trait]
