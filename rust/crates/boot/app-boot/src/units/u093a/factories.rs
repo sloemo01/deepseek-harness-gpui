@@ -211,6 +211,7 @@ impl dsh_cordis::js_bridge::JsHostServiceHandler for JsCredentialSurface {
                     return Err(format!("worker credential mutation failed: {message}"));
                 }
                 serde_json::to_value(modified).map_err(|error| error.to_string())?
+            }
             "deleteRecord" => {
                 let key = js_credential_key(&params)?;
                 self.provider.delete_record(&key).await.map_err(error)?;
