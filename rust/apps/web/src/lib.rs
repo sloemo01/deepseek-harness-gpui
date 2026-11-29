@@ -7,6 +7,7 @@
 pub mod account_backend;
 pub mod backend;
 pub mod command_plane;
+mod permission_plane;
 pub(crate) mod shortcuts;
 mod skills;
 pub mod terminal;

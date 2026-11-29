@@ -30,10 +30,12 @@ use dsh_core_agent::LiveAgentRegistry;
 use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
 use dsh_core_tools::units::u022a::ToolRegistry;
 use dsh_host::rpc::{Invocation, RemoteEndpoint, RemoteFailure, RemoteResult, RpcRouter};
+use dsh_interaction_commands::units::u007c::CommandRuntime;
 use dsh_interaction_permission_presets::units::u006b::{
     ApprovalPolicy, LiveSessions, PermissionPresetService, PermissionPresetsConfig,
     PermissionPresetsConfigFile, PermissionSession, SandboxMode,
 };
+use dsh_interaction_user_approval::units::u009c::ApprovalService;
 use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
 use dsh_prelude::async_trait;
 use dsh_prelude::serde_json::{Value, json};
@@ -690,11 +692,11 @@ impl RemoteEndpoint for AgentPresetReadEndpoint {
     }
 }
 
-struct CatalogLiveSessions;
+struct DesktopLiveSessions(std::sync::Weak<dsh_app_web::backend::BrowserBackend>);
 
-impl LiveSessions for CatalogLiveSessions {
-    fn get(&self, _id: &dsh_core::ids::SessionId) -> Option<Arc<dyn PermissionSession>> {
-        None
+impl LiveSessions for DesktopLiveSessions {
+    fn get(&self, id: &dsh_core::ids::SessionId) -> Option<Arc<dyn PermissionSession>> {
+        self.0.upgrade()?.live_permission_session(id)
     }
 }
 
@@ -723,14 +725,16 @@ impl RemoteEndpoint for PermissionCatalogEndpoint {
 
 fn permission_service(
     composition: PermissionPresetComposition,
-    backend: Arc<dsh_app_web::backend::BrowserBackend>,
+    backend: &Arc<dsh_app_web::backend::BrowserBackend>,
 ) -> anyhow::Result<Arc<PermissionPresetService>> {
     let file: PermissionPresetsConfigFile = serde_json::from_value(composition.config)?;
     let configured_default = file.default_preset.clone();
+    let live = Arc::downgrade(backend);
+    let defaults = live.clone();
     let config =
         PermissionPresetsConfig::from_file(file).with_volatile_default(Arc::new(move || {
-            backend
-                .permission_default_preset()
+            defaults.upgrade()
+                .and_then(|backend| backend.permission_default_preset())
                 .or_else(|| configured_default.clone())
         }));
     let sandbox = match composition.shell_sandbox_mode.as_deref() {
@@ -746,9 +750,16 @@ fn permission_service(
         Some(value) => anyhow::bail!("unknown composed approval policy: {value}"),
         None => None,
     };
-    PermissionPresetService::new(config, sandbox, approval, Arc::new(CatalogLiveSessions))
+    PermissionPresetService::new(config, sandbox, approval, Arc::new(DesktopLiveSessions(live)))
         .map(Arc::new)
         .map_err(|error| anyhow::anyhow!("{error}"))
+}
+
+pub(crate) struct DesktopProfileRuntime {
+    pub tools: Arc<ToolRegistry>,
+    pub agents: LiveAgentRegistry,
+    pub commands: Arc<CommandRuntime>,
+    pub approval: Option<Arc<ApprovalService>>,
 }
 
 /// Compose the native browser/desktop command plane and register its unary
@@ -762,14 +773,18 @@ pub async fn install_desktop_remote(
     agent_presets: Option<Arc<AgentPresetRegistry>>,
     permission_presets: Option<PermissionPresetComposition>,
     plugin_manager: Option<Arc<PluginManager>>,
-    profile_tools: Option<(Arc<ToolRegistry>, LiveAgentRegistry)>,
+    profile: Option<DesktopProfileRuntime>,
 ) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
-    let profile_tooling = profile_tools
-        .map(|(tools, agents)| {
+    let profile_tooling = profile.as_ref()
+        .map(|profile| {
             let presets = agent_presets.clone().ok_or_else(|| {
                 anyhow::anyhow!("booted desktop profile does not provide agentPresets")
             })?;
-            Ok::<_, anyhow::Error>(dsh_app_web::backend::ProfileTooling { tools, presets, agents })
+            Ok::<_, anyhow::Error>(dsh_app_web::backend::ProfileTooling {
+                tools: profile.tools.clone(),
+                presets,
+                agents: profile.agents.clone(),
+            })
         })
         .transpose()?;
     let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
@@ -777,6 +792,7 @@ pub async fn install_desktop_remote(
         dsh_app_web::backend::BrowserBackendOptions {
             compose_plugin_manager: false,
             profile_tooling,
+            command_runtime: profile.as_ref().map(|profile| profile.commands.clone()),
             ..dsh_app_web::backend::BrowserBackendOptions::default()
         },
     )
@@ -810,11 +826,27 @@ pub async fn install_desktop_remote(
         )?;
     }
     if let Some(composition) = permission_presets {
+        let service = permission_service(composition.clone(), &backend)?;
+        let approval = match profile {
+            Some(profile) => profile.approval.ok_or_else(|| anyhow::anyhow!(
+                "booted desktop permission presets require the approval service"
+            ))?,
+            None => Arc::new(ApprovalService::new(
+                dsh_interaction_user_approval::units::u009c::ApprovalConfig {
+                    policy: match composition.approval_default_policy.as_deref() {
+                        Some("never") => Some(dsh_interaction_user_approval::units::u009c::ApprovalPolicy::Never),
+                        _ => Some(dsh_interaction_user_approval::units::u009c::ApprovalPolicy::Ask),
+                    },
+                },
+            )),
+        };
+        backend.install_session_permissions(service.clone(), approval)
+            .map_err(anyhow::Error::msg)?;
         register(
             router,
             "permissionPresets/catalog",
             Arc::new(PermissionCatalogEndpoint {
-                service: permission_service(composition, backend)?,
+                service,
             }),
         )?;
     }
@@ -1571,7 +1603,7 @@ mod tests {
             "agentPresets/read routes the registry's structured failure: {read_missing}"
         );
 
-        let catalog = unary(state, "permissionPresets/catalog", json!({})).await;
+        let catalog = unary(state.clone(), "permissionPresets/catalog", json!({})).await;
         assert_eq!(
             catalog["result"]["ok"], true,
             "permissionPresets/catalog failed: {catalog}"
@@ -1591,6 +1623,30 @@ mod tests {
             catalog["result"]["value"]["defaultOptions"],
             catalog["result"]["value"]["options"]
         );
+
+        let created = unary(
+            state.clone(),
+            "session/create",
+            json!({"request":{"cwd":root.path()}}),
+        )
+        .await;
+        let id = created["result"]["value"]["sessionId"].as_str()
+            .unwrap_or_else(|| panic!("session/create failed: {created}"));
+        let request = json!({"request":{"sessionId":id}});
+        let initial = unary(state.clone(), "session/projections", request.clone()).await;
+        assert_eq!(initial["result"]["value"]["values"]["permissions"]["currentValue"], "read-only", "{initial}");
+        let commands = unary(state.clone(), "commands/list", json!({"agentId":id})).await;
+        assert!(commands["result"]["value"].as_array().unwrap().iter()
+            .any(|command| command["name"] == "permission"), "{commands}");
+        let switched = unary(
+            state.clone(),
+            "commands/execute",
+            json!({"agentId":id,"line":"/permission workspace-write","submittedAttachments":[]}),
+        )
+        .await;
+        assert_eq!(switched["result"]["value"]["result"]["kind"], "success", "{switched}");
+        let updated = unary(state, "session/projections", request).await;
+        assert_eq!(updated["result"]["value"]["values"]["permissions"]["currentValue"], "workspace-write", "{updated}");
     }
 
     #[tokio::test]
