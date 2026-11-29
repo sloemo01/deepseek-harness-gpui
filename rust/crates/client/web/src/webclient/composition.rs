@@ -117,6 +117,11 @@ pub struct BrowserCompositionContext {
     slots: Rc<RefCell<SlotCore>>,
     services: HashMap<String, Rc<dyn Any>>,
     diagnostics: Vec<String>,
+    /// Oracle `slots.inject` rows: contributions whose target slot is declared
+    /// by a sibling feature installed later in the static boot order. They
+    /// wait here until [`flush_deferred_injections`] can resolve them; rows
+    /// still undeclared after the terminal installer fail loudly there.
+    deferred_injections: Vec<(RegistrationOptions, ComponentHandle)>,
 }
 
 impl BrowserCompositionContext {
@@ -125,7 +130,24 @@ impl BrowserCompositionContext {
             slots: Rc::new(RefCell::new(SlotCore::new())),
             services: HashMap::new(),
             diagnostics: Vec::new(),
+            deferred_injections: Vec::new(),
         }
+    }
+
+    /// Queue one cross-feature contribution until its target slot is declared,
+    /// mirroring the oracle renderer's `ctx.slots.inject` wait.
+    pub fn defer_slot_injection(
+        &mut self,
+        options: RegistrationOptions,
+        component: ComponentHandle,
+    ) {
+        self.deferred_injections.push((options, component));
+    }
+
+    /// Count of cross-feature contributions still waiting for their target
+    /// slot declaration.
+    pub fn deferred_injection_count(&self) -> usize {
+        self.deferred_injections.len()
     }
 
     pub fn slots(&self) -> Rc<RefCell<SlotCore>> {
@@ -828,13 +850,39 @@ pub struct SlotInstallReport {
     pub failures: Vec<String>,
 }
 
+/// Convert one static Chat slot declaration into registry options.
+fn chat_slot_options(
+    declaration: &dsh_client_ui_chat::units::u120a::SlotRegistration,
+) -> RegistrationOptions {
+    let mut options = RegistrationOptions::new(declaration.name);
+    options.entry = EntryOptions {
+        key: None,
+        id: declaration.id.map(str::to_owned),
+        order: declaration.order,
+        label: None,
+        priority: None,
+    };
+    options.locale = declaration.locale.map(str::to_owned);
+    options.registrant = Some("@deepseek-ai/dsh-client-ui-chat".into());
+    for child in &declaration.children {
+        if let (Some(kind), Some(scope)) = (parse_kind(child.kind), parse_scope(child.scope)) {
+            options = options.child(child.name, kind, scope);
+        }
+    }
+    options
+}
+
 /// Install Chat's exact static feature registrations behind slots. Component
 /// identities are type-erased feature symbols; native hosts bind concrete GPUI
 /// callbacks by wrapping/re-registering them through `NativeComponent`.
 ///
-/// Rows whose parent slot belongs to a feature not yet activated are retained
-/// in `failures` with the registry's exact error, making activation order visible
-/// rather than silently skipping contributions.
+/// Rows whose parent slot is declared inside this feature's own graph resolve
+/// through the topology pass. Rows whose parent belongs to a sibling feature
+/// installed later in the static boot order — in the oracle these register
+/// through `ctx.slots.inject`, which waits for the declaration — are queued as
+/// deferred injections on the context rather than reported as failures;
+/// [`flush_deferred_injections`] resolves or loudly rejects them once the
+/// terminal feature installer has run.
 pub fn install_chat_shell_features(context: &mut BrowserCompositionContext) -> SlotInstallReport {
     fn install_one(
         context: &mut BrowserCompositionContext,
@@ -860,21 +908,7 @@ pub fn install_chat_shell_features(context: &mut BrowserCompositionContext) -> S
                 .map(|_| false)
                 .map_err(|error| error.to_string());
         }
-        let mut options = RegistrationOptions::new(declaration.name);
-        options.entry = EntryOptions {
-            key: None,
-            id: declaration.id.map(str::to_owned),
-            order: declaration.order,
-            label: None,
-            priority: None,
-        };
-        options.locale = declaration.locale.map(str::to_owned);
-        options.registrant = Some("@deepseek-ai/dsh-client-ui-chat".into());
-        for child in &declaration.children {
-            if let (Some(kind), Some(scope)) = (parse_kind(child.kind), parse_scope(child.scope)) {
-                options = options.child(child.name, kind, scope);
-            }
-        }
+        let options = chat_slot_options(declaration);
         context
             .register_slot(options, Rc::new(declaration.component))
             .map(|_| true)
@@ -910,15 +944,65 @@ pub fn install_chat_shell_features(context: &mut BrowserCompositionContext) -> S
             break;
         }
         if !progressed {
-            report
-                .failures
-                .extend(deferred.into_iter().map(|(_, error)| error));
+            for (declaration, error) in deferred {
+                if declaration.component == "UserContent" {
+                    // Factories declare their own slots and never wait on a
+                    // sibling feature parent, so a stuck factory row stays loud.
+                    report.failures.push(error);
+                } else {
+                    context.defer_slot_injection(
+                        chat_slot_options(&declaration),
+                        Rc::new(declaration.component),
+                    );
+                }
+            }
             break;
         }
         pending = deferred
             .into_iter()
             .map(|(declaration, _)| declaration)
             .collect();
+    }
+    report
+}
+
+/// Resolve cross-feature contributions queued through oracle-`slots.inject`
+/// deferral. Rows install once their target slot exists; rows still undeclared
+/// after a pass with no progress are loud failures because the static
+/// composition graph is closed — an unresolved row at the terminal installer
+/// is misconfiguration, not a pending wait.
+pub fn flush_deferred_injections(context: &mut BrowserCompositionContext) -> SlotInstallReport {
+    let mut report = SlotInstallReport::default();
+    loop {
+        let pending = std::mem::take(&mut context.deferred_injections);
+        if pending.is_empty() {
+            break;
+        }
+        let mut progressed = false;
+        let mut waiting = Vec::new();
+        for (options, component) in pending {
+            let retry = (options.clone(), component.clone());
+            match context.register_slot(options, component) {
+                Ok(_) => {
+                    report.registered += 1;
+                    progressed = true;
+                }
+                Err(error) if error.to_string().contains("is not declared") => {
+                    waiting.push((retry, error.to_string()));
+                }
+                Err(error) => report.failures.push(error.to_string()),
+            }
+        }
+        if waiting.is_empty() {
+            break;
+        }
+        if !progressed {
+            report
+                .failures
+                .extend(waiting.into_iter().map(|(_, error)| error));
+            break;
+        }
+        context.deferred_injections = waiting.into_iter().map(|(retry, _)| retry).collect();
     }
     report
 }
@@ -1370,6 +1454,14 @@ pub fn install_interaction_feature_declarations(
         Err(error) => report.failures.push(error.to_string()),
     }
 
+    // Terminal static installer: sibling-feature contributions queued through
+    // oracle-`slots.inject` deferral (such as the chat-owned approval detail)
+    // resolve now that the approval factory declarations exist.
+    let flushed = flush_deferred_injections(context);
+    report.registered += flushed.registered;
+    report.factories += flushed.factories;
+    report.failures.extend(flushed.failures);
+
     report
 }
 
@@ -1464,6 +1556,15 @@ mod tests {
     fn queue_and_feedback_overlay_use_native_render_bindings() {
         let mut context = BrowserCompositionContext::new();
         declare_shell_root_slots(&mut context).unwrap();
+        // Interaction entries register into chat-owned slots such as
+        // `conversation.chat.node`; production boot installs chat first
+        // (`install_static_chat_features`), so the test mirrors that order.
+        let chat_report = install_chat_shell_features(&mut context);
+        assert!(
+            chat_report.failures.is_empty(),
+            "{:?}",
+            chat_report.failures
+        );
         let report = install_interaction_feature_declarations(&mut context);
         assert!(report.failures.is_empty(), "{:?}", report.failures);
         let slots = context.slots();

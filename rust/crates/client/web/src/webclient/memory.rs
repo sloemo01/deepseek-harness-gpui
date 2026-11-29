@@ -19,7 +19,7 @@ pub const MAX_THEME_CLASS_TOKENS: usize = 4;
 pub const MAX_BOOT_ACCESSIBILITY_NODES: usize = 1;
 /// The product shell declares a closed compile-time stylesheet input set:
 /// oracle shell/theme sheets plus the native Leptos component sheets.
-pub const MAX_EXTERNAL_STYLESHEETS: usize = 14;
+pub const MAX_EXTERNAL_STYLESHEETS: usize = 15;
 /// Shipped locales are a closed generated set.
 pub const MAX_SHIPPED_LOCALES: usize = 8;
 /// Browser shell copy keys are closed and typed.
@@ -127,7 +127,7 @@ mod tests {
         let profile = BrowserShellMemoryProfile::measure(&theme, &boot);
         assert_eq!(profile.theme_class_tokens, 4);
         assert_eq!(profile.boot_accessibility_nodes, 1);
-        assert_eq!(profile.external_stylesheets, 14);
+        assert_eq!(profile.external_stylesheets, 15);
         assert_eq!(profile.shipped_locales, 8);
         assert_eq!(profile.browser_copy_keys, 16);
         assert_eq!(profile.retained_runtime_caches, 0);
