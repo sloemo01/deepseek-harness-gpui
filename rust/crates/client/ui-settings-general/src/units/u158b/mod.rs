@@ -11,8 +11,8 @@ pub mod host_release;
 pub mod views;
 
 pub use composition::*;
-pub use general_controls::*;
 pub use desktop_channel_file::*;
 pub use desktop_channel_source::*;
 pub use desktop_update_source::*;
+pub use general_controls::*;
 pub use host_release::*;

@@ -328,6 +328,134 @@ pub fn adopt_transcript_view(saved: Option<&str>, desktop: bool) -> TranscriptVi
     }
 }
 
+/// Composer submit gestures distinguished by the oracle submission policy.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ComposerSubmitGesture {
+    Enter,
+    ModifiedEnter,
+}
+
+/// Effective submit operation after running/steering constraints are applied.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InputSubmitMode {
+    Queue,
+    Steer,
+}
+
+/// Oracle `resolveSubmitMode`: without a running steer-capable turn every
+/// gesture queues; unmodified Enter uses the user's preference while the
+/// modified chord selects the opposite operation.
+pub fn resolve_submit_mode(
+    preferred: BusyEnterBehavior,
+    running: bool,
+    gesture: ComposerSubmitGesture,
+    steering_available: bool,
+) -> InputSubmitMode {
+    if !running || !steering_available {
+        return InputSubmitMode::Queue;
+    }
+    if gesture == ComposerSubmitGesture::Enter {
+        return match preferred {
+            BusyEnterBehavior::Queue => InputSubmitMode::Queue,
+            BusyEnterBehavior::Steer => InputSubmitMode::Steer,
+        };
+    }
+    match preferred {
+        BusyEnterBehavior::Queue => InputSubmitMode::Steer,
+        BusyEnterBehavior::Steer => InputSubmitMode::Queue,
+    }
+}
+
+/// Effective destination for one ordinary Chat HTTP(S) link click. A saved
+/// sidebar preference degrades to the default browser when the built-in
+/// browser tab contribution is absent; it never strands the click.
+pub fn resolve_chat_link_destination(
+    preference: LinkOpening,
+    browser_available: bool,
+) -> LinkOpening {
+    match (preference, browser_available) {
+        (LinkOpening::Sidebar, true) => LinkOpening::Sidebar,
+        _ => LinkOpening::NewTab,
+    }
+}
+
+/// Local busy/error lifecycle of the developer-tools and action-cards switch
+/// rows. The displayed checked value remains Host-accepted state; this model
+/// only controls disabled state and the row's `role="alert"` failure copy.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SwitchWriteLifecycle {
+    pub busy: bool,
+    pub failed: bool,
+}
+
+/// Result of the ordered settings write. ConfigForm returns `false` for a
+/// revision refusal and rejects only for transport/implementation failure.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SwitchWriteSettlement {
+    Accepted,
+    Refused,
+    TransportFailed,
+}
+
+impl SwitchWriteLifecycle {
+    /// Oracle switch gesture prologue: clear stale failure copy and disable
+    /// the controlled switch until the ordered write settles.
+    pub fn begin(&mut self) {
+        self.failed = false;
+        self.busy = true;
+    }
+
+    /// Oracle settlement: both refusal and transport failure display the row
+    /// error; busy always clears in the promise `finally` path.
+    pub fn settle(&mut self, settlement: SwitchWriteSettlement) {
+        self.failed = settlement != SwitchWriteSettlement::Accepted;
+        self.busy = false;
+    }
+}
+
+/// Session-log upload mutation state shared by the row and the shell toast.
+/// Unlike the other switches, row failure copy is absent; every settlement
+/// publishes a persistent toast outcome and increments its identity sequence.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SessionLogUploadMutation {
+    pub busy: bool,
+    pub notice: Option<SessionLogUploadNotice>,
+    pub sequence: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SessionLogUploadNotice {
+    Saved,
+    Failed,
+}
+
+impl SessionLogUploadMutation {
+    /// `setEnabled` ignores a second gesture while the ordered write is busy.
+    /// Returns whether this caller owns the in-flight write.
+    pub fn begin(&mut self) -> bool {
+        if self.busy {
+            return false;
+        }
+        self.busy = true;
+        self.notice = None;
+        true
+    }
+
+    pub fn settle(&mut self, accepted: bool) {
+        self.busy = false;
+        self.notice = Some(if accepted {
+            SessionLogUploadNotice::Saved
+        } else {
+            SessionLogUploadNotice::Failed
+        });
+        self.sequence += 1;
+    }
+
+    pub fn dismiss(&mut self) {
+        self.notice = None;
+    }
+}
+
 /// Facts outside the flat inventory that decide whether a row exists.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GeneralControlAvailability {
@@ -739,7 +867,8 @@ fn select_permission(
             ..GeneralControlOutcome::default()
         };
     }
-    state.permission = Some(preset.clone());
+    // Permission is descriptor-controlled rather than optimistic: the row's
+    // accepted value changes only when the settings mirror fold is adopted.
     outcome(Some(GeneralSettingsMutation::text(
         settings_namespaces::PERMISSION,
         "defaultPreset",
@@ -1030,11 +1159,13 @@ mod tests {
             outcome.mutation,
             Some(GeneralSettingsMutation::text("locale", "preference", "en"))
         );
-        assert!(apply_general_control_intent(
-            &mut state,
-            GeneralControlIntent::SelectLanguage("xx".into())
-        )
-        .is_err());
+        assert!(
+            apply_general_control_intent(
+                &mut state,
+                GeneralControlIntent::SelectLanguage("xx".into())
+            )
+            .is_err()
+        );
     }
 
     #[test]
@@ -1062,6 +1193,15 @@ mod tests {
                 FULL_ACCESS_PRESET,
             ))
         );
+        assert_eq!(state.permission.as_deref(), Some("workspace-write"));
+
+        let ordinary = apply_general_control_intent(
+            &mut state,
+            GeneralControlIntent::SelectPermission("read-only".into()),
+        )
+        .expect("ordinary permission");
+        assert!(ordinary.mutation.is_some());
+        assert_eq!(state.permission.as_deref(), Some("workspace-write"));
     }
 
     #[test]
@@ -1178,6 +1318,102 @@ mod tests {
         assert!(!state.developer_tools);
         assert!(!state.action_cards);
         assert!(!state.session_log_upload);
+    }
+
+    #[test]
+    fn busy_enter_resolution_matches_oracle_submission_policy() {
+        assert_eq!(
+            resolve_submit_mode(
+                BusyEnterBehavior::Steer,
+                false,
+                ComposerSubmitGesture::Enter,
+                true,
+            ),
+            InputSubmitMode::Queue
+        );
+        assert_eq!(
+            resolve_submit_mode(
+                BusyEnterBehavior::Steer,
+                true,
+                ComposerSubmitGesture::Enter,
+                false,
+            ),
+            InputSubmitMode::Queue
+        );
+        assert_eq!(
+            resolve_submit_mode(
+                BusyEnterBehavior::Steer,
+                true,
+                ComposerSubmitGesture::Enter,
+                true,
+            ),
+            InputSubmitMode::Steer
+        );
+        assert_eq!(
+            resolve_submit_mode(
+                BusyEnterBehavior::Steer,
+                true,
+                ComposerSubmitGesture::ModifiedEnter,
+                true,
+            ),
+            InputSubmitMode::Queue
+        );
+        assert_eq!(
+            resolve_submit_mode(
+                BusyEnterBehavior::Queue,
+                true,
+                ComposerSubmitGesture::ModifiedEnter,
+                true,
+            ),
+            InputSubmitMode::Steer
+        );
+    }
+
+    #[test]
+    fn link_opening_sidebar_requires_the_browser_contribution() {
+        assert_eq!(
+            resolve_chat_link_destination(LinkOpening::Sidebar, true),
+            LinkOpening::Sidebar
+        );
+        assert_eq!(
+            resolve_chat_link_destination(LinkOpening::Sidebar, false),
+            LinkOpening::NewTab
+        );
+        assert_eq!(
+            resolve_chat_link_destination(LinkOpening::NewTab, true),
+            LinkOpening::NewTab
+        );
+    }
+
+    #[test]
+    fn controlled_switch_lifecycle_matches_oracle_rows() {
+        let mut lifecycle = SwitchWriteLifecycle::default();
+        lifecycle.begin();
+        assert!(lifecycle.busy);
+        assert!(!lifecycle.failed);
+        lifecycle.settle(SwitchWriteSettlement::Refused);
+        assert!(!lifecycle.busy);
+        assert!(lifecycle.failed);
+        lifecycle.begin();
+        assert!(!lifecycle.failed);
+        lifecycle.settle(SwitchWriteSettlement::Accepted);
+        assert!(!lifecycle.failed);
+    }
+
+    #[test]
+    fn session_log_mutation_is_singleton_and_toast_sequenced() {
+        let mut mutation = SessionLogUploadMutation::default();
+        assert!(mutation.begin());
+        assert!(!mutation.begin());
+        mutation.settle(false);
+        assert_eq!(mutation.notice, Some(SessionLogUploadNotice::Failed));
+        assert_eq!(mutation.sequence, 1);
+        assert!(mutation.begin());
+        mutation.settle(true);
+        assert_eq!(mutation.notice, Some(SessionLogUploadNotice::Saved));
+        assert_eq!(mutation.sequence, 2);
+        mutation.dismiss();
+        assert_eq!(mutation.notice, None);
     }
 
     #[test]

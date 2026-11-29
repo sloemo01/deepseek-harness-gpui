@@ -28,9 +28,9 @@
 
 use std::rc::Rc;
 
-use dsh_ui_prelude::gpui::{prelude::*, App, Div, Stateful, Window};
+use dsh_ui_prelude::gpui::{App, Div, Stateful, Window, prelude::*};
 use dsh_ui_prelude::metrics::radius;
-use dsh_ui_prelude::{div, icon, px, ActiveTheme, FocusRing, Locale};
+use dsh_ui_prelude::{ActiveTheme, FocusRing, Locale, div, icon, px};
 
 use crate::units::u158a::copy;
 
@@ -233,6 +233,16 @@ pub fn switch_control(
         })
         .child(track);
     control
+}
+
+/// Oracle `GeneralSection`: one flat full-width column. There are no group
+/// headings, nested cards, or horizontal padding at this layer; contributed
+/// rows own their own chrome and separators. Callers pass rows in
+/// [`crate::units::u158b::general_controls::project_general_control_rows`]
+/// order and suppress the final row separator, matching the oracle's
+/// `:last-child` rule.
+pub fn general_section(children: Vec<dsh_ui_prelude::gpui::AnyElement>) -> Div {
+    div().flex().flex_col().w_full().children(children)
 }
 
 /// Row separator geometry shared by every oracle general item; the section
