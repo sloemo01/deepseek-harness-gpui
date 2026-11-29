@@ -3759,6 +3759,43 @@ fn current_browser_token_usage(state: ShellState) -> Option<BrowserTurnUsage> {
     found.then_some(usage)
 }
 
+fn browser_stream_usage(stream: &Value) -> Option<BrowserTurnUsage> {
+    stream.as_array()?.iter().rev().find_map(|record| {
+        if record.get("type").and_then(Value::as_str) != Some("chunk") {
+            return None;
+        }
+        let chunk = record.get("chunk")?;
+        if chunk.get("type").and_then(Value::as_str) != Some("usage") {
+            return None;
+        }
+        BrowserTurnUsage::from_value(chunk.get("usage").unwrap_or(&Value::Null))
+    })
+}
+
+fn browser_event_usage(event: &SessionWireEvent) -> Option<BrowserTurnUsage> {
+    if event.event_type != "assistant/message" && event.event_type != "assistant/attempt" {
+        return None;
+    }
+    BrowserTurnUsage::from_value(event.data.get("usage").unwrap_or(&Value::Null))
+        .or_else(|| browser_stream_usage(event.data.get("stream").unwrap_or(&Value::Null)))
+}
+
+fn current_browser_context_pressure(state: ShellState) -> Option<(u64, u64)> {
+    let events = state.transcript_events.get();
+    let context_window = events
+        .iter()
+        .rev()
+        .find(|event| event.event_type == "request/context")
+        .and_then(|event| event.data.get("contextWindow"))
+        .and_then(Value::as_u64)?;
+    let usage = events.iter().rev().find_map(browser_event_usage)?;
+    let pressure = usage
+        .input_tokens
+        .saturating_add(usage.cache_read_tokens.unwrap_or(0))
+        .saturating_add(usage.cache_write_tokens.unwrap_or(0));
+    (pressure > 0 && context_window > 0).then_some((pressure, context_window))
+}
+
 fn parse_browser_model_selection(value: &Value) -> Option<BrowserModelSelection> {
     Some(BrowserModelSelection {
         provider: value.get("provider")?.as_str()?.to_owned(),
@@ -9911,7 +9948,7 @@ fn BrowserChatRowView(
             let actions_text = row.text.clone();
             let time_ms = row.time_ms;
             view! {
-                <div class="tm-userRow" data-key=row.key data-chat-flow-kind="user"><div class="tm-userStack"><div class="tm-bubble" data-message-bubble="">{row.text}</div><BrowserMessageActions state=state text=actions_text time_ms=time_ms assistant=false locale=locale/></div></div>
+                <div class="tm-userRow" data-key=row.key data-chat-flow-kind="user"><div class="tm-userStack"><div class="tm-bubble" data-message-bubble="">{row.text}</div></div><BrowserMessageActions state=state text=actions_text time_ms=time_ms assistant=false locale=locale/></div>
             }.into_any()
         },
         BrowserChatRow::Assistant(row) => {
@@ -15806,7 +15843,7 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
               }>{move || if state.sending.get() { sending_icon(16).into_any() } else if current_session_running(state) && no_content() { stop_icon(16).into_any() } else { send_icon(16).into_any() }}</button></div>
           </div>
         </div>
-        <div class="ib-dock">{(!hero).then(|| view! { <><ActivityStatsPill state=state/><UsageStatsPill state=state/></> })}</div>
+        <div class="ib-dock">{(!hero).then(|| view! { <><ActivityStatsPill state=state/><UsageStatsPill state=state/><ContextMeter state=state/></> })}</div>
         <Show when=move || permission_confirmation.get().is_some()><div class="dsh-riskBackdrop"><div class="dsh-riskModal" role="dialog" aria-modal="true">
           <h2>{move || if permission_confirmation.get().as_deref() == Some("auto-review") { copy_value(&locale.get(), "permission.access:auto.confirm.title") } else { copy_value(&locale.get(), "permission.access:confirm.title") }}</h2>
           <button type="button" class="dsh-riskClose" aria-label=move || copy_value(&locale.get(), "common:close") on:click=move |_| {
@@ -19009,19 +19046,16 @@ fn ConversationHeader(state: ShellState) -> impl IntoView {
                         .and_then(|row| row.agent_preset)
                         .unwrap_or_else(|| state.selected_preset.get());
                       let locale_now = locale.get();
-                      let (name, description) = state.presets.get().into_iter().find(|row| row.id == preset)
-                        .map(|row| (
-                          preset_name_copy(&row.id, &row.label, &locale_now),
-                          preset_description_copy(&row.id, row.description.clone(), &locale_now),
-                        ))
-                        .unwrap_or_else(|| (
-                          copy_value(&locale_now, "settings.agentPreset:presetStandardName"),
-                          copy_value(&locale_now, "settings.agentPreset:presetStandardDescription"),
-                        ));
+                      let preset_document = state.presets.get().into_iter().find(|row| row.id == preset);
+                      let name = preset_document.as_ref()
+                        .map(|row| preset_name_copy(&row.id, &row.label, &locale_now))
+                        .unwrap_or_else(|| copy_value(&locale_now, "settings.agentPreset:presetStandardName"));
+                      let description = preset_document
+                        .map(|row| preset_description_copy(&row.id, row.description.clone(), &locale_now));
                       view! {
-                        <span class="cr-presetLabel" data-agent-preset-label title=description>
+                        <span class="cr-presetLabel" data-agent-preset-label title=description.unwrap_or_else(|| copy_value(&locale_now, "settings.agentPreset:headerHint"))>
                           <span class="cr-presetIcon" aria-hidden="true">{agent_preset_icon(14)}</span>
-                          <span class="cr-presetText">{name}</span>
+                          {name}
                         </span>
                       }
                     }}
@@ -19142,6 +19176,30 @@ fn ActivityStatsPill(state: ShellState) -> impl IntoView {
                 {(!compact).then(|| speed.clone().map(|speed| view! { <span class="st-sep" aria-hidden="true">{"·"}</span>{speed} })).flatten()}
               </span>
             </span>
+          </span>
+        })
+      }}
+    }
+}
+
+#[component]
+fn ContextMeter(state: ShellState) -> impl IntoView {
+    view! {
+      {move || {
+        let (pressure, context_window) = current_browser_context_pressure(state)?;
+        let percent = ((pressure as f64 / context_window as f64) * 100.0).round().min(100.0) as u64;
+        let reading = format!("{percent}%");
+        let circumference = 2.0 * std::f64::consts::PI * 5.5;
+        let filled = circumference * percent as f64 / 100.0;
+        Some(view! {
+          <span class="cm-root" data-context-meter="">
+            <button type="button" class="cm-trigger" aria-label=format!("{reading} of context used") aria-haspopup="dialog" aria-expanded="false">
+              <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true">
+                <circle class="cm-track" cx="7" cy="7" r="5.5"></circle>
+                <circle class="cm-fill" cx="7" cy="7" r="5.5" stroke-dasharray=format!("{filled} {circumference}") transform="rotate(-90 7 7)"></circle>
+              </svg>
+              <span>{reading.clone()}</span>
+            </button>
           </span>
         })
       }}
