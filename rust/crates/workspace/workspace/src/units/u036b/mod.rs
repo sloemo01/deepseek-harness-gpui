@@ -15,7 +15,7 @@ use std::io;
 use std::ops::Deref;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, RwLock, Weak};
+use std::sync::{Arc, Mutex, OnceLock, RwLock, Weak};
 
 use dsh_cordis::{
     BoxFuture as CordisBoxFuture, Context as CordisContext, ContextError, EVENT_PLANE_SERVICE_KEY,
@@ -34,6 +34,10 @@ use dsh_session_session_persistence::{SessionPersistence, SessionPersistenceServ
 use dsh_storage_storage_domain::units::u032c::{
     Domain, DomainFacility, DomainGlobal, DomainGlobalSpec, DomainSpec, DomainTableSpec, KvTable,
 };
+use icu_collator::options::CollatorOptions;
+use icu_collator::{Collator, CollatorBorrowed};
+use icu_locale_core::Locale;
+use std::str::FromStr;
 
 pub const WORKSPACE_DOMAIN_NAME: &str = "workspace";
 pub const WORKSPACE_DOMAIN_VERSION: u32 = 2;
@@ -1416,11 +1420,52 @@ fn same_ids<T: PartialEq>(left: &[T], right: &[T]) -> bool {
     left == right
 }
 
+fn workspace_default_locale() -> Locale {
+    fn english_default() -> Locale {
+        Locale::try_from_str("en").expect("static locale")
+    }
+    fn root_locale() -> Locale {
+        Locale::default()
+    }
+    let raw = match std::env::var("LC_ALL") {
+        Ok(value) => Some(value),
+        Err(_) => std::env::var("LANG").ok(),
+    };
+    let Some(raw) = raw else {
+        return english_default();
+    };
+    if raw == "C" || raw == "POSIX" {
+        return english_default();
+    }
+    let without_encoding = raw.split(['.', '@']).next().unwrap_or_default();
+    if without_encoding.is_empty() {
+        return root_locale();
+    }
+    Locale::try_from_str(&without_encoding.replace('_', "-")).unwrap_or_else(|_| root_locale())
+}
+
+fn workspace_collator() -> &'static CollatorBorrowed<'static> {
+    // One process-wide collator is the bounded native counterpart of the
+    // ambient JavaScript `localeCompare` collation; it owns no per-query state.
+    static COLLATOR: OnceLock<CollatorBorrowed<'static>> = OnceLock::new();
+    COLLATOR.get_or_init(|| {
+        Collator::try_new(
+            workspace_default_locale().into(),
+            CollatorOptions::default(),
+        )
+        .expect("compiled ICU collation data includes the fallback locale")
+    })
+}
+
+fn locale_compare(left: &str, right: &str) -> std::cmp::Ordering {
+    workspace_collator().compare(left, right)
+}
+
 fn compare_headers(left: &SessionHeader, right: &SessionHeader) -> std::cmp::Ordering {
     right
         .created_at
         .cmp(&left.created_at)
-        .then_with(|| left.id.cmp(&right.id))
+        .then_with(|| locale_compare(&left.id, &right.id))
 }
 
 fn iso_from_epoch_ms(ms: i64) -> String {
@@ -2666,7 +2711,7 @@ impl WorkspaceRegistry {
             |(left_path, _, left_newest), (right_path, _, right_newest)| {
                 right_newest
                     .cmp(left_newest)
-                    .then_with(|| left_path.cmp(right_path))
+                    .then_with(|| locale_compare(left_path, right_path))
             },
         );
 
@@ -2796,7 +2841,7 @@ impl WorkspaceRegistry {
                         .unwrap_or(usize::MAX)
                         .cmp(&prior_rank.get(right_id).copied().unwrap_or(usize::MAX))
                 })
-                .then_with(|| left_id.cmp(right_id))
+                .then_with(|| locale_compare(left_id, right_id))
         });
         let workspace_ids = sortable.into_iter().map(|(id, _)| id).collect::<Vec<_>>();
         let state = self.inner.state();
@@ -3409,6 +3454,41 @@ mod tests {
                 memberships,
                 vec![vec!["newer-only"], vec!["older-latest", "older-first"]]
             );
+        });
+    }
+
+    #[test]
+    fn bootstrap_equal_timestamps_use_locale_collation_for_paths_and_session_ids() {
+        let runtime = dsh_prelude::tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("test runtime");
+        runtime.block_on(async {
+            let uppercase = temp_dir("Aardvark");
+            let lowercase = temp_dir("zulu");
+            let store = catalog(vec![
+                SessionHeader::new("z-session", 100, Some(lowercase.clone())),
+                SessionHeader::new("a-session", 100, Some(uppercase.clone())),
+            ]);
+            let registry = WorkspaceRegistry::open(store).await.unwrap();
+            assert_eq!(
+                registry
+                    .list()
+                    .iter()
+                    .map(Workspace::path)
+                    .collect::<Vec<_>>(),
+                vec![uppercase.clone(), lowercase.clone()],
+                "JavaScript localeCompare orders letters case-insensitively before byte ties"
+            );
+            assert_eq!(
+                registry.list()[0]
+                    .session_ids()
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>(),
+                vec!["a-session"]
+            );
+            assert!(locale_compare("a-session", "Z-session") == Ordering::Less);
         });
     }
 
