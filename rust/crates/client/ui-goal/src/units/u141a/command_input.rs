@@ -135,19 +135,6 @@ pub enum NodeLocation {
     Session,
 }
 
-/// Conversation-location representation supplied by the owning registry. The
-/// goal projection passes it through opaquely, so turn and step payloads remain
-/// intact instead of being narrowed by this feature crate.
-pub trait GoalNodeLocation {
-    fn unresolved() -> Self;
-}
-
-impl GoalNodeLocation for NodeLocation {
-    fn unresolved() -> Self {
-        Self::Unresolved
-    }
-}
-
 #[derive(Clone, Debug, PartialEq)]
 pub struct GoalCommandViewNode<L = NodeLocation> {
     pub key: String,
@@ -161,12 +148,16 @@ pub struct GoalCommandViewNode<L = NodeLocation> {
 }
 
 /// Build the chat view node at seq − 0.1 so the human input precedes the
-/// generic command result row derived from the same run.
-pub fn build_view_node<L: GoalNodeLocation>(
+/// generic command result row derived from the same run. The location type is
+/// the conversation engine's own value: turn and step payloads pass through
+/// opaquely, while the engine supplies its unresolved fallback exactly as the
+/// oracle's `context.start?.location ?? { kind: 'unresolved' }` expression.
+pub fn build_view_node<L>(
     key: &str,
     id: &str,
     state: Option<&GoalCommandInputState>,
     start_location: Option<L>,
+    unresolved_location: impl FnOnce() -> L,
 ) -> Option<GoalCommandViewNode<L>> {
     let state = state?;
     Some(GoalCommandViewNode {
@@ -175,7 +166,7 @@ pub fn build_view_node<L: GoalNodeLocation>(
         id: id.to_owned(),
         target: TARGET,
         anchor_seq: state.seq as f64 - 0.1,
-        location: start_location.unwrap_or_else(L::unresolved),
+        location: start_location.unwrap_or_else(unresolved_location),
         visibility: "visible",
         data: GoalCommandInputData {
             command_id: state.command_id.clone(),
@@ -183,6 +174,12 @@ pub fn build_view_node<L: GoalNodeLocation>(
             time: state.time,
         },
     })
+}
+
+/// Localized group name of the command echo. GPUI accessibility attachment is
+/// owned by the host adapter, but the copy remains this feature's oracle key.
+pub fn goal_command_input_accessible_label(locale: Locale) -> &'static str {
+    message(locale, "commandInput.aria")
 }
 
 /// Right-aligned `/goal` input bubble without ordinary message actions. The
@@ -200,7 +197,7 @@ pub fn goal_command_input_view(
     let palette = &theme.palette;
     let font_size = theme.typography.content_font_size;
     let line_height = 22.0 + theme.typography.delta();
-    let _group_label = message(locale, "commandInput.aria");
+    let _group_label = goal_command_input_accessible_label(locale);
     div()
         .w_full()
         .flex()
@@ -292,11 +289,16 @@ mod tests {
         assert_eq!(state.text, "/goal");
         assert_eq!(update_command_input(&state), state);
         assert_eq!(
-            build_view_node::<NodeLocation>("key", "id", None, None),
+            build_view_node::<NodeLocation>("key", "id", None, None, || {
+                NodeLocation::Unresolved
+            }),
             None
         );
         assert_eq!(
-            build_view_node("key", "id", Some(&state), None).unwrap(),
+            build_view_node("key", "id", Some(&state), None, || {
+                NodeLocation::Unresolved
+            })
+            .unwrap(),
             GoalCommandViewNode {
                 key: "key".into(),
                 kind: "command-input",
@@ -313,5 +315,29 @@ mod tests {
             }
         );
         assert!(start_command_input("command/done", &goal).is_err());
+    }
+
+    #[test]
+    fn build_preserves_an_opaque_engine_location_payload() {
+        #[derive(Clone, Debug, PartialEq)]
+        struct TurnPayload {
+            turn: u64,
+            step: Option<u64>,
+        }
+
+        let goal = run(8, None);
+        let state = start_command_input("command/run", &goal).unwrap();
+        let location = TurnPayload {
+            turn: 2,
+            step: Some(3),
+        };
+        let node = build_view_node("key", "id", Some(&state), Some(location.clone()), || {
+            TurnPayload {
+                turn: 0,
+                step: None,
+            }
+        })
+        .unwrap();
+        assert_eq!(node.location, location);
     }
 }
