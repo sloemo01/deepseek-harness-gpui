@@ -10,6 +10,7 @@ pub mod command_plane;
 pub mod plugin_inventory;
 pub mod plugin_management;
 pub mod remote_connection;
+pub mod schedule;
 pub mod session_content;
 pub mod skill_assets;
 pub mod skills;
