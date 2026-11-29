@@ -13,9 +13,13 @@ pub use registry::{
     Act, ActFuture, Bodies, Body, BodyDescriptor, BodyFrame, BodyMap, BodyRegistration,
     DuplicateBody, Folded, FoldedTextProps, RegisteredBody, SessionAct, Subscription,
 };
-pub use view::{ActionCard, FoldedText, SettingsRow, folded_preview};
+pub use view::{
+    ActionCard, FoldedText, SettingsRow, activation_key_down, activation_key_up, folded_preview,
+};
 
-use std::{borrow::Borrow, collections::BTreeMap, fmt, future::Future, pin::Pin, rc::Rc};
+use std::{
+    borrow::Borrow, cmp::Ordering, collections::BTreeMap, fmt, future::Future, pin::Pin, rc::Rc,
+};
 
 use dsh_prelude::serde::{Deserialize, Serialize};
 use dsh_prelude::serde_json::{Map, Value};
@@ -188,13 +192,18 @@ pub struct Proposal<T> {
     pub details: T,
 }
 
+/// Compare strings in JavaScript UTF-16 code-unit order, the ordering used by `<` in the oracle.
+fn javascript_string_cmp(left: &str, right: &str) -> Ordering {
+    left.encode_utf16().cmp(right.encode_utf16())
+}
+
 /// Select the at-most-one card admitted for a turn; the lowest card id wins.
 pub fn proposal_of(view: Option<&ActionCardView>, turn: u64) -> Option<&ActionCardProposal> {
     view?
         .proposals
         .values()
         .filter(|proposal| proposal.turn == turn)
-        .min_by(|a, b| a.card_id.cmp(&b.card_id))
+        .min_by(|a, b| javascript_string_cmp(a.card_id.as_str(), b.card_id.as_str()))
 }
 
 /// Own-key lookup mirrors `Object.hasOwn`: absent and malformed inherited values are no decision.
@@ -243,7 +252,7 @@ pub fn visible<T>(
     proposals
         .iter()
         .filter(|proposal| proposal.turn == turn)
-        .min_by(|a, b| a.card_id.cmp(&b.card_id))
+        .min_by(|a, b| javascript_string_cmp(a.card_id.as_str(), b.card_id.as_str()))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -305,6 +314,7 @@ impl Fallback {
             self.card = card.cloned();
             self.pending = false;
             self.notice = None;
+            self.generation += 1;
         }
         self.decision_present = decision_present;
     }
@@ -485,6 +495,31 @@ mod tests {
             "a"
         );
 
+        let high_bmp = "\u{e000}".to_string();
+        let astral = "\u{10000}".to_string();
+        let ordered = [
+            Proposal {
+                card_id: high_bmp.as_str().into(),
+                turn: 2,
+                action: "test".into(),
+                title: "high".into(),
+                brief: String::new(),
+                details: (),
+            },
+            Proposal {
+                card_id: astral.as_str().into(),
+                turn: 2,
+                action: "test".into(),
+                title: "astral".into(),
+                brief: String::new(),
+                details: (),
+            },
+        ];
+        assert_eq!(
+            visible(&ordered, 2, true, true).unwrap().card_id.as_str(),
+            astral
+        );
+
         let mut view = ActionCardView::default();
         view.proposals.insert("b".into(), proposal("b", 2));
         view.proposals.insert("a".into(), proposal("a", 2));
@@ -529,10 +564,34 @@ mod tests {
         assert_eq!(fallback.notice(), Some(Notice::Transport));
         let second = fallback.begin().unwrap();
         fallback.project(Some(&"b".into()), false);
+        assert!(!fallback.settle(second.clone(), Reply::Refused));
+        assert_eq!(fallback.notice(), None);
+        fallback.project(Some(&"a".into()), false);
         assert!(!fallback.settle(second, Reply::Refused));
         assert_eq!(fallback.notice(), None);
         fallback.project(Some(&"b".into()), true);
         assert!(!fallback.can_dismiss());
+    }
+
+    #[test]
+    fn fallback_notices_follow_the_oracle_dismissal_sequence() {
+        let card = ActionCardId::from("card-1");
+        let mut fallback = Fallback::default();
+        fallback.project(Some(&card), false);
+        for (reply, notice) in [
+            (Reply::Refused, Some(Notice::Unavailable)),
+            (Reply::TransportLost, Some(Notice::Transport)),
+            (Reply::TransportLost, Some(Notice::Transport)),
+            (Reply::Unconfirmed, Some(Notice::Unavailable)),
+            (Reply::Accepted, None),
+        ] {
+            let request = fallback.begin().unwrap();
+            assert!(fallback.pending());
+            assert!(!fallback.can_dismiss());
+            assert!(fallback.settle(request, reply));
+            assert!(!fallback.pending());
+            assert_eq!(fallback.notice(), notice);
+        }
     }
 
     #[test]

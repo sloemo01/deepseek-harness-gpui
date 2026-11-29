@@ -23,9 +23,11 @@ pub struct FoldedTextProps {
     pub collapse_label: String,
 }
 
-/// Future returned by a Host action. `None` is the exact browser contract for an
-/// unsuccessful remote envelope or a lost reply, not a Host refusal.
-pub type ActFuture = Pin<Box<dyn Future<Output = Option<ActionCardResult>>>>;
+/// Future returned by a Host action. `Ok(None)` is the exact browser contract for
+/// an unsuccessful remote envelope, while `Err` is a rejected/lost reply; neither is
+/// a Host refusal. Registered bodies can settle the distinction exactly like a
+/// JavaScript promise, and the shared fallback maps both to its transport notice.
+pub type ActFuture = Pin<Box<dyn Future<Output = Result<Option<ActionCardResult>, ()>>>>;
 
 /// Session-scoped action dispatch before the frame binds one card id.
 pub type SessionAct = Rc<dyn Fn(&ActionCardId, &str, Option<ActionCardFields>) -> ActFuture>;

@@ -47,11 +47,12 @@ catalog invalidation. The Node host entry was empty; no JS runtime is used here.
 The shard does not mount in the product until the assembly adapters above
 exist. The native shimmer reproduces the browser timing, 105-degree mask axis,
 translucent overlay compositing and per-glyph horizontal positions, but GPUI
-cannot mask inside a glyph or use the DOM's live constrained width when the
-summary truncates. The instructions scrollbar reproduces the oracle's 5px
-hit width, 2px transparent border geometry, 1px visible thumb and 6px track
-inset; GPUI keeps it as an overlay rather than the browser scrollbar's layout
-width. Native focus/tooltip presentation replaces the browser primitives, and
-the interactive chip uses GPUI underline rather than the browser's dotted
-underline. These details and the inline baseline need an assembled light/dark
-capture before claiming pixel parity.
+cannot mask inside a glyph. The constrained content width is measured after
+layout; because the oracle delays its sweep by 300ms, that measurement is in
+place before the visible animation begins. The instructions scrollbar
+reproduces the oracle's 5px hit width, 2px transparent border geometry,
+1px visible thumb and 6px track inset; GPUI keeps it as an overlay rather
+than the browser scrollbar's layout width. Native focus/tooltip presentation
+replaces the browser primitives, and the interactive chip uses GPUI underline
+rather than the browser's dotted underline. These details and the inline
+baseline need an assembled light/dark capture before claiming pixel parity.

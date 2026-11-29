@@ -624,10 +624,14 @@ impl WorkflowRunPanel {
             })
             .child(name.clone());
         if navigable {
-            label = label
-                .font_weight(FontWeight::MEDIUM)
-                .group_hover(group, |style| style.underline());
-            if focused {
+            label = label.font_weight(FontWeight::MEDIUM);
+            // The oracle gates the hover underline behind `@media (hover: hover)`
+            // and the focus underline behind `:focus-visible`, so neither appears
+            // for pointer-only or touch-driven interaction.
+            if self.hover_available {
+                label = label.group_hover(group, |style| style.underline());
+            }
+            if focused && InputModality::current(cx) == InputModality::Keyboard {
                 label = label.underline();
             }
         }
@@ -949,6 +953,43 @@ fn spinner_canvas(progress: f32, reduced: bool, edge: f32, color: Hsla) -> impl 
     .flex_none()
 }
 
+/// Pure oracle keyframe frame for the `ongoing` spinner, in SVG stroke units.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct SpinnerFrame {
+    /// `stroke-dasharray` dash length: 12→24→12 over the cycle, static 18 reduced.
+    dash_units: f32,
+    /// Arc center position along the path from the paired `stroke-dashoffset`.
+    center_units: f32,
+    /// Whole-glyph rotation: linear 0→360 over the cycle, static reduced.
+    rotation_degrees: f32,
+}
+
+/// CSS keyframes interpolate each half-cycle separately: 12→24 over 0–50%,
+/// then 24→12 over 50–100%, with ease-in-out inside each segment. The paired
+/// dash offsets (0→-6→0) advance the pattern, so the visible arc center sits
+/// at offset_advance + dash/2 = dash − 6 in both halves of the cycle and in
+/// the reduced-motion static frame (dash 18, offset −3 → center 12).
+fn spinner_frame(progress: f32, reduced: bool) -> SpinnerFrame {
+    if reduced {
+        return SpinnerFrame {
+            dash_units: 18.0,
+            center_units: 12.0,
+            rotation_degrees: 0.0,
+        };
+    }
+    let eased = if progress < 0.5 {
+        motion::cubic_bezier((0.42, 0.0, 0.58, 1.0), progress * 2.0)
+    } else {
+        1.0 - motion::cubic_bezier((0.42, 0.0, 0.58, 1.0), (progress - 0.5) * 2.0)
+    };
+    let dash_units = 12.0 + 12.0 * eased;
+    SpinnerFrame {
+        dash_units,
+        center_units: dash_units - 6.0,
+        rotation_degrees: progress * 360.0,
+    }
+}
+
 fn paint_spinner(
     bounds: gpui::Bounds<gpui::Pixels>,
     progress: f32,
@@ -976,26 +1017,9 @@ fn paint_spinner(
     paint_circle_track(point_at, radius, stroke, track_color, window);
 
     let circumference = 2.0 * std::f32::consts::PI * 9.5;
-    // CSS keyframes interpolate each half-cycle separately: 12→24 over
-    // 0–50%, then 24→12 over 50–100%, with ease-in-out inside each segment.
-    // The paired dash offsets (-6 then back to 0) keep the arc centered.
-    let dash_units = if reduced {
-        18.0
-    } else {
-        let eased = if progress < 0.5 {
-            motion::cubic_bezier((0.42, 0.0, 0.58, 1.0), progress * 2.0)
-        } else {
-            1.0 - motion::cubic_bezier((0.42, 0.0, 0.58, 1.0), (progress - 0.5) * 2.0)
-        };
-        12.0 + 12.0 * eased
-    };
-    let arc_degrees = dash_units / circumference * 360.0;
-    let center_units = 6.0;
-    let center_degrees = if reduced {
-        center_units / circumference * 360.0
-    } else {
-        progress * 360.0 + center_units / circumference * 360.0
-    };
+    let frame = spinner_frame(progress, reduced);
+    let arc_degrees = frame.dash_units / circumference * 360.0;
+    let center_degrees = frame.rotation_degrees + frame.center_units / circumference * 360.0;
     paint_round_arc(
         point_at,
         radius,
@@ -1150,6 +1174,30 @@ mod tests {
         assert_eq!(dot_state(WorkflowRunStatus::Failed), DotState::Error);
         assert_eq!(dot_state(WorkflowRunStatus::Cancelled), DotState::Warning);
         assert_eq!(dot_state(WorkflowRunStatus::Interrupted), DotState::Warning);
+    }
+
+    #[test]
+    fn spinner_frame_matches_oracle_keyframe_endpoints() {
+        let start = spinner_frame(0.0, false);
+        assert_eq!(start.dash_units, 12.0);
+        assert_eq!(start.center_units, 6.0);
+        assert_eq!(start.rotation_degrees, 0.0);
+        let middle = spinner_frame(0.5, false);
+        assert_eq!(middle.dash_units, 24.0);
+        assert_eq!(middle.center_units, 18.0);
+        assert_eq!(middle.rotation_degrees, 180.0);
+        // ease-in-out reaches 0.5 at each segment midpoint, so the quarter
+        // frame sits exactly halfway along the dash growth.
+        let quarter = spinner_frame(0.25, false);
+        assert_eq!(quarter.dash_units, 18.0);
+        assert_eq!(quarter.center_units, 12.0);
+        // The arc center advances with the dash during the first half-cycle
+        // instead of staying fixed at the start position.
+        assert!(spinner_frame(0.4, false).center_units > spinner_frame(0.1, false).center_units);
+        let reduced = spinner_frame(0.0, true);
+        assert_eq!(reduced.dash_units, 18.0);
+        assert_eq!(reduced.center_units, 12.0);
+        assert_eq!(reduced.rotation_degrees, 0.0);
     }
 
     #[test]
