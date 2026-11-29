@@ -1,11 +1,12 @@
 use std::rc::Rc;
 
 use dsh_ui_prelude::{
-    ActiveTheme, FocusRing, Locale,
+    ActiveTheme, FocusRing, InputModality, Locale,
     components::truncated,
     gpui::{
-        AnyElement, App, Context, Div, ElementId, FontWeight, Path, PathBuilder, Pixels, Point,
-        Render, Rgba, SharedString, Stateful, Task, Window, canvas, div, prelude::*, px,
+        AnyElement, App, Context, Div, ElementId, FocusHandle, FontWeight, Path, PathBuilder,
+        Pixels, Point, Render, Rgba, SharedString, Stateful, Task, Window, canvas, div, prelude::*,
+        px,
     },
     icon,
     metrics::radius,
@@ -40,12 +41,29 @@ impl Render for TextTooltip {
     }
 }
 
+/// Keyboard/click activation shared by the card, review opener, and chip.
+///
+/// The oracle focus ring is a positive-offset `:focus-visible` outline on every
+/// one of these surfaces, so the outward spread-shadow ring is the native
+/// counterpart; an inset border ring would eat the card's own 0.5px border.
 fn press(body: Div, id: impl Into<ElementId>, run: Action, cx: &App) -> Stateful<Div> {
+    press_inner(body, id, None, run, cx)
+}
+
+fn press_inner(
+    body: Div,
+    id: impl Into<ElementId>,
+    focus: Option<&FocusHandle>,
+    run: Action,
+    cx: &App,
+) -> Stateful<Div> {
     let keyboard = run.clone();
-    body.id(id)
-        .focusable()
-        .tab_index(0)
-        .focus_ring_inset(cx)
+    let body = body.id(id).tab_index(0);
+    let body = match focus {
+        Some(handle) => body.track_focus(handle),
+        None => body.focusable(),
+    };
+    body.focus_ring(cx)
         .cursor_pointer()
         .on_click(move |_, window, cx| run(window, cx))
         .on_key_down(move |event, window, cx| {
@@ -432,6 +450,7 @@ pub struct PlanChipView {
     state: PlanChipState,
     exit_plan_mode: Option<ExitPlanMode>,
     exit_task: Option<Task<()>>,
+    focus: Option<FocusHandle>,
 }
 
 impl PlanChipView {
@@ -443,6 +462,7 @@ impl PlanChipView {
             state: PlanChipState::default(),
             exit_plan_mode: Some(exit_plan_mode),
             exit_task: None,
+            focus: None,
         }
     }
 
@@ -501,6 +521,10 @@ impl Render for PlanChipView {
             return div().into_any_element();
         };
         let entity = cx.entity();
+        let focus = self
+            .focus
+            .get_or_insert_with(|| cx.focus_handle().tab_stop(true))
+            .clone();
         mode_chip(
             projection.active,
             projection.pending,
@@ -508,6 +532,7 @@ impl Render for PlanChipView {
             self.state.leaving,
             self.state.error.as_deref(),
             self.locale,
+            &focus,
             Rc::new(move |_, cx| {
                 let _ = entity.update(cx, |this, cx| this.exit(cx));
             }),
@@ -522,7 +547,9 @@ impl Render for PlanChipView {
 /// `active` and `pending` are the host projection, not client optimism; the
 /// effective target is their XOR. `leaving` is the local in-flight `/plan off`
 /// promise state. Failure details stay unlocalized and are exposed as the
-/// error tooltip, while the visible failure line uses plan-owned copy.
+/// error tooltip, while the visible failure line uses plan-owned copy. `focus`
+/// is the chip entity's stable handle: keyboard focus swaps the rest glyph for
+/// the circled close exactly like the oracle's `.chip:focus-visible` rules.
 #[allow(clippy::too_many_arguments)]
 pub fn mode_chip(
     active: bool,
@@ -531,6 +558,7 @@ pub fn mode_chip(
     leaving: bool,
     failure: Option<&str>,
     locale: Locale,
+    focus: &FocusHandle,
     exit_plan: Action,
     cx: &App,
 ) -> Option<Div> {
@@ -562,6 +590,10 @@ pub fn mode_chip(
     if !disabled {
         rest = rest.group_hover("plan-mode-chip", |style| style.opacity(0.));
         close = close.group_hover("plan-mode-chip", |style| style.opacity(1.));
+        if InputModality::current(cx) == InputModality::Keyboard {
+            rest = rest.track_focus(focus).in_focus(|style| style.opacity(0.));
+            close = close.track_focus(focus).in_focus(|style| style.opacity(1.));
+        }
     }
     let chip = div()
         .group("plan-mode-chip")
@@ -590,7 +622,7 @@ pub fn mode_chip(
     let chip = if disabled {
         chip.opacity(0.6).into_any_element()
     } else {
-        press(chip, "plan-mode-exit", exit_plan, cx)
+        press_inner(chip, "plan-mode-exit", Some(focus), exit_plan, cx)
             .tooltip(move |_, cx: &mut App| cx.new(|_| TextTooltip(title.clone())).into())
             .hover(move |style| style.bg(hover_fill))
             .into_any_element()
