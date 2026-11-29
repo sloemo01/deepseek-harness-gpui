@@ -9,7 +9,7 @@ use dsh_client_connection_trust::{
     is_trusted_api_request_with_protocol,
 };
 use dsh_host_webserver::units::u007c::{
-    WebAdmission, WebAuthPolicy, WebAuthRequest, WebPeer, WebServer,
+    WebAdmission, WebAuthPolicy, WebAuthRequest, WebEntryUrl, WebPeer, WebServer,
 };
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
@@ -380,6 +380,41 @@ impl HostConnectionService {
     }
 }
 
+/// Select the oracle token-bearing login entry for one base URL. The entry
+/// must stay on the same origin and path and carry exactly one non-empty
+/// `token` query parameter; malformed URLs are configuration/contribution
+/// errors rather than negative matches.
+pub fn select_token_entry_url(
+    base_url: &str,
+    entries: &[WebEntryUrl],
+) -> Result<Option<String>, String> {
+    let root = reqwest::Url::parse(base_url).map_err(|error| error.to_string())?;
+    for entry in entries {
+        let url = reqwest::Url::parse(&entry.url).map_err(|error| error.to_string())?;
+        let same_origin = url.scheme() == root.scheme()
+            && url.host_str() == root.host_str()
+            && url.port() == root.port();
+        if !same_origin || url.path() != root.path() {
+            continue;
+        }
+        let tokens: Vec<_> = url
+            .query_pairs()
+            .filter(|(name, _)| name == "token")
+            .collect();
+        if tokens.len() == 1 && !tokens[0].1.is_empty() {
+            return Ok(Some(entry.url.clone()));
+        }
+    }
+    Ok(None)
+}
+
+/// Collect `webserver/entry-url` contributions and select the oracle token
+/// login URL used by remote-connection's credential access row.
+pub fn token_login_url(webserver: &WebServer, base_url: &str) -> Result<Option<String>, String> {
+    let entries = webserver.collect_entry_urls(base_url);
+    select_token_entry_url(base_url, &entries)
+}
+
 /// Convert the webserver's wire facade into the trust fence's normalized
 /// lowercase lookup table, joining repeated headers exactly like Fetch Headers.
 pub fn trust_request_from_web(request: &WebAuthRequest) -> ConnectionTrustRequest {
@@ -496,5 +531,49 @@ mod tests {
         assert!(!loopback.allows_remote_authorities());
         let remote = HostConnectionService::try_new(vec!["harness.internal".to_owned()]).unwrap();
         assert!(remote.allows_remote_authorities());
+    }
+
+    #[test]
+    fn token_entry_selection_requires_same_origin_path_and_one_non_empty_token() {
+        fn entry(url: &str) -> WebEntryUrl {
+            WebEntryUrl {
+                label: "token".into(),
+                url: url.into(),
+                open: true,
+            }
+        }
+        let entries = vec![
+            entry("http://127.0.0.1:3080/other?token=wrong-path"),
+            entry("http://127.0.0.1:3080/?token="),
+            entry("http://127.0.0.1:3080/?token=first&token=second"),
+            entry("https://127.0.0.1:3080/?token=wrong-scheme"),
+            entry("http://127.0.0.1:3080/?token=accepted"),
+        ];
+        assert_eq!(
+            select_token_entry_url("http://127.0.0.1:3080/", &entries).unwrap(),
+            Some("http://127.0.0.1:3080/?token=accepted".to_owned())
+        );
+        assert_eq!(
+            select_token_entry_url("http://127.0.0.1:3080/", &entries[..4]).unwrap(),
+            None
+        );
+        assert!(select_token_entry_url("not a url", &entries).is_err());
+        assert!(select_token_entry_url("http://127.0.0.1:3080/", &[entry("not a url")]).is_err());
+        assert_eq!(
+            select_token_entry_url(
+                "http://example.com/",
+                &[entry("http://example.com:80/?token=accepted")],
+            )
+            .unwrap(),
+            Some("http://example.com:80/?token=accepted".to_owned())
+        );
+        assert_eq!(
+            select_token_entry_url(
+                "https://example.com/",
+                &[entry("https://example.com:443/?token=accepted")],
+            )
+            .unwrap(),
+            Some("https://example.com:443/?token=accepted".to_owned())
+        );
     }
 }
