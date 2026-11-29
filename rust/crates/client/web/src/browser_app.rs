@@ -1469,6 +1469,7 @@ struct ShellState {
     busy_enter: RwSignal<InputSubmitMode>,
     theme_settings: RwSignal<ThemeSettings>,
     settings_open: RwSignal<bool>,
+    plugins_open: RwSignal<bool>,
     settings_snapshot: RwSignal<BrowserSettingsSnapshot>,
     settings_connection: RwSignal<BrowserSettingsConnection>,
     settings_connection_generation: RwSignal<u64>,
@@ -1806,6 +1807,10 @@ async fn load_host_settings(state: ShellState) -> Result<(), String> {
 }
 
 fn select_settings_section(state: ShellState, section: SettingsSectionId) {
+    if section == SettingsSectionId::Plugins {
+        open_plugins(state);
+        return;
+    }
     let controller = state.settings_controller.get_value();
     controller.select_section(section);
     publish_settings_snapshot(state);
@@ -1818,6 +1823,11 @@ fn select_settings_section(state: ShellState, section: SettingsSectionId) {
             publish_settings_snapshot(state);
         });
     }
+}
+
+fn open_plugins(state: ShellState) {
+    state.settings_open.set(false);
+    state.plugins_open.set(true);
 }
 
 fn permission_label(value: &str, locale: &str) -> String {
@@ -2766,6 +2776,7 @@ async fn acknowledge_welcome(state: ShellState) {
 /// session. The selection stays draft-like only while that connection is in
 /// flight; the created/reused blank then becomes the selected session.
 fn open_session_draft(state: ShellState, workspace_id: Option<String>) {
+    state.plugins_open.set(false);
     let workspace_id = workspace_id
         .or_else(|| state.selected_workspace.get_untracked())
         .or_else(|| {
@@ -4042,6 +4053,7 @@ async fn cancel_session_prompt(state: ShellState) {
 }
 
 fn select_session(state: ShellState, session_id: String) {
+    state.plugins_open.set(false);
     state.conversation_view.set("chat".to_owned());
     state.session_panel_overlay.set(false);
     state.optimistic_model_selection.set(None);
@@ -5547,7 +5559,7 @@ fn Sidebar(collapsed: Signal<bool>, on_toggle: Callback<()>, state: ShellState) 
         }><span class="sb-newSessionLabelMask"><span class="sb-newSessionContent">{new_chat_icon(14)}<span class="sb-newSessionLabel sb-wide">{move || copy_value(&locale.get(), "sidebar:session.new")}</span></span></span></button></div>
         <div class="sb-scrollRegion"><div class="sb-scrollArea" data-sidebar-scrollport>
           <nav class="sb-panelList" aria-label=move || copy_value(&locale.get(), "sidebar:panels.label")>
-            <div class="sb-panelEntry sb-panelEntryWide"><button type="button" class="sb-panelRow" aria-label=move || copy_value(&locale.get(), "sidebar:panels.plugins")><span class="sb-panelGlyph">{plugin_icon(16)}</span><span class="sb-panelTitle sb-wide">{move || copy_value(&locale.get(), "sidebar:panels.plugins")}</span><span class="sb-panelTrailing"></span></button></div>
+            <div class="sb-panelEntry sb-panelEntryWide"><button type="button" class="sb-panelRow" aria-current=move || state.plugins_open.get().then_some("page") aria-label=move || copy_value(&locale.get(), "sidebar:panels.plugins") on:click=move |_| open_plugins(state)><span class="sb-panelGlyph">{plugin_icon(16)}</span><span class="sb-panelTitle sb-wide">{move || copy_value(&locale.get(), "sidebar:panels.plugins")}</span><span class="sb-panelTrailing"></span></button></div>
             <div class="sb-panelEntry sb-panelEntryWide"><button type="button" class="sb-panelRow" aria-label=move || copy_value(&locale.get(), "sidebar:panels.automationTasks")><span class="sb-panelGlyph">{clock_icon(16)}</span><span class="sb-panelTitle sb-wide">{move || copy_value(&locale.get(), "sidebar:panels.automationTasks")}</span><span class="sb-panelTrailing"></span></button></div>
             <div class="sb-panelEntry sb-panelEntryWide"><button type="button" class="sb-panelRow" aria-label=move || copy_value(&locale.get(), "sidebar:panels.more") aria-haspopup="menu"><span class="sb-panelGlyph">{apps_add_icon(16)}</span><span class="sb-panelTitle sb-wide">{move || copy_value(&locale.get(), "sidebar:panels.more")}</span><span class="sb-panelTrailing"></span></button></div>
           </nav>
@@ -8507,12 +8519,72 @@ fn AgentPresetsSettingsSection(state: ShellState) -> impl IntoView {
     }
 }
 
+#[derive(Clone, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct BrowserPluginBundle {
+    name: String,
+    official: bool,
+    installed: bool,
+    listed_by_default: Option<bool>,
+    description: Option<String>,
+    meta: Option<Value>,
+}
+
 #[component]
-fn PluginsSettingsSection(state: ShellState) -> impl IntoView {
+fn PluginsPage(state: ShellState) -> impl IntoView {
+    let refresh = RwSignal::new(0_u32);
+    let more = RwSignal::new(false);
+    let bundles = LocalResource::new(move || {
+        refresh.track();
+        async {
+            let value = unary_call("pluginManager/listBundles", json!({})).await?;
+            serde_json::from_value::<Vec<BrowserPluginBundle>>(value).map_err(|error| error.to_string())
+        }
+    });
+    let copy = move |key: &str| settings_copy(&state.locale.get(), "pluginManager", key);
     view! {
-        <div class="st-section st-plugins" data-settings-section-view="plugins">
-            <SettingsSectionHeading title=settings_copy(&state.locale.get_untracked(), "pluginManager", "settingsEntry") intro=settings_copy(&state.locale.get_untracked(), "pluginManager", "intro")/>
-            <section class="st-pluginEntryCard"><div class="st-pluginEntryText"><h3>{move || settings_copy(&state.locale.get(), "pluginManager", "title")}</h3><p>"Plugin inventory endpoints are not exposed by this browser backend."</p></div><button type="button" class="st-outlineButton" disabled=true>{move || settings_copy(&state.locale.get(), "pluginManager", "moreAction")}</button></section>
+        <div class="st-pluginsPage" data-settings-section-view="plugins">
+          <div class="st-pluginsPageContents">
+            <header class="st-pluginsHeading">
+                <SettingsSectionHeading title=copy("title") intro=copy("intro")/>
+                <button type="button" class="st-outlineButton" on:click=move |_| refresh.update(|value| *value += 1)>{move || copy("refresh")}</button>
+            </header>
+            {move || match bundles.get() {
+                None => view! { <p role="status">{copy("loading")}</p> }.into_any(),
+                Some(Err(_)) => view! { <p role="alert">{copy("refreshError")}</p> }.into_any(),
+                Some(Ok(rows)) if rows.is_empty() => view! { <p>{copy("empty")}</p> }.into_any(),
+                Some(Ok(rows)) => {
+                    let show_more = more.get();
+                    let locale = state.locale.get();
+                    let group = |official| rows.iter().filter(|row| row.official == official
+                        && (if official { show_more || row.listed_by_default != Some(false) } else { row.installed }))
+                        .map(|row| {
+                            let localized = |key: &str| row.meta.as_ref().and_then(|meta| meta.get(key)).and_then(|text| {
+                                text.as_str().or_else(|| text.get(&locale).and_then(Value::as_str))
+                                    .or_else(|| text.get("en").and_then(Value::as_str))
+                            }).map(str::to_owned);
+                            let title = localized("title").unwrap_or_else(|| row.name.clone());
+                            let description = localized("description").or_else(|| row.description.clone());
+                            view! {
+                                <li class="st-pluginEntryCard"><span class="st-pluginRowIcon" aria-hidden="true">{plugin_icon(22)}</span>
+                                    <div class="st-pluginEntryText"><h3>{title}</h3>{description.map(|description| view! { <p>{description}</p> })}</div>
+                                </li>
+                            }
+                        }).collect_view();
+                    view! {
+                        <section class="st-pluginGroup">
+                            <header class="st-pluginsHeading"><h3>{copy("extensionsTitle")}</h3>
+                                <button type="button" class="st-textButton" aria-expanded=show_more.to_string() on:click=move |_| more.update(|value| *value = !*value)>{copy(if show_more { "backToList" } else { "moreAction" })}</button>
+                            </header>
+                            <ul>{group(true)}</ul>
+                        </section>
+                        {rows.iter().any(|row| !row.official && row.installed).then(|| view! {
+                            <section class="st-pluginGroup"><h3>{copy("bundlesTitle")}</h3><ul>{group(false)}</ul></section>
+                        })}
+                    }.into_any()
+                }
+            }}
+          </div>
         </div>
     }
 }
@@ -8574,7 +8646,7 @@ fn SettingsModal(state: ShellState) -> impl IntoView {
                         {move || match section.get() {
                             SettingsSectionId::General => view! { <Show when=move || state.settings_snapshot.with(|snapshot| snapshot.settings.is_some()) fallback=move || view! { <p role="status">{move || settings_copy(&state.locale.get(), "settings", "connection.connecting")}</p> }><GeneralSettingsSection state=state/></Show> }.into_any(),
                             SettingsSectionId::Models => view! { <ModelsSettingsSection state=state/> }.into_any(),
-                            SettingsSectionId::Plugins => view! { <PluginsSettingsSection state=state/> }.into_any(),
+                            SettingsSectionId::Plugins => ().into_any(),
                             SettingsSectionId::AgentPresets => view! { <AgentPresetsSettingsSection state=state/> }.into_any(),
                             SettingsSectionId::RemoteConnection => view! { <RemoteConnectionSettingsSection state=state/> }.into_any(),
                             SettingsSectionId::Account => view! { <p class="st-sectionIntro">"Account settings are unavailable while signed out."</p> }.into_any(),
@@ -14029,6 +14101,7 @@ fn BrowserApp() -> impl IntoView {
         busy_enter: RwSignal::new(InputSubmitMode::Queue),
         theme_settings: RwSignal::new(ThemeSettings::default()),
         settings_open: RwSignal::new(false),
+        plugins_open: RwSignal::new(false),
         settings_snapshot: RwSignal::new(BrowserSettingsSnapshot::default()),
         settings_connection: RwSignal::new(BrowserSettingsConnection::Connecting),
         settings_connection_generation: RwSignal::new(0),
@@ -14280,6 +14353,10 @@ fn BrowserApp() -> impl IntoView {
           copy=chrome_copy
           sidebar=std::sync::Arc::new(move || view! { <Sidebar collapsed=sidebar_collapsed on_toggle=sidebar_toggle state=state/> }.into_any())
           main=std::sync::Arc::new(move || view! {
+            {move || if state.plugins_open.get() {
+              view! { <PluginsPage state=state/> }.into_any()
+            } else {
+            view! {
             <div class="cr-root" data-phase=move || conversation_phase(state)>
               <ConversationHeader state=state/>
               <div node_ref=conversation_body_ref class="cr-body" data-conversation-content=""><div node_ref=conversation_scroll_ref class="cr-scrollBody" data-conversation-scroll="">{move || if conversation_phase(state) != "hero" {
@@ -14394,6 +14471,8 @@ fn BrowserApp() -> impl IntoView {
                 view! { <div class="cr-composerSeat"><Hero state=state/></div> }.into_any()
               }}</div></div>
             </div>
+            }.into_any()
+            }}
           }.into_any())
           rightbar=std::sync::Arc::new(move || view! { <RightSidebar state=state/> }.into_any())
           overlay=std::sync::Arc::new(move || view! { <WelcomeNotice state=state/><SessionContextMenu state=state/><WorkspaceContextMenu state=state/><WorkspaceHoverCard state=state/><SessionRenameDialog state=state/><WorkspaceActionDialog state=state/><SettingsModal state=state/> }.into_any())
