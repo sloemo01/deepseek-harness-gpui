@@ -760,6 +760,7 @@ pub(crate) struct DesktopProfileRuntime {
     pub agents: LiveAgentRegistry,
     pub commands: Arc<CommandRuntime>,
     pub approval: Option<Arc<ApprovalService>>,
+    pub event_broker: Option<RemoteEventBroker>,
 }
 
 /// Compose the native browser/desktop command plane and register its unary
@@ -801,7 +802,10 @@ pub async fn install_desktop_remote(
     if let Some(manager) = plugin_manager {
         backend.install_plugin_manager(manager);
     }
-    let events = RemoteEventBroker::new(None);
+    let events = profile
+        .as_ref()
+        .and_then(|profile| profile.event_broker.clone())
+        .unwrap_or_default();
     backend.install_settings_event_broker(events.clone());
     let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
         backend.clone(),
@@ -1826,20 +1830,42 @@ mod tests {
 
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
-        let gateway =
-            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
-                .await
-                .expect("desktop remote composition installs");
         let plane = Arc::new(dsh_cordis::EventPlane::new());
+        let profile_gateway = Arc::new(dsh_api_gateway::TypertGateway::new(
+            dsh_api_gateway::GatewayConfig::resolve(None).unwrap(),
+            Arc::new(dsh_api_gateway::admission::OwnerOnlyAccess),
+        ));
         let mut runtime = Runtime::new();
         runtime
             .mount(&EventPlaneProvider::new(plane.clone()))
             .await
             .unwrap();
         runtime
-            .mount(&ApiRemotesPlugin::new(gateway.clone()))
+            .mount(&ApiRemotesPlugin::new(profile_gateway.clone()))
             .await
             .unwrap();
+        let gateway = install_desktop_remote(
+            &mut router,
+            root.path(),
+            None,
+            None,
+            Some(Arc::new(AgentPresetRegistry::new(
+                Arc::new(UnusedPresetMounter),
+                "standard".into(),
+                None,
+            ))),
+            None,
+            None,
+            Some(DesktopProfileRuntime {
+                tools: Arc::new(ToolRegistry::new()),
+                agents: LiveAgentRegistry::default(),
+                commands: Arc::new(CommandRuntime::new()),
+                approval: None,
+                event_broker: Some(profile_gateway.remote_event_broker()),
+            }),
+        )
+        .await
+        .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway.clone())));
         let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
         let server = tokio::spawn(dsh_host::serve_until(
@@ -1892,6 +1918,7 @@ mod tests {
         assert_eq!(ready["streamId"], "questions");
         assert_eq!(ready["value"]["type"], "ready", "{ready}");
         assert!(gateway.has_live_client(), "mux client can answer waterfalls");
+        assert!(profile_gateway.has_live_client(), "profile broker sees the desktop client");
 
         let event = "user-questions/request";
         let request = json!({

@@ -205,6 +205,11 @@ impl TypertGateway {
         &self.0.config
     }
 
+    /// Share the forwarded-event state with another Host carrier.
+    pub fn remote_event_broker(&self) -> crate::units::u001::host_events::RemoteEventBroker {
+        self.0.events.clone()
+    }
+
     /// Register the sole application-selected forwarded-event source.
     pub fn register_remote_events(
         &self,

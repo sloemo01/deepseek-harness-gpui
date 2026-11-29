@@ -209,6 +209,13 @@ impl RemoteEventBroker {
         }
     }
 
+    /// Whether the broker already has a forwarded-event source.
+    pub fn has_remote_event_source(&self) -> bool {
+        self.state
+            .lock()
+            .is_ok_and(|state| state.registration.is_some())
+    }
+
     /// Check for an active owner Client event stream, the only kind that can answer waterfalls.
     pub fn has_live_client(&self) -> bool {
         self.state

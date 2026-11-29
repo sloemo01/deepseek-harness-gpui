@@ -198,6 +198,11 @@ pub async fn run(
             .get::<dsh_interaction_commands::units::u007c::CommandRuntime>("commands")
             .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide commands"))?;
         let approval = runtime.booted.runtime.get("approval");
+        let event_broker = runtime
+            .booted
+            .runtime
+            .get::<dsh_api_gateway::TypertGateway>("typertGateway")
+            .map(|gateway| gateway.remote_event_broker());
         install_desktop_remote(
             &mut router,
             &backend_state_root,
@@ -211,6 +216,7 @@ pub async fn run(
                 agents: (*agents).clone(),
                 commands,
                 approval,
+                event_broker,
             }),
         )
         .await
@@ -386,13 +392,15 @@ async fn compose_plugin_manager_surface(
             "profile composition provides no `pluginManager` service; its Remote namespace is unserved"
         );
     }
-    runtime
-        .booted
-        .runtime
-        .mount(&dsh_api_remotes::units::u010b::host::ApiRemotesPlugin::new(
-            gateway.clone(),
-        ))
-        .await?;
+    if !gateway.events.has_remote_event_source() {
+        runtime
+            .booted
+            .runtime
+            .mount(&dsh_api_remotes::units::u010b::host::ApiRemotesPlugin::new(
+                gateway.clone(),
+            ))
+            .await?;
+    }
     let boot = &runtime.booted.runtime;
     let tools = boot
         .get::<ToolRegistry>("tools")
