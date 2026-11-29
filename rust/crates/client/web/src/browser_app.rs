@@ -8591,21 +8591,42 @@ fn PluginsPage(state: ShellState) -> impl IntoView {
 
 #[component]
 fn RemoteConnectionSettingsSection(state: ShellState) -> impl IntoView {
-    let copied = RwSignal::new(false);
+    let copying = RwSignal::new(false);
+    let copy_result = RwSignal::new(None::<bool>);
+    let address = StoredValue::new(web_sys::window()
+        .and_then(|window| window.location().href().ok())
+        .and_then(|href| web_sys::Url::new(&href).ok())
+        .map(|url| {
+            url.set_hash("");
+            url.set_search("");
+            url.href()
+        }));
     let copy_link = move |_| {
-        if let Some(window) = web_sys::window() {
-            let link = window.location().href().unwrap_or_default();
-            let clipboard = window.navigator().clipboard();
-            let _ = clipboard.write_text(&link);
-            copied.set(true);
-        }
+        let (Some(window), Some(address)) = (web_sys::window(), address.get_value()) else { return; };
+        copying.set(true);
+        copy_result.set(None);
+        let write = window.navigator().clipboard().write_text(&address);
+        wasm_bindgen_futures::spawn_local(async move {
+            let result = wasm_bindgen_futures::JsFuture::from(write).await;
+            let _ = copying.try_set(false);
+            let _ = copy_result.try_set(Some(result.is_ok()));
+        });
     };
+    let copy = move |key: &str| settings_copy(&state.locale.get(), "remoteConnection", key);
     view! {
         <div class="st-section st-remote" data-settings-section-view="remote-connection">
-            <SettingsSectionHeading title=settings_copy(&state.locale.get_untracked(), "remoteConnection", "title") intro="".to_owned()/>
-            <div class="st-remoteCaution" role="note"><span class="st-cautionIcon">{warning_icon(18)}</span><p>{move || settings_copy(&state.locale.get(), "remoteConnection", "unreachable-host")}</p></div>
-            <section class="st-remoteCard"><h3>{move || settings_copy(&state.locale.get(), "remoteConnection", "addressTitle")}</h3><p class="st-remoteDescription">{move || settings_copy(&state.locale.get(), "remoteConnection", "addressDescription")}</p><div class="st-remoteAddressRow"><code>{move || web_sys::window().and_then(|window| window.location().href().ok()).unwrap_or_default()}</code><button type="button" class="st-outlineButton" on:click=copy_link>{move || if copied.get() { settings_copy(&state.locale.get(), "remoteConnection", "linkCopied") } else { settings_copy(&state.locale.get(), "remoteConnection", "copyLink") }}</button></div></section>
-            <section class="st-remoteCard"><h3>{move || settings_copy(&state.locale.get(), "remoteConnection", "pairing.title")}</h3><p class="st-remoteDescription">{move || settings_copy(&state.locale.get(), "remoteConnection", "pairing.description")}</p><div class="st-remoteEmpty" role="status">{state_dot("ongoing")}</div></section>
+            <h2 class="st-sectionTitle">{move || copy("title")}</h2>
+            <div class="st-remoteCaution" role="status"><span class="st-cautionIcon" aria-hidden="true">{warning_icon(18)}</span><p>{move || copy("unreachable-host")}</p></div>
+            <section class="st-remoteCard">
+                <h3>{move || copy("addressTitle")}</h3>
+                <div class="st-remoteAddressRow">
+                    <code>{address.get_value().unwrap_or_default()}</code>
+                    <button type="button" class="st-outlineButton" disabled=move || copying.get() || address.with_value(Option::is_none) on:click=copy_link>{move || copy("copyLink")}</button>
+                </div>
+                {move || copy_result.get().map(|ok| view! {
+                    <p class="st-remoteDescription" role=if ok { "status" } else { "alert" }>{copy(if ok { "linkCopied" } else { "copyFailed" })}</p>
+                })}
+            </section>
         </div>
     }
 }
