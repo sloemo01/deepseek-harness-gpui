@@ -23,7 +23,7 @@ impl Harness {
         let goal = GoalSnapshot {
             id: "goal-visual".into(),
             revision: 1,
-            objective: "Inspect every inch of the application".into(),
+            objective: "Inspect every inch of the application with an intentionally long objective that must end in an ellipsis rather than a hard clip".into(),
             phase: Phase::Active,
             blocked_reason: None,
             max_goal_rounds: 256,
