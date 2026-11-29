@@ -6927,13 +6927,16 @@ mod tests {
             Arc::new(move |_request, signal| {
                 let saw_cancelled = saw_cancelled.clone();
                 Box::pin(async move {
-                    saw_cancelled.store(
-                        signal
-                            .as_ref()
-                            .map(|signal| signal.is_cancelled())
-                            .unwrap_or(false),
-                        Ordering::SeqCst,
-                    );
+                    let cancelled = signal
+                        .as_ref()
+                        .map(|signal| signal.is_cancelled())
+                        .unwrap_or(false);
+                    saw_cancelled.store(cancelled, Ordering::SeqCst);
+                    if cancelled {
+                        return Ok(
+                            Vec::<dsh_llm_llm::units::u085b::types::LlmDiscoveredModel>::new(),
+                        );
+                    }
                     Err(dsh_llm_llm::units::u085c::error::LlmError::new(
                         "discovery exploded",
                         "DISCOVERY",
@@ -6946,7 +6949,7 @@ mod tests {
             .expect("discovery registers");
         let dispatcher = compose_dispatcher_with_backend_and_llm(backend, Some(llm), None);
 
-        let without_base_url = dispatcher
+        let cancelled = dispatcher
             .invoke(InvokeRemoteRequest {
                 namespace: "llm".into(),
                 method: "discoverModels".into(),
@@ -6961,8 +6964,24 @@ mod tests {
                 )),
             })
             .await
-            .expect_err("discovery failure is projected");
+            .expect("cancelled discovery still reaches the registered discoverer");
+        assert_eq!(cancelled, json!([]));
         assert!(saw_cancelled.load(Ordering::SeqCst));
+
+        let without_base_url = dispatcher
+            .invoke(InvokeRemoteRequest {
+                namespace: "llm".into(),
+                method: "discoverModels".into(),
+                args: object(json!({
+                    "settingsNs": "fixture-settings",
+                    "request": {"provider": "fixture"}
+                })),
+                uplink_window: None,
+                peer: PeerScope::owner(),
+                signal: None,
+            })
+            .await
+            .expect_err("discovery failure is projected");
         assert_eq!(without_base_url.code, "llm/model-discovery-rejected");
         assert_eq!(
             without_base_url.details,
