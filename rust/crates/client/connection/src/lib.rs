@@ -12,8 +12,9 @@ pub mod units;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use host::{
-    ConnectionAuthentication, HostAuthenticationProvider, HostConnectionService, HostPeer,
-    HostPeerAdmission, trust_request_from_web,
+    ConnectionAuthentication, HostAuthenticationProvider, HostAuthenticationRegistration,
+    HostConnectionService, HostPeer, HostPeerAdmission, select_token_entry_url, token_login_url,
+    trust_request_from_web,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use http_rpc::{HttpUnaryRpc, UnaryRpcError};
