@@ -189,6 +189,8 @@ impl NativeDeepSeekOnboarding {
                 ProviderProfileEditorOptions {
                     provider: route.provider.clone(),
                     display_name: route.display_name.clone(),
+                    hide_title: false,
+                    chromeless: false,
                     declared: route.declared,
                     namespace,
                     settings_path: route.settings_path.clone(),
