@@ -40,6 +40,10 @@ impl NativeFactory for PresetRegistryFactory {
         &[]
     }
 
+    fn supports_live_config(&self) -> bool {
+        true
+    }
+
     fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
         let default = config["default"]
             .as_str()

@@ -9407,22 +9407,15 @@ fn AgentPresetsSettingsSection(state: ShellState) -> impl IntoView {
     let viewed = RwSignal::new(None::<BrowserAgentPresetDocument>);
     let read_only = Memo::new(move |_| state.settings_snapshot.with(|snapshot| snapshot.presets.is_none()));
     let rows = Memo::new(move |_| state.settings_snapshot.with(|snapshot| {
-        if let Some(roster) = &snapshot.presets {
-            return roster.presets.iter().cloned().map(|row| BrowserAgentPresetRow {
+        snapshot.presets.iter().flat_map(|roster| &roster.presets).cloned()
+            .map(|row| BrowserAgentPresetRow {
                 id: row.id,
                 name: row.name,
                 description: row.description,
                 order: row.order,
                 broken: row.broken,
                 is_default: row.is_default,
-            }).collect();
-        }
-        ["standard", "ptc", "minimal", "cordis"].into_iter().enumerate().map(|(order, id)| BrowserAgentPresetRow {
-            id: id.to_owned(),
-            order: Some(order as f64),
-            is_default: id == "standard",
-            ..Default::default()
-        }).collect()
+            }).collect()
     }));
     let on_load = Callback::new(move |_| {
         let controller = state.settings_controller.get_value();
@@ -9437,6 +9430,18 @@ fn AgentPresetsSettingsSection(state: ShellState) -> impl IntoView {
         wasm_bindgen_futures::spawn_local(async move {
             if let Err(error) = controller.make_agent_preset_default(&preset, None).await {
                 controller.record_preset_error(error.message);
+            } else if let Some(roster) = controller.snapshot().presets {
+                let rows: Vec<_> = roster.presets.into_iter().map(|row| PresetRow {
+                    label: row.name.unwrap_or_else(|| row.id.clone()),
+                    id: row.id,
+                    description: row.description,
+                    broken: row.broken,
+                    is_default: row.is_default,
+                }).collect();
+                if let Some(default) = rows.iter().find(|row| row.is_default) {
+                    state.selected_preset.set(default.id.clone());
+                }
+                state.presets.set(rows);
             }
             publish_settings_snapshot(state);
             let _ = saving.try_set(false);
