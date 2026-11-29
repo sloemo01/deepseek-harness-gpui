@@ -79,6 +79,33 @@ pub fn process_activity_icon(activity: ProcessTitleActivity) -> &'static str {
     }
 }
 
+/// Intrinsic glyph edge in the oracle before the shared content-font delta.
+/// Several process kinds explicitly request 14px; the rest keep the icon
+/// component's 16px default, which the CSS preserves through `svg[width="16"]`.
+pub fn process_activity_icon_px(activity: ProcessTitleActivity) -> f32 {
+    match activity {
+        ProcessTitleActivity::Thinking
+        | ProcessTitleActivity::Activity(
+            ProcessActivity::Commands
+            | ProcessActivity::WebSearch
+            | ProcessActivity::Plan
+            | ProcessActivity::Questions,
+        ) => 16.0,
+        ProcessTitleActivity::Activity(
+            ProcessActivity::Read
+            | ProcessActivity::ReadImage
+            | ProcessActivity::Search
+            | ProcessActivity::Write
+            | ProcessActivity::Edit
+            | ProcessActivity::Code
+            | ProcessActivity::WebFetch
+            | ProcessActivity::Subagents
+            | ProcessActivity::Tools
+            | ProcessActivity::Context,
+        ) => 14.0,
+    }
+}
+
 /// Live process title desired by the current projection.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LiveProcessTitle {
@@ -247,10 +274,9 @@ pub fn process_group_header_text(
     }
 }
 
-/// Render the process disclosure header. Activity/chevron cross-fade is a
-/// CSS sibling effect unavailable in this isolated retained-style tree; the
-/// native adapter exposes the same hit target and swaps to the disclosure
-/// chevron while open.
+/// Render the process disclosure header. The oracle overlays the activity
+/// glyph and disclosure chevron in one 16px leading box: the chevron replaces
+/// the glyph while open and appears over it on hover/focus.
 pub fn render_process_group_header(
     key: &str,
     title: &str,
@@ -262,13 +288,39 @@ pub fn render_process_group_header(
     cx: &App,
 ) -> AnyElement {
     let palette = cx.theme().palette;
-    let glyph = if open {
-        "chevron-up-outline"
-    } else {
-        process_activity_icon(activity)
-    };
-    let icon_size = PROCESS_ICON_PX + content_font_delta;
+    let leading_edge = PROCESS_LEADING_BOX_PX + content_font_delta;
+    let activity_size = process_activity_icon_px(activity) + content_font_delta;
+    let chevron_size = PROCESS_ICON_PX + content_font_delta;
+    let activity_layer = div()
+        .absolute()
+        .inset_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .opacity(if open { 0.0 } else { 1.0 })
+        .group_hover("process-group-header", |style| style.opacity(0.0))
+        .child(icon(process_activity_icon(activity)).size(activity_size));
+    let chevron_layer = div()
+        .absolute()
+        .inset_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .opacity(if open { 1.0 } else { 0.0 })
+        .group_hover("process-group-header", |style| style.opacity(1.0))
+        .child(
+            dsh_ui_prelude::gpui::svg()
+                .path(dsh_ui_prelude::icons::icon_asset_path(
+                    "chevron-down-outline",
+                    dsh_ui_prelude::icons::IconWeight::Regular,
+                ))
+                .size(px(chevron_size))
+                .with_transformation(dsh_ui_prelude::gpui::Transformation::rotate(
+                    dsh_ui_prelude::gpui::radians(if open { std::f32::consts::PI } else { 0.0 }),
+                )),
+        );
     let header = div()
+        .group("process-group-header")
         .flex()
         .flex_row()
         .items_center()
@@ -285,12 +337,11 @@ pub fn render_process_group_header(
         .when(open, |element| element.pb(px(8.0)))
         .child(
             div()
+                .relative()
                 .flex_none()
-                .flex()
-                .items_center()
-                .justify_center()
-                .size(px(PROCESS_LEADING_BOX_PX + content_font_delta))
-                .child(icon(glyph).size(icon_size)),
+                .size(px(leading_edge))
+                .child(activity_layer)
+                .child(chevron_layer),
         )
         .child(
             div()
@@ -306,6 +357,7 @@ pub fn render_process_group_header(
         toggle,
         cx,
     )
+    .hover(move |style| style.text_color(palette.alias_label_secondary))
     .into_any_element()
 }
 

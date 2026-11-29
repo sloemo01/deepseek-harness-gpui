@@ -2231,6 +2231,7 @@ dependencies = [
  "dsh-interaction-permission-presets",
  "dsh-jobs-jobs-local",
  "dsh-jobs-tool-jobs",
+
  "dsh-llm-llm",
  "dsh-plan-plan-mode",
  "dsh-prelude",
@@ -3031,6 +3032,7 @@ version = "0.0.0"
 dependencies = [
  "dsh-prelude",
  "dsh-ui-prelude",
+ "lyon",
 ]
 
 [[package]]

@@ -14,9 +14,9 @@ use dsh_ui_prelude::composer::{
     ComposerClipboardImage, ComposerEscapeKey, ComposerInput, ComposerInputEvent, Draft,
 };
 use dsh_ui_prelude::gpui::{
-    Animation, AnimationExt, AnyElement, App, Context, Div, EventEmitter, ExternalPaths, Focusable,
-    KeyDownEvent, Render, SharedString, Stateful, Subscription, Transformation, Window, div,
-    prelude::*, px, radians, svg,
+    Animation, AnimationExt, AnyElement, App, Context, Div, EventEmitter, ExternalPaths,
+    FocusHandle, Focusable, KeyDownEvent, Render, SharedString, Stateful, Subscription,
+    Transformation, Window, div, prelude::*, px, radians, svg,
 };
 use dsh_ui_prelude::icons::icon_asset_path;
 use dsh_ui_prelude::metrics::{composer as composer_metrics, radius};
@@ -510,6 +510,7 @@ pub fn enter_submission_effect(
 pub enum InputBarSlot {
     Overlay,
     Attachments,
+    Placeholder,
     Permission,
     Plan,
     Left,
@@ -568,6 +569,26 @@ pub struct InputBar {
     can_submit: Rc<Cell<bool>>,
     enter_claimed: Rc<Cell<bool>>,
     menu_open: Rc<Cell<bool>>,
+    workspace_focus: FocusHandle,
+    accessory_renderer: Option<Rc<dyn Fn(&App) -> AnyElement>>,
+}
+
+struct ComposerTooltip(SharedString);
+
+impl Render for ComposerTooltip {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let palette = cx.theme().palette;
+        div()
+            .px(px(8.0))
+            .py(px(4.0))
+            .rounded(px(radius::SM))
+            .bg(palette.alias_tooltip_bg)
+            .text_color(palette.alias_tooltip_label)
+            .text_size(px(12.0))
+            .line_height(px(18.0))
+            .whitespace_nowrap()
+            .child(self.0.clone())
+    }
 }
 
 type EntityInput = dsh_ui_prelude::gpui::Entity<ComposerInput>;
@@ -595,14 +616,12 @@ impl EventEmitter<InputBarEvent> for InputBar {}
 
 impl InputBar {
     pub fn new(props: InputBarProps, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let language = props.language.to_string();
         let decision = derive_input_bar(&props.facts);
-        let placeholder = input_placeholder(&language, &props.facts, &decision);
         let can_submit = Rc::new(Cell::new(decision.editable));
         let enter_claimed = Rc::new(Cell::new(props.facts.enter_claimed));
         let menu_open = Rc::new(Cell::new(props.facts.command_menu_open));
         let editor = cx.new(|cx| {
-            let mut input = ComposerInput::new(Draft::new(&props.facts.draft), placeholder, cx);
+            let mut input = ComposerInput::new(Draft::new(&props.facts.draft), "", cx);
             let submit_gate = Rc::clone(&can_submit);
             input.set_can_submit(move |_| submit_gate.get());
             let enter_gate = Rc::clone(&enter_claimed);
@@ -659,6 +678,8 @@ impl InputBar {
             can_submit,
             enter_claimed,
             menu_open,
+            workspace_focus: cx.focus_handle(),
+            accessory_renderer: None,
         }
     }
 
@@ -666,19 +687,30 @@ impl InputBar {
         self.editor.clone()
     }
 
+    /// Render the owner-prop accessory row above the draft without changing the
+    /// resident composer tree. Native hosts install a renderer because GPUI
+    /// elements are single-use values rather than cloneable React nodes.
+    pub fn set_accessory_renderer(
+        &mut self,
+        renderer: Option<Rc<dyn Fn(&App) -> AnyElement>>,
+        cx: &mut Context<Self>,
+    ) {
+        self.accessory_renderer = renderer;
+        cx.notify();
+    }
+
     /// Publish fresh owner facts. External draft revisions replace the native
     /// document without resetting undo history on every echo of the same text.
     pub fn update(&mut self, props: InputBarProps, cx: &mut Context<Self>) {
         let replace_draft = props.facts.draft_rev != self.applied_draft_rev
             && props.facts.draft != self.editor.read(cx).draft().text();
-        let language = props.language.to_string();
         let decision = derive_input_bar(&props.facts);
         self.can_submit.set(decision.editable);
         self.enter_claimed.set(props.facts.enter_claimed);
         self.menu_open.set(props.facts.command_menu_open);
-        let placeholder = input_placeholder(&language, &props.facts, &decision);
+
         self.editor.update(cx, |editor, cx| {
-            editor.set_placeholder(placeholder, cx);
+            editor.set_placeholder("", cx);
             if replace_draft {
                 editor.set_draft(Draft::new(&props.facts.draft), cx);
             }
@@ -714,10 +746,12 @@ impl InputBar {
         label: String,
         disabled: bool,
         primary: bool,
+        sending: bool,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let palette = cx.theme().palette;
-        div()
+        let tooltip_label: SharedString = label.clone().into();
+        let mut button = div()
             .id(id)
             .flex()
             .flex_none()
@@ -727,11 +761,7 @@ impl InputBar {
             .justify_center()
             .rounded(px(composer_metrics::ROUND_BUTTON / 2.0))
             .bg(if primary {
-                if disabled {
-                    palette.alias_button_primary_dimmed
-                } else {
-                    palette.alias_button_primary_fill
-                }
+                palette.alias_button_info_fill
             } else {
                 palette.specific_selector
             })
@@ -740,17 +770,27 @@ impl InputBar {
             } else {
                 palette.alias_label_primary
             })
-            .when(disabled, |button| button.opacity(0.55))
+            .when(disabled, |button| {
+                button.opacity(if primary {
+                    if sending { 1.0 } else { 0.4 }
+                } else {
+                    0.5
+                })
+            })
             .when(!disabled, |button| {
                 button.cursor_pointer().hover(move |style| {
                     style.bg(if primary {
-                        palette.alias_button_primary_hover
+                        palette.alias_button_info_hover
                     } else {
                         palette.alias_interactive_bg_hover_solid
                     })
                 })
-            })
-            .child(div().hidden().child(label))
+            });
+        if !disabled {
+            button = button
+                .tooltip(move |_, cx| cx.new(|_| ComposerTooltip(tooltip_label.clone())).into());
+        }
+        button.child(div().hidden().child(label))
     }
 
     fn render_slot(
@@ -789,14 +829,16 @@ impl Render for InputBar {
         let stop_label = l10n::t(&language, "input.stop", &[]);
         let command_label = l10n::t(&language, "input.commands", &[]);
 
+        let composer_text = cx.theme().typography.composer();
         let mut root = div()
             .flex()
             .flex_col()
+            .items_center()
             .w_full()
             .pb(px(if hero { 0.0 } else { 4.0 }))
             .px(px(axis.side_clearance))
-            .text_size(px(14.0))
-            .line_height(px(24.0))
+            .text_size(px(composer_text.size))
+            .line_height(px(composer_text.line_height))
             .text_color(palette.alias_label_primary)
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
                 if !this.props.facts.command_menu_open {
@@ -815,11 +857,13 @@ impl Render for InputBar {
             root = root.child(
                 div()
                     .id(SharedString::from(format!("input-notice-{seq}")))
+                    .w_full()
+                    .max_w(px(axis.composer_card_max_width))
                     .mb(px(6.0))
-                    .px(px(10.0))
+                    .px(px(8.0))
                     .py(px(4.0))
                     .rounded(px(radius::MD))
-                    .bg(palette.alias_bg_layer_2)
+                    .bg(palette.alias_interactive_bg_hover)
                     .text_size(px(12.0))
                     .line_height(px(18.0))
                     .text_color(palette.alias_label_secondary)
@@ -847,9 +891,16 @@ impl Render for InputBar {
             );
         }
 
-        let overlay =
-            self.render_slot(InputBarSlot::Overlay, decision.locked, popover_viewport, cx);
-        let accessory: Option<AnyElement> = None;
+        let input_present = facts.live_input && facts.session_present;
+        let overlay = if facts.session_present {
+            self.render_slot(InputBarSlot::Overlay, decision.locked, popover_viewport, cx)
+        } else {
+            None
+        };
+        let accessory = self
+            .accessory_renderer
+            .as_ref()
+            .map(|renderer| renderer(cx));
         let attachments = self.render_slot(
             InputBarSlot::Attachments,
             decision.locked,
@@ -857,9 +908,34 @@ impl Render for InputBar {
             cx,
         );
 
-        let mut input_surface = div()
-            .id("composer-input-surface")
-            .debug_selector(|| "composer-input-surface".into())
+        let claim_active = matches!(facts.phase, InputPhase::Claimed | InputPhase::Submitting)
+            && facts
+                .claim
+                .as_ref()
+                .is_some_and(|claim| facts.draft.starts_with(&claim.token));
+        let show_placeholder = facts.draft.is_empty()
+            && facts.attachment_count == 0
+            && !claim_active
+            && !self.editor.read(cx).draft().composition_guard();
+        let placeholder_element = if show_placeholder {
+            let fallback = div().child(placeholder.clone()).into_any_element();
+            let chained = if facts.session_present && decision.editable && !decision.can_steer_queue
+            {
+                self.render_slot(
+                    InputBarSlot::Placeholder,
+                    decision.locked,
+                    popover_viewport,
+                    cx,
+                )
+            } else {
+                None
+            };
+            Some(chained.unwrap_or(fallback))
+        } else {
+            None
+        };
+
+        let mut input = div()
             .w_full()
             .min_h(px(if hero {
                 composer_metrics::INPUT_MIN_HERO
@@ -868,30 +944,60 @@ impl Render for InputBar {
             }))
             .pt(px(4.0))
             .pr(px(8.0))
-            .pl(px(14.0));
+            .pl(px(14.0))
+            .text_color(if decision.editor_disabled {
+                palette.alias_label_tertiary
+            } else {
+                palette.alias_label_primary
+            });
         if decision.workspace_trigger {
-            input_surface = input_surface
+            input = input
+                .track_focus(&self.workspace_focus)
                 .cursor_pointer()
-                .child(placeholder)
-                .text_color(palette.alias_label_tertiary);
+                .on_key_down(cx.listener(|_, event: &KeyDownEvent, window, cx| {
+                    if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                        window.prevent_default();
+                        cx.stop_propagation();
+                        cx.emit(InputBarEvent::RequestWorkspace);
+                    }
+                }));
         } else {
-            input_surface = input_surface.child(
-                div()
-                    .id("composer-text-scroll")
-                    .max_h(px(composer_metrics::TEXT_MAX_HEIGHT))
-                    .overflow_y_scroll()
-                    .mr(px(composer_metrics::SCROLL_MARGIN_RIGHT))
-                    .child(self.editor.clone()),
-            );
+            input = input.child(self.editor.clone());
         }
         if let Some(hint) = hint {
-            input_surface =
-                input_surface.child(div().text_color(palette.alias_label_tertiary).child(hint));
+            input = input.child(div().text_color(palette.alias_label_caption).child(hint));
         }
+
+        let mut grow = div().relative().child(input);
+        if let Some(placeholder_element) = placeholder_element {
+            let mut placeholder_box = div()
+                .absolute()
+                .top(px(4.0))
+                .right(px(8.0))
+                .left(px(14.0))
+                .text_color(palette.alias_label_caption)
+                .overflow_hidden()
+                .child(placeholder_element);
+            placeholder_box = if hero {
+                placeholder_box.max_h(px(composer_text.line_height * 2.0))
+            } else {
+                placeholder_box.whitespace_nowrap().text_ellipsis()
+            };
+            grow = grow.child(placeholder_box);
+        }
+        let input_surface = div()
+            .id("composer-input-surface")
+            .debug_selector(|| "composer-input-surface".into())
+            .w_full()
+            .max_h(px(composer_metrics::TEXT_MAX_HEIGHT))
+            .overflow_y_scroll()
+            .mr(px(composer_metrics::SCROLL_MARGIN_RIGHT))
+            .child(grow);
 
         let mut card = div()
             .id("composer-card")
             .debug_selector(|| "composer-card".into())
+            .group("composer-card")
             .w_full()
             .max_w(px(axis.composer_card_max_width))
             .mx_auto()
@@ -900,10 +1006,12 @@ impl Render for InputBar {
             .gap(px(composer_metrics::CARD_GAP))
             .pt(px(composer_metrics::CARD_PADDING_TOP))
             .rounded(px(composer_metrics::CARD_RADIUS))
-            .border(px(0.5))
-            .border_color(palette.alias_border_l2)
             .bg(palette.specific_input_major)
-            .shadow(cx.theme().elevation_panel(palette.alias_border_l2))
+            .shadow(cx.theme().elevation_soft(if decision.workspace_trigger {
+                dsh_ui_prelude::gpui::rgba(0x00000000)
+            } else {
+                palette.alias_border_l2
+            }))
             .when(decision.workspace_trigger, |card| card.cursor_pointer())
             .when(!decision.workspace_trigger, |card| {
                 card.on_mouse_down(
@@ -916,7 +1024,8 @@ impl Render for InputBar {
                 )
             })
             .when(decision.workspace_trigger, |card| {
-                card.on_click(cx.listener(|_, _, _, cx| {
+                card.on_click(cx.listener(|this, _, window, cx| {
+                    window.focus(&this.workspace_focus);
                     cx.emit(InputBarEvent::RequestWorkspace);
                 }))
             })
@@ -926,79 +1035,160 @@ impl Render for InputBar {
                     cx.stop_propagation();
                 }))
             });
+        if decision.workspace_trigger {
+            card = card.child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .rounded(px(composer_metrics::CARD_RADIUS))
+                    .border(px(1.0))
+                    .border_dashed()
+                    .border_color(palette.alias_border_l4)
+                    .group_hover("composer-card", |style| {
+                        style.border_color(palette.alias_state_business_primary)
+                    }),
+            );
+        }
         if let Some(overlay) = overlay {
-            card = card.child(div().absolute().inset_0().child(overlay));
+            card = card.child(
+                div()
+                    .absolute()
+                    .top(px(0.0))
+                    .left(px(0.0))
+                    .right(px(0.0))
+                    .h(px(0.0))
+                    .child(overlay),
+            );
         }
         if let Some(accessory) = accessory {
-            card = card.child(accessory);
+            card = card.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .pt(px(10.0))
+                    .px(px(12.0))
+                    .child(accessory),
+            );
         }
         if let Some(attachments) = attachments {
             card = card.child(attachments);
         }
         card = card.child(input_surface);
 
-        let permission = self.render_slot(
-            InputBarSlot::Permission,
-            decision.locked,
-            popover_viewport,
-            cx,
-        );
-        let plan = self.render_slot(InputBarSlot::Plan, decision.locked, popover_viewport, cx);
-        let left = self.render_slot(InputBarSlot::Left, decision.locked, popover_viewport, cx);
-        let right = self.render_slot(InputBarSlot::Right, decision.locked, popover_viewport, cx);
-        let model = self.render_slot(
-            InputBarSlot::Model,
-            decision.model_seat_locked,
-            popover_viewport,
-            cx,
-        );
-        let activity = self.render_slot(
-            InputBarSlot::Activity,
-            decision.locked,
-            popover_viewport,
-            cx,
-        );
+        let permission = if facts.session_present {
+            self.render_slot(
+                InputBarSlot::Permission,
+                decision.locked,
+                popover_viewport,
+                cx,
+            )
+        } else {
+            None
+        };
+        let plan = if facts.session_present {
+            self.render_slot(InputBarSlot::Plan, decision.locked, popover_viewport, cx)
+        } else {
+            None
+        };
+        let left = if input_present {
+            self.render_slot(InputBarSlot::Left, decision.locked, popover_viewport, cx)
+        } else {
+            None
+        };
+        let right = if input_present {
+            self.render_slot(InputBarSlot::Right, decision.locked, popover_viewport, cx)
+        } else {
+            None
+        };
+        let model = if facts.session_present {
+            self.render_slot(
+                InputBarSlot::Model,
+                decision.model_seat_locked,
+                popover_viewport,
+                cx,
+            )
+        } else {
+            None
+        };
+        let activity = if input_present {
+            self.render_slot(
+                InputBarSlot::Activity,
+                decision.locked,
+                popover_viewport,
+                cx,
+            )
+        } else {
+            None
+        };
+        let control_gap = if axis.composer_card_max_width <= 560.0 {
+            8.0
+        } else {
+            composer_metrics::ROW_GAP
+        };
 
-        let mut add =
-            Self::circular_button("composer-add", command_label, decision.locked, false, cx)
-                .child(icon("plus-outline").weight(IconWeight::Medium).size(14.0));
+        let mut add = Self::circular_button(
+            "composer-add",
+            command_label,
+            decision.locked,
+            false,
+            false,
+            cx,
+        )
+        .child(icon("plus-outline").weight(IconWeight::Medium).size(14.0));
         if !decision.locked {
             add = add.on_click(cx.listener(|_, _, _, cx| {
                 cx.emit(InputBarEvent::ToggleCommandMenu);
             }));
         }
 
-        let mut tools = div()
-            .flex()
-            .flex_1()
-            .min_w_0()
-            .items_center()
-            .gap(px(12.0))
-            .child(add);
+        let mut modes = div().flex().min_w_0().items_center().gap(px(control_gap));
         if let Some(permission) = permission {
-            tools = tools.child(permission);
+            modes = modes.child(permission);
         }
         if let Some(plan) = plan {
-            tools = tools.child(plan);
+            modes = modes.child(plan);
         }
+        let mut tools = div()
+            .flex()
+            .min_w_0()
+            .items_center()
+            .gap(px(control_gap))
+            .child(add)
+            .child(modes);
         if let Some(left) = left {
             tools = tools.child(left);
         }
+        if facts.activity_expanded {
+            tools = tools.hidden();
+        }
 
-        let mut trailing = div()
-            .flex()
-            .flex_none()
-            .ml_auto()
-            .items_center()
-            .gap(px(12.0));
+        let mut trailing = if facts.activity_expanded {
+            div().flex().flex_1()
+        } else {
+            div().flex().flex_none().ml_auto()
+        }
+        .min_w_0()
+        .items_center()
+        .gap(px(control_gap));
+        let mut standard_controls = div().flex().min_w_0().items_center().gap(px(control_gap));
         if let Some(right) = right {
-            trailing = trailing.child(right);
+            standard_controls = standard_controls.child(right);
         }
         if let Some(model) = model {
-            trailing = trailing.child(model);
+            standard_controls = standard_controls.child(model);
         }
-        if let Some(activity) = activity {
-            trailing = trailing.child(activity);
+        if facts.activity_expanded {
+            standard_controls = standard_controls.hidden();
+        }
+        trailing = trailing.child(standard_controls);
+        if input_present && let Some(activity) = activity {
+            let seat = if facts.activity_expanded {
+                div().flex().flex_1().min_w_0()
+            } else {
+                div().flex().flex_none().items_center()
+            };
+            trailing = trailing.child(seat.child(activity));
         }
 
         if decision.interruptible && !facts.cancel_denied {
@@ -1007,6 +1197,7 @@ impl Render for InputBar {
                 stop_label.clone(),
                 false,
                 true,
+                false,
                 cx,
             )
             .child(icon("stop-fill").size(16.0));
@@ -1033,7 +1224,7 @@ impl Render for InputBar {
                     .size(px(16.0))
                     .with_animation(
                         "composer-send-spin",
-                        Animation::new(Duration::from_millis(900)).repeat(),
+                        Animation::new(Duration::from_millis(800)).repeat(),
                         |element, progress| {
                             element.with_transformation(Transformation::rotate(radians(
                                 progress * std::f32::consts::TAU,
@@ -1042,7 +1233,13 @@ impl Render for InputBar {
                     )
                     .into_any_element()
             } else if decision.primary_retries {
-                icon("triangle-right-fill").size(16.0).into_any_element()
+                svg()
+                    .path(icon_asset_path("triangle-right-fill", IconWeight::Regular))
+                    .size(px(16.0))
+                    .with_transformation(Transformation::scale(dsh_ui_prelude::gpui::size(
+                        1.5, 1.5,
+                    )))
+                    .into_any_element()
             } else {
                 icon("composer-send-exact").size(16.0).into_any_element()
             };
@@ -1051,6 +1248,7 @@ impl Render for InputBar {
                 primary_label,
                 decision.primary_disabled,
                 true,
+                decision.sending,
                 cx,
             )
             .child(icon_element);
@@ -1066,20 +1264,21 @@ impl Render for InputBar {
             trailing = trailing.child(primary);
         }
 
-        card = card.child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(composer_metrics::ROW_GAP))
-                .pt(px(4.0))
-                .px(px(8.0))
-                .pb(px(8.0))
-                .child(tools)
-                .child(trailing),
-        );
+        let mut control_row = div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .justify_between()
+            .gap(px(composer_metrics::ROW_GAP))
+            .pt(px(4.0))
+            .px(px(8.0))
+            .pb(px(8.0))
+            .min_w_0();
+        control_row = control_row.child(tools).child(trailing);
+        card = card.child(control_row);
         root = root.child(card);
 
-        let dock = if self.props.variant == ConversationPresentation::Docked {
+        let dock = if self.props.variant == ConversationPresentation::Docked && input_present {
             self.render_slot(InputBarSlot::Dock, decision.locked, popover_viewport, cx)
         } else {
             None

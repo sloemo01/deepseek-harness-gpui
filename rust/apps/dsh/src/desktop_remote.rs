@@ -34,7 +34,7 @@ use dsh_prelude::serde_json::{Value, json};
 use dsh_preset_agent_preset_registry::units::u103b::Registry as AgentPresetRegistry;
 
 struct GatewayEndpoint {
-    endpoint: &'static str,
+    endpoint: String,
     gateway: Arc<TypertGatewayRuntime>,
 }
 
@@ -67,7 +67,7 @@ impl RemoteEndpoint for GatewayEndpoint {
             details: Default::default(),
         })?;
         let payload = match payload.get("args") {
-            Some(Value::Array(args)) => json!({"args": positional_args(self.endpoint, args)}),
+            Some(Value::Array(args)) => json!({"args": positional_args(&self.endpoint, args)}),
             _ => payload,
         };
         let signal = CancelToken::new();
@@ -82,7 +82,7 @@ impl RemoteEndpoint for GatewayEndpoint {
         );
         match self
             .gateway
-            .invoke_carrier(self.endpoint, &payload, peer, signal)
+            .invoke_carrier(&self.endpoint, &payload, peer, signal)
             .await
         {
             Ok(CarrierUnaryResult::Value { value, attachments }) if attachments.is_empty() => {
@@ -155,7 +155,7 @@ pub fn install_plugin_manager_remote(
 
 fn register(
     router: &mut RpcRouter,
-    endpoint: &'static str,
+    endpoint: &str,
     target: Arc<dyn RemoteEndpoint>,
 ) -> anyhow::Result<()> {
     router
@@ -686,6 +686,7 @@ pub async fn install_desktop_remote(
         llm_runtime,
         default_model,
     );
+    let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
     let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
 
     if let Some(registry) = agent_presets {
@@ -705,57 +706,21 @@ pub async fn install_desktop_remote(
         )?;
     }
 
-    const ENDPOINTS: &[&str] = &[
-        "commands/list",
-        "commands/execute",
-        "workspace/initializeDefault",
-        "workspace/create",
-        "workspace/rename",
-        "workspace/archiveSession",
-        "workspace/unarchiveSession",
-        "workspace/pinSession",
-        "workspace/unpinSession",
-        "session/list",
-        "session/create",
-        "session/rename",
-        "session/prompt",
-        "session/cancel",
-        "session/fork",
-        "session/attachment",
-        "session/updateQueue",
-        "session/projections",
-        "session/modelCatalog",
-        "settings/describe",
-        "settings/update",
-        "settings/replace",
-        "settings/mutate",
-        "settings/openSettingsDocument",
-        "credentials/describe",
-        "credentials/set",
-        "credentials/unset",
-        "terminal/shells",
-        "terminal/environment",
-        "terminal/list",
-        "terminal/create",
-        "terminal/rename",
-        "terminal/close",
-        "llm/listProviders",
-        "llm/listConfigurableProviders",
-        "llm/discoverModels",
-        "account/getState",
-        "account/startSignIn",
-        "account/cancelSignIn",
-        "account/signOut",
-        "account/getProfile",
-        "account/getBalance",
-        "account/hasRunningAccountTasks",
-    ];
-    for endpoint in ENDPOINTS {
+    // The desktop owner client may name every unary endpoint the composed
+    // dispatcher implements, exactly as the oracle desktop Host exposes its
+    // full gateway surface to the owner. Deriving the route set from the
+    // dispatcher inventory — instead of a second handwritten copy — is the
+    // durable fix for the missing-route defect class (`commands/list`,
+    // `terminal/create` 404s): an implemented endpoint can never again be
+    // left unregistered. The inventory is bounded by the dispatcher's
+    // registered method set, and each registration is an Arc-owned endpoint
+    // dropped with the router.
+    for endpoint in dispatcher_unary_endpoints {
         let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
-            endpoint,
+            endpoint: endpoint.clone(),
             gateway: gateway.clone(),
         });
-        register(router, endpoint, target)?;
+        register(router, &endpoint, target)?;
     }
 
     Ok(gateway)
@@ -2006,6 +1971,182 @@ mod tests {
                 .expect("records poisoned")
                 .contains_key(&key),
             "flow commit reached the credential store"
+        );
+    }
+
+    /// Durable route-coverage guard for the missing-unary-route defect class
+    /// (runtime evidence: `gateway/internal: Host unary commands/list failed
+    /// with HTTP 404 Not Found` at central b1d60b2a47). Two invariants:
+    ///
+    /// 1. Every unary endpoint the composed dispatcher implements is
+    ///    registered on the desktop Host router — an implemented endpoint can
+    ///    never again be left unexposed.
+    /// 2. The oracle desktop unary endpoints the clone has migrated are
+    ///    pinned by name, so a dispatcher regression that drops the
+    ///    implementation itself is also caught here.
+    #[tokio::test]
+    async fn desktop_remote_router_covers_every_dispatcher_unary_endpoint() {
+        let root = tempfile::tempdir().unwrap();
+        let mut router = RpcRouter::new(Arc::new(Admit));
+        let gateway = install_desktop_remote(&mut router, root.path(), None, None, None, None)
+            .await
+            .expect("desktop remote composition installs");
+        let _state = Arc::new(HostState::new(router.with_gateway(gateway)));
+
+        // Recompose the inventory independently so this test detects drift in
+        // either direction instead of trivially mirroring the install path.
+        let inventory_root = tempfile::tempdir().unwrap();
+        let inventory_backend = dsh_app_web::backend::BrowserBackend::open(inventory_root.path())
+            .await
+            .expect("inventory backend opens");
+        let inventory = dsh_app_web::backend::compose_dispatcher_with_backend(inventory_backend)
+            .unary_endpoints();
+        assert!(
+            !inventory.is_empty(),
+            "the dispatcher implements a unary surface"
+        );
+
+        // `router` was consumed into HostState; registrations are exercised
+        // structurally through a fresh router installed the same way.
+        let mut probe = RpcRouter::new(Arc::new(Admit));
+        let probe_root = tempfile::tempdir().unwrap();
+        let probe_gateway =
+            install_desktop_remote(&mut probe, probe_root.path(), None, None, None, None)
+                .await
+                .expect("probe desktop remote composition installs");
+        drop(probe_gateway);
+        let missing: Vec<&String> = inventory
+            .iter()
+            .filter(|endpoint| !probe.has_endpoint(endpoint))
+            .collect();
+        assert!(
+            missing.is_empty(),
+            "desktop router is missing dispatcher-implemented unary routes: {missing:?}"
+        );
+
+        // Oracle anchor: the desktop client names these unary endpoints
+        // (oracle `packages/experimental/liveshare/src/endpoint-classification.ts`
+        // enumerates the client-namable surface; the desktop owner client may
+        // call all of them). Each pinned endpoint the clone has migrated must
+        // stay implemented AND registered.
+        const PINNED_ORACLE_UNARY: &[&str] = &[
+            "commands/list",
+            "session/list",
+            "session/create",
+            "session/rename",
+            "session/prompt",
+            "session/cancel",
+            "session/fork",
+            "session/attachment",
+            "session/events",
+            "session/search",
+            "session/projections",
+            "session/modelCatalog",
+            "session/updateQueue",
+            "workspace/initializeDefault",
+            "workspace/state",
+            "workspace/create",
+            "workspace/rename",
+            "workspace/delete",
+            "workspace/archiveSession",
+            "workspace/unarchiveSession",
+            "workspace/pinSession",
+            "workspace/unpinSession",
+            "settings/describe",
+            "settings/update",
+            "settings/replace",
+            "settings/mutate",
+            "settings/openSettingsDocument",
+            "credentials/describe",
+            "credentials/set",
+            "credentials/unset",
+            "terminal/shells",
+            "terminal/environment",
+            "terminal/list",
+            "terminal/create",
+            "terminal/rename",
+            "terminal/close",
+            "llm/listProviders",
+            "llm/listConfigurableProviders",
+            "llm/discoverModels",
+            "account/getState",
+            "account/startSignIn",
+            "account/cancelSignIn",
+            "account/signOut",
+            "account/getProfile",
+            "account/getBalance",
+            "account/hasRunningAccountTasks",
+            "directoryPicker/pick",
+            "directoryPicker/list",
+            "directoryPicker/createDirectory",
+        ];
+        for endpoint in PINNED_ORACLE_UNARY {
+            assert!(
+                inventory.iter().any(|implemented| implemented == endpoint),
+                "oracle unary endpoint {endpoint} lost its dispatcher implementation"
+            );
+            assert!(
+                probe.has_endpoint(endpoint),
+                "oracle unary endpoint {endpoint} is not registered on the desktop router"
+            );
+        }
+    }
+
+    /// Runtime-evidence regression: `commands/list` must serve the real
+    /// backend-owned command registry for a live Session, not 404.
+    #[tokio::test]
+    async fn desktop_remote_commands_list_serves_the_session_command_catalog() {
+        let root = tempfile::tempdir().unwrap();
+        let mut router = RpcRouter::new(Arc::new(Admit));
+        let gateway = install_desktop_remote(&mut router, root.path(), None, None, None, None)
+            .await
+            .expect("desktop remote composition installs");
+        let state = Arc::new(HostState::new(router.with_gateway(gateway)));
+
+        let project = root.path().join("project");
+        std::fs::create_dir_all(&project).unwrap();
+        let workspace = unary(
+            state.clone(),
+            "workspace/create",
+            json!({"request":{"path":project.display().to_string()}}),
+        )
+        .await;
+        assert_eq!(
+            workspace["result"]["ok"], true,
+            "workspace/create failed: {workspace}"
+        );
+        let workspace_id = workspace["result"]["value"]["workspace"]["workspaceId"]
+            .as_str()
+            .expect("workspace id")
+            .to_owned();
+        let created = unary(
+            state.clone(),
+            "session/create",
+            json!({"request":{"workspaceId":workspace_id}}),
+        )
+        .await;
+        assert_eq!(
+            created["result"]["ok"], true,
+            "session/create failed: {created}"
+        );
+        let session_id = created["result"]["value"]["sessionId"]
+            .as_str()
+            .expect("session id")
+            .to_owned();
+
+        let listed = unary(
+            state.clone(),
+            "commands/list",
+            json!({"agentId": session_id}),
+        )
+        .await;
+        assert_eq!(
+            listed["result"]["ok"], true,
+            "commands/list failed — the b1d60b2a47 404 defect regressed: {listed}"
+        );
+        assert!(
+            listed["result"]["value"].is_array(),
+            "commands/list returns the name-sorted descriptor array: {listed}"
         );
     }
 }

@@ -44,9 +44,11 @@ Shift+Enter inserts a newline through the shared editor, and Escape cancels
 including during a pending action. Successful mutations still arrive through
 the Session projection rather than optimistic replacement.
 
-`goal_command_input_view` renders the right-aligned `/goal` echo with the
-confirmed leading command token in the code face and the remainder in body
-text. `GoalCommandReference` renders the display-only inline command chip.
+`goal_command_input_view` renders the right-aligned `/goal` echo chrome and
+invokes the native `conversation.user.text` factory with the exact text,
+single confirmed leading command fact, and `interactive: false` owner value.
+The factory owns inline command-chip flow. `GoalCommandReference` renders the
+display-only inline command chip.
 
 ## Assembly contract
 
@@ -68,7 +70,12 @@ The registry adapter must connect these existing native surfaces:
   retained/open-session live goal read, activation event stream, connection
   reset stream, warning sink, and local UI executor;
 - implement `GoalMutationHost` over the generated Remote goal verbs and convert
-  `ActionOutcome` failure text with `failure_text` before `GoalStrip::settle`.
+  `ActionOutcome` failure text with `failure_text` before `GoalStrip::settle`;
+- pass the live conversation width axis into `GoalStrip::set_geometry` whenever
+  the user width setting, viewport class, or embedded/main form changes;
+- pass the measured row width and live chat content axis into
+  `goal_command_input_view`, with the `conversation.user.text` native factory
+  as its renderer callback.
 
 ## Verification boundaries
 
@@ -80,5 +87,7 @@ remains a boundary requirement. Tooltip portal placement/delay, native scroll
 behavior, text wrapping/grapheme shaping, and the conversation column solver
 are owned by shared native infrastructure. The editor uses the shared GPUI
 composer input for selection, IME, undo, and keyboard behavior; its outer goal
-strip chrome reproduces the InlineEditor dimensions and border, while the
-shared input owns its native text metrics.
+strip chrome reproduces the InlineEditor dimensions and border. The shared
+input currently exposes composer-axis rather than fixed InlineEditor 13/20
+text metrics, so a primitive typography override remains an integration
+requirement.
