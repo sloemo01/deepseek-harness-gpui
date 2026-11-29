@@ -3603,7 +3603,7 @@ textarea {
 
 #root, body > div:first-child { height: 100%; }
 .dsh-wasm-root { height: 100%; }
-.dsh-workspace-menu { box-sizing: border-box; position: absolute; z-index: 1100; min-width: min(144px, calc(100vw - 24px)); max-width: min(360px, calc(100vw - 24px)); padding: 4px; border: 0; border-radius: var(--dsw-radius-md); background: var(--dsw-menu-surface-fill); box-shadow: var(--dsw-elevation-prominent); --dsw-elevation-stroke-color: var(--dsw-alias-border-l1); }
+.dsh-workspace-menu { box-sizing: border-box; position: absolute; z-index: 1100; min-width: min(144px, calc(100vw - 24px)); max-width: min(360px, calc(100vw - 24px)); padding: 4px; border: 0; border-radius: var(--dsw-radius-lg); background: var(--dsw-menu-surface-fill); backdrop-filter: blur(40px) saturate(150%); box-shadow: var(--dsw-elevation-prominent); --dsw-elevation-stroke-color: var(--dsw-alias-border-l1); }
 .dsh-workspace-menu button { display: flex; width: 100%; min-height: 34px; align-items: center; gap: 6px; padding: 6px 8px; border: 0; border-radius: var(--dsw-radius-md); background: transparent; color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 20px; text-align: left; cursor: pointer; }
 .dsh-workspace-menu button:hover, .dsh-workspace-menu button:focus-visible { background: var(--dsw-alias-interactive-bg-hover); outline: none; }
 .dsh-workspace-menu button[data-selected]::after { content: "✓"; flex: none; margin-left: auto; color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 20px; }
@@ -6433,8 +6433,51 @@ body {
 .dsh-displayContents { display: contents; }
 .dsh-menuComposerPermission { bottom: 34px; top: auto; min-width: 260px; }
 .dsh-menuComposerModel { right: 0; bottom: 34px; top: auto; width: 320px; max-height: 320px; overflow: auto; }
-.dsh-menuWorkspace { top: 30px; }
-.dsh-menuPreset { top: 30px; right: 0; left: auto; width: 300px; }
+/* Oracle gradient-shadow-text.css: in dark theme menu surfaces rebind the
+   elevation stroke to the lighter l3 border — the hairline carries separation
+   where the soft glows are nearly invisible. */
+body[data-ds-dark-theme] .dsh-workspace-menu {
+  --dsw-elevation-stroke-color: var(--dsw-alias-border-l3);
+}
+
+.dsh-menuWorkspace { top: 32px; }
+
+/* Oracle Menu item structure (ui-primitives Menu): leading 16px caption-glyph,
+   ellipsizing label, trailing check svg on the selected row; the footer action
+   sits below a hairline. The shared ::after check yields to the real svg here. */
+.dsh-menuItemIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--dsw-alias-label-caption);
+}
+
+.dsh-menuItemLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dsh-menuItemCheck {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  margin-left: auto;
+  color: var(--dsw-alias-label-primary);
+}
+
+.dsh-menuWorkspace button[data-selected]::after {
+  content: none;
+}
+
+.dsh-menuFooterItem {
+  margin-top: 4px;
+  border-top: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: 0 0 var(--dsw-radius-md) var(--dsw-radius-md);
+}
+.dsh-menuPreset { top: 32px; left: 0; width: 324px; }
 .hs-modalInputMenu { box-sizing: border-box; height: 32px; margin: 4px; width: calc(100% - 8px); }
 .dsh-connection-bannerNotice { top: auto; bottom: 12px; }
 .af-frame { grid-template-columns: 280px minmax(0px, 1fr) minmax(0px, 0px); }
