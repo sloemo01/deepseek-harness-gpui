@@ -120,11 +120,6 @@ const MESSAGES: &[(&str, &str, &str)] = &[
         "Límite de imágenes: hasta imágenes {count}, {size} cada una",
     ),
     (
-        "fr",
-        "attachment.dropDesc",
-        "Limite d'images : jusqu'à des images {count}, {size} chacune",
-    ),
-    (
         "de",
         "attachment.dropDesc",
         "Bildbeschränkung: bis zu {count} Bilder, jeweils {size}",
@@ -187,7 +182,6 @@ const MESSAGES: &[(&str, &str, &str)] = &[
     ("zh", "image.openOriginal", "查看原图"),
     ("ja", "image.openOriginal", "元の画像を表示"),
     ("es", "image.openOriginal", "Ver original"),
-    ("fr", "image.openOriginal", "Voir l'original"),
     ("de", "image.openOriginal", "Original ansehen"),
     ("ru", "image.openOriginal", "Посмотреть оригинал"),
     ("pt", "image.openOriginal", "Ver original"),
@@ -208,11 +202,6 @@ const MESSAGES: &[(&str, &str, &str)] = &[
         "{label}, haga clic para ver el original",
     ),
     (
-        "fr",
-        "image.openOriginalLabel",
-        "{label}, cliquez pour voir l'original",
-    ),
-    (
         "de",
         "image.openOriginalLabel",
         "{label}, klicken Sie, um das Original anzuzeigen",
@@ -231,7 +220,6 @@ const MESSAGES: &[(&str, &str, &str)] = &[
     ("zh", "image.remove", "移除图片 {name}"),
     ("ja", "image.remove", "画像{name}を削除"),
     ("es", "image.remove", "Eliminar imagen {name}"),
-    ("fr", "image.remove", "Supprimer l'image {name}"),
     ("de", "image.remove", "Bild {name} entfernen"),
     ("ru", "image.remove", "Удалить изображение {name}"),
     ("pt", "image.remove", "Remover imagem {name}"),
@@ -268,11 +256,6 @@ const MESSAGES: &[(&str, &str, &str)] = &[
         "La imagen no se pudo cargar; haga clic para volver a intentar",
     ),
     (
-        "fr",
-        "image.loadFailed",
-        "L'image n'a pas pu être chargée ; cliquez pour réessayer",
-    ),
-    (
         "de",
         "image.loadFailed",
         "Bild konnte nicht geladen werden; Klicken Sie, um es noch einmal zu versuchen",
@@ -291,7 +274,6 @@ const MESSAGES: &[(&str, &str, &str)] = &[
     ("zh", "image.loading", "图片加载中…"),
     ("ja", "image.loading", "画像を読み込み中…"),
     ("es", "image.loading", "Cargando imagen…"),
-    ("fr", "image.loading", "Chargement de l'image…"),
     ("de", "image.loading", "Bild wird geladen…"),
     ("ru", "image.loading", "Загрузка изображения…"),
     ("pt", "image.loading", "Carregando imagem…"),
@@ -299,7 +281,6 @@ const MESSAGES: &[(&str, &str, &str)] = &[
     ("zh", "image.preview", "原图预览"),
     ("ja", "image.preview", "元の画像のプレビュー"),
     ("es", "image.preview", "Vista previa de la imagen original"),
-    ("fr", "image.preview", "Aperçu de l'image originale"),
     ("de", "image.preview", "Originalbildvorschau"),
     (
         "ru",
@@ -314,11 +295,6 @@ const MESSAGES: &[(&str, &str, &str)] = &[
         "es",
         "image.closePreview",
         "Cerrar vista previa de la imagen original",
-    ),
-    (
-        "fr",
-        "image.closePreview",
-        "Fermer l'aperçu de l'image d'origine",
     ),
     ("de", "image.closePreview", "Originalbildvorschau schließen"),
     (
@@ -438,5 +414,27 @@ mod tests {
             "{label}, click to view original"
         );
         assert_eq!(message(Locale::Pt, "image.loading"), "Carregando imagem…");
+    }
+
+    #[test]
+    fn french_missing_keys_fall_back_to_english_like_the_oracle() {
+        // The oracle `fr` dictionary omits these keys; the locale chain resolves
+        // them from English, so no French row may exist for them.
+        assert_eq!(message(Locale::Fr, "image.loading"), "Loading image…");
+        assert_eq!(message(Locale::Fr, "image.openOriginal"), "View original");
+        assert_eq!(
+            message(Locale::Fr, "attachment.dropDesc"),
+            "Image limit: up to {count} images, {size} each"
+        );
+        assert_eq!(
+            message(Locale::Fr, "image.preview"),
+            "Original image preview"
+        );
+        // Keys the oracle does translate stay French.
+        assert_eq!(message(Locale::Fr, "image.pending"), "Images en attente");
+        assert_eq!(
+            message(Locale::Fr, "file.retry"),
+            "Réessayez de télécharger {name}"
+        );
     }
 }
